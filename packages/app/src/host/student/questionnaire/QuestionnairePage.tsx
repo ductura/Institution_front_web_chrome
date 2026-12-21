@@ -43,6 +43,23 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
 
+  // Focus only rows from the signed-in student's current list. Leave any open answers intact.
+  const [target, setTarget] = useState<string | null>(null);
+  const loaded = list?.kind === "ok";
+  useEffect(() => {
+    if (!loaded) return;
+    const reveal = () => {
+      const match = /^#upitnik-([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(window.location.hash);
+      const row = match ? document.getElementById("upitnik-" + match[1]!.toLowerCase()) : null;
+      setTarget(match?.[1]?.toLowerCase() ?? null);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView?.({ block: "center" });
+    };
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, [loaded]);
+
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   async function reconcile(): Promise<ListRead> {
     const result = await readList(call());
@@ -71,13 +88,14 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   const rows = list.questionnaires;
   return frame(
     <>
+      {target && !rows.some(row => row.id.toLowerCase() === target) && note === null && <p role="status">{t.noLongerOpen}</p>}
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.listTitle}>
         {rows.length === 0 ? <><h3>{t.noQuestionnaires.title}</h3><p>{t.noQuestionnaires.body}</p></> : (
           <ul className={styles.list} role="list">
             {rows.map((row) => (
-              <li key={row.id} data-testid="questionnaire">
-                <strong>{row.title}</strong>
+              <li key={row.id} id={`upitnik-${row.id.toLowerCase()}`} tabIndex={-1} data-from-notification={target === row.id.toLowerCase() || undefined} data-testid="questionnaire">
+                <strong>{row.title}{target === row.id.toLowerCase() && <small className={styles.source}>{t.fromNotification}</small>}</strong>
                 {row.participated
                   ? <><Tag tone="accent">{t.filled}</Tag><span className={styles.hint}>{t.filledHint}</span></>
                   : <Button tone="quiet" disabled={sending} aria-label={t.fillAria.replace("{title}", row.title)} onClick={() => { setNote(null); setOpenId(row.id); }}>{t.fill}</Button>}

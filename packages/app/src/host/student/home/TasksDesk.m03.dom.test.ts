@@ -116,3 +116,64 @@ it("M03: with a view on, a match outside it is offered, and Escape keeps the vie
   expect(document.activeElement).toBe(field(host));
   expect(host.querySelector('[role="group"] > button[aria-pressed="true"]')?.textContent).toMatch(/^Idućih 7 dana/);
 });
+
+it("opens matches on a new query, then restores the original folds and search focus on clear", async () => {
+  const host = await mount();
+  const group = () => host.querySelector<HTMLDetailsElement>('details[data-return-group="rok:kasnije"]')!;
+  const close = async () => act(async () => {
+    group().open = false;
+    group().dispatchEvent(new Event("toggle"));
+  });
+  await close();
+  search(host, "izvora");
+  expect(group().open).toBe(true);
+  await close();
+  search(host, "citanje");
+  expect(group().open).toBe(true);
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Očisti pretragu"]')!.click());
+  expect(field(host).value).toBe("");
+  expect(document.activeElement).toBe(field(host));
+  expect(group().open).toBe(false);
+});
+
+it("Enter from search focuses a result or recovery without acting on it, except during composition", async () => {
+  const host = await mount();
+  const input = field(host);
+  const enter = (isComposing = false) => act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing, bubbles: true, cancelable: true }));
+  });
+  input.focus();
+  search(host, "citanje");
+  enter(true);
+  expect(document.activeElement).toBe(input);
+  enter();
+  expect(document.activeElement).toBe(host.querySelector("details > summary"));
+  expect(host.querySelector("details")?.open).toBe(true);
+  input.focus();
+  search(host, "bez podudaranja");
+  enter();
+  expect(document.activeElement).toBe(button(host, "Izbriši upit"));
+  expect(input.value).toBe("bez podudaranja");
+});
+
+it("places recovery ahead of an unrelated phone suggestion and restores its place on clear", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 640px)" }));
+  try {
+    await act(async () => root?.render(h(TasksDesk, {
+      rows: ROWS, now: NOW, base: "/aplikacija", order: "rok", onOrder: vi.fn(),
+      suggestion: { step: { reason: "obavijesti", route: null, row: null, label: null, dueAt: null },
+        content: h("section", { id: "suggestion" }) },
+    })));
+    const before = () => host.querySelector("#suggestion")?.nextElementSibling?.hasAttribute("data-order");
+    expect(before()).toBe(true);
+    search(host, "bez podudaranja");
+    expect(host.querySelector("[data-order]")?.nextElementSibling?.id).toBe("suggestion");
+    escape(host);
+    expect(before()).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

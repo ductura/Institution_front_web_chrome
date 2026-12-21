@@ -37,6 +37,29 @@ describe("anchorRange", () => {
     expect(textAt(doc, anchorRange(doc, anchor))).toBe("temu");
   });
 
+  it("keeps the second occurrence across an insertion, then loses it when only the first remains", () => {
+    const text = "Prvi vrt. Drugi vrt.";
+    const start = text.lastIndexOf("vrt");
+    const anchor = createTextAnchor({ nodeId: A, nodeText: text, start, end: start + 3 });
+    const moved = "Novi uvod. " + text;
+    const from = 1 + moved.lastIndexOf("vrt");
+    expect(anchorRange(docOf(para(A, moved)), anchor)).toEqual({ from, to: from + 3 });
+    expect(anchorRange(docOf(para(A, "Prvi vrt. Drugi park.")), anchor)).toBeNull();
+    expect(anchorRange(docOf(para(A, "Prvi vrt.")), anchor)).toBeNull();
+    expect(anchorRange(docOf(para(A, text)), anchor)).toEqual({ from: start + 1, to: start + 4 });
+  });
+
+  it("does not jump to a later copy after the first occurrence is deleted", () => {
+    const anchor = anchorIn(A, "Prvi vrt. Drugi vrt.", "vrt");
+    expect(anchorRange(docOf(para(A, "Drugi vrt.")), anchor)).toBeNull();
+  });
+
+  it("waits for block identity to be unique after copying a paragraph", () => {
+    const anchor = anchorIn(A, "Zeleni vrt.", "vrt");
+    expect(anchorRange(docOf(para(A, "Zeleni vrt."), para(A, "Zeleni vrt.")), anchor)).toBeNull();
+    expect(anchorRange(docOf(para(A, "Zeleni vrt."), para(B, "Zeleni vrt.")), anchor)).toEqual({ from: 8, to: 11 });
+  });
+
   it("gives no place when the paragraph is gone, the quote is gone or it is ambiguous", () => {
     const anchor = anchorIn(A, "Jedna rečenica.", "rečenica");
     expect(anchorRange(docOf(para(B, "Jedna rečenica.")), anchor)).toBeNull();

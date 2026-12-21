@@ -61,6 +61,7 @@ export const comparisonHr = {
   draftHint: "Usporedba s trenutnim nacrtom trenutačno nije dostupna; usporediti se mogu samo poslane verzije.",
   openComments: "Otvori komentare",
   openReview: "Otvori Pregled",
+  compactVersion: (revision: number, minute: string) => `V${revision} · ${formatMinute.format(new Date(minute))}`,
   version: (revision: number, minute: string) =>
     `Predaja, ${formatMinute.format(new Date(minute))}, verzija ${revision}`,
   added: (n: number) => `Dodano ${wordCount(n)}`,

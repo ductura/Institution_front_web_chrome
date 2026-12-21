@@ -19,3 +19,13 @@ describe("runsOf", () => {
     expect(run?.height).toBe(20);
   });
 });
+
+// Rendering a page in pdf.js 6 requests the optional-content configuration through
+// this cache method. Chromium 143 and Node 24 lack it before the reader is loaded.
+it("provides the cache operation required to render a PDF on older engines", () => {
+  const cache = new Map<string, number>() as Map<string, number> & {
+    getOrInsertComputed(key: string, compute: () => number): number;
+  };
+  expect(cache.getOrInsertComputed("page", () => 1)).toBe(1);
+  expect(cache.getOrInsertComputed("page", () => 2)).toBe(1);
+});

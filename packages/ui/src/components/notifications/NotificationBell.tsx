@@ -34,8 +34,12 @@ export type NotificationEntry = {
   read: boolean;
   /** Where it leads (the work); a plain link, so it works without script too. */
   href: string;
+  /** Opaque grouping key when several subjects share one destination. Never rendered. */
+  subject?: string;
   /** What it is about; a plain bell when the host does not say. */
   kind?: NotificationKind | undefined;
+  /** False when kind only supplies the icon and the server has no mute for this line. */
+  canMute?: boolean;
   /** When it came, as an ISO instant: the panel groups by it (Danas, Jučer, Ranije). */
   at?: string | undefined;
   /** The deadline a reminder is about, as an ISO instant, when the host knows it: the line counts the days to it. */
@@ -201,7 +205,7 @@ const timeOf = (at: number) => new Intl.DateTimeFormat("hr-HR", { hour: "2-digit
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
 
-const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.kind !== undefined && hidden.kinds.has(e.kind));
+const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.canMute !== false && e.kind !== undefined && hidden.kinds.has(e.kind));
 
 /**
  * The bell of the glass rail (WEB-1702, VIZ-OBAVIJESTI): the last place above the avatar, with a blue
@@ -299,11 +303,20 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   // Daniel 3. 12.: what goes to the archive can come straight back; the foot offers "Poništi" for a few seconds.
   // It remembers only what the action itself put away, so taking it back leaves any later change alone.
   const [undo, setUndo] = useState<{ ids: ReadonlySet<string>; snoozedIds: ReadonlySet<string>; kind: NotificationKind | null; note: string } | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (undoTimer.current !== null) clearTimeout(undoTimer.current); }, []);
+  const [undoFocused, setUndoFocused] = useState(false);
+  const [undoHovered, setUndoHovered] = useState(false);
+  useEffect(() => {
+    if (!undo || (open && (undoFocused || undoHovered))) return;
+    const timer = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undo, open, undoFocused, undoHovered]);
   const offerUndo = (put: { ids?: readonly string[]; snoozedIds?: readonly string[]; kind?: NotificationKind; note?: string }) => {
     if (labels.undo === undefined) return;
-    const note = put.note ?? labels.archived ?? "";
+    const message = put.note ?? labels.archived ?? "";
+    const count = put.ids?.length ?? put.snoozedIds?.length ?? 0;
+    const note = count > 1 ? `${message} · ${labels.count(count)}` : message;
+    setUndoFocused(false);
+    setUndoHovered(false);
     setUndo({
       ids: new Set((put.ids ?? []).filter((id) => !hidden.ids.has(id))),
       snoozedIds: new Set((put.snoozedIds ?? []).filter((id) => !snoozed.has(id))),
@@ -311,8 +324,6 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       note,
     });
     if (note !== "") setSaid(note);
-    if (undoTimer.current !== null) clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
   };
   const takeBack = () => {
     if (undo === null) return;
@@ -339,7 +350,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const restore = (bundle: Bundle<NotificationEntry>) => {
     const lines = new Set([bundle.head.id, ...bundle.rest.map((e) => e.id)]);
     if ([...lines].some((id) => snoozed.has(id))) changeSnoozed(new Map([...snoozed].filter(([id]) => !lines.has(id))));
-    changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => k !== bundle.head.kind)) });
+    changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => bundle.head.canMute === false || k !== bundle.head.kind)) });
   };
   // A menu action takes its row (and the menu) out of the list: the focus goes to the nearest line still there,
   // the next ones first, else to the panel's heading, so it never falls to the page behind.
@@ -416,8 +427,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-      if (menu !== null) setMenu(null);
-      else if (settingsOpen) closeSettings();
+      if (menu !== null) {
+        panel.current?.querySelector<HTMLButtonElement>(`.${styles.more}[aria-expanded="true"]`)?.focus();
+        setMenu(null);
+      } else if (settingsOpen) closeSettings();
       else close(true);
     };
     const onDown = (event: PointerEvent) => {
@@ -675,7 +688,22 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         </div>
         {status === "ready" && entries.length > 0 ? (
           <SegmentedControl slide className={styles.views} label={labels.filter} value={view}
-            options={views.map((v) => ({ value: v, label: viewWord(v) }))} onChange={(v) => setFilter(v as View)} />
+            options={views.map((v) => {
+              const word = viewWord(v);
+              if (v !== "snoozed" && v !== "archived") return { value: v, label: word };
+              const count = v === "snoozed" ? snoozedOnes.length : archivedOnes.length;
+              return {
+                value: v, title: word, ariaLabel: word,
+                label: (
+                  <>
+                    <span className={styles.viewSymbol} aria-hidden="true" data-count={badgeText(count)}>
+                      <RailIcon name={v === "snoozed" ? "hourglass" : "archive"} className={styles.icon} />
+                    </span>
+                    <span className={styles.viewWord}>{word}</span>
+                  </>
+                ),
+              };
+            })} onChange={(v) => setFilter(v as View)} />
         ) : null}
         {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
         {status === "ready" && kindsHere.length > 1 ? (
@@ -742,6 +770,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                     const isOpen = expanded.has(entry.id);
                     const lineHidden = isHidden(entry);
                     const menuOpen = menu === entry.id;
+                    const groupId = `${panelId}-group-${entry.id}`;
+                    const subject = many ? `${entry.text} (${labels.count(bundle.rest.length + 1)})` : entry.text;
                     return (
                       <li key={entry.id} className={styles.item} data-read={bundle.read} data-kind={entry.kind} data-hidden={lineHidden ? "true" : undefined}
                         data-leaving={leaving.has(entry.id) ? "true" : undefined} data-new={arrived.has(entry.id) ? "true" : undefined} style={{ "--i": order++ } as CSSProperties}>
@@ -756,7 +786,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                           </span>
                           {meta(entry, group.group, bundle.read)}
                         </a>
-                        {!lineHidden && entry.kind !== undefined ? (
+                        {!lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
                           <span className={styles.actions}>
                             <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
                               onClick={() => setMenu(menuOpen ? null : entry.id)}>
@@ -764,7 +794,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             </button>
                           </span>
                         ) : null}
-                        {menuOpen && !lineHidden && entry.kind !== undefined ? (
+                        {menuOpen && !lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
                           <div className={styles.menu}>
                             <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
                               <RailIcon name="bellOff" className={styles.icon} />
@@ -775,20 +805,20 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                         {/* The row's own actions (DIZ-OBAVIJESTI-RADNJE): small words under the line, each named with the line's text. */}
                         <span className={styles.rowActions}>
                           {!lineHidden && !bundle.read && onMarkRead !== undefined ? (
-                            <button type="button" className={styles.rowAction} aria-label={labels.markWord !== undefined && labels.rowAction !== undefined ? labels.rowAction(labels.markWord, entry.text) : labels.markOne(entry.text)} onClick={(event) => markBundle(bundle, event.currentTarget)}>
+                            <button type="button" className={styles.rowAction} aria-label={labels.markWord !== undefined && labels.rowAction !== undefined ? labels.rowAction(labels.markWord, subject) : labels.markOne(subject)} onClick={(event) => markBundle(bundle, event.currentTarget)}>
                               <RailIcon name="check" className={styles.icon} />
                               {labels.markWord ?? null}
                             </button>
                           ) : null}
                           {!lineHidden && entry.archivable !== false && labels.snooze !== undefined ? (
-                            <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.snooze, entry.text) ?? labels.snooze}
+                            <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.snooze, subject) ?? labels.snooze}
                               onClick={(event) => { focusNearLine(event.currentTarget); snoozeBundle(bundle); }}>
                               <RailIcon name="hourglass" className={styles.icon} />
                               {labels.snooze}
                             </button>
                           ) : null}
                           {!lineHidden && entry.archivable !== false ? (
-                            <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.hideOne, entry.text) ?? labels.hideOne}
+                            <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.hideOne, subject) ?? labels.hideOne}
                               onClick={(event) => { focusNearLine(event.currentTarget); hideBundle(bundle); }}>
                               <RailIcon name="archive" className={styles.icon} />
                               {labels.hideOne}
@@ -799,7 +829,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                               {view === "snoozed" && labels.returnsAt !== undefined && (snoozed.get(entry.id) ?? 0) > 0 ? (
                                 <span className={styles.returns}>{labels.returnsAt(timeOf(snoozed.get(entry.id) ?? 0))}</span>
                               ) : null}
-                              <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.restore, entry.text) ?? labels.restore}
+                              <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.restore, subject) ?? labels.restore}
                                 onClick={(event) => { focusNearLine(event.currentTarget); restore(bundle); }}>
                                 <RailIcon name="back" className={styles.icon} />
                                 {labels.restore}
@@ -809,12 +839,12 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                         </span>
                         {many ? (
                           <>
-                            <button type="button" className={styles.rest} aria-expanded={isOpen} onClick={() => toggleRest(entry.id)}>
+                            <button type="button" className={styles.rest} aria-expanded={isOpen} aria-controls={isOpen ? groupId : undefined} onClick={() => toggleRest(entry.id)}>
                               <RailIcon name="chevron" className={styles.restIcon} />
                               {isOpen ? labels.hideRest : labels.showRest(bundle.rest.length)}
                             </button>
                             {isOpen ? (
-                              <ul className={styles.sub}>
+                              <ul id={groupId} className={styles.sub}>
                                 {bundle.rest.map((e) => (
                                   <li key={e.id}>
                                     <a className={styles.subEntry} data-read={e.read} href={e.href} onClick={() => { close(false); onOpenEntry(e); }}>
@@ -838,7 +868,9 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         {undo !== null ? (
           <div className={styles.foot}>
             <span className={styles.undoNote} aria-hidden="true">{undo.note}</span>
-            <button type="button" className={styles.markAll} onClick={takeBack}>
+            <button type="button" className={styles.markAll} onClick={takeBack}
+              onFocus={() => setUndoFocused(true)} onBlur={() => setUndoFocused(false)}
+              onMouseEnter={() => setUndoHovered(true)} onMouseLeave={() => setUndoHovered(false)}>
               <RailIcon name="back" className={styles.icon} />
               {labels.undo}
             </button>

@@ -109,7 +109,7 @@ describe("student toolbar over the editor", () => {
   it("offers the print preview and the copy in Izvezi", () => {
     const e = editorWith();
     expect(exportMenuItems(e).map((i) => [i.id, i.label, i.hint, !!i.disabled])).toEqual([
-      ["docx", "Word (.docx)", "kućni stil FPZG", false], ["print", "Pregled ispisa", "A4 po FPZG-u", false], ["copy", "Stavi tekst rada u međuspremnik", undefined, false],
+      ["docx", "Word (.docx)", "verzija s poslužitelja", false], ["print", "Pregled ispisa", "PDF i Word", false], ["copy", "Stavi tekst rada u međuspremnik", undefined, false],
       ["txt", "Obični tekst (.txt)", undefined, false],
     ]);
     expect(exportMenuItems(null).find((i) => i.id === "txt")!.disabled).toBe(true);

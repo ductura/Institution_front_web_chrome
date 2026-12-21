@@ -88,6 +88,15 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
     expect(readPackage).toHaveBeenCalledTimes(1);
   });
 
+  it("mounts the export overview only when the port can read it (NTE-MER-1)", async () => {
+    expect((await mount({})).querySelector('[data-testid="merlin-sync"]')).toBeNull();
+    document.body.innerHTML = "";
+    const readSync = vi.fn<NonNullable<MerlinPort["readSync"]>>().mockResolvedValue({ kind: "ready", items: [] });
+    const host = await mount({ port: { ...port, readSync } });
+    expect(host.querySelector('[data-testid="merlin-sync"]')).not.toBeNull();
+    expect(readSync).toHaveBeenCalledWith("a1");
+  });
+
   it("focuses the select on a page opened by a choice, and only there", async () => {
     let host = await mount({});
     expect(document.activeElement).toBe(document.body);

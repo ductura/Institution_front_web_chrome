@@ -372,11 +372,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   });
-  test("1440: one top bar, no view switch or header tools; Prikaz has Kako vidi nastavnik, Povijest rada, Prečaci, the sheet", async ({ page }) => {
+  test("1440: the draft has Mentor for comments and no teacher preview in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
     // ED-TRAKA-GORE (Daniel 12. 12.): the mark and the title on the left, Fokus and Predaja rada on the right; since
-    // STUD-0 (13. 12.) the editing group is its own row above the sheet. Povijest, Prečaci, the sheet's colour and "Kako vidi nastavnik" are in Prikaz.
+    // STUD-0 (13. 12.) the editing group is its own row above the sheet. Povijest, Prečaci, and the sheet's colour are in Prikaz.
     const header = page.locator("[data-editor-chrome] header").first();
     await expect(header).toHaveAttribute("data-one-bar", "");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
@@ -394,10 +394,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
     await expect(header.getByRole("link", { name: "Predaj rad" })).toBeVisible();
 
-    // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
-    // ED-MENTOR-POGLED: "Kako vidi nastavnik" is the Mentor switch in the top bar, no longer a Prikaz entry.
     await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toHaveCount(0);
     await expect(page.locator("header button[data-mentor-switch]").first()).toBeVisible();
     await page.keyboard.press("Escape");
@@ -1042,6 +1040,13 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
     await page.setViewportSize({ width, height });
     if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
+    // Resizing changes the sheet before the pagination pass updates its gaps.
+    // Wait for that pass before positioning the page for either screenshot.
+    await expect.poll(() => editor.evaluate((el) => {
+      const sheet = el.closest("article");
+      return sheet !== null && sheet.clientWidth > 0 &&
+        sheet.style.getPropertyValue("--pg-w") === `${sheet.clientWidth}px`;
+    })).toBe(true);
     await page.locator("main:has(> .sheet)").evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: `test-results/student-editor-preview/naslov-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
     const paragraph = editor.getByText("Kako zajednički vrt", { exact: false }).last();

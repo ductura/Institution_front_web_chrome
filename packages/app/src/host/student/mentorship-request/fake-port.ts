@@ -60,15 +60,19 @@ export function fakeMentorshipServer(studentName = "Iva Ogledna") {
         })),
       });
     }
-    const body = input.body as { requestId: string; decision: "approve" | "decline"; reason?: string };
-    const row = find(body.requestId);
-    // Like the server: an unknown request is a 409, the same as a decided one.
-    if (row === undefined || row.state !== "requested") return fail(409, "conflict");
-    row.state = body.decision === "approve" ? "approved" : "declined";
+    const requestId = input.params?.requestId ?? "";
+    const approve = call === "mentorship.request-approve.post";
+    const row = find(requestId);
+    // Like the server: an unknown request is a 404; a repeated approval answers the same mentorship.
+    if (row === undefined) return fail(404, "not_found");
+    if (approve && row.state === "approved") return ok({ requestId, state: "approved", mentorshipId: row.mentorshipId });
+    if (row.state !== "requested") return fail(409, "conflict");
+    row.state = approve ? "approved" : "declined";
     row.endedAt = clock();
-    row.mentorshipId = body.decision === "approve" ? row.requestId : null;
-    if (body.reason !== undefined) row.reason = body.reason;
-    return ok(body.decision === "approve" ? { decision: "approve", mentorshipId: row.requestId } : { decision: "decline" });
+    row.mentorshipId = approve ? row.requestId : null;
+    const reason = input.body?.reason;
+    if (reason !== undefined) row.reason = reason;
+    return ok(approve ? { requestId, state: "approved", mentorshipId: row.requestId } : { requestId, state: "declined" });
   };
 
   const works: MentoredWorksCall = async () => ok({

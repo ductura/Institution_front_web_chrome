@@ -67,7 +67,7 @@ export const SCREENS: readonly Screen[] = [
   // NAZ-ULOGE-ADRESE: the teacher's own address of the same page.
   { name: "nastavnik: statistička analiza", path: "/nastavnik/statisticka-analiza", role: "teacher" },
   // Operator (WEB-NUZ-OPERATER): its own page in the host, no longer public.
-  { name: "operater: mjerila pilota", path: "/operater/mjerila-pilota", role: "network_engineer" },
+  { name: "operater: mjerila pilota", path: "/operater/mjerila-pilota", role: "operator" },
   // Teacher.
   { name: "nastavnik: kolegiji", path: "/nastavnik/moji-kolegiji", role: "teacher" },
   { name: "nastavnik: kolegiji i kodovi za upis", path: "/nastavnik/kolegiji-i-kodovi", role: "teacher" },
@@ -103,10 +103,11 @@ export const SCREENS: readonly Screen[] = [
   { name: "administrator: asistent na fakultetu", path: "/ustanova/postavke-fakulteta/asistent", role: "institution_admin" },
   { name: "student: moja prava", path: "/moja-prava", role: "student" },
   { name: "administrator: korištenje sustava", path: "/ustanova/koristenje-sustava", role: "institution_admin" },
-  { name: "operater: potrošnja po ustanovi", path: "/operater/potrosnja", role: "network_engineer" },
+  { name: "operater: potrošnja po ustanovi", path: "/operater/potrosnja", role: "operator" },
   { name: "administrator: čuvanje podataka", path: "/ustanova/cuvanje-podataka", role: "institution_admin" },
   { name: "administrator: izvoz podataka studenta", path: "/ustanova/izvoz-podataka", role: "institution_admin" },
   { name: "administrator: dnevnik radnji", path: "/ustanova/dnevnik-radnji", role: "institution_admin" },
+  { name: "administrator: radnje operatera", path: "/ustanova/radnje-operatera", role: "institution_admin" },
   { name: "administrator: prijave problema", path: "/ustanova/prijave-problema", role: "institution_admin" },
   { name: "administrator: znak ustanove", path: "/ustanova/znak-ustanove", role: "institution_admin" },
 ];

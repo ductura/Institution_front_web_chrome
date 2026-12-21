@@ -30,7 +30,7 @@ let root: Root | null = null;
 let seen: (number | null)[] = [];
 
 function Probe({ hash, submitted, alive, enabled = true, read }: Props & { read: VersionsRead }) {
-  seen.push(useShownRevision("d1", hash, submitted, () => alive, enabled, read));
+  seen.push(useShownRevision("d1", hash, submitted, () => alive, enabled, read, async () => ({ kind: "unchanged", submitted: false })));
   return null;
 }
 

@@ -34,16 +34,34 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
-import { changeOf, type AiTransferBinding, type EvidenceRecorder } from "./capture";
+import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
 
 /*
- * ORIG-REGISTAR-WEB: the three marks below are kept by the transaction's identity, like `isStoredLoad`, not
+ * ORIG-REGISTAR-WEB: the marks below are kept by the transaction's identity, like `isStoredLoad`, not
  * as a `setMeta` key. A meta is a plain string any code holding the view can set (`tr.setMeta("findReplace$",
  * true)`), so it could pass typed or pasted text off as an editor change or an assistant's text. Only the
  * code that builds the transaction can put it in a registry.
  */
 const citationForms = new WeakSet<Transaction>();
 const findReplaces = new WeakSet<Transaction>();
+const studioImports = new WeakMap<Transaction, StudioImportBinding>();
+
+// The user-confirmed transaction carries the receipt into the canonical v4
+// event. Do not copy any package bytes, block history or mutable references.
+export function asStudioImport<T extends Transaction>(tr: T, binding: StudioImportBinding): T {
+  const { importId, importManifestSha256 } = binding;
+  studioImports.set(tr, Object.freeze({ importId, importManifestSha256 }));
+  return tr;
+}
+
+function studioImportOf(transactions: readonly Transaction[]): StudioImportBinding | undefined {
+  for (const tr of transactions) {
+    const binding = studioImports.get(tr);
+    if (binding) return binding;
+  }
+  return undefined;
+}
+
 const aiTransfers = new WeakMap<Transaction, AiTransferBinding | null>();
 
 /**
@@ -455,7 +473,7 @@ export function sourceOfChange(
   // 1. Undo and Redo, by key, toolbar or command (P3).
   if (transactions.some((tr) => isHistoryTransaction(tr))) return "unattributed";
   // 1b. Find and replace: a program change, even with a key in the same task.
-  if (isFindReplace(transactions)) return "unattributed";
+  if (isFindReplace(transactions) || studioImportOf(transactions)) return "unattributed";
   // 1c. An assistant's text: a program change; the recorder writes `ai-transfer` from the binding alone.
   if (aiTransferOf(transactions) !== undefined) return "unattributed";
   const uiEvent = transactions.map((tr) => tr.getMeta("uiEvent") as unknown).find(isStandalone);
@@ -488,10 +506,11 @@ export function recordWithSource(
   const source = sourceOfChange(transactions, observation);
   // The form's text and a find and replace are never one event with typing before or after them.
   const aiTransfer = aiTransferOf(transactions);
-  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || aiTransfer !== undefined;
+  const studioImport = studioImportOf(transactions);
+  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || studioImport !== undefined || aiTransfer !== undefined;
   if (standalone) recorder.close();
   const change = changeOf(transactions, source, at);
-  recorder.record(aiTransfer ? { ...change, aiTransfer } : change);
+  recorder.record(studioImport ? { ...change, studioImport } : aiTransfer ? { ...change, aiTransfer } : change);
   if (standalone) recorder.close();
   return source;
 }

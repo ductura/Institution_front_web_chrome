@@ -87,6 +87,10 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
  * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // Validate the submission selected in the return dialog with the extract until the package supports it.
+  "work.return-for-revision.post",
+  // The published comment bank predates category. The server extract checks both names and explicit null.
+  "teacher.comment-bank.post", "teacher.comment-bank-entry.put",
   // The exact committed restore revision is optional in server API 1.356.0; the installed package predates it.
   "work.restore.post",
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
@@ -110,6 +114,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // The published client predates opt-in moderation and returned review attempts.
   // Validate moderated and previousReviewId with the 1.353.0 extract.
   "peer-review.round.put", "student.peer-review.post",
+  // AI-RAZINE-KOLEGIJ-SRV (SRV #1846): the package's course bodies name no `aiLevelKey` (the institution's AI level
+  // for the course); the extract's routes take it. A course without one still goes by the package.
+  "institution.courses.post", "institution.admin-courses.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
@@ -282,16 +289,52 @@ function onlyNamed(names: ReadonlySet<string> | null, value: unknown): boolean {
 }
 
 // Institution_server 5e51ed5, server/contracts/routes/{profile,evidence}.ts.
+// Institution_server #1841 (1.400.0). Remove when the generated extract
+// includes context. Older responses omit it. Keep each variant closed.
+const conversationContext: Schema = {
+  anyOf: [
+    { type: "null" },
+    {
+      type: "object", additionalProperties: false, required: ["kind", "courseId"],
+      properties: {
+        kind: { type: "string", const: "course" },
+        courseId: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+      },
+    },
+    {
+      type: "object", additionalProperties: false, required: ["kind", "workId"],
+      properties: { kind: { type: "string", const: "work" }, workId: { type: "string", minLength: 1, maxLength: 256 } },
+    },
+  ],
+};
+
+function conversationResponse(schema: Schema, list: boolean): Schema {
+  if (typeof schema !== "object" || !schema.properties) return schema;
+  const fields = schema.properties as Record<string, Schema>;
+  const rows = fields.conversations;
+  const item = list && typeof rows === "object" ? rows.items as Schema : fields.conversation;
+  if (!item || typeof item !== "object" || typeof item.properties !== "object" || !item.properties) return schema;
+  const conversation = { ...item, properties: { context: conversationContext, ...item.properties } };
+  if (!list) return { ...schema, properties: { ...fields, conversation } };
+  if (typeof rows !== "object") return schema;
+  return { ...schema, properties: { ...fields, conversations: { ...rows, items: conversation } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
+// SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
+// one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
+  const { roles } = schema.properties as Record<string, Schema>;
   return {
     ...schema,
     properties: {
       mentorshipEligible: { type: "boolean" },
+      operator: { type: "boolean" },
+      appAdmin: { type: "boolean" },
       unit: { anyOf: [
         { type: "null" },
         {
@@ -303,6 +346,7 @@ function currentResponseSchema(id: string, schema: Schema): Schema {
         },
       ] },
       ...schema.properties,
+      ...(typeof roles === "object" ? { roles: { ...roles, minItems: 0 } } : {}),
     },
   };
 }
@@ -319,7 +363,9 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
   const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
   if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
-  const expected = status === 200 ? currentResponseSchema(id, schema) : schema;
+  const expected = id === "messages.conversations.get" && status === 200 ? conversationResponse(schema, true)
+    : id === "messages.conversations.post" && status === 201 ? conversationResponse(schema, false)
+    : status === 200 ? currentResponseSchema(id, schema) : schema;
   return body !== undefined && matchesSchema(expected, body);
 }
 
@@ -470,6 +516,21 @@ function unreadableStatus(status: number): number {
 /** The browser's own transport, for a caller that wraps it before handing it to createApi (WEB-38). */
 export const browserTransport: typeof fetch = (input, init) => fetch(input, init);
 
+/** Request a confirmation only for the teacher's current first page of versions.
+ * Keep the fingerprint off unrelated API calls and the live channel. */
+export function shownVersionsApi(
+  hash: string, submitted: boolean, receive: (value: string | null) => void, options: ApiOptions = {},
+) {
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("ductus-shown-state", (submitted ? "submitted:" : "live:") + hash);
+    const response = await (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
+    receive(response.headers.get("ductus-shown-revision"));
+    return response;
+  };
+  return createApi({ ...options, fetchImpl });
+}
+
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const transport: typeof fetch = options.fetchImpl ?? browserTransport;
@@ -564,6 +625,11 @@ export const SESSION_PATH = "/api/v1/me";
 /** Account kinds that sign in at an institution (Institution_server server/roles/account-kinds.ts). */
 export const SESSION_ROLES = ["student", "teacher", "institution_admin", "network_engineer"] as const;
 export type SessionRole = (typeof SESSION_ROLES)[number];
+/**
+ * ARH-B2: whom the server admits to a page. The platform's operator and the application administrator are no role at
+ * an institution: the server keeps them on lists of its own and says so in `operator` and `appAdmin` of the session.
+ */
+export type AccountKind = SessionRole | "operator" | "app_admin";
 
 export type Session = {
   /** The role the shell shows: institution_admin, then teacher, then student, then any other; null without one. */
@@ -573,7 +639,16 @@ export type Session = {
   /** The institution's display name, shown in the shell. */
   readonly institution: string | null;
   readonly institutionSlug: string | null;
+  /** On the server's operator list, with or without the second factor confirmed; absent = not. */
+  readonly operator?: true;
+  /** On the server's list of application administrators; absent = not. */
+  readonly appAdmin?: true;
 };
+
+/** Every kind the account is, for the pages kept by account (`accounts` of the route table). */
+export function accountsOf(session: Pick<Session, "roles" | "operator" | "appAdmin">): readonly AccountKind[] {
+  return [...session.roles, ...(session.operator === true ? ["operator" as const] : []), ...(session.appAdmin === true ? ["app_admin" as const] : [])];
+}
 
 export type SessionRead =
   | { readonly kind: "signedIn"; readonly session: Session }
@@ -620,6 +695,8 @@ export function parseSession(body: unknown): Session | null {
     displayName: text(own(body, "displayName")),
     institution: institutionName ?? text(own(body, "institutionName")),
     institutionSlug: typeof slug === "string" && /^[a-z0-9-]{2,32}$/.test(slug) ? slug : null,
+    ...(own(body, "operator") === true ? { operator: true as const } : {}),
+    ...(own(body, "appAdmin") === true ? { appAdmin: true as const } : {}),
   };
 }
 

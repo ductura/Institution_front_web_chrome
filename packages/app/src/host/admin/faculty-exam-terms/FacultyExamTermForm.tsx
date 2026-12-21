@@ -12,7 +12,7 @@ import {
 } from "./model";
 import styles from "./terms.module.css";
 
-const realCall = () => createApi() as unknown as TermsCall;
+const realCall = (): TermsCall => createApi();
 
 /** The entry form (with end and kind) and the list of the standing periods, each withdrawable. */
 export function FacultyExamTermForm({ call = realCall, dialog = false }: { call?: () => TermsCall; dialog?: boolean }) {

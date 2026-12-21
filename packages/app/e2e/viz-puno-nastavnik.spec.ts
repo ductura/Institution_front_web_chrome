@@ -39,8 +39,12 @@ for (const width of [390, 1280]) {
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
       await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
+      // The compact submissions panel keeps enrolment and role details under Više za kolegij.
+      const more = main(page).getByText("Više za kolegij", { exact: true });
+      await more.press("Enter");
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();
+      await more.press("Enter");
       // Daniel 8. 12.: each assignment is a task card; its facts and entries open in place behind the chevron, by keyboard.
       const chevrons = main(page).getByRole("button", { name: /^Pojedinosti zadatka: / });
       for (let i = 0; i < (await chevrons.count()); i++) {
@@ -86,7 +90,10 @@ for (const width of [390, 1280]) {
       await axe(page, info, `mentorstva-${width}-${theme}`);
       await follow(page, "Otvori rad");
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${DOKUMENT_T1}$`));
-      await expect(main(page).getByText("Student A, Rad").first()).toBeVisible();
+      // ED-NASTAVNIK-ISTA-LJUSKA: a draft being written opens in the student's own frame (STUD-0): its bar keeps the student
+      // and the work's kind for screen readers only, and the sheet shows the author above the text.
+      await expect(main(page).locator("[data-teacher-live] header").getByText(/^Student A, /)).toBeAttached();
+      await expect(main(page).getByText("Student A", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText(/^U pisanju/).first()).toBeVisible();
       await axe(page, info, `mentorski-rad-${width}-${theme}`);
     });
@@ -121,4 +128,28 @@ test("MK-16: a slot is confirmed by keyboard, and the page records the server's 
   await expect(confirm).toHaveCount(0);
   await expect(main(page).getByText(/potvrđen/i).first()).toBeVisible();
   await axe(page, info, "termin-potvrden");
+});
+
+test("MK-16: a live draft keeps replay and a way out of student preview across phone rotation", async ({ page }) => {
+  await teacher(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const path = `/aplikacija/nastavnik/rad/${DOKUMENT_T1}`;
+  await page.goto(path);
+  const bar = page.locator("header[data-teacher-live][data-one-bar]");
+  const preview = bar.getByRole("button", { name: "Student", exact: true });
+  const replay = bar.getByRole("link", { name: "Reprodukcija" });
+  await preview.click();
+  await expect(preview).toHaveAttribute("aria-pressed", "true");
+  for (const width of [641, 640, 390, 380, 320, 844]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
+    for (const control of [preview, replay, bar.getByRole("button", { name: "Studio" }), bar.getByRole("button", { name: /^Plan dorade/ })]) {
+      await expect(control).toBeInViewport({ ratio: 0.99 });
+    }
+    await expect(replay).toHaveAttribute("href", new RegExp(`${DOKUMENT_T1}/reprodukcija`));
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await preview.click();
+  await expect(preview).toHaveAttribute("aria-pressed", "false");
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
 });

@@ -7,6 +7,7 @@
 import { createApi } from "../../../../../../src/client/api.ts";
 
 import { commentBankMessages as text } from "./messages.hr";
+import { isBankCategory } from "./model";
 import type {
   BankEntry, BankInput, BankRead, BankRemove, BankSave, BankUpdate, CommentBankPort, DraftAnchor, DraftCommentsPort, DraftSave, DraftsRead,
   PublishResult, WorkComment,
@@ -69,7 +70,7 @@ export function draftCommentsPortFor(call: () => Call = () => createApi()): Draf
 }
 
 const entryOf = (id: string, input: BankInput): BankEntry =>
-  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, body: input.text });
+  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, category: input.category, body: input.text });
 
 export function commentBankPortFor(call: () => Call = () => createApi()): CommentBankPort {
   return {
@@ -77,8 +78,9 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
       try {
         const answer = await call()("teacher.comment-bank.get", { params: undefined, query: undefined, body: undefined });
         if (!answer.ok) return { kind: "unavailable" };
+        if (answer.body.entries.some(({ category }) => category != null && !isBankCategory(category))) return { kind: "unavailable" };
         const entries: BankEntry[] = answer.body.entries.map((entry) => ({
-          id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, body: entry.text,
+          id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, category: entry.category ?? null, body: entry.text,
         }));
         return { kind: "ready", entries };
       } catch {
@@ -97,7 +99,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
     },
     async save(input: BankInput): Promise<BankSave> {
       try {
-        const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label } });
+        const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category } });
         if (!answer.ok) {
           if (answer.status === 401) return { kind: "signedOut" };
           // The input was checked before sending, so a 422 means the bank is full.
@@ -113,7 +115,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
     },
     async update(entryId, input: BankInput): Promise<BankUpdate> {
       try {
-        const answer = await call()("teacher.comment-bank-entry.put", { params: { entryId }, query: undefined, body: { text: input.text, kind: input.kind, label: input.label } });
+        const answer = await call()("teacher.comment-bank-entry.put", { params: { entryId }, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category } });
         if (answer.ok) return { kind: "updated", entry: entryOf(entryId, input) };
         if (answer.status === 401) return { kind: "signedOut" };
         // Another teacher's entry and a missing one answer alike (404): it is not there for this teacher.

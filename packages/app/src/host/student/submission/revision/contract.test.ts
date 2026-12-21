@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
-import { readRevisionRequest, type RevisionCall } from "./contract";
+import { readReturnsByAssignment, readRevisionRequest, type RevisionCall } from "./contract";
 import { revisionText } from "./messages.hr";
 
 const TARGET = "a5000000-0000-4000-8000-000000000001";
@@ -43,5 +43,31 @@ describe("notifications.returned-for-revision.list.get (PO-40)", () => {
 
   it("holds no forbidden term", () => {
     for (const value of Object.values(revisionText)) expect(findForbiddenTerms(value, "hr")).toEqual([]);
+  });
+});
+
+describe("older returns", () => {
+  const cursor = "00000000-0000-4000-8000-000000000001";
+  const other = "00000000-0000-4000-8000-000000000002";
+  const first = { notifications: [item(cursor, other, "2026-11-25T09:00:00.000Z")], nextBefore: cursor };
+  const last = { notifications: [item(other, TARGET, "2026-11-21T09:00:00.000Z")], nextBefore: null };
+  it("uses the cursor for both the list and the detail and stops once a detail is found", async () => {
+    const calls: unknown[] = [];
+    const call: RevisionCall = async (_, { query }) => {
+      calls.push(query);
+      return { ok: true, status: 200, body: query?.before === cursor ? last : first };
+    };
+    expect((await readReturnsByAssignment(call))?.size).toBe(2);
+    expect(await readRevisionRequest(call, TARGET)).toMatchObject({ request: { id: other } });
+    expect(await readRevisionRequest(call, other)).toMatchObject({ request: { id: cursor } });
+    expect(calls).toEqual([undefined, { before: cursor }, undefined, { before: cursor }, undefined]);
+  });
+  it("stops a repeated cursor and rejects partial results on expiration", async () => {
+    const repeated: RevisionCall = async () => ({ ok: true, status: 200, body: first });
+    expect(await readReturnsByAssignment(repeated)).toBeNull();
+    const expired: RevisionCall = async (_, { query }) => query
+      ? { ok: false, status: 401, code: "unauthorized" } : { ok: true, status: 200, body: first };
+    expect(await readRevisionRequest(expired, TARGET)).toEqual({ kind: "session-expired" });
+    expect(await readReturnsByAssignment(expired)).toBeNull();
   });
 });

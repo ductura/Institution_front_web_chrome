@@ -6,6 +6,7 @@ import { timeOf } from "./model";
 import { readRecord, type AddinRecord, type Read, type RecordText } from "./read";
 import { addinWordText as t } from "./messages.hr";
 import styles from "./AddinWordPage.module.css";
+import { useRegion } from "../../settings/region/use-region";
 
 type Props = {
   assignmentId: string;
@@ -24,6 +25,7 @@ export function SnapshotReplay({ linkId, ...props }: Props & { linkId: string })
 }
 
 function Sequence({ assignmentId, here, records, call }: Props) {
+  const region = useRegion("hr");
   const [attempt, retry] = useState(0);
   // Polling can append a snapshot or move an older one beyond the visible page.
   // Never switch the reader to a different document state at the same offset.
@@ -60,7 +62,7 @@ function Sequence({ assignmentId, here, records, call }: Props) {
       <Button tone="quiet" disabled={!index} onClick={() => seek(index - 1)}>{t.previous}</Button>
       <Button tone="quiet" disabled={index === last} onClick={() => seek(index + 1)}>{t.next}</Button>
       <Button tone="quiet" onClick={() => seek(null)}>{t.closeSequence}</Button>
-      <p role="status">{index + 1} / {records.length} · {timeOf(selected.receivedAt)}</p>
+      <p role="status">{index + 1} / {records.length} · {timeOf(selected.receivedAt, region)}</p>
       {!read ? <p>{t.textLoading}</p> : valid ? <p className={styles.text}>{read.value.text || t.textEmpty}</p>
         : <p role="alert">{read.kind === "notFound" ? t.textGone : t.textFailed}</p>}
     </>}

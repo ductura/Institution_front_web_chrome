@@ -105,6 +105,27 @@ describe("N-10 SummaryPage", () => {
     expect(host.querySelector("[data-record-state]")?.getAttribute("data-record-state")).toBe("has_gaps");
   });
 
+  it("NTE-RS-1: puts the work digest above the strip, from the summary already read; none before it is read", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const seen: number[] = [];
+    const digest = (read: { summary: { sessions: { count: number } } }) => { seen.push(read.summary.sessions.count); return h("p", { id: "sazetak-rada" }, "sažetak"); };
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
+        header: h("p", { id: "gore" }, "gore"), digest }));
+    });
+    const top = host.querySelector("#sazetak-rada")!;
+    expect(top.compareDocumentPosition(host.querySelector("#gore")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(seen.at(-1)).toBe((await fakeN10Port().summary("d1") as { summary: { sessions: { count: number } } }).summary.sessions.count);
+    act(() => root!.unmount());
+    const never = () => new Promise<never>(() => {});
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: { summary: never, details: never, versions: never }, documentId: "d1", workHref: "/w", signInHref: "/x", digest }));
+    });
+    expect(host.querySelector("#sazetak-rada")).toBeNull();
+  });
+
   it("opens each recorded session from its own card when a replay route is mounted", async () => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);

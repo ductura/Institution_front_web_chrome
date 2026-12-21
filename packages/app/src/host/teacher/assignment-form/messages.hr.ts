@@ -108,7 +108,7 @@ export const assignmentFormHr = {
     dueBeforeOpen: "rok mora biti nakon otvaranja.",
     words: "broj riječi mora biti cijeli broj, a najmanji ne smije biti veći od najvećeg.",
   },
-  reviewHeading: "Podaci zadatka",
+  reviewHeading: "Pravila zadatka",
   reviewIntro: "Provjerite podatke. Zadatak se objavljuje tek kad ovdje potvrdite objavu.",
   labels: { course: "Kolegij", title: "Naslov", workType: "Vrsta rada", opens: "Otvaranje", due: "Rok", words: "Opseg", groups: "Grupe", ai: "Asistent", tools: "Vanjski alati", kind: "Vrsta zadatka", documentKind: "Vrsta dokumenta", withdrawal: "Povlačenje predaje", declaration: "Izjava pri predaji", late: "Predaja nakon roka" },
   values: {

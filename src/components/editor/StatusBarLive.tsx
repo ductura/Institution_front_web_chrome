@@ -51,17 +51,18 @@ export default function StatusBarLive({
 }) {
   const status = useLocalStatus();
   const shown = length && liveWords ? { ...length, words: status.loading ? null : status.words } : length;
-  const { phase, state, receiptVerified } = useLocalSaveRead();
+  const { phase, state, receiptVerified, awaitingReply } = useLocalSaveRead();
+  const waitingForReply = evidence && phase === "ready" && state === "ERROR" && awaitingReply;
   const save = online !== undefined && phase === "unavailable"
     ? { state: "ERROR", receiptSigned: false, blocked: false } as const
-    : statusSaveOf({ phase, state, receiptVerifiedHere: evidence && receiptVerified });
+    : statusSaveOf({ phase, state: waitingForReply ? "LOCAL_DURABLE" : state, receiptVerifiedHere: evidence && receiptVerified });
   const level = saveLevelOf(save, online);
   const said = useLevelAnnouncement(level);
   return (
     <>
     {/* ED-OGL-6 §12: the level, mirrored for the top bar's "Spremanje" dialog (display only). */}
     <SaveStateMirror level={level} blocked={save?.blocked === true} />
-    <StatusBar save={save} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
+    <StatusBar save={save} awaitingReply={waitingForReply} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
       afterSave={onRecorded && <button type="button" data-status-act="recorded" title={t.workspace.recordedOpen} aria-haspopup="dialog" onClick={onRecorded}>{t.workspace.recordedOpen}</button>}
       waiting={pending !== null && pending > 0 ? waitingText(pending) : null}>{children}</StatusBar>
     </>

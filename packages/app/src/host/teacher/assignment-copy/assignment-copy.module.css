@@ -1,24 +1,56 @@
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.title h3, .note p { margin: 0; }
+.title span, .note p + p { font-size: var(--fs-sm); color: var(--ink-2); }
+.note { display: grid; gap: 8px; }
 .preview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 8px 12px;
-  margin: 0;
-}
-
-.preview dt {
-  font-weight: 600;
-}
-
-.preview dd {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   margin: 0;
   overflow-wrap: anywhere;
 }
-
-.preview ul {
-  margin: 0;
-  padding-inline-start: 1.2em;
+.preview dt, .preview dd { margin: 0; padding-block: 10px; border-bottom: 1px solid var(--rule-2); }
+.preview dt { color: var(--ink-2); padding-inline-end: 10px; }
+.preview dd { font-variant-numeric: tabular-nums; }
+.preview ul { margin: 0; padding-inline-start: 1.2em; }
+.instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+.more summary { padding-block: 12px; cursor: pointer; min-height: 44px; }
+.more summary:focus-visible { outline: 2px solid var(--focus-ring); }
+@media (max-width: 480px) {
+  .preview { grid-template-columns: minmax(0, 1fr); }
+  .preview dt { padding-block-end: 2px; border: 0; font-size: var(--fs-sm); }
+  .preview dd { padding-block-start: 0; }
 }
 
-.instructions {
-  white-space: pre-wrap;
+.title, .more, .confirm {
+  --copy-gold: #dec18a;
+  --copy-ink: #191813;
+  --copy-hover: #edcf98;
+}
+:global(html[data-theme="light"]) :is(.title, .more, .confirm) {
+  --copy-gold: #805b20;
+  --copy-ink: #fff;
+  --copy-hover: #684815;
+}
+.title span {
+  color: var(--copy-gold);
+  background: color-mix(in srgb, var(--copy-gold) 10%, transparent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 600;
+}
+.more summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; color: var(--copy-gold); }
+.more summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: "+" / ""; font-size: 1.2rem; }
+.more[open] > summary::after { content: "−" / ""; }
+button.confirm[data-tone="primary"] {
+  --accent: var(--copy-gold);
+  --accent-ink: var(--copy-ink);
+  --accent-hover: var(--copy-hover);
 }

@@ -10,6 +10,8 @@ import { revisionMessages as rev } from "../revision/messages.hr";
 import { n07Messages as text } from "./messages.hr";
 
 const SHA = "fedcba9876543210".repeat(4);
+const receiptId = "00000000-0000-4000-8000-0000000000c7";
+let frameId = receiptId;
 const returnStatus = vi.fn(async (..._a: unknown[]) => 200);
 
 vi.mock("@/client/api", async (original) => ({
@@ -30,7 +32,7 @@ vi.mock("@/client/teacher-work", () => ({
 vi.mock("@/client/return-for-revision", () => ({ returnStatus: (...a: unknown[]) => returnStatus(...a) }));
 vi.mock("@/client/revision-requests", () => ({ listRevisionRequests: async () => ({ kind: "ok", requests: [] }) }));
 vi.mock("@/components/teacher/SummaryCard", () => ({ useProcessSummary: () => ({ outcome: null, load: async () => {} }) }));
-vi.mock("../n06/read", () => ({ readFrame: async () => ({ kind: "ready", facts: { state: "predano" } }) }));
+vi.mock("../n06/read", () => ({ readFrame: async () => ({ kind: "ready", facts: { state: "predano", receipt: { submissionId: frameId } } }) }));
 vi.mock("../ai-declaration/AiDeclarationSection", () => ({ default: () => null }));
 vi.mock("../pre-submit/PreSubmitPanel", () => ({ PreSubmitPanel: () => null, FallbackPanel: () => null }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
@@ -41,7 +43,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; returnStatus.mockClear(); });
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; returnStatus.mockClear(); frameId = receiptId; });
 
 async function show(loadPdf?: (id: string) => Promise<ReceiptPdfRead>) {
   const { default: Page } = await import("./ReceiptPage");
@@ -92,6 +94,7 @@ describe("N-07 revision action (NAS-38)", () => {
     expect(ask).not.toBeNull();
     await act(async () => { ask!.click(); });
     const dialog = host!.querySelector("dialog");
+    expect(button(rev.send)?.disabled).toBe(false);
     expect(dialog?.textContent).toContain(rev.explain);
     expect(dialog?.textContent).toContain(rev.dueHint);
     expect(dialog?.textContent).not.toContain("bez roka");
@@ -102,6 +105,14 @@ describe("N-07 revision action (NAS-38)", () => {
     await act(async () => { button(rev.send)!.click(); });
     expect(returnStatus).not.toHaveBeenCalled();
     expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+  });
+  it("blocks a return when the frame already refers to a different submission than the visible receipt", async () => {
+    frameId = "00000000-0000-4000-8000-0000000000c8";
+    await show();
+    await act(async () => { button(rev.ask)!.click(); });
+    expect(button(rev.send)?.disabled).toBe(true);
+    expect(host!.querySelector("dialog")?.textContent).toContain(rev.receiptChanged);
+    expect(returnStatus).not.toHaveBeenCalled();
   });
   it("keeps the other receipt buttons", async () => {
     await show();

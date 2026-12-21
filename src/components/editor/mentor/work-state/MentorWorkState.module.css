@@ -32,3 +32,21 @@
   max-width: 820px;
   margin: var(--space-4, 1rem) auto 0;
 }
+
+/* The mentor disclosure already supplies a frame in the teacher's rail. */
+:global([data-tool="mentor"]) .panel {
+  margin-block: 0;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  font: 400 .9rem/1.45 "Ductura UI", sans-serif;
+}
+:global([data-tool="mentor"]) .state {
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--rule-2);
+  border-radius: 0;
+}
+:global([data-tool="mentor"]) .state h3 { font: 500 .85rem/1.4 "Ductura UI", sans-serif; color: var(--ink-2); }
+:global([data-tool="mentor"]) .actions > button { max-width: 100%; white-space: normal; }

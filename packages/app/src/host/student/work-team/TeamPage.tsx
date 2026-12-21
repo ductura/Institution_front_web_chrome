@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Dialog, LinkArrow, PageFrame, RouteLoading } from "@ductura/ui";
+import { Button, Card, LinkArrow, PageFrame, RouteLoading } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -130,7 +131,7 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
             <Button tone="quiet" disabled={busy !== null} onClick={() => setConfirming(true)}>{t.member.leave}</Button>
           </p>
           <p>{shared ? t.member.sharedLeaveHint : t.member.leaveHint}</p>
-          <Dialog open={confirming} title={t.confirmLeave.title} onClose={() => { if (busy === null) setConfirming(false); }} dismissible={busy === null}
+          <StudentConfirmation open={confirming} title={t.confirmLeave.title} onClose={() => { if (busy === null) setConfirming(false); }} dismissible={busy === null}
             actions={(
               <>
                 <Button tone="quiet" disabled={busy !== null} onClick={() => setConfirming(false)}>{t.confirmLeave.no}</Button>
@@ -138,7 +139,7 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
               </>
             )}>
             <p>{t.confirmLeave.body}</p>
-          </Dialog>
+          </StudentConfirmation>
         </Card>
       )}
       {view.state !== "disabled" && <ContributionCard read={contribution} retry={reload} />}

@@ -13,7 +13,7 @@ import styles from "./terms.module.css";
 import { proposalMessages as t } from "./messages.hr";
 import { confirmProposal, readProposals, rejectProposal, groupedHash, hostOf, type Decision, type Proposal, type ProposalList } from "./proposals";
 
-const realCall = () => createApi() as unknown as TermsCall;
+const realCall = (): TermsCall => createApi();
 const said = (d: Exclude<Decision, { kind: "done" }>) => (d.kind === "gone" ? t.gone : d.kind === "conflict" ? t.conflict : d.kind === "denied" ? t.denied : d.kind === "signedOut" ? t.signedOut : t.failed);
 
 /** The pending proposals with their source and its SHA-256; confirm at once, reject only after the dialog. */

@@ -42,6 +42,7 @@ it("offers one menu of the older sent versions and compares each with the newest
   expect(labels()).not.toContain(t.to);
   const menu = host.querySelector("select")!;
   expect([...menu.options].map((o) => Number(o.value))).toEqual([5, 2]);
+  expect([...menu.options].map((o) => o.text.slice(0, 2))).toEqual(["V5", "V2"]);
   expect(asked).toEqual(["5-9"]);
 
   menu.value = "2";

@@ -84,11 +84,11 @@
 }
 .wrap button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .track {
-    transition: grid-template-rows 360ms cubic-bezier(.22,.75,.22,1), opacity 240ms ease, visibility 360ms;
+  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"])) .track {
+    transition: grid-template-rows var(--motion-enter) var(--motion-ease), opacity 240ms ease, visibility var(--motion-enter);
   }
-  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .trigger svg {
-    transition: rotate 320ms cubic-bezier(.22,.75,.22,1);
+  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"])) .trigger svg {
+    transition: rotate var(--motion-feedback) var(--motion-ease);
   }
 }
 @media (hover: hover) and (pointer: fine) {

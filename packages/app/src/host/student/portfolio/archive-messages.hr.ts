@@ -3,6 +3,8 @@ export const archiveText = {
   title: "Moja arhiva",
   lead: "Svi Vaši radovi po akademskoj godini i kolegiju, i oni iz završenih kolegija. Uz svaki rad piše kada ga rok čuvanja briše.",
   loading: "Učitavam arhivu…",
+  search: "Naslov, kolegij ili godina",
+  noMatches: "Nema radova za ovu pretragu.",
   empty: "U arhivi još nema radova.",
   unavailable: "Arhiva trenutačno nije dostupna.",
   denied: "Arhiva nije dostupna za ovaj račun.",

@@ -159,7 +159,7 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, studio, restore, suggestion }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -168,6 +168,7 @@ export async function buildReplayPlayer<TDocument>(
       evidenceKind: "observed" as const,
       blockIds: [...blockIds],
       segment,
+      ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
@@ -179,6 +180,24 @@ export async function buildReplayPlayer<TDocument>(
   ) as ReplayPlayerEntry[];
 
   const kindAt = new Map(changes.map((change) => [change.index, change]));
+  // ARH-R1: a paragraph's history is read once; every later read (each playback tick) gets the same entries.
+  const histories = new Map<string, readonly ParagraphHistoryEntry[]>();
+  const historyOf = (blockId: string): readonly ParagraphHistoryEntry[] =>
+    interleave<ParagraphHistoryEntry>(
+      timeline.blockHistory(blockId).map(({ index, before, after, removed, inserted }) => {
+        const change = kindAt.get(index) as ReplayPlayerChange;
+        return {
+          index,
+          item: {
+            entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
+            ...(change.studio && { studio: change.studio }),
+            ...(change.restore && { restore: change.restore }),
+            ...(change.suggestion && { suggestion: change.suggestion }),
+          },
+        };
+      }),
+      gaps,
+    ) as ParagraphHistoryEntry[];
   return {
     ok: true,
     total: changes.length,
@@ -186,20 +205,10 @@ export async function buildReplayPlayer<TDocument>(
     end: timeline.end,
     documentAt: (index) => timeline.documentAt(index),
     documentBefore: (index) => timeline.documentBefore(index),
-    paragraphHistory: (blockId) =>
-      interleave<ParagraphHistoryEntry>(
-        timeline.blockHistory(blockId).map(({ index, before, after, removed, inserted }) => {
-          const change = kindAt.get(index) as ReplayPlayerChange;
-          return {
-            index,
-            item: {
-              entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
-              ...(change.restore && { restore: change.restore }),
-              ...(change.suggestion && { suggestion: change.suggestion }),
-            },
-          };
-        }),
-        gaps,
-      ) as ParagraphHistoryEntry[],
+    paragraphHistory: (blockId) => {
+      let history = histories.get(blockId);
+      if (history === undefined) histories.set(blockId, (history = historyOf(blockId)));
+      return history;
+    },
   };
 }

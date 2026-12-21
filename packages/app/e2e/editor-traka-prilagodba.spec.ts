@@ -126,7 +126,11 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
   const dialog = page.getByRole("dialog", { name: "Prikaz i čitanje" });
-  await dialog.getByRole("combobox", { name: "Razmak redaka" }).selectOption({ label: "Veći" });
+  await dialog.getByRole("combobox", { name: "Prored" }).selectOption({ label: "1,9" });
+  const before = dialog.getByRole("combobox", { name: "Prije odlomka" });
+  const after = dialog.getByRole("combobox", { name: "Poslije odlomka" });
+  await before.selectOption({ label: "6 pt" });
+  await after.selectOption({ label: "12 pt" });
   await dialog.getByRole("combobox", { name: "Font teksta rada" }).selectOption({ label: "Za disleksiju" });
   await expect(html).toHaveAttribute("data-reading-line-height", "relaxed");
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
@@ -139,7 +143,11 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
+  await expect(before).toHaveValue("6");
+  await expect(after).toHaveValue("12");
   await dialog.getByRole("button", { name: "Vrati na zadano" }).click();
+  await expect(before).toHaveValue("standard");
+  await expect(after).toHaveValue("standard");
   await expect(html).toHaveAttribute("data-reading-line-height", "standard");
   await expect(html).toHaveAttribute("data-reading-font", "standard");
 });

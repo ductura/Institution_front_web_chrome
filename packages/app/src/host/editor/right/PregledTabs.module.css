@@ -20,18 +20,18 @@
 .tab:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; border-radius: 4px; }
 .window > * + * { margin-top: 14px; }
 @media (max-width: 760px) { .tabs { gap: 20px; margin-inline: -4px; } }
-/* Motion from the sample only: its button transition (editor.css `button`, .16s) for the tab colour, the gold line
-   growing in, and the movement of its modal `open` keyframe (.15s, from 7px lower) for the view that a tab brings in. The sample turns
-   all of it off under prefers-reduced-motion (mobile.css), and so does this. */
+/* Keep tab focus and scroll position stable while the active underline changes. */
 @media (prefers-reduced-motion: no-preference) {
-  .tab { transition: color 0.16s; }
-  .tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px;
-    background: var(--gold, var(--accent)); transform: scaleX(0); transition: transform 0.16s ease-out; }
-  .tab[aria-pressed="true"]::after { transform: scaleX(1); }
-  .window > :not(.tabs) { animation: viewIn 0.15s ease-out; }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .tab {
+    transition: color var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .tab::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px;
+    background: var(--gold, var(--accent)); transform: scaleX(0);
+    transition: transform var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .tab[aria-pressed="true"]::after { transform: scaleX(1); }
 }
-/* Movement only: a fading view would be read at reduced contrast by anything that looks at it mid-way (axe in e2e). */
-@keyframes viewIn { from { transform: translateY(7px); } }
 /* WEB-PREGLED-KARTICE-OGLEDNI: the Upute view inside the window, in the same sample markup as the other views. Its task
    cards (writing pace, criteria, assessment) are the shared Card; here they take the sample's info box (`.infoBox`) and
    its headings the UI face (WEB-PREGLED-PRAZNA-STANJA: no box, the sample's "Zahtjevi rada" rows instead), so the view does not switch to a second, serif card style halfway down. Only in the window:

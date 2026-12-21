@@ -8,13 +8,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import type { OriginKind, ThresholdCall } from "./contract";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 import { DEMO_THRESHOLDS, fakeThresholdServer } from "./fake-port";
 import { thresholdMessages as t } from "./messages.hr";
 import OriginThresholdsPage from "./OriginThresholdsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Answer = Awaited<ReturnType<ThresholdCall>> | "throw" | undefined;
+type Answer = LooseReply | "throw" | undefined;
 const page = PAGES.find((p) => p.path === "/ustanova/pragovi-podrijetla") as Page;
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -24,13 +25,13 @@ function server() {
   const fake = fakeThresholdServer({ thresholds: DEMO_THRESHOLDS });
   const ids: string[] = [];
   let force: (id: string) => Answer = () => undefined;
-  const call: ThresholdCall = async (id, input) => {
+  const call = stubCall<ThresholdCall>(async (id, input) => {
     ids.push(id);
     const answer = force(id);
     if (answer === "throw") throw new Error("offline");
     // Every answer is new objects, as one read off the wire (the fake keeps its rows).
-    return answer ?? structuredClone(await fake.call(id, input));
-  };
+    return answer ?? structuredClone(await fake.call(id, input)) as LooseReply;
+  });
   return { call, ids, force: (next: (id: string) => Answer) => { force = next; } };
 }
 

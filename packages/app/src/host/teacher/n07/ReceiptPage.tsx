@@ -164,7 +164,8 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
 
   const full = view.kind === "pending" || view.kind === "submitted";
   return (
-    <RevisionSection documentId={documentId} current={current}>
+    <RevisionSection documentId={documentId} current={current}
+      visibleSubmissionId={submission?.kind === "potvrdeno" ? submission.receipt.payload.submissionId : null}>
       {(rev) => (
     <PageFrame title={text.title} lede={crumb} back={{ href: workHref, label: text.backToWork }}>
       {full && rev.banner}

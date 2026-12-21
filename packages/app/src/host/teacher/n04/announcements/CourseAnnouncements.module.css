@@ -1,0 +1,147 @@
+.surface, .composer, .composer form, .preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.heading, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The dashboard owns the outer dialog. The roster and group use their own. */
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) {
+  --post-gap: 16px;
+  --post-field: color-mix(in srgb, var(--ink) 4%, var(--ground));
+  --post-edge: color-mix(in srgb, var(--ink) 20%, var(--ground));
+  --post-panel: var(--ground);
+  box-sizing: border-box;
+  width: min(470px, calc((100vw - 36px) / var(--shell-zoom, 1)));
+  max-height: calc((100dvh - 32px) / var(--shell-zoom, 1));
+  padding: clamp(16px, 3vw, 23px);
+  margin: auto;
+  inset: 0;
+  gap: var(--post-gap);
+  color: var(--ink);
+  background: var(--post-panel);
+  border: 1px solid var(--post-edge);
+  border-radius: 17px;
+  box-shadow: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 14px;
+}
+:global(:root[data-theme="dark"]) dialog[open][aria-modal="true"]:has(.composer, .surface) {
+  --post-panel: #1c1e1c;
+  --post-field: #232523;
+  --post-edge: #464844;
+}
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface)::backdrop {
+  background: rgb(0 0 0 / 65%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface)::before { content: none; }
+@media (min-width: 1024px) {
+  :global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) {
+    inset-inline-start: var(--side-w, 0px);
+    width: calc(470px / var(--shell-zoom, 1));
+  }
+}
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header {
+  margin: -4px 0 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header h2 {
+  margin: 0;
+  font: 480 1.55rem/1.2 var(--ff-display);
+  letter-spacing: -.025em;
+}
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header button {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+}
+:global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > div {
+  padding: 0;
+  min-width: 0;
+}
+dialog[open]:has(.composer, .surface) :is(select, input, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--post-field);
+  font-family: var(--ff-ui, sans-serif);
+  font-size: max(16px, 1rem);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--ink);
+}
+dialog[open]:has(.composer, .surface) :is(select,input,textarea):not([aria-invalid="true"]) {
+  border: 1px solid var(--post-edge);
+}
+dialog[open]:has(.composer, .surface) label {
+  color: var(--ink);
+  font: 450 .95rem/1.4 var(--ff-ui);
+}
+dialog[open] .surface .composer form { gap: var(--post-gap); }
+dialog[open] .composer textarea { min-height: 74px; max-height: 35dvh; resize: vertical; }
+.composer .entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px 8px;
+}
+.composer .entry :is(input,textarea) { order: 1; flex: 1 1 100%; }
+.composer .entry p { color: var(--ink-2); font: 400 var(--fs-sm)/1.4 var(--ff-ui); }
+.composer :is(h3,h4,p) { margin: 0; }
+.composer .target {
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.target strong { color: var(--ink); font-weight: 600; }
+.composer .preview { gap: 12px; }
+.composer .preview h3 { font: 550 1rem/1.4 var(--ff-ui); }
+.composer .preview h4 {
+  font: 500 1.45rem/1.25 var(--ff-display);
+  padding-top: 16px;
+  border-top: 1px solid var(--post-edge);
+}
+.body { white-space: pre-wrap; line-height: 1.6; }
+.lead { font: 400 var(--fs-sm)/1.5 var(--ff-ui); color: var(--ink-2); }
+.surface .actions button[data-tone] {
+  flex: 1 1 112px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  white-space: normal;
+  box-shadow: none;
+  border-radius: 10px;
+}
+.surface .actions button[data-tone="primary"] { flex-grow: 2; }
+:global(:root[data-theme="dark"]) .actions button[data-tone="primary"]:not(:hover,:disabled) {
+  background: #dec18a;
+  border-color: #dec18a;
+  color: #191813;
+}
+@media (max-width: 540px) {
+  :global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) { --post-gap: 12px; }
+  .surface .preview .actions button[data-tone] { flex-basis: 100%; }
+}

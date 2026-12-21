@@ -12,7 +12,7 @@ import { ImageBar } from "./ImageBar";
 import { clampWidth, clearCrop, cropInset, normalizeCrop, setCrop, stepWidth, type ImageState } from "./image-ops";
 import { TableBar } from "./TableBar";
 import {
-  addColumnAfter, addRowAfter, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText,
+  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText,
   setHeader, setHeaderFill, tidyCell, unmergeCell, type TableState,
 } from "./table-ops";
 
@@ -40,6 +40,21 @@ it("keeps the table valid through row and column edits", () => {
   expect(valid(t).errors).toEqual([]);
   t = deleteColumn(t, 1);
   expect(valid(t).errors).toEqual([]);
+});
+
+it("inserts before the first row and column while moving merged content and fills", () => {
+  const input = mergeCells(setCellFill(base(), { row: 1, column: 0 }, "#abcdef"), { row: 1, column: 0, rowSpan: 2, columnSpan: 1 });
+  const result = addColumnBefore(addRowBefore(input, 0), 0);
+  expect(result.rows).toEqual([["", "", ""], ["", "Naziv", "Broj"], ["", "a b", "1"], ["", "", "2"]]);
+  expect(result.merges).toEqual([{ row: 2, column: 1, rowSpan: 2, columnSpan: 1 }]);
+  expect(result.cellFills).toEqual([{ row: 2, column: 1, color: "#abcdef" }]);
+  expect(valid(result).errors).toEqual([]);
+});
+
+it("respects the cell limit for insertions before the active cell", () => {
+  const full = { ...base(), rows: Array.from({ length: 100 }, () => Array<string>(30).fill("")) };
+  expect(addRowBefore(full, 0)).toBe(full);
+  expect(addColumnBefore(full, 0)).toBe(full);
 });
 
 it("inserting inside a merge widens it", () => {

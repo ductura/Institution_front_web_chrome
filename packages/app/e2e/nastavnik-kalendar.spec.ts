@@ -1,7 +1,7 @@
 // NF-N-KAL-WEB: the teacher's calendar, by week and as a list, filtered by course and kind, on the VIZ "puno"
 // server with the calendar's own answer faked per test. axe finds nothing at 390 and 1280 px in both themes.
 // Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -76,14 +76,19 @@ test("the filters narrow the list by keyboard, and the list view and the next pe
 
 test("an empty period and a failed read are different pages; the failed read asks again", async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  let calls = 0;
-  await teacher(page, () => (++calls === 1 ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: { items: [] } }));
+  // Keep the failure stable through a remount until the user actually retries.
+  let unavailable = true;
+  await teacher(page, () => (unavailable ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: { items: [] } }));
   await page.goto("/aplikacija/nastavnik/kalendar");
   await expect(main(page).getByText("Kalendar trenutačno nije dostupan. Pokušajte ponovno.")).toBeVisible();
   await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toHaveCount(0);
   await axe(page, info, "kalendar-greska");
+  unavailable = false;
   await main(page).getByRole("button", { name: "Pokušaj ponovno" }).click();
   await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toBeVisible();
+  // The weekly empty message fades in. Measure contrast at its final opacity.
+  await settle(page);
+  await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toHaveCSS("opacity", "1");
   await axe(page, info, "kalendar-prazno");
 });
 

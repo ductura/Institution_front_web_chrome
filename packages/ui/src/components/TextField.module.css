@@ -22,3 +22,13 @@
    The ring lies on the field's own edge (DIZ-KARTICE-PRODULJENJA): the edge turns
    neutral, with no second frame floating around the field. */
 .input:focus-within { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -1px; }
+
+/* The focus outline appears immediately. Only the inset tint eases in. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .input {
+    transition: box-shadow var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+}
+.input:focus:not([aria-invalid="true"], [aria-disabled="true"], [aria-busy="true"]) {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--focus-ring) 16%, transparent);
+}

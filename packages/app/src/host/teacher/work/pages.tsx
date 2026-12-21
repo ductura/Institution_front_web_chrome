@@ -3,6 +3,7 @@
 import { LinkArrow, PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { MentorContent } from "../n06/MentorTools";
 import { studioSources } from "../n06/studio-sources";
 import { createApi } from "@/client/api";
 import { routerPath } from "../../../bases";
@@ -29,7 +30,7 @@ import { elementsOfLive } from "../text-elements/model";
 import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../provenance/marked-text";
-import { wordsOf } from "../n06/facts-model";
+import { manuscriptCounts } from "../n06/facts-model";
 import { outlineOf } from "../n06/outline-model";
 import { proposalsPort } from "../proposals/port";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -60,6 +61,8 @@ import SummaryPage from "../n10/SummaryPage";
 import { n10Messages } from "../n10/messages.hr";
 import { n10Port } from "../n10/port";
 import type { N10Port } from "../n10/model";
+import WorkDigest from "../work-digest/WorkDigest";
+import { workDigestPort } from "../work-digest/port";
 import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
@@ -189,8 +192,10 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
+  const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
     header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
@@ -241,6 +246,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const revision = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
+  const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
   // Use only the verified bytes on the page. A receipt can predate the current draft.
@@ -248,8 +254,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const { words, paragraphWords } = useMemo(() => {
     const blocks = stopped ? null : textBlocksOfDocument(view.document);
     if (!blocks) return { words: null, paragraphWords: null };
-    const paragraphWords = wordsOf(blocks.filter((b) => !b.heading).map((b) => b.text));
-    return { words: paragraphWords + wordsOf(blocks.filter((b) => b.heading).map((b) => b.text)), paragraphWords };
+    return manuscriptCounts(blocks);
   }, [stopped, view.document]);
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
@@ -262,6 +267,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   return (
     <MobileReview>
       <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
+      <MentorContent.Provider value={{ doc: stopped ? null : view.document,
+        insert: !stopped && revision !== null && comments.outcome?.kind === "ok" && !comments.outcome.stale && placeAnchor(view.document, draft)
+          ? text => setInsertion(now => ({ n: (now?.n ?? 0) + 1, text })) : undefined }}>
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
@@ -300,7 +308,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
                 <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
               {view.awaitingPublication && <p className="note">{workText.awaitingPublication}</p>}
-              <div ref={textRef} onMouseUp={select} onKeyUp={select}><TextElementsView elements={shownElements} /></div>
+              <div ref={textRef} onMouseUp={select} onKeyUp={select} onTouchEnd={select}>
+                <TextElementsView elements={shownElements} marks={liveElements ? openMarks(placed) : []} />
+              </div>
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
@@ -310,15 +320,17 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
-            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
-            <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+            {showingSubmission && <>
+              <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
+              <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+            </>}
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
         aside={<>
           {!stopped && <>
-            <ReadOnlyMentor documentId={documentId} role="teacher" receiptHref={receiptHref} />
+            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
             <RoundButton documentId={documentId} replayHref={`${workHref}${VIEWS.replay.suffix}`}
               threads={comments.outcome?.kind === "ok" ? comments.outcome.threads : null}
@@ -346,6 +358,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />
+      </MentorContent.Provider>
       </DefenceContext.Provider>
     </MobileReview>
   );

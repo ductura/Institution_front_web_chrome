@@ -110,6 +110,8 @@ test("'Preskoči vodič' marks it seen: it does not come back by itself", async 
 });
 
 test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it", async ({ page }) => {
+  // Walks every step of the tour, then reloads and starts it again: over 30 s on a loaded CI shard.
+  test.setTimeout(60_000);
   await server(page);
   await open(page);
   await expect(tour(page)).toBeVisible();

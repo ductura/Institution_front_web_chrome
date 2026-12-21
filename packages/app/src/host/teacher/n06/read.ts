@@ -34,7 +34,7 @@ export async function readFrame(documentId: string, options?: ApiOptions, withRe
       );
       if (sub.kind === "potvrdeno" && sub.receipt.payload.documentId === documentId) {
         const p = sub.receipt.payload;
-        receipt = { submittedAt: p.requestedAt, dueAt: p.dueAt, afterDeadline: p.afterDeadline, version: p.revision, record: p.evidenceRecord };
+        receipt = { submissionId: p.submissionId, submittedAt: p.requestedAt, dueAt: p.dueAt, afterDeadline: p.afterDeadline, version: p.revision, record: p.evidenceRecord };
       }
     }
     return { kind: "ready", facts: {

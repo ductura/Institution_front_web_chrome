@@ -3,7 +3,7 @@
 // WEB-2145: the tasks of one N-01 course card with their facts, and the banner of an interrupted publish.
 // Layout only: the classes are those of the course card (assignment-card) and @ductura/ui components.
 import { LinkArrow, Skeleton, TaskCardList } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -12,6 +12,7 @@ import { useHost } from "../../context";
 import cardStyles from "../assignment-card/AssignmentCards.module.css";
 import desk from "../../student/home/TasksDesk.module.css";
 import { AssignmentTaskCard } from "../assignment-card/AssignmentCards";
+import { RequestCountContext } from "../assignment-card/CourseProgress";
 import { usePractice } from "../assignment-card/practice";
 import { LateException, type LateResult } from "./LateException";
 import { offersLate } from "./late-exception";
@@ -81,6 +82,18 @@ function Facts({ reads, assignmentId, assignmentTitle, onResult }: { reads: Assi
 /** The tasks of one course card (N-01 korak A i B): title, deadline, facts and a row per student. */
 export function CourseTasks({ course }: { course: TeacherCourse }) {
   const [read, retry, reload] = useCourseFacts(course);
+  const report = useContext(RequestCountContext);
+  useEffect(() => {
+    if (!report) return;
+    if (read?.kind !== "ready") return report(undefined);
+    let count = 0;
+    for (const task of course.assignments) {
+      const n = read.reads.get(task.id)?.openRequests;
+      if (n == null) return report(undefined);
+      count += n;
+    }
+    report(count);
+  }, [course, read, report]);
   const [late, setLate] = useState<LateResult | null>(null);
   const { base } = useHost();
   const practice = usePractice(course.assignments);

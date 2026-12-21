@@ -7,11 +7,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+import { computed, parseCss } from "../css-test-helpers";
 import { ReturnContext } from "../../shared/return-state";
-import { WeekDesk, withoutDone } from "./WeekPage";
+import { revisionWeekRows, WeekDesk, withoutDone } from "./WeekPage";
 import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
-import type { TaskRow } from "./model";
+import { flatRows, type TaskRow } from "./model";
+import * as notices from "../../../../../../src/client/student-notice.ts";
+import { forgetDetails } from "./details";
+import * as nextRead from "./next-read";
+import * as courseRead from "../courses/read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
@@ -234,6 +239,20 @@ describe("Moj tjedan", () => {
     expect(button(host, "Ovaj tjedan")).toBeDefined();
   });
 
+  it("keeps week and month controls touch-sized on narrow screens and rotated phones", () => {
+    const rules = parseCss(readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8"));
+    const touch = "(max-width: 768px), (pointer: coarse)";
+    const view = '.controls > [role="group"]';
+    for (const selector of [view + " > button", ".stepLabel", ".navBtn", ".context .taskLink", ".context .meta a", ".instructionsToggle"]) {
+      expect(computed(rules, selector, touch)["min-block-size"]).toBe("44px");
+    }
+    expect(computed(rules, ".navBtn", touch)["min-inline-size"]).toBe("44px");
+    for (const selector of ['[data-slide] > span[aria-hidden="true"]', ':not([data-slide]) > button[aria-pressed="true"]']) {
+      expect(computed(rules, view + selector).background).toBe("#e7e7e5");
+    }
+    expect(computed(rules, view + ' > button[aria-pressed="true"]').color).toBe("#20201f");
+  });
+
   it("lays the days out as rows, never seven narrow columns, and never breaks a word in the middle", () => {
     const css = readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8");
     expect(css).not.toMatch(/repeat\(7/);
@@ -303,4 +322,320 @@ describe("withoutDone (DIZ-POPISI-KONTROLE)", () => {
     expect(kept.rows.map((r) => r.id)).toEqual([A]);
     expect(kept.plans.get(A)?.map((s) => s.id)).toEqual(["s2"]);
   });
+});
+
+describe("revision deadlines", () => {
+  const read = {
+    kind: "ready" as const, states: new Map([[A, "submitted" as const]]),
+    courses: [{ id: B, name: "Kolegij", assignments: [
+      { id: A, title: "Probni esej", noticeFirst: false, dueAt: "2026-12-14T11:00:00Z" },
+    ] }],
+  };
+  const initial = flatRows(read.courses, read.states);
+  const returned = { createdAt: "2026-12-15T10:00:00Z", dueAt: "2026-12-16T23:15:00Z" };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("uses the Zagreb revision day in both views and keeps the previous receipt separately", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([[A, returned]]));
+    vi.spyOn(courseRead, "readSubmitted").mockResolvedValue(new Map([
+      [A, { submittedAt: "2026-12-14T09:00:00Z", afterDeadline: false }],
+    ]));
+    const list = await revisionWeekRows(read, initial);
+    expect(withoutDone(list, new Map(), false).rows).toHaveLength(1);
+    const host = await mount(list);
+    expect(day(host, "Ponedjeljak").textContent).not.toContain("Probni esej");
+    const check = (scope: Element) => {
+      expect(scope.textContent).toContain("do 00:15");
+      const links = [...scope.querySelectorAll("a")];
+      expect(links[0]?.textContent).toContain("Nastavi doradu");
+      const work = "/aplikacija/student/radni-prostor/" + A;
+      expect(links.map(a => a.getAttribute("href"))).toEqual([work, work + "/predaja/potvrda"]);
+    };
+    check(day(host, "Četvrtak"));
+    await click(button(host, "Kalendar"));
+    await click(host.querySelector('button[aria-label*="17. prosinca"]'));
+    check(host.querySelector("#month-agenda")!);
+  });
+
+  it("keeps a resubmitted work closed and does not infer a revision from missing times", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([[A, returned]]));
+    const times = vi.spyOn(courseRead, "readSubmitted").mockResolvedValueOnce(new Map([
+      [A, { submittedAt: "2026-12-15T11:00:00Z", afterDeadline: true }],
+    ])).mockResolvedValue(new Map());
+    for (let i = 0; i < 2; i++) {
+      const list = await revisionWeekRows(read, initial);
+      expect(list[0]?.kind).toBe("predano");
+      expect(list[0]?.dueAt).toBe(initial[0]?.dueAt);
+    }
+    expect(times).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains planned dates without inventing a deadline for an undated revision", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([[A, { ...returned, dueAt: null }]]));
+    const times = vi.spyOn(courseRead, "readSubmitted");
+    const states = new Map([[A, "in_progress" as const]]);
+    const list = await revisionWeekRows({ ...read, states }, flatRows(read.courses, states));
+    server.seed(A, [{ id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-17" }]);
+    const host = await mount(list);
+    expect(times).not.toHaveBeenCalled();
+    expect(day(host, "Ponedjeljak").textContent).not.toContain("Probni esej");
+    const step = day(host, "Četvrtak");
+    expect(step.textContent).toContain("Provjeriti izvore");
+    expect(step.querySelector("a")?.textContent).toContain("Nastavi doradu");
+    expect(step.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/" + A);
+  });
+
+  it("skips submission times if the revision service is unavailable", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(null);
+    const times = vi.spyOn(courseRead, "readSubmitted");
+    expect(await revisionWeekRows(read, initial)).toBe(initial);
+    expect(times).not.toHaveBeenCalled();
+  });
+});
+
+describe("agenda instructions", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forgetDetails();
+  });
+
+  it("only requests instructions when asked and separates the course and deadline from the task name", async () => {
+    const read = vi.spyOn(notices, "readStudentNotice").mockResolvedValue({
+      kind: "available", view: { instructions: "Navedite dva izvora.", wordMin: 150, wordMax: 300 }, readAt: null,
+    } as unknown as notices.StudentNoticeRead);
+    const visits = new Map<string, Map<string, unknown>>();
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(ReturnContext.Provider, { value: visits }, h(WeekDesk, { rows, now: NOW, base: "/aplikacija" })));
+      await settlePlans();
+    });
+    const thursday = day(host, "Četvrtak");
+    const link = thursday.querySelector("a")!;
+    expect(link.textContent).toBe("Probni esej");
+    const description = link.getAttribute("aria-describedby")!.split(" ").map(id => document.getElementById(id)?.textContent);
+    expect(description).toEqual(["Probni kolegij", "do 23:59"]);
+    expect(link.closest("[data-return-row]")).not.toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    const toggle = thursday.querySelector("button")!;
+    expect(toggle.getAttribute("aria-label")).toBe("Upute · Probni esej");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(true);
+    await click(toggle);
+    expect(read).toHaveBeenCalledWith(A);
+    expect(panel.textContent).toContain("Navedite dva izvora.");
+    expect(panel.textContent).toContain("150 do 300 riječi");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await click(button(host, "Kalendar"));
+    await click(host.querySelector('button[aria-label*="17. prosinca"]'));
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Navedite dva izvora.");
+    await click(host.querySelector("#month-agenda button"));
+    expect(host.querySelector("#month-agenda")?.textContent).not.toContain("Navedite dva izvora.");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a required notice on its own route with no inline preview", async () => {
+    const host = await mount([row(A, "Pravila zadatka", "2026-12-17T22:59:00Z", { kind: "obavijest" })]);
+    const entry = day(host, "Četvrtak");
+    expect(entry.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/zadatak/" + A);
+    expect(entry.querySelector("button")).toBeNull();
+  });
+
+  it("distinguishes a planned day from the actual deadline and preserves the work link if instructions fail", async () => {
+    vi.spyOn(notices, "readStudentNotice").mockResolvedValue({ kind: "unavailable" });
+    server.seed(A, [{ id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-15" }]);
+    const host = await mount();
+    const step = day(host, "Utorak");
+    expect(step.querySelector("time")?.textContent).toBe("Rok: 17. prosinca 2026. u 23:59");
+    await click(step.querySelector("button"));
+    expect(step.textContent).toContain("Upute trenutačno nisu dostupne.");
+    expect(step.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/" + A);
+    expect(day(host, "Četvrtak").querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("days with obligations", () => {
+  it("moves by occupied day, including planned steps across a year boundary, and keeps the selected week", async () => {
+    server.seed(A, [{ id: "s1", text: "Provjeriti bilješke", done: false, day: "2027-01-03" }]);
+    const host = await mount([
+      row(A, "Prvi", "2026-12-16T23:15:00Z"),
+      row(B, "Drugi", "2026-12-17T15:00:00Z"),
+    ]);
+    await click(button(host, "Kalendar"));
+    const jump = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label^="${name}"]`)!;
+    const next = jump("Sljedeće obveze");
+    expect(next.getAttribute("aria-label")).toContain("17. prosinca 2026.");
+    await click(next);
+    expect(host.querySelectorAll("#month-agenda a")).toHaveLength(2);
+    expect(next.getAttribute("aria-label")).toContain("3. siječnja 2027.");
+    await click(next);
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Provjeriti bilješke");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    await click(next);
+    expect(host.querySelector("button[aria-pressed=true][aria-controls=month-agenda]")?.getAttribute("aria-label")).toContain("3. siječnja");
+    await click(jump("Prethodne obveze"));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Četvrtak").textContent).toContain("Drugi");
+  });
+
+  it("excludes hidden work, finished steps and bad dates from both destinations", async () => {
+    server.seed(A, [{ id: "s1", text: "Gotovo", done: true, day: "2026-12-17" }]);
+    const host = await mount([row(A, "Bez roka", ""), row(B, "Predano", "2026-12-15T12:00:00Z", { kind: "predano" })]);
+    await click(button(host, "Kalendar"));
+    const group = () => host.querySelector('[aria-label="Dani s obvezama"]');
+    expect(group()).not.toBeNull();
+    await click(host.querySelector('input[type="checkbox"]'));
+    expect(group()).toBeNull();
+  });
+});
+
+describe("phone calendar", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps a phone date and its agenda in sync when a mouse enters just before a tap", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = host.querySelector('button[aria-label*="17. prosinca"]')!;
+    const agenda = host.querySelector("#month-agenda")!;
+    act(() => {
+      date.dispatchEvent(Object.assign(new Event("pointerover", { bubbles: true }), { pointerType: "mouse" }));
+    });
+    expect(agenda.textContent).not.toContain("Probni esej");
+    await click(date);
+    expect(date.getAttribute("aria-pressed")).toBe("true");
+    expect(agenda.textContent).toContain("Probni esej");
+  });
+
+  it("uses a single horizontal touch for month changes without consuming taps, zoom, vertical scroll or edge navigation", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const selected = () => host.querySelector('button[aria-controls="month-agenda"][aria-pressed=true]')!;
+    const pointer = (kind: string, x: number, y: number, type = "touch", id = 1) => act(() => {
+      selected().dispatchEvent(Object.assign(new Event(kind, { bubbles: true }), {
+        pointerType: type, pointerId: id, isPrimary: id === 1, clientX: x, clientY: y,
+      }));
+    });
+    const first = selected();
+    pointer("pointerdown", 250, 40, "mouse");
+    pointer("pointerup", 60, 40, "mouse");
+    pointer("pointerdown", 250, 40);
+    pointer("pointerup", 160, 180);
+    pointer("pointerdown", 150, 40);
+    pointer("pointerup", 165, 40);
+    pointer("pointerdown", 15, 40);
+    pointer("pointerup", 165, 40);
+    pointer("pointerdown", 250, 40);
+    pointer("pointerdown", 220, 40, "touch", 2);
+    pointer("pointerup", 60, 40);
+    pointer("pointerdown", 250, 40);
+    pointer("pointercancel", 150, 40);
+    pointer("pointerup", 60, 40);
+    expect(selected()).toBe(first);
+    pointer("pointerdown", 250, 40);
+    pointer("pointerup", 60, 50);
+    expect(selected().getAttribute("aria-label")).toContain("1. siječnja 2027.");
+    const second = host.querySelector('button[aria-label*="2. siječnja"]')!;
+    const tap = () => act(() => {
+      second.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+    tap();
+    expect(selected()).not.toBe(second);
+    pointer("pointerdown", 210, 40);
+    pointer("pointerup", 210, 40);
+    tap();
+    expect(selected()).toBe(second);
+    pointer("pointerdown", 70, 40);
+    pointer("pointerup", 210, 40);
+    expect(selected().getAttribute("aria-label")).toContain("1. prosinca 2026.");
+  });
+
+  it("reveals the selected heading after a tap or an activity jump only when the agenda falls below the phone screen", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 640);
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => callbacks.push(fn));
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const agenda = host.querySelector<HTMLOListElement>("#month-agenda")!;
+    agenda.scrollIntoView = vi.fn();
+    const tap = (button: Element, bottom: number) => {
+      act(() => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+      const row = agenda.querySelector("li li") ?? agenda;
+      vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, bottom));
+      callbacks.splice(0).forEach(fn => fn(0));
+    };
+    const date = host.querySelector('button[aria-label*="17. prosinca"]')!;
+    await click(date); // keyboard activation
+    expect(callbacks).toHaveLength(0);
+    tap(date, 490);
+    expect(agenda.scrollIntoView).not.toHaveBeenCalled();
+    tap(date, 780);
+    expect(agenda.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+    tap(host.querySelector('button[aria-label^="Sljedeće obveze"]')!, 800);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(agenda.textContent).toContain("Druga zadaća");
+    vi.stubGlobal("innerWidth", 1280);
+    tap(date, 900);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(2);
+    tap(button(host, "Sutra")!, 900);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Danas and Sutra", () => {
+  it("counts visible deadlines and plan steps, then focuses the requested day from another week", async () => {
+    server.seed(B, [{ id: "s1", text: "Lektura", done: true, day: "2026-12-17" }]);
+    const host = await mount();
+    const tomorrow = button(host, "Sutra")!;
+    const count = () => tomorrow.querySelector("[aria-hidden]")?.textContent;
+    const description = (b: HTMLElement) => document.getElementById(b.getAttribute("aria-describedby")!)?.textContent;
+    expect(count()).toBe("2");
+    expect(description(tomorrow)).toContain("Rokovi: 1. Koraci plana: 1.");
+    expect(description(button(host, "Danas")!)).toContain("Nema rokova ni planiranih koraka.");
+    await click(host.querySelector('input[type="checkbox"]'));
+    expect(count()).toBe("1");
+    await click(button(host, "Sljedeći tjedan"));
+    await click(tomorrow);
+    expect(document.activeElement).toBe(day(host, "Četvrtak").querySelector("h2"));
+    expect(day(host, "Četvrtak").textContent).toContain("Probni esej");
+    await click(button(host, "Danas"));
+    expect(document.activeElement).toBe(day(host, "Srijeda").querySelector("h2"));
+  });
+
+  it("uses Zagreb days when the next day is in another month and year", async () => {
+    const list = [row(A, "Prvi rok", "2026-12-31T23:15:00Z")];
+    const host = await mount(list);
+    await act(async () => {
+      root?.render(h(WeekDesk, { rows: list, now: Date.parse("2026-12-31T22:45:00Z"), base: "/aplikacija" }));
+    });
+    await click(button(host, "Kalendar"));
+    const tomorrow = button(host, "Sutra")!;
+    expect(tomorrow.querySelector("[aria-hidden]")?.textContent).toBe("1");
+    await click(tomorrow);
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Prvi rok");
+    expect(host.querySelector('button[aria-pressed=true][aria-controls="month-agenda"]')?.getAttribute("aria-label")).toContain("1. siječnja 2027.");
+    await click(button(host, "Danas"));
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Nema rokova ni planiranih koraka.");
+    await click(button(host, "Sutra"));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Petak").textContent).toContain("Prvi rok");
+  });
+});
+
+it("keeps Sunday and Monday shortcuts in order when browsing the next week", async () => {
+  const host = await mount();
+  act(() => root?.render(h(WeekDesk, { rows, now: Date.parse("2026-12-20T11:00:00Z"), base: "/aplikacija" })));
+  await click(button(host, "Sljedeći tjedan"));
+  await click(button(host, "Danas"));
+  expect(document.activeElement?.id).toBe("mt-2026-12-20");
+  await click(button(host, "Sutra"));
+  expect(document.activeElement?.id).toBe("mt-2026-12-21");
+  expect(host.querySelectorAll("ol > li")).toHaveLength(7);
 });

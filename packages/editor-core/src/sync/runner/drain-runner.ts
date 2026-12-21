@@ -84,7 +84,7 @@ export type DrainStepResult =
   /** The last answer was a failure that only a manual retry repeats. */
   | { kind: "needs_retry"; state: SyncState }
   /** One row was sent and its answer recorded. */
-  | { kind: "sent"; state: SyncState; ackedRevision: number | null };
+  | { kind: "sent"; state: SyncState; ackedRevision: number | null; unansweredId?: string };
 
 export type DrainRunner = {
   step(documentId: string, options?: { manual?: boolean }): Promise<DrainStepResult>;
@@ -170,7 +170,9 @@ export function createDrainRunner<T extends QueuedTransaction = DocumentTransact
     if (serverWait && scheduled) schedules = new Map(schedules).set(documentId, { ...scheduled, notBefore: serverWait.notBefore });
     if (result.meta.state === "ERROR" && (!isRetryable(outcome) || exhausted)) manualOnly.set(documentId, row.tx.clientTransactionId);
     else manualOnly.delete(documentId);
-    return { kind: "sent", state: result.meta.state, ackedRevision: result.ackedRevision };
+    const unanswered = outcome?.status === "transport_error" && outcome.unanswered && owed && result.meta.state === "ERROR";
+    return { kind: "sent", state: result.meta.state, ackedRevision: result.ackedRevision,
+      ...(unanswered ? { unansweredId: row.tx.clientTransactionId } : {}) };
   }
 
   return {

@@ -23,6 +23,7 @@ export type FormatResult = { readonly items: readonly FormatItem[]; readonly dev
 const LITERATURE = /^(?:\d+(?:\.\d+)*\.?\s*)?(?:literatura|popis literature|bibliografija|izvori|popis izvora|reference)\s*$/iu;
 const textOf = (node: TextNode) => node.children.map((child) => child.text).join("");
 const normal = (title: string) => title.trim().replace(/^\d+(?:\.\d+)*\.?\s*/u, "").replace(/\s+/gu, " ").toLocaleLowerCase("hr-HR");
+export const sectionKey = (title: string) => LITERATURE.test(title.trim()) ? "literatura" : normal(title);
 export const wordsOf = (text: string) => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 /** FPZG in-text citation, as src/domain/citation writes it: `(Becker, 2007: 9)`, `(Becker i Strauss, 2007a)`. */
@@ -65,7 +66,7 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
   items.push(rules.minSources === 0 ? { id: "sources", status: "none", values: { n: sources } }
     : sources < rules.minSources ? { id: "sources", status: "deviation", values: { n: sources, min: rules.minSources } }
     : { id: "sources", status: "ok", values: { n: sources } });
-  const missing = rules.requiredSections.filter((title) => !headings.has(LITERATURE.test(title.trim()) ? "literatura" : normal(title)));
+  const missing = rules.requiredSections.filter((title) => !headings.has(sectionKey(title)));
   items.push(rules.requiredSections.length === 0 ? { id: "sections", status: "none", values: {} }
     : missing.length > 0 ? { id: "sections", status: "deviation", values: { names: missing.join(", ") } }
     : { id: "sections", status: "ok", values: {} });
