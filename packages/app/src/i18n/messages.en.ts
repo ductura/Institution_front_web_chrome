@@ -165,6 +165,7 @@ export const pageLabelsEn = {
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
   courseOpenings: "Opened courses",
+  legalAddendum: "Legal addendum",
   newYear: "New academic year",
   usageMetrics: "System use",
   announcements: "Announcements",

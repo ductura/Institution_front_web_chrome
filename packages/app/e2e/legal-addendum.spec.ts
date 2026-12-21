@@ -1,0 +1,157 @@
+// ARH-D3: /ustanova/pravni-dodatak over a fake institution server (page.route). What is in force per language, the versions
+// with their state, and a new proposal after a confirmation; a refusal never loses the written text. Invented data only.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "./fixtures/test";
+
+const ADDRESS = "/aplikacija/ustanova/pravni-dodatak";
+const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const SHA = "a".repeat(64);
+const TEXT = "Ogledni novi tekst dodatka.\n\nDrugi odlomak.";
+const refusal = (status: number, code: string) => ({ status, json: { error: code, code, messageKey: `errors.${code}`, status } });
+const version = (id: string, over: object) => ({
+  id, language: "hr", version: Number(id), contentSha256: SHA, effectiveAt: "2026-10-01T10:00:00.000Z", proposedAt: "2026-09-15T10:00:00.000Z",
+  status: "proposed", decidedByKind: null, decidedAt: null, inForceAt: null, ...over,
+});
+type Fake = { versions: object[]; posts: unknown[]; replies: { status: number; json: unknown }[]; denyList?: boolean };
+const fresh = (over: Partial<Fake> = {}): Fake => ({
+  versions: [
+    version("2", { status: "rejected", decidedByKind: "operator", decidedAt: "2026-10-20T10:00:00.000Z" }),
+    version("1", { status: "approved", decidedByKind: "app_admin", decidedAt: "2026-10-05T10:00:00.000Z", inForceAt: "2026-10-05T10:00:00.000Z" }),
+  ],
+  posts: [], replies: [], ...over,
+});
+
+async function open(page: Page, fake: Fake, role = "institution_admin") {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(role) }));
+  await page.route("**/api/v1/institution/legal-addendum", async (route) => {
+    if (route.request().method() === "GET") {
+      if (fake.denyList) return route.fulfill(refusal(403, "forbidden"));
+      const hr = { version: 1, content: "Ogledni važeći tekst.\n\nDrugi odlomak.", contentSha256: SHA, inForceAt: "2026-10-05T10:00:00.000Z" };
+      return route.fulfill({ json: { current: { hr, en: null }, versions: fake.versions } });
+    }
+    const body = JSON.parse(route.request().postData() ?? "null") as { language: string; effectiveAt: string };
+    fake.posts.push(body);
+    const reply = fake.replies.shift();
+    if (reply) return route.fulfill(reply);
+    fake.versions = [version("3", { language: body.language, effectiveAt: body.effectiveAt }), ...fake.versions];
+    await route.fulfill({ status: 201, json: { id: "3", version: 3, contentSha256: SHA } });
+  });
+  await page.goto(ADDRESS);
+}
+async function fillAndSend(page: Page) {
+  await page.getByLabel("Jezik", { exact: true }).selectOption("hr");
+  await page.getByLabel("Dan stupanja na snagu").first().fill("15. 01. 2027.");
+  await page.getByLabel("Tekst dodatka").fill(TEXT);
+  await page.getByRole("button", { name: "Pošalji prijedlog" }).click();
+  await page.getByRole("dialog", { name: "Poslati prijedlog?" }).getByRole("button", { name: "Pošalji na odobrenje" }).click();
+}
+const kept = async (page: Page) => {
+  await expect(page.getByLabel("Tekst dodatka")).toHaveValue(TEXT);
+  await expect(page.getByLabel("Jezik", { exact: true })).toHaveValue("hr");
+  await expect(page.getByLabel("Dan stupanja na snagu").first()).toHaveValue(/15\. ?0?1\. ?2027/);
+};
+const serious = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
+
+test("shows what is in force per language and every version with its state", async ({ page }) => {
+  await open(page, fresh());
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravni dodatak");
+  await expect(page.getByText("Hrvatski, verzija 1. Vrijedi od")).toBeVisible();
+  await expect(page.getByText("Nema važećeg dodatka.")).toBeVisible();
+  await page.getByText("Prikaži tekst").click();
+  await expect(page.getByText("Ogledni važeći tekst.")).toBeVisible();
+  const table = page.getByRole("table", { name: /Verzije pravnog dodatka/ });
+  await expect(table.getByRole("row", { name: /verzija 1/ })).toContainText("Odobren");
+  await expect(table.getByRole("row", { name: /verzija 2/ })).toContainText("Odbijen");
+  expect(await serious(page)).toEqual([]);
+});
+
+test("main flow: a proposal goes out only after the confirmation and is shown as waiting", async ({ page }) => {
+  const fake = fresh();
+  await open(page, fake);
+  await page.getByRole("button", { name: "Pošalji prijedlog" }).click();
+  await expect(page.getByText("Odaberite jezik dodatka.")).toBeVisible();
+  await expect(page.getByText("Upišite tekst dodatka.")).toBeVisible();
+  await expect(page.getByText("Upišite dan stupanja na snagu.")).toBeVisible();
+  expect(await serious(page)).toEqual([]);
+
+  await page.getByLabel("Jezik", { exact: true }).selectOption("hr");
+  await page.getByLabel("Dan stupanja na snagu").first().fill("15. 01. 2027.");
+  await page.getByLabel("Tekst dodatka").fill(TEXT);
+  await page.getByRole("button", { name: "Pošalji prijedlog" }).click();
+  const dialog = page.getByRole("dialog", { name: "Poslati prijedlog?" });
+  await expect(dialog).toContainText("ne vrijedi dok ga ne odobri");
+  expect(fake.posts).toEqual([]);
+  expect(await serious(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Pošalji na odobrenje" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Prijedlog je poslan kao verzija 3. Na čekanju je i još ne vrijedi." })).toBeVisible();
+  expect(fake.posts).toEqual([{ language: "hr", content: TEXT, effectiveAt: "2027-01-14T23:00:00.000Z" }]);
+  await expect(page.getByRole("row", { name: /verzija 3/ })).toContainText("Na čekanju");
+  await expect(page.getByLabel("Tekst dodatka")).toHaveValue("");
+  await page.getByLabel("Jezik", { exact: true }).selectOption("hr");
+  await expect(page.getByText("Za ovaj jezik već čeka prijedlog. Novi možete poslati")).toBeVisible();
+});
+
+for (const [status, code, text] of [
+  [409, "conflict", "Za ovaj jezik već čeka prijedlog. Popis je ponovno učitan"],
+  [422, "invalid_input", "Poslužitelj nije prihvatio prijedlog."],
+  [503, "unavailable", "Slanje nije potvrđeno."],
+  [401, "unauthorized", "Prijava je istekla i prijedlog nije poslan."],
+] as const) {
+  test(`a ${status} is explained and the written text stays`, async ({ page }) => {
+    const fake = fresh({ replies: [refusal(status, code)] });
+    await open(page, fake);
+    await fillAndSend(page);
+    await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+    await kept(page);
+    expect(fake.posts).toHaveLength(1);
+    await expect(page).toHaveURL(new RegExp(`${ADDRESS}$`));
+  });
+}
+
+test("a 403 for the second factor asks for the code and then sends the same proposal; cancelling keeps the text", async ({ page }) => {
+  const fake = fresh({ replies: [refusal(403, "forbidden"), refusal(403, "forbidden")] });
+  // The session's confirmation has run out by the time of the proposal; at sign-in it was still valid.
+  const state = { required: true, totp: "active", webauthn: false, confirmed: true, recoveryCodesLeft: 9, locked: false };
+  await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: state }));
+  await page.route("**/api/v1/auth/totp/verify", (route) => route.fulfill({ status: 204 }));
+  await open(page, fake);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravni dodatak");
+  state.confirmed = false;
+  await fillAndSend(page);
+  await expect(page.getByLabel("Kod iz aplikacije")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alert").filter({ hasText: "dodatna potvrda nije dovršena" })).toBeVisible();
+  await kept(page);
+  expect(fake.posts).toHaveLength(1);
+
+  await fillAndSend(page);
+  await page.getByLabel("Kod iz aplikacije").fill("123456");
+  expect(await serious(page)).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Prijedlog je poslan kao verzija 3.")).toBeVisible();
+  expect(fake.posts).toHaveLength(3);
+  expect(fake.posts[2]).toEqual(fake.posts[1]);
+});
+
+test("a plain 403 is not shown as sent, and a refused list shows no form", async ({ page }) => {
+  const fake = fresh({ replies: [refusal(403, "forbidden")] });
+  await page.route("**/api/v1/auth/second-factor", (route) =>
+    route.fulfill({ json: { required: true, totp: "active", webauthn: false, confirmed: true, recoveryCodesLeft: 9, locked: false } }));
+  await open(page, fake);
+  await fillAndSend(page);
+  await expect(page.getByRole("alert").filter({ hasText: "Poslužitelj ne dopušta slanje prijedloga." })).toBeVisible();
+  await kept(page);
+  fake.denyList = true;
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "samo administrator ustanove" })).toBeVisible();
+  await expect(page.getByLabel("Tekst dodatka")).toHaveCount(0);
+});
+
+test("a teacher does not reach the page", async ({ page }) => {
+  await open(page, fresh(), "teacher");
+  await expect(page.getByRole("heading", { level: 2, name: "Verzije" })).toHaveCount(0);
+  await expect(page.getByLabel("Tekst dodatka")).toHaveCount(0);
+});

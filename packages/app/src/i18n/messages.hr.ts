@@ -157,6 +157,7 @@ export const pageLabelsHr = {
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
   courseOpenings: "Otvoreni kolegiji",
+  legalAddendum: "Pravni dodatak",
   newYear: "Nova akademska godina",
   usageMetrics: "Korištenje sustava",
   announcements: "Obavijesti",

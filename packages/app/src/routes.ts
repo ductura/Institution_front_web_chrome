@@ -45,6 +45,7 @@ import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
+import { legalAddendumMessages } from "./host/admin/legal-addendum/messages.hr";
 import { MESSAGES_HR as examTermsMessages } from "./host/admin/faculty-exam-terms/model";
 import { newYearMessages } from "./host/admin/new-year/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
@@ -314,6 +315,8 @@ export const PAGES: readonly Page[] = [
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // ARH-D3: the institution's legal addendum, proposed by its administrator; reached from the overview's settings links.
+  { path: "/ustanova/pravni-dodatak", label: legalAddendumMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-NOVA-GODINA-WEB: the new academic year in four steps, for the administrator; reached from the overview's settings links.
   { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.

@@ -1,0 +1,85 @@
+"use client";
+
+import { ActionRow, Button, Card, Dialog, FieldGrid, Notice, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
+import { useState } from "react";
+
+import { useRegion } from "../../settings/region/use-region";
+import styles from "./addendum.module.css";
+import { legalAddendumMessages as t } from "./messages.hr";
+import { characters, LANGUAGES, MAX_CHARACTERS, proposalOf, type Draft, type DraftProblems, type Proposal } from "./model";
+
+export const fill = (text: string, values: Record<string, string>) =>
+  Object.entries(values).reduce((result, [key, value]) => result.replace(`{${key}}`, value), text);
+
+type Props = {
+  draft: Draft;
+  onDraft: (draft: Draft) => void;
+  /** A proposal in the chosen language already waits: a warning ahead of the server's 409. */
+  waiting: boolean;
+  /** Sends the proposal; the parent keeps the draft unless the server recorded it. */
+  onSend: (proposal: Proposal) => Promise<void>;
+};
+
+/** The form of a new proposal: checked first, sent only after the confirmation. */
+export default function ProposalForm({ draft, onDraft, waiting, onSend }: Props) {
+  const { date } = useRegion("hr");
+  const [problems, setProblems] = useState<DraftProblems>({});
+  const [asked, setAsked] = useState<Proposal | null>(null);
+  const [busy, setBusy] = useState(false);
+  const change = (part: Partial<Draft>) => {
+    onDraft({ ...draft, ...part });
+    setProblems((now) => {
+      const next = { ...now };
+      for (const key of Object.keys(part) as (keyof Draft)[]) delete next[key];
+      return next;
+    });
+  };
+  const review = () => {
+    const result = proposalOf(draft);
+    setProblems("problems" in result ? result.problems : {});
+    if ("proposal" in result) setAsked(result.proposal);
+  };
+  const send = async () => {
+    if (asked === null) return;
+    // The confirmation closes first: the second factor may ask in a dialog of its own.
+    setAsked(null);
+    setBusy(true);
+    await onSend(asked);
+    setBusy(false);
+  };
+  const size = { count: String(characters(draft.content)), max: String(MAX_CHARACTERS) };
+  const textError = problems.content && fill(problems.content === "required" ? t.textRequired : t.textTooLong, size);
+
+  return (
+    <Card title={t.formTitle} level={2}>
+      <div className={styles.form}>
+        <p>{t.formNote}</p>
+        <FieldGrid>
+          <Select label={t.fieldLanguage} placeholder={t.languagePlaceholder} value={draft.language ?? ""} disabled={busy}
+            options={LANGUAGES.map((value) => ({ value, label: t.language[value] }))} error={problems.language && t.languageRequired}
+            onChange={(event) => change({ language: LANGUAGES.find((value) => value === event.target.value) ?? null })} />
+          <TextField type="date" label={t.fieldDate} hint={t.dateHint} value={draft.day} disabled={busy} error={problems.day && t.dateRequired}
+            onChange={(event) => change({ day: event.target.value })} />
+        </FieldGrid>
+        {waiting && <Notice tone="warn">{t.languageWaiting}</Notice>}
+        <TextArea label={t.fieldText} rows={14} hint={fill(t.textHint, size)} value={draft.content} disabled={busy} error={textError || undefined}
+          onChange={(event) => change({ content: event.target.value })} />
+        <ActionRow><Button tone="primary" busy={busy} onClick={review}>{t.review}</Button></ActionRow>
+      </div>
+      {asked && (
+        <Dialog open title={t.confirmTitle} onClose={() => setAsked(null)}
+          actions={<>
+            <Button tone="quiet" onClick={() => setAsked(null)}>{t.cancel}</Button>
+            <Button tone="primary" onClick={() => void send()}>{t.confirm}</Button>
+          </>}>
+          <p>{t.confirmBody}</p>
+          <SummaryList rows={[
+            { id: "language", label: t.fieldLanguage, value: t.language[asked.language] },
+            { id: "day", label: t.fieldDate, value: date(asked.effectiveAt) },
+            { id: "length", label: t.sumLength, value: fill(t.sumLengthValue, size) },
+          ]} />
+        </Dialog>
+      )}
+    </Card>
+  );
+}

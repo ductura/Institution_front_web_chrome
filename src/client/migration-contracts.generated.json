@@ -141318,5 +141318,347 @@
         "unavailable"
       ]
     }
+  },
+  "institution.legal-addendum.get": {
+    "path": "/api/v1/institution/legal-addendum",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the addendum in force and the versions, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "current",
+                "versions"
+              ],
+              "properties": {
+                "current": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "hr",
+                    "en"
+                  ],
+                  "properties": {
+                    "hr": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "version",
+                            "content",
+                            "contentSha256",
+                            "inForceAt"
+                          ],
+                          "properties": {
+                            "version": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "content": {
+                              "minLength": 1,
+                              "maxLength": 100000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "contentSha256": {
+                              "pattern": "^[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "inForceAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "en": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "version",
+                            "content",
+                            "contentSha256",
+                            "inForceAt"
+                          ],
+                          "properties": {
+                            "version": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "content": {
+                              "minLength": 1,
+                              "maxLength": 100000,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "contentSha256": {
+                              "pattern": "^[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "inForceAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "language",
+                      "version",
+                      "contentSha256",
+                      "effectiveAt",
+                      "proposedAt",
+                      "status",
+                      "decidedByKind",
+                      "decidedAt",
+                      "inForceAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "type": "string"
+                      },
+                      "language": {
+                        "anyOf": [
+                          {
+                            "const": "hr",
+                            "type": "string"
+                          },
+                          {
+                            "const": "en",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "version": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "contentSha256": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "effectiveAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "proposedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "const": "proposed",
+                            "type": "string"
+                          },
+                          {
+                            "const": "approved",
+                            "type": "string"
+                          },
+                          {
+                            "const": "rejected",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "decidedByKind": {
+                        "anyOf": [
+                          {
+                            "const": "app_admin",
+                            "type": "string"
+                          },
+                          {
+                            "const": "operator",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "decidedAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "inForceAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.legal-addendum.post": {
+    "path": "/api/v1/institution/legal-addendum",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "language",
+        "content",
+        "effectiveAt"
+      ],
+      "properties": {
+        "language": {
+          "anyOf": [
+            {
+              "const": "hr",
+              "type": "string"
+            },
+            {
+              "const": "en",
+              "type": "string"
+            }
+          ]
+        },
+        "content": {
+          "minLength": 1,
+          "maxLength": 100000,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "effectiveAt": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the version is proposed",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "version",
+                "contentSha256"
+              ],
+              "properties": {
+                "id": {
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "type": "string"
+                },
+                "version": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "contentSha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
