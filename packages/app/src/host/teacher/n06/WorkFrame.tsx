@@ -3,6 +3,7 @@
 import { LinkArrow, Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import type { SummaryOutcome } from "@/client/process-summary";
 import { PlanWork } from "./ReviewDialogs";
 import StudioFrame, { type StudioSlots } from "./StudioFrame";
@@ -22,7 +23,7 @@ import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { duePassed, extensionPath, gapsBanner, isLate, isSubmitted, links, sequence, showNotSubmittedBanner, stateLine, type Facts, type ProcessGap } from "./model";
-import { readFrame, type FrameRead } from "./read";
+import { readFrame, type FrameRead, type WorkAccessLost } from "./read";
 import { taskHeading, useTaskContext } from "./task-context";
 import { workFrameMessages as text } from "./messages.hr";
 
@@ -32,9 +33,10 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, planRevision, current = ALWAYS, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
+export default function WorkFrame({ documentId, planRevision, current = ALWAYS, onAccessLost, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
   planRevision?: number | null; documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
+  onAccessLost?: (reason: WorkAccessLost) => void;
   liveSubmitted?: boolean; liveEnded?: boolean; resumeReturnedWork?: (round: number) => void;
   /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
   below?: ReactNode;
@@ -54,14 +56,21 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   const onChanged = useCallback(() => setRefresh((n) => n + 1), []);
   const seen = useRef("");
   const [stale, setStale] = useState(false);
+  const denied = read?.kind === "signedOut" || read?.kind === "notFound" ? read.kind : null;
   useEffect(() => {
-    if (liveEnded || !current()) return;
+    if (denied || liveEnded || !current()) return;
     let live = true;
     const key = `${documentId}:${attempt}`;
     const first = seen.current !== key;
     if (first) { seen.current = key; setRead(null); }
     void readFrame(documentId).then((next) => {
       if (!live || !current()) return;
+      // A refusal of the work itself ends the live reader and all of its panels.
+      if (next.kind === "signedOut" || next.kind === "notFound") {
+        setRead(next);
+        onAccessLost?.(next.kind);
+        return;
+      }
       // A stale or missing live header alone must never release the submitted snapshot.
       if (liveSubmitted && next.kind === "ready" && next.facts.state === "nije_predano" && next.facts.revisionDue)
         resumeReturnedWork?.(next.facts.revisionDue.round);
@@ -70,7 +79,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
       setRead((prior) => keep && prior?.kind === "ready" ? prior : next);
     });
     return () => { live = false; };
-  }, [documentId, current, attempt, refresh, liveEnded, liveSubmitted, resumeReturnedWork]);
+  }, [documentId, current, attempt, refresh, denied, onAccessLost, liveEnded, liveSubmitted, resumeReturnedWork]);
 
   // F4-NAS-R12: the assignment's title and kind in the heading; "Rad" until read or when the course list does not name it.
   const context = useTaskContext(!liveEnded && read?.kind === "ready" ? read.facts.assignmentId : null);
@@ -88,6 +97,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
       <div role="region" aria-label={text.sheetLabel}>{body}</div>
     </div>
   );
+  if (denied) return <WorkPage back={backHref} backLabel={text.backToCourses}><p role="alert">{t.liveView.connection[denied]}</p></WorkPage>;
   if (liveEnded) return <WorkPage back={backHref} backLabel={text.backToCourses}>{slots.connection}{body}</WorkPage>;
   if (read === null) return <WorkPage back={backHref} backLabel={text.backToCourses}><Skeleton label={text.loading} /></WorkPage>;
   const reader = layout(<>
