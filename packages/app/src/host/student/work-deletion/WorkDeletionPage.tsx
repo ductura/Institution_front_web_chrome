@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, CalmRow, CalmRows, LinkArrow, PageFrame, PageState, TextArea } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, PageFrame, PageState, TextArea } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { signInHref } from "../../../../../../src/client/api.ts";
@@ -12,6 +12,7 @@ import {
 } from "../../../../../../src/client/work-deletion.ts";
 
 import { useHost } from "../../context";
+import { RowAction } from "../../institution/RowAction";
 import { useRegion } from "../../settings/region/use-region";
 import { StudentDenied } from "../read/denied";
 import { deletionText as t } from "./messages.hr";
@@ -91,12 +92,12 @@ export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { dep
     setAttempt((n) => n + 1);
   }
 
-  /** The one local row action until the shared one lands (#2776); an arrow only when it opens something. */
+  /** The shared quiet action; an arrow only when it opens something, and the busy label while the server works. */
   const action = (id: string, label: string, name: string, onClick: () => void, more: { busyLabel?: string; expanded?: boolean } = {}) => (
-    <Button size="small" tone="quiet" className={styles.rowAction} aria-label={`${label}: ${name}`} busy={busy === id} busyLabel={more.busyLabel}
-      disabled={busy !== null && busy !== id} aria-expanded={more.expanded} onClick={onClick}>
-      {label}{more.expanded !== undefined && <LinkArrow />}
-    </Button>
+    <RowAction opens={more.expanded !== undefined} aria-label={`${label}: ${name}`} aria-busy={busy === id || undefined}
+      disabled={busy !== null} aria-expanded={more.expanded} onClick={onClick}>
+      {busy === id ? more.busyLabel ?? label : label}
+    </RowAction>
   );
 
   let body: ReactNode;
@@ -194,7 +195,7 @@ function AskForm({ row, busy, onSend, onCancel }: { row: SubmittedRow; busy: boo
       <TextArea label={t.submitted.reason} hint={t.submitted.reasonHint} error={error} busy={busy} value={reason} onChange={(e) => setReason(e.target.value)} />
       <p className={styles.formActions}>
         <Button type="submit" busy={busy} busyLabel={t.submitted.sending}>{t.submitted.send}</Button>
-        <Button tone="quiet" className={`${styles.rowAction} ${styles.cancel}`} disabled={busy} onClick={cancel}>{t.submitted.cancel}</Button>
+        <RowAction disabled={busy} onClick={cancel}>{t.submitted.cancel}</RowAction>
       </p>
     </form>
   );

@@ -88,7 +88,7 @@ for (const width of [400, 1440]) {
       // Hovered and open, the action stays plain text without a box.
       await ask.hover();
       await expect(ask).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(ask).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      await expect(ask).toHaveCSS("border-top-width", "0px");
       await page.getByRole("button", { name: "Pošalji zahtjev" }).click();
       await expect(page.getByText("Upišite razlog.")).toBeVisible();
       expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
