@@ -33,6 +33,7 @@ async function student(page: Page) {
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({
     json: { notifications: [
       { id: N1, kind: "assignment_version", targetId: LATE, createdAt: "2026-11-20T08:00:00.000Z", readAt: null },

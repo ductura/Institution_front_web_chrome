@@ -51,6 +51,7 @@ async function fakeOn(page: Page | BrowserContext, seen: { logout: number }) {
   await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
