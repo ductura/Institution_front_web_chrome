@@ -87,7 +87,7 @@ describe("Postavke mrežnog inženjera", () => {
     await mount();
     expect(seen.every((s) => s.method === "GET")).toBe(true);
     for (const title of [t.ownTitle, t.networkTitle, t.keyTitle, t.ipTitle]) expect(text()).toContain(title);
-    expect(text()).toContain(t.labels["network.session_idle_minutes"]);
+    expect(text()).toContain("Istek neaktivne sesije (minute)");
     expect(input("network.session_idle_minutes").value).toBe("60");
     expect(field("notifications.email")).toBeNull();
     expect(text()).toContain(t.ipUnavailable);
@@ -116,6 +116,26 @@ describe("Postavke mrežnog inženjera", () => {
     expect(text()).toContain(t.saved);
     expect(seen.length).toBeGreaterThan(reads + 1);
     await audit();
+  });
+
+  it("offers Spremi only while the value differs, and puts a full stop between the source and the limits", async () => {
+    stub();
+    await mount();
+    const key = "network.session_idle_minutes";
+    expect(host!.querySelectorAll("button")).toHaveLength([...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(t.reset)).length);
+    expect(field(key).textContent).toMatch(/Izvor: [^.]+\. Dopušteno od 15 do 120\./);
+    await type(input(key), "45");
+    expect(button(key, t.save)).toBeDefined();
+    await type(input(key), "60");
+    expect(button(key, t.save)).toBeUndefined();
+  });
+
+  it("shows no raw key and no raw choice, only Croatian names", async () => {
+    stub();
+    await mount();
+    expect(text()).not.toMatch(/\b[a-z]+(_[a-z]+)+\b|\b(display|network|notifications|sound|locale)\./);
+    expect([...host!.querySelectorAll("label, option, summary")].map((e) => e.textContent)).not.toContain("Vrijednost bez naziva");
+    expect(text()).not.toContain("Postavka bez naziva");
   });
 
   it("says a refused save was not saved", async () => {

@@ -1,38 +1,37 @@
 "use client";
 
-import { ActionRow, Button, Card, Checkbox, FieldGrid, LinkArrow, Notice, PageFrame, Select, TextField } from "@ductura/ui";
+import { Button, CalmGroup, CalmRows, LinkArrow, PageFrame } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import { SECURITY_KEY } from "../paths";
+import { groupName, valueName } from "../../setting-names";
+import { SettingRow, type RowNote } from "../../setting-rows/SettingRow";
+import rowStyles from "../../setting-rows/setting-rows.module.css";
 import { operatorSettingsMessages as t } from "./messages.hr";
 import { INSTITUTION_LEVEL, NETWORK_LEVEL, OWN_LEVEL, readSettings, saveSetting, type LevelRead, type NetworkWrite, type SaveResult, type SettingsState, type SettingValue, type ShownLevel } from "./read";
-import { labelOf, networkRows, parseInteger, rowsOf, shownRows, type SettingRow } from "./view";
+import { grouped, networkRows, parseInteger, rowsOf, shownRows, type SettingRow as Row } from "./view";
 
-type Note = { tone: "ok" | "bad"; text: string };
-
-const fill = (text: string, row: Pick<SettingRow, "min" | "max">) =>
+const fill = (text: string, row: Pick<Row, "min" | "max">) =>
   text.replace("{min}", String(row.min ?? "")).replace("{max}", String(row.max ?? ""));
 
 const NETWORK_LEAD: Record<NetworkWrite, string> = { yes: t.networkLead, no: t.networkReadOnly, unknown: t.networkUnknown };
 
-const shown = (value: SettingValue): string =>
-  value === true ? t.on : value === false ? t.off : value === null ? "" : String(value);
+const shown = (value: SettingValue): string => (value === null ? "" : String(value));
 
-function noteOf(result: SaveResult): Note {
+function noteOf(result: SaveResult): RowNote {
   if (result.kind === "saved") return { tone: "ok", text: result.changed ? t.saved : t.unchanged };
   return { tone: "bad", text: { denied: t.saveDenied, bound: t.saveBound, invalid: t.saveInvalid, unavailable: t.saveUnavailable }[result.kind] };
 }
 
 /** One key: what holds now and its source; a change is shown as saved only after the server's answer. */
-function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; row: SettingRow; readOnly: boolean; onSaved: () => void }) {
+function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; row: Row; readOnly: boolean; onSaved: () => void }) {
   const fixed = readOnly || row.locked;
-  const label = labelOf(t.labels, row.key);
   const [text, setText] = useState(shown(row.value));
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note | null>(null);
+  const [note, setNote] = useState<RowNote | null>(null);
   // After a save the page reads the level again; the field then shows what the server now holds.
   useEffect(() => { setText(shown(row.value)); }, [row.value]);
 
@@ -42,7 +41,10 @@ function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; ro
     const result = await saveSetting(level, row.key, value, row.bound);
     setBusy(false);
     setNote(noteOf(result));
-    if (result.kind === "saved") onSaved();
+    if (result.kind !== "saved") return;
+    // Back to the inherited value: an unsaved entry goes with the row it was typed over.
+    if (value === null) setText(shown(row.value));
+    onSaved();
   }
 
   function submitInteger() {
@@ -58,51 +60,59 @@ function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; ro
   const hint = [source, !readOnly && row.kind === "integer" && row.min !== null && row.max !== null ? fill(t.limits, row) : null, !readOnly && row.locked ? t.lockedAbove : null]
     .filter(Boolean).join(" ");
 
+  const changed = row.kind === "integer" && !fixed && text.trim() !== shown(row.value);
+
   return (
-    <div data-setting={row.key}>
-      {row.kind === "boolean" && (
-        <Checkbox label={label} hint={hint} checked={row.value === true} disabled={busy || fixed}
-          onChange={(event) => void save(event.currentTarget.checked)} />
-      )}
-      {row.kind === "integer" && (
-        <TextField label={label} hint={hint} inputMode="numeric" value={text} busy={busy} readOnly={fixed}
-          error={note?.tone === "bad" ? note.text : undefined}
-          onChange={(event) => setText(event.currentTarget.value)} />
-      )}
-      {row.kind === "enum" && (
-        <Select label={label} hint={hint} value={String(row.value)} busy={busy} disabled={fixed}
-          options={row.options.map((value) => ({ value, label: value }))}
-          onChange={(event) => void save(event.currentTarget.value)} />
-      )}
-      {!fixed && (
-        <ActionRow>
-          {row.kind === "integer" && <Button busy={busy} onClick={submitInteger}>{t.save}</Button>}
-          {row.source === "own" && <Button tone="secondary" busy={busy} onClick={() => void save(null)}>{t.reset}</Button>}
-        </ActionRow>
-      )}
-      {busy && <p role="status">{t.saving}</p>}
-      {note !== null && !(row.kind === "integer" && note.tone === "bad") && <p role={note.tone === "ok" ? "status" : "alert"}>{note.text}</p>}
-    </div>
+    <SettingRow settingKey={row.key} meta={hint} wide={row.kind === "enum"} fixed={fixed} busy={busy} busyText={t.saving} note={note}
+      reset={!fixed && row.source === "own" ? { label: t.reset, onPress: () => void save(null) } : undefined}
+      save={changed ? { label: t.save, onPress: submitInteger } : undefined}
+      control={(props) => {
+        if (row.kind === "boolean") {
+          return <input {...props} type="checkbox" checked={row.value === true} disabled={busy || fixed} onChange={(event) => void save(event.currentTarget.checked)} />;
+        }
+        if (row.kind === "integer") {
+          return <input {...props} type="text" inputMode="numeric" autoComplete="off" value={text} readOnly={fixed || busy} onChange={(event) => setText(event.currentTarget.value)} />;
+        }
+        return (
+          <select {...props} value={String(row.value)} disabled={busy || fixed} onChange={(event) => void save(event.currentTarget.value)}>
+            {row.options.map((value) => <option key={value} value={value}>{valueName(row.key, value)}</option>)}
+          </select>
+        );
+      }} />
   );
 }
 
-function LevelCard({ title, lead, empty = t.levelEmpty, level, read, readOnly = false, catalogue, onSaved }: {
-  title: string; lead: string; empty?: string; level: ShownLevel; read: LevelRead; readOnly?: boolean;
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <CalmGroup heading={title} headingLevel={2} foldable={false}>{children}</CalmGroup>;
+}
+
+function LevelSection({ title, lead, empty = t.levelEmpty, level, read, readOnly = false, byGroup = false, catalogue, onSaved }: {
+  title: string; lead: string; empty?: string; level: ShownLevel; read: LevelRead; readOnly?: boolean; byGroup?: boolean;
   catalogue: Parameters<typeof rowsOf>[0]; onSaved: () => void;
 }) {
-  if (read.kind === "denied") return <Card title={title} level={2} error={t.levelDenied} />;
-  if (read.kind === "unavailable") return <Card title={title} level={2} error={t.levelUnavailable} />;
+  if (read.kind !== "ready") {
+    return <Section title={title}><p className="note" role="alert">{read.kind === "denied" ? t.levelDenied : t.levelUnavailable}</p></Section>;
+  }
   const all = shownRows(rowsOf(catalogue, level, read.data));
   // The institution's other keys have their own screen; here it sets only what narrows the network level.
   const rows = level === INSTITUTION_LEVEL ? networkRows(all) : all;
-  if (rows.length === 0) return <Card title={title} level={2} empty={empty} />;
+  if (rows.length === 0) return <Section title={title}><p className="note">{empty}</p></Section>;
+  const list = (members: readonly Row[], label: string) => (
+    <CalmRows dense label={label}>
+      {members.map((row) => <SettingField key={row.key} level={level} row={row} readOnly={readOnly} onSaved={onSaved} />)}
+    </CalmRows>
+  );
   return (
-    <Card title={title} level={2}>
-      <p>{lead}</p>
-      <FieldGrid>
-        {rows.map((row) => <SettingField key={row.key} level={level} row={row} readOnly={readOnly} onSaved={onSaved} />)}
-      </FieldGrid>
-    </Card>
+    <Section title={title}>
+      <p className="note">{lead}</p>
+      {byGroup
+        ? grouped(rows).map(({ group, rows: members }) => (
+          <CalmGroup key={group ?? ""} heading={groupName(group)} count={members.length} open={group === "display"}>
+            {list(members, groupName(group))}
+          </CalmGroup>
+        ))
+        : list(rows, title)}
+    </Section>
   );
 }
 
@@ -110,8 +120,8 @@ function LevelCard({ title, lead, empty = t.levelEmpty, level, read, readOnly = 
  * MI-POSTAVKE, ARH-S5: the settings in one place: the caller's own (personal level), the security key and the
  * network and security level, which only the application administrator changes; everyone else reads it. The
  * institution's administrator sets network keys at the institution's level, those the catalogue allows there and
- * within the higher level's bound. The IP rules
- * (manage_ip_rules) have no route of the contract, so their card says so and offers nothing.
+ * within the higher level's bound. The IP rules (manage_ip_rules) have no route of the contract, so their section
+ * says so and offers nothing. No cards: sections, foldable groups and rows, as on the teacher's pages.
  */
 export default function SettingsPage() {
   const { role, base, accounts = [] } = useHost();
@@ -128,30 +138,32 @@ export default function SettingsPage() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="operator-settings">
       <PageFrame title={t.title} lede={t.lead}>
-        {view.kind === "loading" && <Card title={t.ownTitle} level={2} busy />}
-        {view.kind === "unavailable" && (
-          <>
-            <Card title={t.title} level={2} error={t.unavailable} />
-            <Button onClick={() => { setView({ kind: "loading" }); reload(); }}>{t.retry}</Button>
-          </>
-        )}
-        {view.kind === "ready" && (
-          <>
-            <LevelCard title={t.ownTitle} lead={t.ownLead} level={OWN_LEVEL} read={view.data.own} catalogue={view.data.catalogue} onSaved={reload} />
-            {view.data.institution !== null && (
-              <LevelCard title={t.institutionTitle} lead={t.institutionLead} empty={t.institutionEmpty} level={INSTITUTION_LEVEL} read={view.data.institution} catalogue={view.data.catalogue} onSaved={reload} />
-            )}
-            <LevelCard title={t.networkTitle} lead={NETWORK_LEAD[view.data.networkWrite]} level={NETWORK_LEVEL} read={view.data.network} readOnly={view.data.networkWrite !== "yes"} catalogue={view.data.catalogue} onSaved={reload} />
-          </>
-        )}
-        <Card title={t.keyTitle} level={2}>
-          <p>{t.keyBody}</p>
-          <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
-        </Card>
-        <Card title={t.ipTitle} level={2}>
-          <p>{t.ipBody}</p>
-          <Notice>{t.ipUnavailable}</Notice>
-        </Card>
+        <div className={rowStyles.dense}>
+          {view.kind === "loading" && <Section title={t.ownTitle}><p className="note" role="status">{t.loading}</p></Section>}
+          {view.kind === "unavailable" && (
+            <>
+              <p className="note" role="alert">{t.unavailable}</p>
+              <Button tone="secondary" size="small" onClick={() => { setView({ kind: "loading" }); reload(); }}>{t.retry}</Button>
+            </>
+          )}
+          {view.kind === "ready" && (
+            <>
+              <LevelSection byGroup title={t.ownTitle} lead={t.ownLead} level={OWN_LEVEL} read={view.data.own} catalogue={view.data.catalogue} onSaved={reload} />
+              {view.data.institution !== null && (
+                <LevelSection title={t.institutionTitle} lead={t.institutionLead} empty={t.institutionEmpty} level={INSTITUTION_LEVEL} read={view.data.institution} catalogue={view.data.catalogue} onSaved={reload} />
+              )}
+              <LevelSection title={t.networkTitle} lead={NETWORK_LEAD[view.data.networkWrite]} level={NETWORK_LEVEL} read={view.data.network} readOnly={view.data.networkWrite !== "yes"} catalogue={view.data.catalogue} onSaved={reload} />
+            </>
+          )}
+          <Section title={t.keyTitle}>
+            <p className="note">{t.keyBody}</p>
+            <p><a className={rowStyles.link} href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
+          </Section>
+          <Section title={t.ipTitle}>
+            <p className="note">{t.ipBody}</p>
+            <p className="note">{t.ipUnavailable}</p>
+          </Section>
+        </div>
       </PageFrame>
     </section>
   );

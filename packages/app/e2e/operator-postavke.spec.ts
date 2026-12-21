@@ -102,8 +102,9 @@ test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
     await page.goto("/aplikacija/operater/postavke");
     await expect(page.getByRole("heading", { name: "Mreža na razini ustanove" })).toBeVisible();
     const own = page.locator('[data-setting="network.session_idle_minutes"]').first();
-    await expect(page.locator('[data-setting^="network."]').getByRole("button", { name: "Spremi" })).toHaveCount(1);
+    await expect(page.locator('[data-setting^="network."]').getByRole("button", { name: "Spremi" })).toHaveCount(0);
     await own.getByRole("textbox").fill("100");
+    await expect(page.locator('[data-setting^="network."]').getByRole("button", { name: "Spremi" })).toHaveCount(1);
     await own.getByRole("button", { name: "Spremi" }).click();
     await expect(page.getByText("Vrijednost mora biti od 30 do 90.")).toBeVisible();
     expect(puts).toEqual([]);

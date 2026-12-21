@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { settingName, UNNAMED } from "../../setting-names";
 import { CATALOGUE, NETWORK, OWN } from "./fixtures";
 import type { Catalogue, LevelValues } from "./read";
-import { labelOf, parseInteger, rowsOf, shownRows } from "./view";
-import { operatorSettingsMessages as t } from "./messages.hr";
+import { grouped, parseInteger, rowsOf, shownRows } from "./view";
 
 const catalogue = CATALOGUE() as Catalogue;
 
@@ -51,9 +51,17 @@ describe("MI-POSTAVKE: rows of a level", () => {
   });
 
   it("names every network key of the catalogue in Croatian, never as the raw key", () => {
-    for (const row of rowsOf(catalogue, "network_security", NETWORK() as LevelValues)) expect(labelOf(t.labels, row.key)).not.toBe(row.key);
-    expect(labelOf(t.labels, "network.unknown_key")).toBe("network.unknown_key");
-    expect(labelOf(t.labels, "constructor")).toBe("constructor");
+    for (const row of rowsOf(catalogue, "network_security", NETWORK() as LevelValues)) expect([row.key, UNNAMED.key]).not.toContain(settingName(row.key));
+    expect(settingName("network.unknown_key")).toBe(UNNAMED.key);
+    expect(settingName("constructor")).toBe(UNNAMED.key);
+  });
+
+  it("groups the rows as the catalogue does and loses none of them", () => {
+    const rows = shownRows(rowsOf(catalogue, "personal", OWN() as LevelValues));
+    const groups = grouped(rows);
+    expect(new Set(groups.map(({ group }) => group)).size).toBe(groups.length);
+    for (const { group, rows: members } of groups) expect(members.every((row) => row.group === group)).toBe(true);
+    expect(groups.flatMap((g) => g.rows.map((row) => row.key)).sort()).toEqual(rows.map((row) => row.key).sort());
   });
 });
 

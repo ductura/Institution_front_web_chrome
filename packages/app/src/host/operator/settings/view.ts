@@ -5,6 +5,8 @@ type Definition = Catalogue["keys"][number];
 /** One key of one level as the page shows it: what holds now, where it comes from, and what may be entered. */
 export type SettingRow = {
   key: string;
+  /** The catalogue's group ("display", "notifications", ...), null for a key without one. */
+  group: string | null;
   kind: Definition["kind"];
   /** The value that holds for the caller now: the level's own row, else what it inherits, else the default. */
   value: SettingValue;
@@ -43,6 +45,7 @@ export function rowsOf(catalogue: Catalogue, level: ShownLevel, values: LevelVal
       const value = own !== undefined && own.value !== null ? own.value : inherited?.value ?? definition.default;
       return {
         key: definition.key,
+        group: definition.group ?? null,
         kind: definition.kind,
         value,
         source: own !== undefined && own.value !== null ? "own" : inherited?.source ?? "default",
@@ -66,11 +69,6 @@ export function parseInteger(row: Pick<SettingRow, "min" | "max">, text: string)
   return { ok: true, value };
 }
 
-/** The interface name of a key, else the key itself (a technical name, never a person's). */
-export function labelOf(labels: Readonly<Record<string, string>>, key: string): string {
-  return Object.hasOwn(labels, key) ? labels[key] ?? key : key;
-}
-
 /**
  * Keys this page does not offer: e-mail notifications are held until after the pilot (P-17 / NZ-9), so a switch
  * for them would promise something that is not sent.
@@ -87,4 +85,11 @@ export function networkRows(rows: readonly SettingRow[]): SettingRow[] {
 
 export function shownRows(rows: readonly SettingRow[]): SettingRow[] {
   return rows.filter((row) => !isHeld(row.key));
+}
+
+/** The rows by the catalogue's group, both in catalogue order. */
+export function grouped(rows: readonly SettingRow[]): { group: string | null; rows: SettingRow[] }[] {
+  const groups = new Map<string | null, SettingRow[]>();
+  for (const row of rows) groups.set(row.group, [...(groups.get(row.group) ?? []), row]);
+  return [...groups].map(([group, members]) => ({ group, rows: members }));
 }
