@@ -12,7 +12,7 @@ import { RowAction } from "../RowAction";
 import { dateOf, displayName } from "../views";
 import { changeAppointment, readAppointments, type AppointmentAction, type AppointmentOutcome, type AppointmentsRead } from "./appointments";
 import { appointmentMessages as t } from "./messages.hr";
-import { PersonPicker, type Person } from "./PersonPicker";
+import { labelOf, PersonPicker, type Person } from "./PersonPicker";
 
 type Step = { readonly change: AppointmentAction; readonly person: Person | null; readonly phase: "asking" | "missing" | "working" | "unknown" };
 type Result = { readonly text: string; readonly ok: boolean; /** The confirmed action that waits for a code. */ readonly again?: () => void };
@@ -25,6 +25,8 @@ const lineOf = (action: AppointmentAction, name: string, outcome: Exclude<Appoin
   return { text: outcome.kind === "refused" ? t.refused[outcome.gate] : t.failed[outcome.kind], ok: false };
 };
 
+const officeOf = (action: AppointmentAction) => (action === "appointAdmin" ? "admin" : "network_engineer");
+
 /** ARH-D1: who is an administrator or a network engineer of the institution, and the administrator's appointments. */
 export function AppointmentsPanel() {
   const stepUp = useStepUp();
@@ -32,18 +34,20 @@ export function AppointmentsPanel() {
   const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState<Step | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [checking, setChecking] = useState(false);
   const inFlight = useRef(false);
+  const ticket = useRef(0);
   const safe = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const reread = () => setAttempt((n) => n + 1);
 
   useEffect(() => {
-    let live = true;
-    void readAppointments().then((read) => { if (live) setState(read); });
-    return () => { live = false; };
+    const mine = ++ticket.current;
+    void readAppointments().then((read) => { if (mine === ticket.current) setState(read); });
+    return () => { ticket.current += 1; };
   }, [attempt]);
   useEffect(() => { if (state.kind === "signedOut") goToSignIn(window.location.pathname); }, [state.kind]);
-  useEffect(() => { if (result !== null) feedback.current?.focus(); }, [result]);
+  useEffect(() => { if (result !== null || checking) feedback.current?.focus(); }, [result, checking]);
 
   const run = async (action: AppointmentAction, person: Person) => {
     if (inFlight.current) return;
@@ -55,8 +59,23 @@ export function AppointmentsPanel() {
     if (outcome.kind === "unknown") return setStep({ change: action, person, phase: "unknown" });
     setStep(null);
     const waits = outcome.kind === "refused" && outcome.gate === "code";
-    setResult({ ...lineOf(action, person.name, outcome), ...(waits ? { again: () => void run(action, person) } : {}) });
+    setResult({ ...lineOf(action, labelOf(person), outcome), ...(waits ? { again: () => void run(action, person) } : {}) });
     if (outcome.kind !== "refused") reread(); // after a sign-out the read sends the person to sign in
+  };
+  /** After an unknown outcome: reads who holds the role now and says it. The rows stay, but no action on them until then. */
+  const check = async (action: AppointmentAction, person: Person) => {
+    const mine = ++ticket.current;
+    setStep(null);
+    setResult(null);
+    setChecking(true);
+    const read = await readAppointments();
+    if (mine !== ticket.current) return;
+    setChecking(false);
+    setState(read);
+    if (read.kind !== "ok") return setResult({ text: t.checked.failed, ok: false });
+    const role = officeOf(action);
+    const holds = read.value.some((entry) => entry.role === role && entry.personId === person.id);
+    setResult({ text: fill(t.checked[holds ? "holds" : "lacks"][role], "name", labelOf(person)), ok: true });
   };
   const byCode = async (then: () => void) => { if (await stepUp.confirm()) then(); };
   const ask = (action: AppointmentAction, person: Person | null) => { setResult(null); setStep({ change: action, person, phase: "asking" }); };
@@ -65,7 +84,7 @@ export function AppointmentsPanel() {
   const working = step?.phase === "working";
   const unknown = step?.phase === "unknown";
   const copy = t.dialog[step?.change ?? "appointAdmin"];
-  const office = step?.change === "appointAdmin" ? "admin" : "network_engineer";
+  const office = officeOf(step?.change ?? "appointAdmin");
   const entries = state.kind === "ok" ? state.value : [];
   const holders = new Set(entries.filter((entry) => entry.role === office).map((entry) => entry.personId));
   const again = result?.again;
@@ -91,8 +110,10 @@ export function AppointmentsPanel() {
                   </>}
                   trail={<span className={styles.role}>{t.role[entry.role]}</span>}
                   actions={entry.role === "network_engineer" ? (
-                    <RowAction opens disabled={step !== null} aria-label={fill(t.revokeFor, "name", name)}
-                      onClick={() => ask("revokeEngineer", { id: entry.personId, name })}>{t.revoke}</RowAction>
+                    <RowAction opens disabled={step !== null || checking} aria-label={fill(t.revokeFor, "name", name)}
+                      onClick={() => ask("revokeEngineer", {
+                        id: entry.personId, name, detail: fill(t.grantedDetail, "date", dateOf(entry.grantedAt)),
+                      })}>{t.revoke}</RowAction>
                   ) : undefined} />
               );
             })}
@@ -100,8 +121,8 @@ export function AppointmentsPanel() {
         )}
         <p>{t.adminNote}</p>
         <div className={styles.appoint}>
-          <RowAction opens onClick={() => ask("appointAdmin", null)}>{t.appointAdmin}</RowAction>
-          <RowAction opens onClick={() => ask("appointEngineer", null)}>{t.appointEngineer}</RowAction>
+          <RowAction opens disabled={checking} onClick={() => ask("appointAdmin", null)}>{t.appointAdmin}</RowAction>
+          <RowAction opens disabled={checking} onClick={() => ask("appointEngineer", null)}>{t.appointEngineer}</RowAction>
         </div>
       </>
     );
@@ -109,9 +130,10 @@ export function AppointmentsPanel() {
   return (
     <PlainSection title={t.title}>
       <p>{t.lead}</p>
-      {result === null ? null : (
+      {result === null && !checking ? null : (
         <div ref={feedback} tabIndex={-1} className={styles.roleResult}>
-          {result.ok ? <p role="status">{result.text}</p> : <p role="alert">{result.text}</p>}
+          {checking ? <p role="status">{t.checking}</p> : null}
+          {result === null ? null : <p role={result.ok ? "status" : "alert"}>{result.text}</p>}
           {again === undefined ? null : <RowAction opens onClick={() => void byCode(again)}>{t.byCode}</RowAction>}
         </div>
       )}
@@ -122,7 +144,7 @@ export function AppointmentsPanel() {
         actions={unknown ? (
           <>
             <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
-            <Button onClick={() => { leave(); reread(); }}>{t.check}</Button>
+            <Button onClick={() => { if (step?.person) void check(step.change, step.person); }}>{t.check}</Button>
           </>
         ) : (
           <>
@@ -136,9 +158,10 @@ export function AppointmentsPanel() {
         )}>
         {step !== null && step.change !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
           <PersonPicker value={step.person?.id ?? ""} error={step.phase === "missing" ? t.picker.required : undefined}
+            confirmCode={stepUp.confirm}
             excluded={(user) => holders.has(user.personId) || user.roles.includes(office)}
             onPick={(person) => setStep((now) => (now === null ? null : { ...now, person, phase: "asking" }))} />
-        ) : step?.person ? <p>{t.person}: <strong>{step.person.name}</strong></p> : null}
+        ) : step?.person ? <p>{t.person}: <strong>{labelOf(step.person)}</strong></p> : null}
         <div>
           <div role="status">{working ? <p>{t.working}</p> : null}</div>
           {unknown ? null : <p>{copy.note}</p>}

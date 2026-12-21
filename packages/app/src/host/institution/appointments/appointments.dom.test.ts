@@ -5,8 +5,13 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { goToSignIn } from "@/client/api";
+
+import { dateOf } from "../views";
 import { AppointmentsPanel } from "./AppointmentsPanel";
 import { appointmentMessages as t } from "./messages.hr";
+
+vi.mock("@/client/api", async (original) => ({ ...(await original<typeof import("@/client/api")>()), goToSignIn: vi.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
@@ -15,6 +20,8 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { 
 const ADMIN = "11111111-1111-4111-8111-111111111111";
 const ENGINEER = "22222222-2222-4222-8222-222222222222";
 const TEACHER = "33333333-3333-4333-8333-333333333333";
+const OTHER = "44444444-4444-4444-8444-444444444444";
+const NAMELESS = "55555555-5555-4555-8555-555555555555";
 const AT = "2026-12-01T10:00:00.000Z";
 const ana = { givenName: "Ana", familyName: "Ogledna" };
 const ivo = { givenName: "Ivo", familyName: "Primjer" };
@@ -24,16 +31,16 @@ const ENTRIES = { entries: [
   { personId: ENGINEER, name: ivo, role: "network_engineer", grantedAt: AT, grantedBy: { personId: ADMIN, name: ana } },
   { personId: TEACHER, name: eva, role: "teacher", grantedAt: AT, grantedBy: null },
 ] };
-const person = (personId: string, name: typeof ana, roles: string[]) => ({ personId, name, roles, state: "active", lastSignInAt: null });
+const person = (personId: string, name: typeof ana | null, roles: string[]) => ({ personId, name, roles, state: "active", lastSignInAt: null });
 const USERS = { users: [person(TEACHER, eva, ["teacher"]), person(ENGINEER, ivo, ["teacher"])], page: 1, total: 2 };
 const factor = (over: Record<string, unknown> = {}) => ({ required: true, totp: "active", webauthn: false, confirmed: false, recoveryCodesLeft: 5, locked: false, ...over });
 
 let root: Root | undefined;
 let host: HTMLElement;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
-afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; root = undefined; vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; root = undefined; vi.unstubAllGlobals(); vi.mocked(goToSignIn).mockClear(); });
 
-type Answer = Response | undefined;
+type Answer = Response | Promise<Response> | undefined;
 /** Mounts the panel over the usual server; `extra` answers first. Records what was written. */
 async function mount(extra: (path: string, method: string) => Answer = () => undefined) {
   const writes: { path: string; body: unknown }[] = [];
@@ -71,6 +78,18 @@ const text = () => host.textContent ?? "";
 const personSelect = () => [...dialog().querySelectorAll("select")][1]!;
 const choose = (id: string) => act(async () => { personSelect().value = id; personSelect().dispatchEvent(new Event("change", { bubbles: true })); });
 const violations = async () => (await axe.run(host, { rules: { "color-contrast": { enabled: false } } })).violations;
+/** The code dialog is the one with a form; the appointment dialog under it has none. */
+const enterCode = async () => {
+  const input = host.querySelector<HTMLInputElement>("dialog[open] form input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "123456");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await settle();
+  await settle();
+};
+const IVO = `Ivo Primjer (${t.grantedDetail.replace("{date}", dateOf(AT))})`;
 const revokeIvo = t.revokeFor.replace("{name}", "Ivo Primjer");
 
 describe("administrators and network engineers", () => {
@@ -97,7 +116,7 @@ describe("administrators and network engineers", () => {
       expect(writes).toEqual([]);
       await click(t[action], dialog());
       expect(writes).toEqual([{ path: `/api/v1/institution/admin/people/${TEACHER}/${route}`, body: {} }]);
-      expect(text()).toContain(t.done[action].replace("{name}", "Eva Zamišljena"));
+      expect(text()).toContain(t.done[action].replace("{name}", "Eva Zamišljena (nastavnik)"));
     });
 
   it("does not offer a person who already holds the office", async () => {
@@ -105,6 +124,51 @@ describe("administrators and network engineers", () => {
     await click(t.appointEngineer);
     expect([...personSelect().options].map((o) => o.value)).toEqual(expect.arrayContaining([TEACHER]));
     expect([...personSelect().options].map((o) => o.value)).not.toContain(ENGINEER);
+  });
+
+  it("shows the roles beside the name, in the list and in what was done", async () => {
+    await mount((path) => (path.endsWith("/users") ? Response.json({ users: [person(TEACHER, eva, ["teacher"]), person(OTHER, eva, ["student", "teacher"])], page: 1, total: 2 }) : undefined));
+    await click(t.appointEngineer);
+    const labels = [...personSelect().options].map((o) => o.textContent);
+    expect(labels).toEqual(expect.arrayContaining([expect.stringMatching(/^Eva Zamišljena \(nastavnik\)$/u), expect.stringMatching(/^Eva Zamišljena \(.+, .+\)$/u)]));
+    expect(dialog().textContent).not.toContain(t.picker.blocked);
+  });
+
+  it("shows people who cannot be told apart, with the reason, but does not let them be chosen", async () => {
+    await mount((path) => (path.endsWith("/users")
+      ? Response.json({ users: [person(TEACHER, eva, ["teacher"]), person(OTHER, eva, ["teacher"]), person(NAMELESS, null, ["teacher"]), person(ADMIN, ana, ["teacher"])], page: 1, total: 4 })
+      : undefined));
+    await click(t.appointEngineer);
+    expect([...personSelect().options].map((o) => o.value).filter((value) => value !== "")).toEqual([ADMIN]);
+    const shown = [...dialog().querySelectorAll("li")].map((li) => li.textContent);
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toContain("Eva Zamišljena (nastavnik)");
+    expect(shown[0]).toContain(t.picker.reason.twin);
+    expect(shown[0]).toContain(t.picker.count.replace("{count}", "2"));
+    expect(shown[1]).toContain(t.unnamed);
+    expect(shown[1]).toContain(t.picker.reason.nameless);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("sends a signed-out read of people to the sign-in", async () => {
+    await mount((path) => (path.endsWith("/users") ? new Response(null, { status: 401 }) : undefined));
+    await click(t.appointEngineer);
+    expect(goToSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the second factor when the read of people is refused, then reads them", async () => {
+    let confirmed = false;
+    const writes = await mount((path) => {
+      if (path.endsWith("/totp/verify")) { confirmed = true; return new Response(null, { status: 204 }); }
+      if (path.endsWith("/auth/second-factor")) return Response.json(factor({ confirmed }));
+      return path.endsWith("/users") && !confirmed ? new Response(null, { status: 403 }) : undefined;
+    });
+    await click(t.appointEngineer);
+    expect(dialog().textContent).toContain(t.refused.code);
+    await click(t.byCode, dialog());
+    await enterCode();
+    expect([...personSelect().options].map((o) => o.value)).toContain(TEACHER);
+    expect(writes).toEqual([]);
   });
 
   it("revokes the engineer only after the confirmation; cancelling sends nothing", async () => {
@@ -115,14 +179,14 @@ describe("administrators and network engineers", () => {
     await click(revokeIvo);
     await click(t.revoke, dialog());
     expect(writes).toEqual([{ path: `/api/v1/institution/admin/people/${ENGINEER}/network-engineer-revocation`, body: {} }]);
-    expect(text()).toContain(t.done.revokeEngineer.replace("{name}", "Ivo Primjer"));
+    expect(text()).toContain(t.done.revokeEngineer.replace("{name}", IVO));
   });
 
   it("says so when nothing changed", async () => {
     await mount((path) => (path.endsWith("-revocation") ? Response.json({ revoked: false }) : undefined));
     await click(revokeIvo);
     await click(t.revoke, dialog());
-    expect(text()).toContain(t.unchanged.revokeEngineer.replace("{name}", "Ivo Primjer"));
+    expect(text()).toContain(t.unchanged.revokeEngineer.replace("{name}", IVO));
   });
 
   it.each([
@@ -153,22 +217,16 @@ describe("administrators and network engineers", () => {
     expect(text()).toContain(t.refused.code);
     await click(t.byCode);
     expect(writes).toHaveLength(1);
-    const input = dialog().querySelector("input")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "123456");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => { input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    await settle();
-    await settle();
+    await enterCode();
     expect(writes).toHaveLength(2);
-    expect(text()).toContain(t.done.revokeEngineer.replace("{name}", "Ivo Primjer"));
+    expect(text()).toContain(t.done.revokeEngineer.replace("{name}", IVO));
   });
 
   it("keeps an unknown outcome open and reads the list again instead of repeating the action", async () => {
     let reads = 0;
+    let answer: (response: Response) => void = () => undefined;
     const writes = await mount((path) => {
-      if (path.endsWith("/admin/appointments")) reads += 1;
+      if (path.endsWith("/admin/appointments") && ++reads === 2) return new Promise((done) => { answer = done; });
       return path.endsWith("-revocation") ? new Response(null, { status: 503 }) : undefined;
     });
     await click(revokeIvo);
@@ -177,6 +235,32 @@ describe("administrators and network engineers", () => {
     await click(t.check, dialog());
     expect(writes).toHaveLength(1);
     expect(reads).toBe(2);
+    const revoke = () => buttons().find((b) => b.getAttribute("aria-label") === revokeIvo)!;
+    expect(text()).toContain(t.checking);
+    expect(revoke().disabled).toBe(true);
+    await act(async () => { answer(Response.json(ENTRIES)); });
+    await settle();
+    const line = t.checked.holds.network_engineer.replace("{name}", IVO);
+    expect(text()).not.toContain(t.checking);
+    expect(revoke().disabled).toBe(false);
+    expect(document.activeElement!.textContent).toContain(line);
+    expect([...host.querySelectorAll('[role="status"]')].some((live) => live.textContent!.includes(line))).toBe(true);
+  });
+
+  it.each([
+    ["the role is gone", () => Response.json({ entries: [ENTRIES.entries[0]] }), t.checked.lacks.network_engineer.replace("{name}", IVO)],
+    ["the read fails", () => new Response(null, { status: 503 }), t.checked.failed],
+  ])("says the outcome of the check when %s", async (_case, second, line) => {
+    let reads = 0;
+    await mount((path) => {
+      if (path.endsWith("/admin/appointments") && ++reads === 2) return second();
+      return path.endsWith("-revocation") ? new Response(null, { status: 503 }) : undefined;
+    });
+    await click(revokeIvo);
+    await click(t.revoke, dialog());
+    await click(t.check, dialog());
+    expect(text()).toContain(line);
+    expect(document.activeElement!.textContent).toContain(line);
   });
 
   it("explains a refused read and does not show an empty list", async () => {

@@ -2,6 +2,7 @@
 
 import { ContextMenu } from "@ductura/ui";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { RowAction } from "./RowAction";
 
@@ -16,7 +17,11 @@ type MoreActionsProps = {
   readonly actions: readonly { readonly label: string; readonly run: () => void }[];
 };
 
-/** The row's other actions, one step behind its one quiet action; the menu is the shared `ContextMenu`. */
+/**
+ * The row's other actions, one step behind its one quiet action; the menu is the shared `ContextMenu`.
+ * It is drawn in the body: a `CalmRow` keeps a transform from its entrance, and a transformed parent, not the
+ * window, would be what the menu's fixed position is measured from.
+ */
 export function MoreActions({ label, name, disabled, actions }: MoreActionsProps) {
   const button = useRef<HTMLButtonElement>(null);
   const closedAt = useRef(0);
@@ -42,8 +47,11 @@ export function MoreActions({ label, name, disabled, actions }: MoreActionsProps
           event.preventDefault();
           open();
         }}>{label}</RowAction>
-      <ContextMenu anchor={anchor} label={name} onClose={close} onSelect={(id) => actions[Number(id)]?.run()}
-        entries={actions.map((action, index) => ({ kind: "item", id: String(index), label: action.label }))} />
+      {anchor === null ? null : createPortal(
+        <ContextMenu anchor={anchor} label={name} onClose={close} onSelect={(id) => actions[Number(id)]?.run()}
+          entries={actions.map((action, index) => ({ kind: "item", id: String(index), label: action.label }))} />,
+        document.body,
+      )}
     </>
   );
 }

@@ -26,7 +26,7 @@ export type AppointmentOutcome =
   | Refused;
 
 /** The client does not expose why a 403 came, so the second factor itself is read. */
-const refusal = async (options: ApiOptions): Promise<Refused> => ({
+export const refusal = async (options: ApiOptions = {}): Promise<Refused> => ({
   kind: "refused", gate: gateOf(await secondFactorPort(createApi(options)).read()),
 });
 

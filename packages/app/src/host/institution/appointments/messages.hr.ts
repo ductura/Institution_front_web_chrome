@@ -10,6 +10,7 @@ export const appointmentMessages = {
   unnamed: "Ime nije upisano",
   role: { admin: "Administrator", network_engineer: "Mrežni inženjer" },
   granted: "Imenovanje: {date}",
+  grantedDetail: "imenovanje {date}",
   grantedBy: "Imenuje: {name}",
   appointAdmin: "Imenuj administratora",
   appointEngineer: "Imenuj mrežnog inženjera",
@@ -18,6 +19,18 @@ export const appointmentMessages = {
   cancel: "Odustani",
   close: "Zatvori",
   check: "Provjeri stanje",
+  checking: "Provjeravam popis imenovanih osoba…",
+  checked: {
+    holds: {
+      admin: "Stanje je provjereno. {name} ima ulogu administratora ustanove.",
+      network_engineer: "Stanje je provjereno. {name} ima ulogu mrežnog inženjera.",
+    },
+    lacks: {
+      admin: "Stanje je provjereno. {name} nema ulogu administratora ustanove.",
+      network_engineer: "Stanje je provjereno. {name} nema ulogu mrežnog inženjera.",
+    },
+    failed: "Stanje nije provjereno. I dalje nije sigurno je li radnja provedena.",
+  },
   person: "Osoba",
   working: "Radnja je u tijeku…",
   byCode: "Potvrdi kodom",
@@ -32,11 +45,15 @@ export const appointmentMessages = {
     unavailable: "Popis osoba trenutačno nije dostupan. Pokušajte ponovno.",
     shown: "Učitano {loaded} od {total}. Pretraga vrijedi za učitane osobe.",
     more: "Učitaj još",
+    roles: { admin: "administrator", network_engineer: "mrežni inženjer", teacher: "nastavnik", student: "student" },
+    blocked: "Ne mogu se odabrati jer se ne vidi o kojoj je osobi riječ:",
+    reason: { twin: "više osoba ima isto ime i iste uloge", nameless: "ime nije upisano" },
+    count: "broj osoba: {count}",
   },
   dialog: {
     appointAdmin: {
       title: "Imenovati administratora ustanove?",
-      note: "Moći će upravljati korisnicima, kolegijima i postavkama ustanove, kao i vi. To imenovanje ne možete opozvati, a bilježi se u revizijskom tragu na vaše ime.",
+      note: "Moći će upravljati korisnicima, kolegijima i postavkama ustanove, kao i vi. Ovdje to imenovanje ne možete opozvati. Bilježi se u revizijskom tragu na vaše ime.",
     },
     appointEngineer: {
       title: "Imenovati mrežnog inženjera?",

@@ -166,11 +166,50 @@ describe("Zahtjevi za privremenu zamjenu", () => {
     expect(text()).toContain(m.requests.empty);
   });
 
-  /** Declining sits one step behind the row's quiet action, in its "Više" menu. */
-  const decline = async () => {
+  it("names the last day the substitution covers, because the end it is sent with is not covered", async () => {
+    route(() => Response.json({ substitutions: [request({ startsAt: "2026-12-19T23:00:00.000Z", endsAt: "2026-12-26T23:00:00.000Z" })] }));
+    await mount(SubstitutionRequests);
+    expect(text()).toContain("20. prosinca 2026.");
+    expect(text()).toContain("26. prosinca 2026.");
+    expect(text()).not.toContain("27. prosinca");
+  });
+
+  it("names a one-day substitution by its one day", async () => {
+    route(() => Response.json({ substitutions: [request({ startsAt: "2026-12-19T23:00:00.000Z", endsAt: "2026-12-20T23:00:00.000Z" })] }));
+    await mount(SubstitutionRequests);
+    expect(text()).toContain(m.requests.rowDetailDay.replace("{substitute}", "Ivo Primjer").replace("{from}", "20. prosinca 2026."));
+    expect(text().split("prosinca")).toHaveLength(2);
+  });
+
+  /** Declining sits one step behind the row's quiet action, in its "Više" menu, and asks first. */
+  const openDecline = async () => {
     await click(button("Više za zamjenu: Ana Ogledna"));
     await click(menuItem("Odbij zamjenu za Ana Ogledna"));
   };
+  const dialog = () => host.querySelector("dialog[open]");
+  const decline = async () => {
+    await openDecline();
+    await click(button(m.requests.declineDialog.confirm, dialog()!));
+  };
+
+  it("sends no refusal before it is confirmed, and none after giving up", async () => {
+    const seen = route((url) => url.endsWith("/decision")
+      ? Response.json({ substitutionId: SUB, status: "declined" })
+      : Response.json({ substitutions: [request()] }));
+    await mount(SubstitutionRequests);
+    const sent = () => seen.filter((s) => s.url.endsWith("/decision")).map((s) => s.body);
+    await openDecline();
+    expect(dialog()!.textContent).toContain("Ana Ogledna");
+    expect(await violations()).toEqual([]);
+    expect(sent()).toEqual([]);
+    await click(button(m.requests.declineDialog.cancel, dialog()!));
+    expect(dialog()).toBeNull();
+    expect(sent()).toEqual([]);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    await decline();
+    await settle();
+    expect(sent()).toEqual([{ decision: "decline" }]);
+  });
 
   it("a declined request says declined, and a 409 says it was already decided", async () => {
     let status = 200;

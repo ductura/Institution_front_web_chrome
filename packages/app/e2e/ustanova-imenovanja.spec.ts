@@ -61,11 +61,11 @@ test("appoint a network engineer after confirmation, then revoke", async ({ page
   expect(fake.writes).toEqual([]);
   await dialog.getByLabel("Osoba").selectOption(IVO);
   await dialog.getByRole("button", { name: "Imenuj mrežnog inženjera" }).click();
-  await expect(page.getByText("Imenovanje je provedeno. Ivo Primjer sada ima ulogu mrežnog inženjera.")).toBeVisible();
+  await expect(page.getByText("Imenovanje je provedeno. Ivo Primjer (nastavnik) sada ima ulogu mrežnog inženjera.")).toBeVisible();
 
   await page.getByRole("button", { name: "Opozovi ulogu mrežnog inženjera: Ivo Primjer" }).click();
   await dialog.getByRole("button", { name: "Opozovi", exact: true }).click();
-  await expect(page.getByText("Opoziv je proveden. Ivo Primjer više nema ulogu mrežnog inženjera.")).toBeVisible();
+  await expect(page.getByText("Opoziv je proveden. Ivo Primjer (imenovanje 1. prosinca 2026.) više nema ulogu mrežnog inženjera.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Opozovi ulogu mrežnog inženjera/ })).toHaveCount(0);
   expect(fake.writes).toEqual(["network-engineer-appointment", "network-engineer-revocation"]);
   expect(await serious(page)).toEqual([]);
@@ -84,6 +84,6 @@ test("a refusal for the second factor asks for the code and then repeats the con
   await page.getByRole("button", { name: "Potvrdi kodom" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("123456");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Opoziv je proveden. Ivo Primjer više nema ulogu mrežnog inženjera.")).toBeVisible();
+  await expect(page.getByText("Opoziv je proveden. Ivo Primjer (imenovanje 1. prosinca 2026.) više nema ulogu mrežnog inženjera.")).toBeVisible();
   expect(fake.writes).toEqual(["network-engineer-revocation", "network-engineer-revocation"]);
 });
