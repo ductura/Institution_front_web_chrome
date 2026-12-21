@@ -45,6 +45,6 @@ describe("claimQuery", () => {
     expect(long.endsWith("riječ")).toBe(true);
     const one = claimQuery("a" + "😀".repeat(200));
     expect(one.length).toBeLessThanOrEqual(CLAIM_MAX);
-    expect(one.isWellFormed()).toBe(true);
+    expect(/[\uD800-\uDFFF]/u.test(one)).toBe(false);
   });
 });
