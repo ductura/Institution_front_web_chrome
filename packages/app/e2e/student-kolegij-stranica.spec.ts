@@ -53,6 +53,7 @@ async function session(page: Page) {
   await page.route(`**/api/v1/student/courses/${COURSE}`, (route) => route.fulfill({ json: full }));
   await page.route(`**/api/v1/student/courses/${OTHER}`, (route) => route.fulfill({ status: 404, json: { error: "not_found" } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));

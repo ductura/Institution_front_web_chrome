@@ -37,6 +37,7 @@ async function fakeServer(page: Page, me: Me) {
   await page.route("**/api/v1/app-state", (route) => route.fulfill({ json: { state: "running", message: null, changedAt: null } }));
   // WEB-NUZ-NF1 (P-1): the shell's bell reads the inbox; it is empty here.
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/muted-kinds/all", (route) => route.fulfill({ json: { kinds: [] } }));

@@ -148,6 +148,7 @@ async function student(page: Page, announcements: unknown[] | number) {
     ? route.fulfill(json({ error: "x" }, announcements))
     : route.fulfill(json({ courseId: COURSE, announcements, nextBefore: null }))));
   const empty = { notifications: [], nextBefore: null };
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill(json(empty)));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill(json(empty)));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill(json(empty)));
