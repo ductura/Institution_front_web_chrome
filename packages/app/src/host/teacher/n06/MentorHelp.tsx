@@ -96,7 +96,7 @@ function desktopShortcutPlatform(
 const shortcutModifiers = {
   windows: { key: "Ctrl", legend: "Windows: Ctrl" },
   mac: { key: "⌘", legend: "Mac: ⌘ Command" },
-  unknown: { key: "Ctrl / ⌘", legend: "Windows: Ctrl · Mac: ⌘ Command" },
+  unknown: { key: "Ctrl / ⌘", legend: "Windows: Ctrl, Mac: ⌘ Command" },
 } satisfies Record<ShortcutPlatform, { key: string; legend: string }>;
 
 function shortcuts(submitted: boolean, modifier: string) {
