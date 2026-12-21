@@ -7,7 +7,7 @@ import { bodyWordCount, editorToolbarHr as t, type EditorToolbarGroup, type Outl
 import { createElement, Fragment } from "react";
 
 import { toolbarBehaviourHr } from "./messages.hr";
-import { ariaKeyShortcuts } from "../shortcuts/shortcut-definitions";
+import { toolbarAriaShortcut } from "./tool-tip";
 
 export type BlockStyle = "paragraph" | "heading1" | "heading2" | "heading3";
 
@@ -70,7 +70,7 @@ export const styleButtonVisual = (name: string) => createElement(Fragment, null,
 
 export function toolbarGroups(state: ToolbarState, run: ToolbarCommands, mac = false): EditorToolbarGroup[] {
   // WEB-1908: the keys come from the one shortcut definition the list is drawn from.
-  const keysOf = (id: string) => ariaKeyShortcuts(id, mac);
+  const keysOf = (id: string) => toolbarAriaShortcut(id, mac);
   const off = !state.editable;
   return [
     { id: "history", label: t.history, actions: [
@@ -96,7 +96,7 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands, mac = f
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },
       ...(run.toggleUnderline ? [{
         id: "underline", label: toolbarBehaviourHr.underline, icon: "paragraph" as const, pressed: !!state.underline,
-        disabled: off, shortcut: mac ? "Meta+U" : "Control+U", onSelect: run.toggleUnderline,
+        disabled: off, shortcut: keysOf("underline"), onSelect: run.toggleUnderline,
       }] : []),
       // ED-OGL-17: the sample's toolsMap order (strike, sub, sup; clean after them). No shortcut: workspace.js has none.
       ...formatActions(state, run, off),

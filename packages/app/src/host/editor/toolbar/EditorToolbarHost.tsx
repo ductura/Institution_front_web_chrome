@@ -51,7 +51,8 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, m
   omit?: readonly string[];
 }) {
   const phone = useSyncExternalStore(phoneSubscribe, phoneNow, phoneServer);
-  const groups = toolbarGroups(state, commands, editorShortcutUsesMac(useShortcutPlatform()))
+  const shortcutPlatform = useShortcutPlatform();
+  const groups = toolbarGroups(state, commands, editorShortcutUsesMac(shortcutPlatform))
     .map((g) => ({
       ...g,
       actions: (g.id === "text" && marker ? [...g.actions, marker] : g.actions)
@@ -67,7 +68,7 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, m
     }))
     .filter((g) => g.actions.length > 0 || g.choice);
   if (!behaviour) return <EditorToolbar groups={groups} label={label} />;
-  return <ToolbarWithBehaviour groups={groups} editable={state.editable} label={label} {...behaviour} />;
+  return <ToolbarWithBehaviour groups={groups} editable={state.editable} label={label} {...behaviour} shortcutPlatform={shortcutPlatform} />;
 }
 
 export function EditorOutlineHost({ headings, positions, cursor, onGo }: {
