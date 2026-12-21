@@ -2,17 +2,16 @@
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
-import { Button, Card, DataTable, Details, type DataTableColumn } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { Button, CalmGroup, CalmRow, CalmRows } from "@ductura/ui";
+import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
 import { useHost } from "../../context";
 import type { Read } from "../../institution/reads";
 import { useRegion } from "../../settings/region/use-region";
-import { useTableVisit } from "../../shared/useTableVisit";
 import styles from "./addendum.module.css";
 import { legalAddendumMessages as t } from "./messages.hr";
-import { EMPTY_DRAFT, LANGUAGES, waits, type Draft, type Proposal } from "./model";
+import { EMPTY_DRAFT, LANGUAGES, waits, type Draft, type Language, type Proposal } from "./model";
 import ProposalForm, { fill } from "./ProposalForm";
 import { readAddendum, sendProposal, type Addendum, type AddendumVersion, type SendProblem } from "./read";
 
@@ -22,7 +21,6 @@ export const LEGAL_ADDENDUM_PATH = "/ustanova/pravni-dodatak";
 export default function LegalAddendumPage() {
   const { base } = useHost();
   const { date } = useRegion("hr");
-  const tableVisit = useTableVisit("legal-addendum");
   const stepUp = useStepUp();
   const [read, setRead] = useState<Read<Addendum> | { kind: "loading" }>({ kind: "loading" });
   const [stale, setStale] = useState(false);
@@ -30,6 +28,10 @@ export default function LegalAddendumPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [sent, setSent] = useState<number | null>(null);
   const [problem, setProblem] = useState<SendProblem | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [shown, setShown] = useState<Language | null>(null);
+  const propose = useRef<HTMLButtonElement>(null);
+  const wrote = useRef(false);
   const reload = () => setAttempt((count) => count + 1);
 
   useEffect(() => {
@@ -45,14 +47,19 @@ export default function LegalAddendumPage() {
   useEffect(() => {
     if (read.kind === "signedOut") goToSignIn(appHref(base, LEGAL_ADDENDUM_PATH));
   }, [read.kind, base]);
+  useEffect(() => {
+    // The closed form gives the focus back to the button that opened it.
+    if (wrote.current && !writing) propose.current?.focus();
+    wrote.current = writing;
+  }, [writing]);
 
-  if (read.kind === "loading") return <Card title={t.title} level={2}><p role="status">{t.loading}</p></Card>;
+  if (read.kind === "loading") return <p className={styles.note} role="status">{t.loading}</p>;
   if (read.kind !== "ok") {
     return (
-      <Card title={t.title} level={2}>
-        <p role="alert">{t[read.kind]}</p>
-        {read.kind === "unavailable" && <Button onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button>}
-      </Card>
+      <div className={styles.page}>
+        <p className={styles.note} role="alert">{t[read.kind]}</p>
+        {read.kind === "unavailable" && <div><Button tone="secondary" onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button></div>}
+      </div>
     );
   }
 
@@ -63,44 +70,57 @@ export default function LegalAddendumPage() {
     if (answer.kind === "sent") {
       setSent(answer.version);
       setDraft(EMPTY_DRAFT);
+      setWriting(false);
     } else setProblem(answer.kind);
     if (answer.kind === "sent" || answer.kind === "conflict" || answer.kind === "unavailable") reload();
   };
   const { current, versions } = read.value;
-  const day = (iso: string | null) => (iso === null ? t.none : date(iso));
-  const columns: DataTableColumn<AddendumVersion>[] = [
-    { id: "version", header: t.colVersion, rowHeader: true, sortValue: (row) => row.version, cell: (row) => fill(t.currentVersion, { language: t.language[row.language], version: String(row.version) }) },
-    { id: "state", header: t.colState, sortValue: (row) => t.state[row.status], cell: (row) => t.state[row.status] },
-    { id: "proposed", header: t.colProposedAt, sortValue: (row) => row.proposedAt, cell: (row) => date(row.proposedAt) },
-    { id: "effective", header: t.colEffectiveAt, sortValue: (row) => row.effectiveAt, cell: (row) => date(row.effectiveAt) },
-    { id: "decided", header: t.colDecidedAt, sortValue: (row) => row.decidedAt ?? "", cell: (row) => day(row.decidedAt) },
-    { id: "inForce", header: t.colInForceAt, sortValue: (row) => row.inForceAt ?? "", cell: (row) => day(row.inForceAt) },
-  ];
+  const dates = (row: AddendumVersion) => [
+    fill(t.proposedAt, { date: date(row.proposedAt) }),
+    fill(t.effectiveAt, { date: date(row.effectiveAt) }),
+    row.decidedAt !== null && fill(t.decidedAt, { date: date(row.decidedAt) }),
+    row.inForceAt !== null && fill(t.inForceAt, { date: date(row.inForceAt) }),
+  ].filter(Boolean).join(", ");
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.page}>
       {stepUp.dialog}
-      {LANGUAGES.map((language) => {
-        const addendum = current[language];
-        return (
-          <Card key={language} title={`${t.currentTitle}: ${t.language[language]}`} level={2}>
-            {addendum === null ? <p>{t.currentNone}</p> : (
-              <>
-                <p>{fill(t.currentVersion, { language: t.language[language], version: String(addendum.version) })}. {fill(t.currentSince, { date: date(addendum.inForceAt) })}</p>
-                <Details summary={t.showText}><p className={styles.text} lang={language}>{addendum.content}</p></Details>
-              </>
-            )}
-          </Card>
-        );
-      })}
-      <Card title={t.versionsTitle} level={2}>
-        {stale && <p role="alert">{t.stale} <Button tone="quiet" onClick={reload}>{t.retry}</Button></p>}
-        <DataTable {...tableVisit} summaryColumn="state" searchText={(row) => `${t.language[row.language]} ${row.version} ${t.state[row.status]}`}
-          caption={t.versionsCaption} columns={columns} rows={versions} rowKey={(row) => row.id} empty={t.empty} />
-      </Card>
-      <ProposalForm draft={draft} onDraft={setDraft} waiting={waits(versions, draft.language)} onSend={send} />
-      {sent !== null && <p role="status">{fill(t.sent, { version: String(sent) })}</p>}
-      {problem !== null && <p role="alert">{t.problem[problem]}{problem === "enrol" && <> <a href={appHref(base, "/profil")}>{t.profile}</a></>}</p>}
+      {writing ? (
+        <ProposalForm draft={draft} onDraft={setDraft} waiting={waits(versions, draft.language)} onSend={send}
+          onClose={() => { setWriting(false); setProblem(null); }}>
+          {problem !== null && <p className={styles.note} role="alert">{t.problem[problem]}{problem === "enrol" && <> <a href={appHref(base, "/profil")}>{t.profile}</a></>}</p>}
+        </ProposalForm>
+      ) : <div className={styles.actions}><Button ref={propose} onClick={() => { setSent(null); setWriting(true); }}>{t.formTitle}</Button></div>}
+      {sent !== null && <p className={styles.note} role="status">{fill(t.sent, { version: String(sent) })}</p>}
+      <CalmGroup foldable={false} heading={t.currentTitle}>
+        <CalmRows dense label={t.currentTitle}>
+          {LANGUAGES.map((language) => {
+            const addendum = current[language];
+            const open = shown === language;
+            return (
+              <CalmRow key={language} className={styles.row} marks={{ "data-open": String(open) }}
+                title={<span className={styles.name}>{t.language[language]}</span>}
+                meta={<span className={styles.meta}>{addendum === null ? t.currentNone : fill(t.currentSince, { version: String(addendum.version), date: date(addendum.inForceAt) })}</span>}
+                actions={addendum === null ? undefined : (
+                  <Button size="small" tone="secondary" aria-expanded={open} aria-label={`${open ? t.hideText : t.showText}: ${t.language[language]}`}
+                    onClick={() => setShown(open ? null : language)}>{open ? t.hideText : t.showText}</Button>
+                )}
+                details={addendum !== null && open ? <p className={styles.text} lang={language}>{addendum.content}</p> : undefined} />
+            );
+          })}
+        </CalmRows>
+      </CalmGroup>
+      <CalmGroup foldable={false} heading={t.versionsTitle}>
+        {stale && <p className={styles.note} role="alert">{t.stale} <Button size="small" tone="secondary" onClick={reload}>{t.retry}</Button></p>}
+        {versions.length === 0 ? <p className={styles.note}>{t.empty}</p> : (
+          <CalmRows dense label={t.versionsTitle}>
+            {versions.map((row) => (
+              <CalmRow key={row.id} className={styles.row} meta={<span className={styles.meta}>{dates(row)}</span>} trail={<span className={styles.state}>{t.state[row.status]}</span>}
+                title={<span className={styles.name}>{fill(t.version, { language: t.language[row.language], version: String(row.version) })}</span>} />
+            ))}
+          </CalmRows>
+        )}
+      </CalmGroup>
     </div>
   );
 }

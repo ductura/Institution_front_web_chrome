@@ -1,4 +1,24 @@
-.stack { display: grid; gap: 1.5rem; }
-.form { display: grid; gap: 1rem; }
-.form > p { margin: 0; }
-.text { margin: 0; max-inline-size: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Rows on hairlines, no cards (Daniel 21. 12. 2026.); the density comes from the page's role (--dens-*). */
+.page, .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--dens-gap, 12px); font-size: var(--dens-text, 14px); }
+.form { padding-block-end: 20px; border-block-end: 1px solid var(--rule-2); }
+.form h2 { margin: 0; font: 550 15px/1.4 var(--ff-ui); }
+.note { margin: 0; max-inline-size: 72ch; color: var(--ink-2); font-size: var(--dens-text, 14px); line-height: 1.5; }
+.note a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The doubled class outranks the shared list's own dense padding (13 px). */
+.page li.row.row { min-block-size: var(--dens-row, 40px); padding-block: 6px; row-gap: 0; overflow-wrap: anywhere; }
+.meta { line-height: 1.4; }
+.page .row:last-child { border-block-end: 0; }
+.page .row[data-open="true"]:hover { background: none; }
+.name { display: block; font: 550 var(--dens-text, 14px)/1.4 var(--ff-ui); letter-spacing: normal; }
+.state { color: var(--ink-2); font-size: var(--dens-text, 14px); white-space: nowrap; }
+.text { margin: 0; max-inline-size: 70ch; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* A version has a state and no action, so the state ends at the row's edge. */
+.page li.row.row[data-trail] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail"; }
+
+@media (max-width: 640px) {
+  .page .row button, .actions button { inline-size: 100%; }
+  .page .row [aria-expanded] { flex: 1 1 100%; margin-block-start: 8px; }
+}

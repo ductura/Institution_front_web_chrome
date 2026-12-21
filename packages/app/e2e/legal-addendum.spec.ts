@@ -38,7 +38,15 @@ async function open(page: Page, fake: Fake, role = "institution_admin") {
   });
   await page.goto(ADDRESS);
 }
+/** The form is opened on demand; after a refusal it is still open. */
+async function openForm(page: Page) {
+  const propose = page.getByRole("button", { name: "Predloži novi tekst" });
+  await expect(propose.or(page.getByLabel("Tekst dodatka"))).toBeVisible();
+  if (await propose.isVisible()) await propose.click();
+}
+const versionRow = (page: Page, name: string) => page.getByRole("list", { name: "Verzije" }).getByRole("listitem").filter({ hasText: name });
 async function fillAndSend(page: Page) {
+  await openForm(page);
   await page.getByLabel("Jezik", { exact: true }).selectOption("hr");
   await page.getByLabel("Dan stupanja na snagu").first().fill("15. 01. 2027.");
   await page.getByLabel("Tekst dodatka").fill(TEXT);
@@ -57,19 +65,28 @@ const serious = async (page: Page) =>
 test("shows what is in force per language and every version with its state", async ({ page }) => {
   await open(page, fresh());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravni dodatak");
-  await expect(page.getByText("Hrvatski, verzija 1. Vrijedi od")).toBeVisible();
-  await expect(page.getByText("Nema važećeg dodatka.")).toBeVisible();
-  await page.getByText("Prikaži tekst").click();
+  const inForce = page.getByRole("list", { name: "Važeći dodatak" }).getByRole("listitem");
+  await expect(inForce.filter({ hasText: "Hrvatski" })).toContainText("Verzija 1, vrijedi od 05.10.2026.");
+  await expect(inForce.filter({ hasText: "Engleski" })).toContainText("Nema važećeg dodatka.");
+  // Neither the text nor the form is open until asked for.
+  await expect(page.getByText("Ogledni važeći tekst.")).toHaveCount(0);
+  await expect(page.getByLabel("Tekst dodatka")).toHaveCount(0);
+  await page.getByRole("button", { name: "Prikaži tekst: Hrvatski" }).click();
   await expect(page.getByText("Ogledni važeći tekst.")).toBeVisible();
-  const table = page.getByRole("table", { name: /Verzije pravnog dodatka/ });
-  await expect(table.getByRole("row", { name: /verzija 1/ })).toContainText("Odobren");
-  await expect(table.getByRole("row", { name: /verzija 2/ })).toContainText("Odbijen");
+  await expect(versionRow(page, "Hrvatski, verzija 1")).toContainText("Odobren");
+  await expect(versionRow(page, "Hrvatski, verzija 1")).toContainText("Predloženo 15.09.2026., traženi početak 01.10.2026., odlučeno 05.10.2026., vrijedi od 05.10.2026.");
+  await expect(versionRow(page, "Hrvatski, verzija 2")).toContainText("Odbijen");
+  await expect(versionRow(page, "Hrvatski, verzija 2")).not.toContainText("vrijedi od");
   expect(await serious(page)).toEqual([]);
+  await page.getByRole("button", { name: "Sakrij tekst: Hrvatski" }).click();
+  await expect(page.getByText("Ogledni važeći tekst.")).toHaveCount(0);
 });
 
 test("main flow: a proposal goes out only after the confirmation and is shown as waiting", async ({ page }) => {
   const fake = fresh();
   await open(page, fake);
+  await openForm(page);
+  await expect(page.getByLabel("Jezik", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Pošalji prijedlog" }).click();
   await expect(page.getByText("Odaberite jezik dodatka.")).toBeVisible();
   await expect(page.getByText("Upišite tekst dodatka.")).toBeVisible();
@@ -88,7 +105,9 @@ test("main flow: a proposal goes out only after the confirmation and is shown as
 
   await expect(page.getByRole("status").filter({ hasText: "Prijedlog je poslan kao verzija 3. Na čekanju je i još ne vrijedi." })).toBeVisible();
   expect(fake.posts).toEqual([{ language: "hr", content: TEXT, effectiveAt: "2027-01-14T23:00:00.000Z" }]);
-  await expect(page.getByRole("row", { name: /verzija 3/ })).toContainText("Na čekanju");
+  await expect(versionRow(page, "Hrvatski, verzija 3")).toContainText("Na čekanju");
+  await expect(page.getByLabel("Tekst dodatka")).toHaveCount(0);
+  await openForm(page);
   await expect(page.getByLabel("Tekst dodatka")).toHaveValue("");
   await page.getByLabel("Jezik", { exact: true }).selectOption("hr");
   await expect(page.getByText("Za ovaj jezik već čeka prijedlog. Novi možete poslati")).toBeVisible();
@@ -105,6 +124,11 @@ for (const [status, code, text] of [
     await open(page, fake);
     await fillAndSend(page);
     await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+    await kept(page);
+    // Closing the form does not drop the text either.
+    await page.getByRole("button", { name: "Zatvori" }).click();
+    await expect(page.getByRole("button", { name: "Predloži novi tekst" })).toBeFocused();
+    await openForm(page);
     await kept(page);
     expect(fake.posts).toHaveLength(1);
     await expect(page).toHaveURL(new RegExp(`${ADDRESS}$`));
@@ -147,11 +171,13 @@ test("a plain 403 is not shown as sent, and a refused list shows no form", async
   fake.denyList = true;
   await page.reload();
   await expect(page.getByRole("alert").filter({ hasText: "samo administrator ustanove" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Predloži novi tekst" })).toHaveCount(0);
   await expect(page.getByLabel("Tekst dodatka")).toHaveCount(0);
 });
 
 test("a teacher does not reach the page", async ({ page }) => {
   await open(page, fresh(), "teacher");
   await expect(page.getByRole("heading", { level: 2, name: "Verzije" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Predloži novi tekst" })).toHaveCount(0);
   await expect(page.getByLabel("Tekst dodatka")).toHaveCount(0);
 });
