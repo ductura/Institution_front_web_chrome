@@ -72,6 +72,8 @@ export type SaveResult =
   | { kind: "denied" }
   | { kind: "bound" }
   | { kind: "invalid" }
+  /** The request left and no readable answer came back: the server may have saved the value or not. */
+  | { kind: "unconfirmed" }
   | { kind: "unavailable" };
 
 /**
@@ -99,8 +101,10 @@ export async function saveSetting(
     if (result.status === 404) return { kind: "denied" };
     if (result.status === 409) return { kind: "bound" };
     if (result.status === 422) return { kind: "invalid" };
+    // A failed server or a success that could not be read says nothing about the value; status 0 was never sent.
+    if (result.status >= 500 || (result.status >= 200 && result.status < 300)) return { kind: "unconfirmed" };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unconfirmed" };
   }
   return { kind: "unavailable" };
 }

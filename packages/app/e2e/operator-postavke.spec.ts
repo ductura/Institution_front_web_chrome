@@ -61,7 +61,7 @@ test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
     await expect(idle).toHaveValue("60");
     await idle.fill("500");
     await page.locator('[data-setting="network.session_idle_minutes"]').getByRole("button", { name: "Spremi" }).click();
-    await expect(page.getByText("Vrijednost mora biti od 15 do 120.")).toBeVisible();
+    await expect(page.getByText("Vrijednost mora biti od 30 do 90.")).toBeVisible();
     expect(puts).toEqual([]);
     await idle.fill("45");
     await page.locator('[data-setting="network.session_idle_minutes"]').getByRole("button", { name: "Spremi" }).click();

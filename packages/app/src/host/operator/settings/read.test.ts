@@ -113,15 +113,18 @@ describe("MI-POSTAVKE: saving one key", () => {
   });
 
   it("names each refusal of the server and never reports a refusal as saved", async () => {
-    const cases: [string, string][] = [["not-callers-level", "denied"], ["bound-crossed", "bound"], ["unknown-key", "invalid"], ["unavailable", "unavailable"], ["origin-mismatch", "unavailable"], ["unauthorized", "unavailable"]];
+    const cases: [string, string][] = [["not-callers-level", "denied"], ["bound-crossed", "bound"], ["unknown-key", "invalid"], ["unavailable", "unconfirmed"], ["origin-mismatch", "unavailable"], ["unauthorized", "unavailable"]];
     for (const [name, kind] of cases) {
       const { fetchImpl } = server({ [PUT]: () => answerOf("settings.values.put", name) });
       expect(await saveSetting("network_security", "network.session_idle_minutes", 60, null, { baseUrl, fetchImpl }), name).toEqual({ kind });
     }
   });
 
-  it("is unavailable when the transport throws", async () => {
-    const fetchImpl: typeof fetch = async () => { throw new TypeError("offline"); };
-    expect(await saveSetting("personal", "display.reduced_motion", true, null, { baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
+  it("is unconfirmed when the answer is lost or cannot be read: the server may have saved it", async () => {
+    const lost: typeof fetch = async () => { throw new TypeError("offline"); };
+    const odd = server({ [PUT]: () => json({ odd: true }) }).fetchImpl;
+    for (const fetchImpl of [lost, odd]) {
+      expect(await saveSetting("personal", "display.reduced_motion", true, null, { baseUrl, fetchImpl })).toEqual({ kind: "unconfirmed" });
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { Button, CalmRow } from "@ductura/ui";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
+import { RowAction } from "../institution/RowAction";
 import { settingName } from "../setting-names";
 import styles from "./setting-rows.module.css";
 
@@ -22,16 +23,26 @@ export function SettingRow({ settingKey, meta, control, wide = false, fixed = fa
 }) {
   const id = useId();
   const bad = note?.tone === "bad";
+  const wasBusy = useRef(false);
+  // Saving disables the pressed control, which drops the focus: it returns to the field, unless the reader moved on.
+  useEffect(() => {
+    if (wasBusy.current && !busy) {
+      const field = document.getElementById(id);
+      const active = document.activeElement;
+      if (active === null || active === document.body || field?.closest("li")?.contains(active)) field?.focus();
+    }
+    wasBusy.current = busy;
+  }, [busy, id]);
   const line = busy || note !== null || save !== undefined;
   return (
     <CalmRow
-      className={[styles.setting, reset !== undefined ? "" : styles.beside].filter(Boolean).join(" ")}
+      className={styles.setting ?? ""}
       marks={{ "data-setting": settingKey }}
       title={<label className={styles.name} htmlFor={id}>{settingName(settingKey)}</label>}
       meta={<span id={`${id}-meta`}>{meta}</span>}
       actions={
         <>
-          {reset !== undefined && <Button tone="quiet" size="small" busy={busy} onClick={reset.onPress}>{reset.label}</Button>}
+          {reset !== undefined && <RowAction disabled={busy} onClick={reset.onPress}>{reset.label}</RowAction>}
           <span className={styles.control} data-wide={wide || undefined} data-fixed={fixed || undefined}>
             {control({ id, "aria-describedby": bad ? `${id}-meta ${id}-note` : `${id}-meta`, "aria-invalid": bad || undefined })}
           </span>

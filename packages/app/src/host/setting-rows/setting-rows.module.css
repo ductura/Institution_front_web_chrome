@@ -31,6 +31,8 @@
 .setting.setting > :last-child:has(> .line) { padding-block: 0 5px; }
 
 @media (max-width: 640px) {
-  li.setting.beside { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; }
+  .dense li.setting.setting { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; }
+  /* The control keeps its place on the right in every row; an action goes under it. */
+  .setting.setting > div:has(> .control) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
   .control[data-wide] { inline-size: 160px; }
 }
