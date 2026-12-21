@@ -337,3 +337,69 @@ test("Course progress on the dashboard and submissions honours suppression", asy
   await expect(heading).toBeVisible();
   await expect(bar).toHaveCount(0);
 });
+
+// WEB-ANALITIKA-ZBIRNO-E2E: the aggregate page as the teacher reaches it, by the real link and back. What each
+// answer shows in detail is in CourseAggregatePage.dom.test.ts; here the built page must fit a phone in every state.
+for (const width of [320, 400]) {
+  test(`Stanje kolegija opens the aggregate and leads back, in every state, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await teacher(page);
+    const stages = (notStarted: number, inProgress: number, submitted: number) => json({
+      status: "available", started: inProgress + submitted, submitted, stages: { notStarted, inProgress, submitted },
+    });
+    let answer = stages(5, 5, 10);
+    await page.route(`**/api/v1/courses/${K1}/aggregate`, (route) => route.fulfill(answer));
+    const fits = () => expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const aggregateUrl = `/aplikacija/nastavnik/moji-kolegiji/${K1}/zbirni-pregled`;
+
+    await openCourse(page);
+    await page.getByRole("link", { name: "Stanje kolegija" }).click();
+    await expect(page).toHaveURL(aggregateUrl);
+    await expect(page.getByRole("heading", { name: `${COURSE.name}: zbirni pregled`, level: 1 })).toBeVisible();
+    const view = page.getByRole("region", { name: "Zbirni pregled kolegija", exact: true });
+    const measures = view.getByRole("list", { name: "Udjeli po stanju rada" }).getByRole("listitem");
+    // Exactly five students in a group is enough to show it.
+    await expect(measures).toHaveCount(3);
+    await expect(measures.nth(0)).toContainText("10 od 20");
+    await expect(measures.nth(1)).toContainText("5 od 20");
+    await expect(measures.nth(2)).toContainText("5 od 20");
+    await fits();
+
+    await page.goBack();
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
+    await expect(page.getByRole("heading", { name: COURSE.name, level: 1 })).toBeVisible();
+
+    // One group of four: no number and no share of any group, so the four cannot be worked out.
+    answer = stages(4, 6, 10);
+    await page.getByRole("link", { name: "Stanje kolegija" }).click();
+    await expect(measures).toHaveCount(3);
+    await expect(view.getByText("Nije prikazano", { exact: true })).toHaveCount(3);
+    await expect(view).not.toContainText(/\d/);
+    await expect(view.getByRole("progressbar")).toHaveCount(0);
+    await fits();
+
+    // The whole course below the threshold: said in words, never as zero or a percentage.
+    answer = json({ status: "suppressed" });
+    await page.reload();
+    await expect(view.getByRole("heading", { name: "Premalo studenata za prikaz" })).toBeVisible();
+    await expect(view).not.toContainText(/\d|%/);
+    await expect(view.getByRole("progressbar")).toHaveCount(0);
+    await fits();
+
+    // A failed read is a failure with a retry, not an empty course.
+    answer = json({ code: "unavailable" }, 503);
+    await page.reload();
+    await expect(view.getByRole("alert")).toHaveText("Zbirni pregled trenutačno nije dostupan.");
+    await expect(view).not.toContainText("još nema podataka");
+    await expect(view).not.toContainText(/\d|%/);
+    await fits();
+    answer = stages(5, 5, 10);
+    await view.getByRole("button", { name: "Pokušaj ponovno" }).click();
+    await expect(measures).toHaveCount(3);
+
+    await page.getByRole("main").getByRole("link", { name: "Popis studenata" }).click();
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
+    await expect(page.getByTestId("n04-student").first()).toBeVisible();
+  });
+}
