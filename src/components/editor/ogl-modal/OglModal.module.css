@@ -67,6 +67,12 @@
 :global(:root[data-editor-look]) .sentence p { margin: 7px 0 0; color: var(--ink-2); }
 :global(:root[data-editor-look]) .sentence .meter { flex: 1; height: 6px; max-width: 85%; }
 :global(:root[data-editor-look]) .sentence .flex > b { color: var(--accent); font-size: .89rem; }
+:global(:root[data-editor-look]) .preview {
+  background: var(--work-paper); color: var(--work-ink); font: 1.08rem/1.5 var(--ff-manuscript); padding: 15px; white-space: pre-wrap;
+  overflow-wrap: anywhere; border-radius: 10px;
+}
+:global(:root[data-editor-look]) .preview ins { background: #66bd844d; text-decoration: none; }
+:global(:root[data-editor-look]) .preview del { background: #da806b4d; }
 :global(:root[data-editor-look]) .modalBody .preview { margin-block: 12px; }
 /* buttons (editor.css 40-50) */
 :global(:root[data-editor-look]) .ib { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
