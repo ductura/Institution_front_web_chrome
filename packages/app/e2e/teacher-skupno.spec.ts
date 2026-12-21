@@ -210,4 +210,66 @@ test.describe("mobile bulk return", () => {
     expect(writes).toEqual([{ requestKey: expect.any(String), comment, revisionDueAt: "2030-12-20T22:59:00.000Z",
       documentIds: ["izmisljeni-rad-ana", "izmisljeni-rad-sime"], expectedSubmissionIds: [ANA_SUBMISSION, SIME_SUBMISSION] }]);
   });
+
+  test("refreshes revision 1 to 2 on touch and only resends the draft after explicit confirmation", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await session(page);
+    const base = `**/api/v1/teacher/assignments/${ASSIGNMENT}`;
+    const replacement = "c7000000-0000-4000-8000-000000000033";
+    const documentId = "izmisljeni-rad-ana";
+    const writes: Record<string, unknown>[] = [];
+    await page.route(base + "/submissions", route => writes.length === 0 ? route.fallback() :
+      route.fulfill(json({ submissions: [
+        { studentId: SIME, documentId: "izmisljeni-rad-sime", submitted: true, revision: 1, requestedMinute: "2026-12-15T21:30:00.000Z", afterDeadline: false },
+        { studentId: ANA, documentId, submitted: true, revision: 2, requestedMinute: "2026-12-16T22:00:00.000Z", afterDeadline: false },
+      ] })));
+    await page.route(base + "/submission-ids", route => {
+      if (!writes.length) return route.fallback();
+      const { documentIds } = route.request().postDataJSON() as { documentIds: string[] };
+      return route.fulfill(json({ items: documentIds.map(id => id === documentId
+        ? { documentId: id, revision: 2, submissionId: replacement }
+        : { documentId: id, revision: 1, submissionId: SIME_SUBMISSION }) }));
+    });
+    await page.route(base + "/returns-for-revision", route => {
+      expect(route.request().method()).toBe("POST");
+      writes.push(route.request().postDataJSON());
+      return route.fulfill(json({ error: "conflict", code: "conflict", messageKey: "errors.conflict",
+        status: 409, requestId: "00000000-0000-4000-8000-0000005b000e" }, 409));
+    });
+
+    await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
+    const ana = page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" });
+    const bar = page.getByTestId("skupno-bar");
+    const open = bar.getByRole("button", { name: "Vrati na doradu" });
+    const dialog = page.getByRole("dialog", { name: "Vraćanje na doradu" });
+    const send = dialog.getByRole("button", { name: "Vrati na doradu" });
+    const comment = "Provjerite zaključak.";
+    const due = "20. 12. 2030. 23:59";
+    await ana.tap();
+    await open.tap();
+    await dialog.getByLabel("Komentar studentu").fill(comment);
+    await dialog.getByLabel("Rok dorade").fill(due);
+    await send.tap();
+    await expect(dialog.getByRole("alert")).toContainText("Osvježite popis");
+    await page.setViewportSize({ width: 568, height: 320 });
+    await dialog.getByRole("button", { name: "Odustani" }).tap();
+    const refresh = bar.getByRole("button", { name: "Osvježi popis predaja" });
+    await expect(refresh).toBeVisible();
+    await expect(open).toBeDisabled();
+    await refresh.tap();
+    await expect(page.getByText("Revizija 2", { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(ana).toBeChecked();
+    await open.tap();
+    await expect(dialog.getByTestId("skupno-names").getByRole("listitem")).toHaveText(["Ana Kovač"]);
+    await expect(dialog.getByLabel("Komentar studentu")).toHaveValue(comment);
+    await expect(dialog.getByLabel("Rok dorade")).toHaveValue(due);
+    const expected = { requestKey: expect.any(String), comment, revisionDueAt: "2030-12-20T22:59:00.000Z", documentIds: [documentId] };
+    expect(writes).toEqual([{ ...expected, expectedSubmissionIds: [ANA_SUBMISSION] }]);
+    await send.tap();
+    await expect(dialog.getByRole("alert")).toContainText("Osvježite popis");
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual({ ...expected, expectedSubmissionIds: [replacement] });
+    expect(writes[1]!.requestKey).not.toBe(writes[0]!.requestKey);
+  });
 });
