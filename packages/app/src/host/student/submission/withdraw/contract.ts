@@ -3,12 +3,10 @@
 // .post, from the contract excerpt. The caller passes the transport, so a rejected call reads as
 // "unavailable", never "nothing to withdraw". Every state is the server's answer (B-6): the button exists only while the server's `withdrawable` is true, and the client never
 // compares a time with a deadline.
+import type { ApiCall } from "../../../shared/api-call";
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
 
-export type WithdrawCall = (
-  id: "student.submission-withdrawal.get" | "student.submission-withdrawal.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type WithdrawCall = ApiCall<"student.submission-withdrawal.get" | "student.submission-withdrawal.post">;
 
 /** The server's signed envelope of one withdrawal (ductus-submission-withdrawal-receipt-v1). */
 export type SignedWithdrawalReceipt = {
@@ -110,7 +108,7 @@ const CLOSED_CODES = new Set(["conflict", "not_allowed", "refused", "not_started
 export async function readWithdrawalState(call: WithdrawCall, assignmentId: string): Promise<StateRead> {
   if (!matchesSchema(UUID, assignmentId)) return UNKNOWN;
   try {
-    const result = await call("student.submission-withdrawal.get", { params: { assignmentId } });
+    const result = await call("student.submission-withdrawal.get", { params: { assignmentId }, query: undefined, body: undefined });
     if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
     if (result.status !== 200 || !matchesSchema(STATE, result.body)) return UNKNOWN;
     const state = result.body as WithdrawalState;
@@ -126,7 +124,7 @@ export async function readWithdrawalState(call: WithdrawCall, assignmentId: stri
 export async function withdrawSubmission(call: WithdrawCall, assignmentId: string): Promise<WithdrawOutcome> {
   if (!matchesSchema(UUID, assignmentId)) return { kind: "greska", code: "invalid" };
   try {
-    const result = await call("student.submission-withdrawal.post", { params: { assignmentId } });
+    const result = await call("student.submission-withdrawal.post", { params: { assignmentId }, query: undefined, body: undefined });
     if (result.ok) {
       if (result.status !== 200 || !matchesSchema(WITHDRAWN, result.body)) return UNKNOWN;
       const envelope = (result.body as { receipt: SignedWithdrawalReceipt }).receipt;

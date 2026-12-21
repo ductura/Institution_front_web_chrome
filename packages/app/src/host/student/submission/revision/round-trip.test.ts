@@ -14,6 +14,7 @@ import { readStudentHistory, type HistoryCall } from "../history/contract";
 import { historyRows } from "../history/model";
 import { type RevisionCall } from "./contract";
 import RevisionNotice from "./RevisionNotice";
+import { stubCall } from "../../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -55,7 +56,7 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
   assert(result.kind === "returned");
   const notification = { id, targetId: assignmentId, documentId, comment: result.round.comment,
     revisionDueAt: result.round.revisionDueAt, createdAt: result.round.returnedAt, readAt: null };
-  const call: RevisionCall = async () => ({ ok: true, status: 200, body: { notifications: [notification], nextBefore: null } });
+  const call = stubCall<RevisionCall>(async () => ({ ok: true, status: 200, body: { notifications: [notification], nextBefore: null } }));
   const host = document.createElement("div");
   const root = createRoot(host);
   const resubmitHref = `/aplikacija/student/radni-prostor/${assignmentId}/predaja/slanje`;
@@ -82,9 +83,9 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
     `GET /api/v1/works/${documentId}/revision-due`, "POST /api/v1/submission/v2", "POST /api/v1/submission/v2"]);
   const events = [initial, corrected].map((p, index) => ({ kind: "submission", id: p.submissionId, attempt: index + 1,
     submissionId: p.submissionId, revision: p.revision, at: new Date(p.requestedAt).toISOString(), afterDeadline: false, receipt: null }));
-  const history: HistoryCall = async (_, args) => ({ ok: true, status: 200, body: {
-    withdrawalAllowed: false, dueAt: revisionDueAt, events: args.params?.assignmentId === assignmentId ? events : [],
-  } });
+  const history = stubCall<HistoryCall>(async (_, args) => ({ ok: true, status: 200, body: {
+    withdrawalAllowed: false, dueAt: revisionDueAt, events: args.params.assignmentId === assignmentId ? events : [],
+  } }));
   const read = await readStudentHistory(history, assignmentId);
   assert(read.kind === "ready");
   expect(historyRows(read.history.events).map(row => [row.attempt, row.state.kind])).toEqual([[2, "current"], [1, "earlier"]]);

@@ -5,15 +5,16 @@ import vectors from "../../../../../../../src/client/migration-contract-vectors.
 import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
 import { readReturnsByAssignment, readRevisionRequest, type RevisionCall } from "./contract";
 import { revisionText } from "./messages.hr";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const TARGET = "a5000000-0000-4000-8000-000000000001";
 const vector = (name: string) => (vectors as { route: string; name: string; response: { status: number; body: unknown } }[])
   .find((v) => v.route === "notifications.returned-for-revision.list.get" && v.name === name)!;
-const answering = (name: string): RevisionCall => async () => {
+const answering = (name: string): RevisionCall => stubCall<RevisionCall>(async () => {
   const { status, body } = vector(name).response;
   return status === 200 ? { ok: true, status, body } : { ok: false, status, code: (body as { code: string }).code };
-};
-const page = (notifications: unknown[]): RevisionCall => async () => ({ ok: true, status: 200, body: { notifications, nextBefore: null } });
+});
+const page = (notifications: unknown[]): RevisionCall => stubCall<RevisionCall>(async () => ({ ok: true, status: 200, body: { notifications, nextBefore: null } }));
 const item = (id: string, targetId: string, createdAt: string, revisionDueAt: string | null = "2026-12-15T12:00:00.000Z") =>
   ({ id, targetId, documentId: "izmisljeni-rad-1", comment: `Ogledni komentar ${id.slice(-1)}.`, revisionDueAt, createdAt, readAt: null });
 
@@ -53,20 +54,20 @@ describe("older returns", () => {
   const last = { notifications: [item(other, TARGET, "2026-11-21T09:00:00.000Z")], nextBefore: null };
   it("uses the cursor for both the list and the detail and stops once a detail is found", async () => {
     const calls: unknown[] = [];
-    const call: RevisionCall = async (_, { query }) => {
+    const call = stubCall<RevisionCall>(async (_, { query }) => {
       calls.push(query);
-      return { ok: true, status: 200, body: query?.before === cursor ? last : first };
-    };
+      return { ok: true, status: 200, body: query.before === cursor ? last : first };
+    });
     expect((await readReturnsByAssignment(call))?.size).toBe(2);
     expect(await readRevisionRequest(call, TARGET)).toMatchObject({ request: { id: other } });
     expect(await readRevisionRequest(call, other)).toMatchObject({ request: { id: cursor } });
-    expect(calls).toEqual([undefined, { before: cursor }, undefined, { before: cursor }, undefined]);
+    expect(calls).toEqual([{}, { before: cursor }, {}, { before: cursor }, {}]);
   });
   it("stops a repeated cursor and rejects partial results on expiration", async () => {
-    const repeated: RevisionCall = async () => ({ ok: true, status: 200, body: first });
+    const repeated = stubCall<RevisionCall>(async () => ({ ok: true, status: 200, body: first }));
     expect(await readReturnsByAssignment(repeated)).toBeNull();
-    const expired: RevisionCall = async (_, { query }) => query
-      ? { ok: false, status: 401, code: "unauthorized" } : { ok: true, status: 200, body: first };
+    const expired = stubCall<RevisionCall>(async (_, { query }) => query.before
+      ? { ok: false, status: 401, code: "unauthorized" } : { ok: true, status: 200, body: first });
     expect(await readRevisionRequest(expired, TARGET)).toEqual({ kind: "session-expired" });
     expect(await readReturnsByAssignment(expired)).toBeNull();
   });

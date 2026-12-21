@@ -140,7 +140,7 @@ export function HomePage() {
     if (read === null || read.kind !== "ready") return;
     let live = true;
     const call = createApi();
-    void readHomeExtras(call as unknown as Parameters<typeof readHomeExtras>[0], serverHistory, read.courses as unknown as Parameters<typeof readHomeExtras>[2], read.states)
+    void readHomeExtras(call, serverHistory, read.courses, read.states)
       .then((result) => { if (live) setExtras(result); }).catch(() => { if (live) setExtras(null); });
     return () => { live = false; };
   }, [read]);
