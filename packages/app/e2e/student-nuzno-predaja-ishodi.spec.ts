@@ -46,7 +46,7 @@ const OPENED = {
 const EXCEPTION_UNTIL = "2026-11-12T22:59:00.000Z";
 
 type Answers = {
-  /** The answer of submission.submit-second.post: a status and a body. */
+  /** The answer of submission.submit-third.post: a status and a body. */
   submit?: { status: number; body: unknown };
   /** student.submission.get: a status to answer with (503 keeps the outcome unknown). */
   state?: number;
@@ -59,6 +59,8 @@ type Answers = {
    * answer 503, so the timing stays as the deadline alone says and the server's 409 decides (the fallback).
    */
   late?: { allowed: boolean; exceptionsUntil: readonly string[] };
+  /** The assignment's word range (student.assignment-requirements.get); the scenario's own when left out. */
+  range?: { min: number | null; max: number | null };
 };
 
 /** The "puno" student on T1, with a confirmed declaration and the text above. */
@@ -73,6 +75,7 @@ async function student(page: Page, answers: Answers = {}) {
     if (req.method() === "POST" && path === "/api/v1/evidence/open") return route.fulfill({ json: OPENED });
     // WEB-V17-FORMAT-CHECK: invented format rules for the form check of step 3.
     if (req.method() === "GET" && path.endsWith("/format-rules")) return route.fulfill({ json: { wordMin: 100, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font: null, size: null, spacing: null } });
+    if (req.method() === "GET" && path.endsWith("/requirements") && answers.range) return route.fulfill({ json: { wordRange: answers.range } });
     if (req.method() === "GET" && path.endsWith("/late-submission")) {
       return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: { lateSubmissionAllowed: answers.late.allowed } });
     }
@@ -80,7 +83,7 @@ async function student(page: Page, answers: Answers = {}) {
       return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: { exceptions: answers.late.exceptionsUntil.map((untilAt, i) => (
         { id: `00000000-0000-4000-8000-0000000000a${i}`, kind: "exception", untilAt, reasonId: "justified", createdAt: "2026-11-09T09:00:00.000Z" })) } });
     }
-    if (req.method() === "POST" && path === "/api/v1/submission/v2" && answers.submit !== undefined) {
+    if (req.method() === "POST" && path === "/api/v1/submission/v3" && answers.submit !== undefined) {
       return route.fulfill({ status: answers.submit.status, json: answers.submit.body });
     }
     if (req.method() === "GET" && path.endsWith("/submission") && answers.state !== undefined) {
@@ -136,6 +139,34 @@ for (const width of [390, 1280]) {
 }
 
 for (const width of [390, 1280]) {
+  test(`IDE-F3-WEB-PREDAJA-BLOK: too few and too many words are said on steps 3 and 4 and never stop the submission (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    let posts = 0;
+    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v3")) posts += 1; });
+    const range = { min: 100 as number | null, max: null as number | null };
+    await student(page, { range, submit: { status: 409, body: { status: "not_open" } } });
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
+    const note = page.locator("main [data-word-range]");
+    await expect(note).toContainText(/Premalo riječi\. Rad ima \d+ riječi, a zadatak traži najmanje 100 riječi\. Nedostaje \d+ riječi?\. To ne zaustavlja predaju\./);
+    await expect(note.getByRole("link", { name: "Dopuni tekst" })).toHaveAttribute("href", new RegExp(`/student/radni-prostor/${T1}$`));
+    await axe(page, info, `raspon-pregled-${width}`);
+    await page.getByRole("button", { name: "Dalje", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/slanje$`));
+    await expect(note.first()).toContainText("Premalo riječi.");
+    Object.assign(range, { min: null, max: 3 });
+    await page.reload();
+    await expect(note.first()).toContainText(/Previše riječi\. Rad ima \d+ riječi, a zadatak traži najviše 3 riječi\./);
+    await axe(page, info, `raspon-slanje-${width}`);
+    await submitButton(page).click();
+    const dialog = page.getByRole("dialog", { name: "Predati rad?" });
+    await expect(dialog.locator("[data-word-range=high]")).toContainText("To ne zaustavlja predaju.");
+    await axe(page, info, `raspon-potvrda-${width}`);
+    await dialog.getByRole("button", { name: "Predaj rad" }).click();
+    await expect.poll(() => posts).toBe(1);
+  });
+}
+
+for (const width of [390, 1280]) {
   test(`PR-7: the dialog says the declaration and the words, and a late submission is confirmed twice, by keyboard (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { now: "2026-11-10T12:00:00+01:00", submit: { status: 409, body: { status: "not_open" } } });
@@ -166,7 +197,7 @@ for (const width of [390, 1280]) {
   test(`F4-PRE-R01: an assignment without late submission says so on steps 3 and 4 before the click (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     let posts = 0;
-    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v2")) posts += 1; });
+    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v3")) posts += 1; });
     await student(page, { now: "2026-11-10T12:00:00+01:00", late: { allowed: false, exceptionsUntil: [] } });
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
     await expect(page.getByText(/^Predaja za ovaj zadatak više nije otvorena\. Rok je bio 8\. 11\. 2026\. u 23:59\./)).toBeVisible();
