@@ -6,10 +6,11 @@
 // differ from the ones sent: nothing was published and the list has to be read again.
 import { createApi } from "../../../../../../src/client/api.ts";
 
+import { readShareCourses } from "./courses";
 import { commentBankMessages as text } from "./messages.hr";
 import { isBankCategory } from "./model";
 import type {
-  BankEntry, BankInput, BankRead, BankRemove, BankSave, BankUpdate, CommentBankPort, DraftAnchor, DraftCommentsPort, DraftSave, DraftsRead,
+  BankCategory, BankEntry, BankInput, BankKind, BankRead, BankRemove, BankSave, BankUpdate, CommentBankPort, DraftAnchor, DraftCommentsPort, DraftSave, DraftsRead,
   PublishResult, WorkComment,
 } from "./model";
 
@@ -69,8 +70,18 @@ export function draftCommentsPortFor(call: () => Call = () => createApi()): Draf
   };
 }
 
+/** An entry as the server answers it; sharing and ownership (ARH-E7) are read only when the answer carries them. */
+type AnsweredEntry = {
+  readonly id: string; readonly kind: BankKind; readonly text: string; readonly label?: string | null; readonly category?: BankCategory | null;
+  readonly sharedCourseId?: string | null; readonly mine?: boolean;
+};
+
+/** Sharing is sent and shown only when it was named; absent leaves it on the server as it is. */
+const sharingOf = ({ sharedCourseId }: { readonly sharedCourseId?: string | null }) =>
+  (sharedCourseId === undefined ? {} : { sharedCourseId });
+
 const entryOf = (id: string, input: BankInput): BankEntry =>
-  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, category: input.category, body: input.text });
+  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, category: input.category, body: input.text, ...sharingOf(input) });
 
 export function commentBankPortFor(call: () => Call = () => createApi()): CommentBankPort {
   return {
@@ -79,8 +90,10 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         const answer = await call()("teacher.comment-bank.get", { params: undefined, query: undefined, body: undefined });
         if (!answer.ok) return { kind: "unavailable" };
         if (answer.body.entries.some(({ category }) => category != null && !isBankCategory(category))) return { kind: "unavailable" };
-        const entries: BankEntry[] = answer.body.entries.map((entry) => ({
+        const answered: readonly AnsweredEntry[] = answer.body.entries;
+        const entries: BankEntry[] = answered.map((entry) => ({
           id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, category: entry.category ?? null, body: entry.text,
+          ...sharingOf(entry), ...(entry.mine === undefined ? {} : { mine: entry.mine }),
         }));
         return { kind: "ready", entries };
       } catch {
@@ -99,7 +112,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
     },
     async save(input: BankInput): Promise<BankSave> {
       try {
-        const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category } });
+        const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category, ...sharingOf(input) } });
         if (!answer.ok) {
           if (answer.status === 401) return { kind: "signedOut" };
           // The input was checked before sending, so a 422 means the bank is full.
@@ -115,7 +128,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
     },
     async update(entryId, input: BankInput): Promise<BankUpdate> {
       try {
-        const answer = await call()("teacher.comment-bank-entry.put", { params: { entryId }, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category } });
+        const answer = await call()("teacher.comment-bank-entry.put", { params: { entryId }, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category, ...sharingOf(input) } });
         if (answer.ok) return { kind: "updated", entry: entryOf(entryId, input) };
         if (answer.status === 401) return { kind: "signedOut" };
         // Another teacher's entry and a missing one answer alike (404): it is not there for this teacher.
@@ -125,6 +138,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         return { kind: "unknown" };
       }
     },
+    courses: () => readShareCourses(call()),
   };
 }
 

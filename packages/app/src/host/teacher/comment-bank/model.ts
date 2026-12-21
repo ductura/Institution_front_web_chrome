@@ -28,18 +28,37 @@ export const isBankCategory = (value: unknown): value is BankCategory =>
 /** A category filter: one category, only entries without one ("none"), or any (null). */
 export type BankCategoryFilter = BankCategory | "none" | null;
 
-/** `title` is the kind's Croatian name; `label` is the teacher's own short label, or null; `category` is null when it has none. */
+/**
+ * `title` is the kind's Croatian name; `label` is the teacher's own short label, or null; `category` is null when it has none.
+ * `sharedCourseId` is the course whose other teachers also see the entry (ARH-E7), null when only its owner does, and absent
+ * while the server does not answer with it. `mine` false is another teacher's shared entry: it can be used, never changed.
+ */
 export type BankEntry = {
   readonly id: string; readonly kind: BankKind; readonly title: string; readonly label: string | null;
   readonly category: BankCategory | null; readonly body: string;
+  readonly sharedCourseId?: string | null; readonly mine?: boolean;
 };
+
+/** Until the server says whose an entry is, every entry is the teacher's own, as the bank was before sharing. */
+export const isMine = (entry: BankEntry): boolean => entry.mine !== false;
+
+/** Sharing is offered only when the server answers with it; an older server knows nothing of it. */
+export const bankOffersSharing = (entries: readonly BankEntry[]): boolean => entries.some((entry) => entry.sharedCourseId !== undefined);
+
+/** A course the teacher teaches, as the choice of whom to share an entry with. */
+export type ShareCourse = { readonly id: string; readonly label: string };
+export type ShareCoursesRead =
+  | { readonly kind: "ready"; readonly courses: readonly ShareCourse[] }
+  | { readonly kind: "unavailable" };
 
 /**
  * What the teacher writes into the bank: the text, its kind, an optional label (1 to 40 characters)
  * and an optional category. A change replaces the whole entry, so an edit carries the category it keeps.
+ * Sharing is the exception: `sharedCourseId` absent leaves it as it is, null stops it, an id shares the entry with that course.
  */
 export type BankInput = {
   readonly text: string; readonly kind: BankKind; readonly label: string | null; readonly category: BankCategory | null;
+  readonly sharedCourseId?: string | null;
 };
 
 export const BANK_TEXT_MAX = 2000;
@@ -110,6 +129,8 @@ export interface CommentBankPort {
   remove(entryId: string): Promise<BankRemove>;
   save(input: BankInput): Promise<BankSave>;
   update(entryId: string, input: BankInput): Promise<BankUpdate>;
+  /** The courses the teacher teaches; asked for only when sharing is offered. */
+  courses?(): Promise<ShareCoursesRead>;
 }
 
 /** The only comments a student is ever shown: drafts are filtered out here and nowhere else. */
@@ -153,17 +174,18 @@ export type BankInputError = "emptyText" | "textTooLong" | "labelTooLong" | "lab
  * control characters, category one of the four or null).
  */
 export function normalizeBankInput(
-  text: string, kind: BankKind, label: string, category: BankCategory | null = null,
+  text: string, kind: BankKind, label: string, category: BankCategory | null = null, sharedCourseId?: string | null,
 ): { ok: true; input: BankInput } | { ok: false; error: BankInputError } {
   const body = text.normalize("NFC");
   if (body.trim() === "") return { ok: false, error: "emptyText" };
   if (codePoints(body) > BANK_TEXT_MAX) return { ok: false, error: "textTooLong" };
   if (category !== null && !isBankCategory(category)) return { ok: false, error: "categoryInvalid" };
+  const sharing = sharedCourseId === undefined ? {} : { sharedCourseId };
   const shortLabel = label.normalize("NFC").trim();
-  if (shortLabel === "") return { ok: true, input: { text: body, kind, label: null, category } };
+  if (shortLabel === "") return { ok: true, input: { text: body, kind, label: null, category, ...sharing } };
   if (CONTROL.test(shortLabel)) return { ok: false, error: "labelInvalid" };
   if (codePoints(shortLabel) > BANK_LABEL_MAX) return { ok: false, error: "labelTooLong" };
-  return { ok: true, input: { text: body, kind, label: shortLabel, category } };
+  return { ok: true, input: { text: body, kind, label: shortLabel, category, ...sharing } };
 }
 
 /** Adds a bank entry text to the comment being written; a blank line separates it from what is there, and the limit is kept. */
@@ -236,7 +258,7 @@ export async function removeBankEntry(port: CommentBankPort, entryId: string): P
 
 /** Saves a new bank entry; an invalid input is never sent. */
 export async function saveBankEntry(port: CommentBankPort, input: BankInput): Promise<BankSave> {
-  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "", input.category ?? null);
+  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "", input.category ?? null, input.sharedCourseId);
   if (!checked.ok) return { kind: "rejected" };
   try {
     return await port.save(checked.input);
@@ -247,7 +269,7 @@ export async function saveBankEntry(port: CommentBankPort, input: BankInput): Pr
 
 /** Changes a bank entry; an invalid input is never sent, and the list changes only on "updated". */
 export async function updateBankEntry(port: CommentBankPort, entryId: string, input: BankInput): Promise<BankUpdate> {
-  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "", input.category ?? null);
+  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "", input.category ?? null, input.sharedCourseId);
   if (!checked.ok) return { kind: "rejected" };
   try {
     return await port.update(entryId, checked.input);

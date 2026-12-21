@@ -1,6 +1,7 @@
 export const bankPageMessages = {
   title: "Banka komentara",
   lead: "Vaši komentari za pregled radova, spremni za ponovnu uporabu. Vidite ih samo vi.",
+  leadSharing: "Vaši komentari za pregled radova, spremni za ponovnu uporabu. Vidite ih samo vi, osim unosa koje podijelite s kolegijem.",
   loading: "Učitavanje banke komentara…",
   unavailable: "Banka komentara trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
@@ -24,6 +25,7 @@ export const bankPageMessages = {
   cancel: "Odustani",
   confirmTitle: "Ukloniti unos iz banke?",
   confirmBody: "Unos će nestati iz vaše banke. Komentari koje ste već ostavili na radovima ostaju.",
+  confirmShared: "Unos je podijeljen s kolegijem pa ga više neće vidjeti ni ostali nastavnici tog kolegija.",
   confirmRemove: "Ukloni unos",
   signedOut: "Prijava je istekla. Preusmjeravamo vas na prijavu.",
   stale: "Unos više ne postoji u vašoj banci. Popis je osvježen.",
