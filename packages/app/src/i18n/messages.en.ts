@@ -1,3 +1,4 @@
+import type { ActionsText } from "../host/shared/actions/messages.hr";
 import type { StageVersionsText } from "../host/shared/milestone-versions/messages.hr";
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
 import type { publishedAssessmentHr, publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
@@ -502,3 +503,27 @@ export const publishedAssessmentEn = {
   levelOf: "Level {n} of 3",
   feedbackHeading: "Teacher's explanation",
 } satisfies Record<keyof typeof publishedAssessmentHr, string>;
+
+/** ARH-W1: the outcome of an action (same keys as host/shared/actions/messages.hr.ts). */
+export const actionsEn: ActionsText = {
+  done: "The change is saved on the server.",
+  unconfirmed: "It is not confirmed whether the change was saved on the server. Check the current state before you try again.",
+  check: "Check the state",
+  checking: "Checking the state…",
+  checked: "The view is refreshed. Check whether the change was applied.",
+  stale: "The view was not refreshed. You see the last loaded state.",
+  reload: "Refresh the view",
+  reloading: "Refreshing the view…",
+  reloaded: "The view is refreshed.",
+  cancel: "Cancel",
+  refused: {
+    invalid: "The change was not applied. Check the data you entered.",
+    signedOut: "The change was not applied because your sign-in has expired. Sign in again.",
+    secondFactor: "The change was not applied. Confirm your sign-in with the second step first.",
+    denied: "The change was not applied. You do not have the right to this action.",
+    missing: "The change was not applied. The item no longer exists or is not available to you.",
+    changed: "The change was not applied because the state has changed in the meantime. Look at the new state.",
+    tooLarge: "The change was not applied. The content is too large.",
+    tooMany: "The change was not applied. Too many requests in a short time. Try again a little later.",
+  },
+};
