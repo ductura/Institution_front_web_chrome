@@ -48,7 +48,7 @@ test("lists the waiting requests and approves one after a confirmation", async (
 
   await choose(page, "Odobri");
   const dialog = page.getByRole("dialog", { name: "Odobriti brisanje rada?" });
-  await expect(dialog).toContainText("aaaa1111");
+  await expect(dialog).toContainText(/Ogledni razlog: predana je pogrešna datoteka\..*oznaka rada aaaa1111.*Student vidi odobrenje\./);
   await expect(dialog.getByRole("button", { name: "Odustani" })).toBeFocused();
   await dialog.getByRole("button", { name: "Odustani" }).click();
   expect(fake.posts).toEqual([]);
@@ -97,6 +97,22 @@ test("asks for the second factor and sends the same decision again", async ({ pa
   expect(fake.posts).toEqual([`reject ${SECOND}`, `reject ${SECOND}`]);
 });
 
+test("the list itself may ask for the second factor", async ({ page }) => {
+  const fake = fresh({ list: refusal(403, "forbidden") });
+  const state = { required: true, totp: "active", webauthn: false, confirmed: true, recoveryCodesLeft: 5, locked: false };
+  // The confirmation runs out between the entry to the app and the list.
+  page.on("request", (sent) => { if (sent.url().endsWith("/institution/deletion-requests")) state.confirmed = false; });
+  await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: state }));
+  await page.route("**/api/v1/auth/totp/verify", (route) => { fake.list = undefined; return route.fulfill({ status: 204 }); });
+  await open(page, fake);
+  await page.getByRole("dialog").getByRole("button", { name: "Odustani" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Popis nije učitan jer dodatna potvrda nije dovršena." })).toBeVisible();
+  await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await page.getByLabel("Kod iz aplikacije").fill("123456");
+  await page.keyboard.press("Enter");
+  await expect(rows(page)).toHaveCount(2);
+});
+
 test("an unreachable list can be tried again", async ({ page }) => {
   const fake = fresh({ list: refusal(503, "unavailable") });
   await open(page, fake);
@@ -119,7 +135,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await open(page, fresh());
     await expect(rows(page)).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    for (const button of await rows(page).getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The box comes as 32-bit floats (43.99997 for a height of 44), so the noise below a hundredth of a pixel is rounded off.
+    for (const button of await rows(page).getByRole("button").all()) expect(Number((await button.boundingBox())!.height.toFixed(2))).toBeGreaterThanOrEqual(44);
     expect(await serious(page)).toEqual([]);
     await choose(page, "Odobri");
     await expect(page.getByRole("dialog")).toBeVisible();

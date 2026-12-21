@@ -39,6 +39,11 @@ describe("deciding on a request", () => {
     server(() => Promise.reject(new TypeError("network")));
     expect(await decide("reject", ID, async () => true, port(factor({})))).toEqual({ kind: "unavailable" });
   });
+  it("a request the client itself refuses never leaves and is reported as refused", async () => {
+    const fetch = server(() => json(200, { outcome: "approved" }));
+    expect(await decide("approve", "", async () => true, port(factor({})))).toEqual({ kind: "invalid" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("a 403 asks for the code and sends the same decision once more", async () => {
     const fetch = server(() => error(403), () => json(200, { outcome: "rejected" }));
     expect(await decide("reject", ID, async () => true, port(factor({})))).toEqual({ kind: "decided" });
@@ -64,10 +69,26 @@ describe("reading the requests", () => {
   it("keeps the server's order", async () => {
     const requests = [REQUEST, { ...REQUEST, requestId: "44444444-4444-4444-8444-444444444444" }];
     server(() => json(200, { requests }));
-    expect(await readRequests()).toEqual({ kind: "ok", value: requests });
+    expect(await readRequests(async () => true, port(factor({})))).toEqual({ kind: "ok", value: requests });
   });
   it.each([[401, "signedOut"], [403, "denied"], [503, "unavailable"]])("%i is %s", async (status, kind) => {
-    server(() => error(status));
-    expect(await readRequests()).toEqual({ kind });
+    const fetch = server(() => error(status));
+    const confirm = vi.fn(async () => true);
+    expect(await readRequests(confirm, port(factor({ confirmed: true })))).toEqual({ kind });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+  it("a 403 asks for the code and reads once more", async () => {
+    server(() => error(403), () => json(200, { requests: [REQUEST] }));
+    expect(await readRequests(async () => true, port(factor({})))).toEqual({ kind: "ok", value: [REQUEST] });
+  });
+  it("a cancelled code reads nothing more", async () => {
+    const fetch = server(() => error(403));
+    expect(await readRequests(async () => false, port(factor({})))).toEqual({ kind: "stepUpCancelled" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it.each([["enrol", { totp: "none" }], ["locked", { locked: true }]])("a 403 with the account's state gives %s", async (kind, state) => {
+    server(() => error(403));
+    expect(await readRequests(async () => true, port(factor(state)))).toEqual({ kind });
   });
 });
