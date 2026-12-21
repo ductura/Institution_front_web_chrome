@@ -42,6 +42,7 @@ import { TeacherBibliographyHost } from "../../editor/bibliography/teacher/Teach
 import MobileReview from "../mobile-review/MobileReview";
 import { N12Consultations } from "../n12/N12Consultations";
 import { n12Messages as consultationMessages } from "../n12/messages.hr";
+import type { WorkAccessLost } from "../n06/read";
 import WorkFrame from "../n06/WorkFrame";
 import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
@@ -82,6 +83,7 @@ import { useShownRevision } from "./shown-revision";
 import ReviewPage from "./review/ReviewPage";
 import { reviewMessages } from "./review/messages.hr";
 import { SlidesOrWork } from "../slides/SlidesReview";
+import { kindReaders } from "./kind-readers";
 import { SheetOrWork } from "./sheet/SheetReview";
 import linkStyles from "./links.module.css";
 
@@ -139,6 +141,7 @@ function OpenWork({ documentId, path, view, session }: {
     return () => { watch.current = null; listener.close(); };
   }, [session]);
   const current = useCallback(() => watch.current?.ended() === false, []);
+  const kind = useMemo(() => kindReaders(), [documentId, session.tag]);
   const summaryPort = useMemo(() => n10Port(current), [current]);
 
   const title = VIEWS[view].title;
@@ -179,8 +182,8 @@ function OpenWork({ documentId, path, view, session }: {
   // The milestone review (approve, ask for a revision) is mounted in the slides and the sheet reading too, so a
   // teacher can answer a stage a student submitted for any kind of work (WEB#1360).
   const milestones = <KindWorkReview documentId={documentId} current={current} />;
-  return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
-    <SlidesOrWork documentId={documentId} path={path} below={milestones}
+  return <SheetOrWork read={kind.sheet} key={`${documentId}:${session.tag}`} documentId={documentId} path={path} below={milestones} fallback={
+    <SlidesOrWork read={kind.slides} documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
@@ -217,9 +220,26 @@ export function emptyStudioDraft(view: ReturnType<typeof useLiveView>["view"]): 
     && view.connection !== "loading" && !view.submitted && !view.awaitingPublication;
 }
 
-function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
+type LiveWorkProps = { documentId: string; workHref: string; session: SessionMark };
+
+function DeniedLiveWork({ reason }: { reason: WorkAccessLost }) {
+  return <WorkStatus title={VIEWS.live.title}><PageState kind="empty" text={t.liveView.connection[reason]} /></WorkStatus>;
+}
+
+export function LiveWork(props: LiveWorkProps) {
+  // Unmount the reader and its subscriptions when either read refuses access.
+  const [lost, setLost] = useState<WorkAccessLost | null>(null);
+  if (lost) return <DeniedLiveWork reason={lost} />;
+  return <LiveReader {...props} onAccessLost={setLost} />;
+}
+
+function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkProps & { onAccessLost: (reason: WorkAccessLost) => void }) {
   const rubricCall = useMemo(() => createApi(), []);
   const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
+  const denied = view.connection === "signedOut" || view.connection === "notFound" ? view.connection : null;
+  useEffect(() => {
+    if (denied !== null) onAccessLost(denied);
+  }, [denied, onAccessLost]);
   const stopped = liveStopped(view);
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
@@ -264,13 +284,14 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
     if (view.document && range) setDraft(anchorForSelection(view.document, range.nodeId, range.start, range.end));
   };
 
+  if (denied !== null) return <DeniedLiveWork reason={denied} />;
   return (
     <MobileReview>
       <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
       <MentorContent.Provider value={{ doc: stopped ? null : view.document,
         insert: !stopped && revision !== null && comments.outcome?.kind === "ok" && !comments.outcome.stale && placeAnchor(view.document, draft)
           ? text => setInsertion(now => ({ n: (now?.n ?? 0) + 1, text })) : undefined }}>
-      <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+      <WorkFrame onAccessLost={onAccessLost} resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
         reviewDocument={stopped || comments.outcome?.stale || revision === null ? null : view.document} placed={placed} selection={draft}

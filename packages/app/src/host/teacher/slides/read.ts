@@ -2,6 +2,7 @@
 // work.versions.get (which revisions exist) and work.version.get (one revision's canonical document and its
 // `documentKind`). Nothing is written. A work that somebody else owns is 404 on the server and "notFound" here.
 import { createApi } from "../../../../../../src/client/api.ts";
+import { readLatestKind, type LatestKind } from "../work/latest-kind";
 import { parseRevisionDocument, type ReadRevision } from "./model.ts";
 
 type Call = ReturnType<typeof createApi>;
@@ -21,26 +22,22 @@ export type RevisionRead = ReadRevision | { readonly kind: "signedOut" | "notFou
  * are all "text" (the text page then shows its own state).
  */
 export async function readSlidesRevisions(documentId: string, call: Call = createApi()): Promise<SlidesRevisions> {
-  try {
-    const list = await call("work.versions.get", { params: { documentId }, query: {}, body: undefined });
-    if (!list.ok) return { kind: list.status === 401 ? "signedOut" : list.status === 404 ? "notFound" : "unavailable" };
-    // A checkpoint and a submission may name the same revision. The revision
-    // endpoint returns one state for both, so play it once under the submission.
-    const distinct = new Map<number, Revision>();
-    for (const { revision, kind, savedMinute } of list.body.versions) {
-      if (!distinct.has(revision) || kind === "submission") distinct.set(revision, { revision, kind, savedMinute });
-    }
-    const revisions = [...distinct.values()].sort((a, b) => b.revision - a.revision);
-    const newest = revisions[0];
-    if (newest === undefined) return { kind: "text" };
-    const one = await call("work.version.get", { params: { documentId, revision: String(newest.revision) }, query: {}, body: undefined });
-    if (!one.ok) return { kind: one.status === 401 ? "signedOut" : one.status === 404 ? "notFound" : "unavailable" };
-    if (!("document" in one.body) || one.body.documentKind !== "slides") return { kind: "text" };
-    if (one.body.revision !== newest.revision) return { kind: "unavailable" };
-    return { kind: "slides", revisions, more: list.body.nextBeforeRevision !== null };
-  } catch {
-    return { kind: "unavailable" };
+  return slidesFromLatest(await readLatestKind(documentId, call));
+}
+
+export function slidesFromLatest(result: LatestKind): SlidesRevisions {
+  if (result.kind === "failed") return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
+  if (result.kind === "empty") return { kind: "text" };
+  if (result.kind === "invalid") return { kind: "unavailable" };
+  if (!("document" in result.body) || result.body.documentKind !== "slides") return { kind: "text" };
+  if (result.body.revision !== result.latest) return { kind: "unavailable" };
+  // A checkpoint and submission may name the same revision. Play it once under the submission.
+  const distinct = new Map<number, Revision>();
+  for (const { revision, kind, savedMinute } of result.versions) {
+    if (!distinct.has(revision) || kind === "submission") distinct.set(revision, { revision, kind, savedMinute });
   }
+  const revisions = [...distinct.values()].sort((a, b) => b.revision - a.revision);
+  return { kind: "slides", revisions, more: result.more };
 }
 
 /** One revision's slides, shown only when the bytes are the exact canonical document of a slides work. */
