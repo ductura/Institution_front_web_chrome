@@ -313,3 +313,77 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
 function pick(values: Values): Values {
   return { documentId: values.documentId, revision: values.revision, text: values.text, hash: values.hash };
 }
+
+test('pilot: offline unos dočeka povrat veze i potvrđena se revizija otvara u svježem pregledniku', async ({ browser, context, page }) => {
+  test.setTimeout(120_000);
+  const marker = `Ogledni unos bez mreže (${randomUUID()}).`;
+  await signInDemoStudent(page);
+  const [opened, workPath] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url() === `${webOrigin}/api/v1/evidence/open` && response.request().method() === 'POST'),
+    openDemoWork(page),
+  ]);
+  const assignmentId = assignmentOf(workPath);
+  expect(isOpen(opened, assignmentId)).toBe(true);
+  expect(opened.status()).toBe(200);
+  const baseline = await opened.json();
+  expect(baseline).toMatchObject({
+    status: 'opened', documentId: expect.any(String), currentRevision: expect.any(Number),
+  });
+
+  const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
+  const chip = page.locator('footer[aria-label="Stanje rada"]').locator('[data-tone]').first();
+  await expect(editor).toBeEditable();
+  await editor.click();
+  await page.keyboard.press('Control+End');
+
+  try {
+    await context.setOffline(true);
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await page.keyboard.insertText(` ${marker}`);
+    await expect(editor).toContainText(marker);
+    await expect.poll(() => journalHolds(page, marker), { timeout: 15_000 }).toBe(true);
+    await expect(chip).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
+    await expect(chip).not.toContainText(ON_SERVER);
+
+    const [commit] = await Promise.all([
+      page.waitForResponse((response) =>
+        carries(response.request(), marker) && response.status() !== 426, { timeout: 35_000 }),
+      context.setOffline(false),
+    ]);
+    const result = await commit.json().catch(() => null);
+    expect(commit.status(), 'stvarni odgovor lokalnog Institution_servera').toBe(200);
+    expect(result).toMatchObject({
+      status: expect.stringMatching(/^(committed|duplicate)$/), revision: expect.any(Number),
+    });
+    expect(result.revision).toBeGreaterThan(baseline.currentRevision);
+    const sent = commit.request().postDataJSON();
+    expect(sent.documentId).toBe(baseline.documentId);
+    const bytes = Buffer.from(sent.document, 'base64');
+    const text = documentText(bytes);
+    expect(text.split(marker)).toHaveLength(2);
+    await expect(chip).toHaveText(ON_SERVER, { timeout: 30_000 });
+
+    const fresh = await browser.newContext({ baseURL: webOrigin });
+    try {
+      const reader = await fresh.newPage();
+      await signInDemoStudent(reader);
+      expect(await journalCount(reader)).toBe(0);
+      const [reopened] = await Promise.all([
+        reader.waitForResponse((response) => isOpen(response, assignmentId)),
+        openDemoWork(reader),
+      ]);
+      const saved = await openedValues(reopened, marker);
+      expect(pick(saved)).toEqual({
+        documentId: baseline.documentId, revision: result.revision, text, hash: sha256(bytes),
+      });
+      const freshEditor = reader.getByRole('textbox', { name: 'Tekst rada', exact: true });
+      await expect(freshEditor).toContainText(marker);
+      expect((await freshEditor.innerText()).split(marker)).toHaveLength(2);
+    } finally {
+      await fresh.close();
+    }
+  } finally {
+    await context.setOffline(false);
+  }
+});
