@@ -15,7 +15,7 @@ import { otvori } from "../viz/otvori";
 import { axe, hiddenFocus, setTheme, settle } from "./check";
 import { SCREENS } from "./screens";
 
-/** The sheet the student writes in (useEditorOnboarding's EDITOR_SHEET). */
+/** The sheet the student writes in (the tour's EDITOR_SHEET, tour/useEditorTour). */
 const EDITOR_SHEET = '.ProseMirror[contenteditable="true"]';
 /** The student's workspace, the screen with the editor (not its predaja pages). */
 const WORKSPACE = /^\/student\/radni-prostor\/[^/]+$/;
@@ -28,7 +28,7 @@ async function skippedHeadings(page: Page): Promise<string[]> {
     const shown = [...document.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")]
       .filter((h) => h.getClientRects().length > 0 && getComputedStyle(h).visibility !== "hidden");
     const found: string[] = [];
-    // A region before the page's h1 (the editor's first-steps guide in its bar)
+    // A region before the page's h1 (the editor's tour card)
     // may open at h2, as axe's heading-order allows; every later step is checked.
     let last = 0;
     for (const h of shown) {
@@ -77,17 +77,17 @@ for (const screen of SCREENS) {
     await page.setViewportSize({ width: 1250, height: 900 });
     await otvori(page, screen, "puno");
 
-    // ED-05 (NF2-P20): on the first open of a work the editor's first-steps guide comes by itself, 700 ms
-    // after the sheet is ready, as a modal dialog that takes the focus. Wait for it, check it, and close it
+    // ED-05 (NF2-P20): on the first open of a work the editor's tour comes by itself, 700 ms
+    // after the sheet is ready, as a modal dialog that takes the focus (Dalje). Wait for it, check it, and close it
     // with Esc, so every check below sees the page itself whatever the timing (ZEL-A11Y-VODIC-FOKUS).
     if (OPENS_EDITOR(screen.path)) {
-      await test.step("the first-steps guide opens by itself, axe and headings on it, Esc closes it", async () => {
+      await test.step("the tour opens by itself, axe and headings on it, Esc closes it", async () => {
         await expect(page).toHaveURL(/\/aplikacija\/student\/radni-prostor\/[^/]+$/);
-        // The editor loads its own code after the page; first-steps.spec waits for the sheet as long.
+        // The editor loads its own code after the page; editor-vodic.spec waits for the sheet as long.
         await expect(page.locator(EDITOR_SHEET)).toBeVisible({ timeout: 20_000 });
-        const guide = page.locator('[data-editor-onboarding="guide"]');
+        const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
         await expect(guide).toBeVisible();
-        await expect(guide.getByRole("heading").first()).toBeFocused();
+        await expect(guide.getByRole("button", { name: "Dalje" })).toBeFocused();
         await axe(page, info, "dark-1250-guide");
         expect(await skippedHeadings(page)).toEqual([]);
         await page.keyboard.press("Escape");

@@ -1,18 +1,21 @@
 "use client";
 
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+import { visiblePoll } from "../../shared/visible-poll";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { muteQueue, StudentMutes } from "./student-settings";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
+import { useRegion } from "../../settings/region/use-region";
 import { entriesOf, serverKindOf, teacherKindsOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
@@ -22,6 +25,8 @@ import { NotificationSettingsForm } from "./NotificationSettingsForm";
 import { bellLabels } from "./text";
 
 export const POLL_MS = 60_000;
+/** Longest gap between reads while the inbox does not change (OBAV-POLLING-SKRIVENA-WEB): 1, 2, 4, 5 minutes. */
+export const POLL_MAX_MS = 5 * 60_000;
 
 /** The browser copies of the archive (hidden lines, muted kinds, snoozed lines) of the time before the server kept it; removed, never read. */
 const LEGACY_PREFIX = "ductura.obavijesti.";
@@ -66,6 +71,7 @@ export default function ShellNotifications(props: { base: Base; transport?: Inbo
 
 function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
+  const region = useRegion("hr");
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
@@ -84,7 +90,11 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
   // Changes to one line go to the server one after the other, so the last action of the person is the last the server sees.
   const chains = useRef(new Map<string, Promise<unknown>>());
   // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
-  const muteChain = useRef<Promise<unknown>>(Promise.resolve());
+  const student = useContext(StudentMutes);
+  const muteChain = useMemo(() => student ?? muteQueue(), [student]);
+  useEffect(() => student?.subscribe(kept => {
+    update(m => settleMute(m, tickets.current += 1, kept));
+  }), [student, update]);
 
   // True once the teacher's page has been read: only then are the teacher's kinds part of the muted set the bell writes.
   const [teacher, setTeacher] = useState(false);
@@ -94,25 +104,31 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
   const pollVersion = useRef(0);
   const visibleVersion = useRef(0);
   const active = useRef<{ ticket: number; started: number } | null>(null);
-  const refresh = useCallback(async (background = false) => {
+  const lastAnswer = useRef<string | undefined>(undefined);
+  /** Resolves true when the answer differs from the previous one (the poll backs off while it does not). */
+  const refresh = useCallback(async (background = false): Promise<boolean> => {
     // A visible user action still gets its confirmation during idle.
     // Hidden tabs defer both kinds of reads to the next visibility event.
-    if (!alive.current || (stagingHost() && document.hidden)) return;
+    if (!alive.current || ((stagingHost() || background) && document.hidden)) return false;
     // A poll or visibility event can use the current batch, including a post-write
     // confirmation. Never delay a confirmation or let a stuck batch block the next minute.
     const started = performance.now();
-    if (background && active.current && started - active.current.started < POLL_MS) return;
+    if (background && active.current && started - active.current.started < POLL_MS) return false;
     const source = background ? pollVersion : visibleVersion;
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
     active.current = { ticket: start.ticket, started };
-    const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
+    const [read, questionnaires, mentorship, muted, work, announcements, retention] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox), readRetentionInbox(inbox),
     ]);
     if (active.current?.ticket === start.ticket) active.current = null;
-    if (!alive.current || version !== source.current || (stagingHost() && document.hidden)) return;
+    if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention]);
+    const changed = answer !== lastAnswer.current;
+    lastAnswer.current = answer;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention));
+    return changed;
   }, [inbox, update]);
 
   useEffect(() => {
@@ -125,20 +141,22 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
     // Strict Mode may tear down this effect and immediately mount it again.
     const initial = pollVersion.current;
     void Promise.resolve().then(() => { if (initial === pollVersion.current) resume(); });
-    const stop = backgroundPoll(resume, POLL_MS, () => {
+    const drop = () => {
       active.current = null;
       if (document.hidden) visibleVersion.current++;
       pollVersion.current++;
-    });
-    const onVisible = () => { if (document.visibilityState === "visible") resume(); };
-    if (!stagingHost()) document.addEventListener("visibilitychange", onVisible);
+    };
+    // Staging keeps its idle pause. Elsewhere a hidden tab sends nothing, a return reads once at once,
+    // and the gap grows while the inbox does not change (shared/visible-poll.ts).
+    const stop = stagingHost()
+      ? backgroundPoll(resume, POLL_MS, drop)
+      : visiblePoll({ read: () => refresh(true), baseMs: POLL_MS, maxMs: POLL_MAX_MS, onHide: drop }).stop;
     return () => {
       alive.current = false;
       active.current = null;
       visibleVersion.current++;
       pollVersion.current++;
       stop();
-      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
 
@@ -246,17 +264,17 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
           if (kept === null) return null;
           return writeMutedKinds(inbox, muted ? [...new Set([...kept, ...servers])] : kept.filter((k) => !servers.includes(k)));
         };
-        muteChain.current = muteChain.current.then(run, run).then(
+        void muteChain.run(run).then(
           (kept) => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, kept), m)),
           () => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, null), m)),
         );
       },
     };
-  }, [state.items, state.muted, teacher, change, inbox, update]);
+  }, [state.items, state.muted, teacher, change, inbox, update, muteChain]);
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn)}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn, region)}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}
@@ -264,7 +282,7 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
       // A second person on the same browser inherits nothing of this visit.
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
-      settings={<NotificationSettingsForm teacher={teacher ? inbox : undefined} />}
+      settings={<NotificationSettingsForm teacher={teacher && !student ? inbox : undefined} studentInbox={inbox} />}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}

@@ -12,7 +12,7 @@ import { commentKey, listenCommentKey } from "./comment-key";
 function editorOf() {
   return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: {
     type: "doc", content: [
-      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2" }, content: [{ type: "text", text: "Izmišljen tekst o mostovima." }] },
+      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2" }, content: [{ type: "text", text: "Ogledni tekst o mostovima." }] },
     ] } });
 }
 const press = (over: Partial<KeyboardEventInit>) => new KeyboardEvent("keydown", { key: "m", altKey: true, cancelable: true, ...over });

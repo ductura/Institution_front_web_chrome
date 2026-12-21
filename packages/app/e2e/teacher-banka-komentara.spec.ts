@@ -8,7 +8,7 @@ import { expect, test, type Page } from "./fixtures/test";
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const id = (n: number) => `7d3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c${String(n).padStart(2, "0")}`;
-type Entry = { id: string; kind: "must" | "sugg" | "q" | "praise"; text: string; label: string | null; createdAt: string };
+type Entry = { category?: "language" | "structure" | "content" | "citation" | null; id: string; kind: "must" | "sugg" | "q" | "praise"; text: string; label: string | null; createdAt: string };
 
 async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
   { id: id(1), kind: "must", text: "Navedite izvor ove tvrdnje.", label: "Izvor", createdAt: "2026-11-01T10:00:00.000Z" },
@@ -16,13 +16,13 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
 ] as Entry[] } = {}) {
   const held = [...entries];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/teacher/comment-bank", async (route) => {
     if (route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { text: string; kind: Entry["kind"]; label?: string | null };
-      const entry: Entry = { id: id(10 + held.length), kind: body.kind, text: body.text, label: body.label ?? null, createdAt: "2026-11-03T10:00:00.000Z" };
+      const body = route.request().postDataJSON() as { text: string; kind: Entry["kind"]; label?: string | null; category?: Entry["category"] };
+      const entry: Entry = { id: id(10 + held.length), kind: body.kind, text: body.text, category: body.category ?? null, label: body.label ?? null, createdAt: "2026-11-03T10:00:00.000Z" };
       held.push(entry);
       return route.fulfill(json({ id: entry.id, createdAt: entry.createdAt }, 201));
     }
@@ -34,8 +34,8 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
     if (at < 0) return route.fulfill(json({ code: "not_found" }, 404));
     if (route.request().method() === "DELETE") held.splice(at, 1);
     else {
-      const body = route.request().postDataJSON() as { text: string; kind: Entry["kind"]; label?: string | null };
-      held[at] = { ...held[at]!, text: body.text, kind: body.kind, label: body.label ?? null };
+      const body = route.request().postDataJSON() as { text: string; kind: Entry["kind"]; label?: string | null; category?: Entry["category"] };
+      held[at] = { ...held[at]!, text: body.text, kind: body.kind, category: body.category ?? null, label: body.label ?? null };
     }
     return route.fulfill({ status: 204 });
   });
@@ -54,11 +54,11 @@ test("the teacher adds, edits and removes an entry without opening a work", asyn
   await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
 
   await page.getByRole("button", { name: "Novi unos" }).click();
-  await page.getByLabel("Tekst unosa").fill("Izmišljeni novi komentar.");
+  await page.getByLabel("Tekst unosa").fill("Ogledni novi komentar.");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
-  await expect(page.getByTestId("banka-unos").filter({ hasText: "Izmišljeni novi komentar." })).toHaveCount(1);
+  await expect(page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." })).toHaveCount(1);
   await expect(page.getByTestId("banka-broj")).toContainText("3 od 200");
-  expect(held.map((e) => e.text)).toContain("Izmišljeni novi komentar.");
+  expect(held.map((e) => e.text)).toContain("Ogledni novi komentar.");
 
   await page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." }).getByRole("button", { name: "Uredi" }).click();
   await page.getByLabel("Tekst unosa").fill("Teza je jasno izložena.");
@@ -66,15 +66,42 @@ test("the teacher adds, edits and removes an entry without opening a work", asyn
   await expect(page.getByTestId("banka-unos").filter({ hasText: "Teza je jasno izložena." })).toHaveCount(1);
   expect(held.map((e) => e.text)).toContain("Teza je jasno izložena.");
 
-  await page.getByTestId("banka-unos").filter({ hasText: "Izmišljeni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
+  await page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
   await expect(page.getByRole("dialog", { name: "Ukloniti unos iz banke?" })).toBeVisible();
   await page.getByRole("button", { name: "Odustani" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(3);
-  await page.getByTestId("banka-unos").filter({ hasText: "Izmišljeni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
+  await page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(2);
   await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
-  expect(held.map((e) => e.text)).not.toContain("Izmišljeni novi komentar.");
+  expect(held.map((e) => e.text)).not.toContain("Ogledni novi komentar.");
+});
+
+test("categories survive edits and reload at phone width without input zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const held = await teacher(page);
+  await page.goto("/aplikacija/nastavnik/banka-komentara");
+  const rows = page.getByTestId("banka-unos");
+  await page.getByRole("button", { name: "Novi unos" }).click();
+  await page.getByLabel("Tekst unosa").fill("Provjerite odlomke.");
+  await page.getByLabel("Kategorija unosa").selectOption("structure");
+  expect(await page.getByTestId("banka-stranica").locator("input:visible,select:visible,textarea:visible").evaluateAll(fields =>
+    fields.map(field => parseFloat(getComputedStyle(field).fontSize)).every(size => size >= 16))).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Zabilježi unos" }).click();
+  await expect(rows).toHaveCount(3);
+  expect(held[2]?.category).toBe("structure");
+  await page.reload();
+  await page.getByLabel("Filtriraj po kategoriji").selectOption("structure");
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole("button", { name: "Uredi" }).click();
+  await expect(page.getByLabel("Kategorija unosa")).toHaveValue("structure");
+  await page.getByLabel("Kategorija unosa").selectOption("");
+  await page.getByRole("button", { name: "Zabilježi unos" }).click();
+  await expect(rows).toHaveCount(0);
+  expect(held[2]?.category).toBeNull();
+  await page.getByLabel("Filtriraj po kategoriji").selectOption("none");
+  await expect(rows).toHaveCount(3);
 });
 
 test("search and kind filter narrow the list", async ({ page }) => {

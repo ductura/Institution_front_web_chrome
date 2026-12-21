@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
@@ -16,7 +17,7 @@ import { useAppearance } from "../../settings/display/Appearance";
 import { Guide } from "./Guide";
 import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
-import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
+import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type NextStep, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
 import styles from "./TasksDesk.module.css";
 
@@ -25,7 +26,7 @@ const FILTERS = ["all", "week", "late", "submitted"] as const satisfies readonly
 const dueText = protoDateTime;
 
 /** The count in a capsule rolls through a registered integer property; the real number stays for assistive technology. */
-function Num({ n }: { n: number }) {
+export function Num({ n }: { n: number }) {
   // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`, which drops inline styles.
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { ref.current?.style.setProperty("--n", String(n)); }, [n]);
@@ -35,6 +36,51 @@ function Num({ n }: { n: number }) {
       <span className={styles.sr}>{n}</span>
     </>
   );
+}
+
+/** Move the selection immediately, then swap the list while it is transparent.
+ * Only one set of live task controls exists, even during rapid reversals. */
+function useTaskFilter() {
+  const [selected, select] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
+  const [leaving, setLeaving] = useState<DeskFilter | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const animation = useRef<Animation | null>(null);
+  const filter = leaving ?? selected;
+
+  useEffect(() => () => animation.current?.cancel(), []);
+  useLayoutEffect(() => {
+    const node = results.current;
+    const previous = animation.current;
+    if (!node || leaving !== null || !previous) return;
+    previous.cancel();
+    animation.current = node.animate(
+      [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+      { duration: 230, easing: "cubic-bezier(.2,.8,.2,1)" },
+    );
+  }, [leaving]);
+
+  function change(next: DeskFilter) {
+    if (next === selected) return;
+    const node = results.current;
+    const reduced = document.documentElement.matches('[data-animation="less"], [data-animation="off"], [data-display-motion="reduce"]')
+      || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    select(next);
+    if (!node?.animate || reduced) {
+      animation.current?.cancel();
+      animation.current = null;
+      setLeaving(null);
+      return;
+    }
+    // A second click during exit only changes the destination.
+    if (leaving !== null) return;
+    const opacity = getComputedStyle(node).opacity;
+    animation.current?.cancel();
+    setLeaving(filter);
+    const exit = node.animate([{ opacity }, { opacity: 0 }], { duration: 145, easing: "ease-in", fill: "forwards" });
+    animation.current = exit;
+    exit.onfinish = () => { if (animation.current === exit) setLeaving(null); };
+  }
+  return { selected, filter, change, results };
 }
 
 /** Submitted of all, as a small ring in the course hue; the text beside it says the same, so it is hidden from assistive technology. */
@@ -73,27 +119,50 @@ function Flag() {
 }
 
 /** Daniel 6. 12.: the deadline as a calendar leaf, the day over the short month; the row says the full deadline for assistive technology. */
-function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
+export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
   const date = leafDate(dueAt);
   if (date === null) return null;
   return <span className={styles.cal} data-tone={tone}><b>{date.day}</b><small>{t.monthsShort[date.month - 1]}</small></span>;
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
-  const details = useDetails(assignmentId, true);
+function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
+  id: string; toggleId: string; row: TaskRow; plan: PlanState | null; focusPlan?: number; onClose: () => void;
+}) {
+  const assignmentId = row.id;
+  const [attempt, setAttempt] = useState(0);
+  const details = useDetails(assignmentId, true, attempt);
+  const instructions = useRef<HTMLDivElement>(null);
+  const revisionDue = row.revision?.dueAt ? dueText(row.revision.dueAt) : "";
   return (
-    <div className={styles.details} id={id} role="region" aria-live="polite" aria-busy={details.kind === "loading"}>
-      {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
-        : details.kind === "unavailable" ? <p className={styles.dnote}>{t.detailsUnavailable}</p>
-        : <>
-          <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
-          {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
-        </>}
+    <div className={styles.details} data-focus-plan={focusPlan > 0 || undefined} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
+      // A date picker or an in-progress draft owns Escape. Never discard typed input by accident.
+      if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+        !(event.target instanceof HTMLElement) || event.target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    }}>
+      {revisionDue && <p className={styles.revisionDue}>{t.revisionDue.replace("{due}", revisionDue)}</p>}
+      <div className={styles.instructionBlock} ref={instructions} tabIndex={-1} aria-live="polite" aria-busy={details.kind === "loading"}>
+        {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
+          : details.kind === "unavailable" ? (
+            <div className={styles.retryLine}>
+              <p className={styles.dnote}>{t.detailsUnavailable}</p>
+              <button type="button" className={styles.planLink} onClick={() => {
+                instructions.current?.focus({ preventScroll: true });
+                setAttempt(value => value + 1);
+              }}>{t.retry}</button>
+            </div>
+          ) : <>
+            <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
+            {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
+          </>}
+      </div>
       {/* FUN-MOJ-PLAN: the student's own steps, for a task still open. */}
       {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} focusKey={focusPlan} />}
       {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
-      {dueAt === null ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={dueAt} />}
+      {row.kind === "predano" || row.revision ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={row.dueAt} />}
     </div>
   );
 }
@@ -102,7 +171,7 @@ function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: st
 function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; base: Base; label: string; whenId: string; lead?: boolean }) {
   return (
     <a className={styles.open} data-tone={lead ? "primary" : "secondary"} aria-label={t.openFor.replace("{action}", label).replace("{title}", row.title)}
-      aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<span className={styles.arrow} aria-hidden="true">→</span></a>
+      aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<LinkArrow /></a>
   );
 }
 
@@ -111,10 +180,12 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
  * an open notice first, a submitted work its receipt (G-7), else the work.
  */
-export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
+export function Row({ row, now, base, lead = false, suggested, mobile = false }: { mobile?: boolean; suggested?: NextStep | undefined; row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
-  const { label } = rowAction(row.kind, row.unknown === true);
-  const clock = rowClock(row.dueAt, now);
+  const { label } = rowAction(row.kind, row.unknown === true, row.revision);
+  // A submitted row must never present the deadline as the time of submission.
+  const displayAt = row.kind === "predano" ? row.submitted?.submittedAt ?? "" : row.dueAt;
+  const clock = rowClock(displayAt, now);
   const near = row.kind === "predano" ? null : nearTag(row.dueAt, now);
   const deadline = deadlineTag(row, now);
   // The deadline is said once: a near one as its phrase with the short date and time, a passed one as its own phrase with the day.
@@ -122,7 +193,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const lateText = deadline?.kind === "late" ? t.deadlinePassedShort.replace("{date}", shortDate(row.dueAt)) : null;
   const extension = extensionLine(row, dueText);
   // DIZ-ZADACI-STATUS: an unknown state is said as such, and its passed deadline is stated without the late tone.
-  const state = row.unknown === true ? t.stateUnknown : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
+  const state = row.unknown === true ? t.stateUnknown : row.revision ? t.revisionState : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
   const lateTone = deadline?.kind === "late" && row.unknown !== true ? "late" : undefined;
   // E-2h: the row's link names the task and is described by the line with the deadline and its tags.
   const whenId = lead ? `po-rok-n-${row.id}` : `po-rok-${row.id}`;
@@ -134,15 +205,25 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const [focusPlan, setFocusPlan] = useState(0);
   const toggleId = useId();
   const panelId = `po-upute-${row.id}`;
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setOpen(false);
+    toggle.current?.focus();
+  };
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
+  const preview = (lead || plan.steps.length > 0) && hasPlan ? (
+    <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} compact={mobile} unknown={row.unknown === true}
+      onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} />
+  ) : null;
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
-  const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
+  const leadState = row.unknown === true ? t.leadState.unknown : row.revision ? t.revisionState : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
-    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
-      {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={tone} /></span>}
+    <Item className={styles.item} data-next-step={suggested?.reason} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
+      {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
+        {suggested && <span className={styles.suggested}>{t.next.heading}<span className={styles.sr}> {t.next.reasons[suggested.reason]}</span></span>}
         {lead ? (
           <span className={styles.lead}>
             <Flag />{t.nextHeading}
@@ -154,8 +235,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         ) : (
           <label className={styles.title} id={lead ? "po-n" : undefined} htmlFor={toggleId}>{row.title}</label>
         )}
-        {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
-        {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {!mobile && preview}
         {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
@@ -165,7 +245,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             : dueText(row.dueAt) === "" ? null
             : <span className={styles.due} data-tone={urgency(row, now) === "near" ? "near" : undefined}>
                 {/* Daniel 6. 12.: the leaf shows the day, so the line says the deadline for assistive technology only. */}
-                <span className={styles.sr}>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
+                <span className={styles.sr}>{(row.revision ? t.revisionDue : row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
                 {/* The near tag reads the same as on Moji kolegiji (PAR2-A3), apart from its comma. */}
                 {nearText === null ? null : <><span className={styles.sr}>, </span><span className={styles.sr}>{near}</span></>}
               </span>}
@@ -174,6 +254,10 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           {row.kind === "obavijest" ? <span data-tone="first">{t.noticeFirst}</span> : null}
           <PracticeBadge practice={row.practice} />
         </span>
+        {row.revision && row.submitted ? (
+          <a className={styles.previousReceipt} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))}
+            aria-label={t.openFor.replace("{action}", t.previousReceipt).replace("{title}", row.title)}>{t.previousReceipt}</a>
+        ) : null}
       </span>
       {/* DIZ-ZADACI-SREDINA: the deadline's time in bold with its day under it; the hero shows it large. For the eye only. */}
       {clock === null ? <span className={styles.clock} aria-hidden="true" /> : lead ? (
@@ -188,12 +272,23 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           <span className={styles.cday}>{row.kind === "predano" ? t.sections.predano : clock.day}</span>
         </span>
       )}
+      {mobile && preview}
       {/* DAN-1623: the hero leads with its action, then the instructions and the pin; a row says the instructions first. */}
       <span className={styles.actions}>
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
         {row.kind === "obavijest" ? null : (
-          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={panelId}
-            aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => setOpen((was) => !was)}>
+          <button type="button" id={toggleId} ref={toggle} className={styles.more} aria-expanded={open} aria-controls={panelId}
+            onKeyDown={event => {
+              if (open && event.key === "Escape" && !event.defaultPrevented) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeDetails();
+              }
+            }}
+            aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => {
+              setFocusPlan(0);
+              setOpen((was) => !was);
+            }}>
             <span aria-hidden="true">{t.details}</span>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg>
           </button>
@@ -201,7 +296,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} row={row} onClose={closeDetails} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }
@@ -228,58 +323,26 @@ export function weekSummary(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unk
 
 export { ListSkeleton as TasksSkeleton } from "../../states/ListSkeleton";
 
-/**
- * DIZ-ZADACI-SREDINA (DAN-1623): the order as a quiet button at the end of the bar that opens a small menu of
- * the two orders. Escape and selection restore focus. Moving outside keeps focus at its destination.
- */
-function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-    };
-  }, [open]);
-  return (
-    <div className={styles.order} ref={root} onKeyDown={event => {
-      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      toggle.current?.focus();
-    }}>
-      <button ref={toggle} type="button" className={styles.orderBtn} aria-expanded={open} aria-controls="po-poredak"
-        aria-label={`${t.orderLabel}: ${t.orders[order]}`} onClick={() => setOpen((was) => !was)}>
-        <span aria-hidden="true">{t.orders[order]}</span>
-        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} hidden={!open}>
-        {ORDERS.map((value) => (
-          <button key={value} type="button" aria-pressed={order === value}
-            onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const shareText =(stat: { submitted: number; total: number } | undefined) =>
   stat === undefined ? null : t.submittedOf.replace("{n}", String(stat.submitted)).replace("{total}", String(stat.total));
 
 type Group = { readonly key: string; readonly heading: string; readonly slot: number | null; readonly share: string | null; readonly progress: { readonly submitted: number; readonly total: number } | null; readonly rows: readonly TaskRow[] };
+
+const mobileQuery = "(max-width: 640px)";
+function listenMobile(notify: () => void) {
+  const media = window.matchMedia?.(mobileQuery);
+  media?.addEventListener?.("change", notify);
+  return () => media?.removeEventListener?.("change", notify);
+}
 
 /**
  * E-2 "Moji zadaci" in glass, one column of the current tasks: one bar (search, the three views, the order),
  * a collapsible list for each group; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
-export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
+export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false, suggestion }: {
+  suggestion?: { step: NextStep; content: ReactNode } | null;
+  checkingReturns?: boolean;
   rows: readonly TaskRow[];
   now: number;
   base: Base;
@@ -290,10 +353,19 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
 }) {
   useReturnScroll();
   const [query, setQuery] = useReturnState("tasks:query", "");
-  const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
-  const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
-  const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
-  const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
+  const searching = query.trim() !== "";
+  const normalFolds = useReturnState<readonly string[]>("tasks:folded", []);
+  const searchFolds = useReturnState<readonly string[]>("tasks:search-folded", []);
+  const [folded, setFolded] = searching ? searchFolds : normalFolds;
+  // A group closed for a previous search must not hide a new match.
+  function search(next: string) {
+    if (searching && folded.length && next.trim() !== query.trim()) setFolded([]);
+    setQuery(next);
+  }
+  const { selected, filter, change, results } = useTaskFilter();
+  const allDone = !checkingReturns && rows.length > 0 && rows.every((row) => row.kind === "predano");
+  const statesKnown = onRetryStates === undefined;
+  const stats = useMemo(() => new Map(courseStats(statesKnown ? rows : []).map((stat) => [stat.course, stat])), [rows, statesKnown]);
   const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
@@ -309,6 +381,14 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
+  const mobile = useSyncExternalStore(listenMobile, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
+  const groupKey = (group: Group) => JSON.stringify([order, group.key, focusMode ? active?.id : null]);
+  // Promote an equivalent first action. A closed group, a different sort or a filter must never hide the recommendation.
+  const firstGroup = visible[0];
+  const first = firstGroup?.rows[0];
+  const inline = mobile && firstGroup && first && !folded.includes(groupKey(firstGroup))
+    && suggestion?.step.row?.id === first.id && suggestion.step.route === rowRoute(first)
+    ? suggestion.step : undefined;
   const advance = (by: number) => pick(sequence[(index + sequence.length + by) % sequence.length]!.id);
   const tabs: { value: DeskFilter; label: string; n: number; disabled?: boolean }[] = [
     { value: "all", label: t.desk.filterAll, n: count.all },
@@ -319,24 +399,30 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   ];
   const searchField = useRef<HTMLInputElement>(null);
   const filterBar = useRef<HTMLDivElement>(null);
-  const searching = query.trim() !== "";
   const matchesElsewhere = searching && shown.length === 0 && searched.length > 0;
   const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
   const recover = () => {
-    if (!matchesElsewhere) setQuery("");
-    if (!clearQueryOnly) setFilter("all");
+    if (!matchesElsewhere) search("");
+    if (!clearQueryOnly) change("all");
     if (clearQueryOnly) searchField.current?.focus();
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
   };
   return (
-    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
+    <>
+    {!mobile && suggestion?.content}
+    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h"
+      onKeyDown={event => {
+        // The Search key dismisses the phone keyboard without following a link or changing a filter.
+        if (event.target !== searchField.current || event.key !== "Enter" || event.defaultPrevented ||
+          event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !searching || selected !== filter) return;
+        const target = results.current?.querySelector<HTMLElement>("details > summary, [data-recover] button");
+        if (!target) return;
+        event.preventDefault();
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }}>
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
       <h2 id="po-h" className={styles.sr}>{t.tasksHeading}</h2>
-      {allDone && shown.length > 0 ? (
-        <div className={styles.done}>
-          <p>{t.desk.allDone}</p>
-        </div>
-      ) : null}
       {/* DAN-1623: the search stands at the top right, level with the title. */}
       <SearchField
         className={styles.search}
@@ -344,7 +430,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
         label={t.desk.search}
         placeholder={t.desk.search}
         value={query}
-        onChange={setQuery}
+        onChange={search}
         clearLabel={t.desk.searchClear}
         resultCount={shown.length}
         countText={(n) => hrCount(n, t.desk.taskForms)}
@@ -352,72 +438,82 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {onRetryStates === undefined ? null : <LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} />}
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
-      {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
-      <div ref={filterBar} className={styles.bar}>
-        {/* Daniel 13. 12.: the views keep our sliding switch. */}
-        <SegmentedControl
-          slide
-          className={styles.filters}
-          label={t.desk.filterLabel}
-          value={filter}
-          onChange={(value) => setFilter(value as DeskFilter)}
-          options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+      <div ref={filterBar}>
+        <InlineChoice<Order> id="po-poredak" label={t.orderLabel} value={order} onChange={onOrder}
+          options={ORDERS.map(value => ({ value, label: t.orders[value] }))}
+          before={
+            <SegmentedControl
+              slide
+              className={styles.filters}
+              label={t.desk.filterLabel}
+              value={selected}
+              onChange={(value) => change(value as DeskFilter)}
+              options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+            />
+          }
         />
-        <OrderMenu order={order} onOrder={onOrder} />
       </div>
-      {shown.length === 0 ? (
-        <div className={styles.empty}>
-          <p role="status">{matchesElsewhere ? t.desk.outsideView
-            : searching ? t.desk.noMatches
-            : filter === "week" ? t.desk.noWeek
-            : filter === "late" && !onRetryStates ? t.desk.noLate
-            : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
-          {searching || filter !== "all" ? (
-            <Button tone="secondary" onClick={recover}>
-              {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
-          {visible.map((group) => {
-            const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
-            const head = (
-              <>
-                <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
-                <h3 className={styles.ghead}>
-                  {group.heading}
-                  {/* The count is quiet to the eye and read as "3 zadatka" after the name. */}
-                  <span className={styles.gcount} aria-hidden="true">{group.rows.length}</span>
-                  <span className={styles.sr}>{`, ${hrCount(group.rows.length, t.desk.taskForms)}`}</span>
-                </h3>
-                {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
-                {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
-                <span className={styles.grule} aria-hidden="true" />
-              </>
-            );
-            const list = (
-              <ul className={styles.list}>
-                {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
-              </ul>
-            );
-            // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
-            return (
-              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined}
-                open={!folded.includes(foldKey)}
-                onToggle={event => {
-                  const closed = !event.currentTarget.open;
-                  setFolded(old => closed === old.includes(foldKey) ? old
-                    : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
-                }}>
-                <summary className={styles.gtop}>{head}</summary>
-                {list}
-              </details>
-            );
-          })}
-        </>
-      )}
+      {/* The search field and filters stay in place as results change on a phone. */}
+      {allDone && shown.length > 0 && !searching && <div className={styles.done}><p>{t.desk.allDone}</p></div>}
+      {mobile && !inline && !searching && suggestion?.content}
+      <div className={styles.results} ref={results} data-order={order}>
+        {shown.length === 0 ? (
+          <div className={styles.empty} data-recover="">
+            <p role="status">{matchesElsewhere ? t.desk.outsideView
+              : searching ? t.desk.noMatches
+              : filter === "week" ? t.desk.noWeek
+              : filter === "late" && !onRetryStates ? t.desk.noLate
+              : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
+            {searching || filter !== "all" ? (
+              <Button tone="secondary" onClick={recover}>
+                {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
+            {visible.map((group) => {
+              const foldKey = groupKey(group);
+              const head = (
+                <>
+                  <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+                  <h3 className={styles.ghead}>
+                    <span>{group.heading}</span>
+                    {/* The count is quiet to the eye and read as "3 zadatka" after the name. */}
+                    <span className={styles.gcount} aria-hidden="true">{group.rows.length}</span>
+                    <span className={styles.sr}>{`, ${hrCount(group.rows.length, t.desk.taskForms)}`}</span>
+                  </h3>
+                  {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
+                  {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
+                  <span className={styles.grule} aria-hidden="true" />
+                </>
+              );
+              const list = (
+                <ul className={styles.list}>
+                  {group.rows.map((row) => <Row key={row.id} row={row} mobile={mobile} now={now} base={base} suggested={row === first ? inline : undefined} />)}
+                </ul>
+              );
+              // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
+              return (
+                <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} data-return-group={`${order}:${group.key}`}
+                  open={!folded.includes(foldKey)}
+                  onToggle={event => {
+                    const closed = !event.currentTarget.open;
+                    setFolded(old => closed === old.includes(foldKey) ? old
+                      : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
+                  }}>
+                  <summary className={styles.gtop}>{head}</summary>
+                  {list}
+                </details>
+              );
+            })}
+          </>
+        )}
+      </div>
+      {/* During a search, show the matches and recovery before a separate recommendation. */}
+      {mobile && !inline && searching && suggestion?.content}
     </section>
+    </>
   );
 }

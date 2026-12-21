@@ -28,11 +28,11 @@ const { default: MentorJournalPage } = await import("./MentorJournalPage");
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const NOW = () => new Date(2026, 3, 15, 12, 0, 0);
-const WORK = { mentorshipId: "m1", assignmentId: "a1", documentId: null, student: { givenName: "Ana", familyName: "Izmišljenić" }, title: "Izmišljeni rad", workType: "bachelor_thesis", workState: "not_started" };
-const PLACEMENT = { placementId: "11111111-1111-4111-8111-111111111111", mentorshipId: "m1", organisationName: "Izmišljena d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 2, signedThrough: null };
-const E1 = { entryId: "e1", date: "2026-04-01", hours: 2, text: "Prvi izmišljeni zapis.", correctsEntryId: null, createdAt: "2026-04-01T10:00:00.000Z" };
-const E2 = { entryId: "e2", date: "2026-04-03", hours: 1.5, text: "Drugi izmišljeni zapis.", correctsEntryId: null, createdAt: "2026-04-03T10:00:00.000Z" };
-const SIGNOFF = { signoffId: "s1", throughDate: "2026-04-03", entryCount: 2, entriesSha256: "ab".repeat(32), comment: "Izmišljen komentar.", signedAt: "2026-04-04T08:00:00.000Z", mentor: { id: "t1", givenName: "Mentor", familyName: "Izmišljeni" } };
+const WORK = { mentorshipId: "m1", assignmentId: "a1", documentId: null, student: { givenName: "Ana", familyName: "Oglednić" }, title: "Ogledni rad", workType: "bachelor_thesis", workState: "not_started" };
+const PLACEMENT = { placementId: "11111111-1111-4111-8111-111111111111", mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 2, signedThrough: null };
+const E1 = { entryId: "e1", date: "2026-04-01", hours: 2, text: "Prvi ogledni zapis.", correctsEntryId: null, createdAt: "2026-04-01T10:00:00.000Z" };
+const E2 = { entryId: "e2", date: "2026-04-03", hours: 1.5, text: "Drugi ogledni zapis.", correctsEntryId: null, createdAt: "2026-04-03T10:00:00.000Z" };
+const SIGNOFF = { signoffId: "s1", throughDate: "2026-04-03", entryCount: 2, entriesSha256: "ab".repeat(32), comment: "Ogledni komentar.", signedAt: "2026-04-04T08:00:00.000Z", mentor: { id: "t1", givenName: "Mentor", familyName: "Ogledni" } };
 const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body });
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
 
@@ -48,6 +48,8 @@ const setValue = (el: Element, value: string) => {
   Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
   el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
 };
+
+const setValueOn = (el: Element, value: string) => { act(() => { setValue(el, value); }); };
 
 describe("MentorJournalPage in the browser", () => {
   let root: Root | undefined;
@@ -84,19 +86,61 @@ describe("MentorJournalPage in the browser", () => {
     const d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [E1, E2], signoffs: [SIGNOFF] }) });
     await render(d.call);
     expect(host.querySelectorAll("[data-testid=placement]")).toHaveLength(1);
-    expect(text()).toContain("Ana Izmišljenić");
+    expect(text()).toContain("Ana Oglednić");
     expect(host.querySelector("[data-testid=entry]")).toBeNull();
     await openFirst();
     expect(host.querySelectorAll("[data-testid=entry]")).toHaveLength(2);
     expect(d.calls.find((c) => c.id === "practice.entries.get")!.input.params).toEqual({ placementId: PLACEMENT.placementId });
-    expect(text()).toContain("Izmišljen komentar.");
+    expect(text()).toContain("Ogledni komentar.");
     expect(text()).not.toContain("ab".repeat(32));
     expect(text()).not.toContain("Sažetak zapisa");
-    expect(text()).toContain("potpisano 4. travnja 2026. u 10:00");
+    expect(text()).toContain("potpisano 04.04.2026. u 10:00");
     expect(text()).toContain("Potpisanih zapisa: 2");
-    expect(text()).toContain("Komentar mentora: Izmišljen komentar.");
+    expect(text()).toContain("Komentar mentora: Ogledni komentar.");
     expect(text()).toContain(t.signedMark);
     expect(text()).toContain(t.privateNote);
+  });
+
+  it("counts only the latest hours of a corrected entry and retains both records", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [E1, { ...E2, correctsEntryId: E1.entryId }], signoffs: [] }),
+    });
+    await render(d.call);
+    await openFirst();
+    expect(text()).toContain("2 zapisa, 1,5 h");
+    expect(text()).toContain(t.hoursHint);
+    expect(host.querySelectorAll("details[data-testid=entry]")).toHaveLength(2);
+    expect(host.querySelectorAll("details[data-testid=entry][open]")).toHaveLength(1);
+  });
+
+  it("shows what one signature confirms and warns about working days without an entry, without blocking the signature (NTE-TIJ-3)", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [E1, E2], signoffs: [] }),
+      "practice.signoffs.post": () => ok({ signoffId: "s9", entryCount: 2 }, 201),
+    });
+    await render(d.call);
+    await openFirst();
+    const box = host.querySelector("[data-testid=bulk-confirm]")!;
+    expect(box.textContent).toContain("Ovim potpisom potvrđujete zapisa: 2 (3,5 h).");
+    const missing = host.querySelector("[data-testid=missing-days]")!;
+    // 2 March to 3 April 2026 (the date offered): 25 working days, two of which have an entry.
+    expect(missing.textContent).toContain("Radni dani prakse bez ijednog zapisa studenta: 23.");
+    expect(missing.textContent).toContain("i još 13");
+    expect(missing.textContent).toContain(t.missingNote);
+    setValueOn(host.querySelector<HTMLInputElement>("input[type=date]")!, "2026-04-01");
+    expect(host.querySelector("[data-testid=bulk-confirm]")!.textContent).toContain("zapisa: 1 (2 h)");
+    await submit(forms()[0] as HTMLFormElement);
+    expect(d.calls.some((c) => c.id === "practice.signoffs.post")).toBe(true);
+  });
+
+  it("says every working day has an entry when none is missing (NTE-TIJ-3)", async () => {
+    const one = { ...E1, date: "2026-03-02", createdAt: "2026-03-02T10:00:00.000Z" };
+    const d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [one], signoffs: [] }) });
+    await render(d.call);
+    await openFirst();
+    expect(host.querySelector("[data-testid=missing-days]")!.textContent).toContain(t.missingNone);
   });
 
   it("says loading failure, no mentorships, and no practice as different things", async () => {
@@ -110,6 +154,7 @@ describe("MentorJournalPage in the browser", () => {
     expect(text()).not.toContain(t.placementsUnavailable);
     await render(d.call, worksOk([]));
     expect(text()).toContain(t.noMentorships.body);
+    expect(host.querySelector('a[href$="/radovi-uz-mentora#zahtjevi"]')?.textContent).toBe(t.requests);
     expect(forms()).toHaveLength(0);
     await render(d.call, (() => (async () => fail(503, "unavailable")) as never) as never);
     expect(text()).toContain(t.unavailable);
@@ -141,12 +186,12 @@ describe("MentorJournalPage in the browser", () => {
     await act(async () => {
       setValue(form.querySelector("select")!, "m1");
       const inputs = form.querySelectorAll("input");
-      setValue(inputs[0]!, "Izmišljena d.o.o.");
+      setValue(inputs[0]!, "Ogledna d.o.o.");
       setValue(inputs[1]!, "2. 3. 2026.");
       setValue(inputs[3]!, "30. 6. 2026.");
     });
     await submit(form);
-    expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Izmišljena d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" });
+    expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" });
     expect(text()).toContain(t.opened);
     expect(host.querySelectorAll("[data-testid=placement]")).toHaveLength(1);
   });
@@ -158,7 +203,7 @@ describe("MentorJournalPage in the browser", () => {
     await act(async () => {
       setValue(form.querySelector("select")!, "m1");
       const inputs = form.querySelectorAll("input");
-      setValue(inputs[0]!, "Izmišljena d.o.o.");
+      setValue(inputs[0]!, "Ogledna d.o.o.");
       setValue(inputs[1]!, "2. 3. 2026.");
       setValue(inputs[3]!, "30. 6. 2026.");
     });
@@ -179,9 +224,9 @@ describe("MentorJournalPage in the browser", () => {
     expect(text()).toContain(t.pendingSummary.replace("{n}", "2"));
     const form = forms().find((f) => f.querySelector("textarea"))!;
     expect(form.querySelector("input")!.value).toBe("3. 4. 2026.");
-    await act(async () => { setValue(form.querySelector("textarea")!, "Izmišljen komentar."); });
+    await act(async () => { setValue(form.querySelector("textarea")!, "Ogledni komentar."); });
     await submit(form);
-    expect(d.calls.find((c) => c.id === "practice.signoffs.post")!.input.body).toEqual({ throughDate: "2026-04-03", comment: "Izmišljen komentar." });
+    expect(d.calls.find((c) => c.id === "practice.signoffs.post")!.input.body).toEqual({ throughDate: "2026-04-03", comment: "Ogledni komentar." });
     expect(text()).toContain(t.signed.replace("{n}", "2"));
     expect(d.calls.filter((c) => c.id === "practice.entries.get")).toHaveLength(2);
     expect(host.querySelectorAll("[data-testid=signoff]")).toHaveLength(1);

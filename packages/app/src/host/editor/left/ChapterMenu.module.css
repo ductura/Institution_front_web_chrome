@@ -1,0 +1,23 @@
+/* ED-STRUKTURA: the chapter's "⋯" menu in the look of the sample editor ("ogledni rad", public/ogledni-rad/editor.css).
+   The sample has no chapter menu; its nearest floating surface is `#bubble` (panel ground, 1px line2 border, 12px radius,
+   a soft 0 10px 38px shadow, 6px padding), and its plain menu actions are `.row` (editor.css 10-13: no border, 8px radius,
+   the soft ground only on hover). The sample's `.danger` colour marks the removing action. Tokens only, no gold. */
+.menu { display: flex; flex-direction: column; min-inline-size: 250px; inline-size: 311px; max-inline-size: 100%; }
+
+/* #bubble: the frame of the Popover that holds the menu (the rule in prototype-look.css points here by data-chapter-sheet). */
+.title { position: sticky; inset-block-start: -6px; z-index: 1; margin: -6px -6px 4px; padding: 12px 15px 8px; overflow-wrap: anywhere; background: var(--raised); border-block-end: 1px solid var(--rule-2); color: var(--ink); font-size: 0.912rem; font-weight: 570; }
+.title > b { font-weight: inherit; }
+
+/* The actions: one group, the sample's `.row` as a menu action. */
+.actions { display: flex; flex-direction: column; gap: 3px; padding-block: 6px 0; }
+.mi { display: flex; align-items: center; justify-content: flex-start; gap: 10px; inline-size: 100%; min-block-size: max(38px, var(--target, 0px)); padding: 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--ink-2); font: inherit; font-size: 0.912rem; font-weight: 460; line-height: 1.28; text-align: start; cursor: pointer; transition: background 0.16s, color 0.16s, opacity 0.16s; }
+.mi:hover:not(:disabled), .mi:focus-visible { background: var(--hover); color: var(--ink); }
+.mi:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mi:disabled { opacity: 0.42; cursor: default; }
+.mi > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.sep { margin: 4px 0; border: 0; border-block-start: 1px solid var(--rule-2); }
+.danger { color: var(--danger, var(--ink-2)); }
+.danger:hover:not(:disabled), .danger:focus-visible { color: var(--danger, var(--ink)); }
+/* The sample's `.kbd`-like hint (the shortcut), quiet at the row's end. */
+.kbd { margin-inline-start: auto; color: var(--ink-3); font-size: 0.78rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+

@@ -93,11 +93,11 @@ describe("SubmittedWork", () => {
   // Review: the locked editor must show the citation text and the notes, which the nodes alone render as empty spans.
   const SOURCE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const noted = () => {
-    const tiptap = { type: "doc", attrs: { sources: [{ id: SOURCE, type: "book", authors: [{ kind: "person", family: "Alfa", given: "A." }], year: 2020, title: "Izmišljeni naslov", place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" }], cover: null }, content: [
+    const tiptap = { type: "doc", attrs: { sources: [{ id: SOURCE, type: "book", authors: [{ kind: "person", family: "Alfa", given: "A." }], year: 2020, title: "Ogledni naslov", place: "Ogledni grad", publisher: "Ogledni nakladnik" }], cover: null }, content: [
       { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
         { type: "text", text: "Tekst " },
         { type: "citation", attrs: { sourceId: SOURCE, locator: "3" } },
-        { type: "footnote", attrs: { text: "Izmišljena bilješka koja se mora moći pročitati" } },
+        { type: "footnote", attrs: { text: "Ogledna bilješka koja se mora moći pročitati" } },
       ] },
     ] };
     const out = tiptapToCanonicalV4(tiptap);
@@ -110,7 +110,7 @@ describe("SubmittedWork", () => {
     const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     const notes = host.querySelector("[data-sheet-footnotes]");
-    expect(notes?.textContent).toContain("Izmišljena bilješka koja se mora moći pročitati");
+    expect(notes?.textContent).toContain("Ogledna bilješka koja se mora moći pročitati");
     expect(notes?.textContent).toContain("Alfa");
     // The citation label plugin is registered: the citation is no longer an empty span.
     expect(host.querySelector("[data-submitted-editor]")?.textContent).toMatch(/\d/);
@@ -121,7 +121,7 @@ describe("SubmittedWork", () => {
     answer.style = { ok: true, status: 200, body: { citationStyle: "apa" } };
     const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
-    expect(host.querySelector("[data-sheet-footnotes]")?.textContent).toContain("Izmišljena bilješka koja se mora moći pročitati");
+    expect(host.querySelector("[data-sheet-footnotes]")?.textContent).toContain("Ogledna bilješka koja se mora moći pročitati");
     answer.style = { ok: false, status: 503 };
   });
   it("shows the literature list under the locked text without an assignment", async () => {

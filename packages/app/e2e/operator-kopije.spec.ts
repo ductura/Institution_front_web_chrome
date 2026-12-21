@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 const PAGE = "/aplikacija/operater/stanje-sustava";
-const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { roles: [], operator: true, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const HEALTH = { status: "ok", state: "ok", apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0" };
 const READY = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "ok", queue: "ok" } };
 const copy = (at: string) => ({

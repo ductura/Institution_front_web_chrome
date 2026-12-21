@@ -2035,7 +2035,7 @@ describe("LocalDocumentSaver: listeners (#206 Codex r4240240768)", () => {
     const target = saver(journal(at));
     await target.load();
     const states = record(target);
-    const failure = new Error("izmišljeni kvar pretplatnika");
+    const failure = new Error("ogledni kvar pretplatnika");
     target.subscribe((s) => { if (s.state === "SAVING_LOCAL") throw failure; });
     // Dexie also queues microtasks: they run as before, and only what one
     // throws is caught here instead of failing the run.
@@ -2092,7 +2092,7 @@ describe("LocalDocumentSaver: settled() during a reload (#206 Codex r4240541632)
       read: async (...args: Parameters<AtomicDexieJournal["read"]>) => {
         if ((reads += 1) === 2) {
           await gate;
-          if (fails) throw Object.assign(new Error("izmišljeni kvar"), { name: "OpenFailedError" });
+          if (fails) throw Object.assign(new Error("ogledni kvar"), { name: "OpenFailedError" });
         }
         return real.read(...args);
       },

@@ -14,7 +14,7 @@ vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 const source: TeacherCourse = {
   id: "00000000-0000-4000-8000-0000000000b1", name: "Izvorni seminar", academicYear: "2026/2027", aiPolicy: "encouraged",
   assignments: [{
-    id: "a1", title: "Izmišljeni zadatak", workType: "essay", opensAt: "2026-01-03T08:00:00.000Z",
+    id: "a1", title: "Ogledni zadatak", workType: "essay", opensAt: "2026-01-03T08:00:00.000Z",
     dueAt: "2026-03-28T15:15:00.000Z", currentVersion: 1, enrolledStudents: 2,
   }],
 };
@@ -51,13 +51,13 @@ describe("course transfer form", () => {
     const { host, copy, submit } = await open();
     expect(host.querySelector("input")?.value).toBe("364");
     const preview = host.querySelector(`ul[aria-label='${t.preview}']`);
-    expect(preview?.textContent).toContain("28. ožujka 2026. u 16:15");
-    expect(preview?.textContent).toContain("27. ožujka 2027. u 16:15");
+    expect(preview?.textContent).toContain("28.03.2026. u 16:15");
+    expect(preview?.textContent).toContain("27.03.2027. u 16:15");
     copy.mockResolvedValue({ kind: "copied", copies: [{ sourceId: "a1", id: "novi-a1" }] });
     await submit();
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.confirmed);
     expect(host.querySelector("li a")?.getAttribute("href")).toBe("/aplikacija/nastavnik/zadatak/novi-a1/uredi");
-    expect(host.querySelector("li a")?.textContent).toBe("Izmišljeni zadatak");
+    expect(host.querySelector("li a")?.textContent).toBe("Ogledni zadatak");
   });
 
   it.each(["missing", "conflict", "invalid"] as const)("shows the exact %s refusal", async (kind) => {
@@ -66,6 +66,25 @@ describe("course transfer form", () => {
     await submit();
     expect(host.querySelector("[role=alert]")?.textContent).toBe(t.errors[kind]);
     expect(host.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(kind === "conflict");
+  });
+
+  it("updates each labelled deadline on input and blocks a shift outside the allowed range", async () => {
+    const { host, copy, submit } = await open();
+    const input = host.querySelector("input")!;
+    expect(input.inputMode).toBe("numeric");
+    const update = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const dates = () => Array.from(host.querySelectorAll("li small"), (el) => el.parentElement?.textContent?.slice(el.textContent?.length ?? 0));
+    expect(dates()).toHaveLength(2);
+    expect(dates()[0]).not.toBe(dates()[1]);
+    update("0");
+    expect(dates()[0]).toBe(dates()[1]);
+    update("732");
+    expect(dates()[1]).toBe(t.noDate);
+    await submit();
+    expect(copy).not.toHaveBeenCalled();
   });
 
   it("asks the administrator when no target is available", async () => {

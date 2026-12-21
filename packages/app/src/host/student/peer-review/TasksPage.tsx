@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Card, ListRow, ListRows, Tag } from "@ductura/ui";
+import { Card, LinkArrow, ListRow, ListRows, Tag } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
+
 import { Marks, Denied, Lines, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dueLabel, mayWrite, taskStatus, workNumber } from "./model";
@@ -22,6 +24,7 @@ const defaultCall = (): Api => createApi();
  */
 export default function TasksPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`);
   const [read, setRead] = useState<Read<TasksView> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -46,7 +49,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
   );
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const view = read.view;
-  const received = <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`)} data-testid="received-link">{t.list.receivedLink}</a></p>;
+  const received = <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`)} data-testid="received-link">{t.list.receivedLink}<LinkArrow /></a></p>;
 
   return frame(
     <>
@@ -62,7 +65,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
               <ListRow
                 key={task.taskId}
                 name={t.list.workLabel.replace("{n}", String(workNumber(i)))}
-                meta={t.list.due.replace("{date}", dueLabel(task.dueAt))}
+                meta={t.list.due.replace("{date}", dueLabel(task.dueAt, region))}
                 status={(
                   <span data-testid="peer-review-task" data-state={task.state}>
                     <Tag tone={task.state === "pending" && view.state === "open" ? "open" : "neutral"}>{taskStatus(view, task)}</Tag>
@@ -71,7 +74,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
                 action={mayWrite(view, task) ? (
                   <a className="btn" href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/rad/${encodeURIComponent(task.taskId)}`)}
                     aria-label={(task.moderated && task.moderation === "returned" ? t.moderation.reviseAria : t.list.writeAria).replace("{n}", String(workNumber(i)))}>
-                    {task.moderated && task.moderation === "returned" ? t.moderation.revise : t.list.write}
+                    {task.moderated && task.moderation === "returned" ? t.moderation.revise : t.list.write}<LinkArrow />
                   </a>
                 ) : undefined}
               />

@@ -14,7 +14,7 @@ const A2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 const COURSES: MyCourse[] = [
   { id: C2, name: "Arhivi", assignments: [{ id: A2, title: "Treći", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: true }] },
-  { id: C1, name: "Čitanje izmišljenih izvora", assignments: [{ id: A1, title: "Izmišljeni esej", dueAt: "2026-12-15T10:00:00.000Z", noticeFirst: false }] },
+  { id: C1, name: "Čitanje oglednih izvora", assignments: [{ id: A1, title: "Ogledni esej", dueAt: "2026-12-15T10:00:00.000Z", noticeFirst: false }] },
 ];
 
 type Answer = Awaited<ReturnType<AssignmentsCall>>;

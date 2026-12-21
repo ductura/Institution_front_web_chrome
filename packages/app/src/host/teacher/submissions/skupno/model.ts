@@ -12,6 +12,8 @@ export type Subject = {
   readonly studentId: string | null;
   /** For "return" and "publish": null while the server names no work. */
   readonly documentId: string | null;
+  /** A known unsubmitted work is null. A missing version never authorizes a return. */
+  readonly submissionRevision?: number | null | undefined;
 };
 
 export type Selection = ReadonlySet<string>;
@@ -72,7 +74,7 @@ export const EMPTY_DRAFT: Draft = { due: "", reasonId: "", comment: "", revision
 
 /** The request the dialog would send, or null when something is missing or too long or too many. */
 export function requestOf(
-  op: SkupnoOp, assignmentId: string, requestKey: string, plan: Plan, draft: Draft,
+  op: SkupnoOp, assignmentId: string, requestKey: string, plan: Plan, draft: Draft, expectedSubmissionIds?: readonly (string | null)[],
 ): SkupnoRequest | null {
   const ids = plan.sent.map((p) => p.id);
   if (ids.length === 0 || ids.length > SKUPNO_MAX) return null;
@@ -86,7 +88,9 @@ export function requestOf(
   const comment = draft.comment.trim();
   const revisionDueAt = zagrebInstant(draft.revisionDue);
   if (comment.length < 1 || comment.length > COMMENT_MAX || revisionDueAt === null) return null;
-  return { op, ...base, comment, revisionDueAt };
+  if (!expectedSubmissionIds || expectedSubmissionIds.length !== ids.length || plan.sent.some(({ subject }, index) =>
+    subject.submissionRevision === undefined || (subject.submissionRevision === null) !== (expectedSubmissionIds[index] === null))) return null;
+  return { op, ...base, expectedSubmissionIds, comment, revisionDueAt };
 }
 
 /** One line per person the server answered about, alphabetical: name and what became of them. */

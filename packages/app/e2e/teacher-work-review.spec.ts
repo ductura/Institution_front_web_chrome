@@ -154,3 +154,19 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+test("keeps a deep-linked declaration tab in the strip across phone rotations", async ({ page }) => {
+  await fakeServer(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${review}?kartica=izjava`);
+  const active = page.getByRole("tab", { name: t.tabDeclaration });
+  await expect(active).toHaveAttribute("aria-selected", "true");
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => active.evaluate(element => {
+      const strip = element.closest('[role="tablist"]')!.getBoundingClientRect();
+      const tab = element.getBoundingClientRect();
+      return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
+    })).toBe(true);
+  }
+});

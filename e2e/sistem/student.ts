@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { confirmSecondFactor } from './drugi-faktor';
 import { app, appBase, demoInstitutionSlug, demoStudentHome, oidcOrigin, webOrigin } from './stog';
 
 /** Accounts of the fake AAI@EduHr that have a button on its page (Institution_server seed). */
-export type SeedAccount = 'demo-student' | 'demo-student-2' | 'demo-teacher' | 'demo-teacher-2'
+export type SeedAccount = 'demo-student' | 'demo-student-12' | 'demo-teacher' | 'demo-teacher-2'
   | 'sim:nastavnik:demo-admin@demo.ductus.test';
 
 /**
@@ -39,7 +40,7 @@ export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((p
     const key = 'ductura.home.v1';
     let saved: Record<string, unknown> = {};
     try { saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>; } catch { /* a broken entry is replaced */ }
-    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done' }));
+    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done', 'intro-teacher': 'done', 'intro-admin': 'done' }));
   });
   await page.goto('/ulaz');
   await reachSignInScreen(page);
@@ -53,9 +54,11 @@ export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((p
   // The first sign-in of a run is the first request the shipped app answers, and on a
   // cold local stack that can take longer than the default 5 s (INT-20, F3b 24. 11.).
   await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname.startsWith(`${appBase}/`), { timeout: 30_000 });
+  // The administrator's routes need a confirmed second factor in the session (IDE-2FA-SRV-PROVEDBA).
+  if (pick === 'sim:nastavnik:demo-admin@demo.ductus.test') await confirmSecondFactor(page);
 }
 
-export async function signInDemoStudent(page: Page, account: 'demo-student' | 'demo-student-2' = 'demo-student') {
+export async function signInDemoStudent(page: Page, account: 'demo-student' | 'demo-student-12' = 'demo-student') {
   await signInThroughPreloader(page, account);
   await expect(page).toHaveURL(`${webOrigin}${demoStudentHome}`);
   await expectDemoSession(page, 'student');

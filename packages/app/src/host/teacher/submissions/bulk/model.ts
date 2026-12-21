@@ -1,4 +1,4 @@
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { BulkLink, BulkRequest } from "./contract";
 import { bulkText as t } from "./messages.hr";
 
@@ -7,10 +7,10 @@ export type BulkView =
   | { readonly kind: "ready"; readonly href: string; readonly until: string }
   | { readonly kind: "expired" };
 
-export function viewOf(link: BulkLink, now: Date): BulkView {
+export function viewOf(link: BulkLink, now: Date, stamp: Stamp = DEFAULT_STAMP): BulkView {
   return Date.parse(link.expiresAt) <= now.getTime()
     ? { kind: "expired" }
-    : { kind: "ready", href: link.href, until: formatDateTimeHr(link.expiresAt) };
+    : { kind: "ready", href: link.href, until: stamp.dateTime(link.expiresAt) };
 }
 
 /** The longest delay a browser timer takes; a later expiry is checked again when that timer fires. */

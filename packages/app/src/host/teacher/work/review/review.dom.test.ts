@@ -58,8 +58,8 @@ const DECLARATION: DeclarationPort = {
     kind: "ready", confirmedAt: "2026-11-20T10:00:00.000Z", assistantAllowed: true, uses: [], transfers: [], external: [],
     conversations: [{
       conversationId: "00000000-0000-4000-8000-0000000000c1", title: "Razgovor o strukturi", reason: "student_added",
-      assistantName: "Izmišljeni Pružatelj, Model Z", throughSeq: 2,
-      turns: [{ seq: 1, author: "student", text: "Izmišljeno pitanje." }, { seq: 2, author: "assistant", text: "Izmišljeni odgovor." }],
+      assistantName: "Ogledni Pružatelj, Model Z", throughSeq: 2,
+      turns: [{ seq: 1, author: "student", text: "Ogledno pitanje." }, { seq: 2, author: "assistant", text: "Ogledni odgovor." }],
     }],
   }),
 };
@@ -102,7 +102,7 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     // The page frame holds the context as the line under the one h1.
     expect(el.querySelector("h1 + p")?.textContent).toBe("Kolegij A, zadatak „Lokalni mediji”");
     expect(el.querySelector("h1")?.textContent).toBe("Student A, Esej „Lokalni mediji”");
-    expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30. studenoga 2026.");
+    expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30.11.2026.");
     expect(el.querySelector("[data-review-grade]")?.textContent).toContain(t.gradeExternal);
     const tabs = [...el.querySelectorAll('[role="tab"]')];
     expect(tabs.map((tab) => tab.textContent)).toEqual([t.tabText, t.tabSummary, t.tabOrigin, t.tabReplay, t.tabCompare, t.tabDeclaration]);

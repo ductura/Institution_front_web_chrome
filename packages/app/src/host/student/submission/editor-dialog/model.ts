@@ -12,17 +12,34 @@ import { lateLine, type Timing } from "../submit/timing";
 import type { WorkRead } from "../work-read";
 import { editorSubmitText as t } from "./messages.hr";
 
-export type CheckRow = { readonly id: string; readonly severity: "block" | "warn"; readonly title: string; readonly detail: string };
+/** Where a row leads: a position in the text, the work's facts at the top, or reading the work again. */
+export type CheckGo = { readonly kind: "pos"; readonly pos: number } | { readonly kind: "facts" } | { readonly kind: "reload" };
+export type CheckRow = { readonly id: string; readonly severity: "block" | "warn"; readonly title: string; readonly detail: string; readonly go: CheckGo };
 /** What the text in the editor says before the submission: places left for later and the review's advice. */
-export type EditorChecks = { readonly places: readonly string[]; readonly advice: readonly { readonly id: string; readonly title: string; readonly detail: string }[] };
+export type EditorChecks = {
+  readonly places: readonly string[];
+  /** Where each place is in the text (same order as `places`); absent in older callers. */
+  readonly placePos?: readonly number[];
+  readonly advice: readonly { readonly id: string; readonly title: string; readonly detail: string; readonly pos?: number }[];
+};
 
 /** The editor's own checks, read from its document when the dialog opens. */
 export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | null = null): EditorChecks {
   const model = readRehearsal(doc, enabledChecks);
+  const firstAdvice = model.advice.slice(0, 8);
+  const posOf = new Map(firstAdvice.map((finding) => [finding.id, finding.pos]));
   return {
     places: model.places.map((place) => place.context),
-    advice: rowsOf(model.advice.slice(0, 8)).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "" })),
+    placePos: model.places.map((place) => place.from),
+    advice: rowsOf(firstAdvice).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "", pos: posOf.get(id) })),
   };
+}
+
+/** Whether the work can be submitted as far as this step goes: one sentence at the top says so. */
+export function verdictOf(blocks: readonly CheckRow[], warns: readonly CheckRow[], loading: boolean): "loading" | "blocked" | "warnings" | "clear" {
+  if (blocks.length > 0) return "blocked";
+  if (loading) return "loading";
+  return warns.length > 0 ? "warnings" : "clear";
 }
 
 export type CheckInput = {
@@ -38,20 +55,26 @@ export function checkRows({ online, work, timing, stageUnavailable, editor }: Ch
   const blocks: CheckRow[] = [];
   const warns: CheckRow[] = [];
   const late = lateLine(timing);
-  if (!online) blocks.push({ id: "offline", severity: "block", title: st.offlineTag, detail: st.offline });
-  if (timing.kind === "forbidden") blocks.push({ id: "deadline", severity: "block", title: late ?? st.late.forbiddenMeta, detail: st.late.forbiddenMeta });
-  if (work.kind === "unavailable") blocks.push({ id: "work", severity: "block", title: st.panelTitle, detail: st.loadError });
-  if (work.kind === "empty") blocks.push({ id: "work", severity: "block", title: st.panelTitle, detail: st.empty });
-  if (late !== null && timing.kind !== "forbidden") warns.push({ id: "late", severity: "warn", title: late, detail: st.timeNote });
-  if (stageUnavailable) warns.push({ id: "stage", severity: "warn", title: st.due, detail: st.stageUnavailable });
+  const facts: CheckGo = { kind: "facts" };
+  const reload: CheckGo = { kind: "reload" };
+  if (!online) blocks.push({ id: "offline", severity: "block", title: st.offlineTag, detail: st.offline, go: reload });
+  if (timing.kind === "forbidden") blocks.push({ id: "deadline", severity: "block", title: late ?? st.late.forbiddenMeta, detail: st.late.forbiddenMeta, go: facts });
+  if (work.kind === "unavailable") blocks.push({ id: "work", severity: "block", title: st.panelTitle, detail: st.loadError, go: reload });
+  if (work.kind === "empty") blocks.push({ id: "work", severity: "block", title: st.panelTitle, detail: st.empty, go: reload });
+  if (late !== null && timing.kind !== "forbidden") warns.push({ id: "late", severity: "warn", title: late, detail: st.timeNote, go: facts });
+  if (stageUnavailable) warns.push({ id: "stage", severity: "warn", title: st.due, detail: st.stageUnavailable, go: facts });
   if (editor !== null) {
     if (editor.places.length > 0) {
+      const first = editor.placePos?.[0];
       warns.push({
         id: "places", severity: "warn", title: fill(t.places, { count: editor.places.length }),
         detail: editor.places[0] ? fill(t.placesDetail, { first: editor.places[0] }) : t.placesDetailNone,
+        go: first === undefined ? facts : { kind: "pos", pos: first },
       });
     }
-    for (const row of editor.advice) warns.push({ id: `advice-${row.id}`, severity: "warn", title: row.title, detail: row.detail });
+    for (const row of editor.advice) {
+      warns.push({ id: `advice-${row.id}`, severity: "warn", title: row.title, detail: row.detail, go: row.pos === undefined ? facts : { kind: "pos", pos: row.pos } });
+    }
   }
   return { blocks, warns };
 }

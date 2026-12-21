@@ -115,26 +115,30 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   useEffect(() => { void load(); return () => { ticket.current += 1; }; }, [load]);
 
   const ready = work.kind === "ready" ? work : null;
+  // A second click before React renders must not start another attempt without the consumed choice.
+  const choosing = useRef(false);
   const submit = async () => {
-    if (ready === null || !online || sending) return;
+    if (ready === null || !online || sending || choosing.current) return;
+    choosing.current = true;
     setSending(true);
-    // Only a revision the server confirmed is submitted (INT-16); a newer one on this device is named first.
-    const result = await submitConfirmed({ documentId: ready.documentId, revision: ready.revision }, {
+    const original = { documentId: ready.documentId, revision: ready.revision };
+    // Step 3 already detected a newer version. Even if the queue has since cleared,
+    // a request for the latest revision must still check what the server confirmed.
+    const result = await submitConfirmed(original, {
+      priorChoice: takeChoice(assignmentId, original),
       hasNewer: deviceHasNewer,
-      // NF-3 PR-10: a choice made on step 3 for this very revision is not asked again (once).
       ask: (confirmed, notSent) => {
-        const kept = notSent ? null : takeChoice(assignmentId, confirmed);
-        return kept !== null ? Promise.resolve(kept) : new Promise<NewerChoice | null>((resolve) => {
-        setSending(false);
-        setSendingLatest(false);
-        setNewer({ confirmed, notSent });
-        choose.current = resolve;
-        requestAnimationFrame(() => latestButton.current?.focus());
-      });
+        return new Promise<NewerChoice | null>((resolve) => {
+          setSending(false);
+          setSendingLatest(false);
+          setNewer({ confirmed, notSent });
+          choose.current = resolve;
+          requestAnimationFrame(() => latestButton.current?.focus());
+        });
       },
       sendLatest: (confirmed) => { setSendingLatest(true); return sendLatestFromDevice(assignmentId, confirmed); },
       submitRevision: (target) => { setSending(true); return send({ assignmentId, documentId: target.documentId, revision: target.revision }); },
-    });
+    }).finally(() => { choosing.current = false; });
     choose.current = null;
     if (result.kind === "cancelled") {
       if (shown.current) { setNewer(null); setSending(false); setDialog(false); }
@@ -204,5 +208,3 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
   };
 }
-
-export type SubmitState = ReturnType<typeof useSubmit>;

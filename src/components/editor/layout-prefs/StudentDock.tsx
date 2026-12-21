@@ -32,19 +32,22 @@ const marks: Record<DockPart, string> = {
  * `inSheet`: the same dock at the foot of the open bottom sheet (Daniel 13. 12.: it stays in sight, as in the package,
  * whose sheet ends above the dock). The modal sheet makes the page's dock inert, so the sheet carries its own.
  */
-export function StudentDock({ active, shown, onPick, inSheet = false, readOnly = false }: {
+export function StudentDock({ active, shown, onPick, inSheet = false, readOnly = false, newComment }: {
   /** The open part; null while the sheet shows a group without a dock button (Komentari, Asistent). */
   active: DockPart | null;
   shown: readonly PanelGroup[];
   onPick: (part: DockPart) => void;
   inSheet?: boolean;
   readOnly?: boolean;
+  newComment?: () => void;
 }) {
   const editor = useLocalEditorIfAny();
   const nav = useRef<HTMLElement>(null);
   const [typing, setTyping] = useState(false);
   useEffect(() => {
-    if (inSheet || active !== "write" || !editor || editor.isDestroyed || !navigator.maxTouchPoints) {
+    // WebKit can deliver touch events with zero reported touch points.
+    const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.("(pointer: coarse)").matches;
+    if (inSheet || active !== "write" || !editor || editor.isDestroyed || !touch) {
       setTyping(false);
       return;
     }
@@ -76,17 +79,20 @@ export function StudentDock({ active, shown, onPick, inSheet = false, readOnly =
     return group === undefined || shown.includes(group);
   });
   return <nav ref={nav} className={inSheet ? `${styles.dock} ${styles.sheetDock}` : styles.dock} aria-label={t.dock.label}
-    data-student-dock={inSheet ? "sheet" : ""}>
-    {parts.map((part) => <button key={part} type="button" aria-current={part === active ? "true" : undefined}
+    data-student-dock={inSheet ? "sheet" : ""} data-comment-dock={newComment ? "" : undefined}>
+    {parts.map((part) => newComment && part === "write" ?
+      <button key={part} type="button" data-dock="comment" onMouseDown={event => event.preventDefault()} onClick={newComment}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.75" strokeLinecap="round"><path d="M5 12h14M12 5v14" /></svg>
+        <span>Komentar</span>
+      </button> : <button key={part} type="button" aria-current={part === active ? "true" : undefined}
       data-dock={part} onClick={() => onPick(part)}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={readOnly && part === "write" ? marks.sources : marks[part]} /></svg>
-      <span>{readOnly && part === "write" ? "Čitaj" : t.dock[part]}</span>
+      <span>{newComment && part === "mentor" ? messagesHr.workspace.tabComments : readOnly && part === "write" ? "Čitaj" : t.dock[part]}</span>
     </button>)}
   </nav>;
 }
-
-const keyboardPath = "M2 2l20 20M9 5h11a2 2 0 0 1 2 2v9M2 7v10a2 2 0 0 0 2 2h12M6 9h.01M6 12h.01M9 12h.01M15 9h.01M18 9h.01M18 12h.01M8 16h5";
 
 // Wide phones use the toolbar instead of the portrait dock.
 export function LandscapeKeyboardButton() {
@@ -96,8 +102,7 @@ export function LandscapeKeyboardButton() {
     onMouseDown={event => event.preventDefault()} onClick={() => {
       if (!editor.isDestroyed && editor.isEditable) editor.view.dom.blur();
     }}>
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={keyboardPath} /></svg>
+    {toolbarGlyph("dock:keyboard")}
   </button>;
 }
 
@@ -110,23 +115,20 @@ function TypingKeys({ editor, dismiss, mentor }: { editor: Editor; dismiss: () =
   const tool = (id: "undo" | "bold") => TOOLS.find(item => item.key === id)!.run(editor);
   const row = (id: "cite" | "insert" | "comment") =>
     document.querySelector<HTMLButtonElement>(`[data-student-tools] button[data-tool="${id}"]`)?.click();
-  const key = (name: string, label: string, run: () => void, path = "", disabled = false) => (
+  const key = (name: string, label: string, run: () => void, disabled = false) => (
     <button type="button" data-dock={name === "mentor" ? "mentor" : undefined} aria-label={label} title={label} disabled={disabled || !state.editable}
       aria-pressed={name === "bold" ? state.bold : undefined}
       onMouseDown={event => event.preventDefault()} onClick={() => {
         if (!editor.isDestroyed && editor.isEditable) run();
       }}>
-      {toolbarGlyph(name) ?? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>}
+      {toolbarGlyph(name) ?? toolbarGlyph(`dock:${name}`)}
     </button>
   );
   return <>
-    {key("undo", messagesHr.toolbar.undo, () => tool("undo"), "", !state.canUndo)}
+    {key("undo", messagesHr.toolbar.undo, () => tool("undo"), !state.canUndo)}
     {key("bold", messagesHr.toolbar.bold, () => tool("bold"))}
     <label className={styles.typingStyle}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 7V4h16v3M12 4v16M9 20h6" />
-      </svg>
+      {toolbarGlyph("dock:style")}
       <select aria-label={messagesHr.toolbar.blockStyle} value={blockStyleOf(state) ?? ""} disabled={!state.editable}
         onChange={event => {
           if (!editor.isDestroyed && editor.isEditable) BLOCK_STYLES.find(item => item.key === event.currentTarget.value)?.run(editor);
@@ -135,11 +137,13 @@ function TypingKeys({ editor, dismiss, mentor }: { editor: Editor; dismiss: () =
         {BLOCK_STYLES.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
       </select>
     </label>
-    {key("cite", "Umetni navod", () => row("cite"), "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm0-4v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8")}
-    {key("insert", "Umetni", () => row("insert"), "M5 12h14M12 5v14")}
-    {key("comment", "Pitanje mentoru", () => row("comment"), "M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM7 8h10M7 12h6")}
-    {hasSelection && mentor && key("mentor", t.dock.mentor, mentor, marks.mentor)}
-    {key("more", "Svi alati", () => requestDialog("palette"), "", !palette)}
-    {key("keyboard", "Spusti tipkovnicu", dismiss, keyboardPath)}
+    {key("cite", "Umetni navod", () => row("cite"))}
+    {key("insert", "Umetni", () => row("insert"))}
+    {key("comment", "Pitanje mentoru", () => row("comment"))}
+    {hasSelection && mentor && key("mentor", t.dock.mentor, mentor)}
+    {key("more", "Svi alati", () => requestDialog("palette"), !palette)}
+    {key("keyboard", "Spusti tipkovnicu", dismiss)}
   </>;
 }
+
+

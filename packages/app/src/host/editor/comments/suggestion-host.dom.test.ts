@@ -7,11 +7,19 @@ import { EditorState } from "@tiptap/pm/state";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { IsolatedEdit } from "../../../../../../src/components/editor/isolated-edit.ts";
 
 import { editorSuggestionsHr as s } from "../../../../../../src/components/editor/suggestions/index.ts";
-import { CommentsHost, decideSuggestion } from "./CommentsHost";
+import { CommentsHost, decideSuggestion, decisionMessage } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
 import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
+import { acceptedSuggestion, isolatedSuggestionEdit } from "../../../../e2e/fixtures/suggestion-edit";
+
+const isolation = vi.hoisted(() => ({ port: null as IsolatedEdit | null }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (original) => ({
+  ...(await original<typeof import("../../../../../../src/components/editor/LocalDocument.tsx")>()),
+  useLocalIsolatedEditIfAny: () => isolation.port,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const SID = "cccccccc-0000-4000-8000-000000000001";
@@ -19,7 +27,7 @@ const OTHER = "cccccccc-0000-4000-8000-000000000002";
 const PROPOSED = "kompostiranje u kućanstvu";
 const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: body === undefined ? {} : { "content-type": "application/json" } });
 const proposal = (id: string, text: string) => ({ suggestionId: id, anchor: ANCHOR, text, state: "pending", isOwn: false, baseHash: "a".repeat(64), createdWindow: "2026-11-20T10:05:00.000Z", decidedWindow: null });
-const accepted = json.bind(null, 200, { suggestionId: SID, state: "accepted", baseHash: "a".repeat(64), text: "x", change: { source: "teacher-suggestion", suggestionId: SID, nodeId: ANCHOR.nodeId, start: 8, end: 27, removed: "", inserted: "" } });
+const accepted = () => json(200, acceptedSuggestion());
 
 const schema = new Schema({
   nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
@@ -33,9 +41,9 @@ const fakeEditor = () => {
 
 describe("a suggestion on a comment in the student's card", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+  afterEach(() => { act(() => root?.unmount()); root = undefined; isolation.port = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
-  const mount = async (decide: (action: string) => Response, editor: unknown, proposals = [proposal(SID, PROPOSED)]) => {
+  const mount = async (decide: (action: string) => Response, editor: unknown, proposals = [proposal(SID, PROPOSED)], saveOptions: Parameters<typeof isolatedSuggestionEdit>[1] = {}) => {
     const seen: string[] = [];
     const route = fakeRoute({ suggestion: { suggestionId: SID, text: PROPOSED, state: "pending" } }, (url) => {
       const action = url.split("/").at(-1)!;
@@ -44,6 +52,7 @@ describe("a suggestion on a comment in the student's card", () => {
     });
     vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
+    isolation.port = isolatedSuggestionEdit(editor, saveOptions);
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -60,9 +69,9 @@ describe("a suggestion on a comment in the student's card", () => {
     expect(alone.host.querySelector("[data-suggestion] ins")?.textContent).toBe(PROPOSED);
     expect(proposalsSection(alone.host)).toBeNull();
     act(() => root?.unmount());
-    const both = await mount(() => json(204), editor, [proposal(SID, PROPOSED), proposal(OTHER, "drugačiji izmišljeni prijedlog")]);
+    const both = await mount(() => json(204), editor, [proposal(SID, PROPOSED), proposal(OTHER, "drugačiji ogledni prijedlog")]);
     const section = proposalsSection(both.host);
-    expect(section?.textContent).toContain("drugačiji izmišljeni prijedlog");
+    expect(section?.textContent).toContain("drugačiji ogledni prijedlog");
     expect(section?.textContent).not.toContain(PROPOSED);
   });
 
@@ -70,6 +79,7 @@ describe("a suggestion on a comment in the student's card", () => {
     const refused = fakeEditor();
     const first = await mount(() => json(409), refused.editor);
     await act(async () => { button(first.host, t.suggestion.accept)!.click(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(first.host.textContent).toContain(s.errors.conflict); });
     expect(first.seen).toContain("accept");
     expect(refused.text()).toBe("Tema je kućno kompostiranje u gradu");
     expect(first.host.textContent).toContain(s.errors.conflict);
@@ -78,8 +88,18 @@ describe("a suggestion on a comment in the student's card", () => {
     const confirmed = fakeEditor();
     const second = await mount(() => accepted(), confirmed.editor);
     await act(async () => { button(second.host, t.suggestion.accept)!.click(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(confirmed.text()).toBe(`Tema je ${PROPOSED} u gradu`); });
     expect(confirmed.text()).toBe(`Tema je ${PROPOSED} u gradu`);
     expect(second.host.textContent).toContain(s.toast.accepted);
+  });
+
+  it("says when accepted text is still waiting for its save confirmation", async () => {
+    const view = fakeEditor();
+    const { host } = await mount(() => accepted(), view.editor, [proposal(SID, PROPOSED)], { pending: true });
+    await act(async () => { button(host, t.suggestion.accept)!.click(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(s.toast.pending); });
+    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu`);
+    expect(host.textContent).not.toContain(s.toast.accepted);
   });
 
   it("a lost sign-in ends the card: no thread stays on screen", async () => {
@@ -190,5 +210,83 @@ describe("decideSuggestion without a place", () => {
     expect(await decideSuggestion({ current: editor as never }, lost, "accept", false, () => true, () => {})).toBe("invalid");
     expect(seen).toEqual([]);
     expect(text()).toBe("Tema je kućno kompostiranje u gradu");
+  });
+});
+
+describe("accepted suggestion against its isolated save boundary", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const suggestion = { id: SID, anchor: ANCHOR as never, replacement: PROPOSED };
+  const replyWith = (body: unknown, onRequest: () => void = () => {}) => {
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
+    const fetch = vi.fn(async () => { onRequest(); return json(200, body); });
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  };
+
+  it("confirms current evidence and live state before accepting, then confirms only the applied transaction", async () => {
+    const view = fakeEditor(), calls: string[] = [];
+    replyWith(acceptedSuggestion(), () => calls.push("accept-route"));
+    const changed = vi.fn();
+    expect(await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => true, changed,
+      isolatedSuggestionEdit(view.editor, { calls }))).toBe("ok");
+    expect(calls).toEqual(["confirmed-live-before", "accept-route", "isolated-edit", "confirmed-after"]);
+    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu`);
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it.each(["missing", "refused"] as const)("never falls back to the ordinary saver when the boundary is %s", async (kind) => {
+    const view = fakeEditor(), fetch = replyWith(acceptedSuggestion());
+    const port = kind === "missing" ? null : isolatedSuggestionEdit(view.editor, { refused: true });
+    expect(await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => true, () => {}, port)).toBe("unavailable");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(view.text()).toBe("Tema je kućno kompostiranje u gradu");
+  });
+
+  it.each([
+    ["another base", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, baseHash: "f".repeat(64) })],
+    ["another suggestion", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, suggestionId: OTHER })],
+    ["noncanonical bytes", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, text: ` ${body.text}` })],
+    ["unrelated text", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, text: body.text.replace("u gradu", "u drugom gradu") })],
+    ["another change id", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, change: { ...body.change, suggestionId: OTHER } })],
+    ["another node", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, change: { ...body.change, nodeId: OTHER } })],
+    ["another start", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, change: { ...body.change, start: 7 } })],
+    ["another end", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, change: { ...body.change, end: 26 } })],
+    ["another removal", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, change: { ...body.change, removed: "kompostiranje" } })],
+    ["another insertion", (body: ReturnType<typeof acceptedSuggestion>) => ({ ...body, change: { ...body.change, inserted: "drugi prijedlog" } })],
+  ] as const)("refuses %s without applying anything", async (_label, change) => {
+    const view = fakeEditor(), calls: string[] = [];
+    replyWith(change(acceptedSuggestion()));
+    expect(await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => true, () => {},
+      isolatedSuggestionEdit(view.editor, { calls }))).toBe("conflict");
+    expect(view.text()).toBe("Tema je kućno kompostiranje u gradu");
+    expect(calls).not.toContain("isolated-edit");
+  });
+
+  it("does not apply an acceptance returned after the sign-in ends", async () => {
+    const view = fakeEditor();
+    let current = true;
+    replyWith(acceptedSuggestion(), () => { current = false; });
+    expect(await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => current, () => {},
+      isolatedSuggestionEdit(view.editor))).toBe("signedOut");
+    expect(view.text()).toBe("Tema je kućno kompostiranje u gradu");
+  });
+
+  it("does not apply a late response to an editor that was replaced", async () => {
+    const view = fakeEditor(), replacement = fakeEditor();
+    const ref = { current: view.editor as never };
+    replyWith(acceptedSuggestion(), () => { ref.current = replacement.editor as never; });
+    expect(await decideSuggestion(ref, suggestion, "accept", false, () => true, () => {}, isolatedSuggestionEdit(view.editor))).toBe("conflict");
+    expect(view.text()).toBe("Tema je kućno kompostiranje u gradu");
+    expect(replacement.text()).toBe("Tema je kućno kompostiranje u gradu");
+  });
+
+  it("keeps the applied result separate from a pending confirmation", async () => {
+    const view = fakeEditor();
+    replyWith(acceptedSuggestion());
+    const out = await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => true, () => {},
+      isolatedSuggestionEdit(view.editor, { pending: true }));
+    expect(out).toBe("pending");
+    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu`);
+    expect(decisionMessage("accept", out)).toBe(s.toast.pending);
   });
 });

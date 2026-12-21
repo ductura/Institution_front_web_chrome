@@ -12,7 +12,7 @@ import VersionHistory from "./VersionHistory";
 let host: HTMLDivElement | null = null;
 afterEach(() => { host?.remove(); host = null; });
 
-async function mount(port = fakeTimeMachinePort()) {
+async function mount(port: TimeMachinePort = fakeTimeMachinePort()) {
   host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -29,7 +29,7 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     ]);
     await act(async () => { (buttons[1] as HTMLButtonElement).click(); });
     const article = el.querySelector("[data-version-text='2']")!;
-    expect(article.textContent).toContain("Izmišljeni odlomak verzije 2.");
+    expect(article.textContent).toContain("Ogledni odlomak verzije 2.");
     expect(article.textContent).toContain(text.historyReadOnly);
     expect(buttons[1]!.getAttribute("aria-current")).toBe("true");
     expect(buttons[1]!.hasAttribute("aria-pressed")).toBe(false);
@@ -41,6 +41,18 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     const el = await mount(fakeTimeMachinePort([]));
     expect(el.textContent).toContain(text.historyEmpty);
     expect(el.querySelectorAll("li")).toHaveLength(0);
+  });
+  it("shows a recorded restore after opening the history again, without a local RestoreHost label", async () => {
+    const versions = [{ kind: "checkpoint" as const, revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision: 1 }];
+    const port: TimeMachinePort = fakeTimeMachinePort(versions);
+    const el = await mount(port);
+    // The region defaults (Zagreb, dd.mm.yyyy, 24 h) when the person chose nothing.
+    const label = "Verzija 4, 20.11.2026. u 09:30 · vraćeno iz verzije 1";
+    expect(el.querySelector("li button")?.textContent).toBe(label);
+    await act(async () => { (el.querySelector("li button") as HTMLButtonElement).click(); });
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(text.historyShown(label));
+    host?.remove();
+    expect((await mount(port)).querySelector("li button")?.textContent).toBe(label);
   });
 
   it("offers a retry when the versions cannot be read", async () => {
@@ -73,7 +85,7 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     await click(el, 1);
     expect(state(el).getAttribute("role")).toBe("status");
     expect(state(el).textContent).toBe(text.historyShown(`${text.submission} 2, ${state(el).textContent!.split(", ").slice(1).join(", ")}`));
-    expect(state(el).textContent).not.toContain("Izmišljeni odlomak");
+    expect(state(el).textContent).not.toContain("Ogledni odlomak");
     expect(state(el).querySelector("[role], [aria-live]")).toBeNull();
     expect(el.querySelectorAll("[aria-live] [role=alert], [aria-live] [role=status], [role=status] [role=alert], [role=status] [role=status]")).toHaveLength(0);
     expect(el.querySelector("article")!.closest("[role=status], [aria-live]")).toBeNull();

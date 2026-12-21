@@ -18,6 +18,25 @@
   margin: 0;
 }
 
+/* The summary says "6 radi, 1 nije provjereno" in words, so a tile needs room for the sentence: on a narrow screen the two tiles stack. */
+div.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+
+/* A version warning is its own row: the sentence and, beside it, "Osvježi". */
+.versionRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
+
+/* The parts split by state: three colours, and the legend says the same in words. Unchecked is hatched, so colour is never alone. */
+.split { display: grid; gap: var(--space-2, 8px); }
+.bar { display: flex; gap: 2px; block-size: 10px; border-radius: 5px; overflow: hidden; }
+.segment { flex-basis: 0; min-inline-size: 6px; }
+.segment[data-state="working"], .swatch[data-state="working"] { background: var(--synced); }
+.segment[data-state="failing"], .swatch[data-state="failing"] { background: var(--error); }
+.segment[data-state="unchecked"], .swatch[data-state="unchecked"] {
+  background: repeating-linear-gradient(45deg, var(--ink-3), var(--ink-3) 3px, transparent 3px, transparent 6px);
+}
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-1, 4px) var(--space-4, 16px); margin: 0; padding: 0; list-style: none; color: var(--ink); }
+.legend li { display: inline-flex; align-items: center; gap: var(--space-2, 8px); }
+.swatch { inline-size: 12px; block-size: 12px; border-radius: 3px; flex: none; }
+
 /* OP-EKRAN-STANJE: the parts of the system as small cards, as many side by side as the frame allows. */
 .parts {
   display: grid;

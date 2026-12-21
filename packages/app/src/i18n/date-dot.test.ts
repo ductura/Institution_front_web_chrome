@@ -17,7 +17,7 @@ const DOUBLE = /\d{4}\.\./;
 describe("oneDot", () => {
   it("keeps the year's dot as the full stop at the end and inside a sentence", () => {
     expect(oneDot("Suglasnost za predaju dana 27. studenoga 2026..")).toBe("Suglasnost za predaju dana 27. studenoga 2026.");
-    expect(oneDot("Zadnja promjena: 27. stu 2026.. Objavio: Izmišljena Osoba.")).toBe("Zadnja promjena: 27. stu 2026. Objavio: Izmišljena Osoba.");
+    expect(oneDot("Zadnja promjena: 27. stu 2026.. Objavio: Ogledna Osoba.")).toBe("Zadnja promjena: 27. stu 2026. Objavio: Ogledna Osoba.");
     expect(oneDot("27. 11. 2026..")).toBe("27. 11. 2026.");
   });
 
@@ -41,9 +41,9 @@ describe("dates in sentences", () => {
     const date = medium("2026-11-27T10:00:00Z");
     expect(date.endsWith(".")).toBe(true);
     expect(fs.thesisSettings.changed(date)).toBe(`Zadnja promjena: ${date}`);
-    expect(fs.rules.changed(date, "Izmišljena Osoba")).toBe(`Zadnja promjena: ${date} Objavio: Izmišljena Osoba.`);
+    expect(fs.rules.changed(date, "Ogledna Osoba")).toBe(`Zadnja promjena: ${date} Objavio: Ogledna Osoba.`);
     expect(fs.forms.published(date)).toBe(`objavljen ${date}`);
-    for (const line of [fs.thesisSettings.changed(date), fs.rules.changed(date, "Izmišljena Osoba"), fs.forms.published(date)]) expect(line).not.toMatch(DOUBLE);
+    for (const line of [fs.thesisSettings.changed(date), fs.rules.changed(date, "Ogledna Osoba"), fs.forms.published(date)]) expect(line).not.toMatch(DOUBLE);
   });
 
   // WEB-DATUM-TOCKA-2: the teacher's sentences that end on a date, or go on after it.

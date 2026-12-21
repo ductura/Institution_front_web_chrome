@@ -151,6 +151,16 @@ export default function StudioWorkspace(props: Props) {
       window.removeEventListener("beforeunload", warn);
     };
   }, [sync]);
+  // The app theme can change while Studio is open (e.g. "system" follows the OS).
+  useEffect(() => {
+    if (!visible) return;
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      channel.current?.postMessage({ type: "studio-theme", theme: root.dataset.theme });
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, [visible]);
   useEffect(() => {
     const modal = dialog.current;
     if (!modal) return;
@@ -372,7 +382,7 @@ export default function StudioWorkspace(props: Props) {
       </>}
       <h2>Vježba na oglednom radu</h2>
       <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorenog rada i privatne bilješke ostaju ovdje.</p>
-      <p>Koristi samo izmišljene podatke. Promjene u vježbi mogu ostati u ovom pregledniku.</p>
+      <p>Koristi samo ogledne podatke. Promjene u vježbi mogu ostati u ovom pregledniku.</p>
       {example === "slides" && <p>Za prvi privatni slajd vrati se u Studio i u izborniku „Nastavnik” odaberi „Sastavi slajd”.</p>}
       {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example + "&preview=student"}
         target="_blank" rel="noopener noreferrer">{example === "peer" ? "Isprobaj kao recenzent" : "Isprobaj kao student"} ↗</a>}

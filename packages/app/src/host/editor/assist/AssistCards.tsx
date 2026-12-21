@@ -87,12 +87,12 @@ export function QuickJump({ chapters, places, onJump, query: given, onQuery }: {
   const query = given ?? own;
   const setQuery = onQuery ?? setOwn;
   const [cursor, setCursor] = useState<Partial<Record<JumpKind, number>>>({});
-  const shown = filterHeadings(chapters, query);
+  const shown = inRail ? [] : filterHeadings(chapters, query);
   return (
     <section className={inRail ? undefined : styles.card} data-quick-jump="" data-rail-tools={inRail ? "" : undefined}>
       {/* In the rail the field is the prototype's flat `.rtools .in` (ED-PROTO-JEDNAKO L4); elsewhere it is the shared glass field. */}
       {inRail
-        ? <input type="search" value={query} placeholder={t.jump.search} aria-label={t.jump.searchLabel} onChange={(e) => setQuery(e.target.value)} />
+        ? <input type="search" enterKeyHint="go" value={query} placeholder={t.jump.search} aria-label={t.jump.searchLabel} onChange={(e) => setQuery(e.target.value)} />
         : <SearchField fill value={query} placeholder={t.jump.search} label={t.jump.searchLabel} onChange={setQuery} />}
       <div className={styles.chips}>
         {chipsOf(places).map((chip) => (

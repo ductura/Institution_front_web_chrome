@@ -157,7 +157,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
   test('WEB-14: piše, sinkronizira, ostaje nakon osvježavanja', async ({ browser, page }) => {
     await openWork(page, assignmentId);
-    const text = line('Izmišljeni odlomak o kompostu');
+    const text = line('Ogledni odlomak o kompostu');
     await writeParagraph(page, text);
     // SYNCING may pass too fast to see; SYNCED is the claim that matters (B-6).
     await expect(saveChipOf(page)).toHaveText(new RegExp(`${SYNCING}|${SYNCED}`));
@@ -176,7 +176,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
   test('WEB-14: bez mreže sprema na uređaju, s mrežom opet na poslužitelju', async ({ browser, page, context }) => {
     await openWork(page, assignmentId);
     await context.setOffline(true);
-    const text = line('Izmišljeni odlomak bez mreže');
+    const text = line('Ogledni odlomak bez mreže');
     await writeParagraph(page, text);
     // Offline the chip says so first, then the saved state, as the prototype's offline level (nf2.js 122).
     await expect(saveChipOf(page)).toContainText(OFFLINE, { timeout: 20_000 });
@@ -233,10 +233,10 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
     const editor = editorOf(page);
-    const text = line('Izmišljeni odlomak za traku');
+    const text = line('Ogledni odlomak za traku');
     await writeParagraph(page, text);
 
-    const plain = line('Obični izmišljeni odlomak');
+    const plain = line('Obični ogledni odlomak');
     await writeParagraph(page, plain);
 
     for (const [name, element] of [['Podebljano', 'strong'], ['Kurziv', 'em']] as const) {
@@ -287,18 +287,21 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
-    // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
+    // The block style (PIL-K-TRAKA, WEB #527; since ED-OGL-12 the sample's button opening "Stil odlomka"):
+    // the button names the current style, and each heading card makes the line a heading.
     const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Tekst'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
-    const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
+    const blockStyle = toolbarOf(page).locator('[data-toolbar-action="block"]');
     for (const name of STYLES) {
       await selectParagraph(page, text);
-      await blockStyle.selectOption({ label: name });
+      await blockStyle.click();
+      const dialog = page.getByRole('dialog', { name: 'Stil odlomka' });
+      await dialog.getByRole('button', { name, exact: true }).first().click();
+      await expect(dialog).toHaveCount(0);
       await expect(heading).toHaveCount(name === 'Tekst' ? 0 : 1);
-      // The select follows the line: back in it, it still names the style just chosen.
+      // The button follows the line: back in it, it still names the style just chosen.
       await selectParagraph(page, text);
-      await expect(blockStyle.locator('option:checked')).toHaveText(name);
+      await expect(blockStyle).toHaveAccessibleName(name);
     }
 
     // The toggles follow the selection: on in the bold line, off in the plain one.
@@ -316,7 +319,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
     const editor = editorOf(page);
-    const text = line('Izmišljeni odlomak za poništavanje');
+    const text = line('Ogledni odlomak za poništavanje');
     await writeParagraph(page, text);
     const bold = editor.locator('strong', { hasText: text });
 
@@ -343,7 +346,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     test(`axe bez nalaza na ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openWork(page, assignmentId);
-      await writeParagraph(page, line('Pristupačan izmišljeni odlomak'));
+      await writeParagraph(page, line('Pristupačan ogledni odlomak'));
       await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
       await axe(page);
     });

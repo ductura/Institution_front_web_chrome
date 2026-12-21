@@ -90,12 +90,39 @@ describe("ShellNotifications refresh batches", () => {
       });
       batches(2);
       await act(async () => delay.release());
+      // The answer did not change, so the gap doubles (OBAV-POLLING-SKRIVENA-WEB): nothing at one period, a read at two.
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+      batches(2);
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
       batches(3);
     } finally {
       act(() => root?.unmount());
       root = null;
       vi.useRealTimers();
+    }
+  });
+
+  it("sends no inbox request while the tab is hidden and reads once at once on return", async () => {
+    const { transport } = server(204);
+    const list = vi.fn(transport.list);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport: { ...transport, list } })));
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(true);
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(60 * 60_000); });
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(0); });
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {
+      act(() => root?.unmount());
+      root = null;
+      vi.useRealTimers();
+      hidden.mockRestore();
     }
   });
 
@@ -596,7 +623,7 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the bell", () => {
     const read: string[] = [];
     await mount(transport(read));
     const link = [...document.querySelectorAll("a")].find((a) => a.textContent?.includes("Nova obavijest kolegija"))!;
-    expect(link.getAttribute("href")).toBe(`/aplikacija/student/moji-kolegiji/${COURSE}`);
+    expect(link.getAttribute("href")).toBe(`/aplikacija/student/moji-kolegiji/${COURSE}#objava-${line.targetId}`);
     act(() => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     await flush();
     expect(read).toEqual([line.id]);

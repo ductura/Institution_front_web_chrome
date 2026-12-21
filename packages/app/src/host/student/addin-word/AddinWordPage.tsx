@@ -3,7 +3,8 @@
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Card, DataTable, Dialog, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { browserTransport, createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -15,6 +16,7 @@ import { addinWordText as t } from "./messages.hr";
 import { addinWordPath, charactersOf, groupCode, kindOf, sourceOf, stateLine, timeOf } from "./model";
 import { confirmationApi } from "./confirm-link";
 import { endLink, newCode, readLink, readRecord, type AddinRecord, type LinkView, type Read, type RecordText } from "./read";
+import { useRegion } from "../../settings/region/use-region";
 
 type Api = ReturnType<typeof createApi>;
 type Call = (signal?: AbortSignal, reportTime?: (time: number) => void) => Api;
@@ -42,6 +44,7 @@ type Opened = { readonly linkId: string; readonly recordId: string; readonly rec
  */
 export default function AddinWordPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: Call }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const here = appHref(base, addinWordPath(assignmentId));
   const [view, setView] = useState<Read<LinkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -374,14 +377,14 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const { link, records, recordCount } = view.value;
   const paired = link?.state === "paired";
   const columns: readonly DataTableColumn<AddinRecord>[] = [
-    { id: "time", header: t.colTime, rowHeader: true, cell: (r) => <time dateTime={r.receivedAt}>{timeOf(r.receivedAt)}</time> },
+    { id: "time", header: t.colTime, rowHeader: true, cell: (r) => <time dateTime={r.receivedAt}>{timeOf(r.receivedAt, region)}</time> },
     { id: "kind", header: t.colKind, cell: (r) => kindOf(r) },
     { id: "length", header: t.colLength, numeric: true, cell: (r) => charactersOf(r.characters) },
     { id: "source", header: t.colSource, cell: (r) => sourceOf(r.source) },
     {
       id: "text", header: t.showText, cell: (r) => r.kind !== "snapshot" ? null : (
         <Button tone="ghost" size="small" aria-expanded={opened?.recordId === r.recordId}
-          aria-label={opened?.recordId === r.recordId ? t.hideText : t.showTextAria.replace("{when}", timeOf(r.receivedAt))}
+          aria-label={opened?.recordId === r.recordId ? t.hideText : t.showTextAria.replace("{when}", timeOf(r.receivedAt, region))}
           onClick={() => void toggleText(r)}>
           {opened?.recordId === r.recordId ? t.hideText : t.showText}
         </Button>
@@ -394,12 +397,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.stateTitle}>
         {paired && refreshFailed && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />}
-        <p data-testid="addin-state">{stateLine(link)}</p>
+        <p data-testid="addin-state">{stateLine(link, region)}</p>
         {shown !== null && expired !== shown.hideAt && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
           <Notice>
             <strong>{t.codeTitle}: </strong>
             <span data-testid="addin-code" aria-label={t.codeAria.replace("{code}", shown.code.split("").join(" "))}>{groupCode(shown.code)}</span>
-            <br />{t.codeUntil.replace("{when}", timeOf(shown.until))}
+            <br />{t.codeUntil.replace("{when}", timeOf(shown.until, region))}
             <br />{t.codeSteps}
           </Notice>
         )}
@@ -426,10 +429,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         {pairedId && !opened && !confirming && !busy && !refreshFailed && (
           <SnapshotReplay linkId={pairedId} assignmentId={assignmentId} here={here} records={records} call={call} />
         )}
-        <DataTable caption={t.recordsTitle} columns={columns} rows={records} rowKey={(r) => r.recordId} empty={t.recordsEmpty} />
+        {/* Daniel 18. 12.: an empty list is one line under the heading, not a framed table repeating it. */}
+        {records.length === 0 ? <p>{t.recordsEmpty}</p> : <DataTable caption={t.recordsTitle} columns={columns} rows={records} rowKey={(r) => r.recordId} empty={t.recordsEmpty} />}
         {recordCount > records.length && <p>{t.recordsMore.replace("{shown}", String(records.length)).replace("{all}", String(recordCount))}</p>}
         {opened !== null && (
-          <section aria-label={t.textLabel.replace("{when}", timeOf(opened.receivedAt))} data-testid="addin-text">
+          <section aria-label={t.textLabel.replace("{when}", timeOf(opened.receivedAt, region))} data-testid="addin-text">
             {!records.some(record => record.recordId === opened.recordId) && (
               <Button tone="ghost" size="small" onClick={() => setOpened(null)}>{t.hideText}</Button>
             )}
@@ -441,7 +445,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           </section>
         )}
       </Card>
-      <Dialog
+      <StudentConfirmation
         open={confirming !== null && confirming === pairedId && canEnd}
         title={t.confirmEnd.title}
         onClose={cancelConfirmation}
@@ -454,7 +458,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         )}
       >
         <p>{t.confirmEnd.body}</p>
-      </Dialog>
+      </StudentConfirmation>
     </>,
   );
 }

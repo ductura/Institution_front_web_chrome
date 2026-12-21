@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const version = (versionNo: number, over: object = {}) => ({
   versionNo, aiPolicy: "prohibited", aiPurposes: [], evidenceProfile: "basic", importAllowed: false,
   origin: "operator", publishedAt: "2026-10-01T10:00:00.000Z", ...over,

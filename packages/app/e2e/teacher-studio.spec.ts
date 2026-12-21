@@ -55,7 +55,7 @@ test("the student role can edit a separate example and never changes the submitt
   await page.locator("[data-sys=role]").click();
   await page.getByRole("link", { name: "Otvori nacrt za pisanje" }).click();
   const paragraph = page.locator("#writing p").first();
-  const change = "Izmišljena dopuna odlomka o sudjelovanju mladih.";
+  const change = "Ogledna dopuna odlomka o sudjelovanju mladih.";
   await paragraph.fill(change);
   await page.reload();
   await expect(paragraph).toHaveText(change);

@@ -12,19 +12,28 @@ const versionsBody = { versions: [
 describe("time machine client", () => {
   it("reads versions through the generated client only, and drops everything but kind, revision and minute", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(versionsBody));
-    const read = await readTimeMachineVersions("izmišljeni rad/1", createApi({ baseUrl, fetchImpl }));
+    const read = await readTimeMachineVersions("ogledni rad/1", createApi({ baseUrl, fetchImpl }));
     expect(read).toEqual({ kind: "ready", versions: [
       { kind: "submission", revision: 2, savedMinute: "2026-11-19T10:00:00.000Z" },
       { kind: "checkpoint", revision: 1, savedMinute: "2026-11-18T08:30:00.000Z" },
     ] });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/versions`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("ogledni rad/1")}/versions`);
     expect(init?.method).toBe("GET");
   });
   it("keeps the name of a saved point", async () => {
     const body = { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", name: "Prije preslagivanja" }], nextBeforeRevision: null };
     const read = await readTimeMachineVersions("d", createApi({ baseUrl, fetchImpl: async () => Response.json(body) }));
     expect(read).toEqual({ kind: "ready", versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", name: "Prije preslagivanja" }] });
+  });
+  it("keeps the server's restore marker for a fresh history read", async () => {
+    const body = { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision: 1 }], nextBeforeRevision: null };
+    const api = createApi({ baseUrl, fetchImpl: async () => Response.json(body) });
+    expect(await readTimeMachineVersions("d", api)).toEqual({ kind: "ready", versions: body.versions });
+  });
+  it.each([0, 4, 5, Number.MAX_SAFE_INTEGER + 1, null, "1"])("rejects an invalid or non-earlier restore marker %s", async (restoredFromRevision) => {
+    const body = { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision }], nextBeforeRevision: null };
+    expect(await readTimeMachineVersions("d", createApi({ baseUrl, fetchImpl: async () => Response.json(body) }))).toEqual({ kind: "unavailable" });
   });
   it("names the newest saved text as a point, and tells nothing-saved and failures apart", async () => {
     const post = (body: unknown, status = 200) => {
@@ -60,9 +69,9 @@ describe("time machine client", () => {
       { kind: "paragraph", change: "added", text: "nova rečenica" },
     ];
     const fetchImpl = answering({ from: 1, to: 2, blocks });
-    await expect(readTimeMachineComparison("izmišljeni rad/1", 1, 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", blocks });
+    await expect(readTimeMachineComparison("ogledni rad/1", 1, 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", blocks });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/compare?from=1&to=2`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("ogledni rad/1")}/compare?from=1&to=2`);
     expect(init?.method).toBe("GET");
   });
   it("sends older first and refuses a same or reversed pair without a call", async () => {
@@ -83,9 +92,9 @@ describe("time machine client", () => {
   it("reads one version's document through the generated client, read only", async () => {
     const document = JSON.stringify({ schemaVersion: 2, nodes: [] });
     const fetchImpl = answering({ revision: 2, document });
-    await expect(readTimeMachineVersion("izmišljeni rad/1", 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", revision: 2, document });
+    await expect(readTimeMachineVersion("ogledni rad/1", 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", revision: 2, document });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/versions/2`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("ogledni rad/1")}/versions/2`);
     expect(init?.method).toBe("GET");
   });
   it("refuses a bad revision without a call and never takes another revision or a comparison as the version", async () => {

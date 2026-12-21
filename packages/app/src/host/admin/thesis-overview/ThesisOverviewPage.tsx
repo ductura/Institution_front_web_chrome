@@ -2,7 +2,7 @@
 
 import { useReturnState } from "../../shared/return-state";
 import { Grouped } from "../../shared/Grouped";
-import { Button, Card, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, Select, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -10,15 +10,13 @@ import { createApi, goToSignIn } from "@/client/api";
 
 import { messagesHr as app } from "../../../../../../locales/hr.ts";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { DeniedState, LoadAlert } from "../../states/States";
 import { CommitteeEditor } from "../../thesis/committee/CommitteeEditor";
 import { readCommittee, type CommitteeMember } from "../../thesis/committee/read";
 import { thesisOverviewMessages as t } from "./messages.hr";
 import { STAGES, appendPage, asStageFilter, nameText, pluralMembers, type StageFilter, type ThesisRow } from "./model";
 import { readOverview } from "./read";
-
-// "14. prosinca 2026. u 10:30": the full month, Zagreb time (A3).
-const defenseText = (iso: string | null) => (iso === null ? t.noDefense : formatDateTime(iso, "hr"));
 
 type Status = "loading" | "ready" | "signedOut" | "denied" | "unavailable";
 type Open = { documentId: string; student: string; read: { kind: "loading" } | { kind: "ready"; members: readonly CommitteeMember[] } | { kind: "notFound" | "unavailable" } };
@@ -30,6 +28,7 @@ type Open = { documentId: string; student: string; read: { kind: "loading" } | {
  */
 export default function ThesisOverviewPage({ title = t.title }: { title?: string }) {
   const { base, role } = useHost();
+  const region = useRegion("hr");
   const [filter, setFilter] = useReturnState<StageFilter>("thesis.stage", "");
   const [rows, setRows] = useState<readonly ThesisRow[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -107,7 +106,7 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
     { id: "student", sortValue: (r) => nameText(r.studentName, t.unnamed), header: t.colStudent, cell: (r) => nameText(r.studentName, t.unnamed), rowHeader: true },
     { id: "mentor", sortValue: (r) => nameText(r.mentorName, t.unnamed), header: t.colMentor, cell: (r) => nameText(r.mentorName, t.unnamed) },
     { id: "stage", sortValue: (r) => t.stages[r.stage], header: t.colStage, cell: (r) => t.stages[r.stage] },
-    { id: "defense", sortValue: (r) => r.defenseAt ? new Date(r.defenseAt) : null, header: t.colDefense, cell: (r) => defenseText(r.defenseAt) },
+    { id: "defense", sortValue: (r) => r.defenseAt ? new Date(r.defenseAt) : null, header: t.colDefense, cell: (r) => (r.defenseAt === null ? t.noDefense : region.dateTime(r.defenseAt)) },
     { id: "topic", header: t.colTopic, cell: (r) => t.topics[r.topicState] },
     { id: "committee", sortValue: (r) => r.committeeSize, header: t.colCommittee, cell: (r) => (r.committeeSize === 0 ? t.committeeNone : pluralMembers(r.committeeSize, t.committeeCount)) },
     {

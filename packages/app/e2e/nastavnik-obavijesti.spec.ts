@@ -19,13 +19,15 @@ async function teacherSession(page: Page, notifications: unknown[], workStatus =
     if (request.method() !== "GET" && request.url().includes("/api/v1/")) writes.push(`${request.method()} ${new URL(request.url()).pathname} ${request.postData() ?? ""}`);
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { roles: ["teacher"], institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" }, displayName: null, journalScope: "a".repeat(64), sessionTag: "b".repeat(64) },
+    json: { roles: ["teacher"], institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" }, displayName: null, journalScope: "a".repeat(64), sessionTag: "b".repeat(64) },
   }));
   const empty = { notifications: [], nextBefore: null };
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: empty }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: empty }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: empty }));
   await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
+  await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => (workStatus === 200
     ? route.fulfill({ json: { notifications, nextBefore: null } })
     : route.fulfill({ status: workStatus, json: { error: "forbidden" } })));

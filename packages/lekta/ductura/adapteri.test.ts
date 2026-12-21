@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enrichWithCrossref } from "../src/citations/bibliography-enrichment.ts";
 import { verifyReference, type ExistenceResult } from "../src/citations/verify-existence.ts";
-import { postaviPrijenos, zadaniPrijenos } from "../src/integration/ductura-adapteri.ts";
+import { getNetworkTransport, setNetworkTransport, type NetworkTransportKind } from "../src/config/network.ts";
 import {
   CITATI_OPERACIJE,
   crossrefKrozDucturu,
@@ -108,7 +108,7 @@ describe("provjera postojanja kroz Ductura API daje isti ishod kao Lekta", () =>
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     try {
-      expect(zadaniPrijenos("provjera-postojanja")).toBeNull();
+      expect(getNetworkTransport("crossref-existence")).toBeNull();
       expect(await verifyReference({ doi: "10.5555/izmisljeno.1" })).toEqual({ verdict: "unchecked" });
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
@@ -170,12 +170,45 @@ describe("adapter prenosi samo Lektine Crossref adrese", () => {
     }
   });
 
-  it("ukloni vraca sve na zadano: bez prijenosa", () => {
+  it("ukloni vraca sve na zatvoreno: mreza iskljucena, nikad Lektin zadani fetch", () => {
     postaviDucturaAdaptere({ poziv: laznaRuta().poziv });
-    postaviPrijenos("domaci-korpus", async () => ({ ok: true, status: 200, json: async () => ({}) }));
+    setNetworkTransport("domestic-corpus", (async () => ({ ok: true, status: 200, json: async () => ({}) })) as unknown as Parameters<typeof setNetworkTransport>[1]);
     ukloniDucturaAdaptere();
-    for (const v of ["provjera-postojanja", "obogacivanje-crossref", "domaci-korpus", "analitika-alata"] as const) {
-      expect(zadaniPrijenos(v), v).toBeNull();
+    for (const v of SVE_TOCKE) expect(getNetworkTransport(v), v).toBeNull();
+  });
+});
+
+const SVE_TOCKE: readonly NetworkTransportKind[] = ["crossref-existence", "crossref-enrichment", "domestic-corpus", "tool-analytics"];
+
+describe("zatvoreno od prvog uvoza", () => {
+  it("zamjena config/network.ts: bez postavljenog prijenosa mreza je zatvorena i uz globalni fetch", async () => {
+    vi.resetModules();
+    vi.stubGlobal("fetch", vi.fn());
+    try {
+      const svjeza = await import("../src/config/network.ts");
+      // Lekta bi ovdje vratila globalThis.fetch; Ductura zamjena vraca null za svaku vrstu.
+      for (const v of SVE_TOCKE) expect(svjeza.getNetworkTransport(v), v).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
     }
+  });
+
+  it("uvoz adaptera sve zatvara i kad je prijenos vec postavljen prije uvoza", async () => {
+    vi.resetModules();
+    const svjeza = await import("../src/config/network.ts");
+    const prijenos = (async () => ({ ok: true, status: 200, json: async () => ({}) })) as unknown as Parameters<typeof svjeza.setNetworkTransport>[1];
+    for (const v of SVE_TOCKE) svjeza.setNetworkTransport(v, prijenos);
+    // Negativna kontrola: postavljeni prijenos je otvoren dok adapteri nisu uvezeni.
+    expect(svjeza.getNetworkTransport("crossref-existence")).not.toBeNull();
+    await import("./adapteri.ts");
+    for (const v of SVE_TOCKE) expect(svjeza.getNetworkTransport(v), v).toBeNull();
+  });
+
+  it("postavljeni adapteri otvaraju samo Crossref; domaci korpus i analitika ostaju iskljuceni", () => {
+    postaviDucturaAdaptere({ poziv: laznaRuta().poziv });
+    expect(getNetworkTransport("crossref-existence")).not.toBeNull();
+    expect(getNetworkTransport("crossref-enrichment")).not.toBeNull();
+    expect(getNetworkTransport("domestic-corpus")).toBeNull();
+    expect(getNetworkTransport("tool-analytics")).toBeNull();
   });
 });

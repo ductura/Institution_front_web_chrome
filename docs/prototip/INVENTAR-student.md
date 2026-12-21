@@ -282,7 +282,9 @@ Varijante: `puno`, `neprocitano`, `ucitavanje`, `greska`, `nijeotvoren`, `potvrd
      - reprodukcija;
      - usporedba dviju poslanih verzija, nikad za ocjenu;
      - povijest verzija i sažetak procesa;
-     - radne bilješke mentora: student ih ne vidi u aplikaciji, ali ih može zatražiti pravom na pristup; objave ocjena zasad nema.
+     - privatne radne bilješke mentora: student ih može zatražiti pravom na pristup; nacrt izvješća zasad se ne vodi;
+     - rubrika: kriteriji i opisi razina dostupni su studentu, a odabrane razine za rad i obrazloženje tek nakon objave; privatne bilješke uz kriterije ne objavljuju se;
+     - radna ocjena predanog rada koji se ocjenjuje: student vidi posljednju objavljenu ocjenu; novi nacrt ne mijenja prikaz; službena ocjena vodi se u ISVU-u.
 6. Napomena „Ductura ne procjenjuje autorstvo ni korištenje AI-ja.”
 7. Meta o čuvanju: zapis se čuva do roka čuvanja fakulteta, a napomene se samo dodaju.
 
@@ -303,8 +305,8 @@ Varijante: `puno`, `neprocitano`, `ucitavanje`, `greska`, `nijeotvoren`, `potvrd
 - **`greska`:** „Zadatak trenutačno nije moguće učitati. Pokušajte ponovno.” i gumb za ponovni pokušaj.
 - **`nijeotvoren`:** „Zadatak se otvara 10. 11. 2026., 8:00. Obavijest potvrđujete kad se zadatak otvori.”
 - **`promijenjeno`:**
-  - oznaka „Nova verzija uputa (v2), još nije potvrđena”;
-  - upozorenje „Nastavnik je u međuvremenu objavio novu verziju zadatka. Ponovno učitajte stranicu i pročitajte je.”;
+  - oznaka „Obavijest nije potvrđena. Prikazana verzija zadatka: v2.”;
+  - upozorenje „Obavijest se u međuvremenu promijenila. Ponovno učitajte stranicu i pročitajte je.”;
   - gumb „Ponovno učitaj”.
 - **`bezprava`:** `.err` „Ovaj račun ne može potvrditi obavijest za ovaj zadatak.” i poveznica natrag.
 
@@ -318,7 +320,7 @@ Varijante: `puno`, `neprocitano`, `ucitavanje`, `greska`, `nijeotvoren`, `potvrd
   - Puni tekst ostaje ispod; sažetak ne zamjenjuje potvrdu. Tekst je kroz skener zabranjenih izraza (PRODUCT §5).
 - **E-6b Otvaranje obavijesti se ne bilježi (P-9, varijanta a).** Prije potvrde ništa se ne bilježi, kao i dosad u prototipu (R-19). U stupcu „Što se ne bilježi” nova stavka: „Otvaranje ove obavijesti. Prije Vaše potvrde ništa se ne bilježi; bilježi se tek potvrda.” U aplikaciji se zato uklanja automatski poziv `student.notice-read.post` pri učitavanju stranice (rješava nalaz G-2); tekst „Prije potvrde zapis rada ne šalje se na poslužitelj.” zamjenjuje se tekstom prototipa „Prije potvrde ništa se ne šalje na poslužitelj.”
 - **E-6c Razlika verzija (P-16).** Stanje `promijenjeno` iznad gumba „Ponovno učitaj” sada ima tablicu „Što se promijenilo (v1 → v2)” (stupci Stavka, Bilo (v1), Sada (v2); retci Rok, Opseg riječi, Pravilo uporabe alata).
-  - Nove varijante: `razlikaucitava` (kostur, `role=status` „Učitavanje razlike…”) i `promijenjenobezrazlike` (`role=status`: „Razlika između verzija trenutačno nije dostupna. Pročitajte novu verziju u cijelosti.”). Obje zadržavaju oznaku „Nova verzija uputa (v2), još nije potvrđena” i gumb.
+  - Nove varijante: `razlikaucitava` (kostur, `role=status` „Učitavanje razlike…”) i `promijenjenobezrazlike` (`role=status`: „Razlika između verzija trenutačno nije dostupna. Pročitajte novu verziju u cijelosti.”). Obje zadržavaju oznaku „Obavijest nije potvrđena. Prikazana verzija zadatka: v2.” i gumb.
   - Podaci: PO-29 (NEMA).
 - **E-6d Produljeni rok (P-7).** Ispod roka u zaglavlju obavijesti isti redak kao E-2b.
 

@@ -10,8 +10,8 @@ const K1 = "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij međuroka", academicYear: "2026/2027", aiPolicy: "partially_allowed",
-  assignments: [{ id: A1, title: "Izmišljeni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 1 }],
+  id: K1, name: "Ogledni kolegij međuroka", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  assignments: [{ id: A1, title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 1 }],
 };
 
 type Stored = { id: string; title: string; description: string; dueAt: string };
@@ -21,11 +21,11 @@ async function teacher(page: Page, answer: { get?: number; put?: (list: Stored[]
   let ids = 0;
   const puts: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.fulfill(json({
-    assignmentId: A1, courseId: K1, versionNo: 1, title: "Izmišljeni seminar", instructions: "", workType: "seminar_paper",
+    assignmentId: A1, courseId: K1, versionNo: 1, title: "Ogledni seminar", instructions: "", workType: "seminar_paper",
     opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed", aiPurposes: ["literature_search"],
     evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   })));
@@ -65,15 +65,19 @@ test("the teacher sets three milestones and they stay after a reload; axe at 125
   const fake = await teacher(page);
   await page.setViewportSize({ width: 1250, height: 900 });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Međurokovi" }).click();
   await expect(section(page).getByText("Zadatak nema međurokova")).toBeVisible();
   await expect(section(page).getByText("Međurokove vide studenti zadatka i nastavnici.")).toBeVisible();
-  await expect(section(page).getByRole("button", { name: "Spremi međurokove" })).toBeDisabled();
+  await expect(section(page).getByRole("button", { name: "Spremi međurokove" })).toHaveCount(0);
 
   await addLine(page, "Nacrt rada", "Prvi dio", "10. 11. 2099.");
   await addLine(page, "Prva verzija", "", "1. 12. 2099.");
   await addLine(page, "Konačna verzija", "Za pregled", "10. 12. 2099.");
   await expect(section(page).getByRole("listitem")).toHaveCount(3);
-  // By keyboard: move the last line up, then back down.
+  // By keyboard: expand a stage, move the last line up, then back down.
+  await line(page, "Konačna verzija").locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(line(page, "Konačna verzija").getByText("Za pregled")).toBeVisible();
   await section(page).getByRole("button", { name: "Pomakni gore: Konačna verzija" }).focus();
   await page.keyboard.press("Enter");
   await expect(section(page).getByRole("listitem").nth(1)).toContainText("Konačna verzija");
@@ -93,6 +97,7 @@ test("the teacher sets three milestones and they stay after a reload; axe at 125
   expect(fake.stored().map((m) => m.title)).toEqual(["Nacrt rada", "Prva verzija", "Konačna verzija"]);
 
   await page.reload();
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Međurokovi" }).click();
   await expect(section(page).getByRole("listitem")).toHaveCount(3);
   await expect(line(page, "Nacrt rada")).toBeVisible();
   await expect(line(page, "Prva verzija")).toBeVisible();
@@ -111,6 +116,7 @@ test("milestone dates follow the new assignment version without a reload", async
   });
 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Međurokovi" }).click();
   await page.getByLabel(assignment.opensAt, { exact: true }).fill("1. 12. 2099. 09:00");
   await page.getByLabel(assignment.dueAt, { exact: true }).fill("20. 12. 2099. 17:00");
   await page.getByRole("button", { name: newVersion.publish.replace("{n}", "2") }).click();
@@ -123,6 +129,7 @@ test("milestone dates follow the new assignment version without a reload", async
   await expect(section(page).getByText("Međurokovi su spremljeni na poslužitelju.")).toBeVisible();
   expect(fake.stored()).toMatchObject([{ title: "Završna verzija", dueAt }]);
 
+  await line(page, "Završna verzija").locator("summary").click();
   await section(page).getByRole("button", { name: "Uredi: Završna verzija" }).click();
   await expect(page.getByRole("dialog")).toContainText("Rok mora biti između otvaranja zadatka (1. 12. 2099.) i roka zadatka (20. 12. 2099.).");
 });
@@ -130,10 +137,12 @@ test("milestone dates follow the new assignment version without a reload", async
 test("a 409 on remove says the stage was submitted and shows the stored list again", async ({ page }) => {
   const fake = await teacher(page, { put: (next) => (next.length < 2 ? { status: 409, body: { error: "conflict" } } : null) });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Međurokovi" }).click();
   await addLine(page, "Nacrt rada", "", "10. 11. 2099.");
   await addLine(page, "Prva verzija", "", "1. 12. 2099.");
   await section(page).getByRole("button", { name: "Spremi međurokove" }).click();
   await expect(section(page).getByText("Međurokovi su spremljeni na poslužitelju.")).toBeVisible();
+  await line(page, "Prva verzija").locator("summary").click();
   await section(page).getByRole("button", { name: "Ukloni: Prva verzija" }).click();
   await expect(line(page, "Prva verzija")).toHaveCount(0);
   await section(page).getByRole("button", { name: "Spremi međurokove" }).click();
@@ -145,6 +154,7 @@ test("a 409 on remove says the stage was submitted and shows the stored list aga
 test("a read error offers a retry and is not shown as an empty list", async ({ page }) => {
   await teacher(page, { get: 503 });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Međurokovi" }).click();
   const box = page.getByRole("region", { name: "Međurokovi" });
   await expect(box.getByText("Međurokovi trenutačno nisu dostupni.")).toBeVisible();
   await expect(box.getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();

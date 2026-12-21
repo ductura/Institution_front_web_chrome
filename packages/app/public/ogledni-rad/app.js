@@ -1,6 +1,6 @@
 "use strict";
-function done(msg='',full=true){
- closeModal(false);if(save()){if(msg)toast(msg)}else toast('Izmjena je u memoriji. Preuzmi kopiju rada.');if(full)refresh();else renderRight(true)
+function done(msg='',full=true,refocus=false){
+ closeModal(refocus);if(save()){if(msg)toast(msg)}else toast('Izmjena je u memoriji. Preuzmi kopiju rada.');if(full)refresh();else renderRight(true)
 }
 function run(a,id,more){
  $('#bubble').hidden=true;
@@ -34,6 +34,8 @@ function run(a,id,more){
   state.works.unshift(w);openWork(w.id);break}
  case 'structure':structureDialog();break;
  case 'addStructure':addStructure();break;
+ case 'lekta':if(!mentor)lektaDialog();break;
+ case 'cover':coverDialog();break;
  case 'rules':rulesDialog();break;
  case 'assignment':assignment();break;
  case 'chooseAssignment':chooseAssignment();break;
@@ -44,10 +46,10 @@ function run(a,id,more){
  case 'storePage':{
   const size=+val('sizePrint'),spacing=+val('spacePrint'),margins=[0,1,2,3].map(i=>+val('margin'+i)),font=val('fontPrint');
   if(!font||size<7||size>32||spacing<1||spacing>3||margins.some(m=>m<.4||m>6))return warn('Provjeri font, veličinu (7–32), prored (1–3) i margine (0,4–6 cm).');
-  work.styles={size,spacing,margins,font,justify:val('alignPrint')==='both'};done('Postavke izvoza su spremljene.');break}
- case 'defaultPage':work.styles={};done('Vraćene su početne vrijednosti profila.');break;
+  work.styles={size,spacing,margins,font,justify:val('alignPrint')==='both'};done('Postavke izvoza su spremljene.',true,true);break}
+ case 'defaultPage':work.styles={};done('Vraćene su početne vrijednosti profila.',true,true);break;
  case 'saveState':show('Spremanje',infoBox(conflict?'Izmjene iz druge kartice':memoryOnly?'Spremanje nije dostupno':'Na ovom uređaju',memoryOnly?'Preuzmi dokument prije zatvaranja.':(work.saved?'Zadnja izmjena · '+work.saved+'. ':'')+'Ogledni rad ostaje u ovoj kartici do zatvaranja. Preuzmi kopiju ako želiš zadržati izmjene.')+rows('history export visibility'));break;
- case 'visibility':show('Što vidi mentor?',infoBox('Zajedničko','Tekst rada, naslov, autor, izvori, razgovori, poslane verzije, podijeljeni plan i zapisnici.')+infoBox('Osobno','Studentove bilješke, isječci, osobni plan, ciljevi i lokalne kopije ostaju izvan mentorskog prikaza. Mentor ima svoju bilješku.')+note('U ovom su primjeru obje uloge dostupne na istom uređaju. Razdvajanje je vizualno. Nema prijave, stvarnog slanja ni mrežne sinkronizacije. Koristi izmišljene podatke.')+commandRow('role'));break;
+ case 'visibility':show('Što vidi mentor?',infoBox('Zajedničko','Tekst rada, naslov, autor, izvori, razgovori, poslane verzije, podijeljeni plan i zapisnici.')+infoBox('Osobno','Studentove bilješke, isječci, osobni plan, ciljevi i lokalne kopije ostaju izvan mentorskog prikaza. Mentor ima svoju bilješku.')+note('U ovom su primjeru obje uloge dostupne na istom uređaju. Razdvajanje je vizualno. Nema prijave, stvarnog slanja ni mrežne sinkronizacije. Koristi ogledne podatke.')+commandRow('role'));break;
  case 'about':show('Ductura · ogledni rad',infoBox('Vježba u ovoj kartici','Izmjene ostaju u ovoj kartici do zatvaranja. Predaja i komentari su simulirani. Preuzmi kopiju za trajno čuvanje.')+'<a href="./student/moji-radovi">Povratak na Moje radove</a>'+infoBox('Počni vlastiti rad','Odaberi fakultet, vrstu rada i temu. Potvrdi naslove i upiši svoj tekst. Tipka / otvara alate, a @ izvore na početku riječi.')+infoBox('Isprobaj mentorski pregled','U prikazu mentora označi rečenicu i dodaj komentar. Zatim se vrati studentu, odgovori i pošalji doradu.')+note('Privatni lokalni prototip sa sintetičkim radom. Podaci se čuvaju u pregledniku. Koristi samo ogledne podatke.')+(mentor?'':primary('newWork','Novi rad','Plus'))+rows('role visibility shortcuts settings rules'));break;
  case 'shortcuts':show('Prečaci',[['Ctrl / ⌘ K','Svi alati'],['Ctrl / ⌘ F','Pronađi u radu'],['Ctrl / ⌘ S','Spremi radnu kopiju'],['Ctrl / ⌘ B, I, U','Oblikovanje'],['Ctrl / ⌘ Z, ⇧ Z','Poništi i ponovi'],['Alt + M','Komentar'],['Alt + F','Fokus'],['/ ili @','Alati ili navod na početku riječi'],['Esc','Zatvori ploču ili fokus']].map(([x,y])=>infoBox(x,y)).join(''));break;
  case 'settings':settings();break;
@@ -99,7 +101,7 @@ function run(a,id,more){
   if(a==='replace'){const repl=val('replaceWith');selection=r;insertText(repl,'Zamjena teksta');findings=[];showBook();$('#replaceWith').value=repl}
   else{closeModal(false);hide();putRange(r);scrollToNode(r,120);findings=[];schedulePins()}break}
  case 'copy':{const s=picked()||printable().innerText||asText(printable().innerHTML);navigator.clipboard?.writeText(s).then(()=>{closeModal(false);toast('Tekst je kopiran.')}).catch(()=>copyFallback(s));if(!navigator.clipboard)copyFallback(s);break}
- case 'export':show('Izvoz rada',infoBox(work.name,form().font+' · '+form().size+' pt · prored '+num(form().spacing))+entry('docx','FileDown','Word dokument','DOCX · naslovi, slike, tablice i fusnote')+entry('print','Printer','Ispis i PDF','Odaberi spremanje PDF-a u prozoru za ispis')+entry('txt','FileText','Običan tekst','TXT')+rows('copy page')+note('Komentari, osobne bilješke, isječci i povijest ostaju izvan dokumenta. Provjeri prijelome i navode u završnoj datoteci.'));break;
+ case 'export':show('Izvoz rada',infoBox(work.name,form().font+' · '+form().size+' pt · prored '+num(form().spacing))+entry('docx','FileDown','Word dokument','DOCX · naslovi, slike, tablice i fusnote')+entry('print','Printer','Ispis i PDF','Spremi kao PDF u prozoru za ispis. Isključi zaglavlja i podnožja preglednika.')+entry('txt','FileText','Običan tekst','TXT')+rows('copy page')+note('Komentari, osobne bilješke, isječci i povijest ostaju izvan dokumenta. Neki preglednici ne prikazuju brojeve stranica. Provjeri prijelome i navode u završnoj datoteci. Za ispis iz Worda preuzmi DOCX.'));break;
  case 'docx':exportDoc();break;
  case 'txt':download(asText(printable().innerHTML)+'\n'+$$('[data-foot]',ed).map((n,i)=>(i+1)+'. '+n.dataset.foot).join('\n'),'.txt','text/plain;charset=utf-8');closeModal();break;
  case 'print':pagePrint();break;
@@ -129,7 +131,7 @@ function startVoice(){
 document.addEventListener('pointerdown',e=>{
  const button=e.target.closest('button');
  if(!modal.open&&button)captureRange();
- if(button&&button.closest('#tools,#bubble,#dock')&&document.activeElement===ed)e.preventDefault()
+ if(button&&button.closest('#tools,#bubble,#dock,#bottom [data-act="lekta"]')&&document.activeElement===ed)e.preventDefault()
 });
 // Finish a deliberate tap before iOS synthesizes a click on the rebuilt dock.
 $('#dock').addEventListener('touchend',e=>{
@@ -277,7 +279,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveDue)pe
 window.addEventListener('storage',e=>{
  if(e.key===KEY){conflict=memoryOnly=true;statusLabel();toast('Dokument se promijenio u drugoj kartici. Prije nastavka spremi kopiju i osvježi prikaz.')}
 });
-if(window.ResizeObserver)new ResizeObserver(schedulePins).observe($('#paper'));
+if(window.ResizeObserver){
+ const resize=new ResizeObserver(schedulePages);
+ resize.observe($('#paper'));resize.observe(ed)
+}
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch{}
 matchMedia('(max-width:'+experience.breakpoints.grid+'px)').addEventListener('change',()=>{if(!mentor){tab=panelLayout().right[0];hide();renderLeft();renderRight()}});
 
@@ -285,4 +290,4 @@ tab=panelLayout().right[0];refresh(true);work.html=ed.innerHTML;
 if(work.today!==iso()){work.startWords=totalWords();work.today=iso();progress()}
 try{if(!sessionStorage.getItem(KEY))save()}catch{memoryOnly=true}
 statusLabel(undefined,true)
-fitView();document.fonts.ready.then(schedulePins);window.speechSynthesis?.getVoices();
+fitView();document.fonts.ready.then(schedulePages);window.speechSynthesis?.getVoices();

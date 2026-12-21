@@ -1,0 +1,63 @@
+.review {
+  --tone: var(--accent, #dec18a);
+  --line: var(--rule-2, #7776);
+  margin-block: 0 4px; padding-bottom: 4px;
+  min-width: 0; border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  overflow-wrap: anywhere; font: 400 .94rem/1.45 "Ductura UI", sans-serif;
+}
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 1rem; font-weight: 600; letter-spacing: -.015em; }
+.title span, .review strong, .diff b, .review small { color: var(--tone); }
+.title span, .diff b, .review small { font-size: .84rem; font-weight: 600; }
+.review p { margin: 6px 0 10px; font-size: .89rem; color: var(--ink-2); }
+.review p:last-child { margin-bottom: 0; }
+.review details { border-top: 1px solid var(--line); }
+.review summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 46px; cursor: pointer; font-weight: 500; }
+.review summary::-webkit-details-marker { display: none; }
+.review summary::after { content: ""; flex: none; margin: 0 4px 4px auto; width: 7px; height: 7px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.review strong { margin-inline-start: auto; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.review summary:has(strong)::after { margin-left: 2px; }
+.review details[open] summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+.review summary:hover, .review details[open] summary { color: var(--tone); }
+.review :focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.review button { background: transparent; color: var(--tone); border: none; padding: 0 3px; min-height: 44px; font: inherit; text-decoration: underline; cursor: pointer; }
+.content { padding-bottom: 12px; }
+.content ol, .content ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.content li { padding: 4px 12px; border-top: 1px solid var(--line); white-space: pre-wrap; }
+.content q, .content small { display: block; margin-top: 6px; }
+.content q { color: var(--ink-2); quotes: "„" "”"; }
+.diff div, .content q { font: 1.02rem/1.5 var(--ff-display, Georgia, serif); }
+.diff div + b { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.diff :is(ins,del) { box-decoration-break: clone; padding-inline: .1em; }
+.diff ins { background: color-mix(in srgb, #48ad77 25%, transparent); }
+.diff del { background: color-mix(in srgb, #d56757 24%, transparent); }
+@media (max-width: 500px) { .review summary { font-size: .9rem; } }
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .review summary::after {
+    transition: transform var(--motion-feedback) var(--motion-ease);
+  }
+}
+
+.content li > b { font-weight: 550; }
+.review .progress { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.review, .content li[tabindex] { scroll-margin-block-start: min(10rem, 31dvh); }
+.content li > small:first-child { margin: 0 0 4px; }
+.content li > b + div { margin-block-start: 6px; }
+.review .next {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 2px; padding: 2px 0; text-align: start; width: 100%; max-width: 100%;
+  background: transparent;
+  font-size: .88rem; font-weight: 500; white-space: normal; text-decoration: none;
+}
+.review .next::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px 4px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+@media (hover: hover) {
+  .review .next:hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+
+@media (min-width: 761px) {
+  .review :is(summary, .progress, .next, p, .content li) { font-size: .925rem; line-height: 1.45; letter-spacing: normal; }
+  .review :is(small, .title span, .diff b) { font-size: .825rem; font-weight: 550; }
+}

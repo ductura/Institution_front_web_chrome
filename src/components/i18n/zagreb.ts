@@ -90,8 +90,3 @@ export function zagrebLocalMinute(iso: string): string {
   const at = zagrebWall(epochMs);
   return `${pad(at.year, 4)}-${pad(at.month)}-${pad(at.day)}T${pad(at.hour)}:${pad(at.minute)}`;
 }
-
-/** Offset of an instant in Zagreb, as `+01:00` or `+02:00`. */
-export function zagrebOffset(iso: string): string {
-  return zagrebOffsetMs(Date.parse(iso)) === HOUR_MS ? "+01:00" : "+02:00";
-}

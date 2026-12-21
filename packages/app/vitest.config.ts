@@ -10,6 +10,7 @@ const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-r
 // plain-object checks), so they keep the default forks pool and run exactly
 // as before. Every file matches exactly one project.
 const forksOnly = [
+  "src/host/editor/image/image-host.test.tsx",
   "src/host/addresses.test.ts",
   "src/host/admin/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
@@ -20,12 +21,22 @@ const forksOnly = [
   "src/host/editor/comments/ed42.dom.test.ts",
   "src/host/editor/comments/kinds-note.dom.test.ts",
   "src/host/editor/comments/suggestion-host.dom.test.ts",
+  "src/host/editor/comments/suggestion-acceptance.test.ts",
   "src/host/editor/comments/suggestions.dom.test.ts",
   "src/host/editor/evidence-protocol.test.ts",
+  // The Studio reader uses WebCrypto and the document projection checks realm-local plain objects.
+  "src/host/editor/import/StudioImport.dom.test.ts",
+  "src/host/editor/import/studio-flow.test.ts",
+  "src/host/editor/import/studio-insert.test.ts",
+  "src/host/editor/import/studio-package.test.ts",
+  "src/host/editor/import/studio-resume.test.ts",
+  "src/host/editor/import/StudioReopen.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
   "src/host/editor/sheet-export/SheetExport.dom.test.ts",
+  "src/host/editor/sheet-import/SheetImport.dom.test.ts",
+  "src/host/editor/sheet-import/plan.test.ts",
   "src/host/editor/sheet/SheetPage.test.ts",
   "src/host/editor/source-notebook/notebook.test.ts",
   "src/host/editor/sources-mention/mention-model.test.ts",

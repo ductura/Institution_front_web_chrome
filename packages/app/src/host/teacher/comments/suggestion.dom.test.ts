@@ -28,15 +28,16 @@ vi.mock("@/client/comments", async (original) => ({
 
 HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
-const QUOTE = "izmišljeni navod";
+const QUOTE = "ogledni navod";
 const ANCHOR = { nodeId: "n1" as never, quote: QUOTE, prefix: "", suffix: "", startHint: 0, endHint: QUOTE.length };
 const S = "cccccccc-0000-4000-8000-000000000001";
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ replayHref, missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+const render = async ({ replayHref, missing = false, draft = ANCHOR, revision = 3, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
   replayHref?: string;
+  revision?: number | null;
   omitCreated?: (threadId: string) => void;
   missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
@@ -46,7 +47,7 @@ const render = async ({ replayHref, missing = false, draft = ANCHOR, placed = []
     const panel = createElement(TeacherCommentsPanel, {
       documentId: "d1", replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
         { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
-      ], draft, revision: 3,
+      ], draft, revision,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
     });
     root!.render(omitCreated ? createElement(PlanContext.Provider,
@@ -80,6 +81,28 @@ beforeEach(() => { calls.suggestion.mockReset(); calls.revision.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
+  it("keeps the draft while the revision is unknown and publishes only on explicit retry after confirmation", async () => {
+    calls.revision.mockResolvedValue("ok");
+    const done = vi.fn();
+    await render({ onDraftDone: done });
+    await type(t.newLabel, "Pojasnite odabir.");
+    await chooseKind("must");
+    await render({ revision: null, onDraftDone: done });
+    await send();
+    expect(calls.revision).not.toHaveBeenCalled();
+    expect(calls.suggestion).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+    await render({ revision: 4, onDraftDone: done });
+    expect(field(t.newLabel).value).toBe("Pojasnite odabir.");
+    expect(category().value).toBe("must");
+    expect(calls.revision).not.toHaveBeenCalled();
+    await send();
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odabir.", ANCHOR, 4,
+      expect.any(Function), undefined, undefined, "must");
+    expect(calls.suggestion).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it("sends a comment without a proposal as before", async () => {
     calls.revision.mockResolvedValue("ok");
     const done = vi.fn();
@@ -111,11 +134,11 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
   it("a proposal alone may be sent; the comment then carries the prototype's text", async () => {
     calls.suggestion.mockResolvedValue("ok");
     await render();
-    await type(t.suggestion.label, "  drugi izmišljeni navod ");
+    await type(t.suggestion.label, "  drugi ogledni navod ");
     expect(submit().disabled).toBe(false);
     await send();
     // Only blank text is no proposal: anything else goes as written.
-    expect(calls.suggestion).toHaveBeenCalledWith("d1", t.suggestion.body, ANCHOR, 3, "  drugi izmišljeni navod ", expect.any(Function));
+    expect(calls.suggestion).toHaveBeenCalledWith("d1", t.suggestion.body, ANCHOR, 3, "  drugi ogledni navod ", expect.any(Function));
     expect(calls.revision).not.toHaveBeenCalled();
   });
 
@@ -208,7 +231,7 @@ describe("the proposed text on a thread card", () => {
 // V11-PREMJESTENO-WEB: the earlier submitted place is offered only where the text is gone.
 describe("a thread whose text is gone", () => {
   const thread = { id: "t2", number: 2, state: "open", revision: 3, anchor: ANCHOR,
-    comments: [{ id: "c2", role: "teacher", isOwn: true, body: "Izmišljena primjedba.", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
+    comments: [{ id: "c2", role: "teacher", isOwn: true, body: "Ogledna primjedba.", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
   } as unknown as CommentThread;
   const earlier = () => host!.querySelector("article [data-earlier-place]");
 

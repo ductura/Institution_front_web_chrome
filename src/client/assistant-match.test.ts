@@ -75,12 +75,12 @@ describe("createSegmentCheck", () => {
       body: { matches: [{ messageId: "m1", conversationId: "c1", runWords: 9 }, { messageId: "m2", conversationId: "c1", runWords: 8 }] },
     }));
     const check = createSegmentCheck(call as never);
-    const answer = await check("doc-1", { segmentRef: "node-1", text: "Izmišljeni odlomak." });
+    const answer = await check("doc-1", { segmentRef: "node-1", text: "Ogledni odlomak." });
     expect(answer).toEqual({ ok: true, matched: 2 });
     expect(call).toHaveBeenCalledWith("work.assistant-match.post", {
       params: { documentId: "doc-1" },
       query: undefined,
-      body: { segmentRef: "node-1", text: "Izmišljeni odlomak." },
+      body: { segmentRef: "node-1", text: "Ogledni odlomak." },
     });
   });
 

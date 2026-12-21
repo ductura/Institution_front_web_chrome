@@ -42,11 +42,11 @@ const violations = async (el: Element) => (await axe.run(el, { rules: { region: 
 describe("RetentionClasses", () => {
   it("lists the classes with period and mode, and says so when no period is decided", async () => {
     const el = mount({ kind: "ready", classes: [
-      { classId: "DATA-CLASS-01", name: "Izmišljeni radni tekst", retentionDays: 365, mode: "delete" },
-      { classId: "DATA-CLASS-02", name: "Izmišljeni zapis pristupa", retentionDays: null, mode: "dry_run" },
+      { classId: "DATA-CLASS-01", name: "Ogledni radni tekst", retentionDays: 365, mode: "delete" },
+      { classId: "DATA-CLASS-02", name: "Ogledni zapis pristupa", retentionDays: null, mode: "dry_run" },
     ] });
     const rows = [...el.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent));
-    expect(rows).toEqual([["Izmišljeni radni tekst", "365 dana", "Briše se"], ["Izmišljeni zapis pristupa", "Rok još nije određen", "Probni prolaz"]]);
+    expect(rows).toEqual([["Ogledni radni tekst", "365 dana", "Briše se"], ["Ogledni zapis pristupa", "Rok još nije određen", "Probni prolaz"]]);
     expect(el.querySelectorAll("button, input, select, textarea")).toHaveLength(0);
     expect(await violations(el)).toEqual([]);
   });

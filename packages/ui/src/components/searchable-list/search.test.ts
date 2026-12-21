@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { filterItems } from "./search";
 
 const items = [
-  { id: "1", label: "Izmišljeni vodič", description: "2026", keywords: "Ured Đ" },
-  { id: "2", label: "Izmišljeni članci", description: "2024" },
+  { id: "1", label: "Ogledni vodič", description: "2026", keywords: "Ured Đ" },
+  { id: "2", label: "Ogledni članci", description: "2024" },
 ];
 
 describe("searchable list", () => {

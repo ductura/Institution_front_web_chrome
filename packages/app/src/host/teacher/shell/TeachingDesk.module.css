@@ -1,0 +1,210 @@
+/* The rail continues to use the user's original appearance, scale and width. */
+:global(main[data-page="true"]):has(> .desk) {
+  max-inline-size: none;
+  padding: 0 clamp(26px, 5vw, 95px) 60px;
+  min-block-size: calc(100dvh / var(--shell-zoom, 1));
+  grid-template-columns: minmax(0,1fr);
+}
+:global(html[data-look="Focus"] main[data-page="true"]) > .desk { max-width: 860px; }
+.desk {
+  inline-size: 100%;
+  max-inline-size: 1220px;
+  margin-inline: auto;
+  padding-top: 0;
+  min-inline-size: 0;
+  font: 400 var(--fs-md)/1.5 var(--ff-ui);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.date > span {display:flex;align-items:center;gap:20px}
+.date strong {font-weight:400;color:var(--ink)}
+.date button {display:grid;place-items:center;min-height:44px;width:44px;background:none;border:0;border-radius:10px;color:var(--ink);cursor:pointer}
+.date button:is(:hover,:focus-visible) {color:var(--accent);background:var(--hover)}
+.date button:focus-visible {outline:var(--focus-width) solid var(--focus-ring);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference) {
+  /* Keep the page readable throughout entry and fixed overlays in viewport coordinates. */
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"],[data-look="Focus"])) .date + div > header {
+    animation:enter var(--motion-enter) var(--motion-ease);
+  }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"],[data-look="Focus"])) .date button {
+    transition:background-color .24s ease,color .24s ease;
+  }
+}
+@keyframes enter {from{transform:translateY(5px)}}
+.date {
+  display: flex;
+  align-items: center;
+  justify-content:space-between;
+  min-height: 83px;
+  margin-bottom: 44px;
+  border-bottom: 1px solid color-mix(in srgb,var(--ink) 13%,transparent);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  font-variant-numeric: tabular-nums;
+}
+:global(html[data-look] main[data-page]) .desk > div:has(> header > h1) {
+  max-inline-size: none;
+  gap: clamp(20px, 2.2vw, 34px);
+}
+:global(main[data-page]) .desk > div > header:has(h1) {
+  justify-items: start;
+  text-align: start;
+  min-width: 0;
+  gap: 8px;
+}
+:global(html[data-look] main[data-page]) .desk > div > header h1 {
+  font: 430 calc(clamp(2.875rem,4.6vw,4.75rem) * var(--appearance-zoom,1))/1.08 var(--ff-display);
+  letter-spacing: -.043em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+:global(main[data-page]) .desk > div > header > p {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 var(--fs-md)/1.5 var(--ff-ui);
+}
+.desk[data-teaching="courses"] > div > header + div[data-align] {
+  align-self: center;
+  display: flex;
+  gap: 10px;
+}
+.desk :global(.acts) { margin: 0; }
+.desk[data-teaching="courses"] > div > header + div[data-align] :is(button,a) {
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: var(--fs-ui);
+  white-space: normal;
+  text-align: center;
+}
+@media(min-width:1050px) {
+  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div:has(> header + div[data-align]) {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .desk[data-teaching="courses"] > div > header + div[data-align] { justify-content: end; max-width: 420px; }
+  .desk[data-teaching="courses"] > div > :nth-child(n+3) { grid-column: 1/-1; }
+}
+@media(max-width:680px) {
+  .desk .date {display:none}
+  .desk {padding-top:30px}
+  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div > header h1 {font-size:calc(clamp(2rem,10vw,2.6875rem) * var(--appearance-zoom,1))}
+}
+@media(max-width:640px) {
+  :global(main[data-page="true"]):has(> .desk) { padding-inline: 18px; }
+  .date { min-height: 48px; margin-bottom: 24px; }
+  .desk[data-teaching="courses"] > div > header + div[data-align] {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 8px;
+  }
+  .desk[data-teaching="courses"] > div > header + div[data-align] :is(button,a) {
+    padding: 10px clamp(10px, 3.5vw, 20px);
+    flex: 1 1 8rem;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+}
+
+@media(min-width:681px) and (max-width:1110px) {
+  .date {margin-bottom:35px;min-height:65px}
+  .date > span {gap:8px}
+}
+@media(min-width:681px) and (max-width:900px) {
+  .date > span:last-child {font-size:0}
+}
+
+/* Reserve the top right for the keyboard skip link only while it has focus. */
+@media (min-width:681px) {
+  :global(body:has(.skip-link:focus)) .date {justify-content:flex-start;gap:16px;flex-wrap:wrap;padding-inline-end:clamp(210px,20vw,300px)}
+}
+.desk a[data-testid="poveznica-banka"] {display:inline-flex;align-items:center;min-height:44px}
+
+/* Use the rail's interface face on the course desk unless a reader chose another. */
+:global(html:not([data-face])) .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"]) {
+  --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ff-ui);
+}
+@media (max-width:640px) {
+  .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"]) { padding-top:20px; }
+  :global(html[data-look] main[data-page]) .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"]) > div:has(> header > h1) { gap:16px; }
+}
+
+/* When the rail becomes a mobile bar its previous horizontal offset is
+   outside the viewport. Override only that Web Animations transform. */
+@media (max-width:640px) {
+  :global(main[data-page="true"]):has(> .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"])) {
+    transform:none !important;
+  }
+}
+
+@media (max-width:640px) {
+  :global(html[data-look] main[data-page]) .desk[data-teaching="course"] > div > header h1 {
+    font-size:calc(clamp(2rem,9vw,2.6875rem) * var(--appearance-zoom,1));
+  }
+  .desk[data-teaching="course"] > div > header > p {font-size:var(--fs-ui)}
+}
+
+.desk[data-teaching="assignment"] > div {min-width:0}
+.desk[data-teaching="assignment"] > div > header {text-align:start;justify-items:start}
+.desk[data-teaching="assignment"] :is(button,a,select,input,textarea) {max-inline-size:100%;box-sizing:border-box}
+@media (max-width:680px) {
+  :global(html[data-look] main[data-page]) .desk[data-teaching="assignment"] > div > header h1 {
+    font-size:calc(clamp(2rem,9vw,2.6875rem) * var(--appearance-zoom,1));
+  }
+  .desk[data-teaching="assignment"] :is(select,textarea,input:not([type="checkbox"],[type="radio"])) {font-size:max(16px,var(--fs-ui))}
+  .desk[data-teaching="assignment"] button {white-space:normal;overflow-wrap:anywhere}
+}
+
+/* Assignment authoring and review share the same reading width and header. */
+.desk:has([data-task-step]) .date { margin-block-end: 14px; min-height: 74px; }
+:global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div:has(> header > h1) {
+  row-gap: 16px;
+}
+:global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
+  font-size: calc(clamp(2rem,4.2vw,4.1rem) * var(--appearance-zoom,1));
+}
+.desk:has([data-task-step]) > div > header { margin-top: 6px; }
+.desk:has([data-task-step]) > div > p > a { text-decoration: none; }
+:global(html[data-theme="dark"] main[data-page]):has(> .desk [data-task-step]) { background-color: #141513; }
+:global(html[data-theme="dark"]) .desk:has([data-task-step]) {
+  --field: #242623;
+  --field-rule: #41433f;
+}
+@media (max-width:680px) {
+  :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
+    font-size: calc(clamp(2rem,10vw,2.7rem) * var(--appearance-zoom,1));
+  }
+  .desk:has([data-task-step]) > div > header { margin-top: 0; }
+}
+
+/* Keep the same timing for the same action throughout the teaching desk. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"],[data-look="Focus"])) .desk {
+    & [data-task-step] summary::after {
+      content: "+" / "";
+      transform: none;
+      transition: rotate var(--motion-feedback) var(--motion-ease);
+    }
+    & [data-task-step] details[open] > summary::after { rotate: 45deg; }
+    & [data-task-step], & [data-task-step] aside dl > div, & [data-task-step] p:is([role="alert"], [role="status"]) {
+      animation: revealTask var(--motion-enter) var(--motion-ease);
+    }
+    & [data-task-step] details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      transition: block-size var(--motion-feedback) var(--motion-ease), content-visibility var(--motion-feedback) allow-discrete;
+    }
+    & [data-task-step] details[open]::details-content { block-size: auto; overflow: visible; }
+    & [data-task-step] details[open] > :not(summary) { animation: revealTask var(--motion-feedback) var(--motion-ease); }
+  }
+}
+@keyframes revealTask {
+  from { opacity: .48; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}

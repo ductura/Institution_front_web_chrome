@@ -189,7 +189,7 @@ describe("role palette", () => {
     act(() => searchButton().click());
     await flush();
     await flush();
-    expect(roles.readRoleItems).toHaveBeenCalledWith("teacher");
+    expect(roles.readRoleItems).toHaveBeenCalledWith("teacher", expect.anything());
     expect(roles.readPeople).not.toHaveBeenCalled();
     const input = document.querySelector<HTMLInputElement>("dialog input")!;
     act(() => {
@@ -201,6 +201,29 @@ describe("role palette", () => {
     expect(roles.readPeople).toHaveBeenCalledWith("teacher", index, expect.any(Function));
     act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
     expect(navigate).toHaveBeenCalledWith("/nastavnik/popis");
+    expect(localStorage.length).toBe(0);
+  });
+  it("finds a work by student and assignment together and opens it directly without saving the search", async () => {
+    const navigate = mountRole("teacher");
+    roles.readRoleItems.mockResolvedValueOnce({ commands: [], routes: new Map() });
+    const id = "work:c:x:s";
+    roles.readPeople.mockResolvedValueOnce({
+      commands: [{ id, label: "Skica", group: "Radovi", hint: "Una Šarić, Dizajn, Predano", searchOnly: true }],
+      routes: new Map([[id, "/nastavnik/rad/ogledni-1"]]),
+    });
+    ctrlK();
+    await flush();
+    await flush();
+    const input = document.querySelector<HTMLInputElement>("dialog input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "saric skica");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    const result = document.querySelector<HTMLElement>('[role="option"]')!;
+    expect(result.textContent).toContain("Šarić");
+    act(() => result.click());
+    expect(navigate).toHaveBeenCalledWith("/nastavnik/rad/ogledni-1");
     expect(localStorage.length).toBe(0);
   });
   it("keeps admin course matches when people cannot be read", async () => {

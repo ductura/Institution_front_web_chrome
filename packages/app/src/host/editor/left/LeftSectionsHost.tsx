@@ -7,8 +7,9 @@
 // submission deadline is the assignment's `dueAt`, which the page already reads;
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
-import { Button, TextField } from "@ductura/ui";
+import { Button, Dialog, TextField } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
@@ -38,6 +39,7 @@ import {
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
@@ -48,8 +50,12 @@ import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import { useSessionGoal } from "../writing-session/session-goal";
+import { Entry } from "../../../../../../src/components/editor/panels/parts";
+import type { Editor } from "@tiptap/core";
 import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
+import oglStyles from "../shell/ogl-dialog.module.css";
+import { Quiet } from "../shell/sample-parts";
 
 type Props = { workId: string };
 /** The submission deadline of the assignment (an instant), or null when the page has none. */
@@ -101,7 +107,26 @@ function openRailSection(section: HTMLDetailsElement, open: boolean) {
   if (open && group) group.open = true;
 }
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
-function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
+type DayStart = { readonly day: string; readonly words: number };
+const parseDayStart = (raw: unknown): DayStart | null => {
+  const r = raw as Partial<DayStart> | null;
+  return r && typeof r.day === "string" && typeof r.words === "number" && Number.isFinite(r.words) && r.words >= 0 ? { day: r.day, words: r.words } : null;
+};
+/**
+ * ED-OGL (sample workspace.js `progress`): "Današnji cilj" is the words written today against the daily goal of "Moj plan".
+ * The sample counts from the words at load (`startWords`); here the first count of the day is kept on this device.
+ */
+function useDailyGoal(workId: string | undefined, total: number, now: Date): { written: number; goal: number } | null {
+  const [plan] = useDeviceValue("plan", workId ?? "", parsePlan, EMPTY_PLAN);
+  const [start, setStart] = useDeviceValue("day-start", workId ?? "", parseDayStart, null);
+  const day = zagrebDay(now.toISOString()) ?? "";
+  // An empty count is the text not read yet, so the day starts at the first words the page knows.
+  useEffect(() => { if (workId && total > 0 && start?.day !== day) setStart({ day, words: total }); }, [workId, total, start?.day, day, setStart]);
+  if (!workId || !plan.goal) return null;
+  const from = start?.day === day ? start.words : total;
+  return { written: Math.max(0, total - from), goal: plan.goal };
+}
+function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: { min: number; max: number } | null; workId?: string; now?: Date }) {
   const total = useWorkWords();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
@@ -113,7 +138,8 @@ function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: nu
   };
   // STUD-2 (package `.goal`): the scope as a label with its percent, a thin meter, then the words line as before.
   // With a writing session's word goal running, the meter is "Današnji cilj": the words written in it against the goal.
-  const today = useSessionGoal();
+  const daily = useDailyGoal(workId, total, now);
+  const today = useSessionGoal() ?? daily;
   const goal = today ? today.goal : range ? (range.min || range.max) : 0;
   const done = today ? today.written : total;
   const percent = goal > 0 ? Math.min(100, Math.round((100 * done) / goal)) : null;
@@ -125,7 +151,7 @@ function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: nu
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
-function Requirements() {
+function Requirements({ heading = true }: { heading?: boolean }) {
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
   const rows = snap.headings.flatMap((h, i) => {
@@ -134,7 +160,7 @@ function Requirements() {
   });
   return (
     <div className={styles.stack}>
-      <h3>{t.requirements.heading}</h3>
+      {heading && <h3>{t.requirements.heading}</h3>}
       {rows.length === 0 ? <p className={styles.muted}>{t.requirements.none}</p> : (
         <ul className={styles.list}>
           {rows.map(({ h, goal, words }) => {
@@ -167,22 +193,25 @@ function RequirementsLine() {
   });
   const todo = states.filter((s) => s !== "met").length;
   const ok = states.length - todo;
-  const open = (event: { currentTarget: HTMLElement }) => {
-    const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = railSection(body, "requirements");
-    if (!section) return;
-    openRailSection(section, !section.open);
-    event.currentTarget.setAttribute("aria-expanded", String(section.open));
-    if (section.open) section.scrollIntoView?.({ block: "nearest" });
-  };
+  // The rules open in a dialog of the sample's look (Daniel 19. 12.), no longer by unfolding the section inside the panel.
+  const [open, setOpen] = useState(false);
   return (
-    <button type="button" data-requirements-card="" aria-expanded="false" onClick={open}>
-      <span className="rq-p">{t.requirements.cardRules}</span>
-      <span className="rq-n">
-        {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
-        {todo > 0 && ok > 0 && `, ${t.requirements.cardOk(ok)}`}
-      </span>
-    </button>
+    <>
+      <button type="button" data-requirements-card="" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className="rq-p">{t.requirements.cardRules}</span>
+        <span className="rq-n">
+          {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
+          {todo > 0 && ok > 0 && `, ${t.requirements.cardOk(ok)}`}
+        </span>
+      </button>
+      {/* Outside the "Što sada" card, whose button rules would otherwise reach the dialog's own buttons. */}
+      {open ? createPortal(
+        <Dialog open sheet title={t.requirements.heading} onClose={() => setOpen(false)}>
+          <Requirements heading={false} />
+          <div className={oglStyles.foot}><Quiet onClick={() => setOpen(false)}>{t.requirements.close}</Quiet></div>
+        </Dialog>, document.body,
+      ) : null}
+    </>
   );
 }
 
@@ -470,6 +499,16 @@ const readNotes = (workId: string): WorkNotes => {
 };
 function loadNotesAt(workId: string): WorkNotes {
   try { return parseNotes(noteStorage()?.getItem(ownKey(workId))); } catch { return EMPTY_NOTES; }
+}
+
+/** ED-OGL-5 (sample `entry resume`): "Nastavi gdje si stao/la" at the top of the Rad panel; nothing when there is no place to go back to. */
+export function ResumeEntry({ workId, editor }: { workId: string; editor: Editor | null }) {
+  const chapters = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP).chapters;
+  // The place is read when the panel opens: moving on only updates what the next visit will find.
+  const [at] = useState(() => readNotes(workId).lastChapterId);
+  const chapter = chapters.find((c) => c.id === at) ?? null;
+  if (!chapter || !editor) return null;  return <Entry icon="BookmarkCheck" title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
+    onClick={() => { if (!editor.isDestroyed) goToHeading(editor, chapter.id); }} />;
 }
 
 /** The student's own writing-help notes of the work (device only), read again when ChapterPanel or another tab writes them. */

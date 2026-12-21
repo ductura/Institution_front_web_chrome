@@ -5,11 +5,11 @@ import { readBranding, saveBranding, type Branding, type BrandingInput } from ".
 const baseUrl = "https://ductura.example.invalid";
 const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
 const demo: Branding = {
-  shortLabel: "DEMO", universityNameHr: "Izmišljeno sveučilište", universityNameEn: "Invented University",
+  shortLabel: "DEMO", universityNameHr: "Ogledno sveučilište", universityNameEn: "Invented University",
   logo: { url: `/api/v1/institution/branding/logo/${HASH}`, mediaType: "image/png", width: 1, height: 1, sha256: HASH, bytes: 70 },
-  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Izmišljena napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
+  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Ogledna napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
 };
-const input: BrandingInput = { shortLabel: "DEMO", universityNameHr: "Izmišljeno sveučilište", universityNameEn: null, sourceUrl: null, permissionNote: "Izmišljena napomena.", logoMediaType: null, logoBase64: null };
+const input: BrandingInput = { shortLabel: "DEMO", universityNameHr: "Ogledno sveučilište", universityNameEn: null, sourceUrl: null, permissionNote: "Ogledna napomena.", logoMediaType: null, logoBase64: null };
 
 describe("čitanje i spremanje znaka ustanove", () => {
   it("čita znak i vraća ga netaknutog", async () => {

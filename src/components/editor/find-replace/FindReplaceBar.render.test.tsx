@@ -12,7 +12,7 @@ vi.mock("@tiptap/react", () => ({ useEditorState: () => null }));
 
 /** WEB-1605 part 2: the bar in Croatian, and no replacing in a locked work. */
 function markup(editable: boolean) {
-  const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(), editable, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljen tekst." }] }] } });
+  const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(), editable, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni tekst." }] }] } });
   return renderToStaticMarkup(<FindReplaceBar editor={editor as never} onClose={() => {}} />);
 }
 

@@ -1,17 +1,22 @@
-// WEB-V21-STEM-KOD-BLOK: bojenje koda lokalnom bibliotekom (highlight.js jezgra, 7 jezika, BSD-3), bez mreže.
+// WEB-V21-STEM-KOD-BLOK: bojenje koda lokalnom bibliotekom (highlight.js jezgra, BSD-3), bez mreže.
+// KOD-JEZICI-WEB: uz prvih sedam i C++, MATLAB, Verilog i VHDL (gramatike iz iste biblioteke).
 // Čista funkcija: vraća raspone (od, do, razred) nad tekstom koda; tekst dokumenta se nikad ne mijenja.
 // Kad biblioteka ne radi (ili jezik nije na popisu), rezultat je null i blok se prikazuje bez bojenja.
 import hljs from "highlight.js/lib/core";
 import c from "highlight.js/lib/languages/c";
+import cpp from "highlight.js/lib/languages/cpp";
 import java from "highlight.js/lib/languages/java";
 import javascript from "highlight.js/lib/languages/javascript";
+import matlab from "highlight.js/lib/languages/matlab";
 import python from "highlight.js/lib/languages/python";
 import r from "highlight.js/lib/languages/r";
 import sql from "highlight.js/lib/languages/sql";
+import verilog from "highlight.js/lib/languages/verilog";
+import vhdl from "highlight.js/lib/languages/vhdl";
 import xml from "highlight.js/lib/languages/xml";
 
 /** Isti popis kao `CODE_LANGUAGES` u shemi v4 (editor-core); zasebna kopija da paket ne ovisi o internoj datoteci. */
-export const CODE_LANGUAGES = ["c", "html", "java", "javascript", "python", "r", "sql"] as const;
+export const CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 export const isCodeLanguage = (value: unknown): value is CodeLanguage =>
@@ -26,17 +31,22 @@ export type HighlightRange = { readonly from: number; readonly to: number; reado
 export const MAX_HIGHLIGHT_CODE_UNITS = 20000;
 
 const HLJS_NAME: Record<CodeLanguage, string> = {
-  c: "c", html: "xml", java: "java", javascript: "javascript", python: "python", r: "r", sql: "sql",
+  c: "c", cpp: "cpp", html: "xml", java: "java", javascript: "javascript", matlab: "matlab", python: "python", r: "r",
+  sql: "sql", verilog: "verilog", vhdl: "vhdl",
 };
 let registered = false;
 function register(): void {
   if (registered) return;
   hljs.registerLanguage("c", c);
+  hljs.registerLanguage("cpp", cpp);
   hljs.registerLanguage("java", java);
   hljs.registerLanguage("javascript", javascript);
+  hljs.registerLanguage("matlab", matlab);
   hljs.registerLanguage("python", python);
   hljs.registerLanguage("r", r);
   hljs.registerLanguage("sql", sql);
+  hljs.registerLanguage("verilog", verilog);
+  hljs.registerLanguage("vhdl", vhdl);
   hljs.registerLanguage("xml", xml);
   registered = true;
 }

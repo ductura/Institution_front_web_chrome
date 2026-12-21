@@ -6,17 +6,19 @@ import { preload } from "react-dom";
 import { readZip, writeZip } from "./exercise-archive.js";
 import { downloadBlob } from "../../../../src/components/editor/EarlierDraft";
 import { WORK_EXPERIENCE } from "../../../../src/components/editor/experience/work-experience";
+import { pageLabel, isIntro } from "../../../../src/components/editor/pages/page-label";
+import { numberingFor } from "./numbering";
 import manuscript from "../../../../src/components/editor/layout-prefs/StudentManuscript.module.css";
 
 // Use the same bounded archive reader and local download function as the app.
 // The exercise modules are classic scripts and share one ordered scope.
 const files = { readZip, writeZip, downloadBlob };
-const experience = { ...WORK_EXPERIENCE, manuscript };
+const experience = { ...WORK_EXPERIENCE, manuscript, numberingFor, pageLabel, isIntro };
 declare global {
   interface Window { ducturaExerciseFiles?: typeof files; ducturaWorkExperience?: typeof experience }
 }
 const modules = [
-  "vendor/icons.js", "profiles.js", "sample.js", "ornament.js", "model.js", "office.js", "workspace.js", "faculties.js", "engine.js", "review.js", "tools.js", "app.js",
+  "vendor/icons.js", "profiles.js", "sample.js", "model.js", "office.js", "workspace.js", "faculties.js", "engine.js", "review.js", "tools.js", "app.js",
 ];
 
 export function ExerciseScripts({ assets }: { assets: string }) {

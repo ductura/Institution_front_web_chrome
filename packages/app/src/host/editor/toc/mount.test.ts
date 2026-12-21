@@ -11,6 +11,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChapterNumbers, ChapterMove } from "../../../../../editor-core/src/outline/index.ts";
 import { createEditorExtensions, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { pagedPlugin, PAGED_KEY } from "../paged/paged-plugin";
+import { imageViewPlugin } from "../image/image-view";
 import { TableOfContentsHost } from "./TableOfContentsHost";
 import { FIXTURE_V4, nid } from "../../../../../editor-core/src/document/document/fixture-v4";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
@@ -40,7 +43,7 @@ describe("TableOfContentsHost over a live editor", () => {
     editor = new Editor({
       element: document.createElement("div"),
       extensions: [...createEditorExtensions(), ChapterNumbers, ChapterMove],
-      content: doc([[1, "Uvod"], ["p", "Prvi izmišljeni odlomak."], [1, "Okvir"], ["p", "Drugi odlomak."]]),
+      content: doc([[1, "Uvod"], ["p", "Prvi ogledni odlomak."], [1, "Okvir"], ["p", "Drugi odlomak."]]),
     });
     host = document.createElement("div");
     document.body.append(host);
@@ -75,6 +78,66 @@ describe("the student's editor", () => {
 });
 
 describe("SheetToc over a live V4 editor", () => {
+  it("numbers captions on the paper even without the contents and keeps stored titles unchanged", async () => {
+    const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
+    const image = FIXTURE_V4.nodes.find((node) => node.type === "image")!;
+    const work = { ...FIXTURE_V4, nodes: [
+      { ...image, title: "Slika 12. Kompost" }, { ...table, title: "Tablica 7: Zbroj", merges: undefined, cellFills: undefined },
+      { ...image, id: nid(ID(101)), title: "" }, { ...table, id: nid(ID(102)), title: "" },
+      FIXTURE_V4.nodes.find((node) => node.type === "paragraph")!,
+    ] };
+    editor = new Editor({
+      element: document.createElement("div"),
+      enableCoreExtensions: V4_CORE_EXTENSIONS,
+      extensions: createEditorExtensionsV4(),
+      content: canonicalToTiptapV4(work),
+    });
+    editor.registerPlugin(imageViewPlugin(() => undefined));
+    const before = editor.getJSON();
+    const captions = () => [...editor!.view.dom.querySelectorAll("caption, figcaption")].map((c) => c.textContent);
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const key = sheetTocKey("synthetic", "captions");
+    setSheetToc(key, false, () => null);
+    try {
+      await act(async () => { root.render(createElement(SheetToc, { editor, scope: "synthetic", documentId: "captions" })); });
+      expect(host.textContent).toBe("");
+      expect(captions()).toEqual(["Slika 1. Kompost", "Tablica 1. Zbroj", "Slika 2. bez naslova", "Tablica 2. bez naslova"]);
+      expect(editor.view.dom.querySelectorAll("figcaption[hidden]")).toHaveLength(0);
+      expect(editor.getJSON()).toEqual(before);
+      const current = editor;
+      const original = captions();
+      await act(async () => {
+        current.view.dispatch(current.state.tr.setNodeMarkup(0, undefined, { ...current.state.doc.child(0).attrs, widthPercent: 41 }));
+      });
+      expect(captions()).toEqual(original);
+      const grid = current.view.dom.querySelector("table");
+      await act(async () => {
+        const cell = grid!.querySelector<HTMLElement>("td[data-row]")!;
+        cell.focus();
+        cell.textContent = "Ogledni grad";
+        cell.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(JSON.stringify(current.getJSON())).toContain("Ogledni grad");
+      expect(current.view.dom.querySelector("table")).toBe(grid);
+      expect(captions()).toEqual(original);
+      const lookups = vi.spyOn(current.view, "nodeDOM");
+      await act(async () => {
+        for (const letter of "abc") current.view.dispatch(current.state.tr.insertText(letter, 5));
+      });
+      expect(lookups).not.toHaveBeenCalled();
+      lookups.mockRestore();
+      await act(async () => { setSheetToc(key, true, () => null); });
+      for (const caption of captions()) expect(host!.textContent).toContain(caption);
+      await act(async () => { editor!.view.dispatch(editor!.state.tr.delete(0, 1)); });
+      expect(captions()).toEqual(["Tablica 1. Zbroj", "Slika 1. bez naslova", "Tablica 2. bez naslova"]);
+    } finally {
+      await act(async () => { root.unmount(); });
+      resetSheetTocForTest();
+    }
+  });
+
   // Prototype features.js 229 lists the tables and figures; stem.js 137 adds the code listings under them.
   it("lists only present element types, renumbers after moves and jumps without editing the document", async () => {
     const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
@@ -126,6 +189,42 @@ describe("SheetToc over a live V4 editor", () => {
       expect(group("Popis slika")).toBeNull();
       expect(group("Popis ispisa")).toBeNull();
     } finally {
+      await act(async () => { root.unmount(); });
+      resetSheetTocForTest();
+    }
+  });
+
+  it("uses the mapped image and table positions when the sheet redraws before the typing pause", async () => {
+    const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
+    const figure = FIXTURE_V4.nodes.find((node) => node.type === "image")!;
+    const para = FIXTURE_V4.nodes.find((node) => node.type === "paragraph")!;
+    editor = new Editor({
+      element: document.createElement("div"),
+      extensions: createEditorExtensionsV4(),
+      content: canonicalToTiptapV4({ ...FIXTURE_V4, nodes: [para, table, figure] }),
+    });
+    editor.registerPlugin(pagedPlugin());
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    setSheetToc(sheetTocKey("synthetic", "renumber"), true, () => null);
+    vi.useFakeTimers();
+    try {
+      await act(async () => { root.render(createElement(SheetToc, { editor, scope: "synthetic", documentId: "renumber" })); });
+      const lines = () => labels().filter((l) => l.startsWith("Tablica 1.") || l.startsWith("Slika 1."));
+      await act(async () => { editor!.view.dispatch(editor!.state.tr.insertText("Dodatak", 1)); });
+      const at = editor.state.doc.child(0).nodeSize;
+      await act(async () => {
+        editor!.view.dispatch(editor!.state.tr.setMeta(PAGED_KEY, {
+          pages: 3, breaks: [{ pos: at, page: 2 }, { pos: at + 1, page: 3 }],
+          labels: ["I", 1, 2], align: "center",
+        }));
+      });
+      expect(lines().map((line) => line.slice(-1))).toEqual(["1", "2"]);
+      await act(async () => { vi.advanceTimersByTime(PRIKAZI_IDLE_MS); });
+      expect(lines().map((line) => line.slice(-1))).toEqual(["1", "2"]);
+    } finally {
+      vi.useRealTimers();
       await act(async () => { root.unmount(); });
       resetSheetTocForTest();
     }

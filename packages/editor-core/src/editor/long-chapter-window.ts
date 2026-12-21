@@ -3,7 +3,7 @@
  *
  * A chapter of 30 000 words has about a thousand top-level blocks, and every letter laid out and moved the selection in
  * all of them. In a long chapter (`LONG_CHAPTER_MIN_BLOCKS` or more top-level blocks) only the blocks that are
- * "realized" are real DOM: the block with the selection and `LONG_CHAPTER_NEAR` on each side, the first and the last
+ * "realized" are real DOM: the selection anchor, the head with `LONG_CHAPTER_NEAR` on each side, the first and the last
  * block, and the blocks near the screen (an IntersectionObserver reports them). Every other top-level paragraph is a
  * placeholder node view: an empty box of the remembered height (so the scrollbar, the page gaps and the position of
  * the other blocks stay), with an `aria-label` that holds the first words, for a screen reader. The placeholder
@@ -20,7 +20,7 @@
 
 import { Extension } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 
 export const LONG_CHAPTER_MIN_BLOCKS = 200;
@@ -55,14 +55,14 @@ export function isRealized(count: number, index: number, selected: number, viewp
 }
 
 /** The decorations for `doc`: every realized block of a long document (see `isRealized`), nothing for a short one. */
-export function nearBlocks(doc: PmNode, selected: number, near: number = LONG_CHAPTER_NEAR, viewport: Viewport | null = null): DecorationSet {
+export function nearBlocks(doc: PmNode, selected: number, near: number = LONG_CHAPTER_NEAR, viewport: Viewport | null = null, anchor: number = selected): DecorationSet {
   const count = doc.childCount;
   if (count < LONG_CHAPTER_MIN_BLOCKS) return DecorationSet.empty;
   const decorations: Decoration[] = [];
   let pos = 0;
   for (let index = 0; index < count; index++) {
     const end = pos + doc.child(index).nodeSize;
-    if (isRealized(count, index, selected, viewport, near)) decorations.push(Decoration.node(pos, end, { class: LONG_CHAPTER_NEAR_CLASS }, { realized: true }));
+    if (index === anchor || isRealized(count, index, selected, viewport, near)) decorations.push(Decoration.node(pos, end, { class: LONG_CHAPTER_NEAR_CLASS }, { realized: true }));
     pos = end;
   }
   return DecorationSet.create(doc, decorations);
@@ -284,6 +284,23 @@ class RealBlockView implements NodeView {
   destroy(): void { unwatch(this.view, this.dom); }
 }
 
+// Collapsing the first viewport creates hundreds of placeholders at once.
+// Resolving every position separately scans the preceding siblings each time.
+// A ProseMirror document is immutable, so the top-level offsets remain valid
+// for this document only. Nested paragraphs must still be drawn by ProseMirror.
+const topLevelOffsets = new WeakMap<PmNode, Set<number>>();
+function isTopLevel(doc: PmNode, pos: number): boolean {
+  if (doc.childCount < LONG_CHAPTER_MIN_BLOCKS) return doc.resolve(pos).depth === 0;
+  let offsets = topLevelOffsets.get(doc);
+  if (!offsets) {
+    const starts = new Set<number>();
+    doc.forEach((_node, offset) => { starts.add(offset); });
+    topLevelOffsets.set(doc, starts);
+    offsets = starts;
+  }
+  return offsets.has(pos);
+}
+
 function paragraphView(label: string) {
   return (node: PmNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]): NodeView => {
     // undefined: ProseMirror draws the paragraph itself (nested paragraphs, no observer).
@@ -294,7 +311,7 @@ function paragraphView(label: string) {
     if (decorations.some(isRealizedDecoration)) return new RealBlockView(node, view, getPos);
     const pos = getPos();
     if (pos === undefined || pos > view.state.doc.content.size) return drawnByProseMirror;
-    if (view.state.doc.resolve(pos).depth !== 0) return drawnByProseMirror;
+    if (!isTopLevel(view.state.doc, pos)) return drawnByProseMirror;
     return isFar(view, decorations) ? new PlaceholderView(node, view, getPos, label) : new RealBlockView(node, view, getPos);
   };
 }
@@ -316,17 +333,19 @@ export const LongChapterWindow = Extension.create<Options>({
             const selected = selectedBlock(state);
             return { selected, count: state.doc.childCount, viewport: null, set: nearBlocks(state.doc, selected) };
           },
-          apply(tr, value, _old, state) {
+          apply(tr, value, old, state) {
+            // Keep the fixed end of a selection in the DOM even after it scrolls out of view.
+            const anchor = state.selection.$anchor.index(0);
             const selected = selectedBlock(state);
             const count = state.doc.childCount;
             const meta = tr.getMeta(longChapterKey) as Meta | undefined;
             const viewport = meta ? meta.viewport : value.viewport;
             // Typing inside a block keeps its decorations (mapped); a moved caret, a changed number of blocks or window redraws them.
-            if (!value.refreshing && selected === value.selected && count === value.count && viewport === value.viewport) {
+            if (!value.refreshing && selected === value.selected && anchor === old.selection.$anchor.index(0) && count === value.count && viewport === value.viewport) {
               return tr.docChanged ? { ...value, set: value.set.map(tr.mapping, tr.doc) } : value;
             }
             const clipped = viewport && count > 0 ? { lo: Math.min(viewport.lo, count - 1), hi: Math.min(viewport.hi, count - 1) } : viewport;
-            const set = nearBlocks(state.doc, selected, LONG_CHAPTER_NEAR, clipped);
+            const set = nearBlocks(state.doc, selected, LONG_CHAPTER_NEAR, clipped, anchor);
             // Far paragraphs and short documents both lack decorations. On crossing the
             // threshold, force ProseMirror to update reused paragraph views once.
             // Appended transactions run before the view receives the updated state.
@@ -342,6 +361,21 @@ export const LongChapterWindow = Extension.create<Options>({
           },
         },
         props: {
+          handleKeyDown(view, event) {
+            // A native selectionchange may arrive after the next key when the
+            // viewport changes. Move the model caret in this event instead.
+            if ((event.key !== "Home" && event.key !== "End") || Boolean(event.ctrlKey) === Boolean(event.metaKey) ||
+                event.altKey || event.defaultPrevented ||
+                event.isComposing || view.composing || !view.editable) return false;
+            const { state } = view;
+            if (state.doc.childCount < LONG_CHAPTER_MIN_BLOCKS ||
+                !(state.selection instanceof TextSelection)) return false;
+            const target = event.key === "Home" ? Selection.atStart(state.doc) : Selection.atEnd(state.doc);
+            if (!(target instanceof TextSelection)) return false;
+            const selection = event.shiftKey ? TextSelection.create(state.doc, state.selection.anchor, target.head) : target;
+            view.dispatch(state.tr.setSelection(selection).scrollIntoView());
+            return true;
+          },
           decorations(state) {
             return longChapterKey.getState(state)?.set ?? DecorationSet.empty;
           },

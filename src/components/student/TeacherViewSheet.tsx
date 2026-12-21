@@ -14,11 +14,12 @@ import { useMemo, useRef, type ReactNode } from "react";
 import type { SessionMark } from "@/client/session-marks";
 import EditorShell from "@/components/editor/layout/EditorShell";
 import { SheetThemeSwitch } from "@/components/shell/SheetFrame";
-import { blockText, placeThreads } from "@/components/teacher/comment-place";
+import type { ListOutcome } from "@/client/comments";
+import { blockText, placeThreads, type TextRange } from "@/components/teacher/comment-place";
 import LiveText, { LiveTextStatus, liveStopped, openMarks, useLiveView, type LiveTextProps } from "@/components/teacher/LiveText";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import SummaryCard from "@/components/teacher/SummaryCard";
-import { useComments } from "@/components/teacher/TeacherComments";
+import { useComments, type PlacedThread } from "@/components/teacher/TeacherComments";
 import { editorPanelLayoutsHr, messagesHr as t } from "@/lib/i18n/messages.hr";
 import { deriveChapters } from "../../../packages/editor-core/src/document/document/chapters";
 
@@ -32,13 +33,18 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
   heading: ReactNode;
   renderV4?: LiveTextProps["renderV4"];
   renderText?: LiveTextProps["renderText"];
-  workspace?: { header: ReactNode; details: ReactNode };
+  /** `comments` draws the panel's comments from the host (the Mentor panel); the sheet only hands over the data. */
+  workspace?: {
+    header: ReactNode; details: ReactNode;
+    comments?: (data: { outcome: ListOutcome | null; placed: PlacedThread[]; show: (range: TextRange) => void }) => ReactNode;
+  };
 }) {
   const { view, current } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
   const comments = useComments(documentId, current, !stopped);
   const threads = !stopped && comments.outcome?.kind === "ok" ? comments.outcome.threads : [];
-  const marks = openMarks(placeThreads(view.document, threads));
+  const placed = placeThreads(view.document, threads);
+  const marks = openMarks(placed);
   const text = useRef<HTMLDivElement>(null);
   const presentedDocument = stopped ? null : view.document;
   const chapters = useMemo(() => {
@@ -66,6 +72,11 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
       chapter.focus({ preventScroll: true });
       chapter.scrollIntoView({ block: "start" });
     };
+    const show = (range: TextRange) => {
+      const block = Array.from(text.current?.querySelectorAll<HTMLElement>("[data-node-id]") ?? [])
+        .find((element) => element.dataset.nodeId === range.nodeId);
+      block?.scrollIntoView({ block: "center" });
+    };
     return (
       <EditorShell header={workspace.header} status={<div className={styles.status}><LiveTextStatus view={view} /></div>}
         railLabel={t.workspace.structureLabel} panelLabel={t.workspace.panelTabs} closeLabel={editorPanelLayoutsHr.close}
@@ -82,7 +93,10 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
               </li>)}
             </ol>}
         </nav>}
-        panel={<div className={styles.details}>{workspace.details}{detailCards}</div>}>
+        panel={<div className={styles.details}>
+          {workspace.comments?.({ outcome: stopped ? null : comments.outcome, placed, show })}
+          {workspace.details}{detailCards}
+        </div>}>
         <div className={styles.document}>
           {/* No lead line here: the shell's "Kako vidi nastavnik" switch and "Samo za čitanje" already say it. */}
           <LiveText view={view} marks={marks} textRef={text} controlsInShell renderV4={renderV4} renderText={renderText} heading={heading} />

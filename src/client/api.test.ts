@@ -134,6 +134,20 @@ describe("src/client/api answers", () => {
       .toEqual({ ok: false, status: 409, code: "not_allowed" });
   });
 
+  // SRV #1865: the profile always carries both flags, and an operator's account may have no role.
+  it("reads the profile of the old server, of the new one and of an account without a role", async () => {
+    const old = {
+      displayName: "Iva", roles: ["teacher"], institution: { slug: "izm", displayName: "Izmisljena ustanova" },
+      journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+    };
+    for (const body of [old, { ...old, operator: false, appAdmin: false }, { ...old, roles: [], operator: true, appAdmin: false }]) {
+      expect(await answering(200, JSON.stringify(body)).api("profile.me.get", NONE)).toMatchObject({ ok: true, status: 200, body });
+    }
+    for (const broken of [{ operator: "true" }, { appAdmin: null }, { roles: ["operator"] }, { roles: null }, { superuser: true }]) {
+      expect(await answering(200, JSON.stringify({ ...old, ...broken })).api("profile.me.get", NONE)).toEqual({ ok: false, status: 200, code: "unexpected" });
+    }
+  });
+
   it("never renames an unknown error code", async () => {
     const { api } = answering(503, JSON.stringify({ status: "made_up" }));
     expect(await api("platform.ready.get", NONE)).toEqual({ ok: false, status: 503, code: "unexpected" });
@@ -183,9 +197,9 @@ describe("src/client/api input", () => {
   it("sends a query only for a migration operation whose contract has a query schema (WEB-2007)", async () => {
     const reply = JSON.stringify({ from: 1, to: 2, blocks: [] });
     const { api, fetchImpl } = answering(200, reply);
-    const params = { documentId: "izmišljeni-rad" };
+    const params = { documentId: "ogledni-rad" };
     expect(await api("work.compare.get", { params, query: { from: "1", to: "2" }, body: undefined })).toMatchObject({ ok: true });
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/works/" + encodeURIComponent("izmišljeni-rad") + "/compare?from=1&to=2");
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/works/" + encodeURIComponent("ogledni-rad") + "/compare?from=1&to=2");
     const refused = [
       { from: "1" }, { from: "1", to: "2", extra: "x" }, { from: "0", to: "2" }, { from: "1", to: "2 " }, undefined,
     ];

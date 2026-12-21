@@ -12,6 +12,8 @@ const ASSIGNMENT = "a5000000-0000-4000-8000-000000000001";
 const COURSE = "c7000000-0000-4000-8000-000000000003";
 const ANA = "b6000000-0000-4000-8000-000000000001";
 const SIME = "b6000000-0000-4000-8000-000000000002";
+const ANA_SUBMISSION = "c7000000-0000-4000-8000-000000000001";
+const SIME_SUBMISSION = "c7000000-0000-4000-8000-000000000002";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 type Sent = { path: string; body: Record<string, unknown> };
@@ -28,9 +30,16 @@ async function session(page: Page, answer: "ok" | "down" = "ok") {
     { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, submitted: true, requestedMinute: "2026-12-15T22:00:00.000Z", afterDeadline: false, evidenceRecord: null },
   ] })));
   await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
-    { studentId: SIME, givenName: "Šime", familyName: "Novak", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-sime", workState: "submitted", title: "Izmišljeni esej", workType: "essay" }] },
-    { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-ana", workState: "submitted", title: "Izmišljeni esej", workType: "essay" }] },
+    { studentId: SIME, givenName: "Šime", familyName: "Novak", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-sime", workState: "submitted", title: "Ogledni esej", workType: "essay" }] },
+    { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-ana", workState: "submitted", title: "Ogledni esej", workType: "essay" }] },
   ] })));
+  await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/submission-ids`, route => {
+    expect(route.request().method()).toBe("POST");
+    const { documentIds } = route.request().postDataJSON() as { documentIds: string[] };
+    return route.fulfill(json({ items: documentIds.map(documentId => ({
+      documentId, revision: 1, submissionId: documentId === "izmisljeni-rad-ana" ? ANA_SUBMISSION : SIME_SUBMISSION,
+    })) }));
+  });
   const bulk = (suffix: string, build: (body: Record<string, unknown>) => unknown) =>
     page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/${suffix}`, (route) => {
       const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -138,4 +147,129 @@ test("student list: the actions wait for an assignment and act on the chosen one
   await dialog.getByRole("button", { name: "Objavi komentare" }).click();
   await expect(dialog.getByTestId("skupno-result").getByRole("listitem")).toHaveText(["Ana Kovač: objavljeno komentara: 2."]);
   expect(sent[0]!.body.documentIds).toEqual(["izmisljeni-rad-ana"]);
+});
+
+test.describe("mobile bulk return", () => {
+  test.use({ hasTouch: true });
+
+  test("binds each displayed submission and keeps the draft after conflict", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await session(page);
+    let unavailable = true;
+    await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/submission-ids`, route => unavailable
+      ? route.fulfill({ status: 503, json: { code: "unavailable" } }) : route.fallback());
+    const writes: unknown[] = [];
+    await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/returns-for-revision`, route => {
+      expect(route.request().method()).toBe("POST");
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ status: 409, json: { error: "conflict", code: "conflict", messageKey: "errors.conflict",
+        status: 409, requestId: "00000000-0000-4000-8000-0000005b000e" } });
+    });
+
+    await page.goto("/aplikacija/nastavnik/zadatak/" + ASSIGNMENT + "/predaje");
+    await expect(page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" })).toBeVisible();
+    const selectAll = page.getByRole("checkbox", { name: "Odaberi sve prikazane" });
+    await selectAll.tap();
+    const open = page.getByTestId("skupno-bar").getByRole("button", { name: "Vrati na doradu" });
+    const retry = page.getByRole("button", { name: "Ponovno provjeri predaje" });
+    await expect(retry).toBeVisible();
+    await expect(open).toBeDisabled();
+    unavailable = false;
+    await retry.tap();
+    await open.tap();
+    const dialog = page.getByRole("dialog", { name: "Vraćanje na doradu" });
+    await expect(dialog.getByTestId("skupno-names").getByRole("listitem")).toHaveText(["Ana Kovač", "Šime Novak"]);
+    const comment = "Dopunite obrazloženje odabira teme.";
+    const due = "20. 12. 2030. 23:59";
+    const note = dialog.getByLabel("Komentar studentu");
+    const date = dialog.getByLabel("Rok dorade");
+    await note.fill(comment);
+    await date.fill(due);
+    const send = dialog.getByRole("button", { name: "Vrati na doradu" });
+    await expect(send).toBeEnabled();
+    expect(writes).toEqual([]);
+    await send.tap();
+    const warning = dialog.getByRole("alert");
+    await expect(warning).toContainText("Osvježite popis");
+    for (const [width, height] of [[568, 320], [320, 568]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(warning).toBeVisible();
+      await expect(note).toHaveValue(comment);
+      await expect(date).toHaveValue(due);
+      await expect(send).toBeDisabled();
+      await expect(dialog.getByTestId("skupno-result")).toHaveCount(0);
+      await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    await dialog.getByRole("button", { name: "Odustani" }).tap();
+    await expect(selectAll).toBeChecked();
+    await open.tap();
+    await expect(note).toHaveValue(comment);
+    await expect(date).toHaveValue(due);
+    await expect(send).toBeEnabled();
+    // Both works have the same revision number, but distinct submissions in name order.
+    expect(writes).toEqual([{ requestKey: expect.any(String), comment, revisionDueAt: "2030-12-20T22:59:00.000Z",
+      documentIds: ["izmisljeni-rad-ana", "izmisljeni-rad-sime"], expectedSubmissionIds: [ANA_SUBMISSION, SIME_SUBMISSION] }]);
+  });
+
+  test("refreshes revision 1 to 2 on touch and only resends the draft after explicit confirmation", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await session(page);
+    const base = `**/api/v1/teacher/assignments/${ASSIGNMENT}`;
+    const replacement = "c7000000-0000-4000-8000-000000000033";
+    const documentId = "izmisljeni-rad-ana";
+    const writes: Record<string, unknown>[] = [];
+    await page.route(base + "/submissions", route => writes.length === 0 ? route.fallback() :
+      route.fulfill(json({ submissions: [
+        { studentId: SIME, documentId: "izmisljeni-rad-sime", submitted: true, revision: 1, requestedMinute: "2026-12-15T21:30:00.000Z", afterDeadline: false },
+        { studentId: ANA, documentId, submitted: true, revision: 2, requestedMinute: "2026-12-16T22:00:00.000Z", afterDeadline: false },
+      ] })));
+    await page.route(base + "/submission-ids", route => {
+      if (!writes.length) return route.fallback();
+      const { documentIds } = route.request().postDataJSON() as { documentIds: string[] };
+      return route.fulfill(json({ items: documentIds.map(id => id === documentId
+        ? { documentId: id, revision: 2, submissionId: replacement }
+        : { documentId: id, revision: 1, submissionId: SIME_SUBMISSION }) }));
+    });
+    await page.route(base + "/returns-for-revision", route => {
+      expect(route.request().method()).toBe("POST");
+      writes.push(route.request().postDataJSON());
+      return route.fulfill(json({ error: "conflict", code: "conflict", messageKey: "errors.conflict",
+        status: 409, requestId: "00000000-0000-4000-8000-0000005b000e" }, 409));
+    });
+
+    await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
+    const ana = page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" });
+    const bar = page.getByTestId("skupno-bar");
+    const open = bar.getByRole("button", { name: "Vrati na doradu" });
+    const dialog = page.getByRole("dialog", { name: "Vraćanje na doradu" });
+    const send = dialog.getByRole("button", { name: "Vrati na doradu" });
+    const comment = "Provjerite zaključak.";
+    const due = "20. 12. 2030. 23:59";
+    await ana.tap();
+    await open.tap();
+    await dialog.getByLabel("Komentar studentu").fill(comment);
+    await dialog.getByLabel("Rok dorade").fill(due);
+    await send.tap();
+    await expect(dialog.getByRole("alert")).toContainText("Osvježite popis");
+    await page.setViewportSize({ width: 568, height: 320 });
+    await dialog.getByRole("button", { name: "Odustani" }).tap();
+    const refresh = bar.getByRole("button", { name: "Osvježi popis predaja" });
+    await expect(refresh).toBeVisible();
+    await expect(open).toBeDisabled();
+    await refresh.tap();
+    await expect(page.getByText("Revizija 2", { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(ana).toBeChecked();
+    await open.tap();
+    await expect(dialog.getByTestId("skupno-names").getByRole("listitem")).toHaveText(["Ana Kovač"]);
+    await expect(dialog.getByLabel("Komentar studentu")).toHaveValue(comment);
+    await expect(dialog.getByLabel("Rok dorade")).toHaveValue(due);
+    const expected = { requestKey: expect.any(String), comment, revisionDueAt: "2030-12-20T22:59:00.000Z", documentIds: [documentId] };
+    expect(writes).toEqual([{ ...expected, expectedSubmissionIds: [ANA_SUBMISSION] }]);
+    await send.tap();
+    await expect(dialog.getByRole("alert")).toContainText("Osvježite popis");
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual({ ...expected, expectedSubmissionIds: [replacement] });
+    expect(writes[1]!.requestKey).not.toBe(writes[0]!.requestKey);
+  });
 });

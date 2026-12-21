@@ -19,7 +19,7 @@ function editorOf(blocks: number): Editor {
     content: {
       type: "doc",
       content: Array.from({ length: blocks }, (_, i) => ({
-        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Izmišljeni odlomak ${i}.` }],
+        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Ogledni odlomak ${i}.` }],
       })),
     },
   });
@@ -56,6 +56,62 @@ function caretIn(editor: Editor, index: number): void {
 }
 
 describe("LongChapterWindow", () => {
+  it("moves the model caret immediately for Ctrl+Home and Ctrl+End without capturing composition or other shortcuts", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 90, hi: 110 });
+    caretIn(editor, 100);
+    const plugin = longChapterKey.get(editor.state)!;
+    const press = (key: string, extra: Partial<KeyboardEvent> = {}) => {
+      const view = { state: editor.state, editable: true, dispatch: editor.view.dispatch.bind(editor.view) };
+      return plugin.props.handleKeyDown!.call(plugin, view as typeof editor.view, { key, ctrlKey: true, ...extra } as KeyboardEvent);
+    };
+    expect(press("End", { shiftKey: true, altKey: true })).toBe(false);
+    expect(press("Home", { metaKey: true })).toBe(false);
+    expect(press("End", { isComposing: true })).toBe(false);
+    expect(press("Home", { ctrlKey: false })).toBe(false);
+    expect(selectedBlock(editor.state)).toBe(100);
+    expect(press("Home")).toBe(true);
+    editor.view.dispatch(editor.state.tr.insertText("Prvi"));
+    expect(press("End")).toBe(true);
+    editor.view.dispatch(editor.state.tr.insertText("Zadnji"));
+    expect(editor.state.doc.firstChild!.textContent).toBe("PrviOgledni odlomak 0.");
+    expect(editor.state.doc.lastChild!.textContent).toBe("Ogledni odlomak 249.Zadnji");
+  });
+
+  for (const modifier of ["ctrlKey", "metaKey"] as const) {
+    it(`keeps both ends of a Shift selection drawn with ${modifier}, then inserts immediately`, () => {
+      const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+      viewportIs(editor, { lo: 90, hi: 110 });
+      caretIn(editor, 100);
+      const anchor = editor.state.selection.anchor;
+      const plugin = longChapterKey.get(editor.state)!;
+      const press = (key: string, shiftKey: boolean) => {
+        const view = { state: editor.state, editable: true, dispatch: editor.view.dispatch.bind(editor.view) };
+        const event = { key, ctrlKey: modifier === "ctrlKey", metaKey: modifier === "metaKey", shiftKey } as KeyboardEvent;
+        expect(plugin.props.handleKeyDown!.call(plugin, view as typeof editor.view, event)).toBe(true);
+      };
+      press("End", true);
+      viewportIs(editor, { lo: 240, hi: 249 });
+      expect(editor.state.selection.anchor).toBe(anchor);
+      expect(editor.state.selection.head).toBe(editor.state.doc.content.size - 1);
+      expect(near(editor)).toContain(100);
+      expect(near(editor)).not.toContain(170);
+      press("Home", true);
+      viewportIs(editor, { lo: 0, hi: 10 });
+      expect(editor.state.selection.anchor).toBe(anchor);
+      expect(editor.state.selection.head).toBe(1);
+      expect(near(editor)).toContain(100);
+      press("Home", false);
+      expect(editor.state.selection.empty).toBe(true);
+      expect(near(editor)).not.toContain(100);
+      editor.view.dispatch(editor.state.tr.insertText("Č"));
+      press("End", false);
+      editor.view.dispatch(editor.state.tr.insertText("ž🌿"));
+      expect(editor.state.doc.firstChild!.textContent).toBe("ČOgledni odlomak 0.");
+      expect(editor.state.doc.lastChild!.textContent).toBe("Ogledni odlomak 249.ž🌿");
+    });
+  }
+
   it("decorates nothing and sets no root attribute in a short document", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
     expect(near(editor)).toEqual([]);

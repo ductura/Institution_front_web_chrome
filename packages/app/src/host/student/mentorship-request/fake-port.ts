@@ -8,19 +8,19 @@ import type { MentorshipCall } from "../../../../../../src/client/mentorship-req
 import type { MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
 
 // The mentored works still show a title; neither request contract has one.
-const FAKE_TITLE = "Izmišljeni naslov završnog rada";
+const FAKE_TITLE = "Ogledni naslov završnog rada";
 type Stored = { -readonly [K in keyof StudentMentorshipRequest]: StudentMentorshipRequest[K] } & { studentName: string; title: string; reason?: string };
 const ok = (body: unknown, status = 200) => ({ ok: true as const, status, body });
 const fail = (status: number, code: string) => ({ ok: false as const, status, code });
 
 export const FAKE_TEACHERS = [
-  { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Izmišljeni" }, department: "Izmišljeni odsjek" },
-  { teacherId: "10000000-0000-4000-8000-000000000002", name: { givenName: "Ana", familyName: "Izmišljena" }, department: null },
+  { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Ogledni" }, department: "Ogledni odsjek" },
+  { teacherId: "10000000-0000-4000-8000-000000000002", name: { givenName: "Ana", familyName: "Ogledna" }, department: null },
 ] as const;
 
 const nameParts = (name: string) => ({ givenName: name.split(" ")[0] ?? "", familyName: name.split(" ").slice(1).join(" ") });
 
-export function fakeMentorshipServer(studentName = "Iva Izmišljena") {
+export function fakeMentorshipServer(studentName = "Iva Ogledna") {
   const rows: Stored[] = [];
   let next = 1;
   const id = () => `00000000-0000-4000-8000-${String(next++).padStart(12, "0")}`;
@@ -60,15 +60,19 @@ export function fakeMentorshipServer(studentName = "Iva Izmišljena") {
         })),
       });
     }
-    const body = input.body as { requestId: string; decision: "approve" | "decline"; reason?: string };
-    const row = find(body.requestId);
-    // Like the server: an unknown request is a 409, the same as a decided one.
-    if (row === undefined || row.state !== "requested") return fail(409, "conflict");
-    row.state = body.decision === "approve" ? "approved" : "declined";
+    const requestId = input.params?.requestId ?? "";
+    const approve = call === "mentorship.request-approve.post";
+    const row = find(requestId);
+    // Like the server: an unknown request is a 404; a repeated approval answers the same mentorship.
+    if (row === undefined) return fail(404, "not_found");
+    if (approve && row.state === "approved") return ok({ requestId, state: "approved", mentorshipId: row.mentorshipId });
+    if (row.state !== "requested") return fail(409, "conflict");
+    row.state = approve ? "approved" : "declined";
     row.endedAt = clock();
-    row.mentorshipId = body.decision === "approve" ? row.requestId : null;
-    if (body.reason !== undefined) row.reason = body.reason;
-    return ok(body.decision === "approve" ? { decision: "approve", mentorshipId: row.requestId } : { decision: "decline" });
+    row.mentorshipId = approve ? row.requestId : null;
+    const reason = input.body?.reason;
+    if (reason !== undefined) row.reason = reason;
+    return ok(approve ? { requestId, state: "approved", mentorshipId: row.requestId } : { requestId, state: "declined" });
   };
 
   const works: MentoredWorksCall = async () => ok({

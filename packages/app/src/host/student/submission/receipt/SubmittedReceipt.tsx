@@ -21,7 +21,6 @@ import { wordCount } from "../submit/model";
 import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
-import { Engraving } from "../../../teacher/n06/StudioPaper";
 import { replayLink } from "../../../teacher/n09/entry";
 import styles from "../../../submitted/overview.module.css";
 import SheetSummary from "../sheet/SheetSummary";
@@ -109,9 +108,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
       <SubmittedOverview role="student" revision={revision} submittedAt={screen.read.receipt.payload.requestedAt} replayHref={replay}
         sessions={matches && summary.kind === "ready" ? summary.summary.sessions.items : undefined}
         heading={<div className={styles.heading}>
-          <Engraving />
-          <span>{course || "Predani rad"}</span>
-          <h2>{title || "Pregled predaje"}</h2>
+          <h2>{title || course || "Pregled predaje"}</h2>
         </div>}>
         <a href={screen.workHref}>Otvori rad</a>
         <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>

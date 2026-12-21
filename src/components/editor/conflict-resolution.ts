@@ -14,9 +14,10 @@
  */
 import type { Editor } from "@tiptap/core";
 
-import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4 } from "@/domain/document";
+import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4Plus } from "@/domain/document";
 import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
+import { conflictDetails, type ConflictDetail } from "./conflict-details";
 import type { SheetDocument } from "./evidence-session";
 
 export type ConflictChoice = "server" | "mine";
@@ -122,9 +123,9 @@ export function conflictParts(local: string, server: string): ConflictPart[] {
  * change like an edit of the author (`onUpdate`). False when the sheet is not
  * writable or the document is refused.
  */
-export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 | 3 | 4): boolean {
+export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 | 3 | 4 | 5): boolean {
   if (!editor.isEditable) return false;
-  if (sheet === 4) return replaceWithStoredDocumentV4(editor.view, doc as CanonicalDocumentV4).ok;
+  if (sheet === 4 || sheet === 5) return replaceWithStoredDocumentV4(editor.view, doc as CanonicalDocumentV4Plus).ok;
   return sheet === 3
     ? replaceWithStoredDocumentV3(editor.view, doc as CanonicalDocumentV3).ok
     : replaceWithStoredDocument(editor.view, doc as CanonicalDocument).ok;
@@ -150,7 +151,7 @@ export function outcomeMessage(
 export type ConflictShown =
   | { kind: "unavailable" }
   | { kind: "signed-out" }
-  | { kind: "ready"; parts: ConflictPart[] };
+  | { kind: "ready"; parts: ConflictPart[]; details: ConflictDetail[] };
 
 /**
  * ED-86 (review of web#1380): the dialog's view of the server's version as it was read. An ended
@@ -158,7 +159,9 @@ export type ConflictShown =
  */
 export function shownFor(server: SheetDocument | "signed-out" | null, local: SheetDocument | null): ConflictShown {
   if (server === "signed-out") return { kind: "signed-out" };
-  return server && local ? { kind: "ready", parts: conflictParts(documentText(local), documentText(server)) } : { kind: "unavailable" };
+  if (!server || !local) return { kind: "unavailable" };
+  const details = local.schemaVersion === 5 && server.schemaVersion === 5 ? conflictDetails(local, server) : [];
+  return { kind: "ready", parts: conflictParts(documentText(local), documentText(server)), details };
 }
 
 /** What the sheet offers the dialog while the work is in CONFLICT. */

@@ -6,8 +6,8 @@ import { keepGutter, readGutter, watchGutter } from "./gutter-pref";
 afterEach(() => window.localStorage.clear());
 
 describe("gutter preference", () => {
-  it("is on until the person turns it off, and tells those who follow it", () => {
-    expect(readGutter()).toBe(true);
+  it("is off until the person turns it on, and tells those who follow it", () => {
+    expect(readGutter()).toBe(false);
     const heard = vi.fn();
     const stop = watchGutter(heard);
     keepGutter(false);

@@ -12,8 +12,12 @@ import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
+import { mentorViewHr, setMentorView, toggleMentorView, useMentorPreviewAvailable, useMentorView } from "./experience/mentor-view";
 import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
+import { SaveStateDialog } from "./save-state/SaveStateDialog";
+import { requestConflictDialog, useSaveStateShown } from "./save-state/save-state-store";
+import { saveStateHr } from "./save-state/save-state-view";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
 
@@ -37,6 +41,8 @@ export type WorkspaceTopBarProps = {
   readonly readOnly?: boolean;
   /** No document is open yet: writing modes, mentor view and submission wait for it. */
   readonly inert?: boolean;
+  /** ED-OGL-1: why the bar is inert, said in the tooltip of every control that waits (absent: no tooltip of its own). */
+  readonly inertReason?: string;
   /**
    * WEB-NUZ-PREDAJA-1 (P-17): a hook of the host that counts what is left before the submission
    * (the rehearsal's "Što još fali"); null while it cannot say. Constant for the bar's life.
@@ -50,8 +56,8 @@ export type WorkspaceTopBarProps = {
 };
 
 /**
- * What the shell puts between the title and the actions (the view switch
- * "Pisanje / Kako vidi nastavnik", prototype `.seg`). The host provides it; without a
+ * What the shell puts between the title and the actions (the shortcut list's host; the view
+ * switch to a separate teacher page is gone, ED-MENTOR-POGLED). The host provides it; without a
  * provider the bar has nothing there.
  */
 export const TopBarSlot = createContext<ReactNode>(null);
@@ -59,7 +65,7 @@ export const TopBarSlot = createContext<ReactNode>(null);
 /** The shell's buttons at the start of the prototype's `.nf2h` group: "Povijest" and "Prečaci" (before the sheet colour). */
 export const TopBarToolsSlot = createContext<ReactNode>(null);
 
-/** What the shell puts after "Predaja rada": the app's own layout menu (the prototype has no such control). */
+/** The student's "Reprodukcija" link: beside the mode tabs on wide bars, after "Predaja rada" where the tabs are hidden. */
 export const TopBarEndSlot = createContext<ReactNode>(null);
 
 /**
@@ -114,9 +120,63 @@ export const ReadingSlot = createContext<{ active: boolean; change: (active: boo
 export const ReviewSlot = createContext<{ active: boolean; resume: () => void } | null>(null);
 
 const MODES = { label: "Način rada", write: WORK_EXPERIENCE_MODES[0].label, read: WORK_EXPERIENCE_MODES[1].label,
-  check: WORK_EXPERIENCE_MODES[2].label, mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
+  check: WORK_EXPERIENCE_MODES[2].label, mentor: mentorViewHr.button, submit: "Predaj rad" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
+
+/** Render the same three modes for readers and writers. The reader cannot enter writing mode. */
+export function WorkspaceModes({ readOnly, inert = false, inertReason, before = null, end }: {
+  readOnly: boolean; inert?: boolean; inertReason?: string | undefined; before?: number | null; end: ReactNode;
+}) {
+  const reading = useContext(ReadingSlot);
+  const review = useContext(ReviewSlot);
+  const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
+  return (<>
+    <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+      disabled={inert || readOnly} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); (review?.resume ?? (() => reading?.change(false)))(); }} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
+    <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+      disabled={inert || (!reading && !readOnly)} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); if (readOnly) review?.resume(); else reading?.change(true); }} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
+    {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
+    <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+      disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { setMentorView(false); reading?.change(false); requestPanel("review"); }}
+      aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
+      title={inert && inertReason ? inertReason : before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
+      <Icon name="check" />{MODES.check}
+    </button>
+    {/* Daniel 20. 12.: "Reprodukcija" (not in the sample) sits with the modes, beside Provjera; below 761 px it stays at the end. */}
+    {end === null ? null : <span className={styles.tabEnd}>{end}</span>}
+  </>);
+}
+
+/** Shared layout for both roles. Each host supplies only actions it can perform. */
+export function WorkspaceHeader({
+  title, subtitle, context, dueAt, now, backHref, backLabel, barLabel, tabs, tabsLabel, actions, teacherLive,
+}: {
+  title: string | null; subtitle?: string | null; context?: string | null; dueAt?: string | null; now?: number | undefined;
+  backHref: string; backLabel: string; barLabel: string; tabs: ReactNode; tabsLabel: string; actions: ReactNode; teacherLive?: boolean;
+}) {
+  const center = useContext(TopBarCenterSlot);
+  return (
+    <header className={`${styles.bar} ${styles.one}`} aria-label={barLabel} data-one-bar="" data-teacher-live={teacherLive ? "" : undefined}>
+      <span className={styles.lead}>
+        <a className={`${styles.mark} ${styles.brand}`} href={backHref} title={backLabel} aria-label={`Ductura: ${backLabel.replace("← ", "")}`}>
+          <DucturaMark className={styles.markIcon} />
+          <span className={styles.wordmark} aria-hidden="true">Ductura</span>
+        </a>
+        <span className={styles.named}>
+          <span className={styles.titleRow}>
+            {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}
+            <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
+          </span>
+          {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
+        </span>
+      </span>
+      <div className={styles.center}>{center}</div>
+      <nav className={styles.tabs} aria-label={tabsLabel}>{tabs}</nav>
+      <div className={styles.group}>{actions}</div>
+    </header>
+  );
+}
 
 /**
  * The top bar as it renders for one network state and sheet theme (VIZ-E1,
@@ -138,73 +198,59 @@ export function WorkspaceTopBarView({
   now,
   readOnly = false,
   inert = false,
+  inertReason,
   online,
   theme,
   onTheme,
   before = null,
   saved = null,
-}: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null; saved?: SaveChip | null }) {
+  onSaveState,
+}: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null; saved?: SaveChip | null; onSaveState?: () => void }) {
   const light = theme === "light";
   const slot = useContext(TopBarSlot);
   const tools = useContext(TopBarToolsSlot);
   const end = useContext(TopBarEndSlot);
   const center = useContext(TopBarCenterSlot);
-  const reading = useContext(ReadingSlot);
-  const review = useContext(ReviewSlot);
-  const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
+  const previewAvailable = useMentorPreviewAvailable();
+  const mentorOn = useMentorView();
   if (center !== null) {
     return (
-      <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
-        <span className={styles.lead}>
-          {/* STUD-3 (package `.logoArea` + `.brand`): the swallow and the word "Ductura" in the serif face; the link keeps its name. */}
-          <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <svg aria-hidden="true" className={styles.markIcon} viewBox="0 0 52 46"><path fill="#f3d9a1" d="M1 4C13 6 24 11 32 19L38 15Q42 11 46 14L52 15L46 17Q44 21 38 24L28 30L8 45L17 29L4 33L22 22Z"/><path fill="#cdab69" d="M1 4L32 19L22 22Z M22 22L39 19L17 29L4 33Z"/><path fill="#ac8647" d="M17 29L27 27L8 45Z"/><path fill="#e1be7a" d="M21 13L15 0Q31 10 34 17L32 18Z"/></svg>
-            <span className={`${styles.brandWord} ${styles.wordmark}`} aria-hidden="true">Ductura</span>
-          </a>
-          <span className={styles.named}>
-            <span className={styles.titleRow}>
-              {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}
-              <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
-            </span>
-            {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
-          </span>
-        </span>
-        <div className={styles.center}>{center}</div>
-        <nav className={styles.tabs} aria-label={MODES.label}>
-          <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || readOnly} onClick={review?.resume ?? (() => reading?.change(false))} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
-          <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || (!reading && !readOnly)} onClick={() => readOnly ? review?.resume() : reading?.change(true)} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
-          {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
-          <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { reading?.change(false); requestPanel("review"); }}
-            aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
-            title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
-            <Icon name="check" />{MODES.check}
-          </button>
-        </nav>
-        <div className={styles.group}>
+      <WorkspaceHeader title={title} subtitle={subtitle} context={context} dueAt={dueAt} now={now}
+        backHref={appHref(base, "/student/moji-zadaci")} backLabel={t.workspace.backToAssignments}
+        barLabel={t.workspace.barLabel} tabsLabel={MODES.label}
+        tabs={<WorkspaceModes readOnly={readOnly} inert={inert} inertReason={inertReason} before={before} end={end} />}
+        actions={<>
           {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
-          {saved === null ? null : (
+          {/* ED-OGL-6 §12: with a live status bar it is the sample's `saveState` button that opens "Spremanje". */}
+          {saved === null ? null : onSaveState ? (
+            <button type="button" className={`${styles.cloud} ${styles.chipBtn}`} data-cloud={saved.dot} aria-label={`${saveStateHr.open}: ${saved.text}`} title={saved.text}
+              aria-haspopup="dialog" onClick={onSaveState}>
+              <Icon name="cloud" />
+            </button>
+          ) : (
             <span className={styles.cloud} data-cloud={saved.dot} role="img" aria-label={saved.text} title={saved.text}>
               <Icon name="cloud" />
             </span>
           )}
-          {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
+          {/* The shell's slot gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
-            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
+            {/* ED-OGL-6 §12: with a live status bar the chip is the sample's `.saved` button that opens "Spremanje". */}
+            {saved === null ? null : onSaveState
+              ? <button type="button" className={`${styles.savedChip} ${styles.chipBtn}`} data-save={saved.dot} title={saved.text} aria-label={`${saveStateHr.open}: ${saved.text}`} aria-haspopup="dialog" onClick={onSaveState}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></button>
+              : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
-            {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher} disabled={inert}
-              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
-            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} onTab />
-            {end}
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
+              title={inert && inertReason ? inertReason : !readOnly ? mentorViewHr.comments : mentorOn ? mentorViewHr.on : mentorViewHr.off}
+              aria-label={MODES.mentor} aria-pressed={readOnly && previewAvailable ? mentorOn : undefined} data-mentor-switch="" disabled={inert || (readOnly && !previewAvailable)}
+              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")}><Icon name="eye" /><span>{MODES.mentor}</span></button>
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
+            {end === null ? null : <span className={styles.endNarrow}>{end}</span>}
           </span>
-        </div>
-      </header>
+        </>}
+      />
     );
   }
   return (
@@ -248,8 +294,8 @@ export function WorkspaceTopBarView({
  * the reason beside it, never a link that fails. Nothing on a read only work.
  */
 export function WorkSubmitEntryView({
-  assignmentId, base = "", readOnly = false, inert = false, online, before = null, name, onTab = false,
-}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null; name?: string; onTab?: boolean }) {
+  assignmentId, base = "", readOnly = false, inert = false, inertReason, online, before = null, name, onTab = false,
+}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert" | "inertReason"> & { online: boolean; before?: number | null; name?: string; onTab?: boolean }) {
   // STUD-3: in the one bar the count sits on the Provjera tab and the button carries the send icon; the name still says it.
   const things = before !== null && before > 0 ? beforeCountText(before) : null;
   const count = onTab || before === null || before <= 0 ? null : before;
@@ -266,7 +312,7 @@ export function WorkSubmitEntryView({
   // STUD-1: on a phone the button is the package's "Predaj rad" with the send icon (the name read aloud stays the whole one).
   const body = <>{sendIcon}{names}<span className={styles.phoneLabel} aria-hidden="true">{rehearsal.submitPhone}</span></>;
   if (readOnly) return null;
-  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole}>{body}</button>;
+  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole} title={inertReason}>{body}</button>;
   if (!online) {
     return (
       <span className={styles.submit}>
@@ -298,23 +344,22 @@ function openSubmitDialog(event: MouseEvent<HTMLAnchorElement>) {
   if (requestSubmitDialog()) event.preventDefault();
 }
 
-/**
- * "Predaja rada" in the right panel's work tab (prototype features.js, the "Predaja" block): the same link and the
- * same count the top bar had.
- */
-export function WorkSubmitEntry({ useBeforeCount = noCount, ...props }: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert" | "useBeforeCount">) {
-  const online = useOnline();
-  const before = useBeforeCount();
-  return <section className={styles.panelSubmit} aria-label={t.workspace.submitWork}><WorkSubmitEntryView {...props} online={online} before={before} /></section>;
-}
-
 /** The top bar of /rad/[assignmentId], reading the browser's network and the page's sheet theme. */
 export default function WorkspaceTopBar({ useBeforeCount = noCount, ...props }: WorkspaceTopBarProps) {
   const online = useOnline();
   const theme = useSheetTheme();
   const before = useBeforeCount();
   const saved = useSaveChip();
-  return <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} saved={saved} />;
+  const shown = useSaveStateShown();
+  const [stateOpen, setStateOpen] = useState(false);
+  // ED-OGL-6 §12: "Spremanje" only beside a live status bar; on a conflict it leads to the conflict dialog when one is shown.
+  const onSaveState = shown === null ? undefined : () => { if (shown.level === "conflict" && requestConflictDialog()) return; setStateOpen(true); };
+  return (
+    <>
+      <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} saved={saved} onSaveState={onSaveState} />
+      {stateOpen && shown !== null ? <SaveStateDialog shown={shown} onClose={() => setStateOpen(false)} /> : null}
+    </>
+  );
 }
 
 /**

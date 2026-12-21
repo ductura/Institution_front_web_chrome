@@ -24,7 +24,7 @@ let calls: { method: string; path: string; search: string; body: unknown }[] = [
 let post: () => Response = () => json(200, { id: NEW, groups: [{ id: GROUP, name: "Grupa A" }] });
 
 const mine = (year: string) => ({ academicYear: year, courses: year === "2026/2027" ? [{
-  courseId: COURSE, name: "Izmišljeni seminar", students: 3, holder: { personId: T1, name: { givenName: "Ana", familyName: "Izmišljena" } }, team: [],
+  courseId: COURSE, name: "Ogledni seminar", students: 3, holder: { personId: T1, name: { givenName: "Ana", familyName: "Ogledna" } }, team: [],
   groups: [{ groupId: GROUP, name: "Grupa A", students: 2, teachers: [] }, { groupId: "77777777-7777-4777-8777-777777777777", name: "Grupa B", students: 1, teachers: [] }],
 }] : [] });
 
@@ -37,7 +37,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   if (url.pathname.endsWith("/admin/courses")) return json(200, mine(url.searchParams.get("academicYear") ?? ""));
   if (url.pathname.endsWith("/teachers")) {
     return json(200, { pending: [], confirmed: [
-      { personId: T1, name: { givenName: "Ana", familyName: "Izmišljena" }, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false },
+      { personId: T1, name: { givenName: "Ana", familyName: "Ogledna" }, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false },
       { personId: T2, name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
     ] });
   }
@@ -111,15 +111,15 @@ describe("Novi kolegij", () => {
     expect(text()).toContain(t.errors.nameRequired);
     expect(text()).toContain(t.errors.holderRequired);
 
-    await type(field("input", t.name), "Novi izmišljeni kolegij");
+    await type(field("input", t.name), "Novi ogledni kolegij");
     await pick(field("select", t.holder), T2);
     await type(field("textarea", t.groups), "Grupa 1\nGrupa 2");
     await click(buttons(t.submit)[0]!);
 
     expect(writes()).toEqual([{ method: "POST", path: "/api/v1/institution/admin/courses", search: "", body: {
-      name: "Novi izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", holderId: T2, groups: ["Grupa 1", "Grupa 2"],
+      name: "Novi ogledni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", holderId: T2, groups: ["Grupa 1", "Grupa 2"],
     } }]);
-    expect(text()).toContain("Kolegij „Novi izmišljeni kolegij” je izrađen za akademsku godinu 2026./2027.");
+    expect(text()).toContain("Kolegij „Novi ogledni kolegij” je izrađen za akademsku godinu 2026./2027.");
     expect(text()).toContain("Prenesi zadatke u drugi kolegij");
     // The list is read again after the answer.
     expect(calls.filter((c) => c.path.endsWith("/admin/courses") && c.method === "GET")).toHaveLength(2);
@@ -129,18 +129,18 @@ describe("Novi kolegij", () => {
     post = () => refusal(409, "conflict");
     await show();
     await openForm();
-    await type(field("input", t.name), "Izmišljeni seminar");
+    await type(field("input", t.name), "Ogledni seminar");
     await pick(field("select", t.holder), T1);
     await click(buttons(t.submit)[0]!);
     expect(text()).toContain(t.outcome.conflict);
     expect(text()).not.toContain("je izrađen");
-    expect(field<HTMLInputElement>("input", t.name).value).toBe("Izmišljeni seminar");
+    expect(field<HTMLInputElement>("input", t.name).value).toBe("Ogledni seminar");
   });
 
   it("says a 422, a 403 and an ended sign-in, each with its own line", async () => {
     await show();
     await openForm();
-    await type(field("input", t.name), "Izmišljeni seminar");
+    await type(field("input", t.name), "Ogledni seminar");
     await pick(field("select", t.holder), T1);
     for (const [status, code, line] of [[422, "invalid_input", t.outcome.invalid], [403, "forbidden", t.outcome.forbidden], [401, "unauthorized", t.outcome.unauthorized]] as const) {
       post = () => refusal(status, code);
@@ -168,7 +168,7 @@ describe("Kolegij za sljedeću godinu", () => {
     await show();
     await click(buttons(t.nextYear.action)[0]!);
     expect(dialog().hasAttribute("open")).toBe(true);
-    expect(field<HTMLInputElement>("input", t.name, dialog()).value).toBe("Izmišljeni seminar");
+    expect(field<HTMLInputElement>("input", t.name, dialog()).value).toBe("Ogledni seminar");
     expect(field<HTMLSelectElement>("select", t.academicYear, dialog()).value).toBe("2027/2028");
     expect(field<HTMLSelectElement>("select", t.holder, dialog()).value).toBe(T1);
     expect(field<HTMLTextAreaElement>("textarea", t.groups, dialog()).value).toBe("Grupa A\nGrupa B");
@@ -176,7 +176,7 @@ describe("Kolegij za sljedeću godinu", () => {
 
     await click([...dialog().querySelectorAll("button")].find((b) => b.textContent === t.submit)!);
     expect(writes()).toEqual([{ method: "POST", path: "/api/v1/institution/admin/courses", search: "", body: {
-      name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: T1, groups: ["Grupa A", "Grupa B"],
+      name: "Ogledni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: T1, groups: ["Grupa A", "Grupa B"],
     } }]);
     // The outcome leads to the list of the new year, and the dialog is gone.
     expect(document.querySelector("dialog")).toBeNull();

@@ -17,12 +17,18 @@ import { CommentCardHost } from "./CommentCard";
 import { studentFeed } from "./student-feed";
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
+import { openMore, pickMore } from "./more-window.test-utils";
 import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false }));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false,
+  useLocalIsolatedEditIfAny: () => null,
+}));
 
 describe("CommentsHost (student)", () => {
   let root: Root | undefined;
@@ -57,6 +63,43 @@ describe("CommentsHost (student)", () => {
     expect(route.calls[1]!.body).toMatchObject({ body: "Izvor je dodan." });
     expect(host.textContent).toContain("Izvor je dodan.");
     expect(host.textContent).toContain(t.saved);
+  });
+
+  it.each(["send", "session", "document", "signOut", "submit"])("keeps the draft on panel remount, clears it on %s", async (action) => {
+    const { host, route } = await mount(false);
+    const feed = studentFeed();
+    const props = { feed, editor: null, documentId: "doc-demo-1", session: null, submitted: false };
+    const show = async () => { await act(async () => { root?.render(h(CommentsHost, props)); }); };
+    const close = async () => { await act(async () => { root?.render(null); }); };
+    const open = async () => { await act(async () => { button(host, t.reply)!.click(); }); };
+    const field = () => host.querySelector<HTMLTextAreaElement>("[data-reply-editor] textarea")!;
+    await show();
+    await open();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), "Moje obrazloženje.");
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await close();
+    expect(feed.snapshot()).toBeNull();
+    await show();
+    expect(host.querySelector("[data-reply-draft]")?.textContent).toBe(t.unsentReply);
+    expect(field()).toBeNull();
+    await open();
+    expect(field().value).toBe("Moje obrazloženje.");
+    expect(route.calls.filter(c => c.action === "reply")).toHaveLength(0);
+    await act(async () => {
+      if (action === "send") button(host, t.send)!.click();
+      else root?.render(h(CommentsHost, { ...props,
+        documentId: action === "document" ? "doc-demo-2" : props.documentId,
+        session: action === "session" ? { tag: "other", at: 1 } : null,
+        signedOut: action === "signOut", submitted: action === "submit" }));
+    });
+    await close();
+    await show();
+    expect(host.querySelector("[data-reply-draft]")).toBeNull();
+    await open();
+    expect(field().value).toBe("");
+    expect(route.calls.filter(c => c.action === "reply")).toHaveLength(action === "send" ? 1 : 0);
   });
 
   const tick = async (ms = REVIEW_REFRESH_MS) => {
@@ -226,23 +269,23 @@ describe("CommentsHost (student)", () => {
     try {
       await act(async () => { root?.render(h(CommentsHost, { editor, replayHref: "/student/radni-prostor/x/reprodukcija", documentId: "doc-demo-1", session: null, submitted: false })); });
       await show([intro, anchored, methods, duplicate], intro.id);
-      await press(t.scopeChapter);
+      await pickMore(t.scope, "chapter");
       expect(thread()?.getAttribute("data-cid")).toBe(id);
       expect(thread()?.textContent).not.toContain(t.textGone);
 
       expect(thread()?.querySelector("a[data-comment-replay]")?.getAttribute("href"))
         .toBe("/student/radni-prostor/x/reprodukcija?odlomak=" + nodeId + "&nit=" + id);
-      await show([intro, duplicate, methods, anchored], intro.id);
-      expect(thread()).toBeUndefined();
+      await show([intro, duplicate, methods, anchored], intro.id);      expect(thread()).toBeUndefined();
       await act(async () => { editor.commands.setTextSelection(editor.state.doc.content.size - 2); });
-      expect(host.textContent).toContain("2. Metoda");
+      await openMore();
+      expect(host.querySelector("dialog [data-more-where]")?.textContent).toBe("2. Metoda");
       expect(thread()?.getAttribute("data-cid")).toBe(id);
       await press(t.show);
       const { from, to, $from } = editor.state.selection;
       expect($from.parent.attrs.nodeId).toBe(nodeId);
       expect(editor.state.doc.textBetween(from, to)).toBe(ANCHOR.quote);
 
-      await press(t.scopeWork);
+      await pickMore(t.scope, "work");
       await show([intro, duplicate, methods, paragraph(nodeId, passage + " " + passage)], methods.id);
       expect(thread()?.textContent).toContain(t.textGone);
       expect(button(host, t.show)).toBeUndefined();

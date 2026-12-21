@@ -24,7 +24,7 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
   const { assignmentId, documentId, revision } = initial;
   const corrected = { ...initial, revision: revision + 2, submissionId: "00000000-0000-4000-8000-000000000022",
     requestedAt: "2026-12-20T22:05:11.000000Z", signedAt: "2026-12-20T22:05:12.000000Z" };
-  const comment = "Izmišljena uputa za doradu zaključka.";
+  const comment = "Ogledna uputa za doradu zaključka.";
   const revisionDueAt = "2026-12-20T22:59:00.000Z";
   const returnedAt = "2026-12-20T21:40:00.000Z";
   const id = "00000000-0000-4000-8000-000000000a06";
@@ -39,7 +39,8 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
       return Response.json({ status: "submitted", receipt });
     }
     if (path === `/api/v1/works/${documentId}/return-for-revision` && body.revisionDueAt === revisionDueAt) {
-      return Response.json({ id, state: "returned_for_revision", round: 1, returnedAt, ...body });
+      expect(body).toEqual({ comment, revisionDueAt, expectedSubmissionId: initial.submissionId });
+      return Response.json({ id, state: "returned_for_revision", round: 1, returnedAt, comment: body.comment, revisionDueAt: body.revisionDueAt });
     }
     if (path === `/api/v1/works/${documentId}/revision-due`) {
       return Response.json({ returned: { round: 1, revisionDueAt, returnedAt } });
@@ -50,7 +51,7 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
   const client = createApi(api);
   const input = { assignmentId, documentId, revision };
   expect(nextOf(await submitWork(input, { api }))).toEqual({ go: "receipt" });
-  const result = await returnWorkForRevision(documentId, comment, revisionDueAt, client);
+  const result = await returnWorkForRevision(documentId, comment, revisionDueAt, initial.submissionId, client);
   assert(result.kind === "returned");
   const notification = { id, targetId: assignmentId, documentId, comment: result.round.comment,
     revisionDueAt: result.round.revisionDueAt, createdAt: result.round.returnedAt, readAt: null };

@@ -12,6 +12,8 @@ import {
   trustedTypesReportOnlyPolicy,
 } from "@/lib/security/content-security-policy";
 
+import { EDITOR_LOOK_HEADER, isEditorLookPath } from "../packages/app/src/host/editor/shell/editor-look-path";
+
 // DAN-489 (M1.6b), ported from Ductus middleware.ts at 0cdb0f1f (OSN-W4): a
 // new nonce and Content-Security-Policy for every page request. Next.js reads
 // the nonce from the request header and puts it on its own scripts; the
@@ -47,6 +49,9 @@ export function middleware(request: NextRequest) {
   });
   const headers = new Headers(request.headers);
   headers.set("content-security-policy", policy);
+  // ED-OGL-OSNOVA: the root layout puts data-editor-look on <html> from this header, so the editor look is in the first HTML.
+  headers.delete(EDITOR_LOOK_HEADER);
+  if (isEditorLookPath(request.nextUrl.pathname)) headers.set(EDITOR_LOOK_HEADER, "1");
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("content-security-policy", policy);
   if (reportOnlyEnabled(process.env.DUCTURA_CSP_REPORT_ONLY)) {

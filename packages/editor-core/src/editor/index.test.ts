@@ -5,11 +5,15 @@ import * as entry from "./index";
 // DAN-927 (927-b1): the public names of the editor-core entry @/editor.
 // A change here is a change of the package surface and needs review.
 const PUBLIC_NAMES = [
+    // ED-OGL-POPISI: the document v5 editor (extensions-v5.ts).
+    "BLOCK_ATOM_FIELDS_V5", "BulletItemV5", "ImageV5", "MAX_EDITOR_LIST_LEVEL", "OrderedItemV5", "ParagraphV5",
+    "SchemaV5Marker", "Strike", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "isEditorV5",
+    "listItemBackspaceV5", "listItemEnterV5", "pastedListLevel", "shiftListLevel", "tiptapToCanonicalV5",
     "ArrowCollapse", "BULLET_ITEM", "BULLET_ITEM_HTML_ATTRIBUTE", "BULLET_ITEM_HTML_VALUE", "BULLET_MARKER",
-    "BulletItem", "CITATION", "CITATION_FORM_META", "CITATION_HTML_ATTRIBUTE",
+    "BulletItem", "CITATION", "CITATION_HTML_ATTRIBUTE",
     "CITATION_LOCATOR_HTML_ATTRIBUTE", "CITATION_SOURCE_HTML_ATTRIBUTE", "CITATION_UNMARK_META",
     "CaptureError", "ChapterNumbers", "Citation", "DEFAULT_PLACEHOLDER", "DocumentV2", "EVENT_QUIET_MS",
-    "EvidenceRecorder", "F1_EXTENSION_NAMES", "F1_HEADING_LEVELS", "FIND_REPLACE_META", "FindReplaceHistory",
+    "EvidenceRecorder", "F1_EXTENSION_NAMES", "F1_HEADING_LEVELS", "FindReplaceHistory",
     "ID_CARRYING_TYPES", "INTEROP_ERROR_CODES", "MAX_REPLACE_ALL", "MAX_SEGMENT_EVENTS",
     "MAX_SEGMENT_SPAN_MS", "NODE_ID_ATTRIBUTE", "NODE_ID_HTML_ATTRIBUTE", "NO_OBSERVATION", "NodeIdentity",
     "QUOTE", "QUOTE_HTML_ATTRIBUTE", "QUOTE_HTML_VALUE", "QUOTE_MARKER", "Quote", "REMOVAL_MEMORY",
@@ -40,9 +44,12 @@ const PUBLIC_NAMES = [
     // v4 stored document (KR-V4-WEB part 1, not yet called by any work)
     "replaceWithStoredDocumentV4", "storableDocumentV4",
     // an assistant's text put into the work (ED-D-PRIHVATI)
-    "AI_TRANSFER_META", "aiTransferText",
+    "aiTransferText",
     // a stored document put in place is not text the author entered (ORIG-VRSTA-WEB)
     "isStoredLoad",
+    // the marks of a change, kept by the transaction's identity, not as a meta (ORIG-REGISTAR-WEB)
+    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asStudioImport", "isCitationForm",
+    "isFindReplaceTransaction",
 ];
 
 describe("editor-core entry @/editor", () => {
@@ -56,5 +63,9 @@ describe("editor-core entry @/editor", () => {
 
   it("keeps the shared marker helpers and the test fixture internal", () => {
     for (const name of ["markerRemoval", "markerToBlock", "recordedEditor", "typeChar", "replays"]) expect(name in entry, name).toBe(false);
+  });
+
+  it("ORIG-REGISTAR-WEB: no meta key of a change's mark is public any more", () => {
+    for (const name of ["CITATION_FORM_META", "FIND_REPLACE_META", "AI_TRANSFER_META"]) expect(name in entry, name).toBe(false);
   });
 });

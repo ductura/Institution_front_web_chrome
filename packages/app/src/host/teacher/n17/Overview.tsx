@@ -1,20 +1,25 @@
 "use client";
 
+import step from "../n04/FirstStep.module.css";
+
 import { useReturnState } from "../../shared/return-state";
 import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 
-import { DataTable, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
+import { DataTable, LinkArrow, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
   afterDeadlineText, allRows, cardDeadline, filteredRows, groupFilterOptions, stateFilterOptions, type N17StateFilter, deadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText,
   unavailablePort, workHref, type N17Card, type N17Port, type N17Row, type N17Read,
 } from "./model";
+import { rosterPath } from "../n04/model";
+import { courseStudentsMessages } from "../n04/messages.hr";
 import { n17Messages as text } from "./messages.hr";
 import ExportActions from "./ExportActions";
 import { exportCourses } from "./export";
@@ -59,21 +64,21 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
   const task = (id: string, rest: string) => appHref(base, `/nastavnik/zadatak/${encodeURIComponent(id)}/${rest}`);
   // NZ-2: the overview of one course (from its card) says so and leads back to all courses.
   const scope = read?.kind === "ready" && read.course !== undefined ? (
-    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}</a></p>
+    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}<LinkArrow /></a></p>
   ) : null;
   return (
     <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
       unavailable={text.unavailable} retryLabel={text.retry} notice={scope}
       ready={(cards) => cards.length === 0 ? (
-        <section className="card center" aria-labelledby="n17-prazno">
+        <section className={step.start} aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
-          <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}</a>
+          <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}<LinkArrow /></a>
         </section>
       ) : (
         <>
-          <div className="acts" role="group" aria-label={text.filters.label} data-testid="n17-filters">
-            <SegmentedControl slide label="Način prikaza" value={view} onChange={setView}
+          <div className={styles.filters} role="group" aria-label={text.filters.label} data-testid="n17-filters">
+            <SegmentedControl className={styles.view} slide label="Način prikaza" value={view} onChange={setView}
               options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />
             <Select label={text.filters.stateLabel} options={[...stateFilterOptions(filteredRows(rows, "", group))]} value={stateFilter}
               onChange={(event) => setStateFilter(event.target.value as N17StateFilter)} />
@@ -95,7 +100,12 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
               ))}
             </details>
           )}
-          <Grouped items={cards} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
+          <div className={styles.legend}>
+            <span>{text.filters.state.submitted}</span>
+            <span>{"U pisanju"}</span>
+            <span>{text.other}</span>
+          </div>
+          <Grouped items={cards} summary={items => <SubmissionLine cards={items} group={group} />} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
             identity={card=>card.courseId??card.courseName}
             search={card => {
               const title = [card.title, card.courseName].join(" ");
@@ -107,13 +117,13 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
             const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, group)
               .filter(row => !term || match([card.title, card.courseName, row.name].join(" ")));
             return (
-            <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
+            <section key={card.assignmentId} className={styles.assignment} aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
               <div className={`acts ${styles.taskActions}`} role="group" aria-label={`${text.taskActions}: ${card.title}`}>
-                <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}</a>
-                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}</a> : null}
-                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}</a> : null}
+                <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}<LinkArrow /></a>
+                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}<LinkArrow /></a> : null}
+                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}<LinkArrow /></a> : null}
               </div>
               <ExportActions scope="assignment" id={card.assignmentId} label={card.title} noteId={`n17-izvoz-${card.assignmentId}`} />
               {card.rows === null ? (
@@ -121,7 +131,11 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
                   <p className="note" role="alert">{text.cardUnavailable}</p>
                   <div className="acts"><button type="button" className="btn secondary" onClick={retry}>{text.retry}</button></div>
                 </>
-              ) : card.rows.length === 0 ? <p className="note">{text.noStudents}</p> : (
+              ) : card.rows.length === 0 ? (
+                <p className="note">{text.noStudents} {card.courseId && (
+                  <a href={appHref(base, rosterPath(card.courseId))}>{courseStudentsMessages.link}</a>
+                )}</p>
+              ) : (
                 <>
                   <p className="meta">{summaryLine(card.rows)}</p>
                   <MarkedRows table={view === "table"} card={card} rows={shown(card.rows)} active={expanded} base={base} />
@@ -135,8 +149,30 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
   );
 }
 
+/** Count assignment/student pairs, not distinct people. A missing read must not look like zero submissions.
+ * The state selector filters the detail list, but the ratio always needs all states in its denominator. */
+function SubmissionLine({ cards, group }: { cards: readonly N17Card[]; group: string }) {
+  if (cards.some(card => card.rows === null)) return <small className={styles.total}>{text.missing}</small>;
+  const rows = filteredRows(allRows(cards), "", group);
+  if (!rows.length) return <small className={styles.total}>{text.noneInGroup}</small>;
+  const submitted = rows.filter(row => row.submitted).length;
+  const writing = rows.filter(row => !row.submitted && row.phase === "writing").length;
+  const other = rows.length - submitted - writing;
+  return (
+    <small className={styles.total} data-testid="n17-submission-count">
+      <b className={styles.bar} aria-hidden="true">
+        {submitted > 0 && <i style={{ flex: submitted }} data-kind="submitted" />}
+        {writing > 0 && <i style={{ flex: writing }} data-kind="writing" />}
+        {other > 0 && <i style={{ flex: other }} data-kind="other" />}
+      </b>
+      <b>{text.ratio(submitted, rows.length)}</b>
+    </small>
+  );
+}
+
 /** One student of an assignment: the name, then one line of the facts the table had; the work is its one link. */
 function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; assignmentId: string }) {
+  const region = useRegion("hr");
   const href = workHref(row);
   const who = row.name ?? text.noName;
   const id = `n17-${assignmentId}-${row.studentId}`;
@@ -145,7 +181,7 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
       title={<>{who}{row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}</>}
       meta={<>
         <span>{stateText(row)}</span>
-        {row.submitted ? <span>{`${text.columns.submittedAt}: ${timeText(row)}`}</span> : null}
+        {row.submitted ? <span>{`${text.columns.submittedAt}: ${timeText(row, region)}`}</span> : null}
         {row.submitted && row.afterDeadline ? <span data-tone="late">{text.columns.afterDeadline}</span> : null}
         {/* The assignment says its deadline above; a student says one only when it was extended for them. */}
         {row.deadlineExtended === true ? <span>{deadlineText(row)}</span> : null}
@@ -162,6 +198,7 @@ function MarkedRows({ card, rows, active, base, table }: {
   table: boolean;
   card: N17Card; rows: readonly N17Row[]; active: boolean; base: string;
 }) {
+  const region = useRegion("hr");
   const tableVisit = useTableVisit("overview:" + card.assignmentId);
   const [result, setResult] = useState<{ card: N17Card; marks: ReadonlyMap<string, boolean> | null }>();
   useEffect(() => {
@@ -186,7 +223,7 @@ function MarkedRows({ card, rows, active, base, table }: {
             { id: "student", header: text.columns.student, rowHeader: true, sortValue: row => row.name,
               cell: row => <>{row.name ?? text.noName}{(marks?.get(row.studentId) ?? row.accommodation) && <> {text.accommodation}</>}</> },
             { id: "deadline", header: text.columns.deadline, cell: deadlineText, sortValue: row => row.dueAt ? Date.parse(row.dueAt) : null },
-            { id: "submitted", header: text.columns.submittedAt, cell: timeText, sortValue: row => row.submitted && row.requestedMinute ? Date.parse(row.requestedMinute) : null },
+            { id: "submitted", header: text.columns.submittedAt, cell: row => timeText(row, region), sortValue: row => row.submitted && row.requestedMinute ? Date.parse(row.requestedMinute) : null },
             { id: "state", header: text.columns.state, cell: stateText, sortValue: stateText },
           ]}
           details={row => (

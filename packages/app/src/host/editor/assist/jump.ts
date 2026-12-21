@@ -8,15 +8,28 @@ export type JumpPlace = { readonly chapterId: string };
 export type JumpChip = { readonly kind: JumpKind; readonly label: string; readonly places: readonly JumpPlace[] };
 
 /** What the search needs of a heading: the left panel's rows have it as well as the help's chapters. */
-export type HeadingLike = Pick<AssistChapter, "id" | "title" | "parentId">;
+export type HeadingLike = Pick<AssistChapter, "id" | "title" | "parentId"> & { readonly number?: string };
 
-/** Headings that match the query; every heading when the query is empty. */
-export function filterHeadings<C extends HeadingLike>(chapters: readonly C[], query: string): C[] {
-  const q = norm(query).trim();
+/** A subheading keeps its parent in the outline, but only real matches can be
+ * selected with Enter. Compare whole chapter numbers so 2.1 skips 2.10. */
+export function filterHeadings<C extends HeadingLike>(chapters: readonly C[], query: string, mode: "withParents" | "matches" = "withParents"): C[] {
+  const q = norm(query).trim().replace(/\s+/gu, " ");
   if (q === "") return [...chapters];
-  const hits = new Set(chapters.filter((c) => norm(c.title).includes(q)).map((c) => c.id));
-  // A hit keeps its parent so the structure stays readable.
-  return chapters.filter((c) => hits.has(c.id) || (c.parentId !== null ? false : chapters.some((s) => s.parentId === c.id && hits.has(s.id))));
+  const numbered = /^(\d+(?:\.\d+)*)\.?(?: (.*))?$/u.exec(q);
+  const byTitle: C[] = [];
+  const byIndex: C[] = [];
+  for (const chapter of chapters) {
+    const title = norm(chapter.title).replace(/\s+/gu, " ");
+    const byNumber = numbered && numbered[1] === chapter.number?.replace(/\.$/u, "")
+      && title.includes(numbered[2] ?? "");
+    if (byNumber) byIndex.push(chapter);
+    else if (title.includes(q)) byTitle.push(chapter);
+  }
+  // An exact structural number wins over digits in a title. Years remain searchable.
+  const hits = byIndex.length ? byIndex : byTitle;
+  if (mode === "matches") return hits;
+  const visible = new Set(hits.flatMap((c) => c.parentId === null ? [c.id] : [c.id, c.parentId]));
+  return chapters.filter((c) => visible.has(c.id));
 }
 
 /** Chips with a count; a kind without places is left out (a kind the editor cannot count is not offered). */

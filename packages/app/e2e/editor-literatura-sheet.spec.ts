@@ -29,11 +29,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page, citationStyle?: string) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed83" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed83" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -100,11 +100,11 @@ test("in the footnote system the notes stand under the text, above Literatura", 
 
   await editor.locator("p").first().click();
   await page.keyboard.press("End");
-  await page.keyboard.insertText(" Izmišljena rečenica");
+  await page.keyboard.insertText(" Sintetična rečenica");
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
-  await dialog.getByLabel("Tekst fusnote").fill("Izmišljena napomena uz rečenicu.");
+  await dialog.getByLabel("Tekst fusnote").fill("Ogledna napomena uz rečenicu.");
   await dialog.getByRole("button", { name: "Umetni" }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -113,7 +113,7 @@ test("in the footnote system the notes stand under the text, above Literatura", 
   await expect(notes).toBeVisible();
   await expect(notes).toHaveAttribute("role", "group");
   await expect(notes).toHaveAccessibleName("Bilješke");
-  await expect(notes).toContainText("Izmišljena napomena uz rečenicu.");
+  await expect(notes).toContainText("Ogledna napomena uz rečenicu.");
   expect(await notes.evaluate((element) => element.closest('[contenteditable="true"]') === null)).toBe(true);
   const text = await editor.boundingBox();
   const notesBox = await notes.boundingBox();
@@ -121,3 +121,65 @@ test("in the footnote system the notes stand under the text, above Literatura", 
   expect(notesBox!.y).toBeGreaterThanOrEqual(text!.y + text!.height - 1);
   expect(bibBox!.y).toBeGreaterThanOrEqual(notesBox!.y + notesBox!.height - 1);
 });
+
+// ED-STUD-LITERATURA-PISMO: in the sample "Literatura" is an ordinary chapter of the work, so its entries read as the
+// paragraphs above them and its title as a chapter title: on the sheet in one piece, on the phone and on A4 pages.
+const SOURCE = "c0c0c0c0-0000-4000-8000-000000000001";
+const node = (n: number) => `b0b0b0b0-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const plain = (text: string) => ({ type: "text", text, marks: [] });
+const CITED_JCS = canonicalizeJcs({
+  schemaVersion: 4,
+  sources: [{ id: SOURCE, type: "book", authors: [{ kind: "person", family: "Horvat", given: "Ivana" }], year: 2024,
+    title: "Ogledna knjiga o vrtovima", place: "Sintetični Grad", publisher: "Sintetični nakladnik" }],
+  nodes: [
+    { type: "heading", id: node(1), level: 2, children: [plain("Ogledno poglavlje")] },
+    { type: "paragraph", id: node(2), children: [plain("Vrt je procvao "), { type: "citation", sourceId: SOURCE }, plain(".")] },
+  ],
+});
+
+for (const { width, paged, reading } of [
+  { width: 1440, paged: false }, { width: 390, paged: false }, { width: 1440, paged: true },
+  { width: 1440, paged: false, reading: "relaxed" },
+] as { width: number; paged: boolean; reading?: string }[]) {
+  test(`Literatura has the type of the text at ${width}px, ${paged ? "A4 pages" : "one sheet"}${reading ? `, line height ${reading}` : ""}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    if (paged) await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
+    const fake = generatedServer("puno");
+    await page.route("**/api/v1/**", (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/v1/evidence/commit") return;
+      const response = fake.answer("student", request.method(), path, request.postData());
+      if (response === "hang") return;
+      if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+      const result = JSON.parse(response.body ?? "{}");
+      delete result.schemaVersion;
+      return route.fulfill({ json: {
+        ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+        documentHash: createHash("sha256").update(CITED_JCS).digest("hex"),
+        document: Buffer.from(CITED_JCS).toString("base64"),
+      } });
+    });
+    await page.goto(`/aplikacija${work.path}`);
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    await expect(page.locator("main > .sheet[data-paged]")).toHaveCount(paged ? 1 : 0);
+    if (reading) await page.evaluate((value) => { document.documentElement.dataset.readingLineHeight = value; }, reading);
+
+    const entry = page.locator("#bib p").filter({ hasText: "Ogledna knjiga o vrtovima" });
+    await expect(entry).toHaveCount(1);
+    await entry.scrollIntoViewIfNeeded();
+    const type = (locator: ReturnType<Page["locator"]>) => locator.evaluate((element) => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(element);
+      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing };
+    });
+    // Polled: the A4 page sets its sizes on the next layout pass.
+    const same = async (a: ReturnType<Page["locator"]>, b: ReturnType<Page["locator"]>) =>
+      expect(async () => expect(await type(a)).toEqual(await type(b))).toPass({ timeout: 10_000 });
+    await same(entry, editor.locator("p").first());
+    await same(page.locator("#bib h2"), editor.locator("h2").first());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("literatura.png"), animations: "disabled", caret: "hide" });
+  });
+}

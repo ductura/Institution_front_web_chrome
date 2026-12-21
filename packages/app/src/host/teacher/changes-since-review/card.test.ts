@@ -52,7 +52,7 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
       blocks: [
         { kind: "codeBlock", change: "removed", text: "prvi\n  drugi", caption: "Primjer", language: "js" },
         { kind: "table", change: "added", header: true, stripes: true, landscape: true,
-          title: "Rezultati", source: "Izmišljena zbirka", headerFill: "#111111",
+          title: "Rezultati", source: "Ogledna zbirka", headerFill: "#111111",
           rows: [["Skup", "Mjera"], ["", "Broj"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }],
           cellFills: [{ row: 1, column: 1, color: "#eeeeee" }],
         },
@@ -70,7 +70,7 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     expect(host!.querySelector("pre > code")?.textContent).toBe("prvi\n  drugi");
     expect(host!.querySelector("figcaption")?.textContent).toBe("Primjer, js");
     const table = host!.querySelector("table")!;
-    expect(table.caption?.textContent).toBe("Rezultati Izvor: Izmišljena zbirka");
+    expect(table.caption?.textContent).toBe("Rezultati Izvor: Ogledna zbirka");
     expect(table.dataset.striped).toBe("true");
     expect(table.dataset.landscape).toBe("true");
     expect(table.querySelector("th")?.scope).toBe("col");
@@ -82,6 +82,23 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
       "PremještenoBez naslova poglavlja, mjesto 1 → Metoda, mjesto 3",
       "IzmijenjenoNalazi, mjesto 5 → Nalazi, mjesto 5",
     ]);
+  });
+
+  it("keeps the review dismissible during loading and returns focus to the trigger", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const port: ChangesPort = { read: () => new Promise<ChangesRead>(() => {}) };
+    await act(async () => {
+      root!.render(createElement(ChangesSinceReview, { documentId: "d1", port, triggerContent: text.open }));
+    });
+    await click(text.open);
+    const close = host.querySelector<HTMLButtonElement>('button[aria-label="Zatvori pregled promjena"]')!;
+    expect(document.activeElement).toBe(close);
+    expect(host.textContent).toContain(text.loading);
+    await act(async () => { close.click(); });
+    expect(document.activeElement).toBe(host.querySelector("button"));
+    expect(host.querySelector("section")).toBeNull();
   });
 
   it("does not promise a full text when the server does not have a submitted round", async () => {

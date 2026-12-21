@@ -9,6 +9,7 @@ import { useHost } from "../../context";
 import PdfExport from "../../editor/export/PdfExport";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
 import { loadPortfolio, submittedDate, type PortfolioPort, type PortfolioView } from "./model";
+import styles from "./Archive.module.css";
 import { portfolioText as t } from "./messages.hr";
 
 /**
@@ -33,7 +34,7 @@ export default function PortfolioExport({ port, here }: { port: PortfolioPort; h
   }, [view, base, here]);
 
   return (
-    <section aria-labelledby="portfolio-title">
+    <section className={styles.archive} aria-labelledby="portfolio-title">
       <h2 id="portfolio-title">{t.title}</h2>
       <p>{t.lead}</p>
       {view === null ? <p role="status">{t.loading}</p> : null}
@@ -41,7 +42,7 @@ export default function PortfolioExport({ port, here }: { port: PortfolioPort; h
       {view?.kind === "signedOut" ? <p role="alert">{t.signedOut}</p> : null}
       {view?.kind === "unavailable" ? <><p role="alert">{t.unavailable}</p><Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></> : null}
       {view?.kind === "ready" ? (
-        <ul>
+        <ul className={styles.works}>
           {view.entries.map((e) => (
             <li key={e.submissionId}>
               <Card title={e.title}>

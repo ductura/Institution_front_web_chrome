@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { outlineOf } from "./outline-model";
+import { outlineOf, readerHeadings } from "./outline-model";
 
 const text = (t: string) => ({ type: "text", text: t });
 
@@ -21,4 +21,10 @@ describe("structure of the work (PRIKAZ-RADA-GRAF)", () => {
     expect(outlineOf(null)).toEqual([]);
     expect(outlineOf({ nodes: "x" })).toEqual([]);
   });
+});
+
+it("numbers the reader's chapters with stable IDs even when two headings have the same title", () => {
+  expect(readerHeadings([
+    { id: "a", level: 2, text: "Uvod" }, { id: "b", level: 3, text: "Metoda" }, { id: "c", level: 2, text: "Metoda" },
+  ]).map(h => [h.id, h.number, h.title])).toEqual([["a", "1", "Uvod"], ["b", "1.1", "Metoda"], ["c", "2", "Metoda"]]);
 });

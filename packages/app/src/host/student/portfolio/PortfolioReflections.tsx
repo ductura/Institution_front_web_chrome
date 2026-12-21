@@ -3,7 +3,8 @@
 import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, TextArea } from "@ductura/ui";
+import { OglEmpty, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
 import { StudentReplayLink } from "../../editor/StudentReplayLink";
 import styles from "./reflections.module.css";
@@ -229,8 +230,14 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   return { cardEvents, focused, held, canCreate, items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
 }
 
-function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { feedback?: string }; currentTitle?: string }) {
+function RecordText({ card, currentTitle = "Ovaj rad", ogl = false }: { card: Reflection & { feedback?: string }; currentTitle?: string; ogl?: boolean }) {
   const other = workOf(card);
+  if (ogl) return <>
+    <div className={`${o.flex} ${o.between} ${o.wrap}`}><small>{card.period}</small><strong>{label(card.skill)}</strong></div>
+    <h4 className={o.group}>{other ? titlePrefix + other : currentTitle}</h4>
+    <blockquote className={o.excerpt}>{other ? card.text.slice(card.text.indexOf("\n\n") + 2) : card.text}</blockquote>
+    {card.feedback && <div><small>Komentar mentora</small><p>{card.feedback}</p></div>}
+  </>;
   return <>
     <div className={styles.row}><small>{card.period}</small><strong>{label(card.skill)}</strong></div>
     <h4>{other ? titlePrefix + other : currentTitle}</h4>
@@ -240,10 +247,10 @@ function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { 
 }
 
 type AccessState = ReturnType<typeof usePortfolio>;
-function Status({ data }: { data: AccessState }) {
+function Status({ data, ogl = false }: { data: AccessState; ogl?: boolean }) {
   return <>
-    {data.notice && (data.notice !== repeatAction || data.items) && <p role="status">{data.notice}</p>}
-    {data.error ? <p role="alert">{data.error}</p> : !data.items && <p role="status">
+    {data.notice && (data.notice !== repeatAction || data.items) && <p role="status" className={ogl ? o.note : undefined}>{data.notice}</p>}
+    {data.error ? <p role="alert" className={ogl ? o.error : undefined}>{data.error}</p> : !data.items && <p role="status" className={ogl ? o.note : undefined}>
       {data.paused ? "Osvježavanje osvrta je pauzirano. Za nastavak odaberi Osvježi." : "Učitavam osvrte… Ako čekaš dulje od sekunde, ponovno odaberi Osvježi."}
     </p>}
   </>;
@@ -303,88 +310,111 @@ function StudentWork(props: StudentProps) {
       setOpen(true);
     }}>Portfelj napretka</Button>
     <Dialog wide sheet open={open} title="Portfelj napretka" dismissible={!data.busy} onClose={close}>
-      <div className={styles.stack}>
-        <div className={styles.row}>
-          <h3>Moji osvrti</h3>
-          {data.items && <strong>Radova · {works.size}</strong>}
-          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</Button>
-          {!adding && <Button disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</Button>}
-        </div>
-        <p>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</p>
-        <Status data={data} />
-        {adding && <section className={styles.card}>
-          <Select label="Rad" disabled={data.busy} value={work} options={[
-            { value: "current", label: "Ovaj rad" },
-            ...[...options].filter(Boolean).map(title => ({ value: "#" + title, label: title })),
-            { value: "custom", label: "Drugi rad…" },
-          ]} onChange={event => { setWork(event.target.value); setShare(false); }} />
-          {work === "current" && props.replayHref && <div className={styles.row}><StudentReplayLink href={props.replayHref} /></div>}
-          {work === "custom" && <TextField label="Naslov rada" maxLength={180} placeholder="Upiši naslov."
-            value={customTitle} busy={data.busy} onChange={event => { setCustomTitle(event.target.value); setShare(false); }} />}
-          {work !== "current" && <p>Uz osvrt se dodaje samo naslov drugog rada. Ako ga podijeliš, naslov i osvrt vide nastavnici ovog zadatka.</p>}
-          <Select label="Vještina" disabled={data.busy} options={choices} value={form.skill} onChange={e => setForm({ ...form, skill: e.target.value })} />
-          <TextField label="Razdoblje" value={form.period} maxLength={120} busy={data.busy} onChange={e => setForm({ ...form, period: e.target.value })} />
-          <TextArea label="Što želim ponoviti u sljedećem radu?" value={form.text} maxLength={1800} busy={data.busy}
-            onChange={e => setForm({ ...form, text: e.target.value })} />
-          {work === "current" && excerpt && <Button tone="secondary" size="dense" disabled={data.busy || form.text.length + excerpt.length + 4 > 1800}
-            onClick={() => setForm({ ...form, text: [form.text, "„" + excerpt + "”"].filter(Boolean).join("\n\n") })}>Dodaj označeni primjer iz rada</Button>}
-          {share && otherTitle && <p>Naslov uz osvrt · {otherTitle}</p>}
-          <Checkbox label="Prikaži i mentoru" checked={share} disabled={data.busy} onChange={e => setShare(e.target.checked)} />
-          <div className={styles.row}>
-            <Button tone="quiet" disabled={data.busy} onClick={() => { setAdding(false); setShare(false); data.setNotice(""); }}>Odustani</Button>
-            <Button busy={data.busy} disabled={!data.canCreate} onClick={save}>Spremi osvrt</Button>
-          </div>
-        </section>}
-        <Select label="Osvrti po vještini" options={[{ value: "", label: "Sve vještine" }, ...choices]} value={filter}
-          onChange={e => { setFilter(e.target.value); setConfirm(null); }} />
-        {personal.map(card => <article key={card.id} className={styles.card} {...data.cardEvents}>
-          <RecordText card={card} />
-          <small>Samo u studentskom prikazu</small>
-          {confirm === confirmation(card, "share") ? <div className={styles.row}>
-            <p>Podijeliti ovaj osvrt{workOf(card) ? " i naslov drugog rada" : ""} s nastavnicima ovog zadatka?</p>
-            <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-            <Button busy={data.busy} onClick={() => void data.send({
-              lane: "private", op: "share", id: card.id, revision: card.revision,
-            }, published, () => setConfirm(null))}>Potvrdi dijeljenje</Button>
-          </div> : confirm === confirmation(card, "revoke") ? <div className={styles.row}>
-            <p>Trajno izbrisati ovaj privatni osvrt?</p>
-            <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-            <Button busy={data.busy} onClick={() => void data.send({
-              lane: "private", op: "revoke", id: card.id, revision: card.revision,
-            }, "Privatni osvrt je izbrisan.", () => setConfirm(null))}>Potvrdi brisanje</Button>
-          </div> : <div className={styles.row}>
-            <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "share"))}>Prikaži mentoru</Button>
-            <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Izbriši osvrt</Button>
-          </div>}
-        </article>)}
-        {shared.map(card => <article key={card.id} className={styles.card} {...data.cardEvents}>
-          <RecordText card={card} />
-          <small>Prikazano mentoru</small>
-          {privateFull && confirm === confirmation(card, "revoke") ? <>
-            <p>Trajno izbrisati podijeljeni osvrt i komentar mentora? Dijeljenje će prestati i neće ostati privatna kopija.</p>
-            <div className={styles.row}>
-              <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-              <Button busy={data.busy} onClick={() => void data.send({
-                lane: "portfolio", op: "revoke", id: card.id, revision: card.revision,
-              }, "Dijeljenje je opozvano i osvrt je trajno izbrisan.", () => setConfirm(null))}>Potvrdi trajno brisanje</Button>
-            </div>
-          </> : privateFull && confirm === confirmation(card, "withdraw") ? <>
-            <p>Već imaš 100 privatnih osvrta. Za čuvanje ovog osvrta prvo oslobodi jedno mjesto. Dijeljenje možeš odmah opozvati ako trajno izbrišeš ovaj osvrt.</p>
-            <div className={styles.row}>
-              <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-              <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Opozovi i izbriši osvrt</Button>
-            </div>
-          </> : confirm === confirmation(card, "withdraw") ? <>
-            <p>Opoziv briše komentar mentora. Tvoj se osvrt vraća među privatne osvrte.</p>
-            <div className={styles.row}>
-              <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-              <Button busy={data.busy} onClick={() => void data.send({ lane: "portfolio", op: "withdraw", id: card.id, revision: card.revision },
-                "Dijeljenje je opozvano.", () => setConfirm(null))}>Potvrdi opoziv</Button>
-            </div>
-          </> : <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "withdraw"))}>Sakrij od mentora</Button>}
-        </article>)}
-        {!adding && !!data.items && !shared.length && !personal.length && <p>{filter ? "Nema osvrta za tu vještinu." : "Zabilježi prvi osvrt o radu."}</p>}
+      <OglScope />
+      <div className={`${o.flex} ${o.between} ${o.wrap}`}>
+        <h3 className={o.group}>Moji osvrti{data.items && <small> Radova: {works.size}</small>}</h3>
+        <span className={o.flex}>
+          <button type="button" className={o.quiet} disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</button>
+          {!adding && <button type="button" className={o.primary} disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</button>}
+        </span>
       </div>
+      <OglNote>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</OglNote>
+      <Status data={data} ogl />
+      {adding && <section className={o.infoBox}>
+        <label className={o.field}><span>Rad</span>
+          <select disabled={data.busy} value={work} onChange={event => { setWork(event.target.value); setShare(false); }}>
+            <option value="current">Ovaj rad</option>
+            {[...options].filter(Boolean).map(title => <option key={"#" + title} value={"#" + title}>{title}</option>)}
+            <option value="custom">Drugi rad…</option>
+          </select>
+        </label>
+        {work === "current" && props.replayHref && <div className={o.flex}><StudentReplayLink href={props.replayHref} /></div>}
+        {work === "custom" && <label className={o.field}><span>Naslov rada</span>
+          <input type="text" maxLength={180} placeholder="Upiši naslov." value={customTitle} readOnly={data.busy} aria-busy={data.busy || undefined}
+            onChange={event => { setCustomTitle(event.target.value); setShare(false); }} />
+        </label>}
+        {work !== "current" && <OglNote>Uz osvrt se dodaje samo naslov drugog rada. Ako ga podijeliš, naslov i osvrt vide nastavnici ovog zadatka.</OglNote>}
+        <label className={o.field}><span>Vještina</span>
+          <select disabled={data.busy} value={form.skill} onChange={e => setForm({ ...form, skill: e.target.value })}>
+            {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+          </select>
+        </label>
+        <label className={o.field}><span>Razdoblje</span>
+          <input type="text" value={form.period} maxLength={120} readOnly={data.busy} aria-busy={data.busy || undefined}
+            onChange={e => setForm({ ...form, period: e.target.value })} />
+        </label>
+        <label className={o.field}><span>Što želim ponoviti u sljedećem radu?</span>
+          <textarea value={form.text} maxLength={1800} readOnly={data.busy} aria-busy={data.busy || undefined}
+            onChange={e => setForm({ ...form, text: e.target.value })} />
+        </label>
+        {work === "current" && excerpt && <button type="button" className={o.soft} disabled={data.busy || form.text.length + excerpt.length + 4 > 1800}
+          onClick={() => setForm({ ...form, text: [form.text, "„" + excerpt + "”"].filter(Boolean).join("\n\n") })}>Dodaj označeni primjer iz rada</button>}
+        {share && otherTitle && <p className={o.note}>Naslov uz osvrt: {otherTitle}</p>}
+        <label className={o.check}><input type="checkbox" checked={share} disabled={data.busy} onChange={e => setShare(e.target.checked)} /><span>Prikaži i mentoru</span></label>
+        <div className={o.foot}>
+          <button type="button" className={o.quiet} disabled={data.busy} onClick={() => { setAdding(false); setShare(false); data.setNotice(""); }}>Odustani</button>
+          <button type="button" className={o.primary} disabled={data.busy || !data.canCreate} aria-busy={data.busy || undefined} onClick={save}>Spremi osvrt</button>
+        </div>
+      </section>}
+      <label className={o.field}><span>Osvrti po vještini</span>
+        <select value={filter} onChange={e => { setFilter(e.target.value); setConfirm(null); }}>
+          <option value="">Sve vještine</option>
+          {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+        </select>
+      </label>
+      {personal.map(card => <article key={card.id} className={o.infoBox} {...data.cardEvents}>
+        <RecordText card={card} ogl />
+        <p className={o.note}>Samo u studentskom prikazu</p>
+        {confirm === confirmation(card, "share") ? <>
+          <p>Podijeliti ovaj osvrt{workOf(card) ? " i naslov drugog rada" : ""} s nastavnicima ovog zadatka?</p>
+          <div className={o.foot}>
+            <button type="button" className={o.quiet} disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</button>
+            <button type="button" className={o.primary} disabled={data.busy} aria-busy={data.busy || undefined} onClick={() => void data.send({
+              lane: "private", op: "share", id: card.id, revision: card.revision,
+            }, published, () => setConfirm(null))}>Potvrdi dijeljenje</button>
+          </div>
+        </> : confirm === confirmation(card, "revoke") ? <>
+          <p>Trajno izbrisati ovaj privatni osvrt?</p>
+          <div className={o.foot}>
+            <button type="button" className={o.quiet} disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</button>
+            <button type="button" className={o.primary} disabled={data.busy} aria-busy={data.busy || undefined} onClick={() => void data.send({
+              lane: "private", op: "revoke", id: card.id, revision: card.revision,
+            }, "Privatni osvrt je izbrisan.", () => setConfirm(null))}>Potvrdi brisanje</button>
+          </div>
+        </> : <div className={o.foot}>
+          <button type="button" className={o.soft} disabled={data.busy} onClick={() => setConfirm(confirmation(card, "share"))}>Prikaži mentoru</button>
+          <button type="button" className={o.quiet} disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Izbriši osvrt</button>
+        </div>}
+      </article>)}
+      {shared.map(card => <article key={card.id} className={o.infoBox} {...data.cardEvents}>
+        <RecordText card={card} ogl />
+        <p className={o.note}>Prikazano mentoru</p>
+        {privateFull && confirm === confirmation(card, "revoke") ? <>
+          <p>Trajno izbrisati podijeljeni osvrt i komentar mentora? Dijeljenje će prestati i neće ostati privatna kopija.</p>
+          <div className={o.foot}>
+            <button type="button" className={o.quiet} disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</button>
+            <button type="button" className={o.primary} disabled={data.busy} aria-busy={data.busy || undefined} onClick={() => void data.send({
+              lane: "portfolio", op: "revoke", id: card.id, revision: card.revision,
+            }, "Dijeljenje je opozvano i osvrt je trajno izbrisan.", () => setConfirm(null))}>Potvrdi trajno brisanje</button>
+          </div>
+        </> : privateFull && confirm === confirmation(card, "withdraw") ? <>
+          <p>Već imaš 100 privatnih osvrta. Za čuvanje ovog osvrta prvo oslobodi jedno mjesto. Dijeljenje možeš odmah opozvati ako trajno izbrišeš ovaj osvrt.</p>
+          <div className={o.foot}>
+            <button type="button" className={o.quiet} disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</button>
+            <button type="button" className={o.soft} disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Opozovi i izbriši osvrt</button>
+          </div>
+        </> : confirm === confirmation(card, "withdraw") ? <>
+          <p>Opoziv briše komentar mentora. Tvoj se osvrt vraća među privatne osvrte.</p>
+          <div className={o.foot}>
+            <button type="button" className={o.quiet} disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</button>
+            <button type="button" className={o.primary} disabled={data.busy} aria-busy={data.busy || undefined} onClick={() => void data.send({ lane: "portfolio", op: "withdraw", id: card.id, revision: card.revision },
+              "Dijeljenje je opozvano.", () => setConfirm(null))}>Potvrdi opoziv</button>
+          </div>
+        </> : <div className={o.foot}>
+          <button type="button" className={o.soft} disabled={data.busy} onClick={() => setConfirm(confirmation(card, "withdraw"))}>Sakrij od mentora</button>
+        </div>}
+      </article>)}
+      {!adding && !!data.items && !shared.length && !personal.length && <OglEmpty>{filter ? "Nema osvrta za tu vještinu." : "Zabilježi prvi osvrt o radu."}</OglEmpty>}
     </Dialog>
   </>;
 }
@@ -466,7 +496,7 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
         <aside className={styles.card}>
           <div className={styles.row}>
             <h3>Osvrti po vještini</h3>
-            {data.items && <strong>Radova · {workNames(items).size}</strong>}
+            {data.items && <strong>Radova: {workNames(items).size}</strong>}
           </div>
           {["", ...names].map(id => <button key={id} type="button" aria-pressed={selected === id}
             onClick={() => setSkill(id)} className={styles.filter}>

@@ -1,0 +1,188 @@
+.layout {
+  display:grid;
+  grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);
+  gap:clamp(28px,5cqi,64px);
+  margin:0 0 32px;
+  overflow-wrap:anywhere;
+}
+.layout > section { min-width:0; }
+.catalogue {grid-column:1/-1}
+.week {grid-area:1/2/2/3}
+.layout h2,.line h2 {
+  margin:0;
+  font:500 1.8rem/1.2 var(--ff-display);
+  letter-spacing:-.02em;
+}
+.layout .line {min-height:44px}
+.layout details > .choice {justify-content:space-between;color:var(--ink-2);list-style:none}
+.layout details > .choice::-webkit-details-marker {display:none}
+.layout details > .choice::after {content:"+";font-size:1.35rem;color:var(--course-gold)}
+.layout details[open] > .choice::after {content:"−"}
+.layout .event {border-top:1px solid var(--rule-2);padding-block:14px}
+.layout .event span {min-width:0}
+.layout .event time {font-size:var(--fs-ui)}
+.line {margin-bottom:20px}
+.line {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+}
+.line b, .row b { font-weight:450; color:var(--course-gold); }
+.layout :is(a,summary),.choice { color:var(--ink); text-decoration:none; }
+.layout :is(a,summary):hover,.choice:hover { color:var(--course-gold,var(--accent)); }
+.row {
+  display:grid;
+  grid-template-columns:minmax(var(--number-width,2.3rem),max-content) minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px;
+  min-height:74px;
+  padding:17px 0;
+  border-top:1px solid var(--rule-2);
+  cursor:pointer;
+  font:550 1.06rem/1.35 var(--ff-ui);
+  list-style:none;
+}
+/* The widest count sets the start of every title, including three-digit totals. */
+@supports (grid-template-columns:subgrid) {
+  .layout > section:has(> .row) {
+    display:grid;
+    align-content:start;
+    grid-template-columns:minmax(var(--number-width,2.3rem),max-content) minmax(0,1fr) auto;
+  }
+  .layout > section:has(> .row) > * {grid-column:1/-1}
+  .layout > section > .row {grid-template-columns:subgrid}
+}
+.row:last-child {border-bottom:1px solid var(--rule-2)}
+.row::-webkit-details-marker {display:none}
+.row b { font:450 1.85rem/1 var(--ff-display);font-variant-numeric:tabular-nums }
+.row i { font:500 1.25rem/1 var(--ff-ui);color:var(--ink-2) }
+.due[open] i {transform:rotate(180deg)}
+.layout :where(section:not(.catalogue)) small {display:block;color:var(--ink-2);font:400 var(--fs-ui)/1.45 var(--ff-ui);margin-top:4px}
+.choice {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px 12px;
+  padding:9px 0;
+  min-height:44px;
+  font:500 var(--fs-ui)/1.45 var(--ff-ui);
+  overflow-wrap:anywhere;
+}
+.choice time {color:var(--ink-2)}
+.week {padding-inline-start:clamp(20px,3cqi,40px);border-inline-start:1px solid var(--rule-2)}
+.week .line a {display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--fs-ui)}
+.days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:15px 0}
+.days button {
+  display:grid;place-items:center;gap:4px;
+  background:none;color:var(--ink);cursor:pointer;
+  padding:8px 0;min-width:0;border:0;border-radius:10px;font:550 1rem/1.4 var(--ff-ui);
+}
+.layout :is(.row,.choice,.course,.event,.days button):focus-visible {
+  outline:var(--focus-width) solid var(--focus-ring);
+  outline-offset:-2px;
+}
+.week .days button small {font-size:.7rem;text-transform:uppercase; margin:0}
+.days button:hover {background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.days button[aria-current] {color:var(--course-gold)}
+.days button[aria-pressed=true] {background:var(--course-selected);color:var(--ground)}
+.week .days button[aria-pressed=true] small {color:inherit}
+.event {display:grid;align-items:center;min-height:44px;box-sizing:border-box;grid-template-columns:3.2em minmax(0,1fr);gap:10px;padding-block:9px}
+.event time {color:var(--course-gold);font-variant-numeric:tabular-nums}
+.week p {color:var(--ink-2);font-size:var(--fs-ui)}
+.legend {display:flex;gap:8px 14px;flex-wrap:wrap;font-size:.81rem;color:var(--ink-2)}
+.legend span::before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:6px}
+.legend span:first-child::before,.meter i i:first-child {background:var(--sage)}
+.legend span:nth-child(2)::before,.meter i i:nth-child(2) {background:var(--course-gold)}
+.legend span:last-child::before,.meter i i:last-child {background:var(--remainder)}
+.meter,.date {font:450 var(--fs-ui)/1.35 var(--ff-ui);color:var(--ink-2)}
+.meter { display:grid;gap:9px;min-width:0 }
+.meter > i {display:flex;gap:3px;height:6px;border-radius:5px;overflow:hidden}
+.date {text-align:end}
+.date::first-letter {text-transform:uppercase}
+@container courses (max-width:720px) {
+  .layout {grid-template-columns:100%;margin-bottom:28px}
+  .week {grid-area:auto;border:0;padding:0}
+  .layout, .row {--number-width:1.9rem}
+  .row {gap:8px}
+  .days {gap:1px}
+  .days button {min-height:52px}
+  .layout :is(.row,.event,.course,.choice) {scroll-margin-block:72px 16px}
+  .row b {font-size:1.5rem}
+  .line {margin-bottom:14px}
+  .layout h2,.line h2 {font-size:1.56rem}
+  .meter {grid-row:2;grid-column:1/-1}
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .layout :is(a,summary,button,i) {
+    transition:background-color .28s ease,color .28s ease,transform .28s ease;
+  }
+}
+dialog:has(.compose) {background:var(--ground)}
+dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
+.compose,.compose form {display:grid;gap:16px;min-width:0}
+.course {
+  display:grid;grid-template-columns:minmax(0,1.45fr) minmax(135px,1.1fr) 7em 20px;
+  align-items:center;gap:24px;padding:17px 0;
+  color:var(--ink);border-top:1px solid var(--rule-2);text-decoration:none;overflow-wrap:anywhere;
+}
+.course span {font:550 1.06rem/1.35 var(--ff-ui)}
+.course span small {display:block;margin-top:4px;color:var(--ink-2);font:400 var(--fs-ui)/1.4 var(--ff-ui)}
+.course:last-of-type {border-bottom:1px solid var(--rule-2)}
+.course i {font-style:normal}
+.course > i {font-size:1.28rem;color:var(--ink-2)}
+/* Rows stay calm under the pointer: no grey band, only the title and the arrow answer. */
+.layout :is(a,summary):hover,.choice:hover,.course:hover {background-color:transparent}
+.course:is(:hover,:focus-visible) > span {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.course > span small {display:inline-block;inline-size:100%}
+.course:is(:hover,:focus-visible) > i,.row:is(:hover,:focus-visible) i {color:var(--course-gold)}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.course,.course > i,.row > i) {transition:color .25s ease, transform .25s ease}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(a.row,.course):is(:hover,:focus-visible) > i {transform:translateX(3px)}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .meter > i {animation:showMeter 420ms ease-out;transform-origin:left center}
+  @keyframes showMeter {from {transform:scaleX(.92)}}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .layout details[open] > :is(.choice,.row):not(summary) {
+    animation:reveal 340ms cubic-bezier(.22,1,.36,1);
+  }
+  @keyframes reveal {from {transform:translateY(-4px)}}
+}
+@container courses (max-width:720px) {
+  .course {grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;gap:12px;padding:17px 0}
+  .date {max-width:7em;min-width:0}
+}
+@media (max-width:680px) {
+  .compose :is(input,textarea,select) {font-size:max(16px,var(--fs-ui));max-width:100%}
+}
+
+/* No legend when every course is suppressed or still loading. */
+.catalogue:not(:has(.meter > i)) .legend {display:none}
+.catalogue .line {margin-bottom:10px}
+@container courses (max-width:720px) {
+  .layout {gap:24px}
+  .layout .line {margin-bottom:8px}
+  .course:not(:has(.meter > i)) {row-gap:2px}
+  .course:not(:has(.meter > i)) .meter {grid-column:1}
+  .course:not(:has(.meter > i)) > :is(.date,i) {grid-row:1/3}
+  .course:not(:has(.meter > i)) > .date {grid-column:2}
+  .course:not(:has(.meter > i)) > i {grid-column:3}
+  .layout .line .legend {font-size:.75rem;gap:6px 10px}
+}
+
+@container courses (max-width:340px) {
+  /* Give long names the whole first line; keep the deadline with the count below. */
+  .course,.course:not(:has(.meter > i)) {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .course > span {grid-area:1/1/2/-1;padding-inline-end:28px}
+  .course > i,.course:not(:has(.meter > i)) > i {grid-area:1/2;justify-self:end}
+  .course > .date,.course:not(:has(.meter > i)) > .date {grid-area:2/2;max-width:6em}
+  .course > .meter {grid-area:2/1}
+}
+@media (max-width: 680px) {
+  dialog[open][aria-modal="true"]:has(.compose) > header > button[aria-label] {
+    flex: 0 0 44px;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+  }
+}

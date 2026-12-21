@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CommentThread, ListOutcome } from "@/client/comments";
 import { useComments } from "@/components/teacher/TeacherComments";
 import { REVIEW_REFRESH_MS } from "@/components/review-updates";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { teacherCommentsMessages as t } from "./messages.hr";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
@@ -104,6 +105,47 @@ it("coalesces reads after a write and discards a late result for another work", 
   await render("d2", false);
   await tick(3);
   expect(list).toHaveBeenCalledTimes(4);
+});
+
+it("keeps secondary actions folded, restores focus on Escape and leaves retry visible on failure", async () => {
+  await render();
+  const tools = host.querySelector<HTMLElement>("[data-comment-tools]")!;
+  const toggle = tools.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+  const body = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+  const refreshButton = () => [...tools.querySelectorAll("button")].find(b => b.textContent === messagesHr.comments.refresh)!;
+  expect(toggle.textContent).toBe(t.tools);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(body.hidden).toBe(true);
+  expect(body.contains(refreshButton())).toBe(true);
+  expect(body.textContent).toContain(t.note);
+  expect(body.textContent).toContain(t.hint);
+  expect(host.querySelector("[data-new-comment]")!.closest("[hidden]")).toBeNull();
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(body.hidden).toBe(false);
+  await act(async () => {
+    refreshButton().focus();
+    refreshButton().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(body.hidden).toBe(true);
+  expect(document.activeElement).toBe(toggle);
+  list.mockResolvedValueOnce({ kind: "unavailable" });
+  await tick();
+  expect(host.textContent).toContain(t.stale);
+  expect(refreshButton().closest("[hidden]")).toBeNull();
+  await act(async () => refreshButton().click());
+  expect(host.textContent).not.toContain(t.stale);
+  expect(body.contains(refreshButton())).toBe(true);
+});
+
+it("offers the consultation print only after a successful read", async () => {
+  await render();
+  expect(host.textContent).toContain("Ispis za konzultacije");
+  list.mockResolvedValue({ kind: "forbidden" });
+  await act(async () => { refresh(); });
+  await tick(2);
+  expect(host.textContent).not.toContain("Ispis za konzultacije");
+  expect(host.textContent).not.toContain(entry.body);
 });
 
 it("checks the session again after a pending read returns", async () => {

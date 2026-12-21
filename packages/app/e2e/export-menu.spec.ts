@@ -14,11 +14,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -35,7 +35,7 @@ async function openEditor(page: Page) {
   await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Izmišljena rečenica.");
+  await page.keyboard.type(" Ogledna rečenica.");
   return editor;
 }
 
@@ -84,6 +84,73 @@ for (const width of [390, 1440]) {
   });
 }
 
+async function ordinaryPdf() {
+  type Vector = { route: string; name: string; response: { body: { pdfBase64: string; docxBase64: string } } };
+  const path = new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url);
+  const vectors = JSON.parse(await readFile(path, "utf8")) as Vector[];
+  const result = vectors.find((v) => v.route === "work.export-pdf.get" && v.name === "ordinary");
+  if (!result) throw new Error("Missing work.export-pdf.get vector");
+  return result.response.body;
+}
+
+for (const width of [390, 1440]) {
+  test(`PDF preview and both downloads use one saved snapshot at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const body = await ordinaryPdf();
+    let calls = 0;
+    await page.route("**/api/v1/works/*/versions", (route) => route.fulfill({ json: {
+      versions: [{ kind: "checkpoint", revision: 42, savedMinute: "2026-11-25T10:00:00.000Z" }],
+      nextBeforeRevision: null,
+    } }));
+    await page.route("**/api/v1/assignments/*/works/*/export/pdf", (route) => {
+      calls += 1;
+      return route.fulfill({ json: body });
+    });
+    await openEditor(page);
+    await choose(page, "Pregled ispisa");
+    const dialog = page.getByRole("dialog", { name: "Pregled ispisa" });
+    const show = dialog.getByRole("button", { name: "Prikaži PDF" });
+    await expect(show).toBeVisible();
+    await expect(dialog).not.toContainText("FPZG");
+    await expect(dialog.getByRole("button", { name: "Word iz ovog pregleda" })).toHaveCount(0);
+    expect(calls).toBe(0);
+    await show.click();
+    const sheet = dialog.locator('figure[data-pdf-page="1"]');
+    await expect(sheet.locator("canvas")).toBeVisible({ timeout: 20_000 });
+    await expect(dialog).toContainText("Word i PDF nastali su iz iste verzije rada.");
+    await expect(dialog.getByRole("button", { name: "Prethodni list" })).toBeDisabled();
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(sheet.locator("figcaption")).toHaveCSS("height", "1px");
+    const zoom = dialog.getByRole("combobox", { name: "Povećanje pregleda" });
+    await zoom.selectOption("200");
+    await expect.poll(() => sheet.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await zoom.selectOption("100");
+    expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(calls).toBe(1);
+    for (const [label, bytes, extension] of [
+      ["Preuzmi PDF", body.pdfBase64, ".pdf"], ["Word iz ovog pregleda", body.docxBase64, ".docx"],
+    ] as const) {
+      const pending = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: label }).click();
+      const file = await pending;
+      expect(file.suggestedFilename().endsWith(extension)).toBe(true);
+      expect(await readFile(await file.path())).toEqual(Buffer.from(bytes, "base64"));
+    }
+    await dialog.getByRole("button", { name: "Sakrij pregled" }).click();
+    await show.click();
+    await expect(sheet.locator("canvas")).toBeVisible();
+    expect(calls).toBe(1);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await choose(page, "Pregled ispisa");
+    await show.click();
+    await expect(sheet.locator("canvas")).toBeVisible();
+    expect(calls).toBe(2);
+  });
+}
+
 test.describe("ED-06 Izvezi", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -93,7 +160,7 @@ test.describe("ED-06 Izvezi", () => {
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
     // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Izvoz rada", "Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
     await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
   });
 
@@ -113,7 +180,7 @@ test.describe("ED-06 Izvezi", () => {
       const request = route.request();
       expect(new URL(request.url()).searchParams.get("versionId")).toBe("42");
       expect(request.headers().accept).toBe(docx);
-      return route.fulfill({ contentType: docx, body: Buffer.from("PK izmišljeni dokument"),
+      return route.fulfill({ contentType: docx, body: Buffer.from("PK ogledni dokument"),
         headers: { "X-Export-Snapshot-Sha256": "a".repeat(64) } });
     });
     await openEditor(page);
@@ -128,7 +195,7 @@ test.describe("ED-06 Izvezi", () => {
     await openEditor(page);
     await choose(page, "Stavi tekst rada u međuspremnik");
     await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Izmišljena rečenica.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Ogledna rečenica.");
   });
 
   test("a refused copy tells the student to use Ctrl+C", async ({ page }) => {
@@ -143,6 +210,8 @@ test.describe("ED-06 Izvezi", () => {
   test("the menu works from the keyboard", async ({ page }) => {
     await openEditor(page);
     await openExportMenuByKeyboard(page);
+    await expect(item(page, "Izvoz rada")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(item(page, "Word (.docx)")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(item(page, "Pregled ispisa")).toBeFocused();

@@ -2,7 +2,9 @@ import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { describe, expect, it } from "vitest";
 
 import { navFor } from "../../../src/components/shell/nav.ts";
-import { APP_SWITCH, INFRASTRUCTURE_PERMISSION, barFor, NETWORK_ENGINEER_START, OPERATOR_ACCOUNTS, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, OPERATOR_LOG, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { INSTITUTIONS } from "./host/operator/institutions/path";
+import type { AccountKind } from "../../../src/client/api.ts";
+import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION, barFor, NETWORK_ENGINEER_START, placesFor, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, OPERATOR_LOG, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -229,10 +231,11 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(resolve("/", "admin", ["institution_admin", "network_engineer"])).toEqual({ kind: "redirect", to: "/ustanova/pregled" });
   });
 
-  it("opens for the operator's and the administrator's account only, whatever the shell role", () => {
-    expect(resolve(OPERATOR_HOME, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { label: "Mjerila pilota" } });
-    expect(resolve(OPERATOR_HOME, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path: OPERATOR_HOME } });
-    expect(resolve(OPERATOR_HOME, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Mjerila pilota" } });
+  it("opens for the platform's operator only, whatever the shell role (ops.pilot-metrics.get)", () => {
+    expect(resolve(OPERATOR_HOME, null, ["operator"])).toMatchObject({ kind: "page", page: { label: "Mjerila pilota" } });
+    expect(resolve(OPERATOR_HOME, "teacher", ["teacher", "operator"])).toMatchObject({ kind: "page", page: { path: OPERATOR_HOME } });
+    expect(resolve(OPERATOR_HOME, null, ["network_engineer"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(OPERATOR_HOME, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: NO_ACCESS });
   });
 
   it("refuses every other account, never leading it home", () => {
@@ -252,9 +255,12 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
 
   it("forwards /operater to the first page the account may open (WEB-OPERATER-POCETNA)", () => {
     expect(OPERATOR_INDEX).toBe("/operater");
+    expect(resolve(OPERATOR_INDEX, null, ["operator"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    expect(resolve(OPERATOR_INDEX, "teacher", ["teacher", "operator"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    expect(resolve(OPERATOR_INDEX, null, ["app_admin"])).toEqual({ kind: "redirect", to: EDITOR_REPAIR });
     expect(resolve(OPERATOR_INDEX, null, ["network_engineer"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
-    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin", "network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
-    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin", "network_engineer"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
+    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
     expect(resolve(OPERATOR_INDEX, "teacher", ["teacher"])).toEqual({ kind: "notFound" });
     expect(resolve(OPERATOR_INDEX, "student", ["student"])).toEqual({ kind: "notFound" });
     expect(resolve(OPERATOR_INDEX, null, [])).toEqual({ kind: "notFound" });
@@ -267,18 +273,19 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, SYSTEM_HEALTH, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, INFRASTRUCTURE_PERMISSION]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION]);
   });
 });
 
 describe("the live sessions (WEB-OP-SESIJE-UZIVO)", () => {
   it("open for the operator and for the faculty's administrator, whatever the shell role", () => {
-    expect(resolve(LIVE_SESSIONS, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
+    expect(resolve(LIVE_SESSIONS, null, ["operator"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
     expect(resolve(LIVE_SESSIONS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
-    expect(resolve(LIVE_SESSIONS, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
+    expect(resolve(LIVE_SESSIONS, "teacher", ["teacher", "operator"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
   });
 
-  it("refuse a teacher, a student and an account without a kind, never leading them home", () => {
+  it("refuse a network engineer, a teacher, a student and an account without a kind, never leading them home", () => {
+    expect(resolve(LIVE_SESSIONS, null, ["network_engineer"])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(resolve(LIVE_SESSIONS, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(resolve(LIVE_SESSIONS, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(resolve(LIVE_SESSIONS, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
@@ -286,20 +293,22 @@ describe("the live sessions (WEB-OP-SESIJE-UZIVO)", () => {
   });
 });
 
-describe("the system topology, now a section of the system state (MI-TOPOLOGIJA, OP-EKRAN-STANJE)", () => {
-  it("forwards its old address to the system state, which then opens for the operator and the faculty's administrator", () => {
-    expect(PAGES.some((p) => p.path === SYSTEM_TOPOLOGY)).toBe(false);
+describe("the system topology, its own page again (OPR-TOP-1)", () => {
+  it("opens for the operator and the faculty's administrator, with the same accounts as the system state", () => {
+    expect(PAGES.some((p) => p.path === SYSTEM_TOPOLOGY)).toBe(true);
+    expect(Object.hasOwn(MOVED_FROM_OPERATOR, SYSTEM_TOPOLOGY)).toBe(false);
     for (const [role, accounts] of [[null, ["network_engineer"]], ["admin", ["institution_admin"]]] as const) {
-      expect(resolve(SYSTEM_TOPOLOGY, role, accounts)).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
+      expect(resolve(SYSTEM_TOPOLOGY, role, accounts)).toMatchObject({ kind: "page", page: { path: SYSTEM_TOPOLOGY } });
       expect(resolve(SYSTEM_HEALTH, role, accounts)).toMatchObject({ kind: "page", page: { path: SYSTEM_HEALTH } });
     }
   });
 
-  it("still refuses a teacher, a student and an account without a kind once forwarded", () => {
-    expect(resolve(SYSTEM_TOPOLOGY, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
-    expect(resolve(SYSTEM_HEALTH, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
-    expect(resolve(SYSTEM_HEALTH, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
-    expect(resolve(SYSTEM_HEALTH, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+  it("refuses a teacher, a student and an account without a kind", () => {
+    for (const path of [SYSTEM_TOPOLOGY, SYSTEM_HEALTH]) {
+      expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+      expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+      expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    }
   });
 });
 
@@ -340,10 +349,10 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
 
   it("forward the old /operater addresses to the new ones, for every account, and keep them in the app", () => {
     expect(MOVED_FROM_OPERATOR).toEqual({
+      "/operater/dnevnik-konzole": OPERATOR_LOG,
       "/operater/dnevnik-radnji": ACTION_LOG,
       "/operater/prijave-problema": PROBLEM_REPORTS,
       "/operater/znak-ustanove": INSTITUTION_BRANDING,
-      "/operater/topologija": SYSTEM_HEALTH,
     });
     for (const [old, now] of Object.entries(MOVED_FROM_OPERATOR)) {
       for (const [role, accounts] of [["admin", ["institution_admin"]], [null, ["network_engineer"]], ["teacher", ["teacher"]], [null, []]] as const) {
@@ -360,24 +369,67 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
     expect(resolve("/operater/constructor", "admin", ["institution_admin"])).toEqual({ kind: "notFound" });
   });
 
-  it("send the administrator's /operater to the first operator page, now theirs too (QA-ADMIN-VIDI-OPERATER)", () => {
-    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: "/operater/mjerila-pilota" });
+  it("send the administrator's /operater to the first page the server lets them read", () => {
+    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: "/operater/stanje-sustava" });
   });
 });
 
-// Toma/Daniel 10. 12.: the faculty's administrator has everything the operator has, plus personal data and roles.
-describe("the /operater pages for the administrator (QA-ADMIN-VIDI-OPERATER)", () => {
+// ARH-B2: the accounts the server admits to each page's reads (Institution_server server/contracts/routes), written out
+// here and not taken from routes.ts, so a widened list fails. It narrows QA-ADMIN-VIDI-OPERATER (10. 12.) to what the
+// server serves, as Daniel confirmed on 21. 12.: the faculty's administrator keeps the pages it can read.
+describe("the pages kept by account, for every kind of account (ARH-B2)", () => {
   const OPERATOR_PAGES = [OPERATOR_HOME, CONSUMPTION, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE] as const;
   const MOVED_OLD = ["/operater/prijave-problema", "/operater/znak-ustanove", "/operater/dnevnik-radnji"] as const;
+  const SERVER_ADMITS: Readonly<Record<string, readonly AccountKind[]>> = {
+    "/operater/mjerila-pilota": ["operator"],
+    "/operater/potrosnja": ["operator"],
+    [INSTITUTIONS]: ["operator"],
+    "/operater/dogadaji": ["operator"],
+    "/operater/dnevnik-operatera": ["operator"],
+    [ALARMS]: ["operator"],
+    [APP_SWITCH]: ["operator"],
+    [INFRASTRUCTURE_PERMISSION]: ["operator"],
+    [EDITOR_REPAIR]: ["app_admin"],
+    "/operater/aktivne-sesije": ["operator", "institution_admin"],
+    "/operater/stanje-sustava": ["operator", "network_engineer", "institution_admin"],
+    [SYSTEM_TOPOLOGY]: ["operator", "network_engineer", "institution_admin"],
+    "/operater/infrastruktura": ["operator", "network_engineer", "institution_admin"],
+    "/operater/sigurnosni-kljuc": ["operator", "network_engineer", "institution_admin", "app_admin"],
+    "/operater/alati": ["network_engineer", "institution_admin"],
+    "/operater/postavke": ["network_engineer", "institution_admin", "app_admin"],
+    "/operater/upute": ["network_engineer", "institution_admin"],
+  };
+  const KINDS = ["student", "teacher", "institution_admin", "network_engineer", "operator", "app_admin"] as const satisfies readonly AccountKind[];
+  /** Every set of kinds an account can hold (64, the empty one included). */
+  const ACCOUNTS = Array.from({ length: 2 ** KINDS.length }, (_, mask) => KINDS.filter((_kind, bit) => (mask & (1 << bit)) !== 0));
 
-  it("open every /operater page to the operator and to the administrator, each alone", () => {
-    expect(OPERATOR_ACCOUNTS).toEqual(["network_engineer", "institution_admin"]);
-    expect(OPERATOR_PAGES).toEqual(["/operater/mjerila-pilota", "/operater/potrosnja", "/operater/dogadaji", "/operater/dnevnik-operatera", "/operater/sigurnosni-kljuc", "/operater/stanje-sustava", "/operater/infrastruktura", "/operater/aktivne-sesije", "/operater/alati", "/operater/postavke", "/operater/upute"]);
-    for (const path of OPERATOR_PAGES) {
-      expect(resolve(path, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path, current: path } });
-      expect(resolve(path, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path, current: path } });
-      expect(resolve(path, "admin", ["institution_admin", "network_engineer"])).toMatchObject({ kind: "page", page: { path } });
-      expect(PAGES.filter((p) => p.path === path).map((p) => p.accounts)).toEqual([["network_engineer", "institution_admin"]]);
+  it("the table names every page kept by account and nothing else", () => {
+    expect(Object.keys(SERVER_ADMITS).sort()).toEqual(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path).sort());
+  });
+
+  it.each(Object.entries(SERVER_ADMITS))("%s opens to an account holding a kind the server admits, and to no other", (path, admitted) => {
+    for (const accounts of ACCOUNTS) {
+      const opens = accounts.some((kind) => admitted.includes(kind));
+      for (const role of ["student", "teacher", "admin", null] as const) {
+        const got = resolve(path, role, accounts);
+        if (opens) expect(got, `${role} ${accounts}`).toMatchObject({ kind: "page", page: { path } });
+        else expect(got, `${role} ${accounts}`).toEqual({ kind: "redirect", to: NO_ACCESS });
+      }
+    }
+  });
+
+  it("no account's start, /operater or bar leads to a page that refuses it", () => {
+    for (const accounts of ACCOUNTS) {
+      const role = shellRole(accounts.find((kind) => kind === "institution_admin") ?? accounts.find((kind) => kind === "teacher") ?? accounts.find((kind) => kind === "student") ?? null);
+      for (const from of ["/", OPERATOR_INDEX]) {
+        const to = resolve(from, role, accounts);
+        if (to.kind === "redirect") expect(resolve(to.to, role, accounts), `${from} ${accounts}`).toMatchObject({ kind: "page" });
+      }
+      for (const bar of ["operator", role] as const) {
+        for (const item of placesFor(bar, undefined, accounts)) {
+          if (item.href.startsWith("/operater/")) expect(resolve(item.href, role, accounts), `${item.href} ${accounts}`).toMatchObject({ kind: "page" });
+        }
+      }
     }
   });
 
@@ -402,21 +454,37 @@ describe("the /operater pages for the administrator (QA-ADMIN-VIDI-OPERATER)", (
     }
   });
 
-  it("give the operator nothing new: the faculty's pages stay closed to the operator-only account", () => {
+  it("give the operator nothing new: the faculty's pages stay closed to an account of the operator or the network engineer alone", () => {
     for (const path of [ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING, "/ustanova/pregled", "/ustanova/korisnici"]) {
       expect(resolve(path, null, ["network_engineer"])).toEqual({ kind: "redirect", to: "/" });
+      expect(resolve(path, null, ["operator"])).toEqual({ kind: "redirect", to: "/" });
     }
   });
 
-  it("list the /operater places in the administrator's bar, each one opening for the administrator, under its own bar", () => {
-    const places = navFor("admin").filter((item) => item.href.startsWith("/operater/"));
-    expect(places.map((item) => item.href)).toEqual(navFor("operator").map((item) => item.href));
-    for (const item of navFor("admin")) {
+  it("open the settings and the key they link to to the application's administrator without another role, and nothing else of the network's (SRV #1860)", () => {
+    for (const role of [null, "student", "teacher"] as const) {
+      for (const path of [OPERATOR_SETTINGS, SECURITY_KEY]) expect(resolve(path, role, ["app_admin"])).toMatchObject({ kind: "page", page: { path } });
+      for (const path of [OPERATOR_TOOLS, OPERATOR_GUIDE, SYSTEM_HEALTH, INFRASTRUCTURE]) {
+        expect(resolve(path, role, ["app_admin"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+      }
+    }
+    expect(barFor(OPERATOR_SETTINGS, null, ["app_admin"])).toBe("operator");
+    // Their start stays the page that is theirs alone.
+    expect(resolve(OPERATOR_INDEX, null, ["app_admin"])).toEqual({ kind: "redirect", to: EDITOR_REPAIR });
+  });
+
+  it("list in the administrator's bar the /operater places the server admits them to, under their own bar", () => {
+    const places = placesFor("admin", undefined, ["institution_admin"]);
+    expect(places.map((item) => item.href).filter((href) => href.startsWith("/operater/"))).toEqual([SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
+    for (const item of places) {
       expect(resolve(item.href, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: item.href } });
     }
+    // Everything that is not an /operater place stays in the bar.
+    expect(places.filter((item) => !item.href.startsWith("/operater/"))).toEqual(navFor("admin").filter((item) => !item.href.startsWith("/operater/")));
     for (const path of OPERATOR_PAGES) {
       expect(barFor(path, "admin", ["institution_admin"])).toBe("admin");
       expect(barFor(path, null, ["network_engineer"])).toBe("operator");
+      expect(barFor(path, null, ["operator"])).toBe("operator");
     }
   });
 });
@@ -433,14 +501,18 @@ describe("barFor (Figma 7. 12.)", () => {
     expect(barFor(LIVE_SESSIONS, "admin", ["institution_admin", "network_engineer"])).toBe("admin");
   });
 
-  it("lists only places the operator may open", () => {
-    for (const item of navFor("operator")) {
-      expect(resolve(item.href, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: item.href, current: item.href } });
+  it("lists only places the account may open, for each account that has the bar", () => {
+    const listed = (kind: AccountKind) => placesFor("operator", undefined, [kind]).map((item) => item.href);
+    expect(listed("operator")).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS]);
+    expect(listed("network_engineer")).toEqual([SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
+    expect(listed("app_admin")).toEqual([SECURITY_KEY, OPERATOR_SETTINGS, EDITOR_REPAIR]);
+    for (const kind of ["operator", "network_engineer", "app_admin"] as const) {
+      for (const href of listed(kind)) expect(resolve(href, null, [kind])).toMatchObject({ kind: "page", page: { path: href, current: href } });
     }
   });
 
-  it("lists exactly the operator's nine places (MI-ALATI-WEB added the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board), none of them an /ustanova page", () => {
-    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
+  it("lists exactly the operator's eleven places (MI-ALATI-WEB added the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board), none of them an /ustanova page", () => {
+    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, EDITOR_REPAIR, OPERATOR_GUIDE]);
     expect(barFor(ACTION_LOG, null, ["network_engineer"])).toBe(null);
   });
 
@@ -563,5 +635,27 @@ describe("MI-UPUTE: the operator's handbook", () => {
     expect(resolve(OPERATOR_GUIDE, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(resolve(OPERATOR_GUIDE, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(publicPage(OPERATOR_GUIDE)).toBeNull();
+  });
+});
+
+// ARH-E8 (plan ARHITEKTURA-ULOGA, D-199): one operator log of actions, and the institution's own view of operator actions.
+describe("the operator's log of actions and the institution's view of operator actions (ARH-E8)", () => {
+  const OPERATOR_ACTIONS = "/ustanova/radnje-operatera";
+
+  it("keep a single operator page over ops.action-log.get; the old console address forwards to it", () => {
+    expect(PAGES.filter((p) => p.path.startsWith("/operater/dnevnik-")).map((p) => p.path)).toEqual([OPERATOR_LOG]);
+    expect(resolve("/operater/dnevnik-konzole", null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_LOG });
+    expect(resolve(OPERATOR_LOG, null, ["operator"])).toMatchObject({ kind: "page", page: { path: OPERATOR_LOG } });
+    expect(resolve(OPERATOR_LOG, null, ["network_engineer"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+  });
+
+  it("open the institution's view to its administrator alone", () => {
+    expect(PAGES.find((p) => p.path === OPERATOR_ACTIONS)).toMatchObject({ roles: ["admin"] });
+    expect(PAGES.find((p) => p.path === OPERATOR_ACTIONS)?.accounts).toBeUndefined();
+    expect(resolve(OPERATOR_ACTIONS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: OPERATOR_ACTIONS } });
+    for (const [role, accounts] of [["teacher", ["teacher"]], ["student", ["student"]], [null, ["network_engineer"]], [null, []]] as const) {
+      expect(resolve(OPERATOR_ACTIONS, role, accounts)).not.toMatchObject({ kind: "page" });
+    }
+    expect(publicPage(OPERATOR_ACTIONS)).toBeNull();
   });
 });

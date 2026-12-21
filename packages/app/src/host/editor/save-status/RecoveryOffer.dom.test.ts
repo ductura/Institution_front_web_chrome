@@ -46,7 +46,7 @@ describe("RecoveryOffer", () => {
   });
 
   it("SIG-ODJAVA-WEB: offers nothing when the device keeps copies only for another journal scope", async () => {
-    copies.list = [{ key: "k-1", copy: { assignmentId: "a-1", at: Date.UTC(2026, 10, 25, 9), text: "Izmišljeni tekst." } }];
+    copies.list = [{ key: "k-1", copy: { assignmentId: "a-1", at: Date.UTC(2026, 10, 25, 9), text: "Ogledni tekst." } }];
     copies.scope = "s-2";
     const host = await mount();
     expect(region(host)?.textContent).toBe("");
@@ -93,7 +93,7 @@ describe("RecoveryOffer", () => {
   });
 
   it("fills the same region with the offer, and empties it again when hidden", async () => {
-    copies.list = [{ key: "k-1", copy: { assignmentId: "a-1", at: Date.UTC(2026, 10, 25, 9), text: "Izmišljeni tekst." } }];
+    copies.list = [{ key: "k-1", copy: { assignmentId: "a-1", at: Date.UTC(2026, 10, 25, 9), text: "Ogledni tekst." } }];
     const host = await mount();
     const status = region(host)!;
     expect(status.getAttribute("role")).toBe("status");

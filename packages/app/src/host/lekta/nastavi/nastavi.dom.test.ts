@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Nastavi } from "./Nastavi";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("../../context", () => ({ useHost: () => ({ base: "" }) }));
+
+// LM-P1-WEB: invented ids and text only.
+const A1 = "20000000-0000-4000-8000-000000000001";
+const body = { importId: "imp-1", manifestSha256: "a".repeat(64), source: "docx", evidenceKind: "x", fileFormat: "docx", fileName: "rad.docx", expiresAt: "2027-01-01T00:00:00.000Z", content: { nodes: [{ type: "paragraph", children: [{ text: "Jedan dva", marks: [] }] }] } };
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; vi.restoreAllMocks(); vi.unstubAllGlobals(); push.mockReset(); });
+
+const button = (name: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLButtonElement | undefined;
+async function mount(calls: string[], state: string) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const call = (async (op: string) => {
+    calls.push(op);
+    if (op === "student.my-assignments.get") return { ok: true, status: 200, body: { assignments: [{ assignmentId: A1, title: "Seminar", courseId: A1, courseName: "Kolegij", opensAt: "2026-01-01T00:00:00.000Z", dueAt: "2027-01-05T00:00:00.000Z", workState: state }] } };
+    return op === "work.imports.post" ? { ok: true, status: 201, body } : { ok: true, status: 200, body: { importId: "imp-1", eventId: "ev-1" } };
+  }) as never;
+  vi.stubGlobal("fetch", async () => { calls.push("fetch"); return new Response(JSON.stringify({ workId: "w-1", rulesVersion: 1, language: "hr" }), { status: 200, headers: { "content-type": "application/json" } }); });
+  await act(async () => { root!.render(createElement(Nastavi, { file: new File([new Uint8Array([1])], "rad.docx"), call })); });
+}
+
+describe("Nastavi pisati u Ducturi", () => {
+  it("reads and sends nothing until the student asks, then starts, imports and opens the editor", async () => {
+    const calls: string[] = [];
+    await mount(calls, "not_started");
+    expect(calls).toEqual([]);
+    await act(async () => { button("Nastavi pisati u Ducturi")!.click(); });
+    expect(host!.textContent).toContain("Seminar (Kolegij, rok 05. 01. 2027.)");
+    await act(async () => { button("Uvezi i nastavi pisati")!.click(); });
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith(`/student/radni-prostor/${A1}`));
+    expect(calls).toEqual(["student.my-assignments.get", "fetch", "work.imports.post", "work.imports.confirm.post"]);
+  });
+
+  it("offers no assignment that already has a work, and says why", async () => {
+    const calls: string[] = [];
+    await mount(calls, "in_progress");
+    await act(async () => { button("Nastavi pisati u Ducturi")!.click(); });
+    expect(host!.textContent).toContain("Nemate zadatak bez započetog rada");
+    expect(button("Uvezi i nastavi pisati")).toBeUndefined();
+    expect(calls).toEqual(["student.my-assignments.get"]);
+  });
+});

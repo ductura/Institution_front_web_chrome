@@ -1,10 +1,11 @@
 // WEB-2134: the work as a LaTeX file (stem.js `buildTex`, "Izvoz u LaTeX"). A pure function of the canonical
-// document v4 and the institution's citation style; the same document always gives the same bytes. Images are
-// not part of the file (no attachment bytes here): a note stands in their place.
+// document v4 and the institution's citation style; the same document always gives the same bytes. A picture is
+// an \includegraphics of a file the package holds (`opts.images`); without its file a note stands in its place.
 import type {
   CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { normalizeUnits, isMultiline } from "../formula/units.ts";
 import { stemHr as m } from "./messages.hr";
 
 /**
@@ -17,7 +18,15 @@ export type TexCitations = {
   readonly order: (sources: readonly DocumentSource[]) => readonly DocumentSource[];
 };
 
-export type TexOptions = { readonly title: string; readonly citations: TexCitations };
+/** A picture of the work that is in the package: its path inside it (`slike/slika-1.png`). Keyed by attachment id. */
+export type TexImages = ReadonlyMap<string, { readonly path: string }>;
+
+export type TexOptions = {
+  readonly title: string;
+  readonly citations: TexCitations;
+  /** The pictures the package holds; an image not in it keeps the note in its place. */
+  readonly images?: TexImages;
+};
 
 const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" };
 export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => SPECIAL[c]!);
@@ -28,13 +37,41 @@ type Target = keyof typeof PREFIX;
 const labelOf = (type: Target, id: string): string => `${PREFIX[type]}:${id}`;
 
 const BOX_ENV = { definition: "definicija", theorem: "teorem", lemma: "lema", corollary: "korolar", example: "primjer", remark: "napomena", proof: "proof" } as const;
-const LISTING = { c: "C", html: "HTML", java: "Java", javascript: "JavaScript", python: "Python", r: "R", sql: "SQL" } as const;
+// The listings package's own language names (KOD-JEZICI-WEB: C++, MATLAB, Verilog and VHDL are listings built-ins too).
+const LISTING = {
+  c: "C", cpp: "C++", html: "HTML", java: "Java", javascript: "JavaScript", matlab: "Matlab", python: "Python", r: "R",
+  sql: "SQL", verilog: "Verilog", vhdl: "VHDL",
+} as const;
+
+const LISTING_END = "\\end{lstlisting}";
+/** Characters that may open an escape to LaTeX in a listing; the first one the code does not use is taken. */
+const ESCAPE_CHARS = ["`", "@", "|", "!", "?"] as const;
+
+/**
+ * A code block as a listing. The code is written as it is; only a line that would end the listing early
+ * (`\end{lstlisting}` in the code) writes its backslash through an escape character the code does not use.
+ */
+function listing(label: string, caption: string | undefined, language: keyof typeof LISTING | undefined, code: string): string {
+  const options = [`label={${label}}`];
+  if (caption) options.push(`caption={${texEscape(caption)}}`);
+  if (language) options.push(`language=${LISTING[language]}`);
+  let body = code;
+  if (code.includes(LISTING_END)) {
+    const escape = ESCAPE_CHARS.find((c) => !code.includes(c));
+    if (escape !== undefined) {
+      options.push(`escapechar=${escape}`);
+      body = code.split(LISTING_END).join(`${escape}\\textbackslash{}${escape}end{lstlisting}`);
+    }
+  }
+  return `\\begin{lstlisting}[${options.join(",")}]\n${body}\n\\end{lstlisting}`;
+}
 
 type Ctx = {
   readonly sources: ReadonlyMap<string, DocumentSource>;
   readonly targets: ReadonlyMap<string, Target>;
   readonly citations: TexCitations;
   readonly cited: Set<string>;
+  readonly images: TexImages;
 };
 
 function markText(text: string, marks: readonly MarkV4[]): string {
@@ -54,7 +91,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   return children.map((c) => {
     switch (c.type) {
       case "text": return markText(c.text, c.marks);
-      case "inlineFormula": return `$${c.tex}$`;
+      case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
       case "footnote": return `\\footnote{${texEscape(c.text)}}`;
       case "crossReference": {
         const kind = ctx.targets.get(c.targetId);
@@ -87,6 +124,35 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
   return `\\begin{table}[htbp]\n\\centering\n${caption}\\begin{tabular}{|${"l|".repeat(cols)}}\n\\hline\n${rows.join("\n")}\n\\hline\n\\end{tabular}${source}\n\\end{table}`;
 }
 
+/** A display formula. A multi-line calculation (`align*` with step tags) cannot sit in `equation`, so it stands alone and the label goes on its last step. */
+function formulaBlock(id: string, tex: string): string {
+  const body = normalizeUnits(tex);
+  const label = `\\label{${labelOf("formula", id)}}`;
+  if (!isMultiline(body)) return `\\begin{equation}${label}\n${body}\n\\end{equation}`;
+  const lastTag = body.lastIndexOf("\\tag{");
+  const close = lastTag === -1 ? -1 : body.indexOf("}", lastTag);
+  return close === -1 ? body : `${body.slice(0, close + 1)}${label}${body.slice(close + 1)}`;
+}
+
+const ALIGN = { left: "\\raggedright", center: "\\centering", right: "\\raggedleft" } as const;
+const fraction = (percent: number): string => String(Number((percent / 100).toFixed(2))).replace(/^0\./, ".");
+
+// A figure always has a caption (empty without a title) so that its label gives the figure's number to \ref.
+function image(node: Extract<DocumentNodeV4, { type: "image" }>, ctx: Ctx): string {
+  const file = node.attachmentId === undefined ? undefined : ctx.images.get(node.attachmentId);
+  const width = fraction(node.widthPercent);
+  let picture: string;
+  if (file === undefined) picture = `\\fbox{\\parbox{0.8\\textwidth}{\\centering ${m.latex.imagePlaceholder}}}`;
+  else if (node.crop === undefined) picture = `\\includegraphics[width=${width}\\textwidth]{${file.path}}`;
+  else {
+    const c = node.crop;
+    // adjustbox: trim is left bottom right top, as parts of the picture's own width and height; clip hides the rest.
+    picture = `\\adjustbox{trim={${fraction(c.left)}\\width ${fraction(c.bottom)}\\height ${fraction(c.right)}\\width ${fraction(c.top)}\\height},clip,width=${width}\\textwidth}{\\includegraphics{${file.path}}}`;
+  }
+  const source = node.source ? `\n{\\small Izvor: ${texEscape(node.source)}}` : "";
+  return `\\begin{figure}[htbp]\n${ALIGN[node.align]}\n${picture}\n\\caption{${node.title ? texEscape(node.title) : ""}}\\label{${labelOf("image", node.id)}}${source}\n\\end{figure}`;
+}
+
 function block(node: DocumentNodeV4, ctx: Ctx): string {
   switch (node.type) {
     case "heading": {
@@ -97,12 +163,8 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "quote": return `\\begin{quote}\n${inline(node.children, ctx)}\n\\end{quote}`;
     case "bulletItem":
     case "orderedItem": return `\\item ${inline(node.children, ctx)}`;
-    case "formula": return `\\begin{equation}\\label{${labelOf("formula", node.id)}}\n${node.tex}\n\\end{equation}`;
-    case "codeBlock": {
-      const caption = node.caption ? `,caption={${texEscape(node.caption)}}` : "";
-      const lang = node.language ? `,language=${LISTING[node.language]}` : "";
-      return `\\begin{lstlisting}[label={${labelOf("codeBlock", node.id)}}${caption}${lang}]\n${plain(node.children)}\n\\end{lstlisting}`;
-    }
+    case "formula": return formulaBlock(node.id, node.tex);
+    case "codeBlock": return listing(labelOf("codeBlock", node.id), node.caption ?? undefined, node.language ?? undefined, plain(node.children));
     case "box": {
       const env = BOX_ENV[node.kind];
       const body = node.children.map((p) => inline(p.children, ctx)).join("\n\n");
@@ -110,18 +172,18 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     }
     case "pageBreak": return "\\newpage";
     case "table": return table(node);
-    case "image": {
-      const caption = node.title ? `\\caption{${texEscape(node.title)}}` : "";
-      return `\\begin{figure}[htbp]\n\\centering\n\\fbox{\\parbox{0.8\\textwidth}{\\centering ${m.latex.imagePlaceholder}}}\n${caption}\\label{${labelOf("image", node.id)}}\n\\end{figure}`;
-    }
+    case "image": return image(node, ctx);
   }
 }
+
+const LISTING_CROATIAN =
+  "\\lstset{literate={č}{{\\v{c}}}1 {ć}{{\\'c}}1 {š}{{\\v{s}}}1 {ž}{{\\v{z}}}1 {đ}{{\\dj}}1 {Č}{{\\v{C}}}1 {Ć}{{\\'C}}1 {Š}{{\\v{S}}}1 {Ž}{{\\v{Z}}}1 {Đ}{{\\DJ}}1}";
 
 /** The whole `.tex` text of a work. */
 export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
-  const ctx: Ctx = { sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set() };
+  const ctx: Ctx = { sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set(), images: opts.images ?? new Map() };
 
   const body: string[] = [];
   let list: "itemize" | "enumerate" | null = null;
@@ -154,6 +216,7 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     // ED-128: chemistry formulas (\ce, \pu) need mhchem; only when the work has one.
     ...(body.some((line) => /\\(?:ce|pu)\{/.test(line)) ? ["\\usepackage[version=4]{mhchem}"] : []),
     "\\usepackage{graphicx}",
+    ...(body.some((line) => line.includes("\\adjustbox{")) ? ["\\usepackage{adjustbox}"] : []),
     "\\usepackage{listings}",
     "\\usepackage[hidelinks]{hyperref}",
     "\\onehalfspacing",
@@ -165,6 +228,8 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     "\\newtheorem{primjer}{Primjer}",
     "\\newtheorem{napomena}{Napomena}",
     "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true,numbers=left,captionpos=b}",
+    // KOD-JEZICI-WEB: listings reads bytes, so Croatian letters in a comment or a string are written as accents.
+    ...(body.some((line) => line.startsWith("\\begin{lstlisting}") && /[čćšžđČĆŠŽĐ]/.test(line)) ? [LISTING_CROATIAN] : []),
     `\\title{${texEscape(opts.title || m.latex.untitled)}}`,
     `\\author{${authorLine}}`,
     `\\date{${cover?.date ? texEscape(cover.date) : ""}}`,
@@ -184,3 +249,5 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
 
 /** The name of the downloaded file. */
 export const TEX_FILE = "rad.tex";
+/** The name of the package of a work with pictures: `rad.tex` and `slike/`. */
+export const TEX_PACKAGE_FILE = "rad.zip";

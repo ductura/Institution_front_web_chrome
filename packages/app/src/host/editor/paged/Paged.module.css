@@ -6,8 +6,9 @@
 .coverFrame { font-family: var(--pg-font); font-size: var(--pg-fs); line-height: 1.5; color: var(--ink); }
 
 /* The gaps inside the text (widgets of the plugin, plain class names) and the same rows for the title page and the contents. */
-:global(.ductura-page-gap) {
+.gap {
   display: none;
+  box-sizing: content-box;
   position: relative;
   width: calc(100% + var(--pg-ml) + var(--pg-mr));
   margin: 0 0 0 calc(-1 * var(--pg-ml));
@@ -18,9 +19,11 @@
   font-style: normal;
   font-weight: 400;
 }
-:global(article[data-paged]) :global(.ductura-page-gap) { display: block; }
-:global(.ductura-page-gap__f), :global(.ductura-page-gap__g), :global(.ductura-page-gap__h) { display: block; }
-:global(.ductura-page-gap__f) {
+:global(article[data-pages]) .gap { display: block; }
+/* ED-PAPIR-WORD: a cut between two lines of one paragraph, a line-wide inline box at the top of its own line. */
+:global(article[data-pages]) .gap[data-inline] { display: inline-block; vertical-align: top; text-align: start; line-height: normal; }
+.gap > span { display: block; }
+.gap > :global(.ductura-page-gap__f) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -29,12 +32,19 @@
   font: 12px var(--pg-font, serif);
   color: var(--ink-3);
 }
-:global(.ductura-page-gap[data-align="right"]) > :global(.ductura-page-gap__f) { justify-content: flex-end; }
-:global(.ductura-page-gap__f) > b { font-weight: 400; font-size: calc(var(--pg-fs) * 0.92); color: var(--ink-2); }
-/* A plain band of the canvas, no shading at its edges (Daniel 7. 12.: like the space between pages in Word). */
-:global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); }
-:global(.ductura-page-gap__h) { height: var(--pg-mt); }
+.gap[data-align="right"] > :global(.ductura-page-gap__f) { justify-content: flex-end; }
+.gap > :global(.ductura-page-gap__f) > b { font-weight: 400; font-size: calc(var(--pg-fs) * 0.92); color: var(--ink-2); }
+/* Continue the surrounding canvas between sheets. */
+.gap > :global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); }
+.gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
-:global(.ductura-page-gap[data-end]) { height: var(--pg-mb); margin-bottom: calc(-1 * var(--pg-mb)); }
-:global(.ductura-page-gap[data-end]) > :global(.ductura-page-gap__g), :global(.ductura-page-gap[data-end]) > :global(.ductura-page-gap__h) { display: none; }
-@media print { :global(.ductura-page-gap) { display: none !important; } }
+.gap[data-end] { height: var(--pg-mb); margin-bottom: calc(-1 * var(--pg-mb)); }
+.gap[data-end] > :global(.ductura-page-gap__g), .gap[data-end] > :global(.ductura-page-gap__h) { display: none; }
+@media print { .gap { display: none !important; } }
+
+:global(article[data-pages="paper"]) .gap > :global(.ductura-page-gap__f) > b {
+  font: 500 13px var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--work-muted);
+}
+:global(article[data-pages="paper"]) .gap[data-end] { margin-bottom: 0; }

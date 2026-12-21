@@ -8,6 +8,7 @@ import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { localCopies } from "./fixtures/local-copies";
 import { skipGuide } from "./fixtures/guide";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
@@ -25,7 +26,8 @@ for (const node of manuscript.nodes) {
 
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
-type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
+type LostReply = { sentence: string; id?: string; retried: boolean };
+type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -75,6 +77,8 @@ async function serve(page: Page, server: Server) {
       if (server.behaviour === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
       const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
       const known = answered.get(body.clientTransactionId);
+      const loss = server.lostReply;
+      if (known && loss && loss.id === body.clientTransactionId) loss.retried = true;
       if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
       if (typeof body.document === "string") { server.commits.push(body.document); server.stored.document = body.document; }
       const bytes = Buffer.from(body.segments[0]!, "base64");
@@ -93,10 +97,15 @@ async function serve(page: Page, server: Server) {
       });
       head = { hash, receiptId };
       answered.set(body.clientTransactionId, { receipt, revision });
+      // Persist the signed result first. Only the response is lost.
+      if (loss && !loss.id && body.document && textOf(body.document).includes(loss.sentence)) {
+        loss.id = body.clientTransactionId;
+        return page.context().setOffline(true).then(() => route.abort("connectionreset"));
+      }
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -140,15 +149,100 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
 
-test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
+for (const width of [390, 1440]) {
+  test(`lost receipt at ${width}px: retry the accepted transaction and reopen one copy`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const server = newServer();
+    const sentence = "Ogledni zapis bez prve potvrde";
+    const loss: LostReply = { sentence, retried: false };
+    server.lostReply = loss;
+    await serve(page, server);
+    const editor = await open(page);
+    await typeAtEnd(page, sentence);
+    await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+    // The local snapshot, not the unanswered request, supports this message.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
+    expect(await page.evaluate(localCopies, sentence)).toBe(1);
+    await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+    if (width === 390) {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await expect(editor).toContainText(sentence);
+      await page.setViewportSize({ width, height: 844 });
+    }
+    await context.setOffline(false);
+    await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+    await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    expect(server.commits.filter((doc) => textOf(doc).includes(sentence))).toHaveLength(1);
+    expect((await editor.innerText()).split(sentence)).toHaveLength(2);
+    const { fresh, page: again } = await freshBrowser(context, server);
+    try {
+      const reopened = await open(again);
+      await expect(reopened).toContainText(sentence);
+      expect((await reopened.innerText()).split(sentence)).toHaveLength(2);
+    } finally {
+      await fresh.close();
+    }
+  });
+}
+
+test("430px: undo an accepted edit with a lost reply and keep the replacement after reopening", async ({ page, context }) => {
+  await page.setViewportSize({ width: 430, height: 844 });
+  const undone = "IzmisljenaRijecZaPonistavanje";
+  const replacement = "IzmisljenaZamjenskaRijec";
   const server = newServer();
-  const author = "Iva Izmišljena";
-  const sentence = "Izmišljena rečenica za provjeru potpisa rada.";
+  const loss: LostReply = { sentence: undone, retried: false };
+  server.lostReply = loss;
+  await serve(page, server);
+  const editor = await open(page);
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(` ${undone}`);
+  await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
+  expect(textOf(server.stored.document)).toContain(undone);
+
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(editor).not.toContainText(undone);
+  await page.keyboard.insertText(` ${replacement}`);
+  await expect(editor).toContainText(replacement);
+  await expect.poll(() => page.evaluate(localCopies, replacement), { timeout: 15_000 }).toBe(1);
+  await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+
+  await context.setOffline(false);
+  await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => {
+    const final = textOf(server.stored.document);
+    return { replacementCount: final.split(replacement).length - 1, undone: final.includes(undone) };
+  }, { timeout: 30_000 }).toEqual({ replacementCount: 1, undone: false });
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+  expect(server.commits.filter(doc => textOf(doc).includes(undone))).toHaveLength(1);
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    const reopened = await open(again);
+    await expect(reopened).toContainText(replacement);
+    await expect(reopened).not.toContainText(undone);
+    expect((await reopened.innerText()).split(replacement)).toHaveLength(2);
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
+  const server = newServer();
+  const author = "Iva Ogledna";
+  const sentence = "Sintetična rečenica za provjeru potpisa rada.";
   server.displayName = author;
   await serve(page, server);
   const editor = await open(page);
   const sheet = page.locator("main > .sheet");
-  await expect(sheet.getByText(author, { exact: true })).toBeVisible();
+  // ED-PAPIR-WORD: on the A4 page the title page (Naslovnica) names the author; the masthead byline above the text
+  // stays hidden there (StudentManuscript ".paper:not([data-paged]) .byline"), so the name shows exactly once.
+  await expect(sheet.getByRole("region", { name: "Naslovnica" }).getByText(author, { exact: true })).toBeVisible();
+  await expect(sheet.getByText(author, { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(editor).not.toContainText(author);
   await typeAtEnd(page, sentence);
   await expect.poll(received(server, sentence), { timeout: 30_000 }).toBe(true);
@@ -161,16 +255,34 @@ test("the byline follows the student profile without putting the name in the sav
   await skipGuide(page);
   await expect(editor).toContainText(sentence, { timeout: 15_000 });
   await expect(sheet).not.toContainText(author);
-  await expect(sheet).toContainText("Izmišljeni fakultet");
+  await expect(sheet).toContainText("Ogledni fakultet");
+});
+
+// ED-OGL-20-RUCNA-KOPIJA: Ctrl+S right after typing waits until the text is on the server, then names it "Ručna kopija"
+// in the work's history (work.checkpoints.post), once; the browser's own "Save page" does not open.
+test("Ctrl+S right after typing keeps 'Ručna kopija' once the text is on the server", async ({ page }) => {
+  const server = newServer();
+  await serve(page, server);
+  const asked: unknown[] = [];
+  await page.route("**/api/v1/works/*/checkpoints", (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { outcome: "saved", revision: 2 } });
+  });
+  await open(page);
+  await typeAtEnd(page, "Sintetična rečenica prije ručne kopije.");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Kopija je spremljena na poslužitelju.")).toBeVisible({ timeout: 30_000 });
+  expect(server.commits.some((d) => textOf(d).includes("Sintetična rečenica prije ručne kopije."))).toBe(true);
+  expect(asked).toEqual([{ name: "Ručna kopija" }]);
 });
 
 test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const BEFORE = "Izmišljena rečenica prije prekida veze";
-  const DURING = "Izmišljena rečenica tijekom prekida veze";
-  const AFTER = "Izmišljena rečenica nakon povratka veze";
+  const BEFORE = "Sintetična rečenica prije prekida veze";
+  const DURING = "Sintetična rečenica tijekom prekida veze";
+  const AFTER = "Sintetična rečenica nakon povratka veze";
 
   await typeAtEnd(page, BEFORE);
   await expect.poll(received(server, BEFORE), { timeout: 30_000 }).toBe(true);
@@ -180,7 +292,7 @@ test("the network drops in the middle of typing: nothing is lost and the whole t
   await page.keyboard.type(` ${DURING}`);
   // The text is in the page and on the device, the chip never claims the server has it.
   await expect(editor).toContainText(DURING);
-  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
   await expect(chip(page)).not.toContainText("poslužitelj");
   expect(server.commits.some((d) => textOf(d).includes(DURING))).toBe(false);
 
@@ -201,8 +313,8 @@ test("the sign-in ends while typing: the text stays on the page and on the devic
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const FIRST = "Izmišljena prva rečenica prije isteka prijave";
-  const LATER = "Izmišljena rečenica nakon isteka prijave";
+  const FIRST = "Sintetična prva rečenica prije isteka prijave";
+  const LATER = "Sintetična rečenica nakon isteka prijave";
 
   await typeAtEnd(page, FIRST);
   await expect.poll(received(server, FIRST), { timeout: 30_000 }).toBe(true);
@@ -235,22 +347,22 @@ test("the sign-in ends while typing: the text stays on the page and on the devic
   await expect(signedIn).toContainText(LATER, { timeout: 15_000 });
   await signedIn.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Izmišljena završna rečenica.");
-  await expect.poll(received(server, FIRST, LATER, "Izmišljena završna rečenica."), { timeout: 30_000 }).toBe(true);
+  await page.keyboard.type(" Sintetična završna rečenica.");
+  await expect.poll(received(server, FIRST, LATER, "Sintetična završna rečenica."), { timeout: 30_000 }).toBe(true);
 });
 
 test("a reload while the server has not answered brings the text back from the device, and it is not doubled", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const SENTENCE = "Izmišljena rečenica koja preživi ponovno učitavanje";
+  const SENTENCE = "Sintetična rečenica koja preživi ponovno učitavanje";
 
   // The server is unreachable for this page: the text is only on the device when the reload comes.
   await context.setOffline(true);
   await expect(chip(page)).toContainText("Izvan mreže");
   await typeAtEnd(page, SENTENCE);
   await expect(editor).toContainText(SENTENCE);
-  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
   expect(server.commits.some((d) => textOf(d).includes(SENTENCE))).toBe(false);
 
   // Reconnecting can otherwise let the old page finish the commit during
@@ -287,7 +399,7 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   const server = newServer();
   await serve(page, server);
   const first = await open(page);
-  const IN_FIRST = "Izmišljena rečenica iz prve kartice";
+  const IN_FIRST = "Sintetična rečenica iz prve kartice";
   await typeAtEnd(page, IN_FIRST);
   await expect.poll(received(server, IN_FIRST), { timeout: 30_000 }).toBe(true);
   const sent = server.commits.length;
@@ -303,13 +415,13 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   await expect(other).toHaveAttribute("contenteditable", "false");
   await expect(second.getByText(/Zadnje spremanje na poslužitelju:/)).toBeVisible();
   await other.click();
-  await second.keyboard.type(" Izmišljena rečenica koja se ne smije spremiti");
+  await second.keyboard.type(" Sintetična rečenica koja se ne smije spremiti");
   await second.waitForTimeout(3_000);
   expect(server.commits).toHaveLength(sent);
   await expect(other).not.toContainText("koja se ne smije spremiti");
 
   // The first tab is untouched and keeps working; closing the second changes nothing in the text.
-  const MORE = "Izmišljena daljnja rečenica prve kartice";
+  const MORE = "Sintetična daljnja rečenica prve kartice";
   await first.focus();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(` ${MORE}`);
@@ -329,7 +441,7 @@ test.describe("Mobile recovery after a closed tab", () => {
 
   test("a local edit survives closing offline and receives a single confirmed copy after reconnecting", async ({ page, context }) => {
     const server = newServer();
-    const marker = "Izmišljena bilješka na mobitelu poslije prekida veze.";
+    const marker = "Bilješka nakon prekida veze na mobitelu.";
     const copies = () => server.commits.filter(document => textOf(document).includes(marker));
     await serve(page, server);
     const editor = await open(page);
@@ -339,7 +451,7 @@ test.describe("Mobile recovery after a closed tab", () => {
     await expect(editor).toBeFocused();
     await page.keyboard.insertText(marker);
     await expect(editor).toContainText(marker);
-    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: [1-9]\d* izmjen/, { timeout: 15_000 });
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
     await expect(chip(page)).not.toContainText("poslužitelj");
 
     // Close before reconnecting so only the new tab can send the local edit.
@@ -365,5 +477,54 @@ test.describe("Mobile recovery after a closed tab", () => {
     } finally {
       await fresh.close();
     }
+  });
+});
+
+test.describe("Mobile handover to an already open tab", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the waiting tab takes the lock, recovers the offline edit and can save the next edit", async ({ page, context }) => {
+    const server = newServer();
+    const local = "Lokalna izmjena prve kartice.";
+    const next = "Nastavak iz druge kartice.";
+    await serve(page, server);
+    const first = await open(page);
+    const waiting = await context.newPage();
+    await serve(waiting, server);
+    await waiting.goto(`/aplikacija${work.path}`);
+    await skipGuide(waiting);
+    const notice = waiting.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/);
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    await expect(waiting.locator(".ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+    await page.bringToFront();
+    await context.setOffline(true);
+    await expect(chip(page)).toContainText("Izvan mreže");
+    await first.locator("p").first().tap();
+    await expect(first).toBeFocused();
+    await page.keyboard.insertText(local);
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
+    expect(received(server, local)()).toBe(false);
+    await page.close();
+    await waiting.bringToFront();
+    await context.setOffline(false);
+    const editor = waiting.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    await expect(notice).toBeHidden();
+    await expect(editor).toContainText(local, { timeout: 15_000 });
+    await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 30_000 });
+    expect(server.commits.filter(doc => textOf(doc).includes(local))).toHaveLength(1);
+    await editor.locator("p").first().tap();
+    await waiting.keyboard.press("End");
+    await waiting.keyboard.insertText(next);
+    await expect.poll(received(server, local, next), { timeout: 30_000 }).toBe(true);
+    await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    await waiting.reload();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    for (const phrase of [local, next]) {
+      await expect(editor).toContainText(phrase);
+      expect((await editor.innerText()).split(phrase)).toHaveLength(2);
+      expect(textOf(server.stored.document).split(phrase)).toHaveLength(2);
+    }
+    expect(server.commits.filter(doc => textOf(doc).includes(next))).toHaveLength(1);
   });
 });

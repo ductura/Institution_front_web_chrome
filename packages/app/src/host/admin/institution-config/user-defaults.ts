@@ -1,0 +1,127 @@
+import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+
+const CATALOGUE = "settings.catalogue.get";
+const VALUES = "settings.values.get";
+const SAVE = "settings.values.put";
+
+/** The level the administrator edits: what a user starts with, and may lock (the personal level stays the user's own). */
+const LEVEL = "institution" as const;
+
+type Catalogue = Extract<ApiResult<typeof CATALOGUE>, { ok: true }>["body"];
+type CatalogueKey = Catalogue["keys"][number];
+type LevelValues = Extract<ApiResult<typeof VALUES>, { ok: true }>["body"];
+export type DefaultValue = NonNullable<LevelValues["values"][number]["value"]>;
+
+/**
+ * How many users hold their own value for a key (a number, never names). The settings contract in the client
+ * extract has no such count yet (POST-SRV-USTANOVA-ZADANO), so it is "unavailable" and never shown as 0.
+ */
+export type OwnCount = { kind: "unavailable" } | { kind: "known"; users: number };
+
+export type UserDefaultRow = {
+  key: string;
+  kind: CatalogueKey["kind"];
+  group: string | null;
+  builtIn: CatalogueKey["default"];
+  /** The administrator's start value, or null while the built-in one holds. */
+  value: DefaultValue | null;
+  locked: boolean;
+  options: readonly string[] | null;
+  min: number | null;
+  max: number | null;
+  /** The range the institution already set on this row; saving sends it back unchanged, never clears it. */
+  range: { min: number | null; max: number | null };
+  ownValues: OwnCount;
+};
+
+export type UserDefaultsRead = { kind: "ready"; rows: readonly UserDefaultRow[] } | { kind: "denied" | "unavailable" };
+
+const none = { params: undefined, body: undefined } as const;
+const isLocked = (bound: unknown): boolean => typeof bound === "object" && bound !== null && "locked" in bound;
+const rangeOf = (bound: unknown): UserDefaultRow["range"] => {
+  const b = (typeof bound === "object" && bound !== null ? bound : {}) as { min?: number; max?: number };
+  return { min: b.min ?? null, max: b.max ?? null };
+};
+
+/** Only keys a user can set for themselves have a start value to choose. */
+export const isPersonalKey = (entry: CatalogueKey): boolean => entry.levels.includes("personal") && entry.levels.includes(LEVEL);
+
+export function buildRows(catalogue: Catalogue, level: LevelValues): UserDefaultRow[] {
+  return catalogue.keys.filter(isPersonalKey).map((entry) => {
+    const row = level.values.find((v) => v.key === entry.key);
+    return {
+      key: entry.key,
+      kind: entry.kind,
+      group: entry.group ?? null,
+      builtIn: entry.default,
+      value: row?.value ?? null,
+      locked: row !== undefined && isLocked(row.bound),
+      options: entry.values ?? null,
+      min: entry.min ?? null,
+      max: entry.max ?? null,
+      range: rangeOf(row?.bound),
+      ownValues: { kind: "unavailable" },
+    };
+  });
+}
+
+/** One read of the catalogue and the institution level. A level the server refuses (404) is "denied", never an empty list. */
+export async function readUserDefaults(options?: ApiOptions): Promise<UserDefaultsRead> {
+  try {
+    const call = createApi(options);
+    const [catalogue, level] = await Promise.all([call(CATALOGUE, { ...none, query: undefined }), call(VALUES, { ...none, query: { level: LEVEL } })]);
+    if (!level.ok && (level.status === 401 || level.status === 403 || level.status === 404)) return { kind: "denied" };
+    if (!catalogue.ok || !level.ok || level.body.level !== LEVEL) return { kind: "unavailable" };
+    return { kind: "ready", rows: buildRows(catalogue.body, level.body) };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** The check before sending; the server checks again. */
+export function checkDefault(row: UserDefaultRow, value: DefaultValue | null): boolean {
+  if (value === null) return true;
+  if (row.kind === "boolean") return typeof value === "boolean";
+  if (row.kind === "enum") return typeof value === "string" && (row.options?.includes(value) ?? false);
+  return typeof value === "number" && Number.isInteger(value) && (row.min === null || value >= row.min) && (row.max === null || value <= row.max);
+}
+
+export type SaveDefaultResult = { kind: "saved"; changed: boolean } | { kind: "invalid" | "denied" | "bound" | "unavailable" };
+
+/** Sets the start value and the lock of one key. `value` null with no lock removes the row, so the built-in value holds again. */
+export async function saveUserDefault(row: UserDefaultRow, value: DefaultValue | null, locked: boolean, options?: ApiOptions): Promise<SaveDefaultResult> {
+  if (!checkDefault(row, value) || (locked && value === null)) return { kind: "invalid" };
+  try {
+    const result = await createApi(options)(SAVE, { params: undefined, query: undefined, body: { level: LEVEL, course: null, key: row.key, value, locked, min: row.range.min, max: row.range.max } });
+    if (result.ok) return { kind: "saved", changed: result.body.changed };
+    if (result.status === 404) return { kind: "denied" };
+    if (result.status === 409) return { kind: "bound" };
+    if (result.status === 422) return { kind: "invalid" };
+    // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable", like the operator page.
+  } catch {
+    return { kind: "unavailable" };
+  }
+  return { kind: "unavailable" };
+}
+
+/** Whether the row differs from what is stored, so a save with nothing to say is not sent. */
+export const isChanged = (row: UserDefaultRow, value: DefaultValue | null, locked: boolean): boolean => row.value !== value || row.locked !== locked;
+
+/** Arrow keys, Home and End move between rows of the list; anything else leaves focus alone (null). */
+export function nextRowIndex(key: string, current: number, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowDown") return Math.min(current + 1, count - 1);
+  if (key === "ArrowUp") return Math.max(current - 1, 0);
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
+
+/** The accessible state of the lock switch and the count, without names: said in words, not by colour. */
+export function rowAria(row: UserDefaultRow, say: { locked: string; open: string; countUnknown: string; count: (n: number) => string }) {
+  return {
+    lockState: row.locked ? say.locked : say.open,
+    ownValues: row.ownValues.kind === "known" ? say.count(row.ownValues.users) : say.countUnknown,
+    "aria-checked": row.locked,
+  } as const;
+}

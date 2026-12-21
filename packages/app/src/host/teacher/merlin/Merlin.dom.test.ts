@@ -12,14 +12,14 @@ import { POLL_MS, type MerlinData, type MerlinPort, type MerlinRow } from "./mod
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const NOW = Date.parse("2026-11-24T10:00:00Z");
 const SENT: MerlinRow = {
-  familyName: "Izmišljenić", givenName: "Ana", submitted: true, submittedMinute: "2026-11-05T09:30:00Z", afterDeadline: false,
+  familyName: "Oglednić", givenName: "Ana", submitted: true, submittedMinute: "2026-11-05T09:30:00Z", afterDeadline: false,
   pdfName: "izmisljenic_esej.pdf", pdfSha256: "a".repeat(64), docxName: "izmisljenic_esej.docx", docxSha256: "b".repeat(64),
 };
 const DATA: MerlinData = {
   rows: [SENT], extensionReasons: [],
   assignments: [
-    { id: "a1", title: "Izmišljeni esej", workType: "essay", dueAt: "2026-11-01T22:59:00.000Z" },
-    { id: "a2", title: "Izmišljeni završni", workType: "bachelor_thesis", dueAt: "2099-01-01T00:00:00.000Z" },
+    { id: "a1", title: "Ogledni esej", workType: "essay", dueAt: "2026-11-01T22:59:00.000Z" },
+    { id: "a2", title: "Ogledni završni", workType: "bachelor_thesis", dueAt: "2099-01-01T00:00:00.000Z" },
   ],
 };
 const port: MerlinPort = {
@@ -88,6 +88,15 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
     expect(readPackage).toHaveBeenCalledTimes(1);
   });
 
+  it("mounts the export overview only when the port can read it (NTE-MER-1)", async () => {
+    expect((await mount({})).querySelector('[data-testid="merlin-sync"]')).toBeNull();
+    document.body.innerHTML = "";
+    const readSync = vi.fn<NonNullable<MerlinPort["readSync"]>>().mockResolvedValue({ kind: "ready", items: [] });
+    const host = await mount({ port: { ...port, readSync } });
+    expect(host.querySelector('[data-testid="merlin-sync"]')).not.toBeNull();
+    expect(readSync).toHaveBeenCalledWith("a1");
+  });
+
   it("focuses the select on a page opened by a choice, and only there", async () => {
     let host = await mount({});
     expect(document.activeElement).toBe(document.body);
@@ -109,7 +118,7 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
     const host = await mount({ onChoose: (id) => chosen.push(id) });
     const select = host.querySelector("select")!;
     expect([...select.options].map((o) => o.textContent)).toEqual([
-      "Izmišljeni esej, Esej, rok je prošao", "Izmišljeni završni, Završni rad",
+      "Ogledni esej, Esej, rok je prošao", "Ogledni završni, Završni rad",
     ]);
     await act(async () => { select.value = "a2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(chosen).toEqual(["a2"]);

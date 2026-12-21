@@ -18,9 +18,9 @@ const DOC = "izmisljeni-dokument-1";
 const pkg = {
   standard: "dublin-core",
   metadata: {
-    title: "Izmišljena tema", creator: "Ivana Izmišljenović", advisor: "Marko Izmišljenić",
-    committee: [{ name: { givenName: "Marko", familyName: "Izmišljenić" }, role: "chair" }, { name: null, role: "member" }],
-    date: "2026-12-01T09:00:00.000Z", type: "master_thesis", publisher: "Izmišljeni fakultet", language: null, subject: [], description: "Izmišljeni sažetak.",
+    title: "Ogledna tema", creator: "Ivana Oglednović", advisor: "Marko Oglednić",
+    committee: [{ name: { givenName: "Marko", familyName: "Oglednić" }, role: "chair" }, { name: null, role: "member" }],
+    date: "2026-12-01T09:00:00.000Z", type: "master_thesis", publisher: "Ogledni fakultet", language: null, subject: [], description: "Ogledni sažetak.",
   },
   licence: null,
   pdf: { filename: "rad.pdf", revision: 3, format: "pdfa-2u", pdfBase64: "JVBERi0xLjcK", outputSha256: "a".repeat(64), reportHash: "b".repeat(64) },
@@ -112,7 +112,7 @@ describe("the section", () => {
     const read = vi.fn(async () => ({ kind: "ready", value: pkg })) as never;
     const host = await mount(h(RepositorySection, { documentId: DOC, read, save, today: () => "2026-12-13" }));
     await click(host, t.prepare);
-    expect(host.textContent).toContain("Izmišljena tema");
+    expect(host.textContent).toContain("Ogledna tema");
     expect(host.textContent).toContain(t.gaps.keywords);
     expect(host.textContent).not.toContain(t.gaps.licence);
     expect(host.textContent).toContain(t.how[0]!);

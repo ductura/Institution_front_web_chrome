@@ -77,7 +77,7 @@ describe("AssistantMatchNoticeHost", () => {
     editor.className = "ProseMirror";
     editor.setAttribute("contenteditable", "true");
     document.body.append(editor);
-    const explanation = { text: "Izmišljeno objašnjenje.", writtenAt: "2026-11-20T11:00:00.000Z" };
+    const explanation = { text: "Ogledno objašnjenje.", writtenAt: "2026-11-20T11:00:00.000Z" };
     await mount(server({ ok: true, status: 200, headers: {}, body: { findings: [{ ...FINDING, explanation }] } }));
     expect(host.textContent).toContain(noticeText.explained);
     expect(host.textContent).not.toContain(noticeText.explainOpen);

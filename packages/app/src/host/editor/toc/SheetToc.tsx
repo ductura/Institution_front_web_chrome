@@ -9,12 +9,13 @@ import { Mapping } from "@tiptap/pm/transform";
 import type { Transaction } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
 import { PageBand } from "../paged/PageBand";
-import { PAGED_KEY, type Drawn } from "../paged/paged-plugin";
-import { tocHr as t } from "./messages.hr";
+import { labelOf, PAGED_KEY, type Drawn } from "../paged/paged-plugin";
+import { bibliographyLinkLabel, tocHr as t } from "./messages.hr";
 import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
 
@@ -44,13 +45,43 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
       listings.push({ pos, n: listings.length + 1, title: caption });
       return false;
     }
-    if (name !== "table" && name !== "image") return;
+    // Tables and figures are top-level blocks. Do not visit text runs on a long sheet.
+    if (name !== "table" && name !== "image") return false;
     const list = name === "table" ? tables : figures;
     const title = typeof node.attrs.title === "string" ? node.attrs.title.trim() : "";
     list.push({ pos, n: list.length + 1, title });
     return false;
   });
   return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
+}
+
+/** Show a manually typed "Slika 12." prefix only once, without rewriting the student's title. */
+function captionText(label: string, item: SheetTocPrikaz): string {
+  const title = label === t.sheetFigure ? item.title.replace(/^slika\s+\d+[.:](?:\s+|$)/iu, "")
+    : label === t.sheetTable ? item.title.replace(/^tablica\s+\d+[.:](?:\s+|$)/iu, "") : item.title;
+  return `${label} ${item.n}. ${title || t.sheetPrikazUntitled}`;
+}
+
+/** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
+function showCaptions(editor: TocEditor, items: SheetTocPrikazi) {
+  function show(caption: HTMLElement, label: string, item: SheetTocPrikaz) {
+    const text = captionText(label, item);
+    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.hidden) caption.hidden = false;
+    if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";
+  }
+  for (const item of items.tables) {
+    const block = editor.view.nodeDOM(item.pos);
+    if (!(block instanceof HTMLElement) || !block.matches('[data-atom="table"]')) continue;
+    const table = block.querySelector("table");
+    if (table) show(table.caption ?? table.createCaption(), t.sheetTable, item);
+  }
+  for (const item of items.figures) {
+    const block = editor.view.nodeDOM(item.pos);
+    if (!(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
+    const caption = block.querySelector("figcaption");
+    if (caption) show(caption, t.sheetFigure, item);
+  }
 }
 
 function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
@@ -65,46 +96,60 @@ export const PRIKAZI_IDLE_MS = 300;
  * retitled) reads the text at once. Typing plain text cannot change them, only move them, so a keystroke does not walk
  * the whole text (ZEL-WEB-EDITOR-LATENCIJA): their places are mapped through the typing until it pauses, then read anew.
  */
-function usePrikazi(editor: TocEditor | null): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
+function usePrikazi(editor: TocEditor | null, listVisible: boolean): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
   const [prikazi, setPrikazi] = useState<SheetTocPrikazi>(NO_PRIKAZI);
   const typedSince = useRef(new Mapping());
   useEffect(() => {
     typedSince.current = new Mapping();
     if (!editor || editor.isDestroyed) { setPrikazi(NO_PRIKAZI); return; }
+    if (!listVisible && !editor.schema.nodes.table && !editor.schema.nodes.image) return;
     let pending: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       if (pending !== undefined) { clearTimeout(pending); pending = undefined; }
       if (editor.isDestroyed) return;
       typedSince.current = new Mapping();
       const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
-      setPrikazi((old) => (samePrikazi(old, next) ? old : next));
+      showCaptions(editor, next);
+      if (listVisible) setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
     // Only a change of the text can change the tables and figures; a move of the caret does not.
     const onTransaction = ({ transaction }: { transaction: Transaction }) => {
       if (!transaction.docChanged) return;
       if (!changesPlainTextOnly(transaction)) { read(); return; }
+      if (!listVisible) return;
       typedSince.current.appendMapping(transaction.mapping);
       if (pending !== undefined) clearTimeout(pending);
       pending = setTimeout(read, PRIKAZI_IDLE_MS);
     };
-    read();
+    // The host may install its image node views in a sibling effect of the same mount.
+    let mounted = true;
+    queueMicrotask(() => { if (mounted) read(); });
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); if (pending !== undefined) clearTimeout(pending); };
-  }, [editor]);
+    return () => {
+      mounted = false;
+      editor.off("transaction", onTransaction);
+      if (pending !== undefined) clearTimeout(pending);
+    };
+  }, [editor, listVisible]);
   return { prikazi, placeOf: (pos) => typedSince.current.map(pos) };
 }
 
 /** The page a place in the text is on, as the paged sheet numbers its feet; null when the sheet is not paged. */
-export type PageOf = (pos: number) => number | null;
+export type PageOf = (pos: number) => number | string | null;
 const NO_PAGES: PageOf = () => null;
 
 /** The page of `pos` from the paged sheet's breaks: the last break at or before it, page 1 before the first. */
 export function pageOfBreaks(drawn: Drawn | undefined): PageOf {
   if (!drawn || drawn.pages === 0) return NO_PAGES;
   return (pos) => {
-    let page = 1;
-    for (const b of drawn.breaks) { if (b.pos <= pos) page = b.page; else break; }
-    return page;
+    let low = 0;
+    let high = drawn.breaks.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (drawn.breaks[mid]!.pos <= pos) low = mid + 1;
+      else high = mid;
+    }
+    return labelOf(drawn, low === 0 ? 1 : drawn.breaks[low - 1]!.page);
   };
 }
 
@@ -114,7 +159,8 @@ function headingPositions(doc: TocDoc): Map<string, number> {
   let i = 0;
   doc.forEach((node, offset) => {
     if (node.type.name !== "heading") return;
-    const id = typeof node.attrs.id === "string" && node.attrs.id !== "" ? node.attrs.id : null;
+    const raw = node.attrs[NODE_ID_ATTRIBUTE];
+    const id = typeof raw === "string" && raw !== "" ? raw : null;
     out.set(id ?? `heading-${i}`, offset);
     i += 1;
   });
@@ -125,15 +171,16 @@ type TocDoc = PrikazDoc & { forEach: (visit: (node: { type: { name: string }; at
 type PagedEditor = TocEditor & { on: (event: "transaction", fn: (e: { transaction: { getMeta: (key: unknown) => unknown } }) => void) => void; off: (event: "transaction", fn: (e: { transaction: { getMeta: (key: unknown) => unknown } }) => void) => void };
 
 /** The page numbers of the paged sheet, read again only when the sheet draws its pages anew (not on every key). */
-function usePages(editor: TocEditor | null): { pageOf: PageOf; headings: Map<string, number> } {
-  const [pages, setPages] = useState<{ pageOf: PageOf; headings: Map<string, number> }>({ pageOf: NO_PAGES, headings: new Map() });
+function usePages(editor: TocEditor | null) {
+  const [pages, setPages] = useState<{ pageOf: PageOf; headings: Map<string, number>; band?: Drawn }>({ pageOf: NO_PAGES, headings: new Map() });
   useEffect(() => {
     const ed = editor as PagedEditor | null;
     if (!ed || ed.isDestroyed) { setPages({ pageOf: NO_PAGES, headings: new Map() }); return; }
     const read = () => {
       if (ed.isDestroyed) return;
       const state = ed.state as unknown as { doc: TocDoc };
-      setPages({ pageOf: pageOfBreaks(PAGED_KEY.getState(ed.state as never)), headings: headingPositions(state.doc) });
+      const band = PAGED_KEY.getState(ed.state as never);
+      setPages({ pageOf: pageOfBreaks(band), band, headings: headingPositions(state.doc) });
     };
     const onTransaction = ({ transaction }: { transaction: { getMeta: (key: unknown) => unknown } }) => { if (transaction.getMeta(PAGED_KEY)) read(); };
     read();
@@ -144,7 +191,7 @@ function usePages(editor: TocEditor | null): { pageOf: PageOf; headings: Map<str
 }
 
 /** One line as Word's table of contents draws it: the words, a leader of dots, the page number at the right. */
-function TocLine({ className = "", onClick, children, page }: { className?: string; onClick: () => void; children: ReactNode; page: number | null }) {
+function TocLine({ className = "", onClick, children, page }: { className?: string; onClick: () => void; children: ReactNode; page: string | number | null }) {
   return (
     <button type="button" className={`${styles.line} ${className}`} onClick={onClick}>
       {children}
@@ -162,7 +209,7 @@ function PrikazList({ title, label, items, onJump, pageOf }: { title: string; la
         {items.map((item) => (
           <li key={item.pos}>
             <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)}>
-              <span className={styles.text}>{label} {item.n}. {item.title === "" ? t.sheetPrikazUntitled : item.title}</span>
+              <span className={styles.text}>{captionText(label, item)}</span>
             </TocLine>
           </li>
         ))}
@@ -185,9 +232,10 @@ function jumpToLiterature() {
  * (Daniel 7. 12.): no frame, caption or note, the sheet's own type, each line ending in a dot leader and its page
  * number when the sheet is paged.
  */
-export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, headingAt = () => undefined }: {
+export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, itemPage = pageOf, headingAt = () => undefined, band }: {
+  band?: Drawn;
   lines: readonly SheetTocLine[]; onSelect: (key: string) => void; prikazi?: SheetTocPrikazi; onJump?: (pos: number) => void;
-  pageOf?: PageOf; headingAt?: (key: string) => number | undefined;
+  pageOf?: PageOf; itemPage?: PageOf; headingAt?: (key: string) => number | undefined;
 }) {
   const pageOfKey = (key: string) => { const pos = headingAt(key); return pos === undefined ? null : pageOf(pos); };
   return (
@@ -207,13 +255,13 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
           ))}
         </ol>
       )}
-      <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{t.sheetLiterature}</span></TocLine>
-      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={pageOf} />
-      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={pageOf} />
-      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={pageOf} />
+      <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{bibliographyLinkLabel(lines)}</span></TocLine>
+      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} />
+      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} />
+      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
-    <PageBand />
+    <PageBand label={String(band?.toc ?? "")} align={band?.align} />
     </>
   );
 }
@@ -224,13 +272,14 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
   const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
-  const { prikazi, placeOf } = usePrikazi(on ? editor : null);
-  const { pageOf, headings } = usePages(on ? editor : null);
+  const { prikazi, placeOf } = usePrikazi(editor, on);
+  const { pageOf, headings, band } = usePages(on ? editor : null);
   if (!on) return null;
   const jump = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
     editor.chain().setNodeSelection(Math.min(placeOf(pos), editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
-  return <SheetTocBox lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
+  // Pagination may finish before the delayed list refresh. Use the same mapped position as a jump.
+  return <SheetTocBox itemPage={(pos) => pageOf(placeOf(pos))} band={band} lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
     onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
 }

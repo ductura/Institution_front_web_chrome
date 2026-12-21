@@ -32,6 +32,7 @@ import Text from "@tiptap/extension-text";
 import { PluginKey } from "@tiptap/pm/state";
 
 import { blockMarkerRule, markerRemoval } from "./block-marker";
+import { breakHistory, writingEnter } from "./text-block";
 import { OrderedItem } from "../lists/ordered-item";
 import { BulletItem } from "./bullet-item";
 import { Citation } from "./citation";
@@ -54,6 +55,7 @@ import {
   Sup,
   Table,
 } from "./extensions-v4";
+import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike } from "./extensions-v5";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
 import { createNodeIdentityPlugin, mintMissingIds, repeatedNodeIds, type NodeIdMinter } from "./identity";
@@ -199,12 +201,13 @@ const MarkedHeading = Heading.extend({
   },
 
   addProseMirrorPlugins() {
-    return [markerRemoval(headingMarkerKey)];
+    return [markerRemoval(headingMarkerKey), breakHistory()];
   },
 
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
+      Enter: () => writingEnter(this.editor),
       // Tiptap's undoInputRule cannot take back a marker removed in a
       // transaction of its own, so an empty heading becomes a paragraph
       // first (same id); only the next Backspace joins.
@@ -322,17 +325,18 @@ export function createEditorExtensionsV3(placeholder: string = DEFAULT_PLACEHOLD
 }
 
 /** The schema the student's sheet is built with (PIL-K-SPREMANJE-V3). */
-export type SheetSchemaVersion = 1 | 3 | 4;
+export type SheetSchemaVersion = 1 | 3 | 4 | 5;
 
 /**
  * v3 only when the server confirmed exactly 3 for the work; an absent,
  * unknown or any other version keeps the v1 sheet, whose document, journal
  * and evidence stay as they were. KR-V4-WEB: v4 only for exactly 4, which
  * `openedWorkFrom` gives only for a work the server confirmed as v4
- * (`workSchemaVersion` 4 with the v4 revision zero hash).
+ * (`workSchemaVersion` 4 with the v4 revision zero hash). ED-OGL-POPISI:
+ * v5 only for exactly 5, in the same way.
  */
 export function sheetSchemaVersion(confirmed: unknown): SheetSchemaVersion {
-  return confirmed === 3 ? 3 : confirmed === 4 ? 4 : 1;
+  return confirmed === 3 ? 3 : confirmed === 4 ? 4 : confirmed === 5 ? 5 : 1;
 }
 
 /**
@@ -411,4 +415,24 @@ export function createEditorExtensionsV4(placeholder: string = DEFAULT_PLACEHOLD
     NodeIdentity.configure({ types: ID_CARRYING_TYPES_V4 }),
     FindReplaceHistory,
   ];
+}
+
+/** Every extension name registered by `createEditorExtensionsV5`. */
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "strike", "schemaV5"] as const;
+
+/**
+ * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
+ * item's level, the paragraph's alignment and indent, the strike mark (right
+ * after underline, the canonical order) and the image's alternative text.
+ * Only a new work is v5; a v1 to v4 work keeps its own editor.
+ */
+export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLDER): Extensions {
+  const swap = new Map<unknown, Extensions>([
+    [ParagraphV4, [ParagraphV5]],
+    [BulletItem, [BulletItemV5]],
+    [OrderedItem, [OrderedItemV5]],
+    [Underline, [Underline, Strike]],
+    [Image, [ImageV5]],
+  ]);
+  return [...createEditorExtensionsV4(placeholder).flatMap((extension) => swap.get(extension) ?? [extension]), SchemaV5Marker];
 }

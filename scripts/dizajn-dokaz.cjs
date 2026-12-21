@@ -7,7 +7,7 @@
 //   node scripts/dizajn-dokaz.cjs [--url http://127.0.0.1:5173] [--izlaz mapa]
 //        [--ekrani /prijava,/student/moji-zadaci] [--teme dark,light]
 //
-// Aplikacija mora već raditi (`pnpm dev`); API se oponaša u pregledniku (izmišljeni podaci,
+// Aplikacija mora već raditi (`pnpm dev`); API se oponaša u pregledniku (ogledni podaci,
 // nijedan zahtjev ne ide na stvarni poslužitelj). Izlaz 0 = nema critical/serious axe nalaza,
 // 1 = ima ih ili snimka nije uspjela, 2 = pogrešna upotreba.
 "use strict";
@@ -20,7 +20,8 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const BLOKIRA = ["critical", "serious"];
 const TEME = ["dark", "light"];
 const ULOGA_PO_PUTU = (p) => (p.startsWith("/nastavnik") ? "teacher" : p.startsWith("/student") ? "student"
-  : p.startsWith("/ustanova") ? "institution_admin" : p.startsWith("/operater") ? "network_engineer" : null);
+  : p.startsWith("/ustanova") ? "institution_admin" : /^\/operater\/(alati|postavke|upute)/.test(p) ? "network_engineer"
+    : p.startsWith("/operater") ? "operator" : null);
 
 /** Parsira argumente; vraća {opcije} ili {greska}. */
 function parsirajArgumente(argv) {
@@ -84,7 +85,7 @@ async function pokreni(opcije) {
             await stranica.route("**/api/v1/**", (r) => r.fulfill(json({ code: "not_found" }, 404)));
             await stranica.route("**/api/v1/me", (r) => r.fulfill(uloga === null
               ? json({ code: "unauthenticated" }, 401)
-              : json({ role: uloga, displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
+              : json({ ...(uloga === "operator" ? { roles: [], operator: true } : { role: uloga }), displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
             await stranica.route("**/api/v1/profile/interface-locale", (r) => r.fulfill(json({ locale: null })));
             const odgovor = await stranica.goto(`${opcije.url}/aplikacija${ekran}`);
             if (!odgovor || odgovor.status() >= 400) throw new Error(`ekran ne postoji (HTTP ${odgovor ? odgovor.status() : "-"})`);

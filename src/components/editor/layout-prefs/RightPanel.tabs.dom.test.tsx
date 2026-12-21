@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // STUD-4: the right panel's five tabs in the student package's order, the arrow keys, and the Mentor tab's filter and foot.
+import { Editor } from "@tiptap/core";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createEditorExtensionsV2 } from "@/editor";
+import { WorkspaceDocument } from "../experience/WorkspaceDocument";
 import { RightPanel } from "./RightPanel";
 
 vi.mock("../LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
@@ -103,7 +106,7 @@ describe("RightPanel icon-strip host", () => {
     root = createRoot(host);
     const pick = vi.fn();
     const show = (drawer: boolean) => act(() => root!.render(<RightPanel layout="c" drawer={drawer} settings={null}
-      selection="review" onSelect={pick} groups={["comments", "review"]} sections={{ comments: cards, review: <p>Izmišljeni pregled</p> }} />));
+      selection="review" onSelect={pick} groups={["comments", "review"]} sections={{ comments: cards, review: <p>Ogledni pregled</p> }} />));
     show(false);
     expect(host.querySelector('[data-layout="c"]')?.getAttribute("data-drawer")).toBe("false");
     act(() => host.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click());
@@ -113,4 +116,39 @@ describe("RightPanel icon-strip host", () => {
     act(() => host.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click());
     expect(pick).toHaveBeenLastCalledWith("review");
   });
+});
+
+it("keeps the context title and first sentences inside the selected H1 or H2 on the sheet", () => {
+  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+  const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: {
+    type: "doc", content: [
+      heading(1, "Uvod"), paragraph("Uvodni tekst."),
+      heading(2, "Cilj"), paragraph("Cilj rada. Druga rečenica."),
+      heading(1, "Metoda"), paragraph("Usporedba izvora."),
+    ],
+  } });
+  try {
+    root = createRoot(host);
+    act(() => root!.render(<WorkspaceDocument.Provider value={editor}>
+      <RightPanel layout="b" sheet drawer settings={null} selection={null} onSelect={() => undefined} />
+    </WorkspaceDocument.Provider>));
+    const check = (title: string, line: string) => {
+      expect(host.querySelector("[data-panel-content] strong")?.textContent).toBe(title);
+      expect([...host.querySelectorAll("details li")].map(li => li.textContent)).toEqual([line]);
+    };
+    const moveTo = (index: number) => {
+      const offset = editor.state.doc.resolve(0).posAtIndex(index);
+      act(() => { editor.commands.setTextSelection(offset + 1); });
+    };
+    check("1. Uvod", "Uvodni tekst.");
+    moveTo(2);
+    check("1.1. Cilj", "Cilj rada.");
+    moveTo(4);
+    check("2. Metoda", "Usporedba izvora.");
+  } finally {
+    act(() => root?.unmount());
+    root = null;
+    editor.destroy();
+  }
 });

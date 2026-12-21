@@ -18,8 +18,8 @@ HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 const ID = "00000000-0000-4000-8000-00000000c0a1";
-const book = { id: ID, type: "book", title: "Izmišljeni vrt", year: 2026, place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik",
-  authors: [{ kind: "organization", name: "Izmišljeni institut" }] };
+const book = { id: ID, type: "book", title: "Ogledni vrt", year: 2026, place: "Ogledni grad", publisher: "Ogledni nakladnik",
+  authors: [{ kind: "organization", name: "Ogledni institut" }] };
 
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; current?.destroy(); current = null; document.body.innerHTML = ""; });
@@ -31,8 +31,8 @@ async function mount() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => { root?.render(createElement(LiteratureList)); });
-  // The row's own actions open under it, as the prototype's `.rps-x`.
-  await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-expanded]")!.click(); });
+  // The row's own actions are in the "Detalji" window, as the sample's srcDetails.
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-haspopup=dialog]")!.click(); });
   return host;
 }
 const button = (host: HTMLElement, name: string) =>
@@ -54,5 +54,23 @@ describe("source buttons without the isTrusted guard", () => {
     const host = await mount();
     await act(async () => { button(host, "Uredi").click(); });
     expect(document.querySelector("dialog[open]")).not.toBeNull();
+  });
+
+  // The details window closes when one of its actions is used; the edit window then stands alone.
+  it("closes the details window when an action is used", async () => {
+    const host = await mount();
+    expect(host.querySelector("dialog[open] h2")?.textContent).toBe("Detalji");
+    await act(async () => { button(host, "Uredi").click(); });
+    expect([...host.querySelectorAll("dialog[open] h2")].some((h) => h.textContent === "Detalji")).toBe(false);
+  });
+
+  // "Umetni navod" of a card opens the pick list (sample `citation()`) and only for a real click; jsdom cannot send one, so the
+  // guard is what is checked here, and the form itself is CitationForm's own (citations/CitationPopover tests).
+  it("keeps the pick list of Umetni navod closed and writes nothing on a script's click", async () => {
+    const host = await mount();
+    await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-label^='Umetni navod']")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    // A script's click writes nothing (contract on #866): the list stays closed.
+    expect([...host.querySelectorAll("dialog[open] h2")].some((h) => h.textContent === "Umetni navod")).toBe(false);
+    expect(JSON.stringify(current!.getJSON())).not.toContain('"citation"');
   });
 });

@@ -12,12 +12,12 @@ import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
-const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je izmišljeni izvor najviše pomogao?" };
-const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Izmišljeni udžbenik iz metodologije." };
+const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je ogledni izvor najviše pomogao?" };
+const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Ogledni udžbenik iz metodologije." };
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const DRAFT_STATE = {
-  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, payload: null, declarationSha256: null, uploads: [],
+  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, payload: null, declarationSha256: null, uploads: [],
   declarationRequired: true, teacherQuestion: QUESTION, questionAnswer: null as typeof ANSWER | null,
   draft: {
     baseVersion: 3, revision: 2, form: FORM, ownWork: { confirmed: false }, humanHelp: { received: false, entries: [] },
@@ -68,14 +68,14 @@ for (const width of [390, 1280]) {
       await axe(page, info, `nf3-pitanje-${width}-${theme}`);
       const field = block.getByLabel("Odgovor (nije obavezan)");
       await field.focus();
-      await page.keyboard.type("Izmišljeni odgovor iz izmišljene knjige.");
+      await page.keyboard.type("Ogledni odgovor iz ogledne knjige.");
       await page.keyboard.press("Tab");
       await expect(block.getByRole("button", { name: "Spremi odgovor" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(block.getByRole("status")).toHaveText("Odgovor je spremljen na poslužitelju.");
-      expect(puts.at(-1)).toMatchObject({ baseVersion: 4, confirm: false, questionAnswer: { questionId: QUESTION.questionId, text: "Izmišljeni odgovor iz izmišljene knjige." } });
+      expect(puts.at(-1)).toMatchObject({ baseVersion: 4, confirm: false, questionAnswer: { questionId: QUESTION.questionId, text: "Ogledni odgovor iz ogledne knjige." } });
       // The step read again: the field holds what the server keeps.
-      await expect(field).toHaveValue("Izmišljeni odgovor iz izmišljene knjige.");
+      await expect(field).toHaveValue("Ogledni odgovor iz ogledne knjige.");
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(scroll).toBeLessThanOrEqual(0);
     });
@@ -156,20 +156,21 @@ for (const width of [390, 1280]) {
     test(`NZ-15: the question field in the assignment form takes a question and names its limit (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-        role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+        role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
       } }));
       await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: { courses: [{
-        id: K1, name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [],
+        id: K1, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [],
       }] } }));
       await page.route(`**/api/v1/institution/courses/${K1}/groups`, (route) => route.fulfill({ json: { groups: [] } }));
       await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
       await setTheme(page, theme);
+      await page.locator("#zs-3").click();
       const field = page.getByLabel("Pitanje studentu uz izjavu (nije obavezno)");
       await expect(field).toBeEnabled();
       await expect(page.getByText("Do 500 znakova.", { exact: false })).toBeVisible();
       await expect(page.getByText("trenutačno nije dostupno", { exact: false })).toHaveCount(0);
-      await field.fill("Koji Vam je izmišljeni izvor najviše pomogao?");
-      await expect(field).toHaveValue("Koji Vam je izmišljeni izvor najviše pomogao?");
+      await field.fill("Koji Vam je ogledni izvor najviše pomogao?");
+      await expect(field).toHaveValue("Koji Vam je ogledni izvor najviše pomogao?");
       await field.fill("x".repeat(501));
       await expect(page.getByText("Pitanje može imati najviše 500 znakova.")).toBeVisible();
       await axe(page, info, `nf4-nz15-${width}-${theme}`);

@@ -10,6 +10,14 @@ import { PAGES, type Page } from "../../../../routes";
 import { HostContext } from "../../../context";
 import ThesisReportRoute from "./routes";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
@@ -23,7 +31,7 @@ const report = (over: Record<string, unknown> = {}) => ({
   ],
   workTypes: [{ workType: "bachelor_thesis", works: 8, submitted: "<5", defended: null }],
   stages: [{ stage: "defended", works: 5 }],
-  examTerms: [{ name: "Izmišljeni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
+  examTerms: [{ name: "Ogledni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
   ...over,
 });
 const EMPTY = report({ academicYears: [], workTypes: [], stages: [], examTerms: [] });

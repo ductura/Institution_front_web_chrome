@@ -4,7 +4,6 @@
   color: var(--ink);
   font: 500 calc(14px * var(--appearance-zoom, 1)) / 1.4 var(--ff-ui);
 }
-.controls,
 .pager,
 .heading {
   display: flex;
@@ -12,8 +11,6 @@
   gap: 12px;
 }
 .controls {
-  flex-wrap: wrap;
-  justify-content: space-between;
   margin-bottom: 12px;
 }
 .search {
@@ -30,8 +27,7 @@
   margin: 0;
   color: var(--ink-2);
 }
-.controls select,
-.controls button,
+.expand,
 .pager button,
 .heading {
   font: inherit;
@@ -43,15 +39,7 @@
   min-height: 44px;
   border-radius: 8px;
 }
-.controls select {
-  appearance: auto;
-  max-width: 100%;
-}
-.controls option {
-  background: Canvas;
-  color: CanvasText;
-}
-.controls button:hover,
+.expand:hover,
 .heading:hover,
 .pager button:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -66,11 +54,20 @@
   font-weight: 600;
 }
 .heading span {
-  font-size: 0.9em;
+  display: inline-grid;
+  place-items: center;
+  min-width: 3ch;
+  min-height: 21px;
+  flex: none;
+  order: 1;
+  font-variant-numeric: tabular-nums;
+  font: 600 12px/1 var(--ff-ui);
   border-radius: 6px;
-  padding: 2px 6px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  padding: 0 3px;
+  background: rgb(228 191 119 / 11%);
+  color: #dec18a;
 }
+:global(html[data-theme="light"]) .heading span { color: #76551e; background: rgb(149 109 32 / 9%); }
 .heading:after {
   content: "";
   flex: 1;
@@ -79,7 +76,6 @@
 }
 .heading svg {
   flex: none;
-  transition: rotate 0.18s ease;
 }
 .heading[aria-expanded="true"] svg {
   rotate: 90deg;
@@ -102,16 +98,15 @@
   .root .search {
     --sf-fs: 16px;
   }
-  .controls {
-    justify-content: space-between;
-    gap: 5px;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-display-motion="reduce"]):not([data-animation="off"]):not([data-animation="less"]))
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .heading svg {
+    transition: rotate var(--motion-feedback) var(--motion-ease);
+  }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"]))
     .reveal
     > * {
-    animation: settle 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation: settle var(--motion-enter) var(--motion-ease) backwards;
   }
   .reveal > :nth-child(2) {
     animation-delay: 28ms;
@@ -124,13 +119,12 @@
   }
 }
 @keyframes settle {
+  /* Daniel 18. 12.: switching the grouping only fades the rows in; nothing slides down. */
   from {
     opacity: 0;
-    transform: translateY(7px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

@@ -23,7 +23,7 @@ function editorWith(): Editor {
   document.body.append(element);
   const e = new Editor({
     element, extensions: createEditorExtensionsV3(),
-    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni odlomak." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni odlomak." }] }] },
   });
   e.commands.setTextSelection({ from: 1, to: 9 });
   made.push(e);
@@ -109,7 +109,7 @@ describe("student toolbar over the editor", () => {
   it("offers the print preview and the copy in Izvezi", () => {
     const e = editorWith();
     expect(exportMenuItems(e).map((i) => [i.id, i.label, i.hint, !!i.disabled])).toEqual([
-      ["docx", "Word (.docx)", "kućni stil FPZG", false], ["print", "Pregled ispisa", "A4 po FPZG-u", false], ["copy", "Stavi tekst rada u međuspremnik", undefined, false],
+      ["docx", "Word (.docx)", "verzija s poslužitelja", false], ["print", "Pregled ispisa", "PDF i Word", false], ["copy", "Stavi tekst rada u međuspremnik", undefined, false],
       ["txt", "Obični tekst (.txt)", undefined, false],
     ]);
     expect(exportMenuItems(null).find((i) => i.id === "txt")!.disabled).toBe(true);
@@ -174,7 +174,7 @@ describe("numbered list on the student toolbar", () => {
     document.body.append(element);
     const e = new Editor({
       element, extensions: createEditorExtensionsV4(),
-      content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljena stavka." }] }] },
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledna stavka." }] }] },
     });
     e.commands.setTextSelection(3);
     made.push(e);
@@ -202,7 +202,7 @@ describe("numbered list on the student toolbar", () => {
     expect(bar(e)).toContain("Numerirani popis");
     toolbarCommands(e).toggleNumberedList();
     expect(e.getJSON().content?.[0]?.type).toBe("orderedItem");
-    expect(e.state.doc.firstChild?.textContent).toBe("Izmišljena stavka.");
+    expect(e.state.doc.firstChild?.textContent).toBe("Ogledna stavka.");
     expect(inNumberedList(e)).toBe(true);
     expect(toolbarStateOf(stateOf(e), inNumberedList(e)).numberedList).toBe(true);
     toolbarCommands(e).toggleNumberedList();

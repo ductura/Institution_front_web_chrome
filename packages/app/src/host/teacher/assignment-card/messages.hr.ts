@@ -9,7 +9,7 @@ export const assignmentCardMessages = {
   retry: "Pokušaj ponovno",
   newCourse: "Novi kolegij i zadatak",
   empty: "Još nemate kolegija",
-  emptyLead: "Napravite prvi kolegij, a studenti će se upisati kodom koji dobijete.",
+  emptyLead: "Dodajte prvi kolegij i zadatak. Zatim podijelite kod za upis sa studentima.",
   role: "Uloga",
   enrolled: "Upisano",
   codeField: "Kod za upis",
@@ -73,6 +73,7 @@ export const assignmentCardMessages = {
   fastPath: "Brz put kroz radove",
   // Daniel 8. 12.: the chevron of a task card, which opens the facts and the entries in place.
   detailsFor: "Pojedinosti zadatka",
+  details: "Pojedinosti",
   // NZ-2: the task chooser of "Produljenje roka…" and "Izvoz za Merlin…".
   pickTitle: { extension: "Produljenje roka", merlin: "Izvoz za Merlin" },
   pickLead: {

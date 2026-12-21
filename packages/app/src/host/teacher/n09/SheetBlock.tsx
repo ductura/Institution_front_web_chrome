@@ -101,10 +101,16 @@ export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, e
     }) };
   const content = rich && richContent(rich, figure, children);
   if (content) return <div {...props} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
-  if (numberLabel) return <p {...props}><span data-atom="list-label">{numberLabel} </span>{children}</p>;
+  if (numberLabel) return <p {...props} {...listLevelOf(node)}><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
-  if (node.type === "bulletItem") return <li {...props}>{children}</li>;
+  if (node.type === "bulletItem") return <li {...props} {...listLevelOf(node)}>{children}</li>;
   // The page has its own h1, so the work's levels 1 to 3 are h2 to h4.
   const H = node.level === 1 ? "h2" : node.level === 2 ? "h3" : "h4";
   return <H {...props}>{children}</H>;
+}
+
+/** A v5 list item's level (ED-OGL-POPISI) as an indent; an item without one (v1 to v4) is left as it was. */
+function listLevelOf(node: object): { "data-level"?: number; style?: { marginInlineStart: string } } {
+  const level = (node as { level?: unknown }).level;
+  return level === 1 || level === 2 ? { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } } : {};
 }

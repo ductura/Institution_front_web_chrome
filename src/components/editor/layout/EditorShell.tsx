@@ -227,7 +227,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
     {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
-    {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
+    {tools != null && <div className={styles.tools} data-editor-chrome data-editor-tools="">{tools}</div>}
     <div className={styles.body}>
       {rail}
       <main id="sadrzaj" ref={stage} tabIndex={-1} className={styles.stage} data-work-scroll>{children}</main>

@@ -47,8 +47,10 @@ const NOTES = [
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
+  "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
+  "ductura:studio:pending:v1:" + "a".repeat(64),
   // Held while a session was over and read outside the editor, so before anyone is known here.
   "ductura-unsent:obrazac",
   "ductura.editor.work-parts:rad-1",
@@ -62,6 +64,7 @@ const PERSONAL = [
 const DISPLAY = [
   "ductura.theme",
   "ductura.display.v1",
+  "ductura.teacher.typography.v1",
   "ductura.appearance.v1",
   "ductura.group.teacher-works",
   "ductura.table.columns.v1.coverage",
@@ -103,12 +106,23 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     const exitCopy = `${EXIT_COPY_KEY_PREFIX}s-1:rad-1:journal`;
     const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, ...OTHER]);
     local.setItem(DEVICE_OWNER_KEY, ANA);
-    const tab = memory(["ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
+    const tab = memory(["ductura.editor.edit-place.rad-1", "ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
     forgetPersonOnDevice(local, tab);
     const aside = NOTES.map((k) => `${KEPT_NOTES_PREFIX}${ANA}:${k}`);
     expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, ...OTHER, ...aside].sort());
     // Nothing of the tab's own storage stays after a sign-out, not even a setting.
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
+  });
+
+  it("removes the active space a person chose, from this browser and from the tab (ARH-B3)", () => {
+    const space = `ductura.aktivni-prostor.v1:${ANA}`;
+    const local = memory([space, "ductura.theme"]);
+    const tab = memory([space]);
+    forgetPersonOnDevice(local, tab);
+    expect([...local.data.keys()]).toEqual(["ductura.theme"]);
+    expect([...tab.data.keys()]).toEqual([]);
+    expect(isKept(space)).toBe(false);
+    expect(isPersonalNote(space)).toBe(false);
   });
 
   it("keeps open notes without an owner where they are, for the first person who signs in", () => {
@@ -256,10 +270,12 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
+  "ductura.editor.edit-place.",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",
@@ -287,14 +303,18 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura-platform-probe",
   // PROC-DODATAK-WORD: the Word pane's link token per document (packages/dodatak-word/src/pohrana.ts): a credential, so it goes.
   "ductura.dodatak-word.v1",
+  // ARH-B3: the active space chosen per person (packages/app/src/host/shell/active-space): tied to the person, so it goes.
+  "ductura.aktivni-prostor.v1",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
 // `ductura.` literals that name no storage: the manifest format of the evidence export ZIP (NF-S-EVID-IZVOZ-WEB),
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
-const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1"];
+// The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
+// extract (migration-contract-types.generated.ts) now carries as response types.
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1"];
 
-const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
+const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

@@ -15,7 +15,7 @@ const STUDENTS: RosterStudent[] = [
   { studentId: "1", name: "Ana Šarić", group: "Grupa A/1", works: [] },
   { studentId: "2", name: "Ivan Babić", group: "Grupa B", works: [] },
 ];
-const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }) };
+const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students: STUDENTS } }) };
 
 describe("CourseStudents group link", () => {
   let root: Root | undefined;
@@ -34,13 +34,29 @@ describe("CourseStudents group link", () => {
       .toBe("/aplikacija/nastavnik/moji-kolegiji/c%201/grupe/Grupa%20A%2F1");
   });
 
+  it("opens the announcement shortcut in the selected group and restores the course target on clear", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, {
+      courseId: "c1", port, announcements: (name, group) => h("output", {}, name + "/" + group),
+    }))); });
+    const label = [...host.querySelectorAll("label")].find(l => l.textContent === t.filter)!;
+    const select = document.getElementById(label.htmlFor) as HTMLSelectElement;
+    for (const group of ["Grupa A/1", "Grupa B", ""]) {
+      await act(async () => { select.value = group; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(host.querySelector("output")?.textContent).toBe("Ogledni kolegij/" + group);
+      expect(host.querySelector(group ? 'a[href="#objava-grupi"]' : 'a[href="#nova-objava"]')).not.toBeNull();
+    }
+  });
+
   it("draws the announcements slot (NF-N-OBJAVA-WEB) with a roster, and with an empty one", async () => {
     for (const students of [STUDENTS, []]) {
       const host = document.createElement("div");
       document.body.append(host);
       root = createRoot(host);
       const slot = h("div", { "data-testid": "slot-objave" }, "Nova objava");
-      const here: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students } }) };
+      const here: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students } }) };
       await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port: here, announcements: slot }))); });
       expect(host.querySelectorAll('[data-testid="slot-objave"]')).toHaveLength(1);
       act(() => root?.unmount());

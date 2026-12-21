@@ -12,11 +12,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -43,13 +43,13 @@ test.describe("ED-31 on a wide screen", () => {
     const editor = await openEditor(page);
     const button = page.getByRole("button", { name: "Naslov ▾" });
     await expect(button).toHaveCount(0);
-    await page.keyboard.type("Izmišljeno poglavlje");
+    await page.keyboard.type("Ogledno poglavlje");
     await page.keyboard.press("Control+Alt+2");
-    await expect(editor.locator("h2", { hasText: "Izmišljeno poglavlje" })).toBeVisible();
+    await expect(editor.locator("h2", { hasText: "Ogledno poglavlje" })).toBeVisible();
     await button.click();
     await expect(page.getByRole("menuitem", { name: "✓ Poglavlje" })).toBeVisible();
     await page.getByRole("menuitem", { name: "Potpoglavlje" }).click();
-    await expect(editor.locator("h3", { hasText: "Izmišljeno poglavlje" })).toBeVisible();
+    await expect(editor.locator("h3", { hasText: "Ogledno poglavlje" })).toBeVisible();
   });
 
   test("Prikaz makes the text on the screen larger, keeps it, and says export stays", async ({ page }) => {
@@ -67,16 +67,17 @@ test.describe("ED-31 on a wide screen", () => {
       return Math.min(1.32 * rem, Math.max(1.09 * rem, width * 0.0277));
     });
     await expect.poll(size).toBeCloseTo(base, 1);
+    // The sample steps the text size by 10 percent (app.js zoom:10).
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Veći tekst (100 %)" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await expect(page.getByText("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
-    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "110");
+    await expect(page.getByText("Tekst na zaslonu: 110 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
+    await expect.poll(size).toBeCloseTo(base * 1.1, 1);
     await page.reload();
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "110");
+    await expect.poll(size).toBeCloseTo(base * 1.1, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.*/);
@@ -99,11 +100,11 @@ test.describe("ED-31 on a phone", () => {
     await expect(page.locator("[data-student-dock]")).toBeVisible();
     const bar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
 
-    await page.keyboard.type("Izmišljena rečenica.");
+    await page.keyboard.type("Ogledna rečenica.");
     await bar.locator('[data-toolbar-action="undo"]').click();
-    await expect(editor).not.toContainText("Izmišljena rečenica.");
+    await expect(editor).not.toContainText("Ogledna rečenica.");
     await bar.locator('[data-toolbar-action="redo"]').click();
-    await expect(editor).toContainText("Izmišljena rečenica.");
+    await expect(editor).toContainText("Ogledna rečenica.");
     await expect(page.locator("[data-student-dock]")).toBeVisible();
 
     await bar.getByRole("button", { name: "Više", exact: true }).click();
@@ -203,8 +204,10 @@ test.describe("Touch controls while writing a real student work", () => {
       await dock.locator('[data-dock="write"]').tap();
       await expect(editor).toBeFocused();
       await key("Umetni").tap();
-      await expect(page.getByRole("menu", { name: "Umetni" })).toBeInViewport({ ratio: 0.99 });
-      await expect(page.getByRole("menuitem", { name: /^Navod/ })).toBeInViewport();
+      // As in the sample work, Umetni opens its palette as a window.
+      const insert = page.getByRole("dialog", { name: "Umetni", exact: true });
+      await expect(insert).toBeInViewport({ ratio: 0.99 });
+      await expect(insert.getByRole("button", { name: /^Navod/ })).toBeInViewport();
       await page.keyboard.press("Escape");
       await editor.focus();
       await key("Svi alati").tap();
@@ -331,7 +334,7 @@ test.describe("Writing across the phone dock breakpoint", () => {
     expect(lines.slice(-501, -1)).toEqual(paragraphs);
   });
 
-  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
+  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ browserName, page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openEditor(page);
     const draft = "Urbani vrtovi";
@@ -370,13 +373,30 @@ test.describe("Writing across the phone dock breakpoint", () => {
       Object.defineProperty(window.visualViewport!, "offsetTop", { configurable: true, value: 133 });
     });
     await reachable(133, 301);
-    await expect.poll(() => editor.evaluate(field => {
+    await expect.poll(() => editor.evaluate((field, allowEmptyCaretRange) => {
       const selection = getSelection();
-      if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return false;
-      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return false;
+      const range = selection.getRangeAt(0);
+      let caret = range.getBoundingClientRect();
+      const anchor = selection.anchorNode;
+      if (allowEmptyCaretRange && !caret.height && anchor instanceof Element
+        && selection.anchorOffset === anchor.childNodes.length && anchor.lastChild instanceof Text) {
+        // WebKit can represent an end-of-paragraph caret as an element offset.
+        // Measure the directly preceding glyph, never skip invisible whitespace.
+        const text = anchor.lastChild;
+        const finalCharacter = Array.from(text.data).at(-1);
+        if (!finalCharacter || /\s/u.test(finalCharacter)) return false;
+        const character = document.createRange();
+        character.setStart(text, text.length - finalCharacter.length);
+        character.setEnd(text, text.length);
+        const boxes = Array.from(character.getClientRects());
+        const glyph = boxes[0];
+        if (boxes.length !== 1 || !glyph || glyph.height <= 0 || glyph.width <= 0) return false;
+        caret = glyph;
+      }
       const stage = field.closest("[data-work-scroll]")!.getBoundingClientRect();
       return caret.height > 0 && caret.top >= Math.max(133, stage.top) && caret.bottom <= Math.min(301, stage.bottom);
-    })).toBe(true);
+    }, browserName === "webkit")).toBe(true);
     // iPhone 15 after rotation: Safari also shrinks innerHeight (210 - 168 = 42).
     await page.evaluate(() => {
       Object.defineProperty(window, "innerHeight", { configurable: true, value: 210 });

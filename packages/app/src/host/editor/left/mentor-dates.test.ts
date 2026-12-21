@@ -12,8 +12,8 @@ const NOW = Date.parse("2026-12-01T11:00:00.000Z");
 const WORK = "00000000-0000-4000-8000-00000000000a";
 const MENTORSHIP = "00000000-0000-4000-8000-0000000000aa";
 const mentorship = (assignmentId: string | null) => ({
-  mentorshipId: MENTORSHIP, assignmentId, workType: "master_thesis", topic: "Izmišljena tema", mentorId: "00000000-0000-4000-8000-0000000000bb",
-  mentorName: { givenName: "Iva", familyName: "Izmišljena" }, startedAt: "2026-10-01T08:00:00.000Z", openedBy: "teacher",
+  mentorshipId: MENTORSHIP, assignmentId, workType: "master_thesis", topic: "Ogledna tema", mentorId: "00000000-0000-4000-8000-0000000000bb",
+  mentorName: { givenName: "Iva", familyName: "Ogledna" }, startedAt: "2026-10-01T08:00:00.000Z", openedBy: "teacher",
 });
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };

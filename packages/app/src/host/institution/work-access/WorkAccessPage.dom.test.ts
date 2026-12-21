@@ -3,7 +3,7 @@
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
@@ -11,6 +11,14 @@ import type { TrailCall } from "./contract";
 import { demoEntries, fakeTrailServer, PERSON, WORK } from "./fake-port";
 import { workAccessMessages as t } from "./messages.hr";
 import WorkAccessPage from "./WorkAccessPage";
+
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,7 +93,7 @@ describe("NF-A-TRAG-PRISTUPA-WEB page", () => {
     const headers = [...host!.querySelectorAll("th[scope='col']")].map((th) => th.textContent);
     expect(headers).toEqual([t.when, t.who, t.role, t.work, t.surface]);
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(50);
-    for (const part of ["Ana Izmišljena", "Ivo Primjerić", t.reviewer, t.unnamed, t.untitled, t.roles.teacher, t.roles.mentor, t.roles.peer_reviewer, "Student: Marta Testić", "Izmišljeni kolegij iz metodologije, 2026./2027.", t.workId(WORK.esej), t.privacy]) {
+    for (const part of ["Ana Ogledna", "Ivo Primjerić", t.reviewer, t.unnamed, t.untitled, t.roles.teacher, t.roles.mentor, t.roles.peer_reviewer, "Student: Marta Testić", "Ogledni kolegij iz metodologije, 2026./2027.", t.workId(WORK.esej), t.privacy]) {
       expect(text(), part).toContain(part);
     }
     // The anonymous reviewer's row offers no filter by person: there is no person to show.
@@ -113,10 +121,10 @@ describe("NF-A-TRAG-PRISTUPA-WEB page", () => {
     const srv = fakeTrailServer();
     await show("admin", srv.call);
     await click(button(t.next));
-    await click([...host!.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Ana Izmišljena"))!.querySelector("button")!);
+    await click([...host!.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Ana Ogledna"))!.querySelector("button")!);
     expect(srv.queries.at(-1)).toEqual({ personId: PERSON.ana });
     expect(field(t.filterPerson).value).toBe(PERSON.ana);
-    expect([...host!.querySelectorAll("tbody tr")].every((row) => row.textContent?.includes("Ana Izmišljena"))).toBe(true);
+    expect([...host!.querySelectorAll("tbody tr")].every((row) => row.textContent?.includes("Ana Ogledna"))).toBe(true);
     await click(button(t.onlyThisWork));
     expect(srv.queries.at(-1)).toEqual({ personId: PERSON.ana, documentId: expect.any(String) });
     await type(t.filterFrom, "10. 12. 2026.");

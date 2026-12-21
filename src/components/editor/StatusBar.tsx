@@ -207,10 +207,14 @@ export default function StatusBar({
   trailing,
   online,
   waiting = null,
+  awaitingReply = false,
   said = null,
   zoom,
   profile,
+  idleText,
 }: {
+  /** ED-OGL-1: what the chip says while no journal is open yet (a work not started); absent: that nothing is saved here. */
+  idleText?: string;
   /** STUD-3 (package `bottom()`): the bar as the student package draws it; see PackageBar. Absent: the bar as it was. */
   zoom?: ReactNode;
   /** STUD-3: the faculty's short name for the bar's "<profile> Lekta" label; absent: "Lekta". */
@@ -226,15 +230,19 @@ export default function StatusBar({
   online?: boolean;
   /** Offline only: what waits to be sent, as `waitingText` writes it. */
   waiting?: string | null;
+  awaitingReply?: boolean;
   said?: string | null;
 }) {
   const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
+  const activeChip = (value: StatusSave) => awaitingReply && !value.blocked && value.state === "LOCAL_DURABLE"
+    ? <Chip text={t.workspace.awaitingReply} dot="local" live={!calm} />
+    : <Chip {...chipOf(shownSaveState(value), value.blocked, online !== false, waitingLine)} live={!calm} />;
   if (zoom !== undefined) {
     const chip = readOnly ? <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
-      : save === null ? <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
-      : <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />;
+      : save === null ? <Chip text={idleText ?? t.workspace.statusNoJournal} dot="local" live={!calm} />
+      : activeChip(save);
     return (
       <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
         scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
@@ -247,7 +255,7 @@ export default function StatusBar({
       ) : save === null ? (
         <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
       ) : (
-        <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />
+        activeChip(save)
       )}
       {afterSave}
       {calm ? <span className={styles.said} role="status">{said ?? ""}</span> : null}
@@ -271,13 +279,13 @@ const Icon = ({ d }: { d: readonly string[] }) => (
 
 /** Display plain status text in hosts that don't provide the corresponding dialog. */
 function StatusShortcut({ dialog, label, icon, children }: {
-  dialog: "stats" | "rules";
+  dialog: "stats" | "rules" | "lekta";
   label: string;
   icon: ReactNode;
   children?: ReactNode;
 }) {
   const available = useDialogOffered(dialog);
-  const title = dialog === "stats" ? "Statistika rada" : editorCommandsHr.rules;
+  const title = dialog === "stats" ? "Statistika rada" : dialog === "lekta" ? "Alati za pisanje" : editorCommandsHr.rules;
   const content = <>{icon}<span className={packageStyles.statText}>{children ?? label}</span></>;
   if (!available) return <span className={packageStyles.stat}>{content}</span>;
   return (
@@ -306,11 +314,15 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const lekta = useDialogOffered("lekta");
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return undefined;
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || (e.target instanceof Element && e.target.closest("dialog[open]"))) return;
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
@@ -320,7 +332,7 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
       <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
         icon={<Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />} />
       <i className={packageStyles.rule} aria-hidden="true" />
-      <StatusShortcut dialog="rules" label={profile ? `${profile} Lekta` : "Lekta"}
+      <StatusShortcut dialog={lekta ? "lekta" : "rules"} label={profile ? `${profile} Lekta` : "Lekta"}
         icon={<Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />}>
         {profile ? <><span className={packageStyles.profile}>{profile}</span> Lekta</> : null}
       </StatusShortcut>
@@ -329,9 +341,12 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
       {scope === null ? null : <span className={packageStyles.scope}>{scope}</span>}
       <span className={packageStyles.grow} />
       <span className={packageStyles.right}>{zoom}</span>
-      <div className={packageStyles.more} ref={root}>
+      <div className={packageStyles.more} ref={root} onBlur={(event) => {
+        // A page jump deliberately moves focus to the reading surface, outside the status menu.
+        if (event.relatedTarget instanceof Element && event.relatedTarget.hasAttribute("data-work-scroll")) setOpen(false);
+      }}>
         <button type="button" className={packageStyles.moreButton} aria-haspopup="true" aria-expanded={open} aria-label={MORE} title={MORE} onClick={() => setOpen(!open)}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
         </button>
         <div className={packageStyles.pop} hidden={!open}>
           {chip}

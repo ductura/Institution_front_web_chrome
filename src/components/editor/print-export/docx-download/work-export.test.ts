@@ -8,7 +8,7 @@ const snapshotSha256 = "1234567890ab" + "c".repeat(52);
 describe("requestWorkDocx", () => {
   it("requests the exact saved revision and reads the DOCX and snapshot fingerprint", async () => {
     const signal = new AbortController().signal;
-    const request = vi.fn(async () => new Response("Izmišljeni rad", {
+    const request = vi.fn(async () => new Response("Ogledni rad", {
       headers: { "Content-Type": type, "X-Export-Snapshot-Sha256": snapshotSha256 },
     }));
 
@@ -17,7 +17,7 @@ describe("requestWorkDocx", () => {
     expect(request).toHaveBeenCalledExactlyOnceWith("/api/v1/works/demo%2Frad/export?format=docx&versionId=42",
       expect.objectContaining({ method: "GET", headers: { Accept: type }, signal }));
     expect(result).toMatchObject({ ok: true, snapshotSha256 });
-    if (result.ok) expect(await result.blob.text()).toBe("Izmišljeni rad");
+    if (result.ok) expect(await result.blob.text()).toBe("Ogledni rad");
   });
 
   it.each([[401, "signedOut"], [404, "notFound"], [422, "invalidRequest"], [503, "unavailable"], [500, "downloadFailed"]] as const)("maps HTTP %i to %s", async (status, reason) => {

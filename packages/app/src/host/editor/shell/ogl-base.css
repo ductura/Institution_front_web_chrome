@@ -1,0 +1,84 @@
+/*
+ * ED-OGL-OSNOVA: the one base of the editor's chrome, taken from the sample "ogledni rad"
+ * (public/ogledni-rad/editor.css lines 4 to 31, theme.css `--ui`). Everything inside <html data-editor-look>
+ * that does not set its own font, size, button, field or focus ring inherits it. The paper keeps its own
+ * face (--ff-manuscript, .sheet). Colours are the editor tokens; the sample's --line2, --exercise-* and --muted
+ * are not defined here.
+ *
+ * The rules that style elements are wrapped in :where(), so they have no specificity of their own: any
+ * module class or component rule still wins, and a new part that sets nothing looks like the sample.
+ * The sample's own face is Instrument (Instrument Sans up to weight 700; "Ductura UI" stops at 600).
+ */
+@font-face { font-family: Instrument; src: url("../../../../../ui/src/fonts/InstrumentSans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Instrument; src: url("../../../../../ui/src/fonts/InstrumentSans-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
+
+/* The continuous paper uses the sample's normal Newsreader, not the optical-size
+   variant. Both Latin files already ship with the UI and include Croatian letters. */
+@media screen {
+  @font-face { font-family: Newsreader; src: url("../../../../../ui/src/fonts/Newsreader-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: Newsreader; src: url("../../../../../ui/src/fonts/Newsreader-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
+}
+
+:root[data-editor-look] {
+  /* Sample `--ui`. Headings use it too (the sample's `h1..h4 { font-family: inherit }`), so --ff-display is the UI face here;
+     the paper's serif stays --ff-manuscript (prototype-look.css). Appearance settings (html[data-face] body) still set
+     their own --ff-ui on <body>, which wins over this root value. */
+  --ff-ui: Instrument, "Segoe UI", sans-serif;
+  --ff-display: var(--ff-ui);
+  /* Sample `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` (the offset is in prototype-look.css). */
+  --focus-width: 2px;
+}
+
+/* Sample `body { font: 400 15px/1.48 var(--ui) }`. */
+:root[data-editor-look] body { font: 400 15px/1.48 var(--ff-ui); }
+
+/* Sample `h1,h2,h3,h4 { font-family: inherit; line-height: inherit; letter-spacing: normal }`, not for the paper's own headings. */
+:where(:root[data-editor-look]) :where(h1, h2, h3, h4):where(:not(.ProseMirror *, .sheet *, [contenteditable] *)) {
+  font-family: inherit; line-height: inherit; letter-spacing: normal;
+}
+
+/* Sample `button`. */
+:where(:root[data-editor-look]) :where(button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 0;
+  font-weight: 500; line-height: 1.28; border-radius: 8px;
+  transition: background .16s, color .16s, opacity .16s, border-color .16s;
+}
+:where(:root[data-editor-look]) :where(button:disabled) { opacity: .42; cursor: default; }
+
+/* Sample `.primary` and `.soft` (39 px high, 14.5 px, weight 550/620). Gold is for the main action only. */
+:where(:root[data-editor-look]) :where(button.primary, button.soft) {
+  min-height: 39px; padding: 8px 14px; font-size: .906rem; font-weight: 550; flex-shrink: 0;
+}
+:where(:root[data-editor-look]) :where(button.primary) {
+  border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 620;
+  box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001;
+}
+:where(:root[data-editor-look]) :where(button.primary:not(:disabled):hover) { background: var(--accent-hover); color: var(--accent-ink); }
+:where(:root[data-editor-look]) :where(button.soft) { background: var(--raised); border: 1px solid var(--rule-2); color: var(--ink); }
+
+/* Sample text fields. */
+:where(:root[data-editor-look]) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) {
+  width: 100%; min-width: 0; max-width: 100%; padding: 10px 12px; border: 1px solid var(--rule-2); border-radius: 9px;
+  background: var(--well); color: var(--ink); font: 400 .95rem/1.45 var(--ff-ui);
+}
+:where(:root[data-editor-look]) :where(input) { accent-color: var(--accent); }
+
+/* The dialog opening motion (sample editor.css lines 170-171) is in ogl-dialog.module.css (ED-OGL-11, 9a980eaa). */
+
+/* Sample editor.css line 95: the meter fill grows in .2s. */
+:root[data-editor-look] [data-rail-foot] [data-foot-meter] > i { transition: width .2s; }
+
+/* Sample mobile.css line 50: reduced motion switches every transition and animation off. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-editor-look] *, :root[data-editor-look] *::before, :root[data-editor-look] *::after {
+    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  }
+}
+
+/* ED-OGL-14: the sample's dialog scrim (editor.css:172 `#modal::backdrop`), one value for both themes and all
+ * widths, for the shared Dialog and Drawer too. Design Studio 19. 12.: set here, packages/ui keeps its global
+ * --scrim. The blur stays off under reduced transparency, more contrast and data-surface="off". */
+:root[data-editor-look] { --scrim: #080b0c85; }
+@media not (prefers-reduced-transparency: reduce) {
+  :root[data-editor-look]:not([data-display-contrast="more"]) { --glass-scrim-blur: blur(4px); }
+}

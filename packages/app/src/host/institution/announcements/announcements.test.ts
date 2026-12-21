@@ -1,0 +1,75 @@
+// NF-A-OBAVIJEST-WEB: the draft's limits and the one send, over a stub transport answering with invented data.
+import { describe, expect, it, vi } from "vitest";
+
+import { BODY_MAX, TITLE_MAX, draftProblems, sendAnnouncement, type Draft } from "./announcements";
+
+const BASE = "https://ductura.example.invalid";
+const COURSE = "11111111-1111-4111-8111-111111111111";
+const reply = (status: number, body: unknown) => vi.fn(async (_url: URL | RequestInfo, _init?: RequestInit) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+const error = (code: string, status: number) => ({ error: code, code, messageKey: `errors.${code}`, status });
+const SENT = { announcementId: "22222222-2222-4222-8222-222222222222", recipientCount: 12, emailSentCount: 3, createdAt: "2026-12-19T10:00:00.000Z" };
+const draft = (over: Partial<Draft> = {}): Draft => ({ audience: { kind: "students" }, title: "Ogledna obavijest", body: "Tekst za probu.", ...over });
+
+describe("draftProblems", () => {
+  it("accepts a whole draft for each audience", () => {
+    expect(draftProblems(draft())).toEqual([]);
+    expect(draftProblems(draft({ audience: { kind: "teachers" } }))).toEqual([]);
+    expect(draftProblems(draft({ audience: { kind: "study_year", studyYear: 8 } }))).toEqual([]);
+    expect(draftProblems(draft({ audience: { kind: "course", courseId: COURSE } }))).toEqual([]);
+  });
+
+  it("names what is missing or too long, counting characters, not code units", () => {
+    expect(draftProblems(draft({ title: "  ", body: "" }))).toEqual(["titleEmpty", "bodyEmpty"]);
+    expect(draftProblems(draft({ title: "a".repeat(TITLE_MAX + 1) }))).toEqual(["titleLong"]);
+    expect(draftProblems(draft({ title: "😀".repeat(TITLE_MAX) }))).toEqual([]);
+    expect(draftProblems(draft({ body: "b".repeat(BODY_MAX + 1) }))).toEqual(["bodyLong"]);
+    expect(draftProblems(draft({ body: "b".repeat(BODY_MAX) }))).toEqual([]);
+  });
+
+  it("refuses a year outside 1 to 8, a course that is no identifier, a NUL and a lone surrogate", () => {
+    expect(draftProblems(draft({ audience: { kind: "study_year", studyYear: 0 } }))).toEqual(["audience"]);
+    expect(draftProblems(draft({ audience: { kind: "study_year", studyYear: 9 } }))).toEqual(["audience"]);
+    expect(draftProblems(draft({ audience: { kind: "course", courseId: "nije-uuid" } }))).toEqual(["audience"]);
+    expect(draftProblems(draft({ title: "a\u0000b" }))).toEqual(["characters"]);
+    expect(draftProblems(draft({ body: "a\uD800b" }))).toEqual(["characters"]);
+  });
+});
+
+describe("sendAnnouncement", () => {
+  it("posts the trimmed notice once, with the audience's own fields, and returns what the server counted", async () => {
+    const fetchImpl = reply(200, SENT);
+    const out = await sendAnnouncement(draft({ audience: { kind: "course", courseId: COURSE }, title: " Naslov ", body: " Tekst " }), { baseUrl: BASE, fetchImpl });
+    expect(out).toEqual({ kind: "sent", sent: SENT });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(String(url)).toBe(`${BASE}/api/v1/institution/admin/announcements`);
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ audience: "course", courseId: COURSE, title: "Naslov", body: "Tekst" });
+  });
+
+  it("sends a study year as a number and no course field", async () => {
+    const fetchImpl = reply(200, SENT);
+    await sendAnnouncement(draft({ audience: { kind: "study_year", studyYear: 3 } }), { baseUrl: BASE, fetchImpl });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ audience: "study_year", studyYear: 3, title: "Ogledna obavijest", body: "Tekst za probu." });
+  });
+
+  it("sends nothing for a draft the contract would refuse", async () => {
+    const fetchImpl = reply(200, SENT);
+    expect(await sendAnnouncement(draft({ title: "" }), { baseUrl: BASE, fetchImpl })).toEqual({ kind: "invalid" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("maps 401, 403 and 422 to their own answers", async () => {
+    expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl: reply(401, error("unauthorized", 401)) })).toEqual({ kind: "signedOut" });
+    expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl: reply(403, error("forbidden", 403)) })).toEqual({ kind: "denied" });
+    expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl: reply(422, error("invalid_input", 422)) })).toEqual({ kind: "invalid" });
+  });
+
+  it("does not claim a send it cannot prove: 503, 404, a thrown transport and a body outside the contract are unknown, and none is retried", async () => {
+    for (const fetchImpl of [reply(503, error("unavailable", 503)), reply(404, error("not_found", 404)), reply(200, { announcementId: "x" }), vi.fn(async () => { throw new Error("offline"); })]) {
+      expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl })).toEqual({ kind: "unknown" });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+});

@@ -68,7 +68,8 @@ export function Text({ highlights, nodes, touched, edits, origins, pasteNow, sou
   }
   // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
   const cover = replayCover(nodes);
-  const ordered = orderedListNumbers(nodes.map(node => replayRichBlock(node) ?? node));
+  // ED-OGL-POPISI: per level; only a v5 list item carries a level, so v1 to v4 number exactly as before.
+  const ordered = orderedListNumbers(nodes.map(node => replayRichBlock(node) ?? node), { levels: true });
   const labels = new Map(nodes.map((node, i) => [node.id, ordered[i] ?? null]));
   let figure = 0;
   const block = (node: DocumentNodeV3) => (

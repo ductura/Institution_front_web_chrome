@@ -13,16 +13,12 @@
   border: 1px solid var(--accent); background: var(--accent); color: var(--btn-ink);
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui); text-align: center;
   box-shadow: 0 8px 20px -8px var(--btn-glow);
-  /* No colour transitions: a theme switch or a state change would leave axe reading mid-fade colours. */
-  transition: box-shadow 0.15s, transform 0.1s;
-  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-hover); border-color: var(--accent-hover);
   box-shadow: 0 10px 24px -8px var(--btn-glow);
 }
 .button:active:not(:disabled, [aria-disabled="true"]) {
-  transform: scale(0.97);
   box-shadow: 0 4px 12px -6px var(--btn-glow);
 }
 .button:is([data-tone="secondary"], [data-tone="quiet"]) {
@@ -48,7 +44,7 @@
   text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px;
 }
 .button[data-tone="ghost"]:hover:not(:disabled, [aria-disabled="true"]) { background: var(--hover); border-color: transparent; box-shadow: none; }
-.button:is([data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"], [data-tone="danger"]):active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.97); box-shadow: none; }
+.button:is([data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"], [data-tone="danger"]):active:not(:disabled, [aria-disabled="true"]) { box-shadow: none; }
 .button[data-size="small"] { padding: 0 var(--space-2h); }
 .button[data-size="dense"] { min-height: var(--target-dense); padding: 0 var(--space-2); font-weight: 500; }
 .button[aria-pressed="true"] { background: var(--well); border-color: var(--ink-2); color: var(--ink); box-shadow: none; }
@@ -58,7 +54,7 @@
   background: transparent; color: var(--ink-3); font: 500 13.5px / 1.2 var(--ff-ui); box-shadow: none;
 }
 .button[data-tone="segment"]:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) { background: transparent; color: var(--ink); box-shadow: none; }
-.button[data-tone="segment"]:active:not(:disabled, [aria-disabled="true"]) { transform: none; box-shadow: none; }
+.button[data-tone="segment"]:active:not(:disabled, [aria-disabled="true"]) { scale: none; box-shadow: none; }
 .button[data-tone="segment"]:is([aria-pressed="true"], [aria-selected="true"]) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 @media (pointer: coarse) { .button[data-tone="segment"] { min-height: var(--target); } }
 .button:disabled, .button[aria-disabled="true"]:not([aria-busy="true"]) {
@@ -78,10 +74,9 @@
   width: calc(var(--icon) * 0.4); height: calc(var(--icon) * 0.7); margin-top: calc(var(--icon) * -0.45); left: calc(var(--icon) * 0.3);
   border-style: solid; border-color: transparent currentColor currentColor transparent; border-width: 0 2px 2px 0; border-radius: 0; transform: rotate(45deg);
 }
-.button:not([data-labelled])[aria-busy="true"]::before { animation: button-spin 0.9s linear infinite; }
 .button[data-done]:not([aria-busy="true"])::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  animation: button-pulse 0.3s ease-out;
+  box-shadow: 0 0 0 2px var(--btn-glow);
 }
 /* Visible state text (busyLabel / doneLabel): each state is a whole [icon + text] in one grid cell, centred; only the
    active one is visible, so the button is as wide as the widest state and idle is just the centred text, no gap. */
@@ -90,7 +85,7 @@
 .labels > span[data-hidden] { visibility: hidden; }
 .labels > span[data-label="busy"]::before {
   content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px;
-  border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; animation: button-spin 0.9s linear infinite;
+  border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent;
 }
 .labels > span[data-label="done"]::before {
   content: ""; flex: none; box-sizing: border-box; width: 7px; height: 12px; margin: -3px 3px 0 0;
@@ -98,20 +93,25 @@
 }
 @keyframes button-spin { to { transform: rotate(360deg); } }
 @keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
-@media (prefers-reduced-motion: reduce) {
-  .button { transition: none; }
-  .button:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
-  .button[aria-busy="true"]::before, .labels > span[data-label="busy"]::before { animation: none; }
-  .button[data-done]:not([aria-busy="true"])::after { animation: none; box-shadow: 0 0 0 2px var(--btn-glow); }
+/* Use the shell's scale property so the two press effects cannot multiply.
+   Keep the colours immediate for contrast during theme and state changes. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button {
+    transition: box-shadow var(--motion-feedback, 280ms), scale var(--motion-press, 180ms);
+    transition-timing-function: var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button:active:not(:disabled, [aria-disabled="true"], [data-tone="segment"]) {
+    scale: .97;
+  }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button:not([data-labelled])[aria-busy="true"]::before,
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .labels > span[data-label="busy"]:not([data-hidden])::before {
+    animation: button-spin 0.9s linear infinite;
+  }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button[data-done]:not([aria-busy="true"])::after {
+    box-shadow: none;
+    animation: button-pulse var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
 }
-
-
-
-
-
-
-
-
 
 /* The one button of a form is the full width of a phone. */
 @media (max-width: 599px) {

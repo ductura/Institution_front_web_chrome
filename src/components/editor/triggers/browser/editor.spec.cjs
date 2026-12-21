@@ -24,13 +24,13 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await openHelp(page, 'Pomoć u tekstu');
     await expect(page.getByRole('button', { name: 'Mirno', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
-    await openHelp(page, 'Prvi koraci');
-    const guide = page.getByRole('dialog', { name: 'Prvi koraci' }).or(page.getByRole('region', { name: 'Prvi koraci' }));
-    await expect(guide.getByRole('heading', { name: 'Navod s @' })).toBeFocused();
-    await expect(guide).toContainText('Prvi koraci 1 od 3');
-    await guide.getByRole('button', { name: 'Dalje' }).click();
-    await guide.getByRole('button', { name: 'Dalje' }).click();
-    await guide.getByRole('button', { name: 'Završi vodič' }).click();
+    await openHelp(page, 'Vodič');
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
+    await expect(guide).toBeVisible();
+    await expect(guide).toContainText(/1 od \d+/);
+    await scan();
+    while (await guide.getByRole('button', { name: 'Dalje' }).count()) await guide.getByRole('button', { name: 'Dalje' }).click();
+    await guide.getByRole('button', { name: 'Završi' }).click();
     await expect(guide).toHaveCount(0);
     await expect(help).toBeFocused();
     for (const title of ['Prije prve rečenice', 'Što Ductura bilježi dok pišeš']) {
@@ -47,7 +47,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await expect(page.getByRole('button', { name: 'Nastavi pisati' })).toHaveCount(0);
     await sheet.click();
     await page.keyboard.insertText('@ča');
-    await expect(page.getByRole('option', { name: 'Čavlović (2026) Izmišljena literatura' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Čavlović (2026) Ogledna literatura' })).toBeVisible();
     await scan();
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('option', { selected: true })).toContainText('str. 14');
@@ -67,7 +67,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await page.keyboard.insertText('/nav');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: 'Umetni navod' })).toBeVisible();
-    await page.getByRole('option', { name: 'Čavlović (2026) Izmišljena literatura' }).click();
+    await page.getByRole('option', { name: 'Čavlović (2026) Ogledna literatura' }).click();
     await expect(sheet.locator('h2')).toHaveText('(Čavlović, 2026)');
     await page.keyboard.press('Enter');
     await page.keyboard.insertText('@');
@@ -78,46 +78,39 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
   });
 }
 
-test('first visit is scoped to the account and saving works while the guide is open', async ({ page }) => {
+test('first visit is scoped to the account and saving still works after it', async ({ page }) => {
   let account = 'a'.repeat(64);
   await page.route('**/api/v1/me', (route) => route.fulfill({ json: {
     journalScope: account, sessionTag: 'demo-session-tag',
   } }));
   await page.setViewportSize({ width: 400, height: 740 });
   await page.goto('/');
-  const guide = page.getByRole('dialog', { name: 'Prvi koraci' }).or(page.getByRole('region', { name: 'Prvi koraci' }));
+  const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
   const help = page.getByRole('button', { name: 'Pomoć', exact: true });
   await expect(guide).toBeVisible();
-  expect((await new AxeBuilder({ page }).include('section[aria-labelledby]').analyze()).violations).toEqual([]);
-  await page.getByRole('button', { name: 'Spremi', exact: true }).click();
-  await expect(page.getByText('Izmišljeni rad je spremljen.')).toBeVisible();
-  await expect(guide).toBeVisible();
+  await expect(guide).toContainText(/1 od \d+/);
+  expect((await new AxeBuilder({ page }).include('[aria-labelledby="tour-title"]').analyze()).violations).toEqual([]);
   await guide.getByRole('button', { name: 'Preskoči vodič' }).click();
   await expect(guide).toHaveCount(0);
-  await expect(help).toBeFocused();
+  await page.getByRole('button', { name: 'Spremi', exact: true }).click();
+  await expect(page.getByText('Ogledni rad je spremljen.')).toBeVisible();
 
+  // Seen once (skipped), it does not come back by itself, but Pomoć > Vodič starts it; Esc closes it and the focus returns.
   await Promise.all([page.waitForResponse('**/api/v1/me'), page.reload()]);
+  await page.waitForTimeout(1500);
   await expect(guide).toHaveCount(0);
-  await openHelp(page, 'Prvi koraci');
-  await guide.getByRole('button', { name: 'Dalje' }).press('Enter');
-  await expect(page.locator('[aria-live="polite"]').filter({ hasText: '2 od 3' })).toContainText('Naredbe u tekstu');
+  await openHelp(page, 'Vodič');
+  await expect(guide).toBeVisible();
+  await expect(guide).toContainText(/1 od \d+/);
   await page.keyboard.press('Escape');
   await expect(guide).toHaveCount(0);
   await expect(help).toBeFocused();
 
+  // Another account has not seen it: the tour comes by itself.
   account = 'b'.repeat(64);
   await page.reload();
   await expect(guide).toBeVisible();
-  await page.locator('html').evaluate((element) => { element.lang = 'en-GB'; });
-  const english = page.getByRole('dialog', { name: 'Getting started' }).or(page.getByRole('region', { name: 'Getting started' }));
-  await expect(english).toHaveAttribute('lang', 'en');
-  await expect(english).toContainText('About 2 minutes Getting started 1 of 3');
-  await english.getByRole('button', { name: 'Skip guide' }).click();
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Getting started' }).click();
-  await expect(english).toBeVisible();
 });
-
 test('current-page settings still work with storage blocked', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('blocked', 'SecurityError'); } }));
   await page.goto('/');

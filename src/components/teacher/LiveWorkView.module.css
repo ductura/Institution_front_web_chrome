@@ -92,78 +92,11 @@
   color: inherit;
 }
 
-.comments {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  font-size: 13px;
-}
-
-.comments h2 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.thread,
-.newComment {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px 10px;
-  border: 1px solid var(--rule);
-  border-color: color-mix(in oklch, var(--cmt) 35%, var(--rule));
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--cmt) 7%, transparent);
-}
-
-.thread p,
-.newComment p {
-  margin: 0;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.newComment h3 {
-  margin: 0;
-  font-size: 13px;
-}
-
-.threadHead {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.quote {
-  font-family: var(--ff-display);
-  font-style: italic;
-  color: var(--ink-3);
-}
-
 .muted {
   margin: 0;
   font-size: 12px;
   color: var(--ink-3);
 }
-
-.reply {
-  padding-left: 10px;
-  border-left: 1px solid var(--rule);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
-
 .link {
   min-height: 32px;
   padding: 0;
@@ -178,31 +111,6 @@
 
 .link:hover {
   color: var(--ink);
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.form textarea,
-.newComment textarea {
-  width: 100%;
-  padding: 5px 8px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--ground);
-  color: var(--ink);
-  font: inherit;
-  resize: vertical;
-}
-
-.error {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink);
-  font-weight: 600;
 }
 /* F-10 PR4: the process summary card; the summary keeps its own frame (ProcessSummaryView.module.css). */
 .summaryCard {
@@ -247,7 +155,3 @@
 }
 
 /* ED-D-PRIJEDLOG: the teacher's proposed text with the comment (prototype editor.css .sugg). */
-.sugg { margin: 8px 0; padding: 8px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); font-family: var(--ff-display); font-size: 14px; }
-.sugg del { color: var(--ink-3); }
-.sugg ins { text-decoration: none; background: var(--cmt-bg); }
-.suggNote { font-family: var(--ff-ui); margin-top: 4px; }

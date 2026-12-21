@@ -7,6 +7,18 @@ export const readAloudHr = {
   pause: "Pauza",
   resume: "Nastavi",
   stop: "Zaustavi čitanje",
+  voice: {
+    menu: "Glas čitanja",
+    dialogTitle: "Čitanje naglas",
+    label: "Glas",
+    speed: "Brzina",
+    whole: "Čitaj cijeli rad",
+    stopShort: "Zaustavi",
+    standard: "Zadani glas preglednika",
+    noVoices: "Ovaj preglednik ne nudi glasove za čitanje. Možeš koristiti i čitač zaslona svojeg uređaja.",
+    note: "Hrvatski glasovi navedeni su prvi kad ih uređaj ima. Novi glas vrijedi od sljedećeg čitanja.",
+    done: "Gotovo",
+  },
   status: {
     reading: "Čitanje u tijeku",
     paused: "Čitanje je na pauzi",

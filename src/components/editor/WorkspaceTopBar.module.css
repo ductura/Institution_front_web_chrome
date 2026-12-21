@@ -8,7 +8,7 @@
  */
 .bar.bar.bar { flex-grow: 999; }
 .mark {
-  flex: none; font-family: var(--ff-display); font-size: 19px; font-weight: 600; letter-spacing: -.01em;
+  flex: none; font-family: var(--ff-ui); font-size: 19px; font-weight: 600; letter-spacing: -.01em;
   color: var(--ink); text-decoration: none; border-radius: var(--radius-sm);
 }
 .mark b { font-weight: 600; color: var(--accent); }
@@ -19,7 +19,7 @@
    line, the title, the controls. A side that needs more room than its half pushes the title over; nothing is cut. */
 .bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 20px; }
 .lead { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.meta, .title { font-family: var(--ff-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta, .title { font-family: var(--ff-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { min-width: 0; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
 .title { min-width: 0; max-width: calc(46vw / var(--editor-scale, 1)); color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.005em; text-align: center; }
 /* ED-DIZ: the title in the mark's ink, a shade toward the accent; the course line's date in the ink, the rest quieter. */
@@ -135,7 +135,7 @@
 .center { grid-area: center; min-width: 0; display: flex; align-items: center; }
 .named { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.3; }
 .titleRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* ED-TRAKA-GORE: while writing, the one bar has no view switch ("Kako vidi nastavnik" is in Prikaz); its link stays in the page
+/* ED-TRAKA-GORE: while writing, the one bar has no view switch (the mentor's view is in Prikaz); its link stays in the page
    for Prikaz to follow, and the shortcut list's host beside it stays mounted. In the teacher's view the switch leads back. */
 .one [data-shell-mode="write"] > :is([role="group"], [id="shell-teacher-note"]) { display: none; }
 .one .title { max-width: 26ch; font-size: 15px; text-align: left; }
@@ -160,7 +160,8 @@
   .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; }
   .one .named { display: none; }
 }
-@media (max-width: 760px) {
+/* At 641 px and above the regular save chip already shows the cloud. */
+@media (max-width: 640px) {
   .one .cloud { display: inline-flex; align-items: center; justify-content: center; inline-size: 30px; block-size: 32px; color: var(--ink-3); }
   .one .cloud[data-cloud="ok"] { color: var(--synced); }
   .one .cloud[data-cloud="err"] { color: var(--error); }
@@ -183,16 +184,15 @@
 /* STUD-1: the package's phone head: the logo with the serif "Ductura", and "Predaj rad" with the send icon. */
 .phoneLabel { display: none; }
 @media (max-width: 640px) {
-  .one .mark { gap: 4px; min-width: 0; }
-  .one .wordmark { display: inline; font-family: var(--ff-display); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.048em; color: var(--ink); padding-top: 5px; }
+  .one .mark { gap: 4px; min-width: 32px; min-height: 40px; }
+  .one .wordmark { display: inline; color: var(--ink); }
   .one .fullLabel { display: none; }
   .one .phoneLabel { display: inline-flex; align-items: center; gap: 6px; }
 }
 @media (max-width: 380px) {
-  .one .wordmark { font-size: 21px; }
   .one .acts .pri > svg { display: none; }
 }
-@media (max-width: 339px) { .one .wordmark { display: none; } }
+
 /* 640 px and below: Fokus goes into "Više" (the row's own Fokus tool, ToolbarBehaviour) so the title and deadline keep room. */
 @media (max-width: 640px) {
   .bar.one { --center-floor: 138px; column-gap: 6px; }
@@ -215,13 +215,6 @@
   .one .submit .btn { padding: 0 6px; }
   .one .count, .one .countN { margin-left: 3px; }
 }
-/* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
-.panelSubmit { display: flex; align-items: center; padding: 8px 0; }
-.panelSubmit .wide { display: inline; }
-.panelSubmit .narrow { display: none; }
-.panelSubmit .count { display: inline-block; }
-.panelSubmit .countN { display: none; }
-.panelSubmit .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
 
 /* STUD-1: the count moves to the Provjera tab in the dock on a phone. */
 @media (max-width: 640px) { .one .count, .one .countN { display: none; } }
@@ -229,9 +222,9 @@
 
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
-.brand { gap: 8px; font: 500 30px / 1 var(--ff-display); letter-spacing: -.048em; }
-.brandWord { padding-top: 5px; }
-.brand .markIcon { width: 28px; height: 28px; }
+.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 Newsreader, var(--ff-manuscript); }
+.wordmark { padding-top: 4px; letter-spacing: -.048em; }
+@media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark { display: none; } }
 .tabs { display: none; }
 .bar.one:has(> .center:empty) { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "lead tabs center group"; column-gap: 30px; }
 .bar.one:has(> .center:empty) > .tabs { display: flex; grid-area: tabs; align-self: stretch; align-items: stretch; gap: 30px; height: 100%; }
@@ -246,6 +239,19 @@
 .tabOn::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px; background: var(--accent); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .one:has([data-shell-mode]:not([data-shell-mode="write"])) .tabs { display: none; }
+/* Daniel 20. 12.: "Reprodukcija" reads as a fourth tab (a link, it opens a new tab) while the tabs show; one copy is visible at a time. */
+.tabEnd { display: flex; align-items: stretch; }
+.tabEnd > a {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; width: auto; height: 100%; min-height: 0; padding: 0; border: 0;
+  border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font: 520 .935rem / 1 var(--ff-ui); letter-spacing: normal;
+}
+.tabEnd > a:hover { background: none; color: var(--ink); }
+.tabEnd > a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabEnd > a span { display: inline; }
+.tabEnd > a svg { width: 18px; height: 18px; flex: none; stroke-width: 1.75; }
+.endNarrow { display: contents; }
+.bar.one:has(> .center:empty) .endNarrow { display: none; }
+@media (max-width: 760px) { .bar.one:has(> .center:empty) .endNarrow { display: contents; } }
 .savedChip { display: inline-flex; align-items: center; gap: 7px; padding-inline: 7px; color: var(--ink-3); font: 470 .84rem / 1 var(--ff-ui); white-space: nowrap; }
 .savedChip svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--synced, currentColor); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .savedChip[data-save="err"] svg { stroke: var(--error); }
@@ -270,7 +276,6 @@
   .one .acts { gap: 7px; }
 }
 @media (max-width: 1050px) {
-  .brandWord { display: none; }
   .savedChip { display: none; }
 }
 @media (max-width: 760px) {
@@ -279,22 +284,26 @@
   .one .rule { display: none; }
 }
 
-/* The phone has a teacher-view eye in the slot already. Keep the labelled
-   button at tablet widths, where the slot is collapsed. */
+/* Draft comments are in the phone dock. A submitted snapshot has no writing
+   toolbar, so keep its preview button accessible beside replay. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }
   .one .acts .roleBtn { display: none; }
+  .one .acts .roleBtn[data-mentor-switch][aria-pressed] { display: inline-flex; min-width: 44px; min-height: 44px; justify-content: center; }
   .one .acts .pri > svg { margin-right: 6px; }
   .one .group, .one .acts { gap: 5px; }
 }
 @media (max-width: 430px) {
+  .one:has([data-student-replay="work"]) .brand .wordmark { font-size: 1.32rem; }
+  .one:has([data-mentor-switch][aria-pressed]) .brand .wordmark { display: none; }
+}
+@media (max-width: 389px) {
   .one:has([data-student-replay="work"]) .brand .wordmark { display: none; }
 }
 @media (max-width: 359px) {
   .one .brand .wordmark { display: none; }
 }
 
-.one .brand .markIcon { width: 36px; height: 32px; flex: none; }
 .one .tab { border-radius: 0; }
 .bar.one:has(> .center:empty) .acts > .submit::before { display: none; }
 .one .acts .pri { border: 0; border-radius: 8px; line-height: 1.28; }
@@ -309,7 +318,6 @@
   }
 }
 @media (max-width: 760px) {
-  .one .brand .markIcon { width: 27px; height: 29px; }
   .one .acts .pri { padding: 8px 11px; font-size: .86rem; }
 }
 @media (max-width: 640px) {
@@ -320,7 +328,7 @@
 @media screen and (max-width: 920px) and (max-height: 540px) {
   .bar.one:has(> .center:empty) { grid-template-rows: minmax(44px, auto); }
   .bar.one:has(> .center:empty) > .tabs { gap: 15px; }
-  .one .brand .wordmark, .one .tab svg { display: none; }
+  .one .brand .wordmark, .one .tab svg, .one .tabEnd > a svg { display: none; }
 }
 
 /* Keep the sync state visible beside the mentor shortcut, even on a short landscape screen. */
@@ -334,3 +342,39 @@
     column-gap: 12px;
   }
 }
+
+/* ED-OGL-6 §12: the save chip as the sample's `saveState` button (.saved), opening "Spremanje". */
+.chipBtn { margin: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; min-block-size: 39px; }
+/* The sample's `.saved .icon { color: var(--green) }` and its gold `--btn` on "Predaj rad" (theme.css, both themes). */
+:root[data-editor-look] .one .savedChip:not([data-save="err"]) svg, :root[data-editor-look] .one .savedChip:not([data-save="err"]) svg * { stroke: var(--ogl-green); }
+:root[data-editor-look] .one .acts .pri { background: var(--ogl-btn); }
+:root[data-editor-look] .one .acts .pri:hover { background: var(--ogl-btn-hover); }
+.chipBtn:hover { color: var(--ink, inherit); }
+.chipBtn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
+/* ED-OGL-1: the sample's mobile.css head: brand 1.55rem from 1090 px, 1.32rem from 382 px; the role button keeps its eye only from 920 px (.role span). */
+@media (max-width: 1090px) { .one .wordmark { font-size: 1.55rem; } }
+@media (max-width: 640px) { .one .wordmark { font-size: 1.5rem; } }
+@media (max-width: 920px) { .one .roleBtn > span { display: none; } .one .roleBtn { padding-inline: 7px; } }
+@media (max-width: 382px) { .one .wordmark { font-size: 1.32rem; } }
+
+/* Both roles use the same replay target when the tabs fold away. */
+@media (max-width: 760px) {
+  .one .endNarrow > a[data-student-replay="work"] {
+    box-sizing: border-box; width: 44px; height: 44px; border: 0; border-radius: 9px;
+    color: var(--accent); background: color-mix(in srgb, currentColor 6%, transparent); box-shadow: none;
+  }
+  .one .endNarrow > a[data-student-replay="work"] svg { width: 18px; height: 18px; }
+  .one .endNarrow > a[data-student-replay="work"]:hover { background: var(--hover); }
+}
+
+/* Keep the compact tab layout on tablets. */
+@media (min-width: 1201px) {
+  .one .tabEnd > a {
+    align-self: center; height: 36px; border-radius: 9px; padding-inline: 12px;
+    background: color-mix(in srgb, currentColor 6%, transparent); color: var(--ink);
+    text-decoration: none; font-size: .875rem;
+  }
+  .one .tabEnd > a svg { color: var(--accent); }
+  .one .tabEnd > a:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+}
+@media (min-width: 1201px) and (any-pointer: coarse) { .one .tabEnd > a { height: 44px; } }

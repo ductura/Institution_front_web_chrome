@@ -17,7 +17,7 @@ const formPath = `/aplikacija/nastavnik/zadatak/novi?kolegij=${course.id}`;
 async function teacherWithCourses(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
     roles: ["teacher"], displayName: null,
-    institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+    institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
     journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
   } }));
   await page.route("**/api/v1/auth/login?*", (route) => route.fulfill({ body: "Lažni AAI@EduHr" }));
@@ -26,7 +26,7 @@ async function teacherWithCourses(page: Page) {
 
 async function fillAndReview(page: Page) {
   await page.goto(formPath);
-  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni zadatak NAS-19");
+  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni zadatak NAS-19");
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByRole("button", { name: "Pregled i objava" }).click();
@@ -57,6 +57,9 @@ test("confirmed publish: loading text, then back to /nastavnik with a toast that
 
   await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   await expect(toast).toBeVisible();
+  // The desk's buttons ease their colours in (.28 s, TeacherDashboard.module.css) once the page arrives by client
+  // navigation; axe reads the settled page, not a frame in the middle of that transition.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await axe(page, info, "nas-r13-toast");
   // TEACHER_TOAST_MS: the neutral toast leaves by itself.
   await expect(toast).toHaveCount(0, { timeout: 6000 });

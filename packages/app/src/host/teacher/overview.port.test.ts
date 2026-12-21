@@ -1,6 +1,6 @@
 // WEB-NUZ-NZ NZ-2 and NZ-10: the N-17 port over createApi with a stand-in transport. One course or all,
 // the rows joined with the course's students, the submissions and the extensions; invented data only.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api";
 import { overviewPort } from "./overview";
@@ -18,11 +18,11 @@ const task = (id: string, title: string) => ({
 });
 const COURSES = {
   courses: [
-    { id: K1, name: "Izmišljeni kolegij A", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [task(A1, "Kućno kompostiranje")] },
-    { id: K2, name: "Izmišljeni kolegij B", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [task(A2, "Prikaz članka")] },
+    { id: K1, name: "Ogledni kolegij A", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [task(A1, "Kućno kompostiranje")] },
+    { id: K2, name: "Ogledni kolegij B", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [task(A2, "Prikaz članka")] },
   ],
 };
-const person = (studentId: string, given: string) => ({ studentId, givenName: given, familyName: "Izmišljenić", groupName: null });
+const person = (studentId: string, given: string) => ({ studentId, givenName: given, familyName: "Oglednić", groupName: null });
 const ANSWERS: Record<string, unknown> = {
   "/teacher/courses": COURSES,
   [`/teacher/courses/${K1}/students`]: { students: [
@@ -74,12 +74,15 @@ describe("N-17 overview port (NZ-2, NZ-10)", () => {
     await overviewPort({ course: K1, task: null }, call).read();
     expect(asked.filter((p) => p === "team-view")).toHaveLength(1);
   });
-  it("reads only the course of `?kolegij=` and joins the version, the state and the document", async () => {
+  it("reads only the course of `?kolegij=` and joins the version, the state and the document", async ({ onTestFinished }) => {
+    // The writing phase is observable only between this fixture's opening and deadline.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-06T12:00:00Z"));
+    onTestFinished(() => { clock.mockRestore(); });
     const asked: string[] = [];
     const read = await overviewPort({ course: K1, task: null }, client(ANSWERS, asked)).read();
     expect(read.kind).toBe("ready");
     if (read.kind !== "ready") return;
-    expect(read.course).toBe("Izmišljeni kolegij A");
+    expect(read.course).toBe("Ogledni kolegij A");
     expect(read.cards.map((c) => c.assignmentId)).toEqual([A1]);
     expect(asked.some((p) => p.includes(A2) || p.includes(K2))).toBe(false);
     const [ana, iva] = read.cards[0]!.rows!;

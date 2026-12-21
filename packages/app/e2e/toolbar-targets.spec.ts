@@ -18,11 +18,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o obalnim svjetionicima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o obalnim svjetionicima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -59,8 +59,10 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
   const row = page.locator("[data-student-tools]");
   const bar = await sizes(row.locator("button, select"));
-  // The format selector, Više and Fokus remain available even when history moves into Više.
-  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
+  // The style button, Više and Fokus remain available even when history moves into Više. ED-OGL-12: the style control
+  // is the sample's button named by the current style ("Tekst" here), opening Stil odlomka.
+  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Tekst", "Više"]));
+  await expect(row.locator('button[data-toolbar-action="block"]')).toBeVisible();
   await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
@@ -248,7 +250,9 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
       overlap: tools.some(({ box }, i) => i > 0 && tools[i - 1]!.box.right > box.left + 1),
     };
   });
-  expect(extent.ids).toEqual(["undo", "redo", "style", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  // ED-OGL-12: the style control is the "block" button. ED-TRAKA-OGLEDNI: as in the sample's row, subscript, superscript
+  // and clear formatting (ED-OGL-17) are in Više, not on the bar.
+  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
   expect(extent.heightDifference).toBeLessThanOrEqual(1);
   expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
@@ -282,7 +286,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await editor.getByText("„Primjer citata”").click();
   await surface.getByRole("button", { name: /^Umetni\b/u }).click();
-  await page.getByRole("menuitem", { name: /inačic/iu }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Varijante odlomka/u }).click();
   await expect(editor.locator("[data-variant-group]")).toHaveCount(2);
   await edit.click();
   await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
@@ -300,10 +304,11 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await expect(focus).toBeFocused();
 
   await clickBarTool(page, "commands", /^Naredbe\b/u);
-  const search = page.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" });
-  await expect(search).toHaveAttribute("placeholder", "Upišite naredbu, poglavlje ili izvor");
-  await search.fill("Word");
-  await expect(page.getByRole("option", { name: /Word \(\.docx\)/u })).toBeEnabled();
+  const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
+  await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
+  await search.fill("docx");
+  // The Word download is listed under the sample's own name.
+  await expect(page.getByRole("option", { name: /Preuzmi DOCX/u })).toBeEnabled();
   await page.keyboard.press("Escape");
 
   const paper = () => bar.evaluate((element) => {

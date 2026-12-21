@@ -14,6 +14,14 @@ import { toolsMessages as t } from "./messages.hr";
 import { readList, readRun, type Answer, type ToolsSource } from "./read";
 import ToolsPage from "./ToolsPage";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
@@ -106,7 +114,7 @@ describe("Alati za dijagnostiku i popravak", () => {
     let runs: unknown[] = [OLD_RUN];
     const tools = source(() => ({ status: 200, body: list(runs) }), () => {
       runs = [run("connection_check"), OLD_RUN];
-      return { status: 200, body: runAnswer("connection_check", { actorName: "Iva Izmišljena" }) };
+      return { status: 200, body: runAnswer("connection_check", { actorName: "Iva Ogledna" }) };
     });
     await mount(null, tools.value);
     await click(t.tools.connection_check.run);

@@ -10,7 +10,7 @@ const currentProfile = { ...legacyProfile, unit: null, mentorshipEligible: false
 const doc = "izmisljeni-rad-1";
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 const studentId = "00000000-0000-4000-8000-0000000000e1";
-const work = { documentId: doc, assignmentId, studentId, studentName: "Iva Izmišljena", state: "ceka",
+const work = { documentId: doc, assignmentId, studentId, studentName: "Iva Ogledna", state: "ceka",
   prevDocumentId: null, nextDocumentId: null };
 const reply = (status: number, body: unknown) => Response.json(body, { status });
 
@@ -38,6 +38,7 @@ describe("teacher work access", () => {
     ["mentor eligibility", { mentorshipEligible: true }],
     ["no mentor eligibility", { mentorshipEligible: false }],
     ["both current profile fields", { unit: null, mentorshipEligible: false }],
+    ["both account flags off", { operator: false, appAdmin: false }],
   ])("opens the teacher's work with %s", async (_name, fields) => {
     const fetchImpl = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
@@ -62,7 +63,8 @@ describe("teacher work access", () => {
     ["a null eligibility flag", { mentorshipEligible: null }],
     ["a missing session tag", { sessionTag: undefined }],
     ["an invalid session tag", { sessionTag: "invalid" }],
-    ["no roles", { roles: [] }],
+    ["a text operator flag", { operator: "true" }],
+    ["a null administrator flag", { appAdmin: null }],
     ["an unknown role", { roles: ["administrator"] }],
   ])("keeps the profile closed for %s", async (_name, fields) => {
     const fetchImpl = vi.fn<typeof fetch>()
@@ -72,10 +74,13 @@ describe("teacher work access", () => {
     expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
   });
 
-  it("still requires the teacher role after the access check allows the request", async () => {
+  it.each([
+    ["a student", { roles: ["student"] }],
+    ["an operator without a role", { roles: [], operator: true, appAdmin: false }],
+  ])("still requires the teacher role after the access check allows the request: %s", async (_name, fields) => {
     const fetchImpl = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
-      .mockResolvedValueOnce(reply(200, { ...currentProfile, roles: ["student"] }));
+      .mockResolvedValueOnce(reply(200, { ...currentProfile, ...fields }));
 
     expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind: "notTeacher" });
   });

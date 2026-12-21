@@ -65,6 +65,6 @@ export const rehearsalMessagesHr = {
   thesisFormsUnavailable: "Obrasci završnog rada se trenutačno ne mogu pročitati.",
   close: "Zatvori",
   open: "Otvori",
-  print: "Kako će izgledati ispis",
+  print: "Pregledaj izvoz",
   backToRehearsal: "Natrag na probu predaje",
 } as const;

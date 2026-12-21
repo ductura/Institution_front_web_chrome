@@ -1,7 +1,7 @@
 // NF-N-KAL-WEB: the teacher's calendar, by week and as a list, filtered by course and kind, on the VIZ "puno"
 // server with the calendar's own answer faked per test. axe finds nothing at 390 and 1280 px in both themes.
 // Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -9,13 +9,13 @@ import { generatedServer } from "./viz/server";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
 const item = (over: Record<string, unknown>) => ({
-  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Izmišljeni zadatak", label: null, state: null,
-  assignmentId: T1, courseId: C1, courseName: "Izmišljeni seminar", mentorshipId: null, ...over,
+  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Ogledni zadatak", label: null, state: null,
+  assignmentId: T1, courseId: C1, courseName: "Ogledni seminar", mentorshipId: null, ...over,
 });
 const ITEMS = [
   item({}),
-  item({ kind: "consultation", title: "Izmišljene konzultacije", courseId: C2, courseName: "Ekologija grada", at: "2026-12-09T09:00:00.000Z", day: "2026-12-09" }),
-  item({ kind: "extension", title: "Izmišljeno produljenje", state: "requested", at: "2026-12-11T10:00:00.000Z", day: "2026-12-11" }),
+  item({ kind: "consultation", title: "Ogledne konzultacije", courseId: C2, courseName: "Ekologija grada", at: "2026-12-09T09:00:00.000Z", day: "2026-12-09" }),
+  item({ kind: "extension", title: "Ogledno produljenje", state: "requested", at: "2026-12-11T10:00:00.000Z", day: "2026-12-11" }),
 ];
 
 async function teacher(page: Page, calendar: { status: number; body: unknown } | ((from: string) => { status: number; body: unknown }), seen: string[] = []) {
@@ -43,9 +43,9 @@ for (const width of [390, 1280]) {
       await page.goto("/aplikacija/nastavnik/kalendar");
       await setTheme(page, theme);
       await expect(main(page).getByRole("heading", { name: "Kalendar", level: 1 })).toBeVisible();
-      const link = main(page).getByRole("link", { name: "Otvori: Izmišljeni zadatak" });
+      const link = main(page).getByRole("link", { name: "Otvori: Ogledni zadatak" });
       await expect(link).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/predaje`);
-      await expect(main(page).getByRole("link", { name: "Otvori: Izmišljeno produljenje" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
+      await expect(main(page).getByRole("link", { name: "Otvori: Ogledno produljenje" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
       await axe(page, info, `kalendar-${width}-${theme}`);
     });
   }
@@ -76,14 +76,19 @@ test("the filters narrow the list by keyboard, and the list view and the next pe
 
 test("an empty period and a failed read are different pages; the failed read asks again", async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  let calls = 0;
-  await teacher(page, () => (++calls === 1 ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: { items: [] } }));
+  // Keep the failure stable through a remount until the user actually retries.
+  let unavailable = true;
+  await teacher(page, () => (unavailable ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: { items: [] } }));
   await page.goto("/aplikacija/nastavnik/kalendar");
   await expect(main(page).getByText("Kalendar trenutačno nije dostupan. Pokušajte ponovno.")).toBeVisible();
   await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toHaveCount(0);
   await axe(page, info, "kalendar-greska");
+  unavailable = false;
   await main(page).getByRole("button", { name: "Pokušaj ponovno" }).click();
   await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toBeVisible();
+  // The weekly empty message fades in. Measure contrast at its final opacity.
+  await settle(page);
+  await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toHaveCSS("opacity", "1");
   await axe(page, info, "kalendar-prazno");
 });
 

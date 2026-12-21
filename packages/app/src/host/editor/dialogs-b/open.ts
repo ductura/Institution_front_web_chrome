@@ -1,7 +1,7 @@
 // STUD-7: helpers of the work page's dialogs of the prototype's left tools (Statistika rada, Vrijeme za pisanje,
 // Moje bilješke). They are asked for through dialog-request.ts ("stats", "timer", "notes"), as "Pravila rada" is.
 
-import { pagesApprox } from "../../../../../../src/components/editor/StatusBar.tsx";
+import { estimatePages, readingMinutes as readingMinutesOf } from "../ogl-alati/word-count";
 
 /** The prototype's `tick`: whole seconds left as m:ss. */
 export function clock(seconds: number): string {
@@ -10,5 +10,6 @@ export function clock(seconds: number): string {
 }
 
 /** Prototype stats (tools.js): minutes of reading at 210 words; pages use the app's own constant (status bar). */
-export function readingMinutes(words: number): number { return Math.ceil(words / 210); }
-export function pageEstimate(words: number): number { return Math.max(1, pagesApprox(words)); }
+export const readingMinutes = readingMinutesOf;
+/** ED-OGL-7: 300 words a page unless the faculty profile sets its own figure. */
+export function pageEstimate(words: number, profileWordsPerPage?: number | null): number { return estimatePages(words, profileWordsPerPage); }

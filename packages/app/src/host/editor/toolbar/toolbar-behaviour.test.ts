@@ -3,7 +3,7 @@ import type { EditorToolbarGroup } from "@ductura/ui";
 
 import { contextButton, placeFromFlags } from "./context-button";
 import { textMenuEntries } from "./context-menu-model";
-import { canStep, loadZoom, saveZoom, snapZoom, stepZoom, TEXT_ZOOMS, zoomToast, ZOOM_KEY } from "./text-size";
+import { canStep, loadZoom, saveZoom, snapZoom, stepZoom, zoomToast, ZOOM_KEY, ZOOM_MAX, ZOOM_MIN } from "./text-size";
 import { displayShortcut, showDelay, TOOL_DESCRIPTIONS, tipPlace, toolTip } from "./tool-tip";
 import { keyAction } from "./toolbar-keys";
 import { ALWAYS_MORE_ACTIONS, ALWAYS_MORE_ROW } from "./ToolbarBehaviour";
@@ -69,7 +69,7 @@ describe("tools that always sit in Više in the one bar (STUD-3, foldAlways)", (
   it("names Komentar, Pronađi, the counters and the marker, and leaves the package tools on the bar", () => {
     for (const key of ["row:comment", "row:find", "row:counter:words", "row:counter:pages", "row:hole", "row:edit", "row:view", "row:export", "row:send"]) expect(ALWAYS_MORE_ROW(key)).toBe(true);
     for (const key of ["row:cite", "row:insert", "row:focus", "bold", "undo"]) expect(ALWAYS_MORE_ROW(key)).toBe(false);
-    expect(ALWAYS_MORE_ACTIONS).toEqual(["marker", "numberedList"]);
+    expect(ALWAYS_MORE_ACTIONS).toEqual(["marker", "numberedList", "strike", "sub", "sup", "clean"]);
   });
   it("moves a forced action to Više without touching the others", () => {
     const out = arrangeToolbar(groups, { look: "icons", off: [], order: [] }, ["bold"]);
@@ -132,18 +132,26 @@ describe("context button", () => {
 });
 
 describe("text size", () => {
-  it("has five steps from 90 to 150 percent and moves one step, stopping at the ends", () => {
-    expect(TEXT_ZOOMS).toEqual([0.9, 1, 1.15, 1.3, 1.5]);
-    expect(stepZoom(1, 1)).toBe(1.15);
+  it("runs from 85 to 170 percent, steps by 10 percent and stops at the ends", () => {
+    expect(ZOOM_MIN).toBe(0.85);
+    expect(ZOOM_MAX).toBe(1.7);
+    expect(stepZoom(1, 1)).toBe(1.1);
     expect(stepZoom(1, -1)).toBe(0.9);
-    expect(stepZoom(0.9, -1)).toBe(0.9);
-    expect(canStep(1.5, 1)).toBe(false);
+    expect(stepZoom(0.9, -1)).toBe(0.85);
+    expect(stepZoom(0.85, -1)).toBe(0.85);
+    expect(stepZoom(1.65, 1)).toBe(1.7);
+    expect(canStep(1.7, 1)).toBe(false);
+    expect(canStep(0.85, -1)).toBe(false);
     expect(canStep(1, 1)).toBe(true);
   });
-  it("snaps any value to a step", () => {
-    expect(snapZoom(1.2)).toBe(1.15);
+  it("snaps any value to 5 percent inside the range and keeps older saved sizes", () => {
+    expect(snapZoom(1.2)).toBe(1.2);
+    expect(snapZoom(1.17)).toBe(1.15);
     expect(snapZoom("abc")).toBe(1);
-    expect(snapZoom(99)).toBe(1.5);
+    expect(snapZoom("")).toBe(1);
+    expect(snapZoom(99)).toBe(1.7);
+    expect(snapZoom(0.1)).toBe(0.85);
+    for (const old of [0.9, 1, 1.15, 1.3, 1.5]) expect(snapZoom(old)).toBe(old);
   });
   it("says the size on the screen and that export and print are unchanged", () => {
     expect(zoomToast(1.15)).toBe("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.");

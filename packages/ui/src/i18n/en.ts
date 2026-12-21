@@ -10,6 +10,9 @@ export const uiMessagesEn = {
     removed: "Removed",
     empty: "No changes.",
   },
+  linkArrow: {
+    newTab: "(opens in a new tab)",
+  },
   objectToolbar: {
     label: "Object actions",
     table: "Table",

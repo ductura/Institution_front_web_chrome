@@ -7,7 +7,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+// The operator and the application's administrator are no roles of the institution: the session carries each as a field of its own (SRV #1865).
+const ME = (accounts: string[]) => ({
+  roles: accounts.filter((account) => account !== "operator" && account !== "app_admin"),
+  ...(accounts.includes("operator") ? { operator: true } : {}),
+  ...(accounts.includes("app_admin") ? { appAdmin: true } : {}),
+  displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },
+});
 const WARNING = "Za ovog studenta već postoji otvoren zahtjev za izvoz. Novi zahtjev nije zabilježen.";
 const STUDENT = "0b6d6f1e-3c1a-4f7e-9a51-2f4a7d3c9e10";
 const EXPORTS = {
@@ -48,7 +54,7 @@ const ACTIONS = {
   ],
 };
 const report = (n: number, over: Record<string, unknown> = {}) => ({
-  reference: `PR-00000000A${n}`, category: "technical", routedTo: "network_engineer", courseId: null, description: `Izmišljeni opis prijave ${n}`,
+  reference: `PR-00000000A${n}`, category: "technical", routedTo: "network_engineer", courseId: null, description: `Ogledni opis prijave ${n}`,
   route: "/student", appVersion: "1.2.3", browser: { family: "chromium", major: 130 }, syncState: null,
   createdAt: `2026-11-2${n}T09:00:00.000Z`, status: "received", statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false, ...over,
 });
@@ -86,53 +92,74 @@ for (const width of [390, 1280]) {
       const nav = page.getByRole("navigation", { name: NAV });
       for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
       for (const { old } of MOVED) await expect(nav.locator(`a[href$="${old}"]`)).toHaveCount(0);
-      // QA-ADMIN-VIDI-OPERATER: the operator's ten places follow in the administrator's "Ostalo" (MI-POSTAVKE added the settings, DIZ-INFRA the infrastructure board).
-      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(10);
+      // The operator's places the server admits the administrator to follow in its "Ostalo", and no other one.
+      const operatorPlaces = ["sigurnosni-kljuc", "stanje-sustava", "infrastruktura", "aktivne-sesije", "alati", "postavke", "upute"];
+      for (const place of operatorPlaces) await expect(nav.locator(`a[href$="/operater/${place}"]`)).toHaveCount(1);
+      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(operatorPlaces.length);
+      // ARH-E8 (D-199): the operator's actions on the administrator's own institution have a page of its own.
+      await expect(nav.getByRole("link", { name: "Radnje operatera", exact: true })).toHaveAttribute("href", "/aplikacija/ustanova/radnje-operatera");
       await expect(nav.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-      await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
+      await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+      await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
       const reports = page.getByRole("table", { name: "Prijave problema" });
       await expect(reports.getByRole("row")).toHaveCount(3);
-      await expect(reports.getByRole("row").nth(1)).toContainText("Izmišljeni opis prijave 2");
+      await expect(reports.getByRole("row").nth(1)).toContainText("Ogledni opis prijave 2");
       const routing = page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" });
       await expect(routing.getByRole("row", { name: /Račun i uloge/ })).toContainText("administrator fakulteta vaša");
       await expect(routing.getByRole("row", { name: /Tehnički problem/ })).not.toContainText("vaša");
       expect(await serious(page)).toEqual([]);
     });
 
-    // Figma 7. 12.: the operator's own bar (MI-ALATI-WEB, MI-POSTAVKE and MI-UPUTE made it eight places, DIZ-INFRA nine); NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
-    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its ten places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
-      const seen = await fakeServer(page, ["network_engineer"]);
-      await page.goto("/aplikacija/operater/mjerila-pilota");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
-      const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
-      await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
-      // MI-POSTAVKE: the home's monitoring panel leads to the settings as well.
-      await expect(more.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
-      if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
-      const nav = page.getByRole("navigation", { name: NAV });
-      const places = [
-        ["Mjerila pilota", "/operater/mjerila-pilota"],
-        ["Događaji sustava", "/operater/dogadaji"],
-        ["Dnevnik radnji operatera", "/operater/dnevnik-operatera"],
-        ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
-        ["Stanje sustava", "/operater/stanje-sustava"],
-        ["Infrastruktura", "/operater/infrastruktura"],
-        ["Aktivne sesije", "/operater/aktivne-sesije"],
-        ["Alati", "/operater/alati"],
-        ["Postavke", "/operater/postavke"],
-        ["Upute", "/operater/upute"],
-      ] as const;
-      for (const [label, path] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${path}`);
-      for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
-      await expect(page.locator('a[href*="/ustanova/"], a[href*="dnevnik-radnji"], a[href*="prijave-problema"], a[href*="znak-ustanove"]')).toHaveCount(0);
-      expect(await serious(page)).toEqual([]);
-      expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
-    });
+    // NF-O-STRANICE-PRAVA: a bar lists exactly the places its account opens, and no link to a page the server refuses it.
+    for (const { account, path, heading, places } of [
+      { account: "operator", path: "/operater/mjerila-pilota", heading: "Mjerila pilota", places: [
+          ["Mjerila pilota", "/operater/mjerila-pilota"],
+          ["Događaji sustava", "/operater/dogadaji"],
+          ["Dnevnik radnji operatera", "/operater/dnevnik-operatera"],
+          ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
+          ["Stanje sustava", "/operater/stanje-sustava"],
+          ["Infrastruktura", "/operater/infrastruktura"],
+          ["Aktivne sesije", "/operater/aktivne-sesije"],
+      ] },
+      { account: "network_engineer", path: "/operater/stanje-sustava", heading: "Stanje sustava", places: [
+          ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
+          ["Stanje sustava", "/operater/stanje-sustava"],
+          ["Infrastruktura", "/operater/infrastruktura"],
+          ["Alati", "/operater/alati"],
+          ["Postavke", "/operater/postavke"],
+          ["Upute", "/operater/upute"],
+      ] },
+      { account: "app_admin", path: "/operater/postavke", heading: "Postavke", places: [
+          ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
+          ["Postavke", "/operater/postavke"],
+          ["Lektin popravak", "/operater/lektin-popravak"],
+      ] },
+    ]) {
+      test(`NF-O-STRANICE-PRAVA: the bar of ${account} lists its places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ colorScheme });
+        const seen = await fakeServer(page, [account]);
+        await page.goto(`/aplikacija${path}`);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+        if (account === "operator") {
+          const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
+          await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
+          // The settings belong to the network engineer and the administrator: the home links the operator to none.
+          await expect(page.locator('a[href*="/operater/postavke"]')).toHaveCount(0);
+        }
+        if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
+        const nav = page.getByRole("navigation", { name: NAV });
+        for (const [label, href] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${href}`);
+        await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(places.length);
+        for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
+        await expect(page.locator('a[href*="/ustanova/"], a[href*="dnevnik-radnji"], a[href*="prijave-problema"], a[href*="znak-ustanove"]')).toHaveCount(0);
+        expect(await serious(page)).toEqual([]);
+        expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
+      });
+    }
   }
 }
 
@@ -161,14 +188,14 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   const many = Array.from({ length: 30 }, (_, n) => ({
     at: `2026-11-${String(1 + (n % 28)).padStart(2, "0")}T${String(8 + Math.floor(n / 28)).padStart(2, "0")}:00:00.000Z`,
     actorRole: n % 3 === 0 ? "operator" : "institution_admin", action: n % 2 === 0 ? "rule_published" : "hold_placed",
-    subjectRole: null, outcome: "completed", actorName: n === 0 ? "Đuro Čakić" : n % 5 === 0 ? null : `Izmišljena Osoba ${n}`,
+    subjectRole: null, outcome: "completed", actorName: n === 0 ? "Đuro Čakić" : n % 5 === 0 ? null : `Ogledna Osoba ${n}`,
   }));
   await answer(page, LOG, 200, { entries: many, truncated: false });
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   const log = page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" });
   await expect(log.getByRole("row")).toHaveCount(26);
   await expect(page.getByText("Prikazano 1–25 od 30")).toBeVisible();
-  await expect(log).toContainText("Izmišljena Osoba 26 (administrator fakulteta)");
+  await expect(log).toContainText("Ogledna Osoba 26 (administrator fakulteta)");
   expect(await serious(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Sljedeća stranica" }).click();
@@ -221,7 +248,8 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
       : route.fulfill({ status, json: { error: "forbidden" } });
   });
   await page.goto("/aplikacija/ustanova/prijave-problema");
-  await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
+  await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+  await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
   const row = page.getByRole("table", { name: "Prijave problema" }).getByRole("row").nth(1);
   await expect(row).toContainText("zaprimljeno");
   status = 403;

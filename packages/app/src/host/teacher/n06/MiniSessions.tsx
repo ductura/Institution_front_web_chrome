@@ -9,7 +9,7 @@ import type { SessionRow } from "./timeline-model";
 import { workFrameMessages as m } from "./messages.hr";
 import styles from "./mini-sessions.module.css";
 
-export type SessionOrigin = "summary" | "work" | "teacherView" | "review";
+export type SessionOrigin = "summary" | "work" | "submitted" | "review";
 const size = 4;
 
 /** The summary supplies minute spans, not keystrokes. Length shows the share of the

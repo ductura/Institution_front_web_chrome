@@ -12,8 +12,8 @@ import { questionOf } from "./QuestionAnswer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je izmišljeni izvor najviše pomogao?" };
-const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Izmišljeni udžbenik iz metodologije." };
+const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je ogledni izvor najviše pomogao?" };
+const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Ogledni udžbenik iz metodologije." };
 const NO_USE = { kind: "no_use", confirmedAt: "20. 11. 2026." } as const;
 
 let root: Root | null = null;

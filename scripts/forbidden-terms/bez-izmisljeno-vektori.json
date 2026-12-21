@@ -1,0 +1,15 @@
+{
+ "packages/app/e2e/session.spec.ts": [
+  "await expect(page.getByText(\"Izmišljeni zadatak 1\")).toBeVisible();"
+ ],
+ "packages/app/e2e/reference-report/screens.ts": [
+  "id: \"S-02\", route: \"/student/moji-zadaci\", role: \"student\", heading: \"Moji zadaci\", content: \"Izmišljeni zadatak 1\",",
+  "id: \"S-03\", route: \"/student/moji-kolegiji\", role: \"student\", heading: \"Moji kolegiji\", content: \"Izmišljeni zadatak 1\","
+ ],
+ "packages/app/e2e/a11y/fake-server.ts": [
+  "/** \"Izmišljeni zadatak 1\" of the \"ready\" vector of student.assignments.get, and its course. */"
+ ],
+ "packages/app/e2e/teacher-revision.spec.ts": [
+  "const INSTRUCTION = \"Izmišljena uputa za doradu.\";"
+ ]
+}

@@ -4,7 +4,7 @@ import { annotatedReplay, serveReplay } from "./fixtures/replay-annotations";
 const routes = {
   student: {
     work: "", history: "?povijest=1", mentor: "?usporedi=1",
-    submission: "/predaja/pregled", receipt: "/predaja/potvrda", teacherView: "/kako-vidi-nastavnik",
+    submission: "/predaja/pregled", receipt: "/predaja/potvrda", submitted: "",
   },
   teacher: {
     work: "", summary: "/sazetak", review: "/pregled?kartica=reprodukcija",

@@ -66,32 +66,60 @@ function deps(call: MentorshipCall | null) {
   const seen = { refresh: 0, signIn: 0 };
   return { seen, deps: { call, refresh: () => { seen.refresh += 1; }, signIn: () => { seen.signIn += 1; } } };
 }
-const ONE = request(1, "Iva Izmišljena");
+const ONE = request(1, "Iva Ogledna");
 
-describe("submitDecision over a synthetic transport (B-6)", () => {
-  it("\"Odbij\" → \"Odbij zahtjev\" sends the trimmed reason, then drops the request and reads the page again", async () => {
-    const { call, calls } = transport({ ok: true, status: 200, body: { decision: "decline" } });
+describe("submitDecision over a synthetic transport (B-6, ARH-E2)", () => {
+  const inPath = { params: { requestId: ONE.requestId }, query: undefined };
+  const declined = { requestId: ONE.requestId, state: "declined" };
+  const approved = { requestId: ONE.requestId, state: "approved", mentorshipId: "4f0d5a6c-8e91-4c23-9e5f-6a7b8c9d0e1f" };
+
+  it("\"Odbij\" → \"Odbij zahtjev\" sends the trimmed reason to the decline route, then drops the request and reads the page again", async () => {
+    const { call, calls } = transport({ ok: true, status: 200, body: declined });
     const { seen, deps: d } = deps(call);
     expect(await submitDecision(d, ONE, "decline", "  Tema je izvan mog područja.  ")).toEqual({ tone: "status", text: t.declinedWithReason, drop: true });
-    expect(calls).toEqual([["teacher.mentorship-request-decision.post",
-      { params: undefined, query: undefined, body: { requestId: ONE.requestId, decision: "decline", reason: "Tema je izvan mog područja." } }]]);
+    expect(calls).toEqual([["mentorship.request-decline.post", { ...inPath, body: { reason: "Tema je izvan mog područja." } }]]);
     expect(seen).toEqual({ refresh: 1, signIn: 0 });
   });
 
-  it("a blank reason is not sent, and approve never sends one", async () => {
-    const declined = transport({ ok: true, status: 200, body: { decision: "decline" } });
-    await submitDecision(deps(declined.call).deps, ONE, "decline", "   ");
-    expect(declined.calls[0]?.[1]).toEqual({ params: undefined, query: undefined, body: { requestId: ONE.requestId, decision: "decline" } });
-    const approved = transport({ ok: true, status: 200, body: { decision: "approve", mentorshipId: ONE.requestId } });
-    const { seen, deps: d } = deps(approved.call);
+  it("a blank reason is not sent; approve goes to the approve route and never sends one", async () => {
+    const dec = transport({ ok: true, status: 200, body: declined });
+    expect(await submitDecision(deps(dec.call).deps, ONE, "decline", "   ")).toEqual({ tone: "status", text: t.declined, drop: true });
+    expect(dec.calls[0]).toEqual(["mentorship.request-decline.post", { ...inPath, body: {} }]);
+    const app = transport({ ok: true, status: 200, body: approved });
+    const { seen, deps: d } = deps(app.call);
     expect(await submitDecision(d, ONE, "approve", "ostatak iz polja")).toEqual({ tone: "status", text: t.approved, drop: true });
-    expect(approved.calls[0]?.[1]).toEqual({ params: undefined, query: undefined, body: { requestId: ONE.requestId, decision: "approve" } });
+    expect(app.calls).toEqual([["mentorship.request-approve.post", inPath]]);
     expect(seen.refresh).toBe(1);
+  });
+
+  it("a retry after a broken connection sends the same request id and shows the catalog message each time", async () => {
+    const calls: Parameters<MentorshipCall>[] = [];
+    let attempt = 0;
+    const call: MentorshipCall = async (...args) => {
+      calls.push(args);
+      attempt += 1;
+      if (attempt === 1) throw new TypeError("Failed to fetch");
+      return { ok: true, status: 200, body: approved };
+    };
+    const { seen, deps: d } = deps(call);
+    expect(await submitDecision(d, ONE, "approve")).toEqual({ tone: "alert", text: t.unknown, drop: false });
+    expect(await submitDecision(d, ONE, "approve")).toEqual({ tone: "status", text: t.approved, drop: true });
+    expect(calls).toEqual([["mentorship.request-approve.post", inPath], ["mentorship.request-approve.post", inPath]]);
+    expect(calls.map(([id]) => id)).not.toContain(["teacher", "mentorship-request-decision", "post"].join("."));
+    expect(seen).toEqual({ refresh: 1, signIn: 0 });
+  });
+
+  it("422 shows the catalog message for an invalid reason and keeps the request", async () => {
+    const { seen, deps: d } = deps(transport({ ok: false, status: 422, code: "invalid_input" }).call);
+    expect(await submitDecision(d, ONE, "decline", "Razlog")).toEqual({ tone: "alert", text: t.invalid, drop: false });
+    expect(seen).toEqual({ refresh: 0, signIn: 0 });
   });
 
   it.each([
     ["503", { ok: false, status: 503, code: "unavailable" } as const],
-    ["an answer for another decision", { ok: true, status: 200, body: { decision: "approve", mentorshipId: ONE.requestId } } as const],
+    ["404", { ok: false, status: 404, code: "not_found" } as const],
+    ["an answer for another decision", { ok: true, status: 200, body: approved } as const],
+    ["the old answer shape", { ok: true, status: 200, body: { decision: "decline" } } as const],
     ["a broken connection", new TypeError("Failed to fetch")],
   ])("%s keeps the request, says nothing of success and reads nothing again", async (_name, answer) => {
     const { call } = transport(answer);
@@ -122,13 +150,13 @@ describe("submitDecision over a synthetic transport (B-6)", () => {
 describe("MentorshipRequests", () => {
   it("draws each request with its student, type and both decisions; no title (the server sends none)", () => {
     const html = renderToStaticMarkup(h(MentorshipRequestsView, {
-      read: { kind: "ready", requests: [request(1, "Iva Izmišljena"), request(2, null)] }, here: HERE, call: null,
+      read: { kind: "ready", requests: [request(1, "Iva Ogledna"), request(2, null)] }, here: HERE, call: null,
     }));
     const shown = text(html);
     expect(shown).toContain(t.title);
-    expect(shown).toContain("Iva Izmišljena Završni rad Zahtjev poslan");
+    expect(shown).toContain("Iva Ogledna Završni rad Zahtjev poslan");
     expect(shown).toContain(`${t.unnamed} Završni rad Zahtjev poslan`);
-    expect(html).toContain(`aria-label="${t.approve}: Iva Izmišljena"`);
+    expect(html).toContain(`aria-label="${t.approve}: Iva Ogledna"`);
     expect(html).toContain(`aria-label="${t.decline}: ${t.unnamed}"`);
     expect(shown).not.toContain(t.approved);
   });

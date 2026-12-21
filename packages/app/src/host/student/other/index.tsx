@@ -6,7 +6,7 @@
 // Submitted work stays bound to its receipt. Replay and text origin find a draft via
 // the authenticated own-works list. Never open a document to discover its id,
 // and never use an id from a query parameter for a read.
-import { publishedDocumentIdOf } from "../work/teacher-view/model";
+import { publishedDocumentIdOf } from "./published-document";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 

@@ -7,7 +7,7 @@ import { anchorForSelection, blockSegments, blockText, placeAnchor, placeThreads
 const P1 = "0f8e2a64-1b3c-4d5e-8f60-718293a4b5c6" as NodeId;
 const P2 = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" as NodeId;
 
-const doc = (first: string, second = "Druga izmišljena rečenica."): CanonicalDocument => ({
+const doc = (first: string, second = "Druga ogledna rečenica."): CanonicalDocument => ({
   schemaVersion: 1,
   nodes: [
     { type: "paragraph", id: P1, children: [{ type: "text", text: first.slice(0, 8), marks: [] }, { type: "text", text: first.slice(8), marks: ["bold"] }] },

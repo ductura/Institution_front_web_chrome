@@ -24,14 +24,14 @@ async function student(page: Page, work: Record<string, unknown>[], history: { s
   const asked: string[] = [];
   submissionCalls = 0;
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij medija", academicYear: "2026/2027", assignments: [
-      { id: A_WORK, title: "Esej o izmišljenom gradu", dueAt: "2099-12-30T10:00:00.000Z", noticeFirst: false },
-      { id: A_SENT, title: "Sažetak izmišljenog članka", dueAt: "2026-11-01T10:00:00.000Z", noticeFirst: false },
-      { id: A_NOTICE, title: "Izlaganje o izmišljenom selu", dueAt: "2099-12-31T10:00:00.000Z", noticeFirst: true },
-      { id: A_EXT, title: "Osvrt na izmišljeni film", dueAt: "2026-11-02T10:00:00.000Z", noticeFirst: false, extendedDueAt: "2099-12-29T10:00:00.000Z" },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij medija", academicYear: "2026/2027", assignments: [
+      { id: A_WORK, title: "Esej o oglednom gradu", dueAt: "2099-12-30T10:00:00.000Z", noticeFirst: false },
+      { id: A_SENT, title: "Sažetak oglednog članka", dueAt: "2026-11-01T10:00:00.000Z", noticeFirst: false },
+      { id: A_NOTICE, title: "Izlaganje o oglednom selu", dueAt: "2099-12-31T10:00:00.000Z", noticeFirst: true },
+      { id: A_EXT, title: "Osvrt na ogledni film", dueAt: "2026-11-02T10:00:00.000Z", noticeFirst: false, extendedDueAt: "2099-12-29T10:00:00.000Z" },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: work } }));
@@ -64,38 +64,54 @@ for (const width of [390, 1280]) {
       await expect(rows).toHaveCount(4);
 
       // P-7: only the extended assignment is asked for; the row tells the previous deadline, reason and scope.
-      const ext = rows.filter({ hasText: "Osvrt na izmišljeni film" });
+      const ext = rows.filter({ hasText: "Osvrt na ogledni film" });
       await expect(ext.getByText("Produljeni rok", { exact: true })).toBeVisible();
       await expect(ext.getByText("Prethodni rok: 2. studenoga 2026. u 11:00. Razlog: tehnički razlog. Vrijedi za samo Vas.")).toBeVisible();
       expect(asked).toEqual([`/api/v1/student/assignments/${A_EXT}/deadline-extensions`]);
 
       // P-6: the time comes from student.assignment-submissions.get (one call for the list), not guessed.
-      const sent = rows.filter({ hasText: "Sažetak izmišljenog članka" });
+      const sent = rows.filter({ hasText: "Sažetak oglednog članka" });
       await expect(sent.getByText("Predano 30. listopada 2026. u 10:15")).toBeVisible();
       await expect(sent.getByText("nakon roka")).toHaveCount(0);
       expect(submissionCalls).toBe(1);
 
       // P-13: one primary button per row, named with the title and described by the date line (and the history).
       for (let i = 0; i < 4; i += 1) await expect(rows.nth(i).getByRole("link")).toHaveCount(1);
-      const open = ext.getByRole("link", { name: "Otvori zadatak: Osvrt na izmišljeni film" });
+      const open = ext.getByRole("link", { name: "Otvori zadatak: Osvrt na ogledni film" });
       await expect(open).toHaveAccessibleDescription(/Produljeni rok.*Prethodni rok/s);
       const box = await open.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);
 
       // P-5: the state filter narrows and a closed value only.
+      const filters = page.getByRole("button", { name: /Filtri i prikaz/ });
+      const order = page.getByRole("group", { name: "Prikaz popisa" });
+      await expect(page.getByRole("search").getByRole("searchbox")).toBeVisible();
+      if (width === 390) {
+        await expect(page.getByLabel("Stanje")).toBeHidden();
+        await expect(order).toBeHidden();
+        await filters.click();
+      } else {
+        await expect(filters).toBeHidden();
+      }
+      await expect(order).toBeVisible();
       await page.getByLabel("Stanje").selectOption("predano");
+      if (width === 390) {
+        await filters.click();
+        await expect(order).toBeHidden();
+        await expect(filters).toContainText("Predano");
+      }
       await page.getByRole("button", { name: "Prikaži" }).click();
       await expect(page).toHaveURL(/stanje=predano/);
       await expect(rows).toHaveCount(1);
-      await expect(rows.first()).toContainText("Sažetak izmišljenog članka");
+      await expect(rows.first()).toContainText("Sažetak oglednog članka");
       await axe(page);
 
       await page.goto("/aplikacija/student/moji-radovi?stanje=zapredati");
       await expect(rows).toHaveCount(2);
       await page.goto("/aplikacija/student/moji-radovi?stanje=obavijest");
       await expect(rows).toHaveCount(1);
-      await expect(rows.first()).toContainText("Izlaganje o izmišljenom selu");
+      await expect(rows.first()).toContainText("Izlaganje o oglednom selu");
       await page.goto("/aplikacija/student/moji-radovi?stanje=nesto");
       await expect(rows).toHaveCount(4);
       await axe(page);
@@ -115,7 +131,7 @@ test("P-5: no match under the state filter says so, and the reset link clears it
 test("P-7: a history that cannot be read leaves the row with 'Produljeni rok' alone", async ({ page }) => {
   await student(page, STATES, { status: 503 });
   await page.goto("/aplikacija/student/moji-radovi");
-  const ext = page.getByRole("listitem").filter({ hasText: "Osvrt na izmišljeni film" });
+  const ext = page.getByRole("listitem").filter({ hasText: "Osvrt na ogledni film" });
   await expect(ext.getByText("Produljeni rok", { exact: true })).toBeVisible();
   await expect(ext.getByText(/Prethodni rok/)).toHaveCount(0);
 });
@@ -124,12 +140,12 @@ test("P-6: a submission after the deadline says so, and an unreadable answer lea
   await page.setViewportSize({ width: 390, height: 900 });
   await student(page, STATES, undefined, [{ assignmentId: A_SENT, submittedAt: "2026-11-02T09:15:00.000000Z", afterDeadline: true }]);
   await page.goto("/aplikacija/student/moji-radovi");
-  const sent = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
+  const sent = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
   await expect(sent.getByText("Predano 2. studenoga 2026. u 10:15, nakon roka")).toBeVisible();
   await axe(page);
 
   await student(page, STATES, undefined, null);
   await page.goto("/aplikacija/student/moji-radovi");
-  const alone = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
+  const alone = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
   await expect(alone.getByText("Predano", { exact: true })).toBeVisible();
 });

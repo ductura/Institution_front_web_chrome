@@ -4,14 +4,19 @@
 // documented shape is unavailable as a whole (never shown in part), and a refusal is never shown as
 // "no proposals". The contract has no row counter, so `rowSeq` of the card model is a fixed 1 that
 // no request carries (assumption, recorded in the PR).
-import { createApi, type ApiOptions } from "../../../../../../src/client/api.ts";
+import { createApi, type ApiOptions, type ApiResult } from "../../../../../../src/client/api.ts";
 import { suggestionsFromList, type ActionOutcome, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
 export type ProposalsRead =
   | { readonly kind: "ok"; readonly suggestions: readonly Suggestion[] }
   | { readonly kind: "signedOut" | "forbidden" | "unavailable" };
 
-const outcomeOf = (status: number): Exclude<ActionOutcome, "ok"> => {
+export type AcceptedProposal = Extract<ApiResult<"collaboration.suggestion-accept.post">, { ok: true }>["body"];
+export type ProposalAcceptance =
+  | { readonly kind: "ok"; readonly accepted: AcceptedProposal }
+  | { readonly kind: Exclude<ActionOutcome, "ok" | "pending"> };
+
+const outcomeOf = (status: number): Exclude<ActionOutcome, "ok" | "pending"> => {
   switch (status) {
     case 401: return "signedOut";
     case 403: case 404: return "forbidden";
@@ -37,15 +42,20 @@ export async function readProposals(documentId: string, options: ApiOptions = {}
   }
 }
 
-/** Accept or reject one proposal; a throw or an answer of another status is never "ok". */
-export async function decideProposal(suggestionId: string, decision: "accept" | "reject", options: ApiOptions = {}): Promise<ActionOutcome> {
+/** The accepted bytes are checked against the isolated edit before the host changes the work. */
+export async function acceptProposal(suggestionId: string, options: ApiOptions = {}): Promise<ProposalAcceptance> {
   try {
-    const call = createApi(options);
-    if (decision === "accept") {
-      const answer = await call("collaboration.suggestion-accept.post", { params: undefined, query: undefined, body: { suggestionId } });
-      return answer.ok ? (answer.status === 200 ? "ok" : "unavailable") : outcomeOf(answer.status);
-    }
-    const answer = await call("collaboration.suggestion-reject.post", { params: undefined, query: undefined, body: { suggestionId } });
+    const answer = await createApi(options)("collaboration.suggestion-accept.post", { params: undefined, query: undefined, body: { suggestionId } });
+    return answer.ok ? { kind: "ok", accepted: answer.body } : { kind: outcomeOf(answer.status) };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** A rejection changes no text and needs no save boundary. */
+export async function rejectProposal(suggestionId: string, options: ApiOptions = {}): Promise<ActionOutcome> {
+  try {
+    const answer = await createApi(options)("collaboration.suggestion-reject.post", { params: undefined, query: undefined, body: { suggestionId } });
     return answer.ok ? (answer.status === 204 ? "ok" : "unavailable") : outcomeOf(answer.status);
   } catch {
     return "unavailable";

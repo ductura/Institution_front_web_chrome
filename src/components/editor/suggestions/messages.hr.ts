@@ -4,6 +4,10 @@ export const editorSuggestionsHr = {
   note: "Prijedlog je odvojen od teksta rada i ne mijenja ga dok student ne prihvati.",
   teacher: "Nastavnik",
   number: "Prijedlog {n}",
+  original: "Označeni tekst",
+  proposal: "Prijedlog mentora",
+  deletion: "Brisanje označenog teksta",
+  spaces: "Zamjena samo praznim znakovima",
   replace: "zamijeniti",
   with: "s",
   state: { pending: "na čekanju", withdrawn: "povučen", accepted: "prihvaćen", rejected: "odbijen" },
@@ -23,6 +27,7 @@ export const editorSuggestionsHr = {
   toast: {
     withdrawn: "Prijedlog je povučen. Tekst rada nije promijenjen.",
     accepted: "Prijedlog je unesen u tekst.",
+    pending: "Prijedlog je unesen u tekst, ali spremanje još nije potvrđeno. Provjerite status spremanja.",
     rejected: "Prijedlog je odbijen.",
   },
   notPlaced: "Mjesto u tekstu nije moguće pouzdano pronaći. Tekst rada nije promijenjen.",

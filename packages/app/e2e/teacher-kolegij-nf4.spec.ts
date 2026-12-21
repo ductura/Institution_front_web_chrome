@@ -18,15 +18,15 @@ const TEACHER = "7c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const ASSISTANT = "7c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c32";
 const GROUP = "7c4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41";
 const PACKAGE = "7c5b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c51";
-const COURSE_NAME = "Izmišljeni kolegij upisa";
+const COURSE_NAME = "Ogledni kolegij upisa";
 const CODE = "A1B2-C3D4-E5F6-0789";
 const SHA = "c".repeat(64);
 
 const COURSE = {
   id: K1, name: COURSE_NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [
-    { id: A1, title: "Izmišljeni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
-    { id: A2, title: "Izmišljeni završni rad", workType: "bachelor_thesis", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
+    { id: A1, title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
+    { id: A2, title: "Ogledni završni rad", workType: "bachelor_thesis", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
   ],
 };
 // Ana submitted after the deadline, Iva is writing, Luka has not started (the same state in both assignments).
@@ -44,11 +44,11 @@ async function teacher(page: Page, { role = "holder" as Role, code = "valid" as 
   const calls: Calls = { codeState: 0, revocations: 0, issued: [], team: [], packages: [] };
   let assistantIds: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json(role === "holder" ? {
-    role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Izmišljeni" }],
+    role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Ogledni" }],
     students: PEOPLE.map((p) => ({ id: p.studentId, name: `${p.givenName} ${p.familyName}`, groupId: GROUP })),
     groups: [{ id: GROUP, name: "Grupa 2", assistantIds: [] }],
   } : {
@@ -149,7 +149,7 @@ for (const width of [320, 390, 1280]) {
   test(`VIZ-POLIR-3: both task pickers show the full title and deadline at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await teacher(page);
-    const longTitle = "Izmišljeni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
+    const longTitle = "Ogledni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
     await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{
       ...COURSE,
       assignments: COURSE.assignments.map((task) => task.id === A2 ? { ...task, title: longTitle } : task),
@@ -220,7 +220,8 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
   await state.selectOption("revision");
   await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toBeVisible();
   await state.selectOption("");
-  await page.getByLabel("Poredak").selectOption("state");
+  await page.getByRole("button", { name: /^Poredak: / }).click();
+  await page.getByRole("group", { name: "Poredak", exact: true }).getByRole("button", { name: /^Po stanju/ }).click();
   await expect(shown(page)).toHaveText(["Luka Zorić, Grupa 2", "Iva Horvat, Grupa 2", "Ana Babić, Grupa 2"]);
   await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
 });
@@ -286,7 +287,8 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   const toggle = page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` });
   await toggle.focus();
   await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("dialog", { name: "Nastavni tim i grupe" })).toBeVisible();
+  await page.locator("dialog summary").filter({ hasText: "Uloge na kolegiju" }).click();
   const roles = page.getByRole("region", { name: "Uloge na kolegiju" });
   await expect(roles).toContainText("Vaša uloga: nositelj.");
   await expect(roles.getByRole("listitem")).toHaveText([
@@ -294,13 +296,17 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   ]);
   await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(roles).toContainText("Nastavnika kojeg nema na popisu dodaje administrator ustanove");
-  const member = page.getByRole("checkbox", { name: "Marko Izmišljeni" }).first();
+  await page.getByRole("button", { name: "Uredi tim" }).click();
+  const member = page.getByRole("checkbox", { name: "Marko Ogledni" }).first();
   await member.focus();
   await page.keyboard.press("Space");
   await expect(member).toBeChecked();
   await page.getByRole("button", { name: "Spremi nastavni tim" }).click();
   await expect(page.getByText("Nastavni tim je spremljen na poslužitelju.")).toBeVisible();
   expect(calls.team).toEqual([[ASSISTANT]]);
+  await page.getByRole("button", { name: "Natrag na kolegij", exact: true }).click();
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
 
 test("NZ-14: a collaborator sees the role and only the students of the own group", async ({ page }) => {
@@ -308,6 +314,7 @@ test("NZ-14: a collaborator sees the role and only the students of the own group
   await openCourse(page);
   await openMore(page);
   await page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` }).click();
+  await page.locator("dialog summary").filter({ hasText: "Uloge na kolegiju" }).click();
   const roles = page.getByRole("region", { name: "Uloge na kolegiju" });
   await expect(roles).toContainText("Vaša uloga: suradnik.");
   await expect(roles).not.toContainText("dodaje administrator ustanove");
@@ -320,7 +327,7 @@ test("NZ-16: the package is prepared, becomes ready and is downloaded; the list 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/merlin`);
   const chooser = page.getByLabel("Zadatak");
   await expect(chooser.locator("option")).toHaveText([
-    "Izmišljeni seminar, Seminarski rad, rok je prošao", "Izmišljeni završni rad, Završni rad",
+    "Ogledni seminar, Seminarski rad, rok je prošao", "Ogledni završni rad, Završni rad",
   ]);
   await expect(page.getByTestId("merlin-personal-data")).toHaveText("Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.");
   const roster = page.getByRole("list", { name: "CSV popis" });
@@ -388,8 +395,15 @@ for (const width of [390, 1280]) {
       await expect(card).toContainText("Vrijedi do 1. 12. 2099. u 23:59.");
       await openMore(page);
       await page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` }).click();
+      const team = page.getByRole("dialog", { name: "Nastavni tim i grupe" });
+      await expect(team.getByRole("button", { name: "Uredi tim" })).toBeVisible();
+      await expect(team.getByRole("checkbox")).toHaveCount(0);
+      expect(await team.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await team.locator("summary").filter({ hasText: "Uloge na kolegiju" }).click();
       await expect(page.getByRole("region", { name: "Uloge na kolegiju" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(team).not.toBeVisible();
       await card.getByRole("button", { name: `Opozovi kod: ${COURSE_NAME}` }).click();
       await expect(page.getByRole("dialog", { name: "Opozvati kod za upis?" })).toBeVisible();
       expect(await axe(page)).toEqual([]);

@@ -12,3 +12,4 @@ export * from "./validate-v4";
 export * from "./validate-marks-v4";
 export * from "./validate-image-cover-v4";
 export * from "./consumers-v4";
+export * from "./section-key";

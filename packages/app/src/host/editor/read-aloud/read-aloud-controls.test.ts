@@ -134,9 +134,9 @@ describe("reading in the editor", () => {
   });
   it("offers pause only while reading, resume only while paused", () => {
     const ids = (s: Parameters<typeof readAloudEntries>[0]) => readAloudEntries(s).filter((e) => e.kind === "item" && !(e as { disabled?: boolean }).disabled).map((e) => (e as { id: string }).id);
-    expect(ids("idle")).toEqual(["paragraph", "selection", "work"]);
-    expect(ids("reading")).toEqual(["paragraph", "selection", "work", "pause", "stop"]);
-    expect(ids("paused")).toEqual(["paragraph", "selection", "work", "resume", "stop"]);
+    expect(ids("idle")).toEqual(["paragraph", "selection", "work", "voice"]);
+    expect(ids("reading")).toEqual(["paragraph", "selection", "work", "pause", "stop", "voice"]);
+    expect(ids("paused")).toEqual(["paragraph", "selection", "work", "resume", "stop", "voice"]);
   });
 });
 
