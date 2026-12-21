@@ -95,6 +95,27 @@ it("does not leak notes when the document or signed-in person changes", async ()
   expect(document.querySelector("textarea")!.value).toBe("");
 });
 
+it("keeps closed drafts out of the DOM and forgets both when the teacher changes", async () => {
+  notePagePerson("a".repeat(64));
+  await show("notes");
+  await fill("textarea", "Privatni podsjetnik");
+  await show("templates");
+  await fill("textarea", "Nedovršeni predložak");
+  await show(null);
+  expect(document.querySelector("dialog, textarea")).toBeNull();
+  expect(document.body.textContent).not.toContain("Privatni podsjetnik");
+  await show("templates");
+  expect(document.querySelector("textarea")!.value).toBe("Nedovršeni predložak");
+  await show(null);
+  notePagePerson("b".repeat(64));
+  await show("notes");
+  expect(document.querySelector("textarea")!.value).toBe("");
+  await show("templates");
+  expect(document.querySelector("textarea")!.value).toBe("");
+  expect(notes.appendNote).not.toHaveBeenCalled();
+  expect(bank.save).not.toHaveBeenCalled();
+});
+
 it("shows the sample templates alongside personal entries and filters before insertion", async () => {
   bank.read.mockResolvedValueOnce({ kind: "unavailable" });
   await show("templates");
