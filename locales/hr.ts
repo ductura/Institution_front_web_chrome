@@ -77,6 +77,8 @@ export const hr = {
       actionLog: "Dnevnik radnji",
       problemReports: "Prijave problema",
       institutionBranding: "Znak ustanove",
+      // ARH-E8 (D-199): what the operator did on this institution, for its administrator.
+      operatorActions: "Radnje operatera",
       // Figma 7. 12.: the flat institution bar and the operator's bar.
       facultySettings: "Postavke fakulteta",
       milestoneTemplate: "Predložak etapa",
@@ -85,7 +87,6 @@ export const hr = {
       thesisOverview: "Završni i diplomski radovi",
       pilotMetrics: "Mjerila pilota",
       systemEvents: "Događaji sustava",
-      consoleLog: "Dnevnik radnji konzole",
       operatorLog: "Dnevnik radnji operatera",
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",

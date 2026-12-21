@@ -42,7 +42,6 @@ const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/mjerila-pilota", label: t.shell.nav.pilotMetrics },
   { href: "/operater/dogadaji", label: t.shell.nav.systemEvents },
   { href: "/operater/dnevnik-operatera", label: t.shell.nav.operatorLog },
-  { href: "/operater/dnevnik-konzole", label: t.shell.nav.consoleLog },
   { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
   { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
   // DIZ-INFRA: the board of the servers' load.
@@ -120,6 +119,8 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
     // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark serve the
     // faculty, so they moved here from the operator's pages (/operater/… forwards to them, src/routes.ts).
     { href: "/ustanova/dnevnik-radnji", label: t.shell.nav.actionLog, group: "more" },
+    // ARH-E8 (D-199): the institution's own view of what the operator did on it (institution.operator-actions.get).
+    { href: "/ustanova/radnje-operatera", label: t.shell.nav.operatorActions, group: "more" },
     { href: "/ustanova/prijave-problema", label: t.shell.nav.problemReports, group: "more" },
     { href: "/ustanova/znak-ustanove", label: t.shell.nav.institutionBranding, group: "more" },
     // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has everything the operator has, so the
