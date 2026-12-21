@@ -1,7 +1,7 @@
 "use client";
 
 import { CategoryField, CategoryFilter, categorySuffix } from "./Category";
-import { ShareAction, shareInput, ShareMark, SharePanel, useSharing } from "./Share";
+import { ShareMark, useSharing } from "./Share";
 import type { BankCategory, BankCategoryFilter } from "./model";
 import { useEffect, useRef, useState } from "react";
 import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
@@ -70,8 +70,6 @@ export default function CommentBank(
   const [kindFilter, setKindFilter] = useState<BankKind | null>(null);
   // The id of the entry being edited, "new" for a new one, null for none.
   const [editing, setEditing] = useState<string | "new" | null>(null);
-  // The id of the entry whose course is being chosen.
-  const [choosing, setChoosing] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -117,12 +115,6 @@ export default function CommentBank(
     if (result.kind === "saved") { setEntries((current) => [...(current ?? []), result.entry]); setEditing(null); }
   };
 
-  /** Closes what is open in this row only, so a text being written elsewhere stays. */
-  const close = (entryId: string) => {
-    setEditing((current) => (current === entryId ? null : current));
-    setChoosing((current) => (current === entryId ? null : current));
-  };
-
   const changeEntry = async (entryId: string, input: BankInput) => {
     setBusy(true);
     const result = await updateBankEntry(bankPort, entryId, input);
@@ -131,11 +123,11 @@ export default function CommentBank(
     // The entry changes only after the server confirmed it; a 404 drops it, as it is not the teacher's.
     if (result.kind === "updated") {
       setEntries((current) => (current === null ? current : current.map((entry) => (entry.id === entryId ? { ...entry, ...result.entry } : entry))));
-      close(entryId);
+      setEditing(null);
     }
     if (result.kind === "gone") {
       setEntries((current) => (current === null ? current : current.filter((entry) => entry.id !== entryId)));
-      close(entryId);
+      setEditing(null);
     }
   };
 
@@ -191,15 +183,10 @@ export default function CommentBank(
                         {onInsert && <Button size="small" disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>}
                         <Button size="small" tone="secondary" onClick={() => setBody(entry.body)}>{text.pick}</Button>
                         {isMine(entry) && <>
-                          <ShareAction entry={entry} sharing={sharing} open={choosing === entry.id} busy={busy}
-                            onToggle={() => setChoosing((c) => (c === entry.id ? null : entry.id))} onShare={(course) => void changeEntry(entry.id, shareInput(entry, course))} />
-                          <Button size="small" tone="secondary" disabled={busy} onClick={() => { setChoosing(null); setEditing(entry.id); }}>{text.edit}</Button>
+                          <Button size="small" tone="secondary" disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
                           <Button size="small" tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
                         </>}
                       </span>
-                      {sharing !== null && choosing === entry.id && (
-                        <SharePanel sharing={sharing} busy={busy} onShare={(course) => void changeEntry(entry.id, shareInput(entry, course))} onCancel={() => setChoosing(null)} />
-                      )}
                     </>
                   )}
                 </li>

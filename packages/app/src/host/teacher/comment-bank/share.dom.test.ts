@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Sharing a bank entry with a course (ARH-E7) on the bank page, the work's card and the picker. Data is invented.
+// Sharing a bank entry with a course (ARH-E7) on the bank page, and its marks on the work's card and in the picker. Data is invented.
 import { act, createElement as h, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -185,7 +185,7 @@ describe("sharing on the bank page", () => {
   });
 });
 
-describe("sharing on the work's card and in the picker", () => {
+describe("shared entries on the work's card and in the picker", () => {
   it("lets another teacher's entry be inserted from the card but not changed", async () => {
     const inserted: string[] = [];
     await showCard(bank([OWN, OTHERS]).port, (text) => { inserted.push(text); });
@@ -197,15 +197,16 @@ describe("sharing on the work's card and in the picker", () => {
     expect(inserted).toEqual([OTHERS.body]);
   });
 
-  it("shares and stops sharing from the card", async () => {
-    const { port, sent } = bank([OWN]);
+  it("offers no sharing on the card, and an edit there names nothing and keeps the mark", async () => {
+    const { port, sent } = bank([OWN, SHARED]);
     await showCard(port);
-    await click(row("li", OWN.body), t.share);
-    await choose("k1");
-    await click(row("li", OWN.body), t.shareConfirm);
-    expect(row("li", OWN.body).textContent).toContain(t.sharedWith("Ogledni kolegij (2026./2027.)"));
-    await click(row("li", OWN.body), t.shareStop);
-    expect(sent.map((input) => input.sharedCourseId)).toEqual(["k1", null]);
+    expect([...buttons(document.body, t.share), ...buttons(document.body, t.shareStop)]).toHaveLength(0);
+    await click(row("li", SHARED.body), t.edit);
+    await write("Izmijenjeni unos.");
+    await click(document.body, t.saveEntry);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty("sharedCourseId");
+    expect(row("li", "Izmijenjeni unos.").textContent).toContain(t.sharedWith("Ogledni kolegij (2026./2027.)"));
   });
 
   it("marks another teacher's entry in the picker and inserts it", async () => {

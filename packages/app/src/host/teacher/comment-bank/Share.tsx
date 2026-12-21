@@ -28,12 +28,12 @@ export const shareInput = (entry: BankEntry, sharedCourseId: string | null): Ban
   ({ text: entry.body, kind: entry.kind, label: entry.label, category: entry.category ?? null, sharedCourseId });
 
 /** The row's one sharing action: "Podijeli s kolegijem" opens the course choice in the row, "Prestani dijeliti" stops at once. */
-export function ShareAction({ entry, sharing, open, busy, quiet = false, onToggle, onShare }: {
-  entry: BankEntry; sharing: Sharing; open: boolean; busy: boolean; quiet?: boolean; onToggle: () => void; onShare: (courseId: string | null) => void;
+export function ShareAction({ entry, sharing, open, busy, onToggle, onShare }: {
+  entry: BankEntry; sharing: Sharing; open: boolean; busy: boolean; onToggle: () => void; onShare: (courseId: string | null) => void;
 }) {
   if (sharing === null) return null;
   const shared = (entry.sharedCourseId ?? null) !== null;
-  return <Button tone={quiet ? "quiet" : "secondary"} size="small" disabled={busy} aria-expanded={shared ? undefined : open}
+  return <Button tone="quiet" size="small" disabled={busy} aria-expanded={shared ? undefined : open}
     onClick={() => (shared ? onShare(null) : onToggle())}>{shared ? text.shareStop : text.share}</Button>;
 }
 

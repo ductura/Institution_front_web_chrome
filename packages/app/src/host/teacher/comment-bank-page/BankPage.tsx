@@ -203,7 +203,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                         title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label) + categorySuffix(entry) + shareSuffix(shareLine(entry, sharing))}
                         actions={!isMine(entry) ? undefined : (
                           <div className={styles.actions}>
-                            <ShareAction quiet entry={entry} sharing={sharing} open={choosing === entry.id} busy={busy}
+                            <ShareAction entry={entry} sharing={sharing} open={choosing === entry.id} busy={busy}
                               onToggle={() => setChoosing((c) => (c === entry.id ? null : entry.id))} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
                             <Button tone="quiet" size="small" busy={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
                               aria-label={text.moreFor(entry.body)} onClick={({ currentTarget }) => {
