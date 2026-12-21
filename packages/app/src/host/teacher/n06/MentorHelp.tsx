@@ -78,32 +78,63 @@ function guide(submitted: boolean) {
   ];
 }
 
-function shortcuts(submitted: boolean) {
+type ShortcutPlatform = "windows" | "mac" | "unknown";
+
+function desktopShortcutPlatform(
+  browser: Pick<Navigator, "platform" | "userAgent" | "maxTouchPoints"> & {
+    userAgentData?: { platform?: string; mobile?: boolean };
+  },
+): ShortcutPlatform {
+  if (browser.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Windows Phone/iu.test(browser.userAgent)) return "unknown";
+  const platform = browser.userAgentData?.platform || browser.platform;
+  if (/^Win/iu.test(platform)) return "windows";
+  // iPad Safari in desktop mode can report MacIntel; do not assume a Mac keyboard.
+  if (/^Mac/iu.test(platform) && !(browser.maxTouchPoints > 1)) return "mac";
+  return "unknown";
+}
+
+const shortcutModifiers = {
+  windows: { key: "Ctrl", legend: "Windows: Ctrl" },
+  mac: { key: "⌘", legend: "Mac: ⌘ Command" },
+  unknown: { key: "Ctrl / ⌘", legend: "Windows: Ctrl · Mac: ⌘ Command" },
+} satisfies Record<ShortcutPlatform, { key: string; legend: string }>;
+
+function shortcuts(submitted: boolean, modifier: string) {
+  const withModifier = (key: string) => modifier + " + " + key;
   return [
     ...(submitted ? [
-      ["Ctrl / ⌘ K", "Pronađi u radu"],
+      [withModifier("K"), "Pronađi u radu"],
       ["Alt K", "Kriteriji, ako su dostupni"],
       ["Alt G", "Radna ocjena, ako je dostupna"],
     ] : [
-      ["Ctrl / ⌘ \\", "Sadržaj rada"],
-      ["Ctrl / ⌘ Shift \\", "Desna ploča"],
-      ["Ctrl / ⌘ .", "Uključi ili isključi fokus"],
+      [withModifier("\\"), "Sadržaj rada"],
+      [withModifier("Shift + \\"), "Desna ploča"],
+      [withModifier("."), "Uključi ili isključi fokus"],
     ]),
     ["?", "Tipkovni prečaci dok je fokus na gumbu Mentorski alati"],
-    ["Ctrl / ⌘ + /", "Tipkovni prečaci izvan polja za unos"],
+    [withModifier("/"), "Tipkovni prečaci izvan polja za unos"],
     ["Esc", "Zatvori dijalog ili izađi iz fokusa"],
   ];
+}
+
+function ShortcutHelp({ submitted }: { submitted: boolean }) {
+  // Start with both labels so the first render never implies an unverified platform.
+  const [platform, setPlatform] = useState<ShortcutPlatform>("unknown");
+  useEffect(() => setPlatform(desktopShortcutPlatform(navigator)), []);
+  const { key, legend } = shortcutModifiers[platform];
+  return <>
+    <p className={s.shortcutLegend}>{legend}</p>
+    <dl className={s.shortcutRows}>
+      {shortcuts(submitted, key).map(([label, detail]) => <div key={label}><dt>{label}</dt><dd>{detail}</dd></div>)}
+    </dl>
+  </>;
 }
 
 export function MentorHelp({ topic, submitted, facts }: Props) {
   if (topic === "instructions" || topic === "requirements") {
     return <Assignment key={facts.assignmentId} facts={facts} topic={topic} />;
   }
-  if (topic === "shortcuts") {
-    return <dl className={s.shortcutRows}>
-      {shortcuts(submitted).map(([label, detail]) => <div key={label}><dt>{label}</dt><dd>{detail}</dd></div>)}
-    </dl>;
-  }
+  if (topic === "shortcuts") return <ShortcutHelp submitted={submitted} />;
   return <div className={s.content}>
     {guide(submitted).map(([label, detail]) => <OglInfoBox key={label} title={label}>{detail}</OglInfoBox>)}
   </div>;

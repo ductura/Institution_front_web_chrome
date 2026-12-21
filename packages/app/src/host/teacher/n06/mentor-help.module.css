@@ -5,6 +5,7 @@
 .rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .rows dt { flex: 0 0 38%; color: var(--sub); }
 .rows dd { margin: 0; text-align: end; }
+.shortcutLegend { margin: 0 6px 6px; color: var(--sub); font-size: .9rem; line-height: 1.35; }
 .shortcutRows { min-width: 0; overflow-wrap: anywhere; }
 .shortcutRows > div {
   display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
