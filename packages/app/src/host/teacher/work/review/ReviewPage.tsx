@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
+import { Button, Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -62,18 +62,29 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const { base } = useHost();
   const reads = useMemo(() => given ?? reviewReads(current), [given, current]);
   const eventLog = useMemo(() => eventLogCall ?? eventLogReader(current), [eventLogCall, current]);
-  const [read, setRead] = useState<HeaderRead | null>(null);
+  const [result, setResult] = useState<{ documentId: string; attempt: number; read: HeaderRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Invalidate before rendering, not after the new document's effects have run.
+  const read = result?.documentId === documentId && result.attempt === attempt ? result.read : null;
   const [timelineSlot, setTimelineSlot] = useState<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<TabId>(firstTab);
   const region = useRegion("hr");
   const printedAt = usePrintedAt(exportDeps?.now ?? NOW, region);
   useEffect(() => {
     let live = true;
-    setRead(null);
-    void reads.header(documentId).then((next) => { if (live) setRead(next); });
+    void reads.header(documentId).then(next => { if (live) setResult({ documentId, attempt, read: next }); });
     return () => { live = false; };
   }, [reads, documentId, attempt]);
+
+  // A work restored from the browser cache may have been returned to its author.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setAttempt(n => n + 1);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
 
   const workPath = liveWorkHref(documentId) ?? "";
   const workHref = appHref(base, workPath);
@@ -97,8 +108,15 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   }
 
   const { header } = read;
+  // Direct links, adjacent works and replay returns all enter here. Keep the
+  // review's readers and export unmounted until this document has a receipt.
+  if (!isSubmitted(header.facts) || !header.facts.receipt) {
+    return <PageFrame title={t.stateTitle} back={{ href: workHref, label: t.textOpen }}>
+      <PageState kind="empty" text={t.awaitingReceipt}
+        action={<Button tone="secondary" onClick={() => setAttempt(n => n + 1)}>{t.retry}</Button>} />
+    </PageFrame>;
+  }
   const grade = gradeNote(header.grade);
-  const submitted = isSubmitted(header.facts);
   const step = (id: string | null, label: string, rel: "prev" | "next") => {
     const path = liveWorkHref(id);
     return path === null ? <span aria-disabled="true" className="btn secondary">{label}</span>
@@ -132,10 +150,10 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
       </>)}
       <Places key={documentId} timelineSlot={timelineSlot} reviewTab={tab} documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
     </div> },
-    { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, submitted ? <>
+    { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, <>
       <p className="note">{t.compareNote}</p>
       <p><a href={`${workHref}/usporedba`}>{t.compareOpen}<LinkArrow /></a></p>
-    </> : <p className="note">{t.compareNotSubmitted}</p>) },
+    </>) },
     { id: "izjava", label: t.tabDeclaration, content: <AiDeclarationSection submissionId={documentId} port={declarationPort} /> },
   ];
 

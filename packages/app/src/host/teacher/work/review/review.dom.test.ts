@@ -22,11 +22,13 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/rad/[id]/pregled" }, role: "teacher" } as unknown as HostValue;
 const DOCUMENT = "rad-izmisljeni-b";
-const READY: HeaderRead = { kind: "ready", header: {
-  facts: { studentName: "Student A", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "nije_predano", previousId: "rad-izmisljeni-a", nextId: null, receipt: null },
+const READY = { kind: "ready", header: {
+  facts: { studentName: "Student A", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "predano", previousId: "rad-izmisljeni-a", nextId: null, receipt: {
+        submittedAt: "2026-11-28T15:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", afterDeadline: false, version: 7, record: "continuous",
+      } },
   context: { course: "Kolegij A", title: "Lokalni mediji", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" },
   grade: "eligible",
-} };
+} } satisfies HeaderRead;
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
   sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 2, items: [] },
@@ -81,6 +83,41 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     await settle();
     return el;
   };
+
+  it.each([
+    ["nije_predano", null], ["nije_predano", READY.header.facts.receipt],
+    ["ceka", null], ["predano", null], ["nakon_roka", null],
+  ] as const)("holds back review tools for %s until the receipt is confirmed (%j)", async (state, receipt) => {
+    window.history.replaceState(null, "", "/aplikacija/nastavnik/rad/rad-izmisljeni-b/pregled?kartica=izjava");
+    let header: HeaderRead = { kind: "ready", header: { ...READY.header, facts: { ...READY.header.facts, state, receipt } } };
+    let summaries = 0;
+    const el = await mount(reads({ header: async () => header, summary: () => { summaries++; return ok(SUMMARY as never); } }));
+    expect(el.querySelector("[data-review-print], [role=tab], [data-nf5]")).toBeNull();
+    expect(summaries).toBe(0);
+    expect(el.querySelector('a[href="/aplikacija/nastavnik/rad/rad-izmisljeni-b"]')).not.toBeNull();
+    header = READY;
+    await act(async () => { [...el.querySelectorAll("button")].find(b => b.textContent === t.retry)!.click(); });
+    await settle();
+    expect(el.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(t.tabDeclaration);
+    expect(el.querySelector("[data-review-print]")).not.toBeNull();
+  });
+
+  it("never starts the next work’s readers under the previous document's receipt", async () => {
+    const requested: string[] = [];
+    const given = reads({
+      header: async id => id === DOCUMENT ? READY : { kind: "unavailable" },
+      summary: id => { requested.push(id); return ok(SUMMARY as never); },
+    });
+    const el = await mount(given);
+    expect(requested).toContain(DOCUMENT);
+    await act(async () => {
+      root!.render(h(HostContext.Provider, { value: HOST },
+        h(ReviewPage, { documentId: "rad-izmisljeni-a", reads: given, extras: QUIET, provenanceCall: provenance, declarationPort: DECLARATION })));
+    });
+    await settle();
+    expect(el.querySelector("[data-review-print]")).toBeNull();
+    expect(requested).not.toContain("rad-izmisljeni-a");
+  });
 
   it("offers the observed session outside the tab panels and keeps the selected tab in replay links", async () => {
     const item = { from: "2026-11-02T13:00:00.000Z", to: "2026-11-02T14:00:00.000Z" };

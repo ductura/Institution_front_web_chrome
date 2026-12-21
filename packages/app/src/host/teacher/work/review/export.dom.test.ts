@@ -157,7 +157,9 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
   describe("the review page", () => {
     const HOST = { base: "/aplikacija", page: { path: "/nastavnik/rad/[id]/pregled" }, role: "teacher" } as unknown as HostValue;
     const header = (grade: "eligible" | "practice"): HeaderRead => ({ kind: "ready", header: {
-      facts: { studentName: "Student A", assignmentId: ASSIGNMENT, state: "nije_predano", previousId: null, nextId: null, receipt: null },
+      facts: { studentName: "Student A", assignmentId: ASSIGNMENT, state: "predano", previousId: null, nextId: null, receipt: {
+        submittedAt: "2026-11-28T15:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", afterDeadline: false, version: 7, record: "continuous",
+      } },
       context: { course: "Kolegij A", title: "Lokalni mediji", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" }, grade,
     } } as HeaderRead);
     const reads = (grade: "eligible" | "practice"): ReviewReads => ({
