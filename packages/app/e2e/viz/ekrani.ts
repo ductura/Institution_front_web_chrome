@@ -63,7 +63,7 @@ const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string 
   { prefiks: `${POSTAVE}student/`, uloga: (r) => r === "student" },
   { prefiks: `${POSTAVE}admin/`, uloga: (r) => r === "institution_admin" },
   { prefiks: `${POSTAVE}institution/`, uloga: (r) => r === "institution_admin" },
-  { prefiks: `${POSTAVE}operator/`, uloga: (r) => r === "network_engineer" || r === "institution_admin", put: ["/operater"] },
+  { prefiks: `${POSTAVE}operator/`, uloga: (r) => r === "operator" || r === "network_engineer" || r === "institution_admin", put: ["/operater"] },
   { prefiks: `${POSTAVE}public/`, uloga: (r) => r === null },
   { prefiks: `${POSTAVE}signin/`, uloga: (r) => r === null, put: ["/prijava"] },
   { prefiks: `${POSTAVE}analysis/`, uloga: (r) => r === "student", put: ["/statisticka-analiza"] },

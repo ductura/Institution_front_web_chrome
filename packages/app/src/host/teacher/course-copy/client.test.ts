@@ -21,6 +21,9 @@ describe("course transfer port", () => {
       scope: body.journalScope, mark: { tag: body.sessionTag, at: expect.any(Number) },
     } });
     expect(new URL(String(fetchImpl.mock.calls[0]?.[0])).pathname).toBe("/api/v1/me");
+    // SRV #1865: the server always sends both flags, also as false.
+    fetchImpl.mockImplementationOnce(async () => Response.json({ ...body, operator: false, appAdmin: false }));
+    expect(await readCopySession(transport)).toMatchObject({ kind: "ready", session: { scope: body.journalScope } });
     fetchImpl.mockImplementationOnce(async () => Response.json({ ...body, sessionTag: "invalid" }));
     expect(await readCopySession(transport)).toEqual({ kind: "unavailable" });
   });

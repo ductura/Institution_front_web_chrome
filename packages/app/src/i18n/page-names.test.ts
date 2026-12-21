@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms.ts";
 import { tabTitle } from "../host/document-title";
-import { PAGES } from "../routes";
+import { ALARMS, EDITOR_REPAIR, PAGES, SYSTEM_HEALTH } from "../routes";
 import { cataloguesFor } from "./catalogue";
 import { actorsOf, PAGE_ACTORS, pageNameTable, ROLE_NAMES } from "./page-names";
 
@@ -20,6 +20,13 @@ describe("NAZ-ULOGE-NASLOVI: the name of every page for every role", () => {
         }
       }
     }
+  });
+
+  it("names a page of the /operater area for the administrator only when their account opens it (ARH-B2)", () => {
+    const actors = (path: string) => actorsOf(PAGES.find((p) => p.path === path)!);
+    expect(actors(ALARMS)).toEqual(["operator"]);
+    expect(actors(EDITOR_REPAIR)).toEqual(["operator"]);
+    expect([...actors(SYSTEM_HEALTH)].sort()).toEqual(["admin", "operator"]);
   });
 
   it("names no two pages alike for a role among the pages of the signed-in shell", () => {
