@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-export type Role = "student" | "teacher" | "institution_admin" | "network_engineer" | null;
+export type Role = "student" | "teacher" | "institution_admin" | "network_engineer" | "operator" | null;
 
 export const INSTITUTION = "Ogledni fakultet za provjeru pristupačnosti";
 /** "Izmišljeni zadatak 1" of the "ready" vector of student.assignments.get, and its course. */
@@ -37,7 +37,7 @@ export async function fakeServer(page: Page, role: Role) {
     seen.me += 1;
     return route.fulfill(role === null
       ? json({ code: "unauthenticated" }, 401)
-      : json({ role, displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } }));
+      : json({ ...(role === "operator" ? { roles: [], operator: true } : { role }), displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } }));
   });
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill(json({ locale: null })));
   await page.route("**/api/v1/status", (route) => route.fulfill(json(STATUS)));

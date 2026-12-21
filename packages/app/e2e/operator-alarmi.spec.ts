@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = { roles: [], operator: true, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const ALARM = "00000000-0000-4000-8000-000000000001";
 const INCIDENT = "10000000-0000-4000-8000-000000000001";
 const OPERATOR = "20000000-0000-4000-8000-000000000001";
