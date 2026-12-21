@@ -59,7 +59,6 @@ function route(handler: Handler) {
 }
 const button = (label: string | RegExp, scope: ParentNode = host) =>
   [...scope.querySelectorAll("button")].find((b) => (typeof label === "string" ? b.textContent === label || b.getAttribute("aria-label") === label : label.test(b.textContent ?? "") || label.test(b.getAttribute("aria-label") ?? "")))!;
-const menuItem = (label: string) => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === label)!;
 const click = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 const text = () => host.textContent ?? "";
 const violations = async () => (await axe.run(host, { rules: { "color-contrast": { enabled: false } } })).violations;
@@ -181,10 +180,10 @@ describe("Zahtjevi za privremenu zamjenu", () => {
     expect(text().split("prosinca")).toHaveLength(2);
   });
 
-  /** Declining sits one step behind the row's quiet action, in its "Više" menu, and asks first. */
+  /** Declining sits one step behind the row's quiet action, under its "Više", and asks first. */
   const openDecline = async () => {
     await click(button("Više za zamjenu: Ana Ogledna"));
-    await click(menuItem("Odbij zamjenu za Ana Ogledna"));
+    await click(button("Odbij zamjenu za Ana Ogledna"));
   };
   const dialog = () => host.querySelector("dialog[open]");
   const decline = async () => {
@@ -205,7 +204,6 @@ describe("Zahtjevi za privremenu zamjenu", () => {
     await click(button(m.requests.declineDialog.cancel, dialog()!));
     expect(dialog()).toBeNull();
     expect(sent()).toEqual([]);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
     await decline();
     await settle();
     expect(sent()).toEqual([{ decision: "decline" }]);
@@ -221,8 +219,6 @@ describe("Zahtjevi za privremenu zamjenu", () => {
     await settle();
     expect(text()).toContain(m.requests.outcome.declined);
     status = 409;
-    // The menu ignores a press right after it closed (the press that closed it).
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
     await decline();
     await settle();
     expect(host.querySelector("[role=alert]")?.textContent).toContain(m.requests.outcome.settled);

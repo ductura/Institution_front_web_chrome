@@ -60,6 +60,7 @@ export const mentorTransferMessages = {
     more: "Više",
     moreFor: "Više za zamjenu: {mentor}",
     confirmFor: "Potvrdi zamjenu za {mentor}",
+    decline: "Odbij zamjenu",
     declineFor: "Odbij zamjenu za {mentor}",
     declineDialog: {
       title: "Odbiti zamjenu?",

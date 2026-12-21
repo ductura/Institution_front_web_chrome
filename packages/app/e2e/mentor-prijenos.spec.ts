@@ -80,34 +80,51 @@ test("revoke, transfer to a new mentor after confirmation, then confirm a substi
   expect(await serious(page)).toEqual([]);
 });
 
-// The rows enter with an animation that keeps a transform, and a transform moves a fixed menu away from its button.
-// Reduced motion switches that animation off, so this one runs with it on.
+// "Više" opens in the page, so the motion is on here: the rows below have to end where the open panel puts them.
 for (const width of [1440, 400]) {
-  test(`declining at ${width}: the menu opens by its button and the refusal is sent only after the confirmation`, async ({ page }) => {
+  test(`declining at ${width}: "Više" opens under its button, moves the next row, and the refusal waits for the confirmation`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width, height: 800 });
     const fake: Fake = { transfers: [], decisions: [], moved: false, decided: false };
     await fakeServer(page, fake);
     await page.goto("/aplikacija/ustanova/korisnici");
     const more = page.getByRole("button", { name: "Više za zamjenu: Marko Ogledni" });
+    const panel = page.getByRole("group", { name: "Više za zamjenu: Marko Ogledni" });
+    const decline = page.getByRole("button", { name: "Odbij zamjenu za Marko Ogledni" });
+    const row = page.getByRole("listitem").filter({ has: more });
+    const boxOf = async (what: typeof more) => (await what.boundingBox())!;
     await more.focus();
     await settle(page);
+    await expect(panel).toBeHidden();
+    const closed = await boxOf(row);
     await page.keyboard.press("Enter");
 
-    const menu = page.getByRole("menu");
-    await expect(menu).toBeVisible();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(decline).toBeVisible();
     await settle(page);
-    const [at, button] = [(await menu.boundingBox())!, (await more.boundingBox())!];
+    const [at, button, grown] = [await boxOf(panel), await boxOf(more), await boxOf(row)];
     expect(at.x).toBeGreaterThanOrEqual(0);
-    expect(at.y).toBeGreaterThanOrEqual(0);
     expect(at.x + at.width).toBeLessThanOrEqual(width);
-    expect(at.y + at.height).toBeLessThanOrEqual(800);
-    // The gap between the two boxes, on each axis; 0 where they overlap.
-    const gap = (a: number, aSize: number, b: number, bSize: number) => Math.max(0, a - (b + bSize), b - (a + aSize));
-    expect(gap(at.x, at.width, button.x, button.width)).toBeLessThanOrEqual(16);
-    expect(gap(at.y, at.height, button.y, button.height)).toBeLessThanOrEqual(16);
+    // Under its button, close to it, and inside its own row, which grew by the panel: nothing is covered.
+    expect(at.y).toBeGreaterThanOrEqual(button.y + button.height);
+    expect(at.y - button.y - button.height).toBeLessThanOrEqual(16);
+    expect(at.y + at.height).toBeLessThanOrEqual(grown.y + grown.height);
+    expect(grown.height - closed.height).toBeGreaterThanOrEqual(at.height - 8);
+    expect((await boxOf(decline)).height).toBeGreaterThanOrEqual(44);
     expect(await serious(page)).toEqual([]);
 
+    await page.keyboard.press("Tab");
+    await expect(decline).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(panel).toBeHidden();
+    await settle(page);
+    expect((await boxOf(row)).height).toBeCloseTo(closed.height, 0);
+
+    await page.keyboard.press("Enter");
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Tab");
+    await expect(decline).toBeFocused();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Odbiti zamjenu?" })).toBeVisible();
@@ -115,10 +132,11 @@ for (const width of [1440, 400]) {
     expect(fake.decisions).toEqual([]);
     await dialog.getByRole("button", { name: "Odustani" }).click();
     await expect(dialog).toBeHidden();
+    await expect(more).toBeFocused();
     expect(fake.decisions).toEqual([]);
 
     await more.click();
-    await page.getByRole("menuitem", { name: "Odbij zamjenu" }).click();
+    await decline.click();
     await dialog.getByRole("button", { name: "Odbij zamjenu" }).click();
     await expect(page.getByText("Zamjena je odbijena.")).toBeVisible();
     expect(fake.decisions).toEqual([{ decision: "decline" }]);

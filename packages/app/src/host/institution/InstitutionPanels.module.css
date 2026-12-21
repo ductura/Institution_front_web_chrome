@@ -45,7 +45,7 @@
 .duties { justify-self: stretch; }
 .duties h3 {
   margin: 0;
-  font: 550 var(--dens-text, 14px)/1.4 var(--ff-ui);
+  font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui);
 }
 .duties ul {
   margin: 0;
@@ -75,9 +75,9 @@
   gap: var(--dens-gap, 12px);
 }
 @media (max-width: 640px) {
-  .takeover { grid-template-columns: minmax(0, 1fr); justify-items: end; }
-  .takeover > :first-child { justify-self: stretch; }
+  /* On a phone an action stands under its text, across the whole width. */
+  .takeover { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
   /* The action's 44 px already hold the space; the empty grid rows add none. */
   .person[class] { row-gap: 0; }
-  .appoint { flex-direction: column; align-items: flex-end; }
+  .appoint { flex-direction: column; }
 }

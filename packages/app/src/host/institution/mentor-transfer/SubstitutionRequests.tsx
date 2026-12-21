@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
 
+import { RowMore } from "../../shared/RowMore";
 import styles from "../InstitutionPanels.module.css";
-import { MoreActions } from "../MoreActions";
 import { PlainSection } from "../Plain";
 import { RowAction } from "../RowAction";
 import { dateOf, displayName } from "../views";
@@ -79,12 +79,11 @@ export function SubstitutionRequests() {
         {state.value.map((row) => (
           <CalmRow key={row.substitutionId} className={styles.person} title={titleOf(row)}
             meta={periodOf(row, name(row.substituteName))}
-            actions={<>
+            actions={<RowMore label={t.more} name={fill(t.moreFor, { mentor: name(row.mentorName) })} disabled={busy !== null}
+              actions={[{ label: t.decline, name: fill(t.declineFor, { mentor: name(row.mentorName) }), danger: true, run: () => setDeclining(row) }]}>
               <RowAction aria-busy={busy === row.substitutionId || undefined} disabled={busy !== null}
                 aria-label={fill(t.confirmFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "confirm")}>{t.confirm}</RowAction>
-              <MoreActions label={t.more} name={fill(t.moreFor, { mentor: name(row.mentorName) })} disabled={busy !== null}
-                actions={[{ label: fill(t.declineFor, { mentor: name(row.mentorName) }), run: () => setDeclining(row) }]} />
-            </>} />
+            </RowMore>} />
         ))}
       </CalmRows>
     );
