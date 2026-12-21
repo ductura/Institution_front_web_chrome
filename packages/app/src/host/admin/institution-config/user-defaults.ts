@@ -34,7 +34,10 @@ export type UserDefaultRow = {
   ownValues: OwnCount;
 };
 
-export type UserDefaultsRead = { kind: "ready"; rows: readonly UserDefaultRow[] } | { kind: "denied" | "unavailable" };
+/** A key the faculty sets for itself (no personal level): what holds now, and whether a higher level has locked it. */
+export type FacultyRow = UserDefaultRow & { effective: DefaultValue; lockedAbove: boolean };
+
+export type UserDefaultsRead = { kind: "ready"; rows: readonly UserDefaultRow[]; faculty: readonly FacultyRow[] } | { kind: "denied" | "unavailable" };
 
 const none = { params: undefined, body: undefined } as const;
 const isLocked = (bound: unknown): boolean => typeof bound === "object" && bound !== null && "locked" in bound;
@@ -46,22 +49,37 @@ const rangeOf = (bound: unknown): UserDefaultRow["range"] => {
 /** Only keys a user can set for themselves have a start value to choose. */
 export const isPersonalKey = (entry: CatalogueKey): boolean => entry.levels.includes("personal") && entry.levels.includes(LEVEL);
 
-export function buildRows(catalogue: Catalogue, level: LevelValues): UserDefaultRow[] {
-  return catalogue.keys.filter(isPersonalKey).map((entry) => {
-    const row = level.values.find((v) => v.key === entry.key);
-    return {
-      key: entry.key,
-      kind: entry.kind,
-      group: entry.group ?? null,
-      builtIn: entry.default,
-      value: row?.value ?? null,
-      locked: row !== undefined && isLocked(row.bound),
-      options: entry.values ?? null,
-      min: entry.min ?? null,
-      max: entry.max ?? null,
-      range: rangeOf(row?.bound),
-      ownValues: { kind: "unavailable" },
-    };
+/** The faculty's own keys this screen edits; the server's checks and the editor read them from this same level. */
+export const FACULTY_KEYS = ["citation.style", "lekta.profile"] as const;
+
+function rowFrom(entry: CatalogueKey, level: LevelValues): UserDefaultRow {
+  const row = level.values.find((v) => v.key === entry.key);
+  return {
+    key: entry.key,
+    kind: entry.kind,
+    group: entry.group ?? null,
+    builtIn: entry.default,
+    value: row?.value ?? null,
+    locked: row !== undefined && isLocked(row.bound),
+    options: entry.values ?? null,
+    min: entry.min ?? null,
+    max: entry.max ?? null,
+    range: rangeOf(row?.bound),
+    ownValues: { kind: "unavailable" },
+  };
+}
+
+export const buildRows = (catalogue: Catalogue, level: LevelValues): UserDefaultRow[] =>
+  catalogue.keys.filter(isPersonalKey).map((entry) => rowFrom(entry, level));
+
+/** In the order of FACULTY_KEYS; a key the catalogue does not have at this level is left out, never invented. */
+export function buildFacultyRows(catalogue: Catalogue, level: LevelValues): FacultyRow[] {
+  return FACULTY_KEYS.flatMap((key) => {
+    const entry = catalogue.keys.find((k) => k.key === key && k.levels.includes(LEVEL));
+    if (entry === undefined) return [];
+    const row = rowFrom(entry, level);
+    const above = level.inherited.find((v) => v.key === key);
+    return [{ ...row, effective: row.value ?? above?.value ?? entry.default, lockedAbove: isLocked(above?.bound) }];
   });
 }
 
@@ -72,7 +90,7 @@ export async function readUserDefaults(options?: ApiOptions): Promise<UserDefaul
     const [catalogue, level] = await Promise.all([call(CATALOGUE, { ...none, query: undefined }), call(VALUES, { ...none, query: { level: LEVEL } })]);
     if (!level.ok && (level.status === 401 || level.status === 403 || level.status === 404)) return { kind: "denied" };
     if (!catalogue.ok || !level.ok || level.body.level !== LEVEL) return { kind: "unavailable" };
-    return { kind: "ready", rows: buildRows(catalogue.body, level.body) };
+    return { kind: "ready", rows: buildRows(catalogue.body, level.body), faculty: buildFacultyRows(catalogue.body, level.body) };
   } catch {
     return { kind: "unavailable" };
   }

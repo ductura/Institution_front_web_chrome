@@ -57,7 +57,7 @@ describe("Postavke fakulteta: obrasci i postavka završnih radova", () => {
 
 describe("Postavke fakulteta: rute i tekst", () => {
   it("samo administrator vidi postavke i asistenta, a „Moja prava” svaki prijavljeni račun", () => {
-    for (const path of ["/ustanova/postavke-fakulteta", "/ustanova/postavke-fakulteta/asistent"]) {
+    for (const path of ["/ustanova/postavke-fakulteta", "/ustanova/postavke-fakulteta/asistent", "/ustanova/postavke-fakulteta/zadane-vrijednosti"]) {
       const page = PAGES.find((p) => p.path === path)!;
       expect(resolve(path, "admin")).toEqual({ kind: "page", page });
       expect(resolve(path, "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });

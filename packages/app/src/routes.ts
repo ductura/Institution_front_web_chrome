@@ -44,6 +44,7 @@ import { announcementMessages } from "./host/institution/announcements/messages.
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
+import { defaultsMessages } from "./host/admin/institution-config/messages.defaults.hr";
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
 import { MESSAGES_HR as examTermsMessages } from "./host/admin/faculty-exam-terms/model";
 import { newYearMessages } from "./host/admin/new-year/messages.hr";
@@ -309,8 +310,10 @@ export const PAGES: readonly Page[] = [
   // open to everyone signed in, since the registry office has no role of its own and the server decides.
   { path: STUDENT_DATA_EXPORT_PATH, label: studentDataExportMessages.title, kind: "pending", roles: [], current: STUDENT_DATA_EXPORT_PATH },
   // The faculty's settings, thresholds, milestone and work templates and the thesis list are items of the flat
-  // administrator bar (nav.ts); only the assistant's settings (NF-7 OA-9, read only) is reached from the settings page.
+  // administrator bar (nav.ts); the assistant's settings (NF-7 OA-9, read only) and the institution level of the
+  // settings (ARH-E5) are reached from the settings page.
   { path: "/ustanova/postavke-fakulteta/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
+  { path: "/ustanova/postavke-fakulteta/zadane-vrijednosti", label: defaultsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },

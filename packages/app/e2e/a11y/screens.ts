@@ -101,6 +101,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "administrator: pragovi po vrsti podrijetla", path: "/ustanova/pragovi-podrijetla", role: "institution_admin" },
   { name: "administrator: postavke fakulteta", path: "/ustanova/postavke-fakulteta", role: "institution_admin" },
   { name: "administrator: asistent na fakultetu", path: "/ustanova/postavke-fakulteta/asistent", role: "institution_admin" },
+  { name: "administrator: zadane postavke fakulteta", path: "/ustanova/postavke-fakulteta/zadane-vrijednosti", role: "institution_admin" },
   { name: "student: moja prava", path: "/moja-prava", role: "student" },
   { name: "administrator: korištenje sustava", path: "/ustanova/koristenje-sustava", role: "institution_admin" },
   { name: "operater: potrošnja po ustanovi", path: "/operater/potrosnja", role: "network_engineer" },

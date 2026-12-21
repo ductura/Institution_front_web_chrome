@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+// ARH-E5: the institution level of the settings, the real page over a stubbed fetch (contract vectors, invented rows).
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { CATALOGUE, SAVED, json } from "../../operator/settings/fixtures";
+import DefaultsPage from "./DefaultsPage";
+import { defaultsMessages as t } from "./messages.defaults.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// jsdom has no dialog methods.
+HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+HTMLDialogElement.prototype.close = function () { this.open = false; };
+
+type Row = { key: string; value: string | boolean; bound: { locked: true } | null };
+const at = "2026-12-01T10:00:00.000Z";
+const level = (values: Row[] = [], inherited: Row[] = []) => ({
+  level: "institution", course: null,
+  values: values.map((row) => ({ ...row, updatedAt: at })), inherited: inherited.map((row) => ({ ...row, source: "system" })),
+});
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+
+function stub(values: () => Response, put: () => Response = () => json(SAVED())) {
+  const puts: unknown[] = [];
+  const reads: string[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(new URL(input instanceof Request ? input.url : String(input), "http://localhost"), input instanceof Request ? input : init);
+    if (request.method === "PUT") { puts.push(await request.json()); return put(); }
+    reads.push(request.url);
+    return request.url.includes("catalogue") ? json(CATALOGUE()) : values();
+  });
+  return { puts, reads };
+}
+async function mount() {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(DefaultsPage)); });
+  await settle();
+}
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
+
+const text = () => document.body.textContent ?? "";
+const field = (key: string) => host!.querySelector<HTMLElement>(`[data-setting="${key}"]`)!;
+const button = (name: string, within: ParentNode = document.body) =>
+  [...within.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
+const click = async (name: string, within?: ParentNode) => {
+  const found = button(name, within);
+  expect(found, name).toBeDefined();
+  await act(async () => { found!.click(); });
+  await settle();
+};
+const choose = (key: string, value: string) => act(async () => {
+  const select = field(key).querySelector("select")!;
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+});
+const sound = t.labels["sound.enabled"]!;
+
+describe("Zadane postavke fakulteta (ARH-E5)", () => {
+  it("čita razinu fakulteta, pokazuje vrijednost i odakle je", async () => {
+    const { reads } = stub(() => json(level([{ key: "citation.style", value: "apa", bound: null }])));
+    await mount();
+    expect(reads.some((url) => url.endsWith("?level=institution"))).toBe(true);
+    expect(field("citation.style").querySelector("select")!.value).toBe("apa");
+    expect(field("citation.style").textContent).toContain(t.faculty.own);
+    expect(field("lekta.profile").textContent).toContain(t.faculty.inherited);
+    expect(text()).not.toContain("notifications.email");
+  });
+
+  it("sprema stil citiranja na razini fakulteta i ne pokazuje uspjeh prije odgovora", async () => {
+    const { puts } = stub(() => json(level()));
+    await mount();
+    expect(button(t.faculty.save, field("citation.style"))!.getAttribute("disabled") ?? button(t.faculty.save, field("citation.style"))!.getAttribute("aria-disabled")).not.toBeNull();
+    await choose("citation.style", "ieee");
+    expect(text()).not.toContain(t.saved);
+    await click(t.faculty.save, field("citation.style"));
+    expect(puts).toEqual([{ level: "institution", course: null, key: "citation.style", value: "ieee", locked: false, min: null, max: null }]);
+    expect(text()).toContain(t.saved);
+  });
+
+  it("„Vrati zadano” uklanja redak fakulteta", async () => {
+    const { puts } = stub(() => json(level([{ key: "citation.style", value: "apa", bound: null }])));
+    await mount();
+    await click(t.faculty.reset, field("citation.style"));
+    expect(puts).toEqual([expect.objectContaining({ key: "citation.style", value: null, locked: false })]);
+  });
+
+  it("vrijednost zaključana na višoj razini ne može se mijenjati", async () => {
+    stub(() => json(level([], [{ key: "citation.style", value: "chicago", bound: { locked: true } }])));
+    await mount();
+    expect(field("citation.style").querySelector("select")!.disabled).toBe(true);
+    expect(field("citation.style").textContent).toContain(t.faculty.lockedAbove);
+    expect(button(t.faculty.save, field("citation.style"))).toBeUndefined();
+  });
+
+  it("zaključavanje se šalje tek nakon potvrde koja kaže da se odabiri brišu", async () => {
+    const { puts } = stub(() => json(level()));
+    await mount();
+    await click(t.users.lockOf(sound));
+    expect(puts).toEqual([]);
+    expect(text()).toContain("brišu se");
+    await click(t.users.confirmLock);
+    const builtIn = (CATALOGUE() as { keys: { key: string; default: unknown }[] }).keys.find((k) => k.key === "sound.enabled")!.default;
+    expect(puts).toEqual([{ level: "institution", course: null, key: "sound.enabled", value: builtIn, locked: true, min: null, max: null }]);
+  });
+
+  it("odustajanje ne šalje ništa, a otključavanje uklanja redak", async () => {
+    const { puts } = stub(() => json(level([{ key: "sound.enabled", value: true, bound: { locked: true } }])));
+    await mount();
+    await click(t.users.unlockOf(sound));
+    await click(t.users.cancel);
+    expect(puts).toEqual([]);
+    await click(t.users.unlockOf(sound));
+    await click(t.users.confirmUnlock);
+    expect(puts).toEqual([expect.objectContaining({ key: "sound.enabled", value: null, locked: false })]);
+  });
+
+  it.each([[404, t.problems.denied], [409, t.problems.bound], [422, t.problems.invalid], [500, t.problems.unavailable]])("odbijeno spremanje (%i) nije uspjeh", async (status, message) => {
+    stub(() => json(level()), () => json({ error: "refused" }, status));
+    await mount();
+    await choose("citation.style", "ieee");
+    await click(t.faculty.save, field("citation.style"));
+    expect(field("citation.style").querySelector("[role=alert]")!.textContent).toBe(message);
+    expect(text()).not.toContain(t.saved);
+  });
+
+  it.each([[404, t.denied], [500, t.unavailable]])("odbijeno čitanje (%i) nije prazan popis", async (status, message) => {
+    stub(() => json({ error: "refused" }, status));
+    await mount();
+    expect(text()).toContain(message);
+    expect(host!.querySelector("select")).toBeNull();
+  });
+});
