@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 
-import { RowAction } from "./RowAction";
+import panel from "./InstitutionPanels.module.css";
 import styles from "./ToolRow.module.css";
 
 type ToolRowProps = {
@@ -24,7 +24,7 @@ type ToolRowProps = {
   readonly onOpen?: () => void;
 };
 
-/** One line whose form opens under it on request. The caller holds what was typed, so closing the form loses nothing. */
+/** One line whose form opens under it on request, with the same chevron as the course row above it. The caller holds what was typed, so closing the form loses nothing. */
 export function ToolRow({ label, heading, note, toggle, toggleFor, form, formLabel, children, onOpen }: ToolRowProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -37,8 +37,8 @@ export function ToolRow({ label, heading, note, toggle, toggleFor, form, formLab
         {note}
       </div>
       {form === null ? null : (
-        <RowAction opens aria-label={`${toggle}, ${toggleFor}`} aria-expanded={open} aria-controls={shown ? id : undefined}
-          onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>{toggle}</RowAction>
+        <button type="button" className={panel.toggle} aria-label={`${toggle}, ${toggleFor}`} aria-expanded={open} aria-controls={shown ? id : undefined}
+          onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>{toggle}</button>
       )}
       {shown ? <Form id={id} className={styles.form} aria-label={formLabel}>{form}</Form> : null}
       {children}

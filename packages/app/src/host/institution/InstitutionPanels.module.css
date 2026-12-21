@@ -40,6 +40,10 @@
 .toggle[aria-expanded="true"]::before { transform: translate(1.5px, -2px) rotate(45deg); }
 .toggle:is(:hover, :focus-visible) { color: var(--ink); }
 
+/* Facts of one line stand apart by space alone. */
+.facts { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.facts > span { min-inline-size: 0; }
+
 /* A quiet line among the tools of a course. */
 .line {
   margin: 0;
@@ -51,7 +55,7 @@
 }
 .line h3 {
   margin: 0;
-  font: 550 var(--dens-text, 14px)/1.4 var(--ff-ui);
+  font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui);
   color: var(--ink);
 }
 .line p { margin: 0; font-size: 13px; }

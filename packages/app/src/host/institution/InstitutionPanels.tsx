@@ -383,7 +383,10 @@ function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
         return (
           <ToolRow key={group.groupId} label={group.name} heading={group.name} toggle={g.assignOpen} toggleFor={group.name} formLabel={`${g.assignLabel}: ${group.name}`}
             note={<>
-              <p>{group.teachers.length === 0 ? t.noTeacher : `${group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: ${names(group)}`} · {count(group.students, t.students)}</p>
+              <p className={styles.facts}>
+                <span>{group.teachers.length === 0 ? t.noTeacher : `${group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: ${names(group)}`}</span>{" "}
+                <span>{count(group.students, t.students)}</span>
+              </p>
               {group.teachers.length === 0 ? <p>{t.noTeacherNote}</p> : null}
               {teachers !== null && options.length === 0 ? <p>{g.noTeachers}</p> : null}
             </>}

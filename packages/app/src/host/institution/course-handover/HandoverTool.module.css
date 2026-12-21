@@ -15,7 +15,7 @@
 .arrow { display: inline-flex; padding-block-end: 4px; color: var(--accent); font-size: 20px; }
 .arrow > svg { margin: 0; }
 .effects { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.effects strong { display: block; color: var(--ink); font-weight: 600; }
+.effects strong { display: block; color: var(--ink); font-weight: 500; }
 .note.note { margin: 16px 0 0; color: var(--ink-3); font-size: var(--fs-ui); }
 @media (max-width: 640px) {
   .change { gap: 10px; }
