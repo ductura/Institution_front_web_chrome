@@ -5,7 +5,7 @@ import { Button } from "@ductura/ui";
 
 import { addonsMessages as t } from "./messages.hr";
 import styles from "./SpeechControls.module.css";
-import { readAloud, speechSupport, startDictation, stopReading, type DictationEnd } from "./speech";
+import { dictationAvailable, readAloud, speechSupport, startDictation, stopReading, type DictationEnd } from "./speech";
 
 type Props = {
   /** Text to read: the selection, else the current paragraph. */
@@ -19,7 +19,8 @@ type Props = {
 };
 
 export function SpeechControls({ getText, onPhrase, editable, reading: showReading = true, renderDictation }: Props) {
-  const [support, setSupport] = useState<{ dictation: boolean; reading: boolean } | null>(null);
+  /** null until the browser has answered; dictation is offered only for on-device recognition. */
+  const [support, setSupport] = useState<{ dictation: boolean | null; reading: boolean } | null>(null);
   const [dictating, setDictating] = useState(false);
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState("");
@@ -32,12 +33,17 @@ export function SpeechControls({ getText, onPhrase, editable, reading: showReadi
   const canEdit = useRef(editable);
   canEdit.current = editable;
   useEffect(() => { if (!editable) stop.current?.(); }, [editable]);
-  useEffect(() => { setSupport(speechSupport()); return () => { stop.current?.(); stopReading(); }; }, []);
+  useEffect(() => {
+    let alive = true;
+    setSupport({ dictation: null, ...speechSupport() });
+    void dictationAvailable().then((dictation) => { if (alive) setSupport({ dictation, ...speechSupport() }); });
+    return () => { alive = false; stop.current?.(); stopReading(); };
+  }, []);
   const canDictate = Boolean(support?.dictation);
   const canRead = showReading && Boolean(support?.reading);
   if (!renderDictation) {
     if (support === null) return null;
-    if (!canDictate && !canRead) return showReading ? <p role="status" className={styles.error}>{t.unsupported}</p> : null;
+    if (!canDictate && !canRead) return showReading && support.dictation === false ? <p role="status" className={styles.error}>{t.unsupported}</p> : null;
   }
 
   const toggleDictation = () => {

@@ -10,7 +10,7 @@ import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
-import { speechSupport, startDictation } from "@/components/editor/addons/speech";
+import { dictationAvailable, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useMentorView } from "@/components/editor/experience/mentor-view";
 
@@ -176,6 +176,9 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // ED-CIJELI D55: dictation into the new-comment text; stops when the dialog closes.
   const [dictating, setDictating] = useState(false);
   const [dictateNote, setDictateNote] = useState<string | null>(null);
+  // "Diktiraj" exists only when the browser recognises Croatian on the device.
+  const [canDictate, setCanDictate] = useState(false);
+  useEffect(() => { void dictationAvailable().then((ok) => { if (alive.current) setCanDictate(ok); }); }, []);
   const stopDictation = useRef<(() => void) | null>(null);
   const toggleDictation = () => {
     if (stopDictation.current) { stopDictation.current(); return; }
@@ -745,13 +748,12 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
-        {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
-        <div className={`${o.flex} ${o.wrap}`}>
-          <button type="button" className={o.quiet} aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
-          {!speechSupport().dictation && <OglNote>{t.dictateOff}</OglNote>}
+        {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; recognition is on the device only. */}
+        {canDictate && <div className={`${o.flex} ${o.wrap}`}>
+          <button type="button" className={o.quiet} aria-pressed={dictating} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
           {dictating && <span role="status" className={o.note}>{t.dictateOn}</span>}
           {dictateNote && <span role="status" className={o.note}>{dictateNote}</span>}
-        </div>
+        </div>}
         {role === "teacher" && form.place && (
           <label className={o.check}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /><span>{t.saveAsTemplate}</span></label>
         )}

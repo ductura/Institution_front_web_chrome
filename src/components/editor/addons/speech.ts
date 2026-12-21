@@ -1,31 +1,53 @@
-/** Web Speech API wrappers. Everything runs in the browser; nothing is sent by Ductura. */
+/** Web Speech API wrappers. Dictation runs only with on-device recognition; there is no fallback to a remote one. */
 type Recognition = {
+  processLocally: boolean;
   lang: string; continuous: boolean; interimResults: boolean;
   onresult: ((event: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void; stop(): void;
 };
+type RecognitionClass = (new () => Recognition) & {
+  available?: (options: { langs: string[]; processLocally: boolean }) => Promise<string>;
+};
 type SpeechHost = {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
+  SpeechRecognition?: RecognitionClass;
+  webkitSpeechRecognition?: RecognitionClass;
   speechSynthesis?: { speak(utterance: unknown): void; cancel(): void };
   SpeechSynthesisUtterance?: new (text: string) => { lang: string; onend: (() => void) | null; onerror: (() => void) | null };
 };
 
 export const speechSupport = (host: SpeechHost = globalThis as SpeechHost) => ({
-  dictation: !!(host.SpeechRecognition ?? host.webkitSpeechRecognition),
   reading: !!(host.speechSynthesis && host.SpeechSynthesisUtterance),
 });
 
+const LANG = "hr-HR";
+/** Constructors the browser has confirmed to recognise Croatian on the device; only these may be started. */
+const onDevice = new WeakSet<RecognitionClass>();
+
+/** True only when the browser supports processLocally and Croatian is available on the device now. Never downloads anything. */
+export async function dictationAvailable(host: SpeechHost = globalThis as SpeechHost): Promise<boolean> {
+  const Ctor = host.SpeechRecognition ?? host.webkitSpeechRecognition;
+  if (!Ctor) return false;
+  let ok = false;
+  try {
+    ok = !!Ctor.prototype && "processLocally" in Ctor.prototype
+      && (await Ctor.available?.({ langs: [LANG], processLocally: true })) === "available";
+  } catch { /* a refused or broken check means no dictation */ }
+  if (ok) onDevice.add(Ctor); else onDevice.delete(Ctor);
+  return ok;
+}
+
 export type DictationEnd = "ended" | "denied" | "failed";
 
-/** Starts dictation in Croatian; only final phrases reach onText. Returns a stop function. */
+/** Starts on-device dictation in Croatian; only final phrases reach onText. Returns a stop function, or null
+ *  unless dictationAvailable() has confirmed this browser. */
 export function startDictation(onText: (phrase: string) => void, onEnd: (reason: DictationEnd) => void, host: SpeechHost = globalThis as SpeechHost): (() => void) | null {
   const Ctor = host.SpeechRecognition ?? host.webkitSpeechRecognition;
-  if (!Ctor) return null;
+  if (!Ctor || !onDevice.has(Ctor)) return null;
   const recognition = new Ctor();
-  recognition.lang = "hr-HR";
+  recognition.processLocally = true;
+  recognition.lang = LANG;
   recognition.continuous = true;
   recognition.interimResults = false;
   let reason: DictationEnd = "ended";
@@ -48,7 +70,7 @@ export function readAloud(text: string, onEnd: () => void, host: SpeechHost = gl
   if (!synth || !Utterance || !text.trim()) return false;
   synth.cancel();
   const utterance = new Utterance(text);
-  utterance.lang = "hr-HR";
+  utterance.lang = LANG;
   utterance.onend = onEnd;
   utterance.onerror = onEnd;
   synth.speak(utterance);

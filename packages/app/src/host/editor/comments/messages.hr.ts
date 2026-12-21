@@ -147,7 +147,6 @@ export const commentsHr = {
   dictate: "Diktiraj",
   dictateStop: "Stani",
   dictateOn: "Diktiranje je uključeno. Govorite, tekst se dodaje na kraj komentara.",
-  dictateOff: "Diktiranje nije dostupno u ovom pregledniku.",
   dictateFailed: "Diktiranje je prekinuto. Pokušajte ponovno.",
   dictateDenied: "Pristup mikrofonu nije dopušten. Dopustite ga u postavkama preglednika.",
   alongside: "Uz tekst",
