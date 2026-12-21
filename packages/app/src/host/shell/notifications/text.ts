@@ -132,7 +132,7 @@ export const digestSettingsText = {
   frequency: "Učestalost sažetka",
   frequencies: { off: "Isključeno", daily: "Dnevno", weekly: "Tjedno" },
   hour: "Sat slanja sažetka",
-  loading: "Učitavanje postavki sažetka",
+  loading: "Postavke sažetka još nisu učitane.",
   signedOut: "Prijavite se ponovno kako biste promijenili postavku.",
   failed: "Promjena nije spremljena. Pokušajte ponovno.",
   refused: "Ova vrijednost nije prihvaćena.",
