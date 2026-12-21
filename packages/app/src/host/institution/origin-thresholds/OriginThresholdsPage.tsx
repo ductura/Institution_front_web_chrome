@@ -192,7 +192,7 @@ function AdminForm({ call }: { call: () => ThresholdCall }) {
   }
   return <ThresholdsForm rows={state.rows} stale={state.stale} call={call} refresh={refresh} />;
 }
-const serverCall = () => createApi() as unknown as ThresholdCall;
+const serverCall = (): ThresholdCall => createApi();
 
 /**
  * /ustanova/pragovi (PIL-P1-PRAGOVI-ADMIN; P-1 rule 12): the institution administrator writes or removes
