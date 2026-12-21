@@ -1,18 +1,20 @@
 "use client";
 
 import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
 
 import { useHost } from "../../context";
+import { Outcome, type Said } from "../../shared/outcome/Outcome";
+import { useKeptRead } from "../../shared/outcome/use-kept-read";
 import { milestoneTemplateMessages as t } from "./messages.hr";
 import {
   MAX_MILESTONES, SUBMITS, changed, checkDraft, draftOf, emptyMilestone, isValid, move,
   type Draft, type DraftErrors, type DraftMilestone, type Submits, type TemplateVersion,
 } from "./model";
-import { readTemplate, saveTemplate, type TemplateRead } from "./read";
+import { readTemplate, saveTemplate } from "./read";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
 
@@ -43,14 +45,14 @@ function Current({ version }: { version: TemplateVersion | null }) {
   );
 }
 
-/** The form for the next version, over the version in force; keyed by it, so a reload resets the form. */
-function TemplateForm({ current, onSaved, onStale, onRefused }: {
-  current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onRefused: (kind: "signedOut" | "denied") => void;
+/** The form for the next version, over the version in force. After a 409 it keeps the draft and saves over the new version. */
+function TemplateForm({ current, onSaved, onStale, onSignedOut }: {
+  current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onSignedOut: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Said | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
   const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setFailure(null); setHint(null); };
@@ -68,8 +70,8 @@ function TemplateForm({ current, onSaved, onStale, onRefused }: {
     setBusy(false);
     if (result.kind === "saved") onSaved(result.version);
     else if (result.kind === "stale") onStale();
-    else if (result.kind === "signedOut" || result.kind === "denied") onRefused(result.kind);
-    else setFailure(result.kind === "invalid" ? t.invalid : t.formUnavailable);
+    else if (result.kind === "signedOut") onSignedOut();
+    else setFailure({ bad: true, text: result.kind === "invalid" ? t.invalid : result.kind === "denied" ? t.formDenied : t.formUnavailable });
   };
 
   const summary = [
@@ -117,64 +119,58 @@ function TemplateForm({ current, onSaved, onStale, onRefused }: {
         <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setFailure(null); setHint(null); }}>{t.reset}</Button>
       </div>
       {hint !== null && <p role="status">{hint}</p>}
-      {failure !== null && <p role="alert">{failure}</p>}
+      <Outcome said={failure} />
     </Card>
   );
 }
 
 /**
  * WEB-V16-ETAPE-ADMIN: the administrator edits the institution's milestone template over
- * institution.milestone-template.get/.put. Saving sends `expectedVersion`; a 409 reloads the version in force.
+ * institution.milestone-template.get/.put. Saving sends `expectedVersion`; a 409 reloads the version in force and keeps the draft.
  */
 export default function MilestoneTemplatePage() {
   const { date } = useRegion("hr");
   const { base } = useHost();
-  const [read, setRead] = useState<TemplateRead | { kind: "loading" }>({ kind: "loading" });
-  const [notice, setNotice] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const { read, rereadFailed, formKey, reload, saved, replace } = useKeptRead(readTemplate);
+  const [said, setSaid] = useState<Said | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    void readTemplate().then((result) => { if (active) setRead(result); });
-    return () => { active = false; };
-  }, [attempt]);
   useEffect(() => {
     if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/predlozak-etapa"));
   }, [read, base]);
 
-  if (read.kind === "loading") return <Card title={t.currentHeading} level={2}><p role="status">{t.loading}</p></Card>;
-  if (read.kind === "signedOut") return <Card title={t.currentHeading} level={2}><p role="alert">{t.signedOut}</p></Card>;
-  if (read.kind === "denied") return <Card title={t.currentHeading} level={2}><p role="alert">{t.denied}</p></Card>;
-  if (read.kind !== "ready") {
-    return (
-      <Card title={t.currentHeading} level={2}>
-        <p role="alert">{t.unavailable}</p>
-        <Button onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button>
-      </Card>
-    );
-  }
-  return (
-    <>
-      {notice !== null && <p role="status">{notice}</p>}
-      {stale && <p role="alert">{t.stale}</p>}
-      <Current version={read.current} />
-      <TemplateForm
-        key={read.current?.version ?? 0}
-        current={read.current}
-        onSaved={(n) => { setNotice(t.saved.replace("{n}", String(n))); setStale(false); reload(); }}
-        onStale={() => { setNotice(null); setStale(true); reload(); }}
-        onRefused={(kind) => setRead({ kind })}
-      />
-      {read.versions.length > 0 && (
-        <Card title={t.historyHeading} level={2}>
-          <DataTable
-            caption={t.historyCaption} columns={historyColumns(date)}
-            rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
-          />
+  const content = () => {
+    if (read.kind === "loading") return <Card title={t.currentHeading} level={2}><p role="status">{t.loading}</p></Card>;
+    if (read.kind === "signedOut") return <Card title={t.currentHeading} level={2}><p role="alert">{t.signedOut}</p></Card>;
+    if (read.kind === "denied") return <Card title={t.currentHeading} level={2}><p role="alert">{t.denied}</p></Card>;
+    if (read.kind !== "ready") {
+      return (
+        <Card title={t.currentHeading} level={2}>
+          <p role="alert">{t.unavailable}</p>
+          <Button onClick={reload}>{t.retry}</Button>
         </Card>
-      )}
-    </>
-  );
+      );
+    }
+    return (
+      <>
+        {rereadFailed && <><p role="alert">{t.rereadFailed}</p><Button tone="secondary" onClick={reload}>{t.retry}</Button></>}
+        <Current version={read.current} />
+        <TemplateForm
+          key={formKey}
+          current={read.current}
+          onSaved={(n) => { setSaid({ text: t.saved.replace("{n}", String(n)) }); saved(); }}
+          onStale={() => { setSaid({ text: t.stale, bad: true }); reload(); }}
+          onSignedOut={() => replace({ kind: "signedOut" })}
+        />
+        {read.versions.length > 0 && (
+          <Card title={t.historyHeading} level={2}>
+            <DataTable
+              caption={t.historyCaption} columns={historyColumns(date)}
+              rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
+            />
+          </Card>
+        )}
+      </>
+    );
+  };
+  return <><Outcome said={said} />{content()}</>;
 }

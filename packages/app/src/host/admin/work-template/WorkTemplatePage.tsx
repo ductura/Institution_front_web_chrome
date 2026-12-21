@@ -10,12 +10,14 @@ import { DeniedState, LoadAlert } from "../../states/States";
 
 import { useHost } from "../../context";
 import fields from "../../shared/form/form-fields.module.css";
+import { Outcome, type Said } from "../../shared/outcome/Outcome";
+import { useKeptRead } from "../../shared/outcome/use-kept-read";
 import { workTemplateMessages as t } from "./messages.hr";
 import {
   MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, withField,
   type Draft, type DraftErrors, type DraftSection, type TemplateVersion, type WorkType,
 } from "./model";
-import { readTemplate, saveTemplate, type TemplateRead } from "./read";
+import { readTemplate, saveTemplate } from "./read";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
 
@@ -46,14 +48,14 @@ function Current({ version }: { version: TemplateVersion | null }) {
     </Card>
   );
 }
-/** The form for the next version, over the version in force; keyed by type and version, so a reload resets the form. */
-function TemplateForm({ workType, current, onSaved, onStale, onRefused }: {
-  workType: WorkType; current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onRefused: (kind: "signedOut" | "denied") => void;
+/** The form for the next version, over the version in force. After a 409 it keeps the draft and saves over the new version. */
+function TemplateForm({ workType, current, onSaved, onStale, onSignedOut }: {
+  workType: WorkType; current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onSignedOut: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Said | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
   const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setFailure(null); setHint(null); };
@@ -71,8 +73,8 @@ function TemplateForm({ workType, current, onSaved, onStale, onRefused }: {
     setBusy(false);
     if (result.kind === "saved") onSaved(result.version);
     else if (result.kind === "stale") onStale();
-    else if (result.kind === "signedOut" || result.kind === "denied") onRefused(result.kind);
-    else setFailure(result.kind === "invalid" ? t.invalid : t.formUnavailable);
+    else if (result.kind === "signedOut") onSignedOut();
+    else setFailure({ bad: true, text: result.kind === "invalid" ? t.invalid : result.kind === "denied" ? t.formDenied : t.formUnavailable });
   };
 
   const summary = [
@@ -131,62 +133,57 @@ function TemplateForm({ workType, current, onSaved, onStale, onRefused }: {
               <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setFailure(null); setHint(null); }}>{t.reset}</Button>
             </div>
             {hint !== null && <p role="status" className={fields.message}>{hint}</p>}
-            {failure !== null && <LoadAlert body={failure} />}
+            <Outcome said={failure} className={fields.message} />
           </div>
         </Card>
       </div>
     </>
   );
 }
-/** The template of one type of work: reads and saves over institution.work-template.get/.put; a 409 reloads the version in force. */
+/** The template of one type of work: reads and saves over institution.work-template.get/.put; a 409 reloads the version in force and keeps the draft. */
 function TypeEditor({ workType }: { workType: WorkType }) {
   const { date } = useRegion("hr");
   const { base } = useHost();
-  const [read, setRead] = useState<TemplateRead | { kind: "loading" }>({ kind: "loading" });
-  const [notice, setNotice] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const load = useCallback(() => readTemplate(workType), [workType]);
+  const { read, rereadFailed, formKey, reload, saved, replace } = useKeptRead(load);
+  const [said, setSaid] = useState<Said | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    void readTemplate(workType).then((result) => { if (active) setRead(result); });
-    return () => { active = false; };
-  }, [workType, attempt]);
   useEffect(() => {
     if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/predlozak-rada"));
   }, [read, base]);
 
-  if (read.kind === "loading") return <Card level={2} title={t.currentHeading}><p role="status">{t.loading}</p></Card>;
-  // 401: only the redirect to the sign-in above, no text on the page (A3).
-  if (read.kind === "signedOut") return null;
-  if (read.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova/pregled")} />;
-  if (read.kind !== "ready") {
-    return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setRead({ kind: "loading" }); reload(); } }} />;
-  }
-  return (
-    <>
-      {notice !== null && <p role="status">{notice}</p>}
-      {stale && <LoadAlert body={t.stale} />}
-      <Current version={read.current} />
-      <TemplateForm
-        key={`${workType}-${read.current?.version ?? 0}`}
-        workType={workType}
-        current={read.current}
-        onSaved={(n) => { setNotice(t.saved.replace("{n}", String(n))); setStale(false); reload(); }}
-        onStale={() => { setNotice(null); setStale(true); reload(); }}
-        onRefused={(kind) => setRead({ kind })}
-      />
-      {read.versions.length > 0 && (
-        <Card level={2} title={t.historyHeading}>
-          <DataTable
-            caption={t.historyCaption} columns={historyColumns(date)}
-            rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
-          />
-        </Card>
-      )}
-    </>
-  );
+  const content = () => {
+    if (read.kind === "loading") return <Card level={2} title={t.currentHeading}><p role="status">{t.loading}</p></Card>;
+    // 401: only the redirect to the sign-in above, no text on the page (A3).
+    if (read.kind === "signedOut") return null;
+    if (read.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova/pregled")} />;
+    if (read.kind !== "ready") {
+      return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />;
+    }
+    return (
+      <>
+        {rereadFailed && <LoadAlert body={t.rereadFailed} retry={{ label: t.retry, onRetry: reload }} />}
+        <Current version={read.current} />
+        <TemplateForm
+          key={formKey}
+          workType={workType}
+          current={read.current}
+          onSaved={(n) => { setSaid({ text: t.saved.replace("{n}", String(n)) }); saved(); }}
+          onStale={() => { setSaid({ text: t.stale, bad: true }); reload(); }}
+          onSignedOut={() => replace({ kind: "signedOut" })}
+        />
+        {read.versions.length > 0 && (
+          <Card level={2} title={t.historyHeading}>
+            <DataTable
+              caption={t.historyCaption} columns={historyColumns(date)}
+              rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
+            />
+          </Card>
+        )}
+      </>
+    );
+  };
+  return <><Outcome said={said} className={fields.message} />{content()}</>;
 }
 
 /** WEB-V17-TEMPLATE-ADMIN: the administrator picks a type of work and edits its template (title page, sections, citation style). */

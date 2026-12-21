@@ -39,9 +39,11 @@ export const workTemplateMessages = {
   reset: "Vrati na verziju na snazi",
   saved: "Predložak je spremljen na poslužitelju kao verzija {n}.",
   noChange: "Nema promjena u odnosu na verziju na snazi.",
-  stale: "Predložak je u međuvremenu promijenjen. Prikazana je nova verzija; provjerite je i ponovite promjenu.",
+  stale: "Predložak je u međuvremenu promijenjen i vaš unos nije spremljen. Unos je ostao u obrascu: usporedite ga s verzijom na snazi i spremite ponovno.",
   invalid: "Predložak nije prihvaćen. Provjerite polja i pokušajte ponovno.",
-  formUnavailable: "Predložak nije spremljen na poslužitelju jer trenutačno nije dostupan. Pokušajte ponovno.",
+  formDenied: "Poslužitelj nije dopustio spremanje. Vaš unos je ostao u obrascu.",
+  formUnavailable: "Poslužitelj nije potvrdio spremanje, pa je predložak možda ipak spremljen. Vaš unos je ostao u obrascu; ponovno spremanje neće prepisati noviju verziju.",
+  rereadFailed: "Predložak nije ponovno učitan, pa je prikazano stanje prije zadnje radnje.",
   errorSummary: "Predložak nije spremljen na poslužitelju. Ispravite sljedeće:",
   errors: {
     tooMany: "Najviše je 30 odjeljaka.",
