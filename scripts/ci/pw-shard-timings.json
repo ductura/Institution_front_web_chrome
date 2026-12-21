@@ -106,6 +106,7 @@
   "e2e/other-tab.spec.ts": 36067,
   "e2e/podrijetlo-trazi.spec.ts": 16867,
   "e2e/pomoc-poglavlja.spec.ts": 8100,
+  "e2e/pragovi-podrijetla.spec.ts": 18100,
   "e2e/pregled-alati.spec.ts": 7067,
   "e2e/prilagodi-panel.spec.ts": 14333,
   "e2e/problem-reports-inbox.spec.ts": 5450,

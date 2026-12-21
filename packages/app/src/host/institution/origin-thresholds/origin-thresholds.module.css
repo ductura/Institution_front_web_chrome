@@ -1,0 +1,12 @@
+/* The two fields of a kind stay together on the right; the remove button stands before them. */
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--dens-gap, 12px); }
+.pair { display: inline-flex; align-items: center; gap: var(--space-2, 8px); }
+.end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--dens-gap, 12px); min-block-size: 44px; margin-block-start: 8px; }
+.end p { margin: 0; }
+
+/* On a phone the controls still end at the same edge in every row, and the button fits beside the fields. */
+@media (max-width: 640px) {
+  .controls { inline-size: 100%; column-gap: var(--space-2, 8px); }
+  .pair > .number { inline-size: 64px; }
+  .pair > .kind { inline-size: 140px; }
+}
