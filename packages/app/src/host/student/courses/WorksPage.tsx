@@ -16,6 +16,7 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
 import { archiveText } from "../portfolio/archive-messages.hr";
+import { deletionText } from "../work-deletion/messages.hr";
 import { useLastWorkspace } from "./WorksPage.resume";
 import { rowRoute } from "../home/model";
 import { homeText } from "../home/messages.hr";
@@ -142,6 +143,12 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
               {archiveText.title}<LinkArrow />
             </a>
             <span className={styles.archiveHint} id="archive-hint">Radovi iz završenih kolegija i izvoz za portfelj</span>
+          </div>
+          <div className={styles.archive}>
+            <a className={styles.archiveLink} href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">
+              {deletionText.title}<LinkArrow />
+            </a>
+            <span className={styles.archiveHint} id="deletion-hint">{deletionText.linkHint}</span>
           </div>
           {items.length === 0 ? (
             <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />

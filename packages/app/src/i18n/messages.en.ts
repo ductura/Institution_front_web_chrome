@@ -177,6 +177,7 @@ export const pageLabelsEn = {
   workAccess: "Access trail",
   lektaTools: "Lekta tools",
   studentArchive: "My archive",
+  studentWorkDeletion: "Deleting works",
   lektaSources: "Check against your own sources",
   lektaReport: "Lekta report of your work",
   lektaRepair: "Lekta repair of your work's format",

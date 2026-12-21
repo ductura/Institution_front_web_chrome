@@ -1,0 +1,29 @@
+/* Plain sections of rows, no cards. The row action looks like RowAction of #2776 and gives way to it once that lands. */
+.section { margin-block-start: 8px; }
+.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 500 1.8rem/1.2 var(--ff-display); letter-spacing: -0.02em; }
+.empty { margin: 0; padding-block: 16px; color: var(--ink-3); }
+.note { margin-block: 24px 0; }
+.name { display: block; font: 550 16px/1.4 var(--ff-ui); letter-spacing: normal; }
+.line { inline-size: 100%; }
+.page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.page li.row.row:hover { background: none; }
+.page .row:last-child { border-block-end: 0; }
+/* The class is repeated to stay above the button's own hover and disabled looks, which draw a grey box. */
+.page .rowAction.rowAction.rowAction.rowAction { min-block-size: 44px; min-inline-size: 44px; padding-inline: 0; border-color: transparent; background: none; color: var(--ink-3); font-weight: 550; white-space: nowrap; }
+/* The label shares its cell with the wider busy text; it keeps to the edge instead of the middle. */
+.page .rowAction > span { justify-items: end; }
+.page .rowAction.rowAction.rowAction.rowAction svg { color: var(--accent); }
+.page .rowAction.rowAction.rowAction.rowAction:not(:focus-visible) { box-shadow: none; }
+.page .rowAction.rowAction.rowAction.rowAction:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.form { max-inline-size: 640px; padding-block: 16px 8px; }
+.form .formActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-block: 20px 0; }
+@media (max-width: 640px) {
+  .page li.row.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
+  .page .row .rowAction.rowAction.rowAction.rowAction:not(.cancel) { justify-content: flex-start; inline-size: 100%; }
+  .page .row .rowAction > span { justify-items: start; }
+}
+/* The form unfolds below its row; "less motion" shows it at once. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .form { animation: open 210ms ease-out; }
+}
+@keyframes open { from { opacity: 0; translate: 0 -6px; } }

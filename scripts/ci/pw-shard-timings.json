@@ -146,6 +146,7 @@
   "e2e/stare-adrese.spec.ts": 8218,
   "e2e/start-work.spec.ts": 28333,
   "e2e/stopped-report.spec.ts": 133400,
+  "e2e/student-brisanje-radova.spec.ts": 30000,
   "e2e/student-ed71-prikaz-sadrzaj-prvi-redovi.spec.ts": 9133,
   "e2e/student-home-revision.spec.ts": 4300,
   "e2e/student-kolegij-stranica.spec.ts": 14033,
