@@ -112,8 +112,8 @@ function LevelSection({ title, lead, empty = t.levelEmpty, level, read, readOnly
     <Section title={title}>
       <p className="note">{lead}</p>
       {byGroup
-        ? grouped(rows).map(({ group, rows: members }) => (
-          <CalmGroup key={group ?? ""} heading={groupName(group)} count={members.length} open={group === "display"}>
+        ? grouped(rows).map(({ group, rows: members }, index) => (
+          <CalmGroup key={group ?? ""} heading={groupName(group)} count={members.length} open={index === 0}>
             {list(members, groupName(group))}
           </CalmGroup>
         ))

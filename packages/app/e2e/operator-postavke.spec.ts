@@ -1,6 +1,6 @@
 // MI-POSTAVKE over a fake institution server (page.route); invented data only (the contract's vectors).
 // The settings in one place: the own ones, the security key, the network and security level (ARH-S5: only the
-// application administrator writes it), the network keys of the institution's level and the IP rules (manage_ip_rules, no route yet: shown as not available).
+// application administrator writes it), the network keys of the institution's level and the IP rules (manage_ip_rules, no route yet: the page says they are set on the server).
 import AxeBuilder from "@axe-core/playwright";
 import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
@@ -75,7 +75,7 @@ test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
     await settingsServer(page, { status: 404, json: body("settings.values.get", "other-course") });
     await page.goto("/aplikacija/operater/postavke");
     await expect(page.getByText("Ove postavke vaš račun ne može vidjeti.")).toBeVisible();
-    await expect(page.getByLabel("Manje pokreta u sučelju")).toBeVisible();
+    await expect(page.getByLabel("Podsjetnik prije roka")).toBeVisible();
   });
 
   test("the faculty's administrator opens it too; the network level is the server's to refuse (DOPUNA 10. 12.)", async ({ page }) => {
@@ -84,7 +84,7 @@ test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
     await page.goto("/aplikacija/operater/postavke");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke");
     await expect(page.getByText("Ove postavke vaš račun ne može vidjeti.")).toBeVisible();
-    await expect(page.getByLabel("Manje pokreta u sučelju")).toBeVisible();
+    await expect(page.getByLabel("Podsjetnik prije roka")).toBeVisible();
     expect(await serious(page)).toEqual([]);
   });
 

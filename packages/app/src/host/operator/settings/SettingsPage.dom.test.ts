@@ -161,19 +161,19 @@ describe("Postavke mrežnog inženjera", () => {
     expect(seen.find((s) => s.method === "PUT")?.body).toEqual({ level: "network_security", course: null, key, value: null, locked: false, min: 30, max: 90 });
   });
 
-  it("switches the own reduced motion on through the server", async () => {
+  it("switches an own setting off through the server", async () => {
     const seen = stub();
     await mount();
-    await act(async () => { input("display.reduced_motion").click(); });
+    await act(async () => { input("view.show_completed").click(); });
     await settle();
-    expect(seen.find((s) => s.method === "PUT")?.body).toEqual({ level: "personal", course: null, key: "display.reduced_motion", value: true, locked: false, min: null, max: null });
+    expect(seen.find((s) => s.method === "PUT")?.body).toEqual({ level: "personal", course: null, key: "view.show_completed", value: false, locked: false, min: null, max: null });
   });
 
   it("for the faculty's administrator shows the network level as refused (the server's 404) and their own settings", async () => {
     stub({ network_security: () => answerOf("settings.values.get", "other-course"), appAdmin: NOT_APP_ADMIN });
     await mount("admin");
     expect(text()).toContain(t.levelDenied);
-    expect(input("display.reduced_motion")).not.toBeNull();
+    expect(input("view.show_completed")).not.toBeNull();
     expect(field("network.session_idle_minutes")).toBeNull();
     await audit();
   });
@@ -183,7 +183,7 @@ describe("Postavke mrežnog inženjera", () => {
     await mount();
     expect(text()).toContain(t.levelDenied);
     expect(text()).not.toContain(t.levelEmpty);
-    expect(field("display.reduced_motion")).not.toBeNull();
+    expect(field("view.show_completed")).not.toBeNull();
     await audit();
   });
 
@@ -214,7 +214,7 @@ describe("ARH-S5: who writes the network values", () => {
     expect(field(key).querySelector("button")).toBeNull();
     expect(seen.some((s) => s.path.includes("level=institution"))).toBe(false);
     // The own settings stay changeable.
-    expect(input("display.reduced_motion").disabled).toBe(false);
+    expect(input("view.show_completed").disabled).toBe(false);
     await audit();
   });
 
@@ -363,6 +363,8 @@ describe("ARH-S5: what stays on the page around a save", () => {
     await mount();
     const shown = [...host!.querySelectorAll("[data-setting]")].map((row) => row.getAttribute("data-setting")!);
     expect(shown).toContain(key);
-    expect(shown.filter((name) => /^(notifications\.(email|push)|privacy|network\.rate_limit_)/.test(name))).toEqual([]);
+    expect(shown.filter((name) => /^(notifications\.(email|push|quiet)|display|a11y|editor|sound|privacy|teacher|messages\.(notify|read_receipts|enter_sends)|network\.rate_limit_)/.test(name))).toEqual([]);
+    // The first group stands open, so the page never starts as closed headings only.
+    expect(host!.querySelector("details")!.open).toBe(true);
   });
 });
