@@ -1,16 +1,21 @@
 /**
- * Interface text of "Postavke" of the network engineer (MI-POSTAVKE): settings.catalogue.get,
- * settings.values.get and settings.values.put on the personal and the network and security level.
+ * Interface text of "Postavke" (MI-POSTAVKE, ARH-S5): settings.catalogue.get, settings.values.get and
+ * settings.values.put on the personal, the institution and the network and security level.
  */
 export const operatorSettingsMessages = {
   title: "Postavke",
-  lead: "Vaše postavke, sigurnosni ključ i mrežna pravila koja smijete mijenjati, na jednom mjestu. Prikazuju se samo nazivi postavki i vrijednosti, bez podataka o osobama.",
+  lead: "Vaše postavke, sigurnosni ključ i mrežna pravila koja vrijede za vaš račun, na jednom mjestu. Prikazuju se samo nazivi postavki i vrijednosti, bez podataka o osobama.",
   unavailable: "Postavke trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušajte ponovno",
   ownTitle: "Vaše postavke",
   ownLead: "Vrijede samo za vaš račun.",
   networkTitle: "Mreža i sigurnost",
   networkLead: "Vrijede za cijeli sustav. Promjena se bilježi s vremenom, starom i novom vrijednošću.",
+  networkReadOnly: "Vrijede za cijeli sustav. Mijenja ih samo administrator aplikacije.",
+  networkUnknown: "Vrijede za cijeli sustav. Trenutačno nije moguće provjeriti smijete li ih mijenjati, pa su prikazane samo za čitanje.",
+  institutionTitle: "Mreža na razini ustanove",
+  institutionLead: "Vrijede za vašu ustanovu, unutar granica koje postavlja razina „Mreža i sigurnost”. Promjena se bilježi s vremenom, starom i novom vrijednošću.",
+  institutionEmpty: "Ustanova zasad ne može imati vlastite mrežne postavke. Vrijede one iz odjeljka „Mreža i sigurnost”.",
   levelDenied: "Ove postavke vaš račun ne može vidjeti.",
   levelUnavailable: "Ove postavke trenutačno nije moguće učitati.",
   levelEmpty: "Na ovoj razini nema postavki.",

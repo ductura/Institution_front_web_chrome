@@ -9,7 +9,7 @@ export type SettingRow = {
   /** The value that holds for the caller now: the level's own row, else what it inherits, else the default. */
   value: SettingValue;
   /** "own" when the level holds its own row; otherwise the source the value comes from. */
-  source: "own" | "default" | ShownLevel | "course" | "institution" | "system";
+  source: "own" | "default" | ShownLevel | "course" | "system";
   /** The level's own row's bound, sent back unchanged on a save. */
   bound: SettingBound;
   /** The narrowest limits a new value must keep: the catalogue's and a higher level's bound. */
@@ -79,6 +79,11 @@ export const HELD_KEYS: readonly string[] = ["notifications.email"];
 /** The per-kind e-mail switches the catalogue now carries (notifications.email.rokovi, ...) are held for the same reason. */
 const HELD_PREFIXES: readonly string[] = ["notifications.email."];
 const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+/** The network keys of a level: the only ones this page offers at the institution's level. */
+export function networkRows(rows: readonly SettingRow[]): SettingRow[] {
+  return rows.filter((row) => row.key.startsWith("network."));
+}
 
 export function shownRows(rows: readonly SettingRow[]): SettingRow[] {
   return rows.filter((row) => !isHeld(row.key));
