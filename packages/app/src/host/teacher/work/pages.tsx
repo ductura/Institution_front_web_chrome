@@ -22,6 +22,7 @@ import RecordLimits from "@/components/teacher/RecordLimits";
 import { selectedRange, selectInBlock } from "@/components/teacher/selection";
 import { useProcessSummary } from "@/components/teacher/SummaryCard";
 import { useComments } from "@/components/teacher/TeacherComments";
+import { commentDrafts } from "../comments/comment-drafts";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
 import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
@@ -181,7 +182,7 @@ function OpenWork({ documentId, path, view, session }: {
   const milestones = <KindWorkReview documentId={documentId} current={current} />;
   return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
     <SlidesOrWork documentId={documentId} path={path} below={milestones}
-      fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
+      fallback={<LiveWork key={session.tag} documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
 /**
@@ -224,6 +225,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
   const comments = useComments(documentId, current, !stopped);
+  const revoked = stopped || comments.outcome?.kind === "forbidden" || comments.outcome?.kind === "signedOut";
+  const forms = useMemo(() => commentDrafts(documentId), [documentId, session.tag, revoked]);
   const textRef = useRef<HTMLDivElement>(null);
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
   const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";
@@ -243,7 +246,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
     setChecked(null);
   }, [checked]);
   // INT-15: a new comment names the revision of the text on screen.
-  const revision = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
+  const { revision, commentState, refresh: refreshRevision } = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
@@ -296,9 +299,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
         comments={stopped ? null : <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
               ? workHref + VIEWS.replay.suffix : undefined} consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
-              draft={draft} revision={revision} insert={insertion}
+              forms={forms} draft={draft} revision={revision} commentState={commentState} refreshRevision={refreshRevision} insert={insertion}
               textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
-              onDraftDone={() => setDraft(null)}
+              onDraftDone={() => setDraft(now => now === draft ? null : now)}
               onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
                 if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
               }} />}

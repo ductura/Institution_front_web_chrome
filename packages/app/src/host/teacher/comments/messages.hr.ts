@@ -18,6 +18,8 @@ export const teacherCommentsMessages = {
   empty: "Još nema komentara.",
   stale: "Osvježavanje komentara nije uspjelo. Prikazani su posljednji učitani komentari.",
   threadTitle: "Komentar uz „{quote}”",
+  confirmVersion: (revision: number) => `Koristi skicu za verziju ${revision}`,
+  changedRevision: "Verzija rada se promijenila. Komentar je sačuvan u obrascu. Prije ponovnog slanja provjerite tekst rada.",
   missingSelection: "Odabrani tekst više nije na istom mjestu. Prije slanja ponovno označite tekst u radu.",
   newTitle: "Novi komentar",
   newLabel: "Novi komentar",

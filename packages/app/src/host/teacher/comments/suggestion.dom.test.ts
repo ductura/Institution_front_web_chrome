@@ -12,6 +12,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { PlanContext } from "../n06/PlanContext";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import { teacherCommentsMessages as t } from "./messages.hr";
+import { commentDrafts, type CommentDrafts } from "./comment-drafts";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
 const calls = vi.hoisted(() => ({
@@ -35,9 +36,13 @@ const S = "cccccccc-0000-4000-8000-000000000001";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ replayHref, missing = false, draft = ANCHOR, revision = 3, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+const render = async ({ documentId = "d1", forms, replayHref, missing = false, draft = ANCHOR, revision = 3, commentState, refreshRevision, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+  documentId?: string;
+  forms?: CommentDrafts;
   replayHref?: string;
   revision?: number | null;
+  commentState?: import("@/client/shown-versions").CommentState;
+  refreshRevision?: () => void;
   omitCreated?: (threadId: string) => void;
   missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
@@ -45,9 +50,9 @@ const render = async ({ replayHref, missing = false, draft = ANCHOR, revision = 
   root ??= createRoot(host);
   await act(async () => {
     const panel = createElement(TeacherCommentsPanel, {
-      documentId: "d1", replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
+      documentId, forms, replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
         { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
-      ], draft, revision,
+      ], draft, revision, commentState, refreshRevision,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
     });
     root!.render(omitCreated ? createElement(PlanContext.Provider,
@@ -95,6 +100,9 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
     await render({ revision: 4, onDraftDone: done });
     expect(field(t.newLabel).value).toBe("Pojasnite odabir.");
     expect(category().value).toBe("must");
+    expect(calls.revision).not.toHaveBeenCalled();
+    expect(submit().disabled).toBe(true);
+    await act(async () => [...form().querySelectorAll("button")].find(b => b.textContent === t.confirmVersion(4))!.click());
     expect(calls.revision).not.toHaveBeenCalled();
     await send();
     expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odabir.", ANCHOR, 4,
@@ -366,5 +374,111 @@ describe("the comment button without a marked passage", () => {
     expect(form().textContent).toContain(t.missingSelection);
     await send();
     expect(calls.revision).not.toHaveBeenCalled();
+  });
+});
+
+it.each([true, false])("preserves the form and rechecks the revision without resending after conflict, proposal %s", async proposal => {
+  const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false };
+  const refreshRevision = vi.fn();
+  const call = proposal ? calls.suggestion : calls.revision;
+  call.mockResolvedValue("conflict");
+  await render({ commentState, refreshRevision });
+  await type(t.newLabel, "Pojasnite.");
+  if (proposal) await type(t.suggestion.label, "Zamjena");
+  await send();
+  expect(call).toHaveBeenCalledOnce();
+  expect(call.mock.calls[0]?.at(-1)).toEqual({ commentState });
+  expect(refreshRevision).toHaveBeenCalledOnce();
+  expect(alert()).toBe(proposal ? t.suggestion.errors.conflict : t.changedRevision);
+  await render({ revision: null });
+  expect(field(t.newLabel).value).toBe("Pojasnite.");
+  if (proposal) expect(field(t.suggestion.label).value).toBe("Zamjena");
+  expect(call).toHaveBeenCalledOnce();
+});
+
+describe("work-scoped comment drafts", () => {
+  const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false };
+  const leave = () => act(async () => { root!.render(null); });
+  const open = () => act(async () => host!.querySelector<HTMLButtonElement>("[data-new-comment]")!.click());
+
+  it("does not adopt a revision received after the first keystroke", async () => {
+    const forms = commentDrafts("d1");
+    await render({ forms, revision: null });
+    await type(t.newLabel, "Pojasnite.");
+    await render({ forms, commentState });
+    expect(submit().disabled).toBe(true);
+    expect(form().textContent).toContain(t.confirmVersion(3));
+  });
+
+  it("keeps the proposal through pending and requires confirmation before using a new revision", async () => {
+    const forms = commentDrafts("d1");
+    await render({ forms, commentState });
+    await type(t.newLabel, "Pojasnite.");
+    await type(t.suggestion.label, "Zamjena");
+    await chooseKind("must");
+    await leave();
+    await render({ forms, revision: null });
+    expect(submit().disabled).toBe(true);
+    const changed = { ...commentState, revision: 4, submitted: true };
+    await render({ forms, revision: 4, commentState: changed });
+    expect(field(t.newLabel).value).toBe("Pojasnite.");
+    expect(field(t.suggestion.label).value).toBe("Zamjena");
+    expect(category().value).toBe("must");
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    const confirm = [...form().querySelectorAll("button")].find(button => button.textContent === t.confirmVersion(4))!;
+    await act(async () => confirm.click());
+    expect(calls.suggestion).not.toHaveBeenCalled();
+    calls.suggestion.mockResolvedValue("ok");
+    await send();
+    expect(calls.suggestion).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite.", ANCHOR, 4, "Zamjena",
+      expect.any(Function), { commentState: changed }, undefined, "must");
+    await leave();
+    await render({ forms, revision: 4, commentState: changed });
+    expect(field(t.newLabel).value).toBe("");
+  });
+
+  it("keeps a picked paragraph separate from a selection and refuses another document or new session", async () => {
+    const forms = commentDrafts("d1");
+    await render({ forms, draft: null });
+    await open();
+    await type(t.wholeLabel, "Za cijeli rad.");
+    await act(async () => {
+      const field = form().querySelector("select")!;
+      field.value = S;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await type(t.suggestion.label, "Novi tekst");
+    await leave();
+    await render({ forms });
+    expect(field(t.newLabel).value).toBe("");
+    await type(t.newLabel, "Za izbor.");
+    await render({ forms, documentId: "d2" });
+    expect(field(t.newLabel).value).toBe("");
+    await render({ forms: commentDrafts("d1") });
+    expect(field(t.newLabel).value).toBe("");
+    await render({ forms, draft: null });
+    await open();
+    expect(field(t.wholeLabel).value).toBe("Za cijeli rad.");
+    expect(field(t.suggestion.label).value).toBe("Novi tekst");
+    expect(form().querySelector("select")!.value).toBe(S);
+    expect(calls.suggestion).not.toHaveBeenCalled();
+  });
+
+  it("locks a remounted form until its original request resolves, preserving the rejected body", async () => {
+    const forms = commentDrafts("d1");
+    let finish!: (value: SuggestionCommentOutcome) => void;
+    calls.revision.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await render({ forms });
+    await type(t.newLabel, "Prva skica.");
+    await send();
+    await leave();
+    await render({ forms });
+    expect(submit().disabled).toBe(true);
+    await send();
+    await act(async () => finish("unavailable"));
+    expect(calls.revision).toHaveBeenCalledOnce();
+    expect(field(t.newLabel).value).toBe("Prva skica.");
+    expect(submit().disabled).toBe(false);
   });
 });
