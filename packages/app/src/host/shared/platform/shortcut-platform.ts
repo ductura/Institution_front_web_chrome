@@ -33,9 +33,9 @@ function portableKeys(windows: string, mac: string): string {
   return [...choices].join(" ili ");
 }
 
-/** Standalone editor hint. Keep both variants if the device provides no reliable answer. */
+/** Standalone editor hint. Keep both variants for Apple mobile external keyboards and unknown devices. */
 export function editorShortcutLabel(platform: ShortcutPlatform, control: string, command: string): string {
-  if (editorShortcutUsesMac(platform)) return commandSymbol(command);
+  if (platform === "macos") return commandSymbol(command);
   return platform === "windows" ? control : portableKeys(control, command);
 }
 
