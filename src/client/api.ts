@@ -320,19 +320,34 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
   return { ...schema, properties: { ...fields, conversations: { ...rows, items: conversation } } };
 }
 
-// The v4 server adds replay maps, and API 1.408.0 (Institution_server #1865) lets profile.me.get answer
-// with an empty `roles` and the optional flags `operator` and `appAdmin`. Remove a supplement when the
-// generated extract catches up. The profile itself stays closed.
+// The v4 server adds optional profile fields and replay maps. Remove this supplement when
+// the generated extract catches up. Keep the profile and its unit closed.
+// SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
+// one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
-  const fields = schema.properties as Record<string, Schema>;
-  const { roles } = fields;
-  if (typeof roles !== "object") return schema;
+  const { roles } = schema.properties as Record<string, Schema>;
   return {
     ...schema,
-    properties: { operator: { type: "boolean" }, appAdmin: { type: "boolean" }, ...fields, roles: { ...roles, minItems: 0 } },
+    properties: {
+      mentorshipEligible: { type: "boolean" },
+      operator: { type: "boolean" },
+      appAdmin: { type: "boolean" },
+      unit: { anyOf: [
+        { type: "null" },
+        {
+          type: "object", additionalProperties: false, required: ["slug", "displayName"],
+          properties: {
+            slug: { type: "string", minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            displayName: { anyOf: [{ type: "string" }, { type: "null" }] },
+          },
+        },
+      ] },
+      ...schema.properties,
+      ...(typeof roles === "object" ? { roles: { ...roles, minItems: 0 } } : {}),
+    },
   };
 }
 
