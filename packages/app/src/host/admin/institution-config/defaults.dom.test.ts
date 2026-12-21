@@ -71,7 +71,8 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(field("citation.style").querySelector("select")!.value).toBe("apa");
     expect(field("citation.style").textContent).toContain(t.faculty.own);
     expect(field("lekta.profile").textContent).toContain(t.faculty.inherited);
-    expect(text()).not.toContain("notifications.email");
+    // Nothing reads these keys yet (or they wait for the pilot), so they are not offered.
+    expect(host!.querySelectorAll('[data-setting^="notifications.email"], [data-setting^="notifications.push"], [data-setting^="privacy."]')).toHaveLength(0);
     // Names, never the catalogue's identifiers.
     const shown = [...host!.querySelectorAll<HTMLElement>("[data-setting]")];
     expect(shown.length).toBeGreaterThan(2);
@@ -94,7 +95,7 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(text()).toContain(t.saved);
   });
 
-  it("„Vrati zadano” uklanja redak fakulteta", async () => {
+  it("„Vrati naslijeđeno” uklanja redak fakulteta", async () => {
     const { puts } = stub(() => json(level([{ key: "citation.style", value: "apa", bound: null }])));
     await mount();
     await click(t.faculty.reset, field("citation.style"));
@@ -132,13 +133,64 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(puts).toEqual([expect.objectContaining({ key: "sound.enabled", value: null, locked: false })]);
   });
 
-  it.each([[404, t.problems.denied], [409, t.problems.bound], [422, t.problems.invalid], [500, t.problems.unavailable]])("odbijeno spremanje (%i) nije uspjeh", async (status, message) => {
+  it.each([[404, t.problems.denied], [409, t.problems.bound], [422, t.problems.invalid], [403, t.problems.unavailable], [500, t.problems.unconfirmed]])("odbijeno spremanje (%i) nije uspjeh", async (status, message) => {
     stub(() => json(level()), () => json({ error: "refused" }, status));
     await mount();
     await choose("citation.style", "ieee");
     await click(t.faculty.save, field("citation.style"));
     expect(field("citation.style").querySelector("[role=alert]")!.textContent).toBe(message);
     expect(text()).not.toContain(t.saved);
+  });
+
+  it("pad ponovnog čitanja ne briše potvrdu, spremljenu vrijednost ni nespremljen odabir drugog polja", async () => {
+    let fail = false;
+    stub(() => (fail ? json({ error: "refused" }, 503) : json(level())));
+    await mount();
+    const other = [...field("lekta.profile").querySelectorAll("option")].at(-1)!.value;
+    expect(other).not.toBe(field("lekta.profile").querySelector("select")!.value);
+    await choose("lekta.profile", other);
+    await choose("citation.style", "ieee");
+    fail = true;
+    await click(t.faculty.save, field("citation.style"));
+    expect(field("citation.style").querySelector("select")!.value).toBe("ieee");
+    expect(field("citation.style").querySelector("[role=status]")!.textContent).toBe(t.saved);
+    expect(field("citation.style").textContent).toContain(t.faculty.own);
+    expect(field("lekta.profile").querySelector("select")!.value).toBe(other);
+    // Back to the inherited value, also without a new read.
+    await click(t.faculty.reset, field("citation.style"));
+    expect(field("citation.style").querySelector("select")!.value).toBe("fpzg");
+    expect(field("citation.style").textContent).toContain(t.faculty.inherited);
+  });
+
+  it("nakon 409 ponovno čita razinu, a polje zaključano u međuvremenu pokazuje vrijednost s poslužitelja", async () => {
+    let locked = false;
+    const { reads } = stub(() => json(locked ? level([], [{ key: "citation.style", value: "chicago", bound: { locked: true } }]) : level()), () => json({ error: "refused" }, 409));
+    await mount();
+    await choose("citation.style", "ieee");
+    locked = true;
+    const before = reads.length;
+    await click(t.faculty.save, field("citation.style"));
+    expect(reads.length).toBeGreaterThan(before);
+    const select = field("citation.style").querySelector("select")!;
+    expect([select.value, select.disabled]).toEqual(["chicago", true]);
+    expect(field("citation.style").querySelector("[role=alert]")!.textContent).toBe(t.problems.bound);
+  });
+
+  it("nova promjena briše staru poruku o spremanju", async () => {
+    stub(() => json(level()));
+    await mount();
+    await choose("citation.style", "ieee");
+    await click(t.faculty.save, field("citation.style"));
+    expect(text()).toContain(t.saved);
+    await choose("citation.style", "apa");
+    expect(text()).not.toContain(t.saved);
+  });
+
+  it("vrijednost usred rečenice počinje malim slovom, a ime grada velikim", async () => {
+    stub(() => json(level()));
+    await mount();
+    expect(field("display.theme").textContent).toContain("Zadano: prema uređaju.");
+    expect(field("locale.time_zone").textContent).toMatch(/Zadano: \p{Lu}/u);
   });
 
   it.each([[404, t.denied], [500, t.unavailable]])("odbijeno čitanje (%i) nije prazan popis", async (status, message) => {

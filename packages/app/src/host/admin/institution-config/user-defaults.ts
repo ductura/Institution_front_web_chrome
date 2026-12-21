@@ -35,7 +35,7 @@ export type UserDefaultRow = {
 };
 
 /** A key the faculty sets for itself (no personal level): what holds now, and whether a higher level has locked it. */
-export type FacultyRow = UserDefaultRow & { effective: DefaultValue; lockedAbove: boolean };
+export type FacultyRow = UserDefaultRow & { effective: DefaultValue; inherited: DefaultValue; lockedAbove: boolean };
 
 export type UserDefaultsRead = { kind: "ready"; rows: readonly UserDefaultRow[]; faculty: readonly FacultyRow[] } | { kind: "denied" | "unavailable" };
 
@@ -79,7 +79,8 @@ export function buildFacultyRows(catalogue: Catalogue, level: LevelValues): Facu
     if (entry === undefined) return [];
     const row = rowFrom(entry, level);
     const above = level.inherited.find((v) => v.key === key);
-    return [{ ...row, effective: row.value ?? above?.value ?? entry.default, lockedAbove: isLocked(above?.bound) }];
+    const inherited = above?.value ?? entry.default;
+    return [{ ...row, effective: row.value ?? inherited, inherited, lockedAbove: isLocked(above?.bound) }];
   });
 }
 
@@ -96,6 +97,20 @@ export async function readUserDefaults(options?: ApiOptions): Promise<UserDefaul
   }
 }
 
+/** The confirmed value stands on the page at once, so a failed read afterwards never brings the old one back. */
+export function withSavedDefault(before: UserDefaultsRead | null, key: string, value: DefaultValue | null, locked: boolean): UserDefaultsRead | null {
+  if (before?.kind !== "ready") return before;
+  return {
+    kind: "ready",
+    rows: before.rows.map((row) => (row.key === key ? { ...row, value, locked } : row)),
+    faculty: before.faculty.map((row) => (row.key === key ? { ...row, value, locked, effective: value ?? row.inherited } : row)),
+  };
+}
+
+/** What the page shows after reading again: a read that failed keeps what was shown, a refusal replaces it. */
+export const readAgain = (before: UserDefaultsRead | null, after: UserDefaultsRead): UserDefaultsRead =>
+  before?.kind === "ready" && after.kind === "unavailable" ? before : after;
+
 /** The check before sending; the server checks again. */
 export function checkDefault(row: UserDefaultRow, value: DefaultValue | null): boolean {
   if (value === null) return true;
@@ -104,7 +119,8 @@ export function checkDefault(row: UserDefaultRow, value: DefaultValue | null): b
   return typeof value === "number" && Number.isInteger(value) && (row.min === null || value >= row.min) && (row.max === null || value <= row.max);
 }
 
-export type SaveDefaultResult = { kind: "saved"; changed: boolean } | { kind: "invalid" | "denied" | "bound" | "unavailable" };
+/** "unconfirmed": the request left and no readable answer came back, so the server may have saved the value or not. */
+export type SaveDefaultResult = { kind: "saved"; changed: boolean } | { kind: "invalid" | "denied" | "bound" | "unconfirmed" | "unavailable" };
 
 /** Sets the start value and the lock of one key. `value` null with no lock removes the row, so the built-in value holds again. */
 export async function saveUserDefault(row: UserDefaultRow, value: DefaultValue | null, locked: boolean, options?: ApiOptions): Promise<SaveDefaultResult> {
@@ -116,8 +132,9 @@ export async function saveUserDefault(row: UserDefaultRow, value: DefaultValue |
     if (result.status === 409) return { kind: "bound" };
     if (result.status === 422) return { kind: "invalid" };
     // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable", like the operator page.
+    if (result.status >= 500 || (result.status >= 200 && result.status < 300)) return { kind: "unconfirmed" };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unconfirmed" };
   }
   return { kind: "unavailable" };
 }

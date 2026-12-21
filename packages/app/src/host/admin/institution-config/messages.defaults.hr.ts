@@ -14,7 +14,7 @@ export const defaultsMessages = {
     inherited: "Fakultet nije postavio svoju vrijednost, pa vrijedi zadana.",
     lockedAbove: "Vrijednost je određena za cijelu aplikaciju i fakultet je ne može mijenjati.",
     save: "Spremi",
-    reset: "Vrati zadano",
+    reset: "Vrati naslijeđeno",
     saving: "Spremanje…",
   },
   users: {
@@ -43,6 +43,7 @@ export const defaultsMessages = {
     bound: "Vrijednost prelazi granicu više razine. Na poslužitelju se ništa nije promijenilo.",
     invalid: "Poslužitelj nije prihvatio vrijednost. Ništa se nije promijenilo.",
     // A lost answer may have been applied, so the text does not claim that nothing changed.
-    unavailable: "Spremanje nije potvrđeno. Osvježite stranicu i provjerite vrijednost.",
+    unconfirmed: "Spremanje nije potvrđeno. Osvježite stranicu i provjerite vrijednost.",
+    unavailable: "Spremanje trenutačno nije moguće. Na poslužitelju se ništa nije promijenilo.",
   },
 } as const;

@@ -20,6 +20,8 @@
 
 .control { display: inline-flex; align-items: center; justify-content: flex-end; inline-size: 88px; min-block-size: 44px; }
 .control[data-wide] { inline-size: 220px; }
+.control[data-wide="names"] { inline-size: 420px; }
+.setting.setting > :has(> .control[data-wide="names"]) { gap: var(--dens-gap, 12px); }
 .control:has(input[type="checkbox"]) { inline-size: 44px; justify-content: center; }
 .control input[type="checkbox"] { inline-size: 20px; block-size: 20px; margin: 0; }
 .control :is(input:not([type="checkbox"]), select) { inline-size: 100%; font-size: var(--dens-text, 14px); }
@@ -32,7 +34,7 @@
 
 @media (max-width: 640px) {
   .dense li.setting.setting { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; }
-  /* The control keeps its place on the right in every row; an action goes under it. */
-  .setting.setting > div:has(> .control) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
-  .control[data-wide] { inline-size: 160px; }
+  /* A list of names keeps its place on the right in every row; the action goes under it. */
+  .setting.setting > :has(> .control[data-wide="names"]) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
+  .control[data-wide][data-wide] { inline-size: 160px; }
 }

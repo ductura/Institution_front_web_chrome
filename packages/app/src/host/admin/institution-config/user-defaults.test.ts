@@ -76,11 +76,12 @@ describe("zadane postavke korisnika: spremanje", () => {
     await expect(saveUserDefault(rowOf(), null, true, { baseUrl, fetchImpl })).resolves.toEqual({ kind: "invalid" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
-  it.each([[404, "denied"], [409, "bound"], [422, "invalid"], [503, "unavailable"]])("odgovor %s je %s", async (status, kind) => {
+  it.each([[404, "denied"], [409, "bound"], [422, "invalid"], [403, "unavailable"], [503, "unconfirmed"]])("odgovor %s je %s", async (status, kind) => {
     await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => err(status) })).resolves.toEqual({ kind });
   });
-  it("prekid mreže je nedostupno", async () => {
-    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unavailable" });
+  it("prekid mreže i nečitljiv uspjeh nisu potvrda", async () => {
+    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unconfirmed" });
+    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => new Response("not json", { status: 200 }) })).resolves.toEqual({ kind: "unconfirmed" });
   });
   it("izmjena se prepoznaje po vrijednosti i zaključavanju", () => {
     expect(isChanged(rowOf(), null, false)).toBe(false);
