@@ -19,6 +19,15 @@ async function open(page: Page, role: "student" | "teacher" | "sample") {
   await expect(page.locator("[data-work-scroll] .ProseMirror p").first()).toBeVisible();
 }
 
+// WebKit can dispatch the scale change after the first stable frames of a resize.
+// Wait for the requested scale and the manuscript itself, not just for the controls.
+async function settledEditor(page: Page, zoom: number) {
+  await expect.poll(() => page.evaluate(() => Number(getComputedStyle(document.body).zoom))).toBe(zoom);
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await settle(page);
+  await expect(page.locator("[data-work-scroll] > [data-sheet-theme]")).toBeVisible();
+}
+
 // The sample is a different work. Compare its geometry, type, colors and panels
 // against both roles, and compare actual line breaks only for identical text.
 async function measure(page: Page, sample: boolean) {
@@ -127,8 +136,7 @@ test("paper, header, toolbar and dock follow the sample across draft breakpoints
       // ED-TECNA-LJESTVICA caps zoom at 1 for a 760px-high window. Check all
       // physical coordinates against the reference at native scale, even at 1920.
       if (index !== 0) await page.setViewportSize({ width, height: width === 1920 ? 760 : 844 });
-      await page.evaluate(async () => { await document.fonts.ready; });
-      await settle(page);
+      await settledEditor(page, 1);
       const metrics = await measure(page, role === "sample");
       expect.soft(metrics.zoom, `${role} ${view} native zoom`).toBe(1);
       expect.soft(metrics.visibleContent, `${role} ${view} visible manuscript and controls`).toBe(true);
@@ -163,7 +171,7 @@ test("paper, header, toolbar and dock follow the sample across draft breakpoints
         // exercise stays at 100%. Compare CSS dimensions to the exercise and
         // the complete rendered geometry between roles, including the gutters.
         await page.setViewportSize({ width, height: 844 });
-        await settle(page);
+        await settledEditor(page, role === "sample" ? 1 : 1.11);
         const wide = await measure(page, role === "sample");
         expect.soft(wide.zoom, `${role} wide zoom`).toBe(role === "sample" ? 1 : 1.11);
         expect.soft(wide.visibleContent, `${role} wide manuscript and controls`).toBe(true);
