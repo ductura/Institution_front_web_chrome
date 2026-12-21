@@ -9,14 +9,15 @@
  * KaTeX's HTML is the only markup injected, and `trust` is off in `renderTex`.
  */
 
-import { Button, Dialog } from "@ductura/ui";
+import { Button, Dialog, useUiLocale } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import "katex/dist/katex.min.css";
-
 import styles from "../shell/ogl-dialog.module.css";
+import previewStyles from "./FormulaPreview.module.css";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
-import { formulaDialogHr as t } from "./messages.hr.ts";
+import { formulaDialogEn } from "./messages.en.ts";
+import { formulaDialogHr } from "./messages.hr.ts";
 import { renderTex } from "./render.ts";
 import { FORMULA_TEMPLATES, applyTemplate, hasHoles, nextHole } from "./templates.ts";
 
@@ -33,6 +34,7 @@ export type FormulaDialogProps = {
 };
 
 export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose }: FormulaDialogProps) {
+  const t = useUiLocale() === "en" ? formulaDialogEn : formulaDialogHr;
   const [tex, setTex] = useState(initialTex);
   const [refused, setRefused] = useState(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
@@ -65,14 +67,19 @@ export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose 
       if (at && field.current) { field.current.focus(); field.current.setSelectionRange(at[0], at[1]); }
     });
   };
+  const selectBlank = (el: HTMLTextAreaElement) => {
+    const at = nextHole(tex, el.selectionEnd);
+    if (at === -1) return false;
+    el.focus();
+    el.setSelectionRange(at, at + 1);
+    return true;
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Tab" || event.shiftKey) return;
-    const at = nextHole(tex, event.currentTarget.selectionEnd);
-    if (at === -1) return;
+    if (!selectBlank(event.currentTarget)) return;
     event.preventDefault();
     // The shared Dialog would otherwise move the focus on to the next control.
     event.stopPropagation();
-    event.currentTarget.setSelectionRange(at, at + 1);
   };
   const confirm = () => {
     if (!canConfirm) return;
@@ -97,7 +104,13 @@ export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose 
         <textarea ref={field} value={tex} rows={3} spellCheck={false} placeholder={t.placeholder}
           onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
         <small className={styles.note}>{t.counter(limit.length, limit.max)}</small></label>
-      <div className={styles.soft} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>
+      {holes && (
+        <Button type="button" tone="quiet" onMouseDown={event => event.preventDefault()}
+          onClick={() => { if (field.current) selectBlank(field.current); }}>
+          {t.nextBlank}
+        </Button>
+      )}
+      <div className={`${styles.soft} ${previewStyles.preview}`} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>
         {typed && limit.reason !== "too-long"
           // KaTeX output with trust off; the only markup this component injects.
           ? <span dangerouslySetInnerHTML={{ __html: preview.html }} />
