@@ -20,7 +20,7 @@ import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop
 import { canonicalToTiptapV3 } from "../../../../../editor-core/src/editor/interop-v3";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import {
-  createEditorExtensions, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
+  coreExtensionsFor, createEditorExtensions, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
 } from "../../../../../editor-core/src/editor/schema";
 import { createApi } from "../../../../../../src/client/api";
 import { readAttachment, type AttachmentRead } from "../../../../../../src/client/work-attachments";
@@ -103,9 +103,11 @@ export function ReadOnlySheetText({ document, marks, onRange, label, insideReade
     const element = host.current;
     if (!element) return;
     const start = latest.current;
+    const extensions = [...start.extensions(), ChapterNumbers, ReadOnlyLook];
     const made = new Editor({
       element,
-      extensions: [...start.extensions(), ChapterNumbers, ReadOnlyLook],
+      extensions,
+      enableCoreExtensions: coreExtensionsFor(extensions),
       content: start.content as never,
       editable: false,
       injectCSS: false,
