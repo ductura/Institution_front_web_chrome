@@ -5,7 +5,7 @@ import { Button, CalmRow, CalmRows, Dialog, PageState, SearchField, Select, Text
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
-import { decideDeadlineRequest, readDeadlineRequests, type DecisionDraft, type DecisionOutcome } from "../../../../../../src/client/deadline-requests";
+import { decideDeadlineRequest, readDeadlineRequests, type DeadlineRequest, type DecisionDraft, type DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { zagrebInstant } from "../../../../../../src/lib/i18n/zagreb";
 import { useHost } from "../../context";
 import { leafDate } from "../../student/home/format";
@@ -31,9 +31,9 @@ const readLate: LateExceptionsRead = (assignmentId) => readLateExceptions(create
 
 /** The students' requests of one assignment (NF-S-PRODULJ-NAST-WEB) and the teacher's decision on one. */
 export type RequestsReader = (assignmentId: string) => ReturnType<typeof readDeadlineRequests>;
-export type DecideRequestCall = (assignmentId: string, requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
+export type DecideRequestCall = (assignmentId: string, request: Pick<DeadlineRequest, "id" | "kind">, draft: DecisionDraft) => Promise<DecisionOutcome>;
 const readRequestsList: RequestsReader = (assignmentId) => readDeadlineRequests(createApi(), assignmentId);
-const decideRequestCall: DecideRequestCall = (assignmentId, requestId, draft) => decideDeadlineRequest(createApi(), assignmentId, requestId, draft);
+const decideRequestCall: DecideRequestCall = (assignmentId, request, draft) => decideDeadlineRequest(createApi(), assignmentId, request, draft);
 
 /** Folds case and diacritics, so "dakovic" finds "Đaković". */
 const fold = (value: string): string => value.toLocaleLowerCase("hr").replace(/đ/g, "d").normalize("NFD").replace(/\p{M}/gu, "");
@@ -143,11 +143,11 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   }
 
   /** One decision; the lists are read again after it, so an approval shows at once in "Produljeni rokovi" and the exceptions. */
-  async function decide(requestId: string, draft: DecisionDraft): Promise<DecisionOutcome> {
+  async function decide(request: Pick<DeadlineRequest, "id" | "kind">, draft: DecisionDraft): Promise<DecisionOutcome> {
     setRequestNote(null);
     let outcome: DecisionOutcome;
     try {
-      outcome = await decideRequest(assignmentId, requestId, draft);
+      outcome = await decideRequest(assignmentId, request, draft);
     } catch {
       outcome = { kind: "nepoznato" };
     }

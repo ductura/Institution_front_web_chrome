@@ -1,5 +1,5 @@
 // NF-S-PRODULJ-NAST-WEB: the teacher's inbox of students' requests on "Produljenje roka". An approval is made through
-// teacher.deadline-request-decision.post and shows at once in the list "Produljeni rokovi"; a decline changes no
+// teacher.extension-request-decision.post (ARH-E1; read from teacher.extension-requests.get) and shows at once in the list "Produljeni rokovi"; a decline changes no
 // deadline; the open count is on the task card of "Moji kolegiji"; no figure per student. axe at 390 and 1280 px in
 // both themes, and the keyboard. The server is faked per test and keeps the state a decision changes; invented data only.
 import AxeBuilder from "@axe-core/playwright";
@@ -26,8 +26,8 @@ const student = (studentId: string, givenName: string) => ({
 });
 type Req = { id: string; studentId: string; proposedAt: string; state: string } & Record<string, unknown>;
 const request = (id: string, studentId: string, proposedAt: string, over: Record<string, unknown> = {}): Req => ({
-  id, studentId, kind: "extension", proposedAt, reason: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
-  decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
+  id, studentId, reasonId: null, proposedAt, note: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
+  decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, extensionId: null, ...over,
 });
 
 /** The faked server: a decision turns the request into approved/declined and an approval adds the extension. */
@@ -51,8 +51,12 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
   await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => route.request().method() === "GET"
     ? route.fulfill(json({ extensions: state.extensions })) : route.fallback());
   await page.route(`**/api/v1/teacher/assignments/${A1}/late-exceptions`, (route) => route.fulfill(json({ exceptions: [] })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests/*/decision`, async (route) => {
+  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests`, (route) => route.fulfill(json({ requests: state.requests })));
+  // The old list names the same extension requests (one table on the server); the inbox keeps only late submissions.
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
+    id: r.id, studentId: r.studentId, kind: "extension", proposedAt: r.proposedAt, reason: r.note, state: r.state, response: r.response,
+    decidedBy: r.decidedBy, createdAt: r.createdAt, decidedAt: r.decidedAt, recordId: r.extensionId })) })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests/*/decision`, async (route) => {
     const id = route.request().url().split("/").at(-2)!;
     const body = route.request().postDataJSON() as { decision: "approve" | "decline" };
     state.decisions.push({ id, ...body });
@@ -60,7 +64,7 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
     if (found === undefined || found.state !== "pending") return route.fulfill(json({ error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409, requestId: R1 }, 409));
     if (body.decision === "approve" && opts.refuseApproval) return route.fulfill(json({ error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid", status: 422, requestId: R1 }, 422));
     const decided = { ...found, state: body.decision === "approve" ? "approved" : "declined", decidedBy: TEACHER, decidedAt: "2026-12-10T10:00:00.000Z",
-      recordId: body.decision === "approve" ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41" : null };
+      extensionId: body.decision === "approve" ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41" : null };
     state.requests = state.requests.map((r) => (r.id === id ? decided : r));
     if (body.decision === "approve") {
       state.extensions.push({ id: "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", scope: "one", studentId: found.studentId, previousDueAt: DUE,
