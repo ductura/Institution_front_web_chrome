@@ -27,7 +27,7 @@ describe("defenseCards", () => {
   it("takes no numbers from the reference list", () => {
     const cards = chapters([
       h("Zaključak"), p("Dobit je 5 %."),
-      h("5. Literatura"), p("Izmišljeni, A. (2020). Knjiga, 300 g papira."),
+      h("5. Literatura"), p("Autor, A. (2020). Knjiga, 300 g papira."),
       h("Prilozi"), p("Tablica do 9 m."),
     ]);
     expect(cards.map((c) => c.numbers.map((n) => n.value))).toEqual([["5"], [], []]);
