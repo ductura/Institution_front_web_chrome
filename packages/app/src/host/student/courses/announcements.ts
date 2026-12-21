@@ -63,7 +63,7 @@ export async function readAnnouncements(
 ): Promise<AnnouncementsRead> {
   if (courseId === "") return { kind: "unavailable" };
   try {
-    const result = await (call ?? (createApi() as unknown as AnnouncementsReadCall))(role === "teacher" ? "teacher.course-announcements.get" : "student.course-announcements.get", {
+    const result = await (call ?? createApi())(role === "teacher" ? "teacher.course-announcements.get" : "student.course-announcements.get", {
       params: { courseId }, query: before === undefined ? {} : { before }, body: undefined,
     });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 403 ? "denied" : "unavailable" };

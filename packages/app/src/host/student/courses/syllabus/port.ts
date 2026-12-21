@@ -13,7 +13,7 @@ export type SyllabusRead =
   | { kind: "none" }
   | { kind: "signedOut" } | { kind: "forbidden" } | { kind: "missing" } | { kind: "unavailable" };
 
-const real: SyllabusCall = (id, input) => (createApi() as unknown as SyllabusCall)(id, input);
+const real: SyllabusCall = (id, input) => createApi()(id, input);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function readSyllabus(courseId: string, call: SyllabusCall = real): Promise<SyllabusRead> {

@@ -17,7 +17,7 @@ export type PlanWrite =
 
 export type Role = "student" | "teacher";
 
-const real: PlanCall = (id, input) => (createApi() as unknown as PlanCall)(id, input);
+const real: PlanCall = (id, input) => createApi()(id, input);
 const NO = { query: undefined } as const;
 
 function failure(reply: { status: number; code?: string } | null | undefined): "signedOut" | "forbidden" | "missing" | "invalid" | "unconfirmed" {
