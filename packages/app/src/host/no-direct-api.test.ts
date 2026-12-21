@@ -32,7 +32,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   "editor/sources-mention/required-literature.ts": 1,
   "editor/work/review/ReviewHost.tsx": 1,
   "editor/work-history/WorkHistoryHost.tsx": 1,
-  "institution/usage-metrics/UsageMetricsPage.tsx": 1,
   "nastavnik/kolegiji/CourseCodesRoot.tsx": 1,
   "pages.tsx": 1,
   "shell/notifications/ShellNotifications.tsx": 2,
