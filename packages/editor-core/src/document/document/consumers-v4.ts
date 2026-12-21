@@ -23,12 +23,18 @@ import { marksV4Key } from "./validate-marks-v4";
 
 /** Marks of one type once, in canonical order (contract §3); the first wins. */
 export function canonicalMarksV4(marks: readonly MarkV4[]): MarkV4[] {
+  if (marks.length === 0) return [];
   const byType = new Map<string, MarkV4>();
   for (const mark of marks) {
     if (!byType.has(markV4Type(mark))) byType.set(markV4Type(mark), mark);
   }
   // MARK_V5_ORDER is MARK_V4_ORDER with `strike`, which no v4 text holds.
-  return MARK_V5_ORDER.flatMap((type) => (byType.has(type) ? [byType.get(type)!] : []));
+  const result: MarkV4[] = [];
+  for (const type of MARK_V5_ORDER) {
+    const mark = byType.get(type);
+    if (mark !== undefined) result.push(mark);
+  }
+  return result;
 }
 
 function normalizeChildren(children: readonly InlineNodeV4[]): InlineNodeV4[] {
@@ -45,7 +51,9 @@ function normalizeChildren(children: readonly InlineNodeV4[]): InlineNodeV4[] {
       result[result.length - 1] = { type: "text", text: previous.text + child.text, marks: previous.marks };
       continue;
     }
-    result.push({ type: "text", text: child.text, marks: structuredClone(marks) });
+    // canonicalMarksV4 already returned a fresh array. Only attribute marks can share mutable data.
+    const owned = marks.some(mark => typeof mark !== "string") ? structuredClone(marks) : marks;
+    result.push({ type: "text", text: child.text, marks: owned });
   }
   return result;
 }
@@ -59,8 +67,11 @@ function normalizeNode(node: DocumentNodeV4): DocumentNodeV4 {
       return structuredClone(node);
     case "box":
       return { ...node, children: node.children.map((child) => normalizeNode(child) as ParagraphNodeV4) };
-    default:
-      return { ...structuredClone(node), children: normalizeChildren(node.children) } as DocumentNodeV4;
+    default: {
+      // Rebuild children once, without cloning the entire subtree and immediately discarding the copy.
+      const { children, ...fields } = node;
+      return { ...structuredClone(fields), children: normalizeChildren(children) } as DocumentNodeV4;
+    }
   }
 }
 
