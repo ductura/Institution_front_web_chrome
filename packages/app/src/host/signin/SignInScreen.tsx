@@ -5,12 +5,14 @@ import type { ReactNode } from "react";
 
 import { ThemeSwitch } from "@ductura/ui";
 
+import { signInHref } from "../../../../../src/client/api";
 import { appHref } from "../../../../../src/components/shell/nav";
 import { messagesFor } from "../../../../../src/lib/i18n/locale";
 import { useLocale } from "../../i18n";
 import { DisplayPrefs } from "../public/DisplayPrefs";
 import { Mark } from "../public/landing/Mark";
 import { SignOutDialogButton } from "../SignOut";
+import EnrolForm from "../student/enrol/EnrolForm";
 import s from "./SignIn.module.css";
 import { FOOTER_LINKS, type SignInView } from "./sign-in-view";
 import { signInTextFor } from "./text";
@@ -30,6 +32,8 @@ export type SignInScreenProps = {
   onStart: () => void;
   /** The base the app is served under ("/aplikacija"); the footer links are built on it. */
   base?: string;
+  /** ARH-B1a: with it, `noRole` is the "nepotvrđen" state: the enrolment code, then the session is read again. */
+  onEnrolled?: () => void;
 };
 
 function Arrow() {
@@ -72,7 +76,7 @@ function Layers() {
  * AAI@EduHr is the only way in (D-09): no role picker, e-mail or password
  * field; the button is a link to the login route, so it works without script.
  */
-export default function SignInScreen({ view, href, onStart, base = "" }: SignInScreenProps) {
+export default function SignInScreen({ view, href, onStart, base = "", onEnrolled }: SignInScreenProps) {
   const { work, app, locale } = useLocale();
   const p = work.prijava;
   const extra = signInTextFor(locale);
@@ -181,6 +185,25 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
         </div>
       </>
     );
+  } else if (view === "noRole" && onEnrolled) {
+    // ARH-B1a (O5): a student joins a course with a code; a teacher or staff member waits for the administrator.
+    content = (
+      <>
+        {heading("prijava-naslov")}
+        <div className={s.state} aria-labelledby="prijava-kartica">
+          <h2 id="prijava-kartica" className={s.stateTitle}>{extra.unconfirmedTitle}</h2>
+          <p className={s.text}>{extra.unconfirmedBody}</p>
+          <p className={s.text}>{extra.unconfirmedStudent}</p>
+          <div className={s.enrol}>
+            <EnrolForm signInHref={signInHref()} navigate={(to) => window.location.assign(to)} onEnrolled={onEnrolled} />
+          </div>
+          <p className={s.text}>{extra.unconfirmedStaff}</p>
+          <div className={s.actions}>
+            <SignOutDialogButton className={s.plain} />
+          </div>
+        </div>
+      </>
+    );
   } else if (view === "noRole") {
     content = (
       <>
@@ -260,6 +283,6 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
 }
 
 /** The card of an account signed in through AAI@EduHr that the server answered 403: no role (A-5), outside the shell. */
-export function NoRoleScreen() {
-  return <SignInScreen view="noRole" href="/" onStart={() => undefined} />;
+export function NoRoleScreen({ onEnrolled }: { onEnrolled?: () => void }) {
+  return <SignInScreen view="noRole" href="/" onStart={() => undefined} onEnrolled={onEnrolled} />;
 }

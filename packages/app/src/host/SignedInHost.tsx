@@ -28,6 +28,7 @@ import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
+import { isUnconfirmed } from "./signin/unconfirmed";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
 import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
@@ -131,7 +132,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     : <RouteLoading label={hostText.loading} />;
   if (signedOutPage !== null && session.kind !== "signedIn") return <>{signedOutPage}</>;
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
-  if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
+  // ARH-B1a: no role yet (403 today, empty roles after ARH-B1b): the code reads the session again once it holds.
+  if (session.kind === "unavailable" && isUnconfirmed(session)) return <NoRoleScreen onEnrolled={load} />;
   if (session.kind === "unavailable") {
     if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load} />;
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
@@ -143,6 +145,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
   if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
   if (secondFactor.gate !== "pass") return <SecondFactorScreen gate={secondFactor.gate} recheck={secondFactor.recheck} />;
+  // A shelled public page ("Kako Ductura radi") stays open to a person without a role.
+  if (!keepsSignIn && isUnconfirmed(session)) return <NoRoleScreen onEnrolled={load} />;
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side
