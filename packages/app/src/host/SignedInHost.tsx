@@ -10,7 +10,7 @@ import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
 import { goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
-import { barFor, browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, type Page } from "../routes";
+import { barFor, browserRoute, parentOf, publicPage, resolve, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
 import { isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
@@ -44,6 +44,8 @@ import { guideLink } from "./help/guide";
 import { startRedirect } from "./shell/start-page";
 import { useStartPage } from "./shell/use-start-page";
 import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
+import { useActiveSpace } from "./shell/active-space/use-active-space";
+import { SpaceSwitch } from "./shell/active-space/SpaceSwitch";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -83,13 +85,14 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
   const visits = useVisits(signedIn);
-  const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
   const person = signedIn === null ? null : { role: signedIn.role ?? "", institutionSlug, displayName: signedIn.displayName ?? null };
   const pinsStore = person === null ? null : pinsKey(person);
   // The same opaque person keeps the bell's archive apart on a shared computer.
   const owner = person === null ? undefined : personKey(person);
+  // ARH-B3: the active space (one of the person's roles) leads the navigation and the menu; ROLE_ORDER only picks the default.
+  const { space: role, spaces, choose } = useActiveSpace(owner, signedIn?.roles ?? null, route, institutionSlug);
   const mutes = useMemo(() => role === "student" ? muteQueue() : null, [owner, role]);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
@@ -193,7 +196,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
             ...guideLink(role, link, catalogues.app.pages),
           ]}
-          help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+          help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
+            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}

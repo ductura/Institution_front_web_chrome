@@ -114,6 +114,17 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
   });
 
+  it("removes the active space a person chose, from this browser and from the tab (ARH-B3)", () => {
+    const space = `ductura.aktivni-prostor.v1:${ANA}`;
+    const local = memory([space, "ductura.theme"]);
+    const tab = memory([space]);
+    forgetPersonOnDevice(local, tab);
+    expect([...local.data.keys()]).toEqual(["ductura.theme"]);
+    expect([...tab.data.keys()]).toEqual([]);
+    expect(isKept(space)).toBe(false);
+    expect(isPersonalNote(space)).toBe(false);
+  });
+
   it("keeps open notes without an owner where they are, for the first person who signs in", () => {
     const local = memory(NOTES);
     forgetPersonOnDevice(local, null);
@@ -292,6 +303,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura-platform-probe",
   // PROC-DODATAK-WORD: the Word pane's link token per document (packages/dodatak-word/src/pohrana.ts): a credential, so it goes.
   "ductura.dodatak-word.v1",
+  // ARH-B3: the active space chosen per person (packages/app/src/host/shell/active-space): tied to the person, so it goes.
+  "ductura.aktivni-prostor.v1",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
