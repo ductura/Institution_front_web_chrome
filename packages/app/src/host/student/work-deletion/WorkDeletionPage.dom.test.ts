@@ -84,6 +84,14 @@ describe("Brisanje radova", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.trash.late);
   });
 
+  it("explains a team's work, which the server answers as not found", async () => {
+    await mount(deps({ move: async () => ({ kind: "gone" }) }));
+    await press(MOVE);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.failed.gone);
+    expect(t.failed.gone).toContain("zajednički rad tima");
+    expect(button(MOVE)).toBeTruthy();
+  });
+
   it("offers no restore for a draft past its deadline", async () => {
     await mount(deps({ trash: async () => ({ kind: "ok", drafts: [{ documentId: "k1", trashedAt: "2026-01-01T12:00:00.000Z", purgeAfter: "2026-01-31T12:00:00.000Z" }] }) }));
     expect(button(RESTORE)).toBeUndefined();

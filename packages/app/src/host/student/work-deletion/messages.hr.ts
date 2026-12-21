@@ -17,7 +17,7 @@ export const deletionText = {
     move: "Premjesti u koš",
     moving: "Premještam…",
     moved: (name: string) => `Nacrt „${name}” je u košu.`,
-    refused: "Nacrt se ne može premjestiti u koš. Predani rad i zajednički rad tima ne brišu se ovdje.",
+    refused: "Nacrt se ne može premjestiti u koš jer je već predan.",
   },
   trash: {
     title: "Koš",
@@ -47,10 +47,10 @@ export const deletionText = {
     sending: "Šaljem zahtjev…",
     cancel: "Odustani",
     sent: (name: string) => `Zahtjev za brisanje rada „${name}” je poslan.`,
-    refused: "Za ovaj rad ne možete zatražiti brisanje. Zahtjev za zajednički rad tima ne šalje se ovdje.",
+    refused: "Za ovaj rad sada ne možete zatražiti brisanje. Provjerite stanje na popisu.",
   },
   failed: {
-    gone: "Rad nije pronađen.",
+    gone: "Rad nije pronađen ili je zajednički rad tima, koji se ne može brisati ovdje.",
     denied: "Ova radnja nije dostupna za Vaš račun.",
     unavailable: "Nije poznato je li radnja uspjela. Provjerite stanje na popisu pa pokušajte ponovno.",
   },
