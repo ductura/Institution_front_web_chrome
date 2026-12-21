@@ -1,15 +1,17 @@
 "use client";
 
-import { Button, Card, Dialog, Notice, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 import { useRef, useState } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import styles from "./InstitutionPanels.module.css";
 import { newCourseMessages as t } from "./messages.hr";
 import {
   AI_POLICIES, checkNewCourse, createCourse, formYears, NAME_MAX,
   type CreateOutcome, type FieldErrors, type NewCourseFields,
 } from "./new-course";
+import { PlainSection } from "./Plain";
 import type { TeacherRoles } from "./reads";
 import { displayName, yearLabel } from "./views";
 
@@ -94,7 +96,7 @@ function CourseFields({ form, years, teachers, unnamed }: FieldsProps) {
         options={years.map((year) => ({ value: year, label: yearLabel(year) }))} onChange={set("academicYear")} />
       <Select label={t.aiPolicy} value={fields.aiPolicy} disabled={working} error={message("aiPolicy")}
         options={AI_POLICIES.map((value) => ({ value, label: policies[value] }))} onChange={set("aiPolicy")} />
-      {teachers === null ? <Notice tone="warn">{t.teachersUnavailable}</Notice> : teachers.length === 0 ? <Notice>{t.noTeachers}</Notice> : (
+      {teachers === null ? <p>{t.teachersUnavailable}</p> : teachers.length === 0 ? <p>{t.noTeachers}</p> : (
         <Select label={t.holder} value={known ? fields.holderId : ""} placeholder={t.holderPlaceholder} disabled={working}
           error={message("holderId") ?? (fields.holderId !== "" && !known ? t.nextYear.holderGone : undefined)}
           options={teachers.map((teacher) => ({ value: teacher.personId, label: displayName(teacher.name, unnamed) }))}
@@ -125,12 +127,12 @@ export function NewCourseCard({ knownYears, teachers, unnamed, onCreated, onEnde
   const form = useCourseForm(initial, onCreated, onEnded);
   const disabled = teachers === null || teachers.length === 0;
   return (
-    <Card level={2} title={t.heading}>
+    <PlainSection title={t.heading}>
       <p>{t.lead}</p>
-      <CourseFields form={form} years={years} teachers={teachers} unnamed={unnamed} />
+      <div className={styles.fields}><CourseFields form={form} years={years} teachers={teachers} unnamed={unnamed} /></div>
       <div role="alert">{form.failure === null ? null : <p>{failureLine(form.failure)}</p>}</div>
       <Button busy={form.working} disabled={disabled} onClick={() => void form.send()}>{form.working ? t.busy : t.submit}</Button>
-    </Card>
+    </PlainSection>
   );
 }
 

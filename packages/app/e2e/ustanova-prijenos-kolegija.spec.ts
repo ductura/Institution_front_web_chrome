@@ -30,6 +30,9 @@ async function open(page: Page, fake: Fake) {
   });
   await page.goto("/aplikacija/ustanova/kolegiji");
   await page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true }).click();
+  // Daniel 21. 12.: the form opens on request.
+  await expect(page.getByLabel("Novi nositelj")).toHaveCount(0);
+  await page.getByRole("button", { name: "Odaberi nositelja, Ogledni seminar", exact: true }).click();
 }
 const tool = (page: Page) => page.getByRole("region", { name: "Prijenos nositeljstva: Ogledni seminar" });
 async function ask(page: Page) {

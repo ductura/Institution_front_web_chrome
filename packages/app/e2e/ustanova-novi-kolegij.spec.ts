@@ -2,7 +2,7 @@
 // for 2027/2028 from the course of 2026/2027 with one confirmation; a 409 and a 422 are said and nothing is shown as
 // created. Invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
-import { setTheme } from "./a11y/check";
+import { setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const COURSE = "11111111-1111-4111-8111-111111111111";
@@ -54,11 +54,17 @@ async function openForm(page: Page) {
 
 async function openTeamAndForm(page: Page) {
   await page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true }).click();
+  // Daniel 21. 12.: the teacher of a group is chosen in a form that opens on request.
+  await page.getByRole("button", { name: "Dodaj nastavnika, Grupa A", exact: true }).click();
   await openForm(page);
 }
 
-const serious = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze())
-  .violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+// Measured once the rows' entrance has settled: colours caught halfway through a fade are not the screen's contrast.
+const serious = async (page: Page) => {
+  await settle(page);
+  return (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze())
+    .violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+};
 
 for (const width of [320, 390, 1280]) {
   test(`VIZ-POLIR-3: confirmed teacher options fit at ${width} px`, async ({ page }) => {

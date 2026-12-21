@@ -1,6 +1,7 @@
 /** ARH-D4: the text of the course handover on /ustanova/kolegiji. */
 export const handoverMessages = {
   heading: "Prijenos nositeljstva",
+  open: "Odaberi nositelja",
   label: "Novi nositelj",
   hint: "Možete odabrati potvrđenog nastavnika iz tima kolegija.",
   placeholder: "Odaberite nastavnika",

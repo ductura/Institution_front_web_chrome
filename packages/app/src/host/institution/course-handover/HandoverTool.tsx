@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Dialog, KeyValueList, Notice, Select } from "@ductura/ui";
+import { Button, Dialog, KeyValueList, Select } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
 import styles from "../InstitutionPanels.module.css";
+import { ToolRow } from "../Plain";
 import type { InstitutionCourse, TeacherRoles } from "../reads";
 import { displayName } from "../views";
 import { handoverCandidates, handOverCourse, type HandoverOutcome } from "./handover";
@@ -59,16 +60,16 @@ export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: 
   const unknown = phase === "unknown";
   const points = [...(course.holder === null ? [t.points.noHolder] : [t.points.ends, t.points.mentorships]), t.points.students, t.points.trail];
   return (
-    <section aria-label={`${t.heading}: ${course.name}`}>
-      <h3>{t.heading}</h3>
-      {teachers === null ? <Notice tone="warn">{t.teachersUnavailable}</Notice> : candidates.length === 0 ? <Notice>{t.none}</Notice> : (
+    <ToolRow label={`${t.heading}: ${course.name}`} heading={t.heading} toggle={t.open} toggleFor={course.name}
+      note={teachers === null ? <p>{t.teachersUnavailable}</p> : candidates.length === 0 ? <p>{t.none}</p> : null}
+      form={candidates.length === 0 ? null : (
         <>
           <Select label={t.label} hint={t.hint} value={chosen} placeholder={t.placeholder} disabled={working}
             options={candidates.map((member) => ({ value: member.personId, label: displayName(member.name, unnamed) }))}
             onChange={(event) => { setRefused(null); setChosen(event.target.value); }} />
-          <Button disabled={working || person === undefined} onClick={() => { setRefused(null); setPhase("asking"); }}>{t.action}</Button>
+          <Button tone="secondary" disabled={working || person === undefined} onClick={() => { setRefused(null); setPhase("asking"); }}>{t.action}</Button>
         </>
-      )}
+      )}>
       {refused === null ? null : (
         <div ref={feedback} tabIndex={-1} className={styles.roleResult}>
           <p role="alert">{t.refused[refused]}</p>
@@ -97,6 +98,6 @@ export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: 
         <div role="status">{working ? <p>{t.working}</p> : null}</div>
         {unknown ? null : <ul>{points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
-    </section>
+    </ToolRow>
   );
 }

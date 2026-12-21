@@ -64,6 +64,9 @@ async function mount(over: Partial<World> = {}, extra: (path: string, world: Wor
   await settle();
   // The team, the groups and their tools open under the chevron of the course.
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Tim i grupe, Ogledni seminar"]')!.click(); });
+  // Daniel 21. 12.: the form opens on request; a course with nobody to choose has no button for it.
+  expect(tool().querySelector("select")).toBeNull();
+  await act(async () => { tool().querySelector<HTMLButtonElement>("button[aria-expanded=false]")?.click(); });
   return world;
 }
 const tool = () => host.querySelector(`section[aria-label="${t.heading}: Ogledni seminar"]`)!;
