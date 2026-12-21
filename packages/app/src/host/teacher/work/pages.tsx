@@ -82,6 +82,7 @@ import { useShownRevision } from "./shown-revision";
 import ReviewPage from "./review/ReviewPage";
 import { reviewMessages } from "./review/messages.hr";
 import { SlidesOrWork } from "../slides/SlidesReview";
+import { kindReaders } from "./kind-readers";
 import { SheetOrWork } from "./sheet/SheetReview";
 import linkStyles from "./links.module.css";
 
@@ -139,6 +140,7 @@ function OpenWork({ documentId, path, view, session }: {
     return () => { watch.current = null; listener.close(); };
   }, [session]);
   const current = useCallback(() => watch.current?.ended() === false, []);
+  const kind = useMemo(() => kindReaders(), [documentId, session.tag]);
   const summaryPort = useMemo(() => n10Port(current), [current]);
 
   const title = VIEWS[view].title;
@@ -179,8 +181,8 @@ function OpenWork({ documentId, path, view, session }: {
   // The milestone review (approve, ask for a revision) is mounted in the slides and the sheet reading too, so a
   // teacher can answer a stage a student submitted for any kind of work (WEB#1360).
   const milestones = <KindWorkReview documentId={documentId} current={current} />;
-  return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
-    <SlidesOrWork documentId={documentId} path={path} below={milestones}
+  return <SheetOrWork read={kind.sheet} key={`${documentId}:${session.tag}`} documentId={documentId} path={path} below={milestones} fallback={
+    <SlidesOrWork read={kind.slides} documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
