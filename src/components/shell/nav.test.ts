@@ -121,7 +121,8 @@ describe("navFor", () => {
     expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student"), ...navFor("operator")].some((item) => old.includes(item.href))).toBe(false);
   });
 
-  // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has the operator's places too, in Ostalo; a teacher and a student none.
+  // QA-ADMIN-VIDI-OPERATER (10. 12.), narrowed by ARH-B2 (Daniel 21. 12.): the unfiltered bar lists the operator's places in Ostalo,
+  // the app then keeps those the account may open (packages/app/src/routes.test.ts); a teacher and a student have none.
   it("gives the administrator the operator's places in Ostalo, and no teacher or student", () => {
     expect(navFor("admin").filter((item) => item.href.startsWith("/operater/"))).toEqual(navFor("operator").map((item) => ({ ...item, group: "more" })));
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/operater"))).toBe(false);
@@ -149,7 +150,7 @@ describe("navFor", () => {
   });
 
   // Figma 7. 12.: the administrator's bar is flat, the faculty's places are plain items; only the log, the reports and the mark
-  // (and, QA-ADMIN-VIDI-OPERATER, the operator's places) stay in Ostalo.
+  // (and the operator's places the account may open, ARH-B2) stay in Ostalo.
   it("gives an administrator a flat bar: the overview, users, courses, rules and the faculty's places", () => {
     expect(navFor("admin")).toEqual([
       { href: "/ustanova/pregled", label: "Pregled ustanove" },

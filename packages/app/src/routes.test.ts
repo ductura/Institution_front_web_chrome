@@ -376,7 +376,7 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
 
 // ARH-B2: the accounts the server admits to each page's reads (Institution_server server/contracts/routes), written out
 // here and not taken from routes.ts, so a widened list fails. It narrows QA-ADMIN-VIDI-OPERATER (10. 12.) to what the
-// server serves: the faculty's administrator keeps the pages it can read.
+// server serves, as Daniel confirmed on 21. 12.: the faculty's administrator keeps the pages it can read.
 describe("the pages kept by account, for every kind of account (ARH-B2)", () => {
   const OPERATOR_PAGES = [OPERATOR_HOME, CONSUMPTION, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE] as const;
   const MOVED_OLD = ["/operater/prijave-problema", "/operater/znak-ustanove", "/operater/dnevnik-radnji"] as const;

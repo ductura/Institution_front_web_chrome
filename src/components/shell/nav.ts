@@ -123,8 +123,8 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
     { href: "/ustanova/radnje-operatera", label: t.shell.nav.operatorActions, group: "more" },
     { href: "/ustanova/prijave-problema", label: t.shell.nav.problemReports, group: "more" },
     { href: "/ustanova/znak-ustanove", label: t.shell.nav.institutionBranding, group: "more" },
-    // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has everything the operator has, so the
-    // operator's places follow in "Ostalo" (src/routes.ts opens them to both account kinds).
+    // QA-ADMIN-VIDI-OPERATER (10. 12.), narrowed by ARH-B2 (Daniel 21. 12.): the operator's places follow in "Ostalo",
+    // and the app shows only those the server admits the administrator's account to (packages/app/src/routes.ts).
     ...operatorPlaces(t).map((item): NavItem => ({ ...item, group: "more" })),
   ],
   // Figma 7. 12.: the operator's own bar, only the pages under /operater (the log and the reports stay the faculty's).

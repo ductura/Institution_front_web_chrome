@@ -218,8 +218,8 @@ const KINDS: Readonly<Record<string, PageKind>> = {
  * reached from it, and "Kako Ductura radi" for everyone.
  */
 export const PAGES: readonly Page[] = [
-  // QA-ADMIN-VIDI-OPERATER, ARH-B2: the /operater places of the administrator's bar are pages below,
-  // kept by account kind (`accounts`), never opened by the shell role alone.
+  // ARH-B2 (Daniel 21. 12., narrows QA-ADMIN-VIDI-OPERATER): the /operater places of the administrator's bar are pages
+  // below, kept by account kind (`accounts`), never opened by the shell role alone.
   ...ROLES.flatMap((role) => navFor(role).filter((item) => item.href !== STUDENT_DATA_EXPORT_PATH && !item.href.includes("?") && !item.href.startsWith("/operater/")).map((item) => ({
     path: item.href, label: item.label, kind: KINDS[item.href] ?? "pending", roles: [role], current: item.href,
   }))),
