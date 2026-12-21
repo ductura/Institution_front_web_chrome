@@ -163,7 +163,7 @@ function image(node: ImageNode, ctx: Ctx): string {
     const name = `slika-${number}.${file.mediaType === "image/png" ? "png" : "jpg"}`;
     ctx.media.push({ name: `word/media/${name}`, data: file.bytes });
     const id = relation(ctx, "image", `media/${name}`);
-    const crop = node.crop ?? { left: 0, top: 0, right: 0, bottom: 0 };
+    const crop = node.crop ?? { top: 0, left: 0, right: 0, bottom: 0 };
     const cx = Math.round((ctx.textWidth * EMU_PER_TWIP * node.widthPercent) / 100);
     const cy = Math.round((cx * file.pixelHeight * (100 - crop.top - crop.bottom)) / (file.pixelWidth * (100 - crop.left - crop.right)));
     const src = node.crop ? `<a:srcRect l="${crop.left * 1000}" t="${crop.top * 1000}" r="${crop.right * 1000}" b="${crop.bottom * 1000}"/>` : "";
@@ -309,8 +309,9 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
 
   const sectionProps = (landscape: boolean, first: boolean): string => {
     const size = landscape ? `w:w="${PAGE.height}" w:h="${PAGE.width}" w:orient="landscape"` : `w:w="${PAGE.width}" w:h="${PAGE.height}"`;
+    const pageMargins = (["top", "right", "bottom", "left"] as const).map((side) => `w:${side}="${twips(margins[side])}"`).join(" ");
     // The title page carries no page number.
-    return `<w:sectPr><w:footerReference w:type="default" r:id="${footer}"/><w:pgSz ${size}/><w:pgMar w:top="${twips(margins.top)}" w:right="${twips(margins.right)}" w:bottom="${twips(margins.bottom)}" w:left="${twips(margins.left)}" w:header="708" w:footer="708" w:gutter="0"/>${first && titlePage ? "<w:titlePg/>" : ""}</w:sectPr>`;
+    return `<w:sectPr><w:footerReference w:type="default" r:id="${footer}"/><w:pgSz ${size}/><w:pgMar ${pageMargins} w:header="708" w:footer="708" w:gutter="0"/>${first && titlePage ? "<w:titlePg/>" : ""}</w:sectPr>`;
   };
   const widthOf = (landscape: boolean) => (landscape ? PAGE.height : PAGE.width) - twips(margins.left) - twips(margins.right);
 

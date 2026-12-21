@@ -11,10 +11,14 @@ export type PrintResult =
 
 const TAG = { bold: "b", italic: "i", underline: "u", strike: "s", sup: "sup", sub: "sub" } as const;
 
-function dataUrl(image: LocalImage): string {
-  let binary = "";
-  for (const byte of image.bytes) binary += String.fromCharCode(byte);
-  return `data:${image.mediaType};base64,${btoa(binary)}`;
+/** The picture's bytes as the address the page shows it from, read by the browser itself. */
+function addressOf(image: LocalImage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([new Uint8Array(image.bytes)], { type: image.mediaType }));
+  });
 }
 
 function marked(text: string, marks: readonly MarkV4[]): string {
@@ -30,18 +34,24 @@ function marked(text: string, marks: readonly MarkV4[]): string {
 const percent = (n: number): string => `${Number(n.toFixed(4))}%`;
 
 /** The picture at its width and side. A crop is a window every browser cuts, so no browser prints what was cut away. */
-function figure(file: LocalImage, node: ImageNode): string {
-  const crop = node.crop ?? { left: 0, top: 0, right: 0, bottom: 0 };
+function figure(file: LocalImage, address: string, node: ImageNode): string {
+  const crop = node.crop ?? { top: 0, left: 0, right: 0, bottom: 0 };
   const across = (100 - crop.left - crop.right) / 100;
   const down = (100 - crop.top - crop.bottom) / 100;
   const margin = node.align === "left" ? "0 auto 0 0" : node.align === "right" ? "0 0 0 auto" : "0 auto";
   // Margins in percent count from the window's width, the vertical one too.
   const up = (crop.top * file.pixelHeight) / (file.pixelWidth * across);
   return `<div style="overflow:hidden;width:${percent(node.widthPercent)};margin:${margin};aspect-ratio:${file.pixelWidth * across}/${file.pixelHeight * down}">`
-    + `<img alt="${esc(node.alt ?? node.title ?? "")}" src="${dataUrl(file)}" style="display:block;width:${percent(100 / across)};margin-left:${percent(-crop.left / across)};margin-top:${percent(-up)}"></div>`;
+    + `<img alt="${esc(node.alt ?? node.title ?? "")}" src="${address}" style="display:block;width:${percent(100 / across)};margin-left:${percent(-crop.left / across)};margin-top:${percent(-up)}"></div>`;
 }
 
-export function buildPrintHtml(input: DocxInput, title: string): PrintResult {
+export async function buildPrintHtml(input: DocxInput, title: string): Promise<PrintResult> {
+  const addresses = new Map<string, string>();
+  try {
+    for (const [id, file] of input.images ?? []) addresses.set(id, await addressOf(file));
+  } catch {
+    return { ok: false, reason: "image" };
+  }
   const doc: ExportDocument = input.doc;
   const labels = labelsOf(doc);
   const cite = citer(doc, input.citations);
@@ -108,7 +118,7 @@ export function buildPrintHtml(input: DocxInput, title: string): PrintResult {
         if (node.attachmentId !== undefined) {
           const file = input.images?.get(node.attachmentId);
           if (!file) { failed = "image"; return ""; }
-          picture = figure(file, node);
+          picture = figure(file, addresses.get(node.attachmentId)!, node);
         }
         return `${picture}${captionOf(t.figure, node.id, node.title)}${sourceLine(node.source)}`;
       }

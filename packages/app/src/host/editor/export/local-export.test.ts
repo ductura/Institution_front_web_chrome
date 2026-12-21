@@ -1,7 +1,7 @@
 // The node environment has CompressionStream, which jsdom lacks; jsdom is used only to read the XML back.
 // @ts-expect-error the package ships no types for jsdom
 import { JSDOM } from "jsdom";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
@@ -15,9 +15,26 @@ import { listPlaces } from "./local-model";
 
 const { DOMParser } = new JSDOM().window;
 
-// Every name, title and source here is made up.
+// Node has no FileReader; this one reads as the browser's does.
+beforeAll(() => {
+  vi.stubGlobal("FileReader", class {
+    result = "";
+    error = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readAsDataURL(blob: Blob) {
+      void blob.arrayBuffer().then((bytes) => {
+        this.result = `data:${blob.type};base64,${Buffer.from(bytes).toString("base64")}`;
+        this.onload?.();
+      });
+    }
+  });
+});
+afterAll(() => { vi.unstubAllGlobals(); });
+
+// Every name, title and source here is sample data.
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const SOURCE = { id: id(900), type: "book", authors: [{ kind: "person", family: "Probić", given: "Ana" }], year: 2020, title: "Izmišljena knjiga", place: "Zagreb", publisher: "Naklada Proba" };
+const SOURCE = { id: id(900), type: "book", authors: [{ kind: "person", family: "Probić", given: "Ana" }], year: 2020, title: "Ogledna knjiga", place: "Zagreb", publisher: "Naklada Proba" };
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 const text = (t: string, marks: unknown[] = []) => ({ type: "text", text: t, marks });
 const item = (n: number, type: string, level?: number) => ({ type, id: id(n), children: [text(`stavka ${n}`)], ...(level ? { level } : {}) });
@@ -58,7 +75,7 @@ const work = async () => [
     { type: "footnote", text: "Bilješka & dodatak" }, { type: "crossReference", targetId: id(3) },
     text("veza", [{ href: "https://primjer.test/a?b=1&c=2", type: "link" }]),
   ] },
-  { type: "table", id: id(3), rows: [["A", "B"], ["spojeno", ""]], header: true, stripes: false, landscape: true, merges: [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }], title: "Podaci", source: "izmišljeno" },
+  { type: "table", id: id(3), rows: [["A", "B"], ["spojeno", ""]], header: true, stripes: false, landscape: true, merges: [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }], title: "Podaci", source: "ogledni podaci" },
   { type: "codeBlock", id: id(4), children: [text("x = 1\n\ty = 2")], language: "python" },
   { type: "formula", id: id(5), tex: "a^2 < b" },
   await picture(6),
@@ -74,7 +91,7 @@ describe("LM-E1-WEB local .docx", () => {
     expect(body).toContain('<w:pStyle w:val="Heading1"/>');
     expect(body).toContain("Probić");
     expect(body).toContain("Literatura");
-    expect(body).toContain("Izmišljena knjiga");
+    expect(body).toContain("Ogledna knjiga");
     expect(body).toContain("Tablica 1");
     expect(body).toContain('<w:gridSpan w:val="2"/>');
     expect(body).toContain('w:orient="landscape"');
@@ -121,12 +138,13 @@ describe("LM-E1-WEB local .docx", () => {
 
   it("takes the title page from Lekta's faculty template and says which fields are missing", async () => {
     const { out, body, files } = await docxOf([{ type: "paragraph", id: id(1), children: [] }], {
-      titlePage: { unitId: "fpzg", level: "graduate", fields: { author: "Izmišljena Studentica", place: "Zagreb", year: "2026" } },
+      titlePage: { unitId: "fpzg", level: "graduate", fields: { author: "Ogledna Studentica", place: "Zagreb", year: "2026" } },
     });
     expect(out.titlePage?.provenance).not.toBe("generic");
     expect(out.titlePage?.missing.length).toBeGreaterThan(0);
-    expect(body).toContain("Izmišljena Studentica");
+    expect(body).toContain("Ogledna Studentica");
     expect(body).toContain("<w:titlePg/>");
+    expect(body).toMatch(/<w:pgMar w:top="\d+" w:right="\d+" w:bottom="\d+" w:left="\d+" /);
     expect(body).toContain('<w:br w:type="page"/>');
     expect(files.get("word/footer1.xml")).toContain(" PAGE ");
   });
@@ -169,13 +187,13 @@ describe("LM-E1-WEB local .docx", () => {
 describe("LM-E1-WEB print page", () => {
   it("holds the whole work, escaped, with no script and nothing loaded from outside", async () => {
     const out = await exportLocalPrint(await requestOf([...(await work()), item(20, "orderedItem"), item(21, "bulletItem", 1), item(22, "orderedItem")], {
-      titlePage: { unitId: null, level: "seminar", fields: { author: "Izmišljena Studentica" } },
+      titlePage: { unitId: null, level: "seminar", fields: { author: "Ogledna Studentica" } },
     }));
     if (!out.ok) throw new Error(out.reason);
     expect(out.titlePage?.provenance).toBe("generic");
     expect(out.html).toContain("&lt;x &amp; &quot;y&quot;&gt;");
-    expect(out.html).toContain("Izmišljena Studentica");
-    expect(out.html).toContain("Izmišljena knjiga");
+    expect(out.html).toContain("Ogledna Studentica");
+    expect(out.html).toContain("Ogledna knjiga");
     expect(out.html).toContain("data:image/png;base64,");
     expect(out.html).toContain('<div class="wide"><p class="caption">Tablica 1. Podaci</p>');
     expect(out.html).toContain('<ol><li value="1">stavka 20<ul><li>stavka 21</li></ul></li><li value="2">stavka 22</li></ol>');

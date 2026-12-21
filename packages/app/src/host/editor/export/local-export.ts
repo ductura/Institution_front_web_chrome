@@ -90,6 +90,6 @@ export async function exportLocalPrint(request: LocalExportInput): Promise<
 > {
   const ready = await prepare(request);
   if (!ready.ok) return ready;
-  const built = buildPrintHtml(ready.input, request.title);
+  const built = await buildPrintHtml(ready.input, request.title);
   return built.ok ? { ...built, titlePage: ready.report } : built;
 }
