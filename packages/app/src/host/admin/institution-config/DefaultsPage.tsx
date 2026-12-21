@@ -4,15 +4,12 @@ import { Button, CalmGroup, CalmRow, CalmRows, Dialog } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { RowAction } from "../../institution/RowAction";
+import { isHeld } from "../../operator/settings/view";
 import { settingName, valueName } from "../../setting-names";
 import { SettingRow, type RowNote } from "../../setting-rows/SettingRow";
 import rowStyles from "../../setting-rows/setting-rows.module.css";
 import { defaultsMessages as t } from "./messages.defaults.hr";
 import { readAgain, readUserDefaults, saveUserDefault, withSavedDefault, type DefaultValue, type FacultyRow, type SaveDefaultResult, type UserDefaultRow, type UserDefaultsRead } from "./user-defaults";
-
-/** E-mail waits for the end of the pilot; nothing reads the push and privacy keys yet. The operator's settings hide the same ones. */
-const HELD = ["notifications.email", "notifications.push.", "privacy."] as const;
-const isHeld = (row: UserDefaultRow): boolean => HELD.some((prefix) => row.key.startsWith(prefix));
 
 type Change = { onSaved: (key: string, value: DefaultValue | null, locked: boolean) => void; onRefused: () => void };
 
@@ -134,7 +131,8 @@ export default function DefaultsPage() {
       </div>
     );
   }
-  const rows = state.rows.filter((row) => !isHeld(row));
+  // A lock on a key nothing reads yet would delete what the users chose and change nothing (the operator's page hides the same ones).
+  const rows = state.rows.filter((row) => !isHeld(row.key));
   return (
     <div className={rowStyles.dense}>
       <p className="note">{t.lead}</p>

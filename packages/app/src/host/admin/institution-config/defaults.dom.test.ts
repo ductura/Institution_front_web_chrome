@@ -61,7 +61,7 @@ const choose = (key: string, value: string) => act(async () => {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 });
-const sound = settingName("sound.enabled");
+const zone = settingName("locale.time_zone");
 
 describe("Zadane postavke fakulteta (ARH-E5)", () => {
   it("čita razinu fakulteta, pokazuje vrijednost i odakle je", async () => {
@@ -72,7 +72,9 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(field("citation.style").textContent).toContain(t.faculty.own);
     expect(field("lekta.profile").textContent).toContain(t.faculty.inherited);
     // Nothing reads these keys yet (or they wait for the pilot), so they are not offered.
-    expect(host!.querySelectorAll('[data-setting^="notifications.email"], [data-setting^="notifications.push"], [data-setting^="privacy."]')).toHaveLength(0);
+    expect(host!.querySelectorAll('[data-setting^="notifications.email"], [data-setting^="notifications.push"], [data-setting^="privacy."], [data-setting^="display."], [data-setting^="sound."]')).toHaveLength(0);
+    // A lock deletes the users' choices, so only keys with an effect may be locked.
+    expect([...host!.querySelectorAll<HTMLElement>("[data-setting]")].map((row) => row.dataset.setting).sort()).toEqual(["citation.style", "lekta.profile", "locale.time_zone", "messages.allow_from"]);
     // Names, never the catalogue's identifiers.
     const shown = [...host!.querySelectorAll<HTMLElement>("[data-setting]")];
     expect(shown.length).toBeGreaterThan(2);
@@ -113,24 +115,24 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
   it("zaključavanje se šalje tek nakon potvrde koja kaže da se odabiri brišu", async () => {
     const { puts } = stub(() => json(level()));
     await mount();
-    await click(t.users.lockOf(sound));
+    await click(t.users.lockOf(zone));
     expect(puts).toEqual([]);
     expect(text()).toContain("brišu se");
     await click(t.users.confirmLock);
-    expect(field("sound.enabled").querySelector("[role=status]")!.textContent).toBe(t.saved);
-    const builtIn = (CATALOGUE() as { keys: { key: string; default: unknown }[] }).keys.find((k) => k.key === "sound.enabled")!.default;
-    expect(puts).toEqual([{ level: "institution", course: null, key: "sound.enabled", value: builtIn, locked: true, min: null, max: null }]);
+    expect(field("locale.time_zone").querySelector("[role=status]")!.textContent).toBe(t.saved);
+    const builtIn = (CATALOGUE() as { keys: { key: string; default: unknown }[] }).keys.find((k) => k.key === "locale.time_zone")!.default;
+    expect(puts).toEqual([{ level: "institution", course: null, key: "locale.time_zone", value: builtIn, locked: true, min: null, max: null }]);
   });
 
   it("odustajanje ne šalje ništa, a otključavanje uklanja redak", async () => {
-    const { puts } = stub(() => json(level([{ key: "sound.enabled", value: true, bound: { locked: true } }])));
+    const { puts } = stub(() => json(level([{ key: "locale.time_zone", value: "Europe/Zagreb", bound: { locked: true } }])));
     await mount();
-    await click(t.users.unlockOf(sound));
+    await click(t.users.unlockOf(zone));
     await click(t.users.cancel);
     expect(puts).toEqual([]);
-    await click(t.users.unlockOf(sound));
+    await click(t.users.unlockOf(zone));
     await click(t.users.confirmUnlock);
-    expect(puts).toEqual([expect.objectContaining({ key: "sound.enabled", value: null, locked: false })]);
+    expect(puts).toEqual([expect.objectContaining({ key: "locale.time_zone", value: null, locked: false })]);
   });
 
   it.each([[404, t.problems.denied], [409, t.problems.bound], [422, t.problems.invalid], [403, t.problems.unavailable], [500, t.problems.unconfirmed]])("odbijeno spremanje (%i) nije uspjeh", async (status, message) => {
@@ -189,7 +191,7 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
   it("vrijednost usred rečenice počinje malim slovom, a ime grada velikim", async () => {
     stub(() => json(level()));
     await mount();
-    expect(field("display.theme").textContent).toContain("Zadano: prema uređaju.");
+    expect(field("messages.allow_from").textContent).toContain("Zadano: svi na fakultetu.");
     expect(field("locale.time_zone").textContent).toMatch(/Zadano: \p{Lu}/u);
   });
 

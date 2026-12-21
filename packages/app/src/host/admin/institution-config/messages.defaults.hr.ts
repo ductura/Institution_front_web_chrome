@@ -1,14 +1,14 @@
 /** ARH-E5 (D-298): the institution level of the settings. Names of the settings and of their values are in setting-names. */
 export const defaultsMessages = {
   title: "Zadane postavke fakulteta",
-  lead: "Postavke se nasljeđuju redom: aplikacija, fakultet, kolegij, korisnik. Ovdje uređujete razinu fakulteta.",
+  lead: "Ovdje uređujete razinu fakulteta. Ono što fakultet ne postavi, preuzima iz aplikacije.",
   loading: "Učitavanje postavki…",
   denied: "Zadane postavke vidi samo administrator fakulteta.",
   unavailable: "Postavke trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušajte ponovno",
   faculty: {
     title: "Pravila koja postavlja fakultet",
-    lead: "Vrijede za sve kolegije. Stil citiranja ne mijenja predložak rada ni pravila oblikovanja.",
+    lead: "Stil citiranja ne mijenja predložak rada ni pravila oblikovanja.",
     empty: "Poslužitelj za ovu razinu ne nudi postavke.",
     own: "Postavio fakultet.",
     inherited: "Fakultet nije postavio svoju vrijednost, pa vrijedi zadana.",

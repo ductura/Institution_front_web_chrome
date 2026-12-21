@@ -50,13 +50,13 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     await expect(style.getByRole("status")).toHaveText("Spremljeno na poslužitelju.");
     await expect(style).toContainText("Postavio fakultet.");
 
-    await page.getByRole("button", { name: "Zaključaj: Zvuk" }).click();
+    await page.getByRole("button", { name: "Zaključaj: Vremenska zona" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("brišu se");
     await axe(page);
     await dialog.getByRole("button", { name: "Zaključaj i obriši odabire" }).click();
-    await expect(page.getByRole("button", { name: "Otključaj: Zvuk" })).toBeVisible();
-    expect(puts.map(({ key, locked }) => ({ key, locked }))).toEqual([{ key: "citation.style", locked: false }, { key: "sound.enabled", locked: true }]);
+    await expect(page.getByRole("button", { name: "Otključaj: Vremenska zona" })).toBeVisible();
+    expect(puts.map(({ key, locked }) => ({ key, locked }))).toEqual([{ key: "citation.style", locked: false }, { key: "locale.time_zone", locked: true }]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }

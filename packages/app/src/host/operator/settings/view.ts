@@ -71,16 +71,21 @@ export function parseInteger(row: Pick<SettingRow, "min" | "max">, text: string)
 }
 
 /**
- * Keys this page does not offer: e-mail notifications are held until after the pilot (P-17 / NZ-9), so a switch
- * for them would promise something that is not sent.
+ * Keys neither this page nor the faculty's defaults offer, because a change would be saved and have no effect. E-mail notifications are held
+ * until after the pilot (P-17 / NZ-9); the server only stores the three keys for messages.
  */
-export const HELD_KEYS: readonly string[] = ["notifications.email"];
+export const HELD_KEYS: readonly string[] = ["notifications.email", "messages.notify", "messages.read_receipts", "messages.enter_sends"];
 /**
- * Families held as a whole: the per-kind e-mail switches for the same reason; "push" and "privacy", which neither the
- * server nor the web reads yet; the request limits, which the server takes from its environment and not from here.
+ * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, editor,
+ * sound, quiet hours, push and privacy keys, which neither the server nor the web applies yet; the request limits,
+ * which the server takes from its environment and not from here.
  */
-const HELD_PREFIXES: readonly string[] = ["notifications.email.", "notifications.push.", "privacy.", "network.rate_limit_"];
-const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
+const HELD_PREFIXES: readonly string[] = [
+  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_",
+];
+/** A teacher's own keys stand in the profile's settings; the server refuses them (422) to an account without that role. */
+const TEACHER_PREFIX = "teacher.";
+export const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
 
 /** The network keys of a level: the only ones this page offers at the institution's level. */
 export function networkRows(rows: readonly SettingRow[]): SettingRow[] {
@@ -88,7 +93,7 @@ export function networkRows(rows: readonly SettingRow[]): SettingRow[] {
 }
 
 export function shownRows(rows: readonly SettingRow[]): SettingRow[] {
-  return rows.filter((row) => !isHeld(row.key));
+  return rows.filter((row) => !isHeld(row.key) && !row.key.startsWith(TEACHER_PREFIX));
 }
 
 /** The rows by the catalogue's group, both in catalogue order. */

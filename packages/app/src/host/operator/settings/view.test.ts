@@ -42,13 +42,17 @@ describe("MI-POSTAVKE: rows of a level", () => {
   });
 
   it("holds back the e-mail notifications (P-17) and the keys nothing reads yet, and keeps the rest", () => {
-    const held = /^(notifications\.(email|push)(\.|$)|privacy\.)/;
+    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy)\.|messages\.(notify|read_receipts|enter_sends)$)/;
     const all = rowsOf(catalogue, "personal", OWN() as LevelValues);
     const shown = shownRows(all).map((row) => row.key);
-    for (const prefix of ["notifications.email.", "notifications.push.", "privacy."]) expect(all.some((row) => row.key.startsWith(prefix)), prefix).toBe(true);
+    for (const prefix of ["notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "messages.notify", "messages.read_receipts", "messages.enter_sends", "teacher."]) {
+      expect(all.some((row) => row.key.startsWith(prefix)), prefix).toBe(true);
+    }
     expect(shown.filter((key) => held.test(key))).toEqual([]);
-    expect(shown).toContain("display.reduced_motion");
-    expect(shown).toHaveLength(all.filter((row) => !held.test(row.key)).length);
+    expect(shown).toEqual(expect.arrayContaining(["notifications.reminder_offsets", "notifications.digest", "notifications.digest_hour", "messages.allow_from", "locale.time_zone"]));
+    // A teacher's own keys stand in the profile's settings; every other key that is not held stays.
+    expect(shown.filter((key) => key.startsWith("teacher."))).toEqual([]);
+    expect(shown).toHaveLength(all.filter((row) => !held.test(row.key) && !row.key.startsWith("teacher.")).length);
     // The server takes the request limits from its environment, so the idle limit is the one network key shown.
     const network = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
     expect(network.length).toBeGreaterThan(1);
