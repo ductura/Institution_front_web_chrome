@@ -8,6 +8,8 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { EditorOutline, EditorProgress, EditorToolbar, type EditorToolbarAction, type ProgressBlock, type WordRange } from "@ductura/ui";
 
+import { editorShortcutUsesMac } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import type { ContextAction, CursorPlace } from "./context-button";
 import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
 import { currentHeadingId, outlineEntries, progressWords, styleButtonVisual, toolbarGroups, type HeadingInput, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
@@ -49,7 +51,7 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, m
   omit?: readonly string[];
 }) {
   const phone = useSyncExternalStore(phoneSubscribe, phoneNow, phoneServer);
-  const groups = toolbarGroups(state, commands)
+  const groups = toolbarGroups(state, commands, editorShortcutUsesMac(useShortcutPlatform()))
     .map((g) => ({
       ...g,
       actions: (g.id === "text" && marker ? [...g.actions, marker] : g.actions)

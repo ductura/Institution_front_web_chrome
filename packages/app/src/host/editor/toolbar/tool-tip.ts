@@ -98,7 +98,7 @@ export function toolTip(id: string, name: string, shortcut?: string | null): Too
 /** The "Control+B" of aria-keyshortcuts in the form people read: "Ctrl+B". */
 export function displayShortcut(aria: string | undefined): string | null {
   if (!aria) return null;
-  return aria.replace("Control", "Ctrl").replace("Meta", "Cmd");
+  return aria.replace("Control", "Ctrl").replace("Meta", "⌘");
 }
 
 export type TipPlace = { left: number; top: number };

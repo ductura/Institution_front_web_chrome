@@ -97,6 +97,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   // The screens, locales and the client are imported from the workspace root.
   turbopack: { root },
+  transpilePackages: ["@ductura/device-platform"],
   outputFileTracingRoot: root,
   async redirects() {
     return [

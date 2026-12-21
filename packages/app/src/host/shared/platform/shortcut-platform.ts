@@ -1,26 +1,20 @@
+import { resolvePlatform, signalsFrom, type NavigatorLike } from "@ductura/device-platform";
 import type { ShortcutListGroup } from "@ductura/ui";
 
 export type ShortcutPlatform = "windows" | "macos" | "apple-mobile" | "unknown";
 
-type PlatformSignals = {
-  platform?: string;
-  userAgent?: string;
-  maxTouchPoints?: number;
-  userAgentData?: { platform?: string; mobile?: boolean };
-};
-
 /** Presentation only: never use this to decide whether a keypress executes. */
-export function detectShortcutPlatform(browser: PlatformSignals): ShortcutPlatform {
-  const agent = browser.userAgent ?? "";
-  const platform = browser.userAgentData?.platform || browser.platform || "";
-  if (/iPhone|iPad|iPod/iu.test(agent) || (/^Mac/iu.test(platform) && (browser.maxTouchPoints ?? 0) > 1)) {
-    return "apple-mobile";
-  }
-  if (browser.userAgentData?.mobile || /Android|Windows Phone/iu.test(agent)) return "unknown";
-  if (/^Win/iu.test(platform)) return "windows";
-  if (/^Mac/iu.test(platform)) return "macos";
-  return "unknown";
+export function detectShortcutPlatform(browser: NavigatorLike): ShortcutPlatform {
+  const hints = signalsFrom(browser);
+  const os = resolvePlatform(hints);
+  if (os === "ios") return "apple-mobile";
+  if (hints.hints?.mobile || /Windows Phone/iu.test(hints.userAgent)) return "unknown";
+  return os === "windows" || os === "macos" ? os : "unknown";
 }
+
+// The editor's existing Apple keyboard convention is retained for iPad/iPhone with a keyboard.
+export const editorShortcutUsesMac = (platform: ShortcutPlatform): boolean =>
+  platform === "macos" || platform === "apple-mobile";
 
 const commandSymbol = (keys: string) => keys.replace(/\bCmd(?=\+)/gu, "⌘");
 const controlSpelling = (keys: string) => keys.replace(/\bCmd(?=\+)/gu, "Ctrl");
@@ -37,6 +31,12 @@ function portableKeys(windows: string, mac: string): string {
     if (!control.includes(controlSpelling(key))) choices.add(commandSymbol(key));
   }
   return [...choices].join(" ili ");
+}
+
+/** Standalone editor hint. Keep both variants if the device provides no reliable answer. */
+export function editorShortcutLabel(platform: ShortcutPlatform, control: string, command: string): string {
+  if (editorShortcutUsesMac(platform)) return commandSymbol(command);
+  return platform === "windows" ? control : portableKeys(control, command);
 }
 
 /** Format existing lists without changing the shortcut definitions or any listened-to key. */

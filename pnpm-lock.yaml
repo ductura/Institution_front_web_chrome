@@ -88,6 +88,9 @@ importers:
 
   packages/app:
     dependencies:
+      '@ductura/device-platform':
+        specifier: git+https://github.com/ductura/Preloader.git#2116e4f491fe3aa33cf019ece84ad866ddfd20a3&path:/src/detect/device-platform
+        version: https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3#path:/src/detect/device-platform
       '@ductura/ui':
         specifier: workspace:*
         version: link:../ui
@@ -523,6 +526,10 @@ packages:
   '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz':
     resolution: {integrity: sha512-rSG7+Y+43apZtlWE/kMJNLeQzFCmfzoVrCB4UxcOZdLtWaRyZI+28jWEFxncKbTcSKQOEnEx+T/J8sr4nB2LNA==, tarball: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz}
     version: 3.3.0
+
+  '@ductura/device-platform@https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3#path:/src/detect/device-platform':
+    resolution: {path: /src/detect/device-platform, tarball: https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3}
+    version: 0.1.0
 
   '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz':
     resolution: {integrity: sha512-LlI5u430msORZMiIW5KaxcZ5HbLrZKOPg9JmGlJS8Ui4IHlNwtlkxlfx7HWKet5UaRioYmbwT1LgGyKkK3mDlA==, tarball: https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz}
@@ -2404,6 +2411,8 @@ snapshots:
   '@dmsnell/diff-match-patch@1.1.0': {}
 
   '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz': {}
+
+  '@ductura/device-platform@https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3#path:/src/detect/device-platform': {}
 
   '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz':
     dependencies:

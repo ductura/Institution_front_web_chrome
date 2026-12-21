@@ -89,7 +89,7 @@ describe("tool tip", () => {
   });
   it("turns aria-keyshortcuts into the display form", () => {
     expect(displayShortcut("Control+B")).toBe("Ctrl+B");
-    expect(displayShortcut("Meta+Z")).toBe("Cmd+Z");
+    expect(displayShortcut("Meta+Z")).toBe("⌘+Z");
     expect(displayShortcut(undefined)).toBeNull();
   });
   it("waits 380 ms (60 when warm) for a mouse, nothing for the keyboard, 450 ms for a touch", () => {
