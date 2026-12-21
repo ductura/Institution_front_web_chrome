@@ -216,7 +216,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const read = editorWorkRead(assignmentId, assignments, work, { refusals: true });
       if (read.kind === "ready" && kept === null && assignmentsAnswer.ok && workAnswer.ok) {
         rememberFrame(assignmentId, frameOf(assignmentId, assignmentsAnswer.body, workAnswer.body), offline);
-      } else if (source.notice || source.submitted || read.kind === "denied" || read.kind === "notFound") {
+      } else if (source.notice || source.submitted || read.kind === "signedOut" || read.kind === "denied" || read.kind === "notFound") {
         // A later total outage must not reopen an obsolete in-progress frame.
         forgetFrame(assignmentId, offline);
       }
@@ -402,7 +402,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         : null;
       if (!live) return;
-      if (submission?.kind === "session-expired") return goToSignIn(here);
+      if (submission?.kind === "session-expired") {
+        forgetFrame(assignmentId, offline);
+        return goToSignIn(here);
+      }
       const receipt = submission?.kind === "potvrdeno" ? submission.receipt.payload : undefined;
       const submittedAt = receipt?.requestedAt === undefined ? null : momentHr(receipt.requestedAt);
       if (frame.view === "submission" && kind === "text" && !spreadsheet) {
