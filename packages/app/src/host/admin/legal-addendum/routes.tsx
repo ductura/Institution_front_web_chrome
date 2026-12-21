@@ -3,6 +3,7 @@
 import { PageFrame } from "@ductura/ui";
 
 import { useHost } from "../../context";
+import styles from "./addendum.module.css";
 import LegalAddendumPage from "./LegalAddendumPage";
 import { legalAddendumMessages } from "./messages.hr";
 
@@ -10,7 +11,7 @@ import { legalAddendumMessages } from "./messages.hr";
 export default function LegalAddendumRoute() {
   const { page, role } = useHost();
   return (
-    <section className="page" data-role={role ?? undefined}>
+    <section className={`page ${styles.shell}`} data-role={role ?? undefined}>
       <PageFrame title={page.label} lede={legalAddendumMessages.lead}>
         <LegalAddendumPage />
       </PageFrame>

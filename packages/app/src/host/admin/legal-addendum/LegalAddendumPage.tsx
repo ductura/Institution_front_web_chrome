@@ -2,17 +2,17 @@
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
-import { Button, CalmGroup, CalmRow, CalmRows } from "@ductura/ui";
+import { Button, CalmRow, CalmRows } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
 import { useHost } from "../../context";
 import type { Read } from "../../institution/reads";
-import { useRegion } from "../../settings/region/use-region";
 import styles from "./addendum.module.css";
 import { legalAddendumMessages as t } from "./messages.hr";
 import { EMPTY_DRAFT, LANGUAGES, waits, type Draft, type Language, type Proposal } from "./model";
 import ProposalForm, { fill } from "./ProposalForm";
+import { useSpacedDate } from "./dates";
 import { readAddendum, sendProposal, type Addendum, type AddendumVersion, type SendProblem } from "./read";
 
 export const LEGAL_ADDENDUM_PATH = "/ustanova/pravni-dodatak";
@@ -20,7 +20,7 @@ export const LEGAL_ADDENDUM_PATH = "/ustanova/pravni-dodatak";
 /** /ustanova/pravni-dodatak: what is in force per language, every version with its state, and a new proposal. */
 export default function LegalAddendumPage() {
   const { base } = useHost();
-  const { date } = useRegion("hr");
+  const date = useSpacedDate();
   const stepUp = useStepUp();
   const [read, setRead] = useState<Read<Addendum> | { kind: "loading" }>({ kind: "loading" });
   const [stale, setStale] = useState(false);
@@ -90,9 +90,10 @@ export default function LegalAddendumPage() {
           onClose={() => { setWriting(false); setProblem(null); }}>
           {problem !== null && <p className={styles.note} role="alert">{t.problem[problem]}{problem === "enrol" && <> <a href={appHref(base, "/profil")}>{t.profile}</a></>}</p>}
         </ProposalForm>
-      ) : <div className={styles.actions}><Button ref={propose} onClick={() => { setSent(null); setWriting(true); }}>{t.formTitle}</Button></div>}
+      ) : <div className={styles.propose}><Button ref={propose} onClick={() => { setSent(null); setWriting(true); }}>{t.formTitle}</Button></div>}
       {sent !== null && <p className={styles.note} role="status">{fill(t.sent, { version: String(sent) })}</p>}
-      <CalmGroup foldable={false} heading={t.currentTitle}>
+      <section aria-label={t.currentTitle}>
+        <h2 className={styles.heading}>{t.currentTitle}</h2>
         <CalmRows dense label={t.currentTitle}>
           {LANGUAGES.map((language) => {
             const addendum = current[language];
@@ -102,16 +103,17 @@ export default function LegalAddendumPage() {
                 title={<span className={styles.name}>{t.language[language]}</span>}
                 meta={<span className={styles.meta}>{addendum === null ? t.currentNone : fill(t.currentSince, { version: String(addendum.version), date: date(addendum.inForceAt) })}</span>}
                 actions={addendum === null ? undefined : (
-                  <Button size="small" tone="secondary" aria-expanded={open} aria-label={`${open ? t.hideText : t.showText}: ${t.language[language]}`}
+                  <Button size="small" tone="quiet" className={styles.rowAction} aria-expanded={open} aria-label={`${open ? t.hideText : t.showText}: ${t.language[language]}`}
                     onClick={() => setShown(open ? null : language)}>{open ? t.hideText : t.showText}</Button>
                 )}
                 details={addendum !== null && open ? <p className={styles.text} lang={language}>{addendum.content}</p> : undefined} />
             );
           })}
         </CalmRows>
-      </CalmGroup>
-      <CalmGroup foldable={false} heading={t.versionsTitle}>
-        {stale && <p className={styles.note} role="alert">{t.stale} <Button size="small" tone="secondary" onClick={reload}>{t.retry}</Button></p>}
+      </section>
+      <section aria-label={t.versionsTitle}>
+        <h2 className={styles.heading}>{t.versionsTitle}</h2>
+        {stale && <p className={styles.note} role="alert">{t.stale} <Button size="small" tone="quiet" className={styles.rowAction} onClick={reload}>{t.retry}</Button></p>}
         {versions.length === 0 ? <p className={styles.note}>{t.empty}</p> : (
           <CalmRows dense label={t.versionsTitle}>
             {versions.map((row) => (
@@ -120,7 +122,7 @@ export default function LegalAddendumPage() {
             ))}
           </CalmRows>
         )}
-      </CalmGroup>
+      </section>
     </div>
   );
 }

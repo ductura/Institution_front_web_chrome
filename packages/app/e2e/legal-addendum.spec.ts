@@ -66,7 +66,7 @@ test("shows what is in force per language and every version with its state", asy
   await open(page, fresh());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravni dodatak");
   const inForce = page.getByRole("list", { name: "Važeći dodatak" }).getByRole("listitem");
-  await expect(inForce.filter({ hasText: "Hrvatski" })).toContainText("Verzija 1, vrijedi od 05.10.2026.");
+  await expect(inForce.filter({ hasText: "Hrvatski" })).toContainText("Verzija 1, vrijedi od 5. 10. 2026.");
   await expect(inForce.filter({ hasText: "Engleski" })).toContainText("Nema važećeg dodatka.");
   // Neither the text nor the form is open until asked for.
   await expect(page.getByText("Ogledni važeći tekst.")).toHaveCount(0);
@@ -74,7 +74,7 @@ test("shows what is in force per language and every version with its state", asy
   await page.getByRole("button", { name: "Prikaži tekst: Hrvatski" }).click();
   await expect(page.getByText("Ogledni važeći tekst.")).toBeVisible();
   await expect(versionRow(page, "Hrvatski, verzija 1")).toContainText("Odobren");
-  await expect(versionRow(page, "Hrvatski, verzija 1")).toContainText("Predloženo 15.09.2026., traženi početak 01.10.2026., odlučeno 05.10.2026., vrijedi od 05.10.2026.");
+  await expect(versionRow(page, "Hrvatski, verzija 1")).toContainText("Predloženo 15. 9. 2026., traženi početak 1. 10. 2026., odlučeno 5. 10. 2026., vrijedi od 5. 10. 2026.");
   await expect(versionRow(page, "Hrvatski, verzija 2")).toContainText("Odbijen");
   await expect(versionRow(page, "Hrvatski, verzija 2")).not.toContainText("vrijedi od");
   expect(await serious(page)).toEqual([]);

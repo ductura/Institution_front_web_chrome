@@ -3,8 +3,8 @@
 import { Button, Dialog, FieldGrid, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { useRegion } from "../../settings/region/use-region";
 import styles from "./addendum.module.css";
+import { useSpacedDate } from "./dates";
 import { legalAddendumMessages as t } from "./messages.hr";
 import { characters, LANGUAGES, MAX_CHARACTERS, proposalOf, type Draft, type DraftProblems, type Proposal } from "./model";
 
@@ -26,7 +26,7 @@ type Props = {
 
 /** The form of a new proposal: checked first, sent only after the confirmation. */
 export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose, children }: Props) {
-  const { date } = useRegion("hr");
+  const date = useSpacedDate();
   const [problems, setProblems] = useState<DraftProblems>({});
   const [asked, setAsked] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose,
 
   return (
     <section ref={section} className={styles.form} aria-label={t.formTitle}>
-      <h2>{t.formTitle}</h2>
+      <h2 className={styles.heading}>{t.formTitle}</h2>
       <p className={styles.note}>{t.formNote}</p>
       <FieldGrid>
         <Select label={t.fieldLanguage} placeholder={t.languagePlaceholder} value={draft.language ?? ""} disabled={busy}
@@ -68,7 +68,7 @@ export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose,
           onChange={(event) => change({ day: event.target.value })} />
       </FieldGrid>
       {waiting && <p className={styles.note} role="status">{t.languageWaiting}</p>}
-      <TextArea label={t.fieldText} rows={10} hint={fill(t.textHint, size)} value={draft.content} disabled={busy} error={textError || undefined}
+      <TextArea label={t.fieldText} rows={6} hint={fill(t.textHint, size)} value={draft.content} disabled={busy} error={textError || undefined}
         onChange={(event) => change({ content: event.target.value })} />
       {children}
       <div className={styles.actions}>
@@ -83,11 +83,13 @@ export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose,
             <Button tone="primary" onClick={() => void send()}>{t.confirm}</Button>
           </>}>
           <p>{t.confirmBody}</p>
-          <SummaryList rows={[
-            { id: "language", label: t.fieldLanguage, value: t.language[asked.language] },
-            { id: "day", label: t.fieldDate, value: date(asked.effectiveAt) },
-            { id: "length", label: t.sumLength, value: fill(t.sumLengthValue, size) },
-          ]} />
+          <div className={styles.summary}>
+            <SummaryList rows={[
+              { id: "language", label: t.fieldLanguage, value: t.language[asked.language] },
+              { id: "day", label: t.fieldDate, value: date(asked.effectiveAt) },
+              { id: "length", label: t.sumLength, value: fill(t.sumLengthValue, size) },
+            ]} />
+          </div>
         </Dialog>
       )}
     </section>
