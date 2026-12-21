@@ -95,6 +95,7 @@ export const hr = {
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Alati",
       operatorSettings: "Postavke",
+      editorRepair: "Lektin popravak",
       operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
