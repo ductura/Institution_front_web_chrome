@@ -4,7 +4,7 @@ import { importCsvText, isRefusal } from "../sheet-import/model";
 import { readColumns, toDataset, type Column } from "./columns";
 import { chiSquareUpperTail, studentTTwoTailed } from "./distributions";
 import { formatP, reportChiSquare, reportT } from "./report";
-import { chiSquareTest, independentTTest, pairedTTest } from "./tests";
+import { chiSquareTest, independentTTest, pairedTTest } from "./significance";
 
 const column = (values: Column["values"]): Column => ({ name: "x", values, refs: values.map((_, i) => `A${i + 1}`) });
 
