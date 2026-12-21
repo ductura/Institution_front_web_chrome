@@ -42,12 +42,12 @@ async function settingsServer(page: Page, network: { status: number; json: unkno
   });
   return puts;
 }
-/** The rows fade in: axe measures the contrast at rest, not in the middle of the entry. */
-async function serious(page: Page) {
+const serious = async (page: Page) => {
+  // The rows fade in; the contrast is measured once they stand.
   await settle(page);
   return (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
-}
+};
 
 test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
   test("shows the levels, the key and the IP rules, and saves a network value only after the server's answer", async ({ page }) => {
