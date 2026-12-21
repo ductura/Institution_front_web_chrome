@@ -24,9 +24,12 @@ export type TrashOutcome = { readonly kind: "ok"; readonly drafts: readonly Tras
 export type RequestsOutcome = { readonly kind: "ok"; readonly requests: readonly DeletionRequest[] } | Failed<DeletionReadFailed>;
 /**
  * `gone`: not the caller's (404); `refused`: the work is not in a state that allows it (409);
- * `late`: past the restore deadline (410); `unavailable`: nothing is known about the outcome.
+ * `late`: past the restore deadline (410); `invalid`: not accepted, by the server or before it was sent, so nothing
+ * changed; `unavailable`: nothing is known about the outcome.
  */
-export type DeletionActionOutcome = Failed<"ok" | "signedOut" | "denied" | "gone" | "refused" | "late" | "unavailable">;
+export type DeletionActionOutcome = Failed<"ok" | "signedOut" | "denied" | "gone" | "refused" | "late" | "invalid" | "unavailable">;
+/** A request that already waits, or is already approved, is an answer of its own and not a new request. */
+export type DeletionAskOutcome = DeletionActionOutcome | Failed<"alreadyPending" | "alreadyApproved">;
 
 /** The contract's limit, in code points. */
 export const REASON_MAX = 1000;
@@ -42,12 +45,18 @@ const readFailed = (status: number): Failed<DeletionReadFailed> =>
 
 const ACTION: Readonly<Record<number, DeletionActionOutcome["kind"]>> = {
   401: "signedOut", 403: "denied", 404: "gone", 409: "refused", 410: "late",
+  400: "invalid", 413: "invalid", 415: "invalid", 422: "invalid",
 };
 
-async function act(send: () => Promise<{ readonly ok: boolean; readonly status: number }>): Promise<DeletionActionOutcome> {
+type Answer = { readonly ok: true } | { readonly ok: false; readonly status: number; readonly code: string };
+/** Status 0 also means a lost connection; only `client_rejected` says that nothing was sent. */
+const actionFailed = ({ status, code }: Extract<Answer, { ok: false }>): DeletionActionOutcome =>
+  ({ kind: status === 0 && code === "client_rejected" ? "invalid" : ACTION[status] ?? "unavailable" });
+
+async function act(send: () => Promise<Answer>): Promise<DeletionActionOutcome> {
   try {
     const result = await send();
-    return { kind: result.ok ? "ok" : ACTION[result.status] ?? "unavailable" };
+    return result.ok ? { kind: "ok" } : actionFailed(result);
   } catch {
     return { kind: "unavailable" };
   }
@@ -79,5 +88,13 @@ export const trashDraft = (documentId: string, call: DeletionCall = deletionCall
 export const restoreDraft = (documentId: string, call: DeletionCall = deletionCall()): Promise<DeletionActionOutcome> =>
   act(() => call("student.work-restore.post", { params: { documentId }, query: undefined, body: {} }));
 
-export const requestDeletion = (documentId: string, reason: string, call: DeletionCall = deletionCall()): Promise<DeletionActionOutcome> =>
-  act(() => call("student.work-deletion-request.post", { params: { documentId }, query: undefined, body: { reason } }));
+const ASKED = { requested: "ok", already_pending: "alreadyPending", already_approved: "alreadyApproved" } as const;
+
+export async function requestDeletion(documentId: string, reason: string, call: DeletionCall = deletionCall()): Promise<DeletionAskOutcome> {
+  try {
+    const result = await call("student.work-deletion-request.post", { params: { documentId }, query: undefined, body: { reason } });
+    return result.ok ? { kind: ASKED[result.body.outcome] } : actionFailed(result);
+  } catch {
+    return { kind: "unavailable" };
+  }
+}

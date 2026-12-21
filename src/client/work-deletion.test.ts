@@ -8,7 +8,7 @@ const DOC = "d0000000-0000-4000-8000-000000000001";
 const REQUEST = "e0000000-0000-4000-8000-000000000001";
 const AT = "2026-12-01T09:00:00.000Z";
 const LATER = "2026-12-31T09:00:00.000Z";
-const CODES: Record<number, string> = { 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 410: "gone", 503: "unavailable" };
+const CODES: Record<number, string> = { 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 410: "gone", 400: "invalid_request", 413: "too_large", 415: "unsupported", 422: "invalid", 503: "unavailable" };
 
 function serving(status: number, body: unknown = { code: CODES[status] }) {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(body, { status }));
@@ -48,17 +48,25 @@ describe("the actions", () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect([String(url), init?.method, init?.body]).toEqual([`${ORIGIN}/api/v1/student/works/${DOC}/${path}`, "POST", "{}"]);
   });
-  it("sends the reason, and a request that already waits is not an error", async () => {
-    const { fetchImpl, call } = serving(200, { outcome: "already_pending", requestId: REQUEST });
-    expect(await requestDeletion(DOC, "Ogledni razlog", call)).toEqual({ kind: "ok" });
+  it.each([["requested", "ok"], ["already_pending", "alreadyPending"], ["already_approved", "alreadyApproved"]] as const)("sends the reason and tells %s apart", async (outcome, kind) => {
+    const { fetchImpl, call } = serving(200, { outcome, requestId: REQUEST });
+    expect(await requestDeletion(DOC, "Ogledni razlog", call)).toEqual({ kind });
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${ORIGIN}/api/v1/student/works/${DOC}/deletion-requests`);
     expect(JSON.parse(String(init?.body))).toEqual({ reason: "Ogledni razlog" });
   });
-  it.each([[401, "signedOut"], [403, "denied"], [404, "gone"], [409, "refused"], [410, "late"], [503, "unavailable"]] as const)("status %i is %s", async (status, kind) => {
+  it.each([[401, "signedOut"], [403, "denied"], [404, "gone"], [409, "refused"], [410, "late"],
+    [400, "invalid"], [413, "invalid"], [415, "invalid"], [422, "invalid"], [503, "unavailable"]] as const)("status %i is %s", async (status, kind) => {
     expect(await restoreDraft(DOC, serving(status).call)).toEqual({ kind });
+    expect(await requestDeletion(DOC, "Ogledni razlog", serving(status).call)).toEqual({ kind });
   });
   it("knows nothing about the outcome offline", async () => {
     expect(await trashDraft(DOC, offline())).toEqual({ kind: "unavailable" });
+    expect(await requestDeletion(DOC, "Ogledni razlog", offline())).toEqual({ kind: "unavailable" });
+  });
+  it("knows that nothing was sent when the client rejects the input", async () => {
+    const { fetchImpl, call } = serving(200, { outcome: "restored" });
+    expect(await requestDeletion(DOC, "", call)).toEqual({ kind: "invalid" });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

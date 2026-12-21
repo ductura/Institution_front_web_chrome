@@ -75,7 +75,19 @@ for (const width of [400, 1440]) {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-      await page.getByRole("button", { name: "Premjesti u koš: Esej o oglednom gradu" }).click();
+      // The trash asks first: Odustani has the focus and sends nothing.
+      const move = page.getByRole("button", { name: "Premjesti u koš: Esej o oglednom gradu" });
+      const confirm = page.getByRole("dialog", { name: "Premjestiti nacrt u koš?" });
+      await move.click();
+      await expect(confirm).toContainText("ostaje u košu 30 dana, a zatim se trajno briše");
+      await expect(confirm.getByRole("button", { name: "Odustani" })).toBeFocused();
+      expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
+      await confirm.getByRole("button", { name: "Odustani" }).click();
+      await expect(confirm).toHaveCount(0);
+      await expect(move).toBeFocused();
+      expect(sent).toEqual([]);
+      await move.click();
+      await confirm.getByRole("button", { name: "Premjesti u koš" }).click();
       await expect(page.getByRole("status").filter({ hasText: "je u košu" })).toBeFocused();
       await expect(list(page, "Koš")).toContainText("Esej o oglednom gradu");
       await page.getByRole("button", { name: "Vrati nacrt: Osvrt na ogledni film" }).click();

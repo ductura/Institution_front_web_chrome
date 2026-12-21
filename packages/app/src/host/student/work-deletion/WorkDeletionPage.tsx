@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, CalmRow, CalmRows, PageFrame, PageState, TextArea } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, Dialog, PageFrame, PageState, TextArea } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { signInHref } from "../../../../../../src/client/api.ts";
 import { readArchive, type ArchiveOutcome, type ArchiveWork } from "../../../../../../src/client/student-archive.ts";
 import {
   REASON_MAX, readDeletionRequests, readTrash, requestDeletion, restoreDraft, trashDraft,
-  type DeletionActionOutcome, type DeletionRequest, type RequestsOutcome, type TrashOutcome,
+  type DeletionActionOutcome, type DeletionAskOutcome, type DeletionRequest, type RequestsOutcome, type TrashOutcome,
 } from "../../../../../../src/client/work-deletion.ts";
 
 import { useHost } from "../../context";
@@ -28,7 +28,7 @@ export type WorkDeletionDeps = {
   readonly requests: () => Promise<RequestsOutcome>;
   readonly move: (documentId: string) => Promise<DeletionActionOutcome>;
   readonly restore: (documentId: string) => Promise<DeletionActionOutcome>;
-  readonly ask: (documentId: string, reason: string) => Promise<DeletionActionOutcome>;
+  readonly ask: (documentId: string, reason: string) => Promise<DeletionAskOutcome>;
 };
 
 export const browserDeletionDeps = (): WorkDeletionDeps => ({
@@ -40,7 +40,8 @@ export const browserDeletionDeps = (): WorkDeletionDeps => ({
   ask: (id, reason) => requestDeletion(id, reason),
 });
 
-type Read = { readonly kind: "ok"; readonly view: DeletionView } | { readonly kind: "signedOut" } | { readonly kind: "denied" } | { readonly kind: "unavailable" };
+type ReadFailure = "signedOut" | "denied" | "unavailable";
+type Read = { readonly kind: "ok"; readonly view: DeletionView } | { readonly kind: ReadFailure };
 type Note = { readonly tone: "status" | "alert"; readonly text: string };
 type Texts = { readonly done: string; readonly refused: string; readonly late?: string };
 
@@ -58,66 +59,91 @@ const courseOf = (work: ArchiveWork | null) => (work === null ? [] : [`${work.co
 
 /**
  * "Brisanje radova" (ARH-D2, D-299): a draft goes to the trash and back until its deadline; for a submitted work the
- * student asks and sees what the institution decided. Every action waits for the server, then the lists are read again.
+ * student asks and sees what the institution decided. Every action waits for the server, then the lists are read again;
+ * when that read fails, the outcome, the last lists and an unsent reason stay.
  */
 export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { deps?: WorkDeletionDeps }) {
   const { base } = useHost();
   const region = useRegion("hr");
-  const [read, setRead] = useState<Read | null>(null);
+  const [view, setView] = useState<DeletionView | null>(null);
+  const [failure, setFailure] = useState<ReadFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  const [moving, setMoving] = useState<{ readonly id: string; readonly name: string } | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const noteRef = useRef<HTMLParagraphElement>(null);
+  const safe = useRef<HTMLButtonElement>(null);
+  const retried = useRef(false);
   useEffect(() => {
     let live = true;
-    void readAll(deps).then((r) => { if (live) setRead(r); });
+    void readAll(deps).then((read) => {
+      if (!live) return;
+      setFailure(read.kind === "ok" ? null : read.kind);
+      if (read.kind !== "ok") return;
+      setView(read.view);
+      // The pressed "Pokušaj ponovno" leaves with the notice, so the focus gets a place to go.
+      if (retried.current) setNote({ tone: "status", text: t.refreshed });
+      retried.current = false;
+    });
     return () => { live = false; };
   }, [attempt]); // deps is fixed for the page's life; a new attempt reads again.
   // The pressed row can leave its list, so the focus goes to the outcome.
   useEffect(() => { if (note !== null) noteRef.current?.focus(); }, [note]);
 
-  async function run(id: string, send: () => Promise<DeletionActionOutcome>, texts: Texts) {
+  async function run(id: string, send: () => Promise<DeletionAskOutcome>, texts: Texts) {
     if (busy !== null) return;
     setBusy(id);
     setNote(null);
     const { kind } = await send();
     setBusy(null);
-    if (kind === "signedOut") { setRead({ kind }); return; }
-    if (kind === "ok") setAsking(null);
-    setNote(kind === "ok" ? { tone: "status", text: texts.done } : {
+    if (kind === "signedOut") { setFailure(kind); return; }
+    const settled = kind === "ok" ? texts.done : kind === "alreadyPending" || kind === "alreadyApproved" ? t.submitted[kind] : null;
+    if (settled !== null) setAsking(null);
+    setNote(settled !== null ? { tone: "status", text: settled } : {
       tone: "alert",
-      text: kind === "refused" ? texts.refused : kind === "late" ? texts.late ?? texts.refused : t.failed[kind],
+      text: kind === "refused" ? texts.refused : kind === "late" ? texts.late ?? texts.refused : t.failed[kind as keyof typeof t.failed],
     });
+    retried.current = false;
     setAttempt((n) => n + 1);
   }
 
+  const move = ({ id, name }: { id: string; name: string }) => {
+    setMoving(null);
+    void run(id, () => deps.move(id), { done: t.drafts.moved(name), refused: t.drafts.refused });
+  };
+
   /** The shared quiet action; an arrow only when it opens something, and the busy label while the server works. */
-  const action = (id: string, label: string, name: string, onClick: () => void, more: { busyLabel?: string; expanded?: boolean } = {}) => (
-    <RowAction opens={more.expanded !== undefined} aria-label={`${label}: ${name}`} aria-busy={busy === id || undefined}
+  const action = (id: string, label: string, name: string, onClick: () => void, more: { busyLabel?: string; expanded?: boolean; opens?: boolean } = {}) => (
+    <RowAction opens={more.opens ?? more.expanded !== undefined} aria-label={`${label}: ${name}`} aria-busy={busy === id || undefined}
       disabled={busy !== null} aria-expanded={more.expanded} onClick={onClick}>
       {busy === id ? more.busyLabel ?? label : label}
     </RowAction>
   );
 
   let body: ReactNode;
-  if (read === null) body = <PageState kind="loading" label={t.loading} />;
-  else if (read.kind === "signedOut") {
+  if (failure === "signedOut") {
     body = <p role="status">{t.signedOut} <a className="btn" href={signInHref(appHref(base, WORK_DELETION_PATH))}>{t.signIn}</a></p>;
-  } else if (read.kind === "denied") body = <StudentDenied base={base} />;
-  else if (read.kind !== "ok") {
-    body = <><p role="alert">{t.unavailable}</p><Button onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></>;
+  } else if (failure === "denied") body = <StudentDenied base={base} />;
+  else if (view === null) {
+    body = failure === null ? <PageState kind="loading" label={t.loading} />
+      : <><p role="alert">{t.unavailable}</p><Button onClick={() => { setFailure(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></>;
   } else {
-    const { drafts, trash, submitted } = read.view;
+    const { drafts, trash, submitted } = view;
     body = (
       <>
+        {failure === "unavailable" && (
+          <div role="alert" className={styles.note}>
+            {t.stale} <RowAction onClick={() => { retried.current = true; setAttempt((n) => n + 1); }}>{t.retry}</RowAction>
+          </div>
+        )}
         <Section title={t.drafts.title} empty={drafts.length === 0 ? t.drafts.empty : null}>
           {drafts.map(({ documentId: id, work }) => (
             <CalmRow key={id} className={styles.row} title={<Name>{nameOf(work)}</Name>} meta={<Lines of={courseOf(work)} />}
-              actions={action(id, t.drafts.move, nameOf(work), () => void run(id, () => deps.move(id), { done: t.drafts.moved(nameOf(work)), refused: t.drafts.refused }), { busyLabel: t.drafts.moving })} />
+              actions={action(id, t.drafts.move, nameOf(work), () => setMoving({ id, name: nameOf(work) }), { busyLabel: t.drafts.moving, opens: true })} />
           ))}
         </Section>
-        <Section title={t.trash.title} empty={trash.length === 0 ? t.trash.empty : null}>
+        <Section title={t.trash.title} empty={trash.length === 0 ? t.trash.empty : null} hint={t.trash.hint}>
           {trash.map(({ documentId: id, work, purgeAfter, restorable }) => (
             <CalmRow key={id} className={styles.row} title={<Name>{nameOf(work)}</Name>}
               meta={<Lines of={[...courseOf(work), (restorable ? t.trash.until : t.trash.expired)(region.dateTime(purgeAfter))]} />}
@@ -147,9 +173,18 @@ export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { dep
   return (
     <section className={`page ${styles.page}`} data-role="student">
       <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-radovi"), label: t.back }}>
-        {note !== null && read?.kind === "ok" && <p ref={noteRef} tabIndex={-1} role={note.tone} className={styles.note}>{note.text}</p>}
+        {note !== null && <p ref={noteRef} tabIndex={-1} role={note.tone} className={styles.note}>{note.text}</p>}
         {body}
       </PageFrame>
+      {moving !== null && (
+        <Dialog open title={t.drafts.confirmTitle} onClose={() => setMoving(null)} initialFocus={safe}
+          actions={<>
+            <RowAction ref={safe} onClick={() => setMoving(null)}>{t.cancel}</RowAction>
+            <Button tone="primary" onClick={() => move(moving)}>{t.drafts.move}</Button>
+          </>}>
+          <p>{t.drafts.confirmBody(moving.name)}</p>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -158,10 +193,11 @@ const Name = ({ children }: { children: string }) => <span className={styles.nam
 /** The course and the state each on its own line; plain strings would run together into one word. */
 const Lines = ({ of }: { of: readonly string[] }) => of.map((line) => <span key={line} className={styles.line}>{line}</span>);
 
-function Section({ title, empty, children }: { title: string; empty: string | null; children: ReactNode }) {
+function Section({ title, empty, hint, children }: { title: string; empty: string | null; hint?: string; children: ReactNode }) {
   return (
     <section className={styles.section}>
       <h2 className={styles.heading}>{title}</h2>
+      {empty === null && hint !== undefined && <p className={styles.empty}>{hint}</p>}
       {empty === null ? <CalmRows label={title}>{children}</CalmRows> : <p className={styles.empty}>{empty}</p>}
     </section>
   );
@@ -195,7 +231,7 @@ function AskForm({ row, busy, onSend, onCancel }: { row: SubmittedRow; busy: boo
       <TextArea label={t.submitted.reason} hint={t.submitted.reasonHint} error={error} busy={busy} value={reason} onChange={(e) => setReason(e.target.value)} />
       <p className={styles.formActions}>
         <Button type="submit" busy={busy} busyLabel={t.submitted.sending}>{t.submitted.send}</Button>
-        <RowAction disabled={busy} onClick={cancel}>{t.submitted.cancel}</RowAction>
+        <RowAction disabled={busy} onClick={cancel}>{t.cancel}</RowAction>
       </p>
     </form>
   );

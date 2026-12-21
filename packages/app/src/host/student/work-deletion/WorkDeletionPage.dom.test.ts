@@ -4,13 +4,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ArchiveOutcome, ArchiveWork } from "../../../../../../src/client/student-archive";
-import type { DeletionActionOutcome, DeletionRequest, RequestsOutcome, TrashOutcome } from "../../../../../../src/client/work-deletion";
+import type { DeletionActionOutcome, DeletionAskOutcome, DeletionRequest, RequestsOutcome, TrashOutcome } from "../../../../../../src/client/work-deletion";
 import { PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import WorkDeletionPage, { type WorkDeletionDeps } from "./WorkDeletionPage";
 import { deletionText as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal ||= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ||= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 const work = (workId: string, title: string, submitted = false): ArchiveWork => ({
   workId, assignmentId: `z-${workId}`, assignmentTitle: title, courseId: "k", courseName: "Ogledni kolegij", academicYear: "2026/2027",
@@ -40,7 +43,9 @@ async function mount(d: WorkDeletionDeps) {
     root.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page: PAGES[0] as Page, role: "student", institution: null } }, createElement(WorkDeletionPage, { deps: d })));
   });
 }
-const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label || (b.getAttribute("aria-label") === null && b.textContent?.startsWith(label)));
+const dialog = () => document.querySelector("dialog");
+/** While the confirmation is open, only its buttons count. */
+const button = (label: string) => [...(dialog() ?? host).querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label || (b.getAttribute("aria-label") === null && b.textContent?.startsWith(label)));
 const press = async (label: string) => { const b = button(label); expect(b, label).toBeTruthy(); await act(async () => { b!.click(); }); };
 const write = async (text: string) => {
   const area = host.querySelector("textarea")!;
@@ -50,6 +55,7 @@ const write = async (text: string) => {
   });
 };
 const MOVE = `${t.drafts.move}: Ogledni nacrt`;
+const confirmMove = async () => { await press(MOVE); await press(t.drafts.move); };
 const RESTORE = `${t.trash.restore}: Nacrt u košu`;
 const ASK = `${t.submitted.ask}: Predani esej`;
 
@@ -66,7 +72,8 @@ describe("Brisanje radova", () => {
     let finish!: (o: DeletionActionOutcome) => void;
     const d = deps({ move: vi.fn(() => new Promise<DeletionActionOutcome>((r) => { finish = r; })) });
     await mount(d);
-    await press(MOVE);
+    await confirmMove();
+    expect(dialog()).toBeNull();
     expect(d.move).toHaveBeenCalledWith("n1");
     expect(host.textContent).not.toContain(t.drafts.moved("Ogledni nacrt"));
     expect((button(RESTORE) as HTMLButtonElement).disabled).toBe(true);
@@ -74,6 +81,78 @@ describe("Brisanje radova", () => {
     expect(d.trash).toHaveBeenCalledTimes(2);
     expect(document.activeElement?.textContent).toBe(t.drafts.moved("Ogledni nacrt"));
     expect(document.activeElement?.getAttribute("role")).toBe("status");
+  });
+
+  it("asks before the trash, starts on Odustani and sends nothing without the confirmation", async () => {
+    const d = deps();
+    await mount(d);
+    await press(MOVE);
+    expect(dialog()?.textContent).toContain(t.drafts.confirmBody("Ogledni nacrt"));
+    expect(t.drafts.confirmBody("x")).toMatch(/30 dana.*trajno briše/);
+    expect(document.activeElement).toBe(button(t.cancel));
+    expect(d.move).not.toHaveBeenCalled();
+    await press(t.cancel);
+    expect(dialog()).toBeNull();
+    expect(d.move).not.toHaveBeenCalled();
+    expect(d.trash).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that a draft in the trash is still seen among the works", async () => {
+    await mount(deps());
+    expect(host.textContent).toContain(t.trash.hint);
+    await press(RESTORE);
+    expect(document.activeElement?.textContent).toBe("Nacrt „Nacrt u košu” više nije u košu.");
+  });
+
+  /** The first read works, every later one fails until `heal`. */
+  const failingAgain = () => {
+    let reads = 0;
+    let healed = false;
+    const trash = vi.fn(async (): Promise<TrashOutcome> => (++reads === 1 || healed
+      ? { kind: "ok", drafts: [{ documentId: "k1", trashedAt: "2026-12-01T12:00:00.000Z", purgeAfter: "2999-12-31T11:00:00.000Z" }] }
+      : { kind: "unavailable" }));
+    return { trash, heal: () => { healed = true; } };
+  };
+  const act503 = {
+    move: confirmMove,
+    restore: () => press(RESTORE),
+    ask: async () => { await press(ASK); await write("Ogledni razlog"); await press(t.submitted.send); },
+  };
+  it.each(["move", "restore", "ask"] as const)("keeps the outcome and the last list when %s gets a 503 and the next read fails too", async (name) => {
+    const { trash, heal } = failingAgain();
+    await mount(deps({ trash, [name]: vi.fn(async () => ({ kind: "unavailable" as const })) }));
+    await act503[name]();
+    expect(trash).toHaveBeenCalledTimes(2);
+    expect(document.activeElement?.textContent).toBe(t.failed.unavailable);
+    expect(host.textContent).toContain(t.stale);
+    expect(host.querySelectorAll("li")).toHaveLength(3);
+    if (name === "ask") expect(host.querySelector("textarea")?.value).toBe("Ogledni razlog");
+    heal();
+    await press(t.retry);
+    expect(host.textContent).not.toContain(t.stale);
+    expect(document.activeElement?.textContent).toBe(t.refreshed);
+    if (name === "ask") expect(host.querySelector("textarea")?.value).toBe("Ogledni razlog");
+  });
+
+  it("keeps the confirmation of a done action when the next read fails", async () => {
+    await mount(deps({ trash: failingAgain().trash }));
+    await confirmMove();
+    expect(document.activeElement?.textContent).toBe(t.drafts.moved("Ogledni nacrt"));
+    expect(host.textContent).toContain(t.stale);
+  });
+
+  it.each([["alreadyPending", "Zahtjev već čeka odluku."], ["alreadyApproved", "Brisanje je već odobreno."]] as const)("answers %s with its own sentence and closes the form", async (kind, text) => {
+    await mount(deps({ ask: async (): Promise<DeletionAskOutcome> => ({ kind }) }));
+    await act503.ask();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(text);
+    expect(host.querySelector("textarea")).toBeNull();
+  });
+
+  it("says that a rejected input was not accepted, not that the outcome is unknown", async () => {
+    await mount(deps({ ask: async () => ({ kind: "invalid" }) }));
+    await act503.ask();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.failed.invalid);
+    expect(host.querySelector("textarea")?.value).toBe("Ogledni razlog");
   });
 
   it("restores a draft, and says when the deadline has passed meanwhile", async () => {
@@ -86,7 +165,7 @@ describe("Brisanje radova", () => {
 
   it("explains a team's work, which the server answers as not found", async () => {
     await mount(deps({ move: async () => ({ kind: "gone" }) }));
-    await press(MOVE);
+    await confirmMove();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.failed.gone);
     expect(t.failed.gone).toContain("zajednički rad tima");
     expect(button(MOVE)).toBeTruthy();
