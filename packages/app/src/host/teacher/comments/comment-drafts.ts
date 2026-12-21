@@ -1,10 +1,11 @@
 import { useCallback, useSyncExternalStore } from "react";
-import type { SuggestionCommentOutcome } from "@/client/comments";
+import type { ReplyOutcome, SuggestionCommentOutcome } from "@/client/comments";
 import type { CommentState } from "@/client/shown-versions";
 import type { TextAnchor } from "@/domain/collaboration";
 import type { BankKind } from "../comment-bank/model";
 
 type Composer = {
+  dialogOpen: boolean;
   body: string;
   proposal: string;
   kind: BankKind | "";
@@ -17,11 +18,10 @@ type Composer = {
 
 // A pending write must stay locked even if the panel is temporarily replaced.
 // Only the form subscribes, so typing does not rerender the manuscript.
-function composer(kind: Composer["kind"]) {
-  const empty: Composer = { body: "", proposal: "", picked: null, inPlan: false, kind, busy: false, error: null };
+function draftStore<T extends object>(empty: T) {
   let saved = empty;
   const listeners = new Set<() => void>();
-  const replace = (next: Composer) => {
+  const replace = (next: T) => {
     saved = next;
     for (const listener of listeners) listener();
   };
@@ -31,14 +31,30 @@ function composer(kind: Composer["kind"]) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    set: (patch: Partial<Composer>) => replace({ ...saved, ...patch }),
+    set: (patch: Partial<T>) => replace({ ...saved, ...patch }),
     clear: () => replace(empty),
   };
 }
 
-// A single, in-memory pair per authorized work. Never shared across tabs or persisted.
+function composer(kind: Composer["kind"]) {
+  return draftStore<Composer>({ dialogOpen: false, body: "", proposal: "", picked: null, inPlan: false, kind, busy: false, error: null });
+}
+
+type Reply = { draft: string; replying: boolean; busy: boolean; error: Exclude<ReplyOutcome, "ok"> | null };
+
+// In memory for this authorized work only. Thread numbers can be reused.
+
 export function commentDrafts(documentId: string) {
-  return { documentId, inline: composer(""), whole: composer("q") };
+  const replies = new Map<string, ReturnType<typeof draftStore<Reply>>>();
+  const reply = (id: string) => {
+    let store = replies.get(id);
+    if (!store) {
+      store = draftStore<Reply>({ draft: "", replying: false, busy: false, error: null });
+      replies.set(id, store);
+    }
+    return store;
+  };
+  return { documentId, inline: composer(""), whole: composer("q"), reply };
 }
 export type CommentDrafts = ReturnType<typeof commentDrafts>;
 

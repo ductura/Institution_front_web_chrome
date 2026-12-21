@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CommentThread, SuggestionCommentOutcome } from "@/client/comments";
+import type { CommentThread, ReplyOutcome, SuggestionCommentOutcome } from "@/client/comments";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -16,11 +16,14 @@ import { commentDrafts, type CommentDrafts } from "./comment-drafts";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
 const calls = vi.hoisted(() => ({
+  reply: vi.fn<(...args: unknown[]) => Promise<ReplyOutcome>>(),
+  change: vi.fn<(...args: unknown[]) => Promise<ReplyOutcome>>(),
   suggestion: vi.fn<(...args: unknown[]) => Promise<SuggestionCommentOutcome>>(),
   revision: vi.fn<(...args: unknown[]) => Promise<SuggestionCommentOutcome>>(),
 }));
 vi.mock("@/client/comments", async (original) => ({
   ...(await original<typeof import("@/client/comments")>()),
+  replyComment: calls.reply, changeThreadState: calls.change,
   createSuggestionComment: calls.suggestion,
   createRevisionComment: calls.revision,
 }));
@@ -82,7 +85,7 @@ const submit = () => [...form().querySelectorAll("button")].find((b) => b.getAtt
 const send = async () => { await act(async () => { submit().click(); }); };
 const alert = () => form().querySelector("[role=alert]")?.textContent ?? null;
 
-beforeEach(() => { calls.suggestion.mockReset(); calls.revision.mockReset(); });
+beforeEach(() => { calls.reply.mockReset(); calls.change.mockReset(); calls.suggestion.mockReset(); calls.revision.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
@@ -292,6 +295,26 @@ describe("the comment button without a marked passage", () => {
     expect(field(t.wholeLabel).value).toBe("");
   });
 
+  it("keeps an unbound proposal visible and never sends just the comment by accident", async () => {
+    await render({ draft: null });
+    await open();
+    await chooseParagraph();
+    await type(t.wholeLabel, "Novo pojašnjenje.");
+    await type(t.suggestion.label, "Novi navod");
+    await act(async () => {
+      const select = form().querySelector("select")!;
+      select.value = "";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(calls.revision).not.toHaveBeenCalled();
+    expect(field(t.suggestion.label).value).toBe("Novi navod");
+    await chooseParagraph();
+    expect(field(t.suggestion.label).value).toBe("Novi navod");
+    expect(submit().disabled).toBe(false);
+  });
+
   it("can pick a paragraph and binds a verified fragment while trimming surrounding spaces", async () => {
     calls.revision.mockResolvedValue("ok");
     await render({ draft: null });
@@ -436,6 +459,81 @@ describe("work-scoped comment drafts", () => {
     await leave();
     await render({ forms, revision: 4, commentState: changed });
     expect(field(t.newLabel).value).toBe("");
+  });
+
+  const card = (forms: CommentDrafts, id: string, state: "open" | "resolved" = "open") =>
+    render({ forms, draft: null, placed: [{ pending: false, range: null, thread: {
+      id, number: 1, state, revision: 3, anchor: null,
+      comments: [{ id: "c1", role: "teacher", isOwn: true, body: "Izvor", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
+    } as CommentThread }] });
+  const click = (text: string) => act(async () => {
+    [...host!.querySelectorAll("button")].find(button => button.textContent?.trim() === text)!.click();
+  });
+
+  it("retains replies through resolve, reopen and replacement by a different thread with the same number", async () => {
+    const forms = commentDrafts("d1");
+    calls.change.mockResolvedValue("ok");
+    await card(forms, "t1");
+    await click(t.reply);
+    await type(t.replyLabel, "Još pišem.");
+    await click(t.cancel);
+    await click(t.resolve);
+    await card(forms, "t1", "resolved");
+    await click(t.filters.resolved + "1");
+    await click(t.reopen);
+    expect(calls.change).toHaveBeenCalledTimes(2);
+    await leave();
+    await card(forms, "t2");
+    expect(field(t.replyLabel).value).toBe("");
+    await card(forms, "t1");
+    expect(field(t.replyLabel).value).toBe("Još pišem.");
+    expect(calls.reply).not.toHaveBeenCalled();
+  });
+
+  it("locks a sending reply across remounts and clears it only on a confirmed reply", async () => {
+    const forms = commentDrafts("d1");
+    let finish!: (value: ReplyOutcome) => void;
+    calls.reply.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce("ok");
+    await card(forms, "t1");
+    await click(t.reply);
+    await type(t.replyLabel, "Još pišem.");
+    await send();
+    await leave();
+    await card(forms, "t1");
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(calls.reply).toHaveBeenCalledOnce();
+    await act(async () => finish("unavailable"));
+    expect(field(t.replyLabel).value).toBe("Još pišem.");
+    await send();
+    expect(calls.reply).toHaveBeenCalledTimes(2);
+    expect(field(t.replyLabel).value).toBe("");
+  });
+
+  it("keeps the whole-work dialog open across layout changes until dismissed or sent", async () => {
+    const forms = commentDrafts("d1");
+    const mount = () => render({ forms, draft: null });
+    await mount();
+    await open();
+    await type(t.wholeLabel, "Pojasnite uvod.");
+    await leave();
+    await mount();
+    expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
+    await act(async () => form().querySelector<HTMLButtonElement>(`[aria-label="${t.close}"]`)!.click());
+    await leave();
+    await mount();
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(calls.revision).not.toHaveBeenCalled();
+    await open();
+    expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
+    calls.revision.mockResolvedValue("ok");
+    await send();
+    await leave();
+    await mount();
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(calls.revision).toHaveBeenCalledOnce();
+    await open();
+    expect(field(t.wholeLabel).value).toBe("");
   });
 
   it("keeps a picked paragraph separate from a selection and refuses another document or new session", async () => {

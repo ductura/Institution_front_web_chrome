@@ -28,6 +28,7 @@ export const teacherCommentsMessages = {
   bankDefault: "Komentar bez vrste sprema se u banku kao prijedlog.",
   newPlaceholder: "Što bi trebalo pojasniti?",
   wholeLabel: "Komentar za studenta",
+  proposalNeedsParagraph: "Za slanje prijedloga odaberite odlomak. Za slanje samo komentara izbrišite prijedlog.",
   chooseParagraph: "Veži uz odlomak",
   keepDraft: "Sačuvaj skicu",
   draftNotice: "Vrsta se sprema u banci. Skica ostaje do izlaska iz pregleda. Dodani komentar vidi i student.",
