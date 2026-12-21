@@ -145,10 +145,21 @@ describe("N13Extensions requests inbox", () => {
     await set(row!.querySelector("select")!, "technical");
     await set(row!.querySelector("textarea")!, " U redu, dogovoreno. ");
     await click(row!, q.approve);
-    expect(decideRequest).toHaveBeenCalledWith("a-1", "r-1", { decision: "approve", reasonId: "technical", response: " U redu, dogovoreno. " });
+    expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "approve", reasonId: "technical", response: " U redu, dogovoreno. " });
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.approved);
     expect(reads.mock.calls.length).toBe(2);
     expect(host.querySelector("[data-testid='n13-requests-empty']")).not.toBeNull();
+  });
+
+  it("offers the student's reason as the approval reason and shows it next to the note (ARH-E1)", async () => {
+    const decideRequest = vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "nepoznato" }));
+    const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1", { reasonId: "agreement" })] })), decideRequest });
+    const [row] = rows(host);
+    await click(row!, t.review);
+    expect(row!.querySelector("select")!.value).toBe("agreement");
+    expect(row!.textContent).toContain(`${q.reasonOf}: ${t.reasons.agreement}. Ogledni razlog r-1.`);
+    await click(row!, q.approve);
+    expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "approve", reasonId: "agreement", response: "" });
   });
 
   it("asks for a reason before approving and sends nothing", async () => {
@@ -166,7 +177,7 @@ describe("N13Extensions requests inbox", () => {
     const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] })), decideRequest });
     await click(rows(host)[0]!, t.review);
     await click(rows(host)[0]!, q.decline);
-    expect(decideRequest).toHaveBeenCalledWith("a-1", "r-1", { decision: "decline", response: "" });
+    expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "decline", response: "" });
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.declined);
   });
 

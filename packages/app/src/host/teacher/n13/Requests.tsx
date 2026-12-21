@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Button, Select, TextArea } from "@ductura/ui";
 
-import type { DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
+import type { DeadlineRequest, DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
 import styles from "./deadline-extension-layout.module.css";
 import { n13Messages as t } from "./messages.hr";
@@ -16,7 +16,8 @@ const REASONS = [
   { value: "agreement", label: t.reasons.agreement },
 ] as const;
 
-export type DecideRequest = (requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
+/** The request decided: its kind picks the contract (an extension or a late submission, ARH-E1). */
+export type DecideRequest = (request: Pick<DeadlineRequest, "id" | "kind">, draft: DecisionDraft) => Promise<DecisionOutcome>;
 
 /** The decision opens inline and can be folded without losing a drafted response. */
 function RequestRow({ request, who, decide, disabled }: {
@@ -24,7 +25,8 @@ function RequestRow({ request, who, decide, disabled }: {
 }) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
-  const [reasonId, setReasonId] = useState("");
+  // The reason the student named for an extension (N-13) is offered as the approval's reason; the teacher may change it.
+  const [reasonId, setReasonId] = useState<string>(request.reasonId ?? "");
   const [response, setResponse] = useState("");
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -37,7 +39,7 @@ function RequestRow({ request, who, decide, disabled }: {
     setProblem(null);
     setBusy(decision);
     try {
-      await decide(request.id, decision === "approve" ? { decision, reasonId, response } : { decision, response });
+      await decide({ id: request.id, kind: request.kind }, decision === "approve" ? { decision, reasonId, response } : { decision, response });
     } finally {
       setBusy(null);
     }
@@ -56,7 +58,7 @@ function RequestRow({ request, who, decide, disabled }: {
       <div className={styles.decision} id={panelId} hidden={!expanded} role="group" aria-label={text.decideRow(who)}>
           <p>{kindText(request)}, {text.askedAt} {momentHr(request.createdAt)}</p>
           <p>{text.proposed} {momentHr(request.proposedAt)}</p>
-          <p className="meta">{text.reasonOf}: {request.reason}</p>
+          <p className="meta">{text.reasonOf}: {REASONS.find((r) => r.value === request.reasonId)?.label}{request.reasonId ? ". " : ""}{request.reason}</p>
           <p className="meta">{text.proposedHint} {text.privacy}</p>
           <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
             onChange={(e) => setReasonId(e.target.value)} />
