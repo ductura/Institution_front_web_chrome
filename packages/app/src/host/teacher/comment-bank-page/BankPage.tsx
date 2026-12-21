@@ -12,6 +12,7 @@ import {
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { useHost } from "../../context";
+import { RowAction } from "../../institution/RowAction";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
   BANK_KINDS, BANK_LABEL_MAX, isMine, normalizeBankInput, removeBankEntry, removeMessage, saveBankEntry, saveEntryMessage, searchBank,
@@ -68,7 +69,7 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
         onChange={(e) => setLabel(e.target.value)} />
       <div className="acts">
         <Button busy={busy} onClick={submit}>{text.saveEntry}</Button>
-        <Button tone="secondary" busy={busy} onClick={onCancel}>{text.cancel}</Button>
+        <RowAction disabled={busy} onClick={onCancel}>{text.cancel}</RowAction>
       </div>
     </div>
   );
@@ -205,12 +206,12 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                           <div className={styles.actions}>
                             <ShareAction entry={entry} sharing={sharing} open={choosing === entry.id} busy={busy}
                               onToggle={() => setChoosing((c) => (c === entry.id ? null : entry.id))} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
-                            <Button tone="quiet" size="small" busy={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
+                            <RowAction opens disabled={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
                               aria-label={text.moreFor(entry.body)} onClick={({ currentTarget }) => {
                                 currentTarget.focus();
                                 const { left, bottom } = currentTarget.getBoundingClientRect();
                                 setMenu({ entry, at: { x: left, y: bottom } });
-                              }}>{text.more}</Button>
+                              }}>{text.more}</RowAction>
                           </div>
                         )}
                         details={sharing === null || choosing !== entry.id ? undefined : (
@@ -232,7 +233,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
     <Dialog open={confirming !== null} title={text.confirmTitle} dismissible={!busy} onClose={() => setConfirming(null)}
       actions={<>
         <Button busy={busy} onClick={() => { if (confirming !== null) void remove(confirming); }}>{text.confirmRemove}</Button>
-        <Button tone="secondary" busy={busy} onClick={() => setConfirming(null)}>{text.cancel}</Button>
+        <RowAction disabled={busy} onClick={() => setConfirming(null)}>{text.cancel}</RowAction>
       </>}>
       <p>{text.confirmBody}{confirming?.sharedCourseId ? ` ${text.confirmShared}` : ""}</p>
     </Dialog>

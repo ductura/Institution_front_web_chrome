@@ -24,13 +24,7 @@
 
 /* The text starts on the hairline's own edge. */
 li.row { padding-inline: 0; }
-.actions { display: flex; align-items: center; justify-content: end; gap: 4px; }
-/* Quiet words, as on the model screen; a phone keeps the outline, where the actions take the row's full width. */
-@media (min-width: 641px) {
-  :global(html[data-look] [data-page="true"]) div.actions > button { min-block-size: 44px; border-color: transparent; background: none; box-shadow: none; color: var(--quiet-gold); font-weight: 500; }
-  :global(html[data-look] [data-page="true"]) div.actions > button:last-child { color: var(--ink-2); }
-  :global(html[data-look] [data-page="true"]) div.actions > button:is(:hover, [aria-expanded="true"]) { text-decoration: underline; }
-}
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 0 24px; }
 
 @media (max-width: 900px) {
   .filters { grid-template-columns: minmax(0, 1fr); }
@@ -41,8 +35,7 @@ li.row { padding-inline: 0; }
   .page > div > [data-align]:not(header) { grid-area: 2 / 1; align-self: auto; }
   .page > div > [data-align]:not(header) > .add { inline-size: 100%; }
   .back { display: none; }
-  .actions { flex: 1 1 100%; }
-  .actions > button { flex: 1 1 auto; min-block-size: 44px; }
+  .actions { flex: 1 1 100%; justify-content: space-between; }
 }
 @media (max-width: 640px), (pointer: coarse) {
   .menu [role="menuitem"] { min-block-size: 44px; }

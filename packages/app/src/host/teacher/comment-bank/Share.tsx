@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Select } from "@ductura/ui";
+
+import { RowAction } from "../../institution/RowAction";
 import bank from "./bank.module.css";
 import { commentBankMessages as text } from "./messages.hr";
 import { bankOffersSharing, isMine, type BankEntry, type BankInput, type CommentBankPort, type ShareCoursesRead } from "./model";
@@ -33,8 +35,8 @@ export function ShareAction({ entry, sharing, open, busy, onToggle, onShare }: {
 }) {
   if (sharing === null) return null;
   const shared = (entry.sharedCourseId ?? null) !== null;
-  return <Button tone="quiet" size="small" disabled={busy} aria-expanded={shared ? undefined : open}
-    onClick={() => (shared ? onShare(null) : onToggle())}>{shared ? text.shareStop : text.share}</Button>;
+  return <RowAction opens={!shared} disabled={busy} aria-expanded={shared ? undefined : open}
+    onClick={() => (shared ? onShare(null) : onToggle())}>{shared ? text.shareStop : text.share}</RowAction>;
 }
 
 /** The course choice under the row's text; nothing is shared until the teacher picks a course and confirms. */
@@ -51,8 +53,8 @@ export function SharePanel({ sharing, busy, onShare, onCancel }: {
           hint={courses?.kind === "unavailable" ? text.shareCoursesUnavailable : text.shareHint}
           onChange={({ currentTarget }) => setCourse(currentTarget.value)} />
         <div className="acts">
-          <Button tone="secondary" size="small" disabled={busy || course === ""} onClick={() => onShare(course)}>{text.shareConfirm}</Button>
-          <Button tone="secondary" size="small" disabled={busy} onClick={onCancel}>{text.cancel}</Button>
+          <Button size="small" disabled={busy || course === ""} onClick={() => onShare(course)}>{text.shareConfirm}</Button>
+          <RowAction disabled={busy} onClick={onCancel}>{text.cancel}</RowAction>
         </div>
       </div>
     </div>
