@@ -103,18 +103,20 @@ it("lists every shortcut as a label and description without adding interactive c
 });
 
 it.each([
-  { name: "Windows", platform: "Win32", userAgent: "", maxTouchPoints: 0, userAgentData: { platform: "Windows", mobile: false }, legend: "Windows: Ctrl", label: "Ctrl + /" },
-  { name: "Mac", platform: "MacIntel", userAgent: "", maxTouchPoints: 0, userAgentData: { platform: "macOS", mobile: false }, legend: "Mac: ⌘ Command", label: "⌘ + /" },
-  { name: "Mac without client hints", platform: "MacIntel", userAgent: "", maxTouchPoints: 0, legend: "Mac: ⌘ Command", label: "⌘ + /" },
-  { name: "desktop-mode iPad", platform: "MacIntel", userAgent: "", maxTouchPoints: 5, legend: "Windows: Ctrl · Mac: ⌘ Command", label: "Ctrl / ⌘ + /" },
-  { name: "mobile", platform: "Linux", userAgent: "Android", maxTouchPoints: 5, userAgentData: { platform: "Android", mobile: true }, legend: "Windows: Ctrl · Mac: ⌘ Command", label: "Ctrl / ⌘ + /" },
-  { name: "unknown", platform: "", userAgent: "", maxTouchPoints: 0, legend: "Windows: Ctrl · Mac: ⌘ Command", label: "Ctrl / ⌘ + /" },
-])("explains the shortcut modifier on $name", async ({ legend, label, name: _name, ...browser }) => {
+  { name: "Windows", platform: "Win32", userAgent: "", maxTouchPoints: 0, userAgentData: { platform: "Windows", mobile: false }, label: "Ctrl + /" },
+  { name: "Mac", platform: "MacIntel", userAgent: "", maxTouchPoints: 0, userAgentData: { platform: "macOS", mobile: false }, label: "⌘ + /" },
+  { name: "Mac without client hints", platform: "MacIntel", userAgent: "", maxTouchPoints: 0, label: "⌘ + /" },
+  { name: "desktop-mode iPad", platform: "MacIntel", userAgent: "", maxTouchPoints: 5, label: "Ctrl / ⌘ + /" },
+  { name: "mobile", platform: "Linux", userAgent: "Android", maxTouchPoints: 5, userAgentData: { platform: "Android", mobile: true }, label: "Ctrl / ⌘ + /" },
+  { name: "unknown", platform: "", userAgent: "", maxTouchPoints: 0, label: "Ctrl / ⌘ + /" },
+])("shows only the applicable modifier on $name without a platform banner", async ({ label, name: _name, ...browser }) => {
   vi.stubGlobal("navigator", browser);
   for (const submitted of [false, true]) {
     await show("shortcuts", "a", submitted);
     const list = document.querySelector("dl")!;
-    expect(list.previousElementSibling?.textContent).toBe(legend);
+    expect(list.parentElement?.textContent).not.toMatch(/Windows:|Mac:/u);
+    if (label.includes("⌘")) expect(list.querySelector('[aria-label="Command"]')?.textContent).toBe("⌘");
+    else expect(list.querySelector('[aria-label="Command"]')).toBeNull();
     expect(list.querySelector("div:nth-last-child(2) > dt")?.textContent).toBe(label);
   }
 });

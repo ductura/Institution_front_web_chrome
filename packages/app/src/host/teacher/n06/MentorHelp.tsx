@@ -6,6 +6,8 @@ import { OglInfoBox, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { appHref } from "@/components/shell/nav";
 import { DEFAULT_STAMP } from "../../settings/region/region";
 import { useHost } from "../../context";
+import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { noticeLines } from "../publish/notice-preview";
 import { WORK_TYPES } from "../work/review/model";
 import { revisionDueText, type Facts } from "./model";
@@ -78,56 +80,45 @@ function guide(submitted: boolean) {
   ];
 }
 
-type ShortcutPlatform = "windows" | "mac" | "unknown";
+type ShortcutRow = readonly [label: string, detail: string];
 
-function desktopShortcutPlatform(
-  browser: Pick<Navigator, "platform" | "userAgent" | "maxTouchPoints"> & {
-    userAgentData?: { platform?: string; mobile?: boolean };
-  },
-): ShortcutPlatform {
-  if (browser.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Windows Phone/iu.test(browser.userAgent)) return "unknown";
-  const platform = browser.userAgentData?.platform || browser.platform;
-  if (/^Win/iu.test(platform)) return "windows";
-  // iPad Safari in desktop mode can report MacIntel; do not assume a Mac keyboard.
-  if (/^Mac/iu.test(platform) && !(browser.maxTouchPoints > 1)) return "mac";
-  return "unknown";
-}
-
-const shortcutModifiers = {
-  windows: { key: "Ctrl", legend: "Windows: Ctrl" },
-  mac: { key: "⌘", legend: "Mac: ⌘ Command" },
-  unknown: { key: "Ctrl / ⌘", legend: "Windows: Ctrl · Mac: ⌘ Command" },
-} satisfies Record<ShortcutPlatform, { key: string; legend: string }>;
-
-function shortcuts(submitted: boolean, modifier: string) {
-  const withModifier = (key: string) => modifier + " + " + key;
+function shortcuts(submitted: boolean): readonly ShortcutRow[] {
+  const roleRows: readonly ShortcutRow[] = submitted ? [
+    ["Mod + K", "Pronađi u radu"],
+    ["Alt K", "Kriteriji, ako su dostupni"],
+    ["Alt G", "Radna ocjena, ako je dostupna"],
+  ] : [
+    ["Mod + \\", "Sadržaj rada"],
+    ["Mod + Shift + \\", "Desna ploča"],
+    ["Mod + .", "Uključi ili isključi fokus"],
+  ];
   return [
-    ...(submitted ? [
-      [withModifier("K"), "Pronađi u radu"],
-      ["Alt K", "Kriteriji, ako su dostupni"],
-      ["Alt G", "Radna ocjena, ako je dostupna"],
-    ] : [
-      [withModifier("\\"), "Sadržaj rada"],
-      [withModifier("Shift + \\"), "Desna ploča"],
-      [withModifier("."), "Uključi ili isključi fokus"],
-    ]),
+    ...roleRows,
     ["?", "Tipkovni prečaci dok je fokus na gumbu Mentorski alati"],
-    [withModifier("/"), "Tipkovni prečaci izvan polja za unos"],
+    ["Mod + /", "Tipkovni prečaci izvan polja za unos"],
     ["Esc", "Zatvori dijalog ili izađi iz fokusa"],
   ];
 }
 
+function CommandKey() {
+  return <span role="img" aria-label="Command" title="Command">⌘</span>;
+}
+
+function ShortcutKey({ label, platform }: { label: string; platform: ShortcutPlatform }) {
+  if (!label.startsWith("Mod")) return label;
+  const suffix = label.slice(3);
+  if (platform === "windows") return <>Ctrl{suffix}</>;
+  if (platform === "macos") return <><CommandKey />{suffix}</>;
+  return <>Ctrl / <CommandKey />{suffix}</>;
+}
+
 function ShortcutHelp({ submitted }: { submitted: boolean }) {
-  // Start with both labels so the first render never implies an unverified platform.
-  const [platform, setPlatform] = useState<ShortcutPlatform>("unknown");
-  useEffect(() => setPlatform(desktopShortcutPlatform(navigator)), []);
-  const { key, legend } = shortcutModifiers[platform];
-  return <>
-    <p className={s.shortcutLegend}>{legend}</p>
-    <dl className={s.shortcutRows}>
-      {shortcuts(submitted, key).map(([label, detail]) => <div key={label}><dt>{label}</dt><dd>{detail}</dd></div>)}
-    </dl>
-  </>;
+  const platform = useShortcutPlatform();
+  return <dl className={s.shortcutRows}>
+    {shortcuts(submitted).map(([label, detail]) => <div key={label}>
+      <dt><ShortcutKey label={label} platform={platform} /></dt><dd>{detail}</dd>
+    </div>)}
+  </dl>;
 }
 
 export function MentorHelp({ topic, submitted, facts }: Props) {

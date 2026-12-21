@@ -12,8 +12,8 @@ import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item"
 
 import { SHORTCUT_LIST_EVENT, shortcutListGroups } from "./shortcut-definitions";
 import { opensEditorShortcutList } from "./shortcut-key";
-
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
+import { shortcutGroupsForPlatform } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 
 /**
  * ED-T2: whether the page's editor holds the v4 document (the numbered item and the link mark), read when the list
@@ -26,6 +26,9 @@ export function pageEditorIsV4(root: ParentNode = document): boolean {
 }
 
 export function EditorShortcutListHost({ editable }: { editable: boolean }) {
+  const device = useShortcutPlatform();
+  // The text editor already treats Apple mobile keyboards as Mac for its platform-specific commands.
+  const platform = device === "apple-mobile" ? "macos" : device;
   const [open, setOpen] = useState(false);
   const [v4, setV4] = useState(true);
   const [underline, setUnderline] = useState(false);
@@ -54,7 +57,7 @@ export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   }, [toggle]);
   return (
     <>
-      <ShortcutListDialog open={open} groups={shortcutListGroups(editable, IS_MAC, v4, underline)} onClose={() => setOpen(false)} />
+      <ShortcutListDialog open={open} groups={shortcutGroupsForPlatform(platform, (mac) => shortcutListGroups(editable, mac, v4, underline))} onClose={() => setOpen(false)} />
     </>
   );
 }
