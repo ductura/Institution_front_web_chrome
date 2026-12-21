@@ -1,6 +1,6 @@
 import { Button, Dialog } from "@ductura/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { nextPath } from "../../../bases";
 import { internalRoute } from "../../../routes";
@@ -13,6 +13,7 @@ export default function LeaveGuard({ path }: { path: string }) {
   const { base } = useHost();
   const router = useRouter();
   const [destination, setDestination] = useState<string | null>(null);
+  const stayRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const unload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -39,11 +40,14 @@ export default function LeaveGuard({ path }: { path: string }) {
   if (destination === null) return null;
   const stay = () => setDestination(null);
   return (
-    <Dialog open title={t.leaveTitle} onClose={stay} actions={<>
-      <Button tone="quiet" className={styles.quiet} onClick={() => { stay(); router.push(nextPath(base, destination)); }}>{t.leave}</Button>
-      <Button tone="secondary" onClick={stay}>{t.stay}</Button>
+    <Dialog open title={t.leaveTitle} onClose={stay} initialFocus={stayRef} actions={<>
+      <Button tone="danger" onClick={() => { stay(); router.push(nextPath(base, destination)); }}>{t.leave}</Button>
+      <Button ref={stayRef} onClick={stay}>{t.stay}</Button>
     </>}>
-      <p>{t.leaveBody}</p>
+      <div className={styles.warning}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.6v.1" /></svg>
+        <p>{t.leaveBody}</p>
+      </div>
     </Dialog>
   );
 }

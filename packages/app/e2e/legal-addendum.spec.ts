@@ -210,6 +210,10 @@ test("leaving with written text asks first, also when the form is closed", async
   const dialog = page.getByRole("dialog", { name: "Napustiti stranicu?" });
   await expect(dialog).toContainText("upisani tekst neće biti sačuvan");
   expect(await serious(page)).toEqual([]);
+  // The safe answer has the focus, so Enter never discards the text.
+  await expect(dialog.getByRole("button", { name: "Ostani na stranici" })).toBeFocused();
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  expect(await serious(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Ostani na stranici" }).click();
   await expect(page).toHaveURL(new RegExp(`${ADDRESS}$`));
   await openForm(page);

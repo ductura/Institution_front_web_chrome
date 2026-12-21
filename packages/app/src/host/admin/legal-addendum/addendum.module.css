@@ -19,6 +19,11 @@ section:not(.form) > .heading + .note { padding-block-start: 12px; }
 .page li .quiet.quiet, .page .note .quiet.quiet { padding-inline: 0; }
 .arrow { color: var(--accent); }
 
+/* Leaving loses the written text, so the dialog warns in gold and only the discarding button is red (Daniel 21. 12. 2026.). */
+.warning { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-control); background: var(--warn-soft); color: var(--warn); line-height: 1.5; }
+.warning p { margin: 0; }
+.warning svg { inline-size: 24px; block-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 /* The doubled class outranks the shared list's own rules. */
 .page li.row.row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; row-gap: 0; padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; }
 .page li.row.row[data-trail] { grid-template-areas: "body trail"; }
