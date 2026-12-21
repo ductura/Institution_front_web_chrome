@@ -3,6 +3,7 @@
 // pages stay as they were, from the tasks alone. Invented people, courses and ids.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE_A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
 const COURSE_B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
@@ -19,7 +20,7 @@ const enrolment = (courseId: string, courseName: string) =>
 
 async function session(page: Page, courses: unknown[], enrollments: "fail" | unknown[]) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));

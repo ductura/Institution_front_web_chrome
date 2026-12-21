@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
+import { me } from "../fixtures/me";
 
 export type Role = "student" | "teacher" | "institution_admin" | "network_engineer" | null;
 
@@ -37,7 +38,7 @@ export async function fakeServer(page: Page, role: Role) {
     seen.me += 1;
     return route.fulfill(role === null
       ? json({ code: "unauthenticated" }, 401)
-      : json({ role, displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } }));
+      : json(me({ roles: [role], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } })));
   });
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill(json({ locale: null })));
   await page.route("**/api/v1/status", (route) => route.fulfill(json(STATUS)));

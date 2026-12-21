@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d41";
 const OPEN = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e541";
@@ -21,7 +22,7 @@ async function session(page: Page, assignments: unknown[], states: Array<{ assig
   const seen: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/")) seen.push(new URL(request.url()).pathname); });
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Ogledni kolegij, medija", assignments }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));

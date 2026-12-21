@@ -11,6 +11,7 @@ import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { me } from "./fixtures/me";
 
 const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je ogledni izvor najviše pomogao?" };
 const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Ogledni udžbenik iz metodologije." };
@@ -155,9 +156,9 @@ for (const width of [390, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`NZ-15: the question field in the assignment form takes a question and names its limit (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-        role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-      } }));
+      await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({
+        roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+      }) }));
       await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: { courses: [{
         id: K1, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [],
       }] } }));

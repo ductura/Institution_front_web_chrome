@@ -8,6 +8,15 @@ const BASE = "http://127.0.0.1:1";
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+/** A whole 200 body of the contract. */
+const me = (over: object = {}) => ({
+  displayName: "Iva Ogledna", institution: { slug: "test", displayName: "Ogledni fakultet" },
+  roles: ["student"], journalScope: "a".repeat(64), sessionTag: "b".repeat(64), ...over,
+});
+const session = (over: object = {}) => ({
+  role: "student", roles: ["student"], displayName: "Iva Ogledna", institution: "Ogledni fakultet", institutionSlug: "test", ...over,
+});
+
 function answering(response: () => Response, seen: { url?: string; init?: RequestInit } = {}) {
   return {
     baseUrl: BASE,
@@ -59,11 +68,46 @@ describe("parseSession", () => {
 describe("readSession", () => {
   it("asks the same origin for GET /api/v1/me with the session cookie", async () => {
     const seen: { url?: string; init?: RequestInit } = {};
-    const read = await readSession(answering(() => json(200, { role: "student" }), seen));
+    const read = await readSession(answering(() => json(200, me()), seen));
     expect(seen.url).toBe(`${BASE}${SESSION_PATH}`);
     expect(seen.init?.method).toBe("GET");
     expect(seen.init?.credentials).toBe("include");
-    expect(read).toEqual({ kind: "signedIn", session: { role: "student", roles: ["student"], displayName: null, institution: null, institutionSlug: null } });
+    expect(new Headers(seen.init?.headers).get("accept")).toBe("application/json");
+    expect(seen.init?.redirect).toBe("manual");
+    expect(read).toEqual({ kind: "signedIn", session: session() });
+  });
+
+  it.each([
+    ["no role (the unconfirmed screen)", { roles: [] }, { role: null, roles: [] }],
+    ["the 1.408.0 flags", { roles: ["teacher"], operator: true, appAdmin: false }, { role: "teacher", roles: ["teacher"] }],
+    ["the optional unit and mentorship flag", { unit: null, mentorshipEligible: true }, {}],
+    ["empty names", { displayName: null, institution: { slug: "test", displayName: null } }, { displayName: null, institution: null }],
+  ])("is signed in with %s", async (_name, over, expected) => {
+    expect(await readSession(answering(() => json(200, me(over))))).toEqual({ kind: "signedIn", session: session(expected) });
+  });
+
+  it.each([
+    ["an unknown field", me({ extra: 1 })],
+    ["the old single role", { ...me({ roles: undefined }), role: "student" }],
+    ["no roles", me({ roles: undefined })],
+    ["an unknown role", me({ roles: ["rector"] })],
+    ["a flag that is not a boolean", me({ operator: "true" })],
+    ["no journal scope", me({ journalScope: undefined })],
+    ["a malformed session tag", me({ sessionTag: "kratko" })],
+    ["no institution", me({ institution: undefined })],
+    ["null", null],
+  ])("is unavailable on a 200 outside the contract: %s", async (_name, body) => {
+    expect(await readSession(answering(() => json(200, body)))).toEqual({ kind: "unavailable" });
+  });
+
+  it("reads 401 and 403 from the status when the body is cut short or cannot be read", async () => {
+    const cut = (status: number) => () => new Response("{", { status, headers: { "content-type": "application/json" } });
+    const broken = (status: number) => () => new Response(new ReadableStream({ start: (c) => c.error(new TypeError("cut")) }), { status });
+    for (const response of [cut, broken]) {
+      expect(await readSession(answering(response(401)))).toEqual({ kind: "signedOut" });
+      expect(await readSession(answering(response(403)))).toEqual({ kind: "unavailable", noRole: true });
+      expect(await readSession(answering(response(200)))).toEqual({ kind: "unavailable" });
+    }
   });
 
   it("is signed out on 401 with or without a body", async () => {

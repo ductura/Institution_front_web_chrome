@@ -3,8 +3,9 @@
 // in a dialog; the list is read again after every answer, so the page shows what the server keeps.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (roles: string[]) => (me({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const OPERATOR = "0a000000-0000-4000-8000-000000000071";
 const USER = "0a000000-0000-4000-8000-0000000000e1";
 const INSTITUTION = "0a000000-0000-4000-8000-000000000001";

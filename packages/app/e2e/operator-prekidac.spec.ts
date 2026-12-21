@@ -3,8 +3,9 @@
 // in a dialog, and the stopped app shows the entry screen with the operator's message to everyone.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (roles: string[]) => (me({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/notifications/mentorship-opened", "/api/v1/notifications/muted-kinds", "/api/v1/profile/interface-locale"];
 const ACTOR = "0a000000-0000-4000-8000-000000000071";
 const INSTITUTION = "0a000000-0000-4000-8000-000000000001";

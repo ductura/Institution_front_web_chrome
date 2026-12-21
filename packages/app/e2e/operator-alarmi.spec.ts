@@ -2,8 +2,9 @@
 // Main flow: from "Stanje sustava" to the page, acknowledge an alarm, open an incident, add a note.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const ALARM = "00000000-0000-4000-8000-000000000001";
 const INCIDENT = "10000000-0000-4000-8000-000000000001";
 const OPERATOR = "20000000-0000-4000-8000-000000000001";

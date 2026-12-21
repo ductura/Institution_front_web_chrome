@@ -6,8 +6,9 @@
 // their state in words, and a second request for the same student is refused (on the page and on 409).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (roles: string[]) => (me({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const WARNING = "Za ovog studenta već postoji otvoren zahtjev za izvoz. Novi zahtjev nije zabilježen.";
 const STUDENT = "0b6d6f1e-3c1a-4f7e-9a51-2f4a7d3c9e10";
 const EXPORTS = {

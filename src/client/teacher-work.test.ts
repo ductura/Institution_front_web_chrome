@@ -62,7 +62,6 @@ describe("teacher work access", () => {
     ["a null eligibility flag", { mentorshipEligible: null }],
     ["a missing session tag", { sessionTag: undefined }],
     ["an invalid session tag", { sessionTag: "invalid" }],
-    ["no roles", { roles: [] }],
     ["an unknown role", { roles: ["administrator"] }],
   ])("keeps the profile closed for %s", async (_name, fields) => {
     const fetchImpl = vi.fn<typeof fetch>()
@@ -72,10 +71,13 @@ describe("teacher work access", () => {
     expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
   });
 
-  it("still requires the teacher role after the access check allows the request", async () => {
+  it.each([
+    ["another role", ["student"]],
+    ["no roles (API 1.408.0)", []],
+  ])("still requires the teacher role after the access check allows the request: %s", async (_name, roles) => {
     const fetchImpl = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
-      .mockResolvedValueOnce(reply(200, { ...currentProfile, roles: ["student"] }));
+      .mockResolvedValueOnce(reply(200, { ...currentProfile, roles }));
 
     expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind: "notTeacher" });
   });
