@@ -51,7 +51,7 @@ describe("lengthPlaces", () => {
       block("heading", "1. Uvod"), block("paragraph", "Kratak uvod."),
       block("heading", "2. Razrada"), block("paragraph", "Ovo je najdulji dio oglednog rada."),
       block("heading", "3. Zaključak"), block("paragraph", "Kraj."),
-      block("heading", "Literatura"), block("paragraph", "Izmišljeni izvor s jako dugim naslovom koji se ne broji u duljinu dijela rada."),
+      block("heading", "Literatura"), block("paragraph", "Ogledni izvor s jako dugim naslovom koji se ne broji u duljinu dijela rada."),
     ]);
     const { low, high } = lengthPlaces(doc);
     expect(at(doc, low)).toBe("Kraj.");
