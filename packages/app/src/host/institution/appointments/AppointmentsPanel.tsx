@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, Dialog, Notice, Tag, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -8,6 +8,7 @@ import { goToSignIn } from "@/client/api";
 import { useStepUp } from "../../auth/StepUp";
 import { useRegion } from "../../settings/region/use-region";
 import styles from "../InstitutionPanels.module.css";
+import { PlainSection } from "../Plain";
 import { displayName } from "../views";
 import { changeAppointment, readAppointments, type AppointmentAction, type AppointmentOutcome, type AppointmentsRead } from "./appointments";
 import { appointmentMessages as t } from "./messages.hr";
@@ -80,23 +81,23 @@ export function AppointmentsPanel() {
     body = (
       <>
         {entries.length === 0 ? <p>{t.empty}</p> : (
-          <TaskCardList label={t.title}>
+          <CalmRows dense label={t.title}>
             {entries.map((entry) => {
               const name = displayName(entry.name, t.unnamed);
               return (
-                <TaskCard key={`${entry.role}-${entry.personId}`} as="li" title={name}
+                <CalmRow key={`${entry.role}-${entry.personId}`} title={name}
                   meta={<>
-                    <Tag>{t.role[entry.role]}</Tag>
                     <span>{fill(t.granted, "date", region.dateTime(entry.grantedAt))}</span>
                     {entry.grantedBy === null ? null : <span>{fill(t.grantedBy, "name", displayName(entry.grantedBy.name, t.unnamed))}</span>}
                   </>}
-                  action={entry.role === "network_engineer" ? (
+                  trail={<span className={styles.role}>{t.role[entry.role]}</span>}
+                  actions={entry.role === "network_engineer" ? (
                     <Button size="small" tone="secondary" disabled={step !== null} aria-label={fill(t.revokeFor, "name", name)}
                       onClick={() => ask("revokeEngineer", { id: entry.personId, name })}>{t.revoke}</Button>
                   ) : undefined} />
               );
             })}
-          </TaskCardList>
+          </CalmRows>
         )}
         <p>{t.adminNote}</p>
         <div className="acts">
@@ -107,11 +108,11 @@ export function AppointmentsPanel() {
     );
   }
   return (
-    <Card level={2} title={t.title}>
+    <PlainSection title={t.title}>
       <p>{t.lead}</p>
       {result === null ? null : (
         <div ref={feedback} tabIndex={-1} className={styles.roleResult}>
-          {result.ok ? <Notice>{result.text}</Notice> : <p role="alert">{result.text}</p>}
+          {result.ok ? <p role="status">{result.text}</p> : <p role="alert">{result.text}</p>}
           {again === undefined ? null : <Button tone="secondary" onClick={() => void byCode(again)}>{t.byCode}</Button>}
         </div>
       )}
@@ -142,6 +143,6 @@ export function AppointmentsPanel() {
         <div role="status">{working ? <p>{t.working}</p> : null}</div>
         {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
-    </Card>
+    </PlainSection>
   );
 }

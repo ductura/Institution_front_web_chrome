@@ -35,3 +35,36 @@
   overflow-wrap: anywhere;
   scroll-margin-block-start: 5rem;
 }
+.roleResult p, .people > p {
+  margin: 0;
+  font-size: var(--dens-text, 14px);
+  color: var(--ink-2);
+}
+.people { padding-block-end: var(--dens-gap, 12px); }
+/* What the revoked person still holds: a small heading over rows on hairlines. */
+.duties { justify-self: stretch; }
+.duties h3 {
+  margin: 0;
+  font: 550 var(--dens-text, 14px)/1.4 var(--ff-ui);
+}
+.duties ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.duties li {
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.transfer { margin-block-end: 28px; }
+.role { white-space: nowrap; }
+.takeover {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) auto;
+  justify-content: start;
+  align-items: end;
+  gap: var(--dens-gap, 12px);
+}
+@media (max-width: 640px) {
+  .takeover { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Card, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, CalmRow, CalmRows } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
 
 import { useRegion } from "../../settings/region/use-region";
+import { PlainSection } from "../Plain";
 import { displayName } from "../views";
 import { mentorTransferMessages } from "./messages.hr";
 import { decideSubstitution, readRequests, type DecisionOutcome, type Read, type SubstitutionRequest } from "./transfer";
@@ -61,26 +62,26 @@ export function SubstitutionRequests() {
   } else if (state.kind === "ok" && state.value.length === 0) body = <p>{t.empty}</p>;
   else if (state.kind === "ok") {
     body = (
-      <TaskCardList label={t.title}>
+      <CalmRows dense label={t.title}>
         {state.value.map((row) => (
-          <TaskCard key={row.substitutionId} as="li" title={fill(t.row, {
-            type: w[row.workType], mentor: name(row.mentorName), substitute: name(row.substituteName),
-            from: region.dateTime(row.startsAt), to: region.dateTime(row.endsAt) })}
-            action={<>
-              <Button size="small" busy={busy === row.substitutionId} disabled={busy !== null}
+          <CalmRow key={row.substitutionId} title={fill(t.row, { type: w[row.workType], mentor: name(row.mentorName) })}
+            meta={fill(t.rowDetail, { substitute: name(row.substituteName),
+              from: region.dateTime(row.startsAt), to: region.dateTime(row.endsAt) })}
+            actions={<>
+              <Button size="small" tone="secondary" busy={busy === row.substitutionId} disabled={busy !== null}
                 aria-label={fill(t.confirmFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "confirm")}>{t.confirm}</Button>
               <Button size="small" tone="secondary" disabled={busy !== null}
                 aria-label={fill(t.declineFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "decline")}>{t.decline}</Button>
             </>} />
         ))}
-      </TaskCardList>
+      </CalmRows>
     );
   }
   return (
-    <Card level={2} title={t.title}>
+    <PlainSection title={t.title}>
       <p>{t.lead}</p>
       {result !== null && <div role={result.ok ? "status" : "alert"}>{result.text}</div>}
       {body}
-    </Card>
+    </PlainSection>
   );
 }

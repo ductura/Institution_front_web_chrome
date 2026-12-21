@@ -184,6 +184,8 @@ async function institutionReads(page: Page) {
   ] } }));
   // ADM-PRG-1: "Što čeka mene" on the overview also reads the opened courses.
   await page.route("**/api/v1/institution/admin/course-openings", (route) => route.fulfill({ json: { courses: [], truncated: false } }));
+  // ARH-D1: "Korisnici" also reads the administrators and network engineers of the institution.
+  await page.route("**/api/v1/institution/admin/appointments", (route) => route.fulfill({ json: { entries: [] } }));
 }
 
 test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({ page }) => {
