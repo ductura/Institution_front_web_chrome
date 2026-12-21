@@ -13,7 +13,7 @@ type CrossReferenceDialogProps = {
   anchor: HTMLElement | null;
   onClose: () => void;
 } & (
-  | { mode: "insert"; getAnchorRect: NonNullable<PopoverProps["getAnchorRect"]>; onInsert: (targetId: string) => boolean }
+  | { mode: "insert"; getAnchorRect: NonNullable<PopoverProps["getAnchorRect"]>; onInsert: (targetId: string) => boolean; includeFirstLevelChapters?: boolean }
   | { mode: "read"; targetId: string; onFollow: (targetId: string, touch: boolean) => boolean | void; onRemove?: () => boolean }
 );
 
@@ -58,7 +58,7 @@ export function CrossReferenceDialog(props: CrossReferenceDialogProps) {
     );
   }
 
-  const options = targets.filter(({ inPicker }) => inPicker);
+  const options = targets.filter(({ inPicker, group }) => inPicker || (props.includeFirstLevelChapters && group === "chapters"));
   const sections = Object.entries(t.groups).map(([group, label]) => ({
     label,
     items: options.filter((target) => target.group === group),
