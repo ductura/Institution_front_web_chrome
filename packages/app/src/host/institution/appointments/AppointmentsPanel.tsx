@@ -13,7 +13,7 @@ import { changeAppointment, readAppointments, type AppointmentAction, type Appoi
 import { appointmentMessages as t } from "./messages.hr";
 import { PersonPicker, type Person } from "./PersonPicker";
 
-type Step = { readonly action: AppointmentAction; readonly person: Person | null; readonly phase: "asking" | "missing" | "working" | "unknown" };
+type Step = { readonly change: AppointmentAction; readonly person: Person | null; readonly phase: "asking" | "missing" | "working" | "unknown" };
 type Result = { readonly text: string; readonly ok: boolean; /** The confirmed action that waits for a code. */ readonly again?: () => void };
 
 const fill = (text: string, key: string, value: string) => text.replace(`{${key}}`, () => value);
@@ -49,23 +49,23 @@ export function AppointmentsPanel() {
     if (inFlight.current) return;
     inFlight.current = true;
     setResult(null);
-    setStep({ action, person, phase: "working" });
+    setStep({ change: action, person, phase: "working" });
     const outcome = await changeAppointment(action, person.id);
     inFlight.current = false;
-    if (outcome.kind === "unknown") return setStep({ action, person, phase: "unknown" });
+    if (outcome.kind === "unknown") return setStep({ change: action, person, phase: "unknown" });
     setStep(null);
     const waits = outcome.kind === "refused" && outcome.gate === "code";
     setResult({ ...lineOf(action, person.name, outcome), ...(waits ? { again: () => void run(action, person) } : {}) });
     if (outcome.kind !== "refused") reread(); // after a sign-out the read sends the person to sign in
   };
   const byCode = async (then: () => void) => { if (await stepUp.confirm()) then(); };
-  const ask = (action: AppointmentAction, person: Person | null) => { setResult(null); setStep({ action, person, phase: "asking" }); };
+  const ask = (action: AppointmentAction, person: Person | null) => { setResult(null); setStep({ change: action, person, phase: "asking" }); };
   const leave = () => setStep(null);
 
   const working = step?.phase === "working";
   const unknown = step?.phase === "unknown";
-  const copy = t.dialog[step?.action ?? "appointAdmin"];
-  const office = step?.action === "appointAdmin" ? "admin" : "network_engineer";
+  const copy = t.dialog[step?.change ?? "appointAdmin"];
+  const office = step?.change === "appointAdmin" ? "admin" : "network_engineer";
   const entries = state.kind === "ok" ? state.value : [];
   const holders = new Set(entries.filter((entry) => entry.role === office).map((entry) => entry.personId));
   const again = result?.again;
@@ -129,12 +129,12 @@ export function AppointmentsPanel() {
             <Button busy={working} onClick={() => {
               if (step === null) return;
               if (step.person === null) setStep({ ...step, phase: "missing" });
-              else void run(step.action, step.person);
-            }}>{step === null || step.action === "revokeEngineer" ? t.revoke : t[step.action]}</Button>
+              else void run(step.change, step.person);
+            }}>{step === null || step.change === "revokeEngineer" ? t.revoke : t[step.change]}</Button>
             <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
           </>
         )}>
-        {step !== null && step.action !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
+        {step !== null && step.change !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
           <PersonPicker value={step.person?.id ?? ""} error={step.phase === "missing" ? t.picker.required : undefined}
             excluded={(user) => holders.has(user.personId) || user.roles.includes(office)}
             onPick={(person) => setStep((now) => (now === null ? null : { ...now, person, phase: "asking" }))} />
