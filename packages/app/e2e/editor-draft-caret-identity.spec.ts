@@ -35,6 +35,9 @@ test("student resumes typing at the same caret after rotation and opening mentor
   await expect.poll(() => page.evaluate(() => matchMedia("(orientation: portrait)").matches)).toBe(true);
   await expect.poll(prefixAtCaret).toBe("Lijevi");
 
+  // With a collapsed caret the typing dock offers the keyboard dismiss button, not Mentor.
+  await dock.getByRole("button", { name: "Spusti tipkovnicu", exact: true }).tap();
+  await expect(editor).not.toBeFocused();
   await dock.locator('[data-dock="mentor"]').tap();
   const sheet = page.locator('dialog[data-drawer-side="right"][open]');
   await expect(sheet).toBeVisible();
