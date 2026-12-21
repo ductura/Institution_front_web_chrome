@@ -13,8 +13,18 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("reads the thresholds with one request, in the order of the kinds; none written means none shown", async () => {
     const { call, calls } = fakeThresholdServer({ thresholds: DEMO_THRESHOLDS });
     expect(await readThresholds(call)).toEqual({ kind: "ready", thresholds: [DEMO_THRESHOLDS[1], DEMO_THRESHOLDS[0]] });
-    expect(calls).toEqual([{ id: "institution.origin-thresholds.get", params: undefined, body: undefined }]);
+    expect(calls).toEqual([{ id: "institution.origin-thresholds-second.get", params: undefined, body: undefined }]);
     expect(await readThresholds(fakeThresholdServer().call)).toEqual({ kind: "ready", thresholds: [] });
+  });
+
+  it("reads and writes a threshold of unknown input, last in the order", async () => {
+    const row = { origin: "unknown_input", thresholdPercent: 5, strictness: "hard" } as const;
+    const server = fakeThresholdServer({ thresholds: [row, ...DEMO_THRESHOLDS] });
+    const read = await readThresholds(server.call);
+    expect(read.kind === "ready" && read.thresholds.map((r) => r.origin)).toEqual(["assistant_inserted", "pasted_unknown", "unknown_input"]);
+    expect(await putThreshold(server.call, "unknown_input", "7", "soft")).toEqual({ kind: "saved" });
+    expect(await deleteThreshold(server.call, "unknown_input")).toEqual({ kind: "saved" });
+    expect(server.calls.slice(1).map((c) => c.params)).toEqual([{ origin: "unknown_input" }, { origin: "unknown_input" }]);
   });
 
   it("refuses an answer outside the contract as a whole", async () => {
@@ -61,7 +71,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("sends a valid threshold with the contract's body", async () => {
     const server = fakeThresholdServer();
     expect(await putThreshold(server.call, "pasted_unknown", " 15 ", "soft")).toEqual({ kind: "saved" });
-    expect(server.calls).toEqual([{ id: "institution.origin-threshold.put", params: { origin: "pasted_unknown" }, body: { thresholdPercent: 15, strictness: "soft" } }]);
+    expect(server.calls).toEqual([{ id: "institution.origin-threshold-second.put", params: { origin: "pasted_unknown" }, body: { thresholdPercent: 15, strictness: "soft" } }]);
     expect(server.rows()).toEqual([DEMO_THRESHOLDS[0]]);
   });
 
@@ -83,7 +93,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("removing a threshold leaves the kind without one", async () => {
     const server = fakeThresholdServer({ thresholds: DEMO_THRESHOLDS });
     expect(await deleteThreshold(server.call, "pasted_unknown")).toEqual({ kind: "saved" });
-    expect(server.calls.at(-1)).toEqual({ id: "institution.origin-threshold.delete", params: { origin: "pasted_unknown" }, body: undefined });
+    expect(server.calls.at(-1)).toEqual({ id: "institution.origin-threshold-second.delete", params: { origin: "pasted_unknown" }, body: undefined });
     const read = await readThresholds(server.call);
     expect(read.kind === "ready" && read.thresholds.some((row) => row.origin === "pasted_unknown")).toBe(false);
   });
@@ -127,9 +137,9 @@ describe("PIL-P1-PRAGOVI-ADMIN over the real client (createApi, contract extract
     expect(await putThreshold(call, "assistant_match", "8", "hard")).toEqual({ kind: "saved" });
     expect(await deleteThreshold(call, "assistant_match")).toEqual({ kind: "saved" });
     expect(sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
-      "GET /api/v1/institution/origin-thresholds",
-      "PUT /api/v1/institution/origin-thresholds/assistant_match",
-      "DELETE /api/v1/institution/origin-thresholds/assistant_match",
+      "GET /api/v1/institution/origin-thresholds-v2",
+      "PUT /api/v1/institution/origin-thresholds-v2/assistant_match",
+      "DELETE /api/v1/institution/origin-thresholds-v2/assistant_match",
     ]);
     expect(JSON.parse(sent[1]!.body!)).toEqual({ thresholdPercent: 8, strictness: "hard" });
   });

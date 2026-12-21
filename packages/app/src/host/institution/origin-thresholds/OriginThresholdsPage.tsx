@@ -8,8 +8,8 @@ import { createApi } from "../../../../../../src/client/api";
 import { useHost } from "../../context";
 import fields from "../../shared/form/form-fields.module.css";
 import {
-  ORIGIN_KINDS, STRICTNESS, deleteThreshold, parsePercent, putThreshold, readThresholds,
-  type OriginKind, type OriginThreshold, type ThresholdCall, type ThresholdWrite,
+  STRICTNESS, THRESHOLD_KINDS, deleteThreshold, offeredKinds, parsePercent, putThreshold, readThresholds,
+  type OriginThreshold, type ThresholdCall, type ThresholdKind, type ThresholdWrite,
 } from "./contract";
 import { thresholdMessages as t } from "./messages.hr";
 
@@ -36,17 +36,17 @@ type FormProps = { rows: readonly OriginThreshold[]; stale: boolean; call: () =>
 
 const storedOf = (row: OriginThreshold | undefined) => (row === undefined ? "" : `${row.thresholdPercent}|${row.strictness}`);
 const initialDrafts = (rows: readonly OriginThreshold[]) =>
-  Object.fromEntries(ORIGIN_KINDS.map((origin) => [origin, draftOf(rows.find((row) => row.origin === origin))])) as Record<OriginKind, Draft>;
+  Object.fromEntries(THRESHOLD_KINDS.map((origin) => [origin, draftOf(rows.find((row) => row.origin === origin))])) as Record<ThresholdKind, Draft>;
 
-/** One form for all six kinds: one "Spremi" at the bottom writes every changed kind, one message answers. */
+/** One form for every offered kind: one "Spremi" at the bottom writes every changed kind, one message answers. */
 function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
-  const [drafts, setDrafts] = useState<Record<OriginKind, Draft>>(() => initialDrafts(rows));
+  const [drafts, setDrafts] = useState<Record<ThresholdKind, Draft>>(() => initialDrafts(rows));
   const form = useRef<HTMLDivElement>(null);
-  const [errors, setErrors] = useState<Partial<Record<OriginKind, FieldErrors>>>({});
+  const [errors, setErrors] = useState<Partial<Record<ThresholdKind, FieldErrors>>>({});
   useEffect(() => {
     if (Object.keys(errors).length) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errors]);
-  const edit = (origin: OriginKind, field: keyof Draft, value: string) => {
+  const edit = (origin: ThresholdKind, field: keyof Draft, value: string) => {
     setNote("");
     setDrafts(current => ({ ...current, [origin]: { ...current[origin], [field]: value } }));
   };
@@ -55,7 +55,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
   const [note, setNote] = useState("");
   // A re-read gives every row a new object: only a change of a kind's stored values replaces its draft,
   // so what the administrator typed, unsaved, in the other kinds stays.
-  const stored = ORIGIN_KINDS.map((origin) => storedOf(rows.find((row) => row.origin === origin))).join("#");
+  const stored = THRESHOLD_KINDS.map((origin) => storedOf(rows.find((row) => row.origin === origin))).join("#");
   const seen = useRef(stored);
   useEffect(() => {
     if (seen.current === stored) return;
@@ -64,14 +64,14 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
     seen.current = stored;
     setDrafts((current) => {
       const next = { ...current };
-      ORIGIN_KINDS.forEach((origin, i) => {
+      THRESHOLD_KINDS.forEach((origin, i) => {
         if (before[i] !== now[i]) next[origin] = draftOf(rows.find((row) => row.origin === origin));
       });
       return next;
     });
   }, [stored]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rowOf = (origin: OriginKind) => rows.find((row) => row.origin === origin);
-  const changed = () => ORIGIN_KINDS.filter((origin) => {
+  const rowOf = (origin: ThresholdKind) => rows.find((row) => row.origin === origin);
+  const changed = () => THRESHOLD_KINDS.filter((origin) => {
     const now = drafts[origin];
     const was = draftOf(rowOf(origin));
     return now.percent !== was.percent || now.strictness !== was.strictness;
@@ -85,7 +85,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
   };
   const saveAll = async () => {
     const todo = changed();
-    const found: Partial<Record<OriginKind, FieldErrors>> = {};
+    const found: Partial<Record<ThresholdKind, FieldErrors>> = {};
     for (const origin of todo) {
       const problems = checkDraft(drafts[origin]);
       if (Object.keys(problems).length > 0) found[origin] = problems;
@@ -105,7 +105,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
     await finish(refusal, t.saved(todo.length));
     setBusy(false);
   };
-  const remove = async (origin: OriginKind) => {
+  const remove = async (origin: ThresholdKind) => {
     setBusy(true);
     setFailed(undefined);
     setNote("");
@@ -127,7 +127,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
           <ActionRow><Button tone="secondary" onClick={() => void reload()}>{t.reload}</Button></ActionRow>
         </>
       )}
-      {ORIGIN_KINDS.map((origin) => {
+      {offeredKinds(rows).map((origin) => {
         const row = rowOf(origin);
         const name = t.kinds[origin];
         const draft = drafts[origin];

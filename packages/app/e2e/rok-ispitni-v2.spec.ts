@@ -85,7 +85,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     const posts: unknown[] = [];
     await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } } }));
     await page.route("**/api/v1/institution/faculty-rules", (route) => route.fulfill({ json: { rules: [] } }));
-    await page.route("**/api/v1/institution/origin-thresholds", (route) => route.fulfill({ json: { thresholds: [] } }));
+    await page.route("**/api/v1/institution/origin-thresholds-v2", (route) => route.fulfill({ json: { thresholds: [] } }));
     await page.route("**/api/v1/institution/retention", (route) => route.fulfill({ json: { classes: [] } }));
     await page.route("**/api/v1/institution/thesis-forms", (route) => route.fulfill({ json: { forms: [] } }));
     await page.route("**/api/v1/institution/thesis-settings", (route) => route.fulfill({ json: { mentorConsentRequired: true, changedAt: "2026-10-03T10:00:00.000Z" } }));

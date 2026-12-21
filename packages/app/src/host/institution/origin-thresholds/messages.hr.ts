@@ -1,7 +1,7 @@
 // Interface text of "Pragovi po vrsti podrijetla" (PIL-P1-PRAGOVI-ADMIN; P-1 rule 12). No text judges a
 // student: a threshold only decides which neutral label the summary shows (u skladu / za pregled / prekoračeno).
 import { originText } from "../../teacher/provenance/origin-messages.hr";
-import type { OriginKind, ReadRefusal, Strictness, WriteRefusal } from "./contract";
+import type { ReadRefusal, Strictness, ThresholdKind, WriteRefusal } from "./contract";
 
 const strictness = { hard: "Strogi", soft: "Blagi" } satisfies Record<Strictness, string>;
 
@@ -16,7 +16,8 @@ export const thresholdMessages = {
     imported_file: originText.kindImportedFile,
     pasted_known: originText.kindPastedKnown,
     pasted_unknown: originText.kindPastedUnknown,
-  } satisfies Record<OriginKind, string>,
+    unknown_input: "Uneseno bez tipkanja, izvor nije opažen",
+  } satisfies Record<ThresholdKind, string>,
   current: "Trenutačno",
   none: "Bez praga",
   // No "·" in the interface (DIZ-POPR-TEKST): the percent, then the kind after a comma.
@@ -31,7 +32,7 @@ export const thresholdMessages = {
   strictnessHint: "Iznad strogog praga sažetak piše „prekoračeno”, iznad blagog „za pregled”.",
   save: "Spremi",
   remove: "Ukloni prag",
-  // The visible name first (WCAG 2.5.3), then the kind, so the six remove buttons differ.
+  // The visible name first (WCAG 2.5.3), then the kind, so the remove buttons differ.
   removeFor: (kind: string) => `Ukloni prag – ${kind}`,
   saved: (n: number) => (n === 1 ? "Prag je spremljen na poslužitelju." : `Pragovi su spremljeni na poslužitelju (${n}).`),
   noChange: "Nema promjena za spremanje.",
