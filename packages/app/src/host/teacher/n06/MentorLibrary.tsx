@@ -115,9 +115,9 @@ function Library({ documentId, open, onClose, onInsert, person }: Props & { pers
           <textarea rows={4} maxLength={2000} disabled={busy} value={note}
             onChange={event => { setStatus(""); setNote(event.target.value); }} />
         </label> : <>
-          {templates?.length ? <label className={s.searchLabel}>Pretraži predloške
+          <label className={s.searchLabel}>Pretraži predloške
             <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
-          </label> : null}
+          </label>
           {rows.length === 0 && <p role="status">Nema pronađenih predložaka.</p>}
           {rows.map(entry => <div key={entry.id} className={styles.card}>
             <b>{entry.label || entry.title}</b><p>{entry.body}</p>

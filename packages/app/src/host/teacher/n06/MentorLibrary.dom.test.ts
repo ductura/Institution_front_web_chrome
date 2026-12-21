@@ -122,3 +122,18 @@ it("adds a personal template only after confirmation and preserves the private d
   await show("notes");
   expect(document.querySelector("textarea")!.value).toBe("Samo za mene");
 });
+
+it("searches the built-in templates even when the personal bank is empty", async () => {
+  bank.read.mockResolvedValueOnce({ kind: "ready", entries: [] });
+  await show("templates");
+  expect(document.body.textContent).toContain("Pojasni pojam");
+  expect(document.querySelector('input[type="search"]')).not.toBeNull();
+  await fill('input[type="search"]', "nepostojeci predlozak");
+  expect(document.body.textContent).toContain("Nema pronađenih predložaka.");
+  await fill('input[type="search"]', "oznaci stranicu");
+  expect(document.body.textContent).not.toContain("Pojasni pojam");
+  expect(document.body.textContent).toContain("Navedi izvor");
+  await click("Umetni u komentar");
+  expect(onInsert).toHaveBeenCalledExactlyOnceWith("Navedi izvor za ovu tvrdnju i označi stranicu.");
+  expect(bank.save).not.toHaveBeenCalled();
+});
