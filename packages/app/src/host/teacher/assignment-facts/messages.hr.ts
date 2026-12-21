@@ -51,7 +51,7 @@ export const assignmentFactsMessages = {
   checkUnavailable: "Popis zadataka trenutačno nije dostupan. Pokušajte ponovno.",
   // NF-S-PRODULJ-NAST-WEB: the number of open requests of this task only; never per student, never in order of any figure.
   requests: {
-    open: (n: number): string => `Otvorenih zahtjeva za produljenje: ${n}`,
+    open: (n: number): string => `Otvorenih zahtjeva: ${n}`,
     unavailable: "Zahtjevi za produljenje trenutačno nisu dostupni.",
     link: "Pregledaj zahtjeve",
     linkOf: (title: string): string => `Pregledaj zahtjeve za produljenje: ${title}`,
