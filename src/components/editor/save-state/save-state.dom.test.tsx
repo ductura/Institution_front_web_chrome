@@ -20,7 +20,7 @@ const proto = HTMLDialogElement.prototype as { showModal?: () => void; close?: (
 proto.showModal = function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
 proto.close = function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 
-const LEVELS = ["server", "device", "offline", "error", "conflict"] as const;
+const LEVELS = ["writing", "server", "device", "offline", "error", "conflict"] as const;
 
 describe("saveStateBox", () => {
   it("has a box for every level and for a blocked tab, none without a document", () => {
@@ -104,9 +104,7 @@ describe("SaveStateDialog", () => {
     act(() => root.render(h(SubmittedDialog)));
     const stop = watchMentorView(linked);
     expect(entries().map((b) => b.querySelector("b")?.textContent)).toEqual(["Povijest rada", "Izvoz rada", "Što vidi mentor?"]);
-    act(() => entries()[0].click());
-    act(() => entries()[1].click());
-    act(() => entries()[2].click());
+    for (const entry of entries()) act(() => entry.click());
     expect([history.mock.calls.length, printed.mock.calls.length, linked.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1, 1, 3]);
     expect(mentorView()).toBe(true);
     stop();
