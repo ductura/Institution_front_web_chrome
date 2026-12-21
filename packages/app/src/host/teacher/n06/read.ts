@@ -2,7 +2,8 @@ import { createApi, type ApiOptions } from "@/client/api";
 import { readTeacherReceipt } from "@/client/teacher-reads";
 import type { Facts, RevisionDue } from "./model";
 
-export type FrameRead = { kind: "ready"; facts: Facts } | { kind: "signedOut" | "notFound" | "unavailable" };
+export type WorkAccessLost = "signedOut" | "notFound";
+export type FrameRead = { kind: "ready"; facts: Facts } | { kind: WorkAccessLost | "unavailable" };
 
 /** work.revision-due.get: the open return of the work with its deadline; null without one or when it cannot be read (nothing is guessed). */
 export async function readRevisionDue(documentId: string, options?: ApiOptions): Promise<RevisionDue | null> {
@@ -22,7 +23,7 @@ export async function readFrame(documentId: string, options?: ApiOptions, withRe
     const call = createApi(options);
     const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
     if (work.status === 401) return { kind: "signedOut" };
-    if (!work.ok) return { kind: work.status === 404 ? "notFound" : "unavailable" };
+    if (!work.ok) return { kind: work.status === 403 || work.status === 404 ? "notFound" : "unavailable" };
     const b = work.body;
     if (b.documentId !== documentId) return { kind: "unavailable" };
     const revisionDue = withRevisionDue ? await readRevisionDue(documentId, options) : null;
