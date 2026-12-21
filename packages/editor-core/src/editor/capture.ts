@@ -24,7 +24,7 @@
 
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { Step } from "@tiptap/pm/transform";
+import { ReplaceAroundStep, ReplaceStep, Step } from "@tiptap/pm/transform";
 
 import { EDIT_STEP_FORMAT_V1, parseEditSteps } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
@@ -47,6 +47,7 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 
 import { writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
+import type { PasteClaim } from "./paste-claim";
 import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
 
@@ -72,6 +73,8 @@ export type CapturedChange = {
    * the work. Only a v4 recorder writes it, as an `ai-transfer` event of its own (evidence segment v4).
    */
   aiTransfer?: AiTransferBinding;
+  /** PASTE-IZVOR: what the editor read from the clipboard of this paste; written on a `paste` event only. */
+  paste?: PasteClaim;
   /** A verified Studio receipt. Only the binding is written, never private Studio history. */
   studioImport?: StudioImportBinding;
 };
@@ -143,6 +146,7 @@ type RawEvent = {
   changes: CapturedChange[];
   aiTransfer?: AiTransferBinding;
   studioImport?: StudioImportBinding;
+  paste?: PasteClaim;
 };
 
 const MINUTE_MS = 60_000;
@@ -389,6 +393,8 @@ export class EvidenceRecorder {
         this.open.aiTransfer !== undefined ||
         timed.aiTransfer !== undefined ||
         this.open.studioImport !== undefined ||
+        this.open.paste !== undefined ||
+        timed.paste !== undefined ||
         timed.studioImport !== undefined ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)
@@ -400,6 +406,7 @@ export class EvidenceRecorder {
       source: change.source, changes: [timed],
       ...(timed.aiTransfer && { aiTransfer: timed.aiTransfer }),
       ...(timed.studioImport && { studioImport: timed.studioImport }),
+      ...(timed.paste && { paste: timed.paste }),
     };
   }
 
@@ -478,6 +485,30 @@ class EventFailure extends Error {
   }
 }
 
+/**
+ * The text of an event as the v4 contract names it ("Tekst događaja"): every
+ * inserted slice in step order, blocks joined by a line break, nothing normalised.
+ */
+function eventText(changes: readonly CapturedChange[]): string {
+  let text = "";
+  for (const { steps } of changes) {
+    for (const step of steps) {
+      if (step instanceof ReplaceStep || step instanceof ReplaceAroundStep) {
+        text += step.slice.content.textBetween(0, step.slice.content.size, "\n");
+      }
+    }
+  }
+  return text;
+}
+
+/** The source keys of a `paste` event; a Ductura claim about no text says nothing and is left out. */
+async function pasteFields(paste: PasteClaim, changes: readonly CapturedChange[]) {
+  if (paste.kind === "external") return { pasteExternal: paste.external };
+  const text = eventText(changes);
+  if (text === "") return {};
+  return { pasteOrigin: { kind: "ductura-document" as const, refId: paste.refId, textSha256: await sha256WebCrypto(text) } };
+}
+
 async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
 ): Promise<BuiltSegment> {
   const format = version === 1 ? EDIT_STEP_FORMAT_V1 : academicStepFormat[version];
@@ -519,6 +550,8 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
       } else if (event.aiTransfer) {
         const { aiTransferId, aiTransferSha256 } = event.aiTransfer;
         events.push({ ...base, source: "ai-transfer", aiTransferId, aiTransferSha256 });
+      } else if (event.source === "paste" && event.paste) {
+        events.push({ ...base, source: "paste", ...(await pasteFields(event.paste, event.changes)) });
       } else {
         events.push({ ...base, source: event.source });
       }

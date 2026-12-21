@@ -56,4 +56,10 @@ export const eventLogMessages = {
     "ai-response": "zalijepljeno, navedeno podrijetlo: odgovor Asistenta",
     "source-notebook": "zalijepljeno, navedeno podrijetlo: bilježnica izvora",
   },
+  // PASTE-IZVOR: the editor's observation of an outside clipboard, never an established fact.
+  pasteExternal: {
+    word: "zalijepljeno izvan Ducture, editor je opazio: uređivač teksta",
+    web: "zalijepljeno izvan Ducture, editor je opazio: web",
+    other: "zalijepljeno izvan Ducture, editor je opazio: običan tekst",
+  },
 } as const;

@@ -19,6 +19,9 @@ describe("N-09 model", () => {
   it("names sources as the prototype does", () => {
     expect(sourceTag("editor")).toEqual({ text: "utipkano", typed: true });
     expect(sourceTag("paste")).toEqual({ text: "zalijepljeno", typed: false });
+    // PASTE-IZVOR: the outside class is the editor's observation and carries the note that it proves no authorship.
+    expect(sourceTag("paste", "word")).toEqual({ text: "zalijepljeno · editor opazio: uređivač teksta (nije dokaz autorstva)", typed: false });
+    expect(sourceTag("editor", "web")).toEqual({ text: "utipkano", typed: true });
     expect(sourceTag("unattributed").typed).toBe(false);
   });
   it("steps over changes from 1 and stops at both ends", () => {
