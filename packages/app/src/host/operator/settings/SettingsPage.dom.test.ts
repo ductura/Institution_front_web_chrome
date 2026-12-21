@@ -90,7 +90,7 @@ describe("Postavke mrežnog inženjera", () => {
     expect(text()).toContain("Istek neaktivne sesije (minute)");
     expect(input("network.session_idle_minutes").value).toBe("60");
     expect(field("notifications.email")).toBeNull();
-    expect(text()).toContain(t.ipUnavailable);
+    expect(text()).toContain(t.ipBody);
     expect(host!.querySelector('a[href$="/operater/sigurnosni-kljuc"]')).not.toBeNull();
     await audit();
   });

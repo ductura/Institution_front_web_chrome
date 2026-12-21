@@ -25,7 +25,6 @@ export const operatorSettingsMessages = {
   keyLink: "Otvori sigurnosni ključ",
   ipTitle: "IP pravila",
   ipBody: "Popis mreža s kojih se smije otvoriti operaterski dio postavlja se u konfiguraciji poslužitelja. U sučelju se zasad ne prikazuje i ne mijenja.",
-  ipUnavailable: "Nije dostupno u sučelju",
   source: "Izvor: {source}.",
   sources: {
     own: "postavljeno ovdje",

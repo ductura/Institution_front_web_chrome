@@ -179,7 +179,6 @@ export default function SettingsPage() {
           </Section>
           <Section title={t.ipTitle}>
             <p className="note">{t.ipBody}</p>
-            <p className="note">{t.ipUnavailable}</p>
           </Section>
         </div>
       </PageFrame>

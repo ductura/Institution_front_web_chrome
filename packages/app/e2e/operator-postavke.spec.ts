@@ -56,7 +56,7 @@ test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
     await page.goto("/aplikacija/operater/postavke");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke");
     for (const title of ["Vaše postavke", "Mreža i sigurnost", "Sigurnosni ključ", "IP pravila"]) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await expect(page.getByText("Nije dostupno u sučelju")).toBeVisible();
+    await expect(page.getByText("U sučelju se zasad ne prikazuje i ne mijenja.")).toBeVisible();
     const idle = page.getByLabel("Istek neaktivne sesije (minute)");
     await expect(idle).toHaveValue("60");
     await idle.fill("500");
