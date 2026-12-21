@@ -1,0 +1,138 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { Button, Card, Dialog, TextField } from "@ductura/ui";
+
+import fields from "../../shared/form/form-fields.module.css";
+import { useRegion } from "../region/use-region";
+
+import { calendarFeedMessages as t } from "./messages.hr";
+import { calendarFeedPort, type CalendarFeedPort, type FeedRead } from "./port";
+
+type Line = { readonly tone: "status" | "alert"; readonly text: string } | null;
+
+const REAL_PORT = calendarFeedPort();
+
+/**
+ * STU-KALENDAR-VEZA-WEB: the student's standing ICS link: make it, copy it, replace it or revoke it. The server
+ * keeps only a hash of the token, so the address is known to this page only right after it was made.
+ */
+export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeedPort }) {
+  const region = useRegion("hr");
+  const [read, setRead] = useState<FeedRead | null>(null);
+  const [made, setMade] = useState<{ readonly url: string; readonly createdAt: string } | null>(null);
+  const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
+  const [confirm, setConfirm] = useState<"replace" | "revoke" | null>(null);
+  const [line, setLine] = useState<Line>(null);
+  const [attempt, setAttempt] = useState(0);
+  const running = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    setRead(null);
+    void port.read().then((next) => {
+      if (live) setRead(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [port, attempt]);
+
+  const state = read?.kind === "ready" ? read.state : null;
+  // An address is shown only while the server still names the link it belongs to.
+  const url = made !== null && state?.createdAt === made.createdAt ? made.url : null;
+
+  const run = async (action: "create" | "revoke") => {
+    if (running.current) return;
+    running.current = true;
+    setConfirm(null);
+    setBusy(action);
+    setLine(null);
+    const done = action === "create" ? await port.create() : await port.revoke();
+    if (done.kind === "created") {
+      setMade({ url: done.url, createdAt: done.createdAt });
+      setRead({ kind: "ready", state: { active: true, createdAt: done.createdAt } });
+      setLine({ tone: "status", text: t.created });
+    } else if (done.kind === "revoked") {
+      setMade(null);
+      setRead({ kind: "ready", state: done.state });
+      setLine({ tone: "status", text: t.revoked });
+    } else if (done.kind === "signedOut") {
+      setLine({ tone: "alert", text: t.signedOut });
+    } else {
+      // The server may have done it and the answer got lost: read what holds now before saying anything more.
+      setRead(await port.read());
+      setLine({ tone: "alert", text: action === "create" ? t.createFailed : t.revokeFailed });
+    }
+    setBusy(null);
+    running.current = false;
+  };
+
+  const copy = async () => {
+    if (url === null) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setLine({ tone: "status", text: t.copied });
+    } catch {
+      setLine({ tone: "alert", text: t.copyFailed });
+    }
+  };
+
+  let body;
+  if (read === null) body = <p role="status">{t.loading}</p>;
+  else if (read.kind !== "ready") {
+    body = (
+      <>
+        <p role="alert">{read.kind === "signedOut" ? t.signedOut : read.kind === "denied" ? t.denied : t.unavailable}</p>
+        {read.kind === "unavailable" ? <Button type="button" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button> : null}
+      </>
+    );
+  } else {
+    const { active, createdAt } = read.state;
+    body = (
+      <div className={fields.fields}>
+        <p>{active ? t.since(region.dateTime(createdAt)) : t.none}</p>
+        {url !== null
+          ? <TextField label={t.address} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
+          : active ? <p>{t.onlyOnce}</p> : null}
+        <div className={fields.actions}>
+          {url !== null ? <Button type="button" onClick={() => void copy()}>{t.copy}</Button> : null}
+          <Button type="button" tone={active ? "secondary" : "primary"} busy={busy === "create"}
+            onClick={() => (active ? setConfirm("replace") : void run("create"))}>
+            {busy === "create" ? t.creating : active ? t.replace : t.create}
+          </Button>
+          {active ? (
+            <Button type="button" tone="danger" busy={busy === "revoke"} onClick={() => setConfirm("revoke")}>
+              {busy === "revoke" ? t.revoking : t.revoke}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Card level={2} title={t.heading}>
+      <p>{t.hint}</p>
+      {body}
+      {line === null ? null : <p role={line.tone}>{line.text}</p>}
+      <Dialog
+        open={confirm !== null}
+        title={confirm === "revoke" ? t.revokeTitle : t.replaceTitle}
+        onClose={() => setConfirm(null)}
+        actions={
+          <>
+            <Button type="button" tone="secondary" onClick={() => setConfirm(null)}>{t.cancel}</Button>
+            <Button type="button" tone={confirm === "revoke" ? "danger" : "primary"}
+              onClick={() => void run(confirm === "revoke" ? "revoke" : "create")}>
+              {confirm === "revoke" ? t.revoke : t.replace}
+            </Button>
+          </>
+        }
+      >
+        <p>{confirm === "revoke" ? t.revokeBody : t.replaceBody}</p>
+      </Dialog>
+    </Card>
+  );
+}
