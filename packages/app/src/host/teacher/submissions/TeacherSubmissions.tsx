@@ -71,10 +71,10 @@ function SubmissionsForAssignment(
   const historyOf = shown?.assignmentId === assignmentId ? shown.row : null;
   const [selected, setSelected] = useState<{ assignmentId: string; keys: Selection }>({ assignmentId, keys: EMPTY });
   const selection = selected.assignmentId === assignmentId ? selected.keys : EMPTY;
-  // One person per student (a student may have several revisions); the work comes from any row that names it.
+  // List reads enforce one row per student. The work and revision must come from the same row.
   const subjects: readonly Subject[] = read?.kind === "ready" ? [...new Map(read.rows.map((row) => [row.studentId, {
     key: row.studentId, studentId: row.studentId, name: nameOf(row),
-    documentId: read.rows.find((r) => r.studentId === row.studentId && r.documentId !== null)?.documentId ?? null,
+    documentId: row.documentId, submissionRevision: row.revision,
   } satisfies Subject])).values()] : [];
   // Dates the server confirmed on this page (there is no read route for the state of a publication yet).
   const [published, setPublished] = useState<{ assignmentId: string; dates: ReadonlyMap<string, string> }>({ assignmentId, dates: new Map() });
