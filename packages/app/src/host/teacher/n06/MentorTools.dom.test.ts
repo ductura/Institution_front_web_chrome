@@ -24,7 +24,7 @@ function Harness() {
 }
 
 let root: ReturnType<typeof createRoot>;
-let shellHelp: ReturnType<typeof vi.fn>;
+const shellHelp = vi.fn<() => void>();
 const shellKey = (event: KeyboardEvent) => {
   // Exercise the real shell routing for the disputed key, independently of its unrelated chords.
   if (event.key === "?" && shellShortcut(event, DEFAULT_SHORTCUT_SETTINGS) === "shortcutList") {
@@ -35,7 +35,7 @@ const shellKey = (event: KeyboardEvent) => {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  shellHelp = vi.fn();
+  shellHelp.mockClear();
   document.addEventListener("keydown", shellKey);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   act(() => root.render(h(Harness)));
