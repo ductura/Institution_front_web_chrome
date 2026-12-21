@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { barFor, NO_ACCESS, OPERATOR_SETTINGS, PAGES, resolve, type Page } from "../../../routes";
 import { HostContext } from "../../context";
-import { answerOf, CATALOGUE, json, NETWORK, OWN, SAVED } from "./fixtures";
+import { answerOf, APP_ADMIN, CATALOGUE, catalogueWithInstitution, INSTITUTION, json, NETWORK, OWN, SAVED } from "./fixtures";
 import { operatorSettingsMessages as t } from "./messages.hr";
 import SettingsPage from "./SettingsPage";
 
@@ -19,7 +19,7 @@ const settle = () => act(async () => { await new Promise((done) => setTimeout(do
 
 type Seen = { method: string; path: string; body: unknown };
 /** Answers by method, path and level; `put` answers the saves in turn. Records every request. */
-function stub(over: Partial<Record<"catalogue" | "personal" | "network_security", () => Response>> = {}, ...put: (() => Response)[]) {
+function stub(over: Partial<Record<"catalogue" | "personal" | "institution" | "network_security" | "appAdmin", () => Response>> = {}, ...put: (() => Response)[]) {
   const seen: Seen[] = [];
   let saves = 0;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -28,8 +28,10 @@ function stub(over: Partial<Record<"catalogue" | "personal" | "network_security"
     seen.push({ method, path: `${url.pathname}${url.search}`, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) });
     if (method === "PUT") return (put[Math.min(saves++, put.length - 1)] ?? (() => json(SAVED())))();
     if (url.pathname.endsWith("/catalogue")) return (over.catalogue ?? (() => json(CATALOGUE())))();
+    if (url.pathname === "/api/v1/app-admin") return (over.appAdmin ?? (() => json(APP_ADMIN())))();
     const level = url.searchParams.get("level");
     if (level === "personal") return (over.personal ?? (() => json(OWN())))();
+    if (level === "institution") return (over.institution ?? (() => json(INSTITUTION())))();
     return (over.network_security ?? (() => json(NETWORK())))();
   });
   return seen;
@@ -53,6 +55,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const NOT_APP_ADMIN = () => answerOf("app-admin.me.get", "forbidden");
 const text = () => host!.textContent ?? "";
 const field = (key: string) => host!.querySelector(`[data-setting="${key}"]`)!;
 const input = (key: string) => field(key).querySelector("input")!;
@@ -84,7 +87,7 @@ describe("Postavke mrežnog inženjera", () => {
     await mount();
     expect(seen.every((s) => s.method === "GET")).toBe(true);
     for (const title of [t.ownTitle, t.networkTitle, t.keyTitle, t.ipTitle]) expect(text()).toContain(title);
-    expect(text()).toContain(t.labels["network.session_idle_minutes"]);
+    expect(text()).toContain("Istek neaktivne sesije (minute)");
     expect(input("network.session_idle_minutes").value).toBe("60");
     expect(field("notifications.email")).toBeNull();
     expect(text()).toContain(t.ipUnavailable);
@@ -113,6 +116,26 @@ describe("Postavke mrežnog inženjera", () => {
     expect(text()).toContain(t.saved);
     expect(seen.length).toBeGreaterThan(reads + 1);
     await audit();
+  });
+
+  it("offers Spremi only while the value differs, and puts a full stop between the source and the limits", async () => {
+    stub();
+    await mount();
+    const key = "network.session_idle_minutes";
+    expect(host!.querySelectorAll("button")).toHaveLength([...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(t.reset)).length);
+    expect(field(key).textContent).toMatch(/Izvor: [^.]+\. Dopušteno od 15 do 120\./);
+    await type(input(key), "45");
+    expect(button(key, t.save)).toBeDefined();
+    await type(input(key), "60");
+    expect(button(key, t.save)).toBeUndefined();
+  });
+
+  it("shows no raw key and no raw choice, only Croatian names", async () => {
+    stub();
+    await mount();
+    expect(text()).not.toMatch(/\b[a-z]+(_[a-z]+)+\b|\b(display|network|notifications|sound|locale)\./);
+    expect([...host!.querySelectorAll("label, option, summary")].map((e) => e.textContent)).not.toContain("Vrijednost bez naziva");
+    expect(text()).not.toContain("Postavka bez naziva");
   });
 
   it("says a refused save was not saved", async () => {
@@ -147,7 +170,7 @@ describe("Postavke mrežnog inženjera", () => {
   });
 
   it("for the faculty's administrator shows the network level as refused (the server's 404) and their own settings", async () => {
-    stub({ network_security: () => answerOf("settings.values.get", "other-course") });
+    stub({ network_security: () => answerOf("settings.values.get", "other-course"), appAdmin: NOT_APP_ADMIN });
     await mount("admin");
     expect(text()).toContain(t.levelDenied);
     expect(input("display.reduced_motion")).not.toBeNull();
@@ -173,6 +196,76 @@ describe("Postavke mrežnog inženjera", () => {
     await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click(); });
     await settle();
     expect(seen.length).toBeGreaterThan(before);
+    await audit();
+  });
+});
+
+describe("ARH-S5: who writes the network values", () => {
+  const key = "network.session_idle_minutes";
+  const fields = () => [...host!.querySelectorAll(`[data-setting="${key}"]`)];
+
+  it("shows the network engineer the network level without anything to change", async () => {
+    const seen = stub({ appAdmin: NOT_APP_ADMIN });
+    await mount();
+    expect(text()).toContain(t.networkReadOnly);
+    expect(text()).not.toContain(t.institutionTitle);
+    expect(input(key).value).toBe("60");
+    expect(input(key).readOnly).toBe(true);
+    expect(field(key).querySelector("button")).toBeNull();
+    expect(seen.some((s) => s.path.includes("level=institution"))).toBe(false);
+    // The own settings stay changeable.
+    expect(input("display.reduced_motion").disabled).toBe(false);
+    await audit();
+  });
+
+  it("keeps the network level read-only when the server cannot say who the caller is", async () => {
+    stub({ appAdmin: () => answerOf("app-admin.me.get", "unavailable") });
+    await mount();
+    expect(text()).toContain(t.networkUnknown);
+    expect(input(key).readOnly).toBe(true);
+    expect(field(key).querySelector("button")).toBeNull();
+  });
+
+  it("saves the institution's administrator's value at the institution's level, within the network level's bound", async () => {
+    const seen = stub({ appAdmin: NOT_APP_ADMIN, catalogue: () => json(catalogueWithInstitution()) });
+    await mount("admin");
+    const [institution, network] = fields();
+    expect(fields()).toHaveLength(2);
+    expect(network!.querySelector("button")).toBeNull();
+    const own = institution!.querySelector("input")!;
+    const save = () => act(async () => { [...institution!.querySelectorAll("button")].find((b) => b.textContent?.includes(t.save))!.click(); });
+    await type(own, "100");
+    await save();
+    expect(text()).toContain("Vrijednost mora biti od 30 do 90.");
+    expect(seen.filter((s) => s.method === "PUT")).toHaveLength(0);
+    await type(own, "45");
+    await save();
+    await settle();
+    expect(seen.filter((s) => s.method === "PUT").map((s) => s.body)).toEqual([
+      { level: "institution", course: null, key, value: 45, locked: false, min: null, max: null },
+    ]);
+    expect(text()).toContain(t.saved);
+    await audit();
+  });
+
+  it("says a value refused at the institution's level was not saved", async () => {
+    stub({ appAdmin: NOT_APP_ADMIN, catalogue: () => json(catalogueWithInstitution()) }, () => answerOf("settings.values.put", "bound-crossed"));
+    await mount("admin");
+    await type(input(key), "45");
+    await act(async () => { button(key, t.save).click(); });
+    await settle();
+    expect(text()).toContain(t.saveBound);
+    expect(text()).not.toContain(t.saved);
+  });
+
+  it("offers nothing at the institution's level while the catalogue allows no network key there", async () => {
+    stub({ appAdmin: NOT_APP_ADMIN, catalogue: () => json(catalogueWithInstitution(false)), institution: () => answerOf("settings.values.get", "institution-editor") });
+    await mount("admin");
+    expect(text()).toContain(t.institutionTitle);
+    expect(text()).toContain(t.institutionEmpty);
+    expect(fields()).toHaveLength(1);
+    // The institution's other keys have no place on this page.
+    expect(field("citation.style")).toBeNull();
     await audit();
   });
 });

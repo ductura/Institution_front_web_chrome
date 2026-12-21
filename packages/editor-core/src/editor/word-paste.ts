@@ -10,7 +10,9 @@ function listItem(p: HTMLElement): boolean {
   if (!marker) return false;
   const label = marker.textContent.trim();
   const bullet = /^[•·●○◦▪■–—\-\uf0b7\uf0a7o]$/u.test(label);
-  if (!bullet && !/^(?:\d+(?:\.\d+)*|[a-z]|[ivxlcdm]+)[.)]$/iu.test(label)) return false;
+  // Word's alphabetic pattern can repeat the letter after z (aa, bb, ...).
+  // Only accept repeated letters, not arbitrary words in an ignored marker.
+  if (!bullet && !/^(?:\d+(?:\.\d+)*|([a-z])\1*|[ivxlcdm]+)[.)]$/iu.test(label)) return false;
   marker.remove();
   p.setAttribute("data-block", bullet ? "bullet-item" : "ordered-item");
   p.setAttribute("data-level", String(Math.min(Math.max(0, Number(match[1]) - 1), LIST_LEVELS[LIST_LEVELS.length - 1]!)));

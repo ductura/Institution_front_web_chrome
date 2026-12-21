@@ -186,6 +186,50 @@ for (const width of [390, 1440]) {
   });
 }
 
+test("430px: undo an accepted edit with a lost reply and keep the replacement after reopening", async ({ page, context }) => {
+  await page.setViewportSize({ width: 430, height: 844 });
+  const undone = "IzmisljenaRijecZaPonistavanje";
+  const replacement = "IzmisljenaZamjenskaRijec";
+  const server = newServer();
+  const loss: LostReply = { sentence: undone, retried: false };
+  server.lostReply = loss;
+  await serve(page, server);
+  const editor = await open(page);
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(` ${undone}`);
+  await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
+  expect(textOf(server.stored.document)).toContain(undone);
+
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(editor).not.toContainText(undone);
+  await page.keyboard.insertText(` ${replacement}`);
+  await expect(editor).toContainText(replacement);
+  await expect.poll(() => page.evaluate(localCopies, replacement), { timeout: 15_000 }).toBe(1);
+  await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+
+  await context.setOffline(false);
+  await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => {
+    const final = textOf(server.stored.document);
+    return { replacementCount: final.split(replacement).length - 1, undone: final.includes(undone) };
+  }, { timeout: 30_000 }).toEqual({ replacementCount: 1, undone: false });
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+  expect(server.commits.filter(doc => textOf(doc).includes(undone))).toHaveLength(1);
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    const reopened = await open(again);
+    await expect(reopened).toContainText(replacement);
+    await expect(reopened).not.toContainText(undone);
+    expect((await reopened.innerText()).split(replacement)).toHaveLength(2);
+  } finally {
+    await fresh.close();
+  }
+});
+
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
   const server = newServer();
