@@ -61,12 +61,12 @@ const said = (at: ParentNode) => [...at.querySelectorAll("[data-word-range]")].m
 
 describe("step 3", () => {
   it.each([
-    [{ min: 10, max: 20 }, "low", "Premalo riječi. Rad ima 5 riječi, a zadatak traži 10–20 riječi. Nedostaje 5 riječi. To ne zaustavlja predaju. Dopuni tekst"],
-    [{ min: null, max: 4 }, "high", "Previše riječi. Rad ima 5 riječi, a zadatak traži najviše 4 riječi. Višak: 1 riječ. To ne zaustavlja predaju. Skrati tekst"],
-  ])("%j is said with the way to the text, and Dalje stays open", async (wordRange, kind, text) => {
+    [{ min: 10, max: 20 }, "low", "Premalo riječi. Rad ima 5 riječi, a zadatak traži 10–20 riječi. Nedostaje 5 riječi. To ne zaustavlja predaju.", "Dopuni tekst"],
+    [{ min: null, max: 4 }, "high", "Previše riječi. Rad ima 5 riječi, a zadatak traži najviše 4 riječi. Višak: 1 riječ. To ne zaustavlja predaju.", "Skrati tekst"],
+  ])("%j is said with the way to the text, and Dalje stays open", async (wordRange, kind, text, link) => {
     const host = await mount(step3(range(wordRange)));
     expect(said(host)).toEqual([[kind, text]]);
-    expect(host.querySelector("[data-word-range] a")?.getAttribute("href")).toBe("/student/radni-prostor/x");
+    expect([...host.querySelectorAll("a")].find((a) => a.textContent === link)?.getAttribute("href")).toBe("/student/radni-prostor/x");
     expect(button(host, c.next)?.hasAttribute("aria-disabled")).toBe(false);
   });
 

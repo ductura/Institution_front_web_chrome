@@ -148,7 +148,7 @@ for (const width of [390, 1280]) {
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
     const note = page.locator("main [data-word-range]");
     await expect(note).toContainText(/Premalo riječi\. Rad ima \d+ riječi, a zadatak traži najmanje 100 riječi\. Nedostaje \d+ riječi?\. To ne zaustavlja predaju\./);
-    await expect(note.getByRole("link", { name: "Dopuni tekst" })).toHaveAttribute("href", new RegExp(`/student/radni-prostor/${T1}$`));
+    await expect(page.locator("main").getByRole("link", { name: "Dopuni tekst" })).toHaveAttribute("href", new RegExp(`/student/radni-prostor/${T1}$`));
     await axe(page, info, `raspon-pregled-${width}`);
     await page.getByRole("button", { name: "Dalje", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/slanje$`));

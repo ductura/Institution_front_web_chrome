@@ -14,10 +14,8 @@ export function noticeFor(words: number | null, requirements: Requirements): Len
 export function LengthNote({ notice, workHref }: { readonly notice: LengthNotice; readonly workHref?: string }) {
   return (
     <Notice tone="warn">
-      <p data-word-range={notice.kind}>
-        <b>{notice.title}.</b> {notice.text}
-        {workHref !== undefined && <>{" "}<a href={workHref}>{notice.kind === "low" ? t.lengthOpen : t.lengthOpenHigh}</a></>}
-      </p>
+      <p data-word-range={notice.kind}><b>{notice.title}.</b> {notice.text}</p>
+      {workHref !== undefined && <p><a href={workHref}>{notice.kind === "low" ? t.lengthOpen : t.lengthOpenHigh}</a></p>}
     </Notice>
   );
 }
