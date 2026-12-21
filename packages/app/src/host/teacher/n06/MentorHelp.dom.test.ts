@@ -87,3 +87,17 @@ it("keeps the approved revision facts without exposing a task editor to a mentor
   await show("instructions", "b");
   expect(document.body.textContent).not.toContain("Dorada");
 });
+
+it("lists every shortcut as a label and description without adding interactive controls", async () => {
+  for (const submitted of [false, true]) {
+    await show("shortcuts", "a", submitted);
+    const list = document.querySelector("dl");
+    expect(list).not.toBeNull();
+    expect(list!.querySelectorAll(":scope > div > dt")).toHaveLength(6);
+    expect(list!.querySelectorAll(":scope > div > dd")).toHaveLength(6);
+    expect(list!.querySelector(":scope > div:last-child > dt")?.textContent).toBe("Esc");
+    expect(list!.querySelector("button, a, [tabindex]")).toBeNull();
+  }
+  await show("guide");
+  expect(document.querySelector("dl")).toBeNull();
+});

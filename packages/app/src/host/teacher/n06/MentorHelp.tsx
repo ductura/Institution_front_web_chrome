@@ -99,8 +99,12 @@ export function MentorHelp({ topic, submitted, facts }: Props) {
   if (topic === "instructions" || topic === "requirements") {
     return <Assignment key={facts.assignmentId} facts={facts} topic={topic} />;
   }
+  if (topic === "shortcuts") {
+    return <dl className={s.shortcutRows}>
+      {shortcuts(submitted).map(([label, detail]) => <div key={label}><dt>{label}</dt><dd>{detail}</dd></div>)}
+    </dl>;
+  }
   return <div className={s.content}>
-    {(topic === "guide" ? guide(submitted) : shortcuts(submitted)).map(([label, detail]) =>
-      <OglInfoBox key={label} title={label}>{detail}</OglInfoBox>)}
+    {guide(submitted).map(([label, detail]) => <OglInfoBox key={label} title={label}>{detail}</OglInfoBox>)}
   </div>;
 }
