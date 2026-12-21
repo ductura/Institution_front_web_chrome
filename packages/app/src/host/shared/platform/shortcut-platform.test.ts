@@ -23,9 +23,13 @@ describe("local shortcut presentation", () => {
   });
 
   it.each([
-    ["macos", "⌘+B"], ["apple-mobile", "⌘+B"], ["windows", "Ctrl+B"], ["unknown", "Ctrl/⌘+B"],
+    ["macos", "⌘+B"], ["apple-mobile", "Ctrl/⌘+B"], ["windows", "Ctrl+B"], ["unknown", "Ctrl/⌘+B"],
   ] as const)("formats a standalone editor hint for %s", (os, label) => {
     expect(editorShortcutLabel(os, "Ctrl+B", "Cmd+B")).toBe(label);
+  });
+
+  it.each(["apple-mobile", "unknown"] as const)("preserves distinct redo bindings for %s", (platform) => {
+    expect(editorShortcutLabel(platform, "Ctrl+Y", "Cmd+Shift+Z")).toBe("Ctrl+Y ili ⌘+Shift+Z");
   });
 
   it("formats known and unknown platforms without changing the shortcut definitions", () => {
