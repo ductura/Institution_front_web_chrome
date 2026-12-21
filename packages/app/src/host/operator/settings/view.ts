@@ -1,4 +1,4 @@
-import type { Catalogue, LevelValues, SettingBound, SettingValue, ShownLevel } from "./read";
+import type { Catalogue, LevelRead, LevelValues, SettingBound, SettingsData, SettingsState, SettingValue, ShownLevel } from "./read";
 
 type Definition = Catalogue["keys"][number];
 
@@ -14,7 +14,7 @@ export type SettingRow = {
   source: "own" | "default" | ShownLevel | "course" | "system";
   /** The level's own row's bound, sent back unchanged on a save. */
   bound: SettingBound;
-  /** The narrowest limits a new value must keep: the catalogue's and a higher level's bound. */
+  /** The narrowest limits a new value must keep: the catalogue's, a higher level's bound and the level's own. */
   min: number | null;
   max: number | null;
   /** A higher level locked the key: the page shows it but offers no change. */
@@ -42,6 +42,7 @@ export function rowsOf(catalogue: Catalogue, level: ShownLevel, values: LevelVal
       const own = values.values.find((row) => row.key === definition.key);
       const inherited = values.inherited.find((row) => row.key === definition.key);
       const above = higherBound(inherited?.bound ?? null);
+      const ownBound = higherBound(own?.bound ?? null);
       const value = own !== undefined && own.value !== null ? own.value : inherited?.value ?? definition.default;
       return {
         key: definition.key,
@@ -50,8 +51,8 @@ export function rowsOf(catalogue: Catalogue, level: ShownLevel, values: LevelVal
         value,
         source: own !== undefined && own.value !== null ? "own" : inherited?.source ?? "default",
         bound: own?.bound ?? null,
-        min: tighter(definition.min ?? null, above.min, Math.max),
-        max: tighter(definition.max ?? null, above.max, Math.min),
+        min: tighter(tighter(definition.min ?? null, above.min, Math.max), ownBound.min, Math.max),
+        max: tighter(tighter(definition.max ?? null, above.max, Math.min), ownBound.max, Math.min),
         locked: above.locked,
         options: definition.values ?? [],
       };
@@ -74,8 +75,11 @@ export function parseInteger(row: Pick<SettingRow, "min" | "max">, text: string)
  * for them would promise something that is not sent.
  */
 export const HELD_KEYS: readonly string[] = ["notifications.email"];
-/** The per-kind e-mail switches the catalogue now carries (notifications.email.rokovi, ...) are held for the same reason. */
-const HELD_PREFIXES: readonly string[] = ["notifications.email."];
+/**
+ * Families held as a whole: the per-kind e-mail switches for the same reason; "push" and "privacy", which neither the
+ * server nor the web reads yet; the request limits, which the server takes from its environment and not from here.
+ */
+const HELD_PREFIXES: readonly string[] = ["notifications.email.", "notifications.push.", "privacy.", "network.rate_limit_"];
 const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
 
 /** The network keys of a level: the only ones this page offers at the institution's level. */
@@ -92,4 +96,27 @@ export function grouped(rows: readonly SettingRow[]): { group: string | null; ro
   const groups = new Map<string | null, SettingRow[]>();
   for (const row of rows) groups.set(row.group, [...(groups.get(row.group) ?? []), row]);
   return [...groups].map(([group, members]) => ({ group, rows: members }));
+}
+
+/** The level after a confirmed save, so the page shows the saved value even when reading the level again fails. */
+export function withSaved(level: LevelRead, key: string, value: SettingValue, bound: SettingBound): LevelRead {
+  if (level.kind !== "ready") return level;
+  const others = level.data.values.filter((row) => row.key !== key);
+  const values = value === null && bound === null ? others : [...others, { key, value, bound, updatedAt: new Date().toISOString() }];
+  return { kind: "ready", data: { ...level.data, values } };
+}
+
+/** What the page shows after reading again: a part that could not be read keeps what was shown, a refusal replaces it. */
+export function readAgain(before: SettingsState, after: Exclude<SettingsState, { kind: "loading" }>): SettingsState {
+  if (before.kind !== "ready") return after;
+  if (after.kind === "unavailable") return before;
+  const kept = <T extends LevelRead | null>(was: T, now: T): T => (now?.kind === "unavailable" && was?.kind === "ready" ? was : now);
+  const data: SettingsData = {
+    catalogue: after.data.catalogue,
+    own: kept(before.data.own, after.data.own),
+    institution: kept(before.data.institution, after.data.institution),
+    network: kept(before.data.network, after.data.network),
+    networkWrite: after.data.networkWrite === "unknown" ? before.data.networkWrite : after.data.networkWrite,
+  };
+  return { kind: "ready", data };
 }

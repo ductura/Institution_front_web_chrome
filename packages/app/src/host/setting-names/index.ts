@@ -1,5 +1,5 @@
 import { TIME_ZONES, zoneLabel } from "../settings/region/region";
-import { GROUP_NAMES, KEY_NAMES, VALUE_NAMES } from "./names.hr";
+import { GROUP_NAMES, INSTITUTION_KEY_NAMES, KEY_NAMES, VALUE_NAMES } from "./names.hr";
 import { profileName } from "./profiles.hr";
 
 /**
@@ -12,8 +12,9 @@ export const UNNAMED = { key: "Postavka bez naziva", value: "Vrijednost bez nazi
 const named = (names: Readonly<Record<string, string>> | undefined, key: string): string | null =>
   names !== undefined && Object.hasOwn(names, key) ? names[key] ?? null : null;
 
-export function settingName(key: string): string {
-  return named(KEY_NAMES, key) ?? UNNAMED.key;
+/** `reader` "institution": the value is set for the institution's users, so a name never says "you". */
+export function settingName(key: string, reader: "self" | "institution" = "self"): string {
+  return (reader === "institution" ? named(INSTITUTION_KEY_NAMES, key) : null) ?? named(KEY_NAMES, key) ?? UNNAMED.key;
 }
 
 export function groupName(group: string | null | undefined): string {
