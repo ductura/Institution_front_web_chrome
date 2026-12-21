@@ -44,7 +44,8 @@
   grid-template:
     "top top top" auto
     "note note note" auto
-    "rail tools panel" auto
+    /* WebKit can retain the previous wrapped row after the tools collapse. */
+    "rail tools panel" min-content
     "rail stage panel" minmax(0, 1fr)
     "rail status panel" auto / auto minmax(0, 1fr) auto;
 }
@@ -63,6 +64,9 @@
 /* STUD-1: on a phone the student package's bottom dock (mobile.css `#dock`) is a row of its own under the status bar. */
 @media (max-width: 760px) {
   .app.framed {
+    /* WebKit can resolve 100dvh to 843.984375px for an 844px screen.
+       Snap the phone frame to the viewport pixel so the dock meets its edge. */
+    height: round(nearest, calc(100dvh / var(--editor-scale, 1)), 1px);
     grid-template:
       "top top top" auto
       "note note note" auto
