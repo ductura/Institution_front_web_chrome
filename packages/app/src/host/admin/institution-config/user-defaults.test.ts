@@ -20,7 +20,7 @@ describe("zadane postavke korisnika: čitanje", () => {
   it("broj korisnika s vlastitom vrijednošću nije nula dok ugovor ne postoji", () => {
     for (const r of buildRows(catalogue as never, level as never)) expect(r.ownValues).toEqual({ kind: "unavailable" });
   });
-  it("postavke fakulteta: vlastita vrijednost, pa naslijeđena, pa ugrađena; ključ kojeg nema u katalogu se ne izmišlja", () => {
+  it("postavke fakulteta: vlastita vrijednost, pa naslijeđena, pa ugrađena; ključa kojeg nema u katalogu nema ni u popisu", () => {
     const style = { keys: [entry("citation.style", "enum", ["institution"], { values: ["a", "b", "c"] })] };
     const read = (values: object[], inherited: object[]) => buildFacultyRows(style as never, { ...level, values, inherited } as never);
     const above = (bound: object | null) => [{ key: "citation.style", value: "b", source: "system", bound }];
