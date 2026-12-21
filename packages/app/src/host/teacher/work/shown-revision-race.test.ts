@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { REVISION_ZERO_JCS } from "../../../../../editor-core/src/document/document/revision-zero";
 import type { TimeMachineVersion, VersionsResult } from "../../../../../../src/client/time-machine";
@@ -38,8 +38,34 @@ async function mount(check: NonNullable<Parameters<typeof useShownRevision>[6]> 
     return container.textContent;
   };
   await show(initial);
-  return { show, answer, signOut: () => { active = false; } };
+  return { show, answer, reads: () => pending.length, signOut: () => { active = false; } };
 }
+
+it("retries once on mobile foreground after all four timed retries are exhausted", async () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  try {
+    const { answer, reads } = await mount();
+    for (let i = 0; i <= 4; i++) {
+      expect(await answer(i, { kind: "unavailable" })).toBe("unknown");
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    }
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(reads()).toBe(5);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(reads()).toBe(6);
+    window.dispatchEvent(new Event("focus"));
+    expect(reads()).toBe(6);
+    const latest = { kind: "ready" as const, versions: [version(27)], confirmedRevision: 27 };
+    expect(await answer(5, latest)).toBe("27");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(reads()).toBe(6);
+  } finally {
+    visibility.mockRestore();
+    vi.useRealTimers();
+  }
+});
 
 it.each([
   ["new text", { ...initial, hash: "b".repeat(64) }],
