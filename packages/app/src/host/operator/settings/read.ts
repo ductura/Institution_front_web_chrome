@@ -41,7 +41,7 @@ async function readLevel(call: ReturnType<typeof createApi>, level: ShownLevel):
  */
 async function readNetworkWrite(call: ReturnType<typeof createApi>): Promise<NetworkWrite> {
   const result = await call(APP_ADMIN, { ...none, query: {} });
-  if (result.ok) return result.body.rights.some((right) => right.action === NETWORK_RIGHT && right.scope === "all") ? "yes" : "no";
+  if (result.ok) return result.body.rights.some(({ action, scope }) => action === NETWORK_RIGHT && scope === "all") ? "yes" : "no";
   return result.status === 403 ? "no" : "unknown";
 }
 
