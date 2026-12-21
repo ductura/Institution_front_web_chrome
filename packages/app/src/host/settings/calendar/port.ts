@@ -38,7 +38,7 @@ export function calendarFeedPort(options?: ApiOptions): CalendarFeedPort {
   return {
     async read() {
       try {
-        const answer = await createApi(options)("student.calendar-feed.get", NO_INPUT);
+        const answer = await createApi(options)("student.calendar-feed.get", { ...NO_INPUT, query: {} });
         if (answer.ok) {
           const state = feedStateOf(answer.body);
           return state === undefined ? { kind: "unavailable" } : { kind: "ready", state };
