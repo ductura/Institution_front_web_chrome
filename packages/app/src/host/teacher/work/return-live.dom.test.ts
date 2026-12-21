@@ -14,14 +14,22 @@ const stop = vi.fn();
 vi.mock("@/client/live-reader", () => ({
   startLiveReader(options: LiveReaderOptions) { readers.push(options); return stop; },
 }));
-vi.mock("@/client/session-end", () => ({ watchSessionEnd: () => ({ ended: () => false, close: vi.fn() }) }));
+let endSession: (() => void) | undefined;
+vi.mock("@/client/session-end", () => ({
+  watchSessionEnd(session: unknown, onEnd: () => void) {
+    if (session === null) return { ended: () => false, close: vi.fn() };
+    let ended = false;
+    endSession = () => { ended = true; onEnd(); };
+    return { ended: () => ended, close: vi.fn() };
+  },
+}));
 vi.mock("@/components/shell/SheetFrame", () => ({ default: ({ children }: { children: unknown }) => children }));
 
 const empty: LiveView = { document: null, empty: true, hash: null, connection: "live", submitted: false };
 const submitted = { ...empty, document: { schemaVersion: 1, nodes: [] }, empty: false, hash: "a".repeat(64), submitted: true } as LiveView;
 let resume: (round: number) => void;
-function Teacher() {
-  const { view, resumeReturnedWork } = useLiveView("d1", null);
+function Teacher({ session = null }: { session?: Parameters<typeof useLiveView>[1] }) {
+  const { view, resumeReturnedWork } = useLiveView("d1", session);
   resume = resumeReturnedWork;
   return h(Fragment, null,
     h(LiveText, { view, marks: [], pendingReturnNote: view.awaitingPublication ? t.awaitingPublication : undefined,
@@ -73,6 +81,30 @@ it("starts a fresh reader once per return, retaining verified text and drafts un
     await act(async () => { resume(2); });
     await publish(2, { ...empty, connection: "notFound" });
     expect(host.textContent).not.toContain("Prva verzija");
+    expect(host.querySelector("textarea")).toBeNull();
+  } finally { act(() => root.unmount()); host.remove(); }
+});
+
+it("keeps a late publication off the screen when the session ends during a return", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const firstReader = readers.length;
+  try {
+    await act(async () => { root.render(h(Teacher, { session: { tag: "synthetic-session", at: 1 } })); });
+    await act(async () => { readers[firstReader]!.onChange(submitted); });
+    await act(async () => { resume(1); });
+    const returnedReader = readers[firstReader + 1]!;
+    expect(host.textContent).toContain(t.awaitingPublication);
+    const stops = stop.mock.calls.length;
+    await act(async () => { endSession!(); });
+    expect(stop).toHaveBeenCalledTimes(stops + 1);
+    expect(returnedReader.current?.()).toBe(false);
+    await act(async () => {
+      returnedReader.onChange({ ...submitted, submitted: false, hash: "b".repeat(64) });
+    });
+    expect(host.textContent).not.toContain("Prva verzija");
+    expect(host.textContent).not.toContain("Dorađena verzija");
+    expect(host.textContent).not.toContain(t.awaitingPublication);
     expect(host.querySelector("textarea")).toBeNull();
   } finally { act(() => root.unmount()); host.remove(); }
 });

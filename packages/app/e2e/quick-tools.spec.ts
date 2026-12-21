@@ -335,7 +335,7 @@ test.describe("Writing across the phone dock breakpoint", () => {
     expect(lines.slice(-501, -1)).toEqual(paragraphs);
   });
 
-  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
+  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ browserName, page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openEditor(page);
     const draft = "Urbani vrtovi";
@@ -374,13 +374,30 @@ test.describe("Writing across the phone dock breakpoint", () => {
       Object.defineProperty(window.visualViewport!, "offsetTop", { configurable: true, value: 133 });
     });
     await reachable(133, 301);
-    await expect.poll(() => editor.evaluate(field => {
+    await expect.poll(() => editor.evaluate((field, allowEmptyCaretRange) => {
       const selection = getSelection();
-      if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return false;
-      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return false;
+      const range = selection.getRangeAt(0);
+      let caret = range.getBoundingClientRect();
+      const anchor = selection.anchorNode;
+      if (allowEmptyCaretRange && !caret.height && anchor instanceof Element
+        && selection.anchorOffset === anchor.childNodes.length && anchor.lastChild instanceof Text) {
+        // WebKit can represent an end-of-paragraph caret as an element offset.
+        // Measure the directly preceding glyph, never skip invisible whitespace.
+        const text = anchor.lastChild;
+        const finalCharacter = Array.from(text.data).at(-1);
+        if (!finalCharacter || /\s/u.test(finalCharacter)) return false;
+        const character = document.createRange();
+        character.setStart(text, text.length - finalCharacter.length);
+        character.setEnd(text, text.length);
+        const boxes = Array.from(character.getClientRects());
+        const glyph = boxes[0];
+        if (boxes.length !== 1 || !glyph || glyph.height <= 0 || glyph.width <= 0) return false;
+        caret = glyph;
+      }
       const stage = field.closest("[data-work-scroll]")!.getBoundingClientRect();
       return caret.height > 0 && caret.top >= Math.max(133, stage.top) && caret.bottom <= Math.min(301, stage.bottom);
-    })).toBe(true);
+    }, browserName === "webkit")).toBe(true);
     // iPhone 15 after rotation: Safari also shrinks innerHeight (210 - 168 = 42).
     await page.evaluate(() => {
       Object.defineProperty(window, "innerHeight", { configurable: true, value: 210 });
