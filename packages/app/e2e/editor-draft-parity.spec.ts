@@ -1,5 +1,11 @@
+import { createHash } from "node:crypto";
+import { FIXTURE_V4, nid } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { generatedServer } from "./viz/server";
+import { skipGuide } from "./fixtures/guide";
 import { expect, installDefaultRoutes, test, type Page } from "./fixtures/test";
-import { openDraft } from "./fixtures/editor-draft";
+import { openDraft, studentPath } from "./fixtures/editor-draft";
 import { settle } from "./a11y/check";
 
 // Include both sides of each existing breakpoint and the phone/tablet/desktop QA sizes.
@@ -200,4 +206,70 @@ test("paper, header, toolbar and dock follow the sample across draft breakpoints
     }
     await page.close();
   }
+});
+
+
+// The wide-paper rule must not reach semantic children of the manuscript.
+test("continuous draft hyphenation is limited to top-level text on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const doc = structuredClone(FIXTURE_V4);
+  const words = "intercommunication characteristics institutionalization counterrevolutionary internationalization";
+  for (const node of doc.nodes) {
+    if (node.type === "heading") node.level = 2;
+    if (node.type === "box") node.children[0]!.children = [{ type: "text", text: words, marks: [{ type: "lang", lang: "en" }] }];
+    if (node.type === "image") {
+      delete node.attachmentId;
+      delete node.attachmentSha256;
+      delete node.crop;
+    }
+  }
+  doc.nodes.splice(3, 0,
+    { type: "bulletItem", id: nid("aaaaaaaa-aaaa-4aaa-8aaa-000000000022"), children: [{ type: "text", text: words, marks: [] }] },
+    { type: "orderedItem", id: nid("aaaaaaaa-aaaa-4aaa-8aaa-000000000023"), children: [{ type: "text", text: words, marks: [] }] },
+  );
+  const serialized = canonicalizeJcs(doc);
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const response = fake.answer("student", req.method(), path, req.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(serialized).digest("hex"),
+      document: Buffer.from(serialized).toString("base64"),
+    } });
+  });
+  await page.goto(studentPath);
+  const editor = page.locator("[data-work-scroll] .ProseMirror[contenteditable=true]").first();
+  await expect(editor).toBeVisible();
+  await skipGuide(page);
+
+  const paragraph = editor.locator(":scope > p:not([data-block])").first();
+  const box = editor.locator('[data-box="theorem"] p');
+  await expect(paragraph).toHaveCSS("hyphens", "manual");
+  await expect(box).toHaveCSS("hyphens", "auto");
+  await expect(box).toHaveText(words);
+  for (const block of [
+    editor.locator('[data-block="bullet-item"]'),
+    editor.locator('[data-block="ordered-item"]'),
+    editor.locator('[data-atom="table"] td').first(),
+    editor.locator('[data-atom="table"] p'),
+  ]) await expect(block).toHaveCSS("hyphens", "auto");
+
+  // Test the cascade boundaries on this rendered work without changing its state.
+  await editor.evaluate((el) => el.closest("[data-sheet-theme]")!.setAttribute("data-paged", ""));
+  await expect(paragraph).toHaveCSS("hyphens", "auto");
+  await editor.evaluate((el) => el.closest("[data-sheet-theme]")!.removeAttribute("data-paged"));
+  for (const flag of ["data-submitted-text", "data-submitted-editor"]) {
+    await editor.evaluate((el, name) => el.parentElement!.setAttribute(name, ""), flag);
+    await expect(paragraph).toHaveCSS("hyphens", "auto");
+    await editor.evaluate((el, name) => el.parentElement!.removeAttribute(name), flag);
+  }
+  await expect(paragraph).toHaveCSS("hyphens", "manual");
+  await page.emulateMedia({ media: "print" });
+  await expect(paragraph).toHaveCSS("hyphens", "auto");
 });
