@@ -107,7 +107,7 @@ describe("readSession", () => {
 
   it.each([
     ["no role (the unconfirmed screen)", { roles: [] }, { role: null, roles: [] }],
-    ["the 1.408.0 flags", { roles: ["teacher"], operator: true, appAdmin: false }, { role: "teacher", roles: ["teacher"], operator: true }],
+    ["the 1.409.0 flags", { roles: ["teacher"], operator: true, appAdmin: false }, { role: "teacher", roles: ["teacher"], operator: true }],
     ["the operator without a role", { roles: [], operator: true, appAdmin: true }, { role: null, roles: [], operator: true, appAdmin: true }],
     ["the optional unit and mentorship flag", { unit: null, mentorshipEligible: true }, {}],
     ["empty names", { displayName: null, institution: { slug: "test", displayName: null } }, { displayName: null, institution: null }],
