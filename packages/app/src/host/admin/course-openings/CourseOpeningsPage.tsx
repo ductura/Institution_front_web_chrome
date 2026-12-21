@@ -1,8 +1,8 @@
 "use client";
 
 import { useTableVisit } from "../../shared/useTableVisit";
-import { Button, Card, DataTable, Dialog, Select, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { Button, Card, DataTable, Dialog, Notice, Select, type DataTableColumn } from "@ductura/ui";
+import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
@@ -10,7 +10,9 @@ import { goToSignIn } from "@/client/api";
 import { useHost } from "../../context";
 import { courseOpeningsMessages as t } from "./messages.hr";
 import { groupByYear, mergeTargets, suggestedTarget, type MergeTarget, type Opening } from "./model";
-import { decide, readOpenings, readTargets, type DecisionOutcome, type OpeningsRead } from "./read";
+import { decide, readOpenings, readTargets, type DecisionOutcome } from "./read";
+import { Outcome, type Said } from "../../shared/outcome/Outcome";
+import { useKeptRead } from "../../shared/outcome/use-kept-read";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
 
@@ -22,15 +24,19 @@ const nameOf = (o: Opening) => (o.name === "" ? t.unknownCourse : o.name);
 type Mode = "keep" | "merge";
 type Targets = { kind: "loading" } | { kind: "ok"; courses: readonly MergeTarget[] } | { kind: "failed" };
 
-/** The confirmation of one decision; a merge first loads the courses of the year and starts on the similar one. */
+/**
+ * The confirmation of one decision; a merge first loads the courses of the year and starts on the similar one.
+ * Closing it after an answer that confirmed nothing tells the page to read the list again.
+ */
 function DecisionDialog({ opening, mode, onClose, onOutcome }: {
   opening: Opening; mode: Mode;
-  onClose: () => void; onOutcome: (outcome: DecisionOutcome) => void;
+  onClose: (listMayBeOld: boolean) => void; onOutcome: (outcome: DecisionOutcome) => void;
 }) {
   const [targets, setTargets] = useState<Targets>(mode === "merge" ? { kind: "loading" } : { kind: "ok", courses: [] });
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -61,14 +67,15 @@ function DecisionDialog({ opening, mode, onClose, onOutcome }: {
     if (outcome.kind === "decided") { onOutcome(outcome); return; }
     // 409 and 404 change what the list shows, so the page reads it again; the others stay in the dialog.
     if (outcome.kind === "conflict" || outcome.kind === "notFound" || outcome.kind === "signedOut") { onOutcome(outcome); return; }
+    if (outcome.kind === "unavailable") setUnconfirmed(true);
     setProblem(outcome.kind === "forbidden" ? t.forbidden : outcome.kind === "invalid" ? t.invalid : t.failed);
   };
 
   return (
     <Dialog
-      open title={merge ? t.mergeTitle : t.keepTitle} onClose={onClose} dismissible={!busy} error={problem ?? undefined}
+      open title={merge ? t.mergeTitle : t.keepTitle} onClose={() => onClose(unconfirmed)} dismissible={!busy} error={problem ?? undefined}
       actions={<>
-        <Button tone="quiet" disabled={busy} onClick={onClose}>{t.cancel}</Button>
+        <Button tone="quiet" disabled={busy} onClick={() => onClose(unconfirmed)}>{t.cancel}</Button>
         <Button tone="primary" busy={busy} disabled={!ready} onClick={() => void confirm()}>{busy ? t.working : merge ? t.mergeConfirm : t.keepConfirm}</Button>
       </>}
     >
@@ -138,64 +145,66 @@ function YearCard({ year, openings, names, onAct }: {
   );
 }
 
+async function loadOpenings() {
+  const result = await readOpenings();
+  return result.kind === "ok" ? { kind: "ready" as const, value: result.value } : result;
+}
+
 /**
  * NF-A-OTVARANJA-WEB: the courses teachers opened, by academic year, with the state the server holds
  * (pending, kept, merged) and the administrator's two decisions, each after a confirmation. The list is read
  * again after every answer that changes what it shows (a decision, 409, 404); 403 and 409 are said plainly.
+ * What came of a decision stays on the page, in focus, also when that repeated read fails.
  */
 export default function CourseOpeningsPage() {
   const { base } = useHost();
-  const [read, setRead] = useState<OpeningsRead | { kind: "loading" }>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const { read, rereadFailed, reload, replace } = useKeptRead(loadOpenings);
   const [dialog, setDialog] = useState<{ opening: Opening; mode: Mode } | null>(null);
-  const [notice, setNotice] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const [said, setSaid] = useState<Said | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    void readOpenings().then((result) => { if (active) setRead(result); });
-    return () => { active = false; };
-  }, [attempt]);
   useEffect(() => {
     if (read.kind === "signedOut") goToSignIn(appHref(base, COURSE_OPENINGS_PATH));
   }, [read, base]);
 
-  if (read.kind === "loading") return <Card title={t.title} level={2}><p role="status">{t.loading}</p></Card>;
-  if (read.kind === "signedOut") return <Card title={t.title} level={2}><p role="alert">{t.signedOut}</p></Card>;
-  if (read.kind === "denied") return <Card title={t.title} level={2}><p role="alert">{t.denied}</p></Card>;
-  if (read.kind !== "ok") {
-    return (
-      <Card title={t.title} level={2}>
-        <p role="alert">{t.unavailable}</p>
-        <Button onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button>
-      </Card>
-    );
-  }
-
-  const { openings, truncated } = read.value;
-  const names = openings.map((o) => ({ courseId: o.courseId, name: o.name }));
   const outcome = (opening: Opening, mode: Mode) => (result: DecisionOutcome) => {
     setDialog(null);
-    if (result.kind === "decided") setNotice({ tone: "status", text: fill(mode === "merge" ? t.merged : t.kept, { name: nameOf(opening) }) });
-    else if (result.kind === "conflict") setNotice({ tone: "alert", text: t.conflict });
-    else if (result.kind === "notFound") setNotice({ tone: "alert", text: t.notFound });
-    else if (result.kind === "signedOut") { setRead({ kind: "signedOut" }); return; }
+    if (result.kind === "signedOut") { replace({ kind: "signedOut" }); return; }
+    if (result.kind === "decided") setSaid({ text: fill(mode === "merge" ? t.merged : t.kept, { name: nameOf(opening) }) });
+    else if (result.kind === "conflict") setSaid({ text: t.conflict, bad: true });
+    else if (result.kind === "notFound") setSaid({ text: t.notFound, bad: true });
     reload();
   };
 
-  return (
-    <>
-      {notice !== null && <p role={notice.tone}>{notice.text}</p>}
-      {truncated && <p role="status">{t.truncated}</p>}
-      {openings.length === 0 ? <Card title={t.title} level={2}><p>{t.empty}</p></Card> : groupByYear(openings).map((group) => (
-        <YearCard key={group.year} year={group.year} openings={group.openings} names={names} onAct={(opening, mode) => { setNotice(null); setDialog({ opening, mode }); }} />
-      ))}
-      {dialog !== null && (
-        <DecisionDialog
-          key={`${dialog.opening.courseId}:${dialog.mode}`} opening={dialog.opening} mode={dialog.mode}
-          onClose={() => setDialog(null)} onOutcome={outcome(dialog.opening, dialog.mode)}
-        />
-      )}
-    </>
-  );
+  const content = () => {
+    if (read.kind === "loading") return <Card title={t.title} level={2}><p role="status">{t.loading}</p></Card>;
+    if (read.kind === "signedOut") return <Card title={t.title} level={2}><p role="alert">{t.signedOut}</p></Card>;
+    if (read.kind === "denied") return <Card title={t.title} level={2}><p role="alert">{t.denied}</p></Card>;
+    if (read.kind !== "ready") {
+      return (
+        <Card title={t.title} level={2}>
+          <p role="alert">{t.unavailable}</p>
+          <Button onClick={reload}>{t.retry}</Button>
+        </Card>
+      );
+    }
+    const { openings, truncated } = read.value;
+    const names = openings.map((o) => ({ courseId: o.courseId, name: o.name }));
+    return (
+      <>
+        {rereadFailed && <><Notice tone="warn">{t.rereadFailed}</Notice><Button tone="secondary" onClick={reload}>{t.retry}</Button></>}
+        {truncated && <p role="status">{t.truncated}</p>}
+        {openings.length === 0 ? <Card title={t.title} level={2}><p>{t.empty}</p></Card> : groupByYear(openings).map((group) => (
+          <YearCard key={group.year} year={group.year} openings={group.openings} names={names} onAct={(opening, mode) => { setSaid(null); setDialog({ opening, mode }); }} />
+        ))}
+        {dialog !== null && (
+          <DecisionDialog
+            key={`${dialog.opening.courseId}:${dialog.mode}`} opening={dialog.opening} mode={dialog.mode}
+            onClose={(listMayBeOld) => { setDialog(null); if (listMayBeOld) reload(); }} onOutcome={outcome(dialog.opening, dialog.mode)}
+          />
+        )}
+      </>
+    );
+  };
+
+  return <><Outcome said={said} />{content()}</>;
 }

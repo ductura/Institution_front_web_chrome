@@ -170,7 +170,52 @@ describe("Otvoreni kolegiji", () => {
     await mount();
     await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
-    expect(text()).toContain("Odluka nije zabilježena");
+    expect(text()).toContain("Nije potvrđeno je li odluka zabilježena");
     expect(text()).not.toContain("je zadržan.");
+  });
+
+  it("zadržano, a popis se ne može ponovno učitati: ishod ostaje i ima fokus, popis je označen kao možda star", async () => {
+    let lists = 0;
+    stub({
+      list: () => (++lists === 2 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ courses: PENDING, truncated: false })),
+      post: (courseId) => Response.json({ courseId, resolution: "kept" }),
+    });
+    await mount();
+    await click("Zadrži kolegij Ogledni seminar");
+    await click("Zadrži kolegij");
+    expect(lists).toBe(2);
+    expect(document.activeElement?.textContent).toBe("Kolegij Ogledni seminar je zadržan.");
+    expect(text()).toContain("Drugi ogledni kolegij");
+    expect(text()).toContain("Popis nije osvježen");
+    await click("Pokušaj ponovno");
+    expect(text()).not.toContain("Popis nije osvježen");
+    expect(text()).toContain("Kolegij Ogledni seminar je zadržan.");
+  });
+
+  it("409, a popis se ne može ponovno učitati: poruka ostaje i ne tvrdi da je popis osvježen", async () => {
+    let lists = 0;
+    stub({
+      list: () => (++lists === 1 ? Response.json({ courses: PENDING, truncated: false }) : Response.json({ error: "unavailable" }, { status: 503 })),
+      post: () => Response.json({ error: "conflict" }, { status: 409 }),
+    });
+    await mount();
+    await click("Zadrži kolegij Ogledni seminar");
+    await click("Zadrži kolegij");
+    expect(document.activeElement?.textContent).toContain("odluka je već donesena");
+    expect(text()).not.toContain("Popis je osvježen");
+    expect(text()).toContain("Popis nije osvježen");
+  });
+
+  it("503 pri odluci: ishod je nepoznat, a zatvaranje prozora ponovno čita popis", async () => {
+    let lists = 0;
+    stub({ list: () => { lists++; return Response.json({ courses: PENDING, truncated: false }); }, post: () => Response.json({ error: "unavailable" }, { status: 503 }) });
+    await mount();
+    await click("Zadrži kolegij Ogledni seminar");
+    await click("Zadrži kolegij");
+    expect(host!.querySelector("dialog")!.textContent).toContain("Nije potvrđeno je li odluka zabilježena");
+    expect(text()).not.toContain("Odluka nije zabilježena");
+    expect(lists).toBe(1);
+    await click("Odustani");
+    expect(lists).toBe(2);
   });
 });
