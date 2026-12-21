@@ -1,0 +1,98 @@
+// ARH-D4: /ustanova/kolegiji over a fake institution server (page.route). The administrator hands a course over to a
+// teacher of its team after a confirmation that names what ends for the present holder. Invented people and courses only.
+import AxeBuilder from "@axe-core/playwright";
+import { setTheme, settle } from "./a11y/check";
+import { expect, test, type Page } from "./fixtures/test";
+
+const COURSE = "a4d40000-0000-4000-8000-000000000001";
+const ANA = "a4d40000-0000-4000-8000-000000000002";
+const IVO = "a4d40000-0000-4000-8000-000000000003";
+const AT = "2026-10-01T08:00:00.000Z";
+const ana = { personId: ANA, name: { givenName: "Ana", familyName: "Ogledna" } };
+const ivo = { personId: IVO, name: { givenName: "Ivo", familyName: "Primjer" } };
+type Fake = { holder: typeof ana; confirmed: boolean; status?: number; posts: unknown[] };
+
+async function open(page: Page, fake: Fake) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Eva Zamišljena", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } } }));
+  await page.route("**/api/v1/institution/admin/academic-years", (route) => route.fulfill({ json: { years: ["2026/2027"] } }));
+  await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: { pending: [], confirmed: [ana, ivo].map((p) => ({ ...p, confirmedAt: AT, forReview: false })) } }));
+  await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: { required: false, totp: "active", webauthn: false, confirmed: fake.confirmed, recoveryCodesLeft: 5, locked: false } }));
+  await page.route("**/api/v1/auth/totp/verify", (route) => { fake.confirmed = true; return route.fulfill({ status: 204 }); });
+  await page.route("**/api/v1/institution/admin/courses?**", (route) => route.fulfill({ json: { academicYear: "2026/2027", courses: [
+    { courseId: COURSE, name: "Ogledni seminar", students: 3, holder: fake.holder, team: fake.holder === ana ? [ana, ivo] : [ivo], groups: [] },
+  ] } }));
+  await page.route(`**/api/v1/institution/admin/courses/${COURSE}/handover`, (route) => {
+    fake.posts.push(route.request().postDataJSON());
+    const status = fake.confirmed ? fake.status ?? 200 : 403;
+    if (status !== 200) return route.fulfill({ status, json: { error: { code: "refused", message: "Odbijeno." } } });
+    fake.holder = ivo;
+    return route.fulfill({ json: { courseId: COURSE, holderId: IVO, handedOver: true } });
+  });
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  await page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true }).click();
+}
+const tool = (page: Page) => page.getByRole("region", { name: "Prijenos nositeljstva: Ogledni seminar" });
+async function ask(page: Page) {
+  await tool(page).getByLabel("Novi nositelj").selectOption(IVO);
+  await tool(page).getByRole("button", { name: "Prenesi nositeljstvo" }).click();
+}
+const confirm = (page: Page) => page.getByRole("dialog").getByRole("button", { name: "Prenesi nositeljstvo" }).click();
+// Measured once the entrance has settled: colours caught halfway through a fade are not the screen's contrast.
+const serious = async (page: Page) => {
+  await settle(page);
+  return (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+};
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the confirmation says whose membership ends, then the course has a new holder (${theme})`, async ({ page }) => {
+    const fake: Fake = { holder: ana, confirmed: true, posts: [] };
+    await page.setViewportSize({ width: theme === "light" ? 1280 : 390, height: 900 });
+    await open(page, fake);
+    await setTheme(page, theme);
+    expect(await serious(page)).toEqual([]);
+    await ask(page);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Ana Ogledna")).toBeVisible();
+    await expect(dialog.getByText("Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju i u njegovim grupama.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Odustani" })).toBeFocused();
+    expect(fake.posts).toEqual([]);
+    expect(await serious(page)).toEqual([]);
+    await confirm(page);
+    await expect(page.getByText("Prijenos je proveden. Ivo Primjer sada je nositelj kolegija Ogledni seminar.")).toBeVisible();
+    await expect(page.getByText("Nositelj: Ivo Primjer")).toBeVisible();
+    expect(fake.posts).toEqual([{ holderId: IVO }]);
+    expect(await serious(page)).toEqual([]);
+  });
+}
+
+test("a refusal for the second factor asks for the code and then repeats the confirmed handover", async ({ page }) => {
+  const fake: Fake = { holder: ana, confirmed: true, posts: [] };
+  await open(page, fake);
+  // The confirmation runs out while the page is open: the entry gate has already let the administrator in.
+  fake.confirmed = false;
+  await ask(page);
+  await confirm(page);
+  await expect(tool(page).getByRole("alert")).toHaveText("Za prijenos treba potvrda kodom iz aplikacije za dvostruku potvrdu.");
+  expect(await serious(page)).toEqual([]);
+  await tool(page).getByRole("button", { name: "Potvrdi kodom" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("123456");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Nositelj: Ivo Primjer")).toBeVisible();
+  expect(fake.posts).toEqual([{ holderId: IVO }, { holderId: IVO }]);
+});
+
+for (const [status, text] of [
+  [403, "Pristup je odbijen. Nositeljstvo može prenijeti samo potvrđeni administrator ustanove."],
+  [404, "Prijenos nije proveden. Kolegij ne postoji ili ne pripada vašoj ustanovi."],
+  [422, "Prijenos nije proveden. Novi nositelj mora biti potvrđeni nastavnik iz tima kolegija i ne možete odabrati sebe."],
+] as const) {
+  test(`a ${status} is said and the holder stays`, async ({ page }) => {
+    const fake: Fake = { holder: ana, confirmed: true, status, posts: [] };
+    await open(page, fake);
+    await ask(page);
+    await confirm(page);
+    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByText("Nositelj: Ana Ogledna")).toBeVisible();
+    expect(fake.posts).toHaveLength(1);
+  });
+}

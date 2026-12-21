@@ -28,6 +28,7 @@ import { newYearMessages } from "../admin/new-year/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
+import { HandoverTool } from "./course-handover/HandoverTool";
 import { courseSlot } from "../student/home/desk";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
@@ -436,6 +437,11 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   }, []);
   const retryRef = useRef<() => void>(() => undefined);
   retryRef.current = retry;
+  // After a handover the courses are read again, whatever the answer: the server says who holds the course now.
+  const settled = useCallback((outcome: { ok: boolean; text: string } | null) => {
+    setChange(outcome);
+    retryRef.current();
+  }, []);
   // A created course leads to the list of its own year; the list is read again even when that is the year already shown.
   const shownYear = useRef<string | null>(null);
   const created = useCallback((outcome: { academicYear: string; name: string }) => {
@@ -531,6 +537,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
                   </section>
                 ))}
                 <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
+                <HandoverTool course={course} teachers={teachers} unnamed={unnamed} onSettled={settled} onEnded={ended} />
               </div>} />
           ))}
         </TaskCardList></div>

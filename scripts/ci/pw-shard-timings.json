@@ -216,6 +216,7 @@
   "e2e/toolbar-targets.spec.ts": 44433,
   "e2e/usage-metrics.spec.ts": 14567,
   "e2e/ustanova-novi-kolegij.spec.ts": 35767,
+  "e2e/ustanova-prijenos-kolegija.spec.ts": 15000,
   "e2e/val15-razlika.spec.ts": 56833,
   "e2e/val16-razlika.spec.ts": 68967,
   "e2e/viz-puno-nastavnik.spec.ts": 114500,
