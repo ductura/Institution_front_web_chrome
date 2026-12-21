@@ -81,7 +81,7 @@ Nijedna ruta ugovora još ne navodi `session_expired` (S-1D-d), pa ga generirani
 
 ## Sesija fronta institucije (#2028 c.6993786629 §3.3)
 
-`GET /api/v1/me` (`profile.me.get`) postoji u izvatku ugovora, ali `readSession()` ga i dalje čita ručno, samo u ovoj datoteci, s `credentials: "include"`. 200 s JSON objektom znači da je korisnik prijavljen (`parseSession` čita `role` ili `roles`, `displayName` te `institution.displayName` ili `institutionName`; ostala polja ne čita). 401 znači da nije prijavljen, a sve ostalo da sesija nije dostupna. `goToSignIn(here)` vodi na `signInHref(here)`. `signOut()` ide kroz `auth.logout.post` iz ugovora. `leaveFor(href)` je jedini izlaz iz aplikacije, jer `no-direct-api.test.ts` zabranjuje `location.assign` izvan ove datoteke. Prelazak `readSession` na `createApi` nije napravljen i ostaje otvoren.
+`GET /api/v1/me` (`profile.me.get`) postoji u izvatku ugovora, ali `readSession()` ga i dalje čita ručno, samo u ovoj datoteci, s `credentials: "include"`. 200 s JSON objektom znači da je korisnik prijavljen (`parseSession` čita `role` ili `roles`, `displayName`, `institution.slug`, naziv ustanove iz `institution.displayName`, `institution.name` ili `institutionName` te `operator` i `appAdmin`, koji vrijede samo kad su točno `true`; ostala polja ne čita). 401 znači da nije prijavljen, a sve ostalo da sesija nije dostupna. `goToSignIn(here)` vodi na `signInHref(here)`. `signOut()` ide kroz `auth.logout.post` iz ugovora. `leaveFor(href)` je jedini izlaz iz aplikacije, jer `no-direct-api.test.ts` zabranjuje `location.assign` izvan ove datoteke. Prelazak `readSession` na `createApi` nije napravljen i ostaje otvoren.
 
 ## Granice generiranog klijenta
 
