@@ -1,10 +1,11 @@
-/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): neutral cards and tiles; only the badge carries the state's colour
+/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): neutral rows and tiles, no frames (DIZAJN-PRAVILA 5/3); only the badge carries the state's colour
    (Daniel 11. 12.: no coloured cards, no coloured left edge, gold only for actions). Icons are the editor's
    own drawings, painted in currentColor through a mask, as the editor's toolbar does. */
 .card, .tile {
   --tone: var(--ink-2);
-  min-width: 0; border: 1px solid var(--rule-2); border-radius: 12px; background: var(--paper, transparent);
+  min-width: 0;
 }
+.card { border-block-end: 1px solid var(--rule-2); }
 .card[data-state="look"], .tile[data-state="look"] { --tone: #e08a3c; }
 .card[data-state="act"], .tile[data-state="act"] { --tone: #e8604f; }
 .card[data-state="ok"], .tile[data-state="ok"] { --tone: #4fae7b; }
@@ -18,7 +19,7 @@
 
 .card .line {
   display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "icon name badge" "icon sentence sentence";
-  column-gap: 12px; row-gap: 2px; align-items: center; padding: 12px 14px;
+  column-gap: 12px; row-gap: 2px; align-items: center; padding-block: 12px;
 }
 .card .icon { grid-area: icon; align-self: start; }
 .card .name { grid-area: name; font: 600 14.5px/1.35 var(--ff-ui); color: var(--ink); }
@@ -52,8 +53,8 @@
   background: color-mix(in srgb, var(--tone) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
 }
 
-.body { display: grid; gap: 8px; padding: 0 14px 12px; min-width: 0; }
-.card .body { padding-left: 60px; }
+.body { display: grid; gap: 8px; padding: 0 0 12px; min-width: 0; }
+.card .body { padding-left: 46px; }
 .body:empty { display: none; }
 .full { margin: 0; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); text-align: left; justify-self: stretch; overflow-wrap: anywhere; }
 .full.error { color: var(--color-error); }
@@ -61,5 +62,5 @@
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-@media (max-width: 420px) { .card .body { padding-left: 14px; } }
+@media (max-width: 420px) { .card .body { padding-left: 0; } }
 @media print { .card, .tile { break-inside: avoid; } }

@@ -48,10 +48,8 @@
 }
 
 .limits {
-  padding: 20px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--sheet);
+  padding-block: 12px;
+  border-block-start: 1px solid var(--rule-2);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -125,10 +123,8 @@
 }
 
 .summaryState {
-  padding: 16px 18px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius);
-  background: var(--chrome);
+  padding-block: 12px;
+  border-block-start: 1px solid var(--rule-2);
   font-size: 13px;
 }
 

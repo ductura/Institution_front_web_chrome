@@ -7,9 +7,8 @@
   min-inline-size: 0;
   box-sizing: border-box;
   margin-block: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--edge);
   font: 400 .9rem/1.45 var(--ff-ui, sans-serif);
   color: var(--text, var(--ink));
   text-align: start;

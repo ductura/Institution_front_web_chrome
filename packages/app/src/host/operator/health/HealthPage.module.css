@@ -52,9 +52,8 @@ div.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-1, 4px) var(--space-2, 8px);
-  padding: var(--space-3, 12px) var(--space-4, 16px);
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius-sm, 8px);
+  padding-block: var(--space-3, 12px);
+  border-block-end: 1px solid var(--rule-2);
 }
 
 .part > svg { margin-block-start: 3px; }

@@ -8,4 +8,4 @@
 .timeline, .facts { --chrome: transparent; --raised: var(--card); --hover: var(--well); --ink-3: var(--ink-2); }
 /* On the sheet the app's panel surface would sit dark on a light sheet; the timeline takes the sheet's own colours. */
 .timeline > :global(.panel) { margin: 0; padding: 0; background: none; box-shadow: none; backdrop-filter: none; border: 0; }
-.card { background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere; }
+.card { border-block-start: 1px solid var(--rule-2); min-width: 0; overflow-wrap: anywhere; }

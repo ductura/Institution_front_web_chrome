@@ -1,4 +1,4 @@
-.rounds { margin-block: 12px; padding: 5px 14px; border: 1px solid var(--rule-2); border-radius: 12px; font: 400 .95rem/1.45 var(--ff-ui, sans-serif); overflow-wrap: anywhere; }
+.rounds { margin-block: 12px; padding-block: 5px; border-block: 1px solid var(--rule-2); font: 400 .95rem/1.45 var(--ff-ui, sans-serif); overflow-wrap: anywhere; }
 .rounds summary { cursor: pointer; color: var(--accent); padding-block: 12px; font-weight: 650; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 210px),1fr)); gap: 12px; margin-block: 6px 12px; }
 .pair label { display: grid; gap: 5px; font-size: .88rem; color: var(--ink-2); min-width: 0; }

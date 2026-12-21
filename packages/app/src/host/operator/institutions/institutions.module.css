@@ -1,6 +1,8 @@
 /* NF-O-USTANOVE-WEB: layout only; colours, type and spacing come from the shared tokens and components. */
-.list { display: grid; gap: var(--space-3, 12px); margin: 0; padding: 0; list-style: none; }
-.item { display: grid; gap: var(--space-2, 8px); padding: var(--space-3, 12px) var(--space-4, 16px); border: 1px solid var(--rule-2); border-radius: var(--radius-sm, 8px); }
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.item { display: grid; gap: var(--space-2, 8px); padding-block: var(--space-3, 12px); }
+/* DIZAJN-PRAVILA §5/3: rows under a 1 px line, no cards. */
+.item + .item { border-block-start: 1px solid var(--rule-2); }
 .item p, .item h3 { margin: 0; }
 .meta { color: var(--ink-2, inherit); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }

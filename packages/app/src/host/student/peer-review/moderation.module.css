@@ -10,10 +10,8 @@
 .split form p, .reason p { margin: 0; }
 .split textarea { min-height: 74px; }
 .reason {
-  padding: 12px 14px;
-  background: var(--well);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
 }
 .passage {
   display: grid;

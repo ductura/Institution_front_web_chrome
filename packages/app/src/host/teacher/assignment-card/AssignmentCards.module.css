@@ -109,10 +109,8 @@ details.fold.fold > div { padding: 0 0 var(--space-1); }
 .banner {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-2h) 14px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--ink) 4%, transparent);
+  padding-block: var(--space-2h);
+  border-block: 1px solid var(--rule-2);
 }
 
 .banner p {

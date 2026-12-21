@@ -36,7 +36,7 @@
 .content strong { font-weight: 640; }
 .columns, .stack, .panel, .people { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 14px; align-items: start; }
 .columns { margin-top: 24px; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; }
-.panel { border: 1px solid var(--stripe); border-radius: 14px; padding: clamp(15px, 1.55vw, 24px); background: var(--surface); }
+.panel { border-block-start: 1px solid var(--stripe); padding-block: clamp(15px, 1.55vw, 24px); }
 .panel label { color: var(--subtle); font: 540 .86rem/1.49 var(--ui); }
 .panel :is(input, select, textarea) {
   font: 440 .94rem/1.42 var(--ui); padding: 10px 11px; background: var(--input); color: var(--fg);
@@ -52,7 +52,7 @@
   color: var(--active); border-radius: 6px; background: color-mix(in srgb, var(--active) 10%, transparent);
   font: 580 .78rem/1.34 var(--ui); padding: 4px 8px;
 }
-.panel blockquote { font: 430 1.14rem/1.49 var(--serif); padding: 10px 14px; border: 1px solid var(--stripe); border-radius: 10px; background: var(--surface); }
+.panel blockquote { font: 430 1.14rem/1.49 var(--serif); padding-block: 4px; }
 .panel details { border-top: 1px solid var(--stripe); font-size: .91rem; }
 .panel summary { cursor: pointer; color: var(--subtle); padding: 12px 0 6px; font-weight: 570; line-height: 1.4; }
 .panel details .stack { padding-block: 10px; }
@@ -60,12 +60,12 @@
 .bubble strong { font-size: .87rem; }
 .bubble p { margin-top: 8px; line-height: 1.55; }
 .people { grid-template-columns: repeat(auto-fit, minmax(min(184px, 100%), 1fr)); gap: 12px; }
-.people section { padding: 15px; border: 1px solid var(--stroke); border-radius: 12px; }
+.people section { padding-block: 12px; border-block-start: 1px solid var(--stripe); }
 .people strong, .panel small { display: block; }
 .people strong { margin-top: 4px; }
 .people p { font: 450 1.12rem/1.42 var(--serif); margin-top: 8px; }
 .panel small { color: var(--dim); font: 450 .82rem/1.45 var(--ui); }
-.blank { text-align: center; border: 1px dashed var(--stripe); border-radius: 11px; font: 450 .9rem/1.5 var(--ui); color: var(--dim); padding: 26px 15px; }
+.blank { text-align: center; font: 450 .9rem/1.5 var(--ui); color: var(--dim); padding: 26px 15px; }
 .panel > button[aria-pressed] {
   color: inherit; background: transparent; display: grid; text-align: left; cursor: pointer; font: inherit;
   grid-template-columns: 30px minmax(0, 1fr) 16px; align-items: center; gap: 12px; padding: 13px 10px;

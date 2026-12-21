@@ -8,7 +8,7 @@
 .muted { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
 
 /* One board in three rows (Daniel 5. 12., example 5): figures, curve, then session and share, parted by rules only. */
-.board { border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; min-width: 0; }
+.board { border-block: 1px solid var(--rule); min-width: 0; }
 .plot { padding: 16px 18px 14px; border-top: 1px solid var(--rule); }
 
 /* The work in big figures, one row on the well; each rises in after the one before. */

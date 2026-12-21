@@ -239,3 +239,10 @@
   .root button[data-bare], .instruction strong { transition: color .16s, background-color .16s, border-color .16s; }
   .item summary::after { transition: transform .16s ease-out; }
 }
+
+/* DIZAJN-PRAVILA §5/3: outside the editor a step of the plan is a row under a 1 px line, not a card. */
+:global(:root:not([data-editor-look])) .root .item,
+:global(:root:not([data-editor-look])) .root .outcome {
+  border: 0; border-block-end: 1px solid var(--edge); border-radius: 0; padding-inline: 0;
+}
+:global(:root:not([data-editor-look])) .root .item > p { padding: 0; border-radius: 0; background: none; }

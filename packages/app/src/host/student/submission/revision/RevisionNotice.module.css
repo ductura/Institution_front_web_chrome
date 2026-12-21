@@ -1,8 +1,6 @@
 .feedback {
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  padding: 14px clamp(12px, 3vw, 22px);
+  border-block: 1px solid var(--rule-2);
+  padding-block: 14px;
   overflow-wrap: anywhere;
   min-width: 0;
 }
