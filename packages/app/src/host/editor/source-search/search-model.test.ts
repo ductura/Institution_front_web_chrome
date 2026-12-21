@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { pageText, pdfPage, searchSources, type PdfDoc } from "./search-model";
 
-const source = { id: "s1", label: "Izmišljenić (2020)" };
+const source = { id: "s1", label: "Primjerić (2020)" };
 const note = (id: string, quote: string | null, text: string | null = null, page: string | null = "7") =>
   ({ id, quote, note: text, page, source }) as never;
 const run = (str: string, x: number, y: number, width = 50) => ({ str, x, y, width, height: 10 });
@@ -30,7 +30,7 @@ describe("searchSources", () => {
   });
 
   it("finds a note by its source, and asks for every word", () => {
-    expect(searchSources("izmisljenic", notes, []).total).toBe(2);
+    expect(searchSources("primjeric", notes, []).total).toBe(2);
     expect(searchSources("odbor nepostojeće", notes, docs).total).toBe(0);
   });
 
