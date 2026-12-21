@@ -15,7 +15,7 @@ const A = "00000000-0000-4000-8000-0000000000a1";
 const R = "00000000-0000-4000-8000-0000000000b1";
 const NOW = Date.parse("2026-12-10T10:00:00.000Z");
 const DUE = "2026-12-15T22:59:00.000Z";
-const REQ: StudentDeadlineRequest = { id: R, kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z", reason: "Bolest.", state: "pending", response: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null };
+const REQ: StudentDeadlineRequest = { id: R, kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z", reasonId: "justified", reason: "Bolest.", state: "pending", response: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null };
 
 let host: HTMLDivElement;
 let root: Root;
@@ -105,10 +105,32 @@ describe("the request panel, every state", () => {
     expect(button(t.openExtension)).toBeDefined();
   });
 
-  it("a request of the other kind is not this panel's state", async () => {
-    await mount(port({ read: async () => ({ kind: "ready", requests: [{ ...REQ, kind: "late_exception" }] }) }), "extension");
-    expect(text()).not.toContain(t.pending);
-    expect(button(t.openExtension)).toBeDefined();
+  it("a waiting request of the other kind is shown under its own name and can be withdrawn (one waits at a time)", async () => {
+    const p = port({ read: async () => ({ kind: "ready", requests: [REQ] }) });
+    await mount(p, "late_exception");
+    expect(text()).toContain(t.titleExtension);
+    expect(text()).not.toContain(t.titleLate);
+    expect(text()).toContain(t.pending);
+    expect(button(t.openLate)).toBeUndefined();
+    await click(t.withdraw);
+    expect(p.withdraw).toHaveBeenCalledWith(A, R);
+  });
+
+  it("a decided request of the other kind is not this panel's state", async () => {
+    await mount(port({ read: async () => ({ kind: "ready", requests: [{ ...REQ, state: "declined" }] }) }), "late_exception");
+    expect(text()).not.toContain(t.declined);
+    expect(button(t.openLate)).toBeDefined();
+  });
+
+  it("its actions are quiet text, with the arrow only by the one that opens the form", async () => {
+    await mount(port());
+    expect(button(t.openExtension)!.hasAttribute("data-opens")).toBe(true);
+    expect(button(t.openExtension)!.classList.contains("btn")).toBe(false);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await mount(port({ read: async () => ({ kind: "ready", requests: [REQ] }) }));
+    expect(button(t.withdraw)!.hasAttribute("data-opens")).toBe(false);
+    expect(button(t.withdraw)!.classList.contains("btn")).toBe(false);
   });
 
   it("never marks a request as suspicious or as a penalty (PRODUCT section 5)", async () => {
@@ -145,20 +167,36 @@ describe("the form", () => {
     expect(p.file).toHaveBeenCalledWith(A, expect.objectContaining({ kind: "extension", reasonId: "technical", reason: "Prekid veze." }));
   });
 
-  it("a late submission asks for no kind of reason and sends none", async () => {
+  it("a late submission asks for the kind of reason from the same list, and sends it", async () => {
     const p = port();
     await mount(p, "late_exception");
     await click(t.openLate);
-    expect(document.querySelector("select")).toBeNull();
+    const options = [...document.querySelectorAll("select option")].map((o) => o.textContent);
+    expect(options).toEqual([t.reasonKindPlaceholder, t.reasonKinds.justified, t.reasonKinds.technical, t.reasonKinds.agreement]);
     await fill("2026-12-30T12:00", "Bolest.");
     await click(t.send);
-    expect(p.file).toHaveBeenCalledWith(A, { kind: "late_exception", proposedAt: expect.any(String), reason: "Bolest." });
+    expect(p.file).toHaveBeenCalledWith(A, { kind: "late_exception", proposedAt: expect.any(String), reason: "Bolest.", reasonId: "justified", requestKey: expect.any(String) });
   });
 
-  it("reads the requests of its own kind", async () => {
+  it("reads one list of both kinds", async () => {
     const p = port();
     await mount(p, "late_exception");
-    expect(p.read).toHaveBeenCalledWith(A, "late_exception");
+    expect(p.read).toHaveBeenCalledWith(A);
+  });
+
+  it("the same data sent again after an unknown answer keeps its key, changed data get a new one", async () => {
+    const file = vi.fn(async (..._sent: Parameters<RequestPort["file"]>) => ({ kind: "nepoznato" }) as const);
+    await mount(port({ file }));
+    await click(t.openExtension);
+    await fill("2026-12-30T12:00", "Bolest.");
+    await click(t.send);
+    await click(t.send);
+    await fill("2026-12-30T12:00", "Prekid veze.");
+    await click(t.send);
+    const keys = file.mock.calls.map(([, draft]) => draft.requestKey);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("a deadline that passed meanwhile is said as such", async () => {
@@ -226,12 +264,13 @@ describe("the form", () => {
     expect(text()).toContain(t.pending);
   });
 
-  it("cancel closes the form without sending", async () => {
+  it("cancel closes the form without sending and returns the focus to the opener", async () => {
     const p = port();
     await mount(p);
     await click(t.openExtension);
     await click(t.cancel);
     expect(document.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(button(t.openExtension));
     expect(p.file).not.toHaveBeenCalled();
   });
 });

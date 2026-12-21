@@ -1,6 +1,6 @@
 // NF-S-PRODULJ-NAST-WEB: the teacher's inbox of students' requests on "Produljenje roka". An approval is made through
-// teacher.extension-request-decision.post (ARH-E1; read from teacher.extension-requests.get) and shows at once in the list "Produljeni rokovi"; a decline changes no
-// deadline; the open count is on the task card of "Moji kolegiji"; no figure per student. axe at 390 and 1280 px in
+// teacher.extension-request-decision.post (ARH-E1; both kinds are read from teacher.extension-requests-second.get and decided
+// with their kind) and shows at once in the list "Produljeni rokovi"; a decline changes no deadline; the open count is on the task card of "Moji kolegiji"; no figure per student. axe at 390 and 1280 px in
 // both themes, and the keyboard. The server is faked per test and keeps the state a decision changes; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
@@ -26,14 +26,14 @@ const student = (studentId: string, givenName: string) => ({
 });
 type Req = { id: string; studentId: string; proposedAt: string; state: string } & Record<string, unknown>;
 const request = (id: string, studentId: string, proposedAt: string, over: Record<string, unknown> = {}): Req => ({
-  id, studentId, reasonId: null, proposedAt, note: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
-  decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, extensionId: null, ...over,
+  id, studentId, kind: "extension", reasonId: null, proposedAt, note: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
+  decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, extensionId: null, exceptionId: null, ...over,
 });
 
 /** The faked server: a decision turns the request into approved/declined and an approval adds the extension. */
-async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
+async function server(page: Page, opts: { refuseApproval?: boolean; late?: boolean } = {}) {
   const state: { requests: Req[]; extensions: unknown[]; decisions: unknown[] } = {
-    requests: [request(R1, S1, "2099-12-20T22:59:00.000Z"), request(R2, S2, "2099-12-22T22:59:00.000Z")],
+    requests: [request(R1, S1, "2099-12-20T22:59:00.000Z"), request(R2, S2, "2099-12-22T22:59:00.000Z", opts.late ? { kind: "late_exception" } : {})],
     extensions: [],
     decisions: [],
   };
@@ -51,22 +51,22 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
   await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => route.request().method() === "GET"
     ? route.fulfill(json({ extensions: state.extensions })) : route.fallback());
   await page.route(`**/api/v1/teacher/assignments/${A1}/late-exceptions`, (route) => route.fulfill(json({ exceptions: [] })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests`, (route) => route.fulfill(json({ requests: state.requests })));
-  // The old list names the same extension requests (one table on the server); the inbox keeps only late submissions.
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
-    id: r.id, studentId: r.studentId, kind: "extension", proposedAt: r.proposedAt, reason: r.note, state: r.state, response: r.response,
-    decidedBy: r.decidedBy, createdAt: r.createdAt, decidedAt: r.decidedAt, recordId: r.extensionId })) })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests-v2`, (route) => route.fulfill(json({ requests: state.requests })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests/*/decision`, async (route) => {
     const id = route.request().url().split("/").at(-2)!;
-    const body = route.request().postDataJSON() as { decision: "approve" | "decline" };
+    const body = route.request().postDataJSON() as { decision: "approve" | "decline"; kind?: string };
     state.decisions.push({ id, ...body });
     const found = state.requests.find((r) => r.id === id);
+    // The server knows a request only under its own kind.
+    if (found !== undefined && body.kind !== found.kind) return route.fulfill(json({ error: "not_found", code: "not_found", messageKey: "errors.notFound", status: 404, requestId: R1 }, 404));
+    const late = found?.kind === "late_exception";
     if (found === undefined || found.state !== "pending") return route.fulfill(json({ error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409, requestId: R1 }, 409));
     if (body.decision === "approve" && opts.refuseApproval) return route.fulfill(json({ error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid", status: 422, requestId: R1 }, 422));
     const decided = { ...found, state: body.decision === "approve" ? "approved" : "declined", decidedBy: TEACHER, decidedAt: "2026-12-10T10:00:00.000Z",
-      extensionId: body.decision === "approve" ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41" : null };
+      extensionId: body.decision === "approve" && !late ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41" : null,
+      exceptionId: body.decision === "approve" && late ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c42" : null };
     state.requests = state.requests.map((r) => (r.id === id ? decided : r));
-    if (body.decision === "approve") {
+    if (body.decision === "approve" && !late) {
       state.extensions.push({ id: "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", scope: "one", studentId: found.studentId, previousDueAt: DUE,
         dueAt: found.proposedAt, reasonId: "justified", createdBy: TEACHER, createdAt: "2026-12-10T10:00:00.000Z" });
     }
@@ -105,7 +105,7 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   const list = page.getByRole("region", { name: "Produljeni rokovi" });
   await expect(list.getByTestId("n13-extension")).toHaveCount(1);
   await expect(list.getByTestId("n13-extension")).toContainText("Novi rok 20. 12. 2099. u 23:59");
-  expect(state.decisions).toEqual([{ id: R1, decision: "approve", reasonId: "justified", response: "Dogovoreno." }]);
+  expect(state.decisions).toEqual([{ id: R1, decision: "approve", reasonId: "justified", response: "Dogovoreno.", kind: "extension" }]);
 });
 
 test("decline: nothing is added to the extensions and the response goes with the decision", async ({ page }) => {
@@ -118,7 +118,24 @@ test("decline: nothing is added to the extensions and the response goes with the
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odbijen.");
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Produljeni rokovi" })).toContainText("Nijedan rok nije produljen.");
-  expect(state.decisions).toEqual([{ id: R2, decision: "decline", response: "Rok ostaje." }]);
+  expect(state.decisions).toEqual([{ id: R2, decision: "decline", response: "Rok ostaje.", kind: "extension" }]);
+});
+
+test("both kinds stand apart in the closed row, and a late submission is approved as one", async ({ page }) => {
+  const state = await server(page, { late: true });
+  await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
+  await expect(rows(page).first()).toContainText("Produljenje roka, do 20. 12. 2099. u 23:59");
+  const late = rows(page).nth(1);
+  await expect(late).toContainText("Predaja nakon roka, do 22. 12. 2099. u 23:59");
+  await late.getByRole("button", { name: "Pregledaj" }).click();
+  expect(await axe(page)).toEqual([]);
+  await late.getByLabel("Razlog odobrenja").selectOption("agreement");
+  await late.getByRole("button", { name: "Odobri" }).click();
+  await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
+  await expect(rows(page)).toHaveCount(1);
+  // A late exception moves no deadline, so the list of extensions stays empty.
+  await expect(page.getByRole("region", { name: "Produljeni rokovi" })).toContainText("Nijedan rok nije produljen.");
+  expect(state.decisions).toEqual([{ id: R2, decision: "approve", reasonId: "agreement", kind: "late_exception" }]);
 });
 
 test("a refused approval keeps the request open and says why; approving needs a reason", async ({ page }) => {

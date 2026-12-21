@@ -2,16 +2,16 @@
 
 // NF-S-PRODULJ-WEB: the student's request for a longer deadline ("Zatraži produljenje" by a task's deadline, in
 // the course and on the desk) or for a late submission ("Zatraži kasnu predaju", on the step that closed). ARH-E1:
-// an extension is read and filed through student.extension-request(s) with a reason from the closed list (N-13); a
-// late submission and a withdrawal stay on student.deadline-request(s), which the extension contract lacks. The
-// state comes through the port; a success is said only after the server's
-// answer (B-6), and a request that waits can be withdrawn. No mark of suspicion or penalty (PRODUCT section 5).
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+// both kinds are read, filed (with a reason from the closed list, N-13) and withdrawn through the extension contract.
+// The server allows one waiting request per task, of either kind, so the panel shows whichever waits. The state
+// comes through the port; a success is said only after the server's answer (B-6), and a request that waits can be
+// withdrawn. No mark of suspicion or penalty (PRODUCT section 5).
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { Button, DateTimeInput, Select, TextArea } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import {
-  EXTENSION_REASONS, fileDeadlineRequest, latestRequest, pendingRequest, readRequestsOf, withdrawDeadlineRequest,
+  EXTENSION_REASONS, fileDeadlineRequest, latestRequest, pendingRequest, readStudentRequests, withdrawDeadlineRequest,
   type FileOutcome, type RequestDraft, type StudentDeadlineRequest, type StudentRequestKind, type WithdrawOutcome,
 } from "../../../../../../../src/client/student-deadline-requests";
 import type { Read } from "../../../../../../../src/client/submission";
@@ -23,14 +23,14 @@ export type RequestsRead = Read<{ kind: "ready"; requests: readonly StudentDeadl
 
 /** The three calls the panel makes; the server's by default, a recorded one in tests. */
 export type RequestPort = {
-  /** The requests of one kind: an extension from the extension contract, a late submission from the old list. */
-  readonly read: (assignmentId: string, kind: StudentRequestKind) => Promise<RequestsRead>;
+  /** The student's requests for the task, of both kinds. */
+  readonly read: (assignmentId: string) => Promise<RequestsRead>;
   readonly file: (assignmentId: string, draft: RequestDraft) => Promise<FileOutcome>;
   readonly withdraw: (assignmentId: string, requestId: string) => Promise<WithdrawOutcome>;
 };
 
 export const serverPort: RequestPort = {
-  read: (id, kind) => readRequestsOf(createApi(), id, kind),
+  read: (id) => readStudentRequests(createApi(), id),
   file: (id, draft) => fileDeadlineRequest(createApi(), id, draft),
   withdraw: (id, requestId) => withdrawDeadlineRequest(createApi(), id, requestId),
 };
@@ -41,13 +41,18 @@ export type RequestPanelProps = {
   readonly assignmentId: string;
   /** "extension" by the deadline, "late_exception" on the step whose deadline has passed. */
   readonly kind: StudentRequestKind;
-  /** The deadline in force; an extension must be proposed after it. */
+  /** The deadline in force; what is asked for must lie after it. */
   readonly dueAt: string | null;
   readonly now?: number;
   readonly port?: RequestPort;
   /** Called after the server confirmed a change, so the page can read its own deadline again. */
   readonly onChanged?: () => void;
 };
+
+/** An action as quiet text; the gold arrow stands only by one that opens something. */
+function Action({ opens = false, busy = false, ...rest }: Omit<ComponentProps<"button">, "type" | "className"> & { readonly opens?: boolean; readonly busy?: boolean }) {
+  return <button type="button" className={styles.requestAction} data-opens={opens || undefined} aria-busy={busy || undefined} {...rest} />;
+}
 
 export default function RequestPanel({ assignmentId, kind, dueAt, now, port = serverPort, onChanged }: RequestPanelProps) {
   const [read, setRead] = useState<RequestsRead | null>(null);
@@ -58,22 +63,26 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState<"send" | "withdraw" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  /** After "Odustani" the focus returns to the opener, which is drawn again only then. */
+  const [refocus, setRefocus] = useState(false);
   const fieldId = useId();
   const live = useRef(true);
   const opener = useRef<HTMLButtonElement>(null);
+  /** The key of the data last sent: the same data sent again (after an unknown answer) is the same request. */
+  const sent = useRef<{ readonly data: string; readonly key: string } | null>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
   const load = useCallback(async () => {
     setRead(null);
-    const answer = await port.read(assignmentId, kind);
+    const answer = await port.read(assignmentId);
     if (live.current) setRead(answer);
-  }, [assignmentId, kind, port]);
+  }, [assignmentId, port]);
   useEffect(() => { void load(); }, [load]);
 
-  const title = kind === "late_exception" ? t.titleLate : t.titleExtension;
   const openLabel = kind === "late_exception" ? t.openLate : t.openExtension;
   const requests = read?.kind === "ready" ? read.requests : [];
-  const waiting = pendingRequest(requests, kind);
+  const waiting = pendingRequest(requests);
+  const title = (waiting?.kind ?? kind) === "late_exception" ? t.titleLate : t.titleExtension;
   const last = waiting === null ? latestRequest(requests, kind) : null;
 
   async function send() {
@@ -82,10 +91,13 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
     if ("problem" in made) return setProblem(made.problem);
     setProblem(null);
     setBusy("send");
-    const outcome = await port.file(assignmentId, made.draft);
+    const data = JSON.stringify([assignmentId, made.draft]);
+    if (sent.current?.data !== data) sent.current = { data, key: crypto.randomUUID() };
+    const outcome = await port.file(assignmentId, { ...made.draft, requestKey: sent.current.key });
     if (!live.current) return;
     setBusy(null);
     if (outcome.kind === "poslano") {
+      sent.current = null;
       setNote({ tone: "status", bold: t.sent, rest: t.sentRest });
       setForm(false); setDue(""); setReason(""); setReasonId("");
       onChanged?.();
@@ -118,6 +130,7 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
 
   const here = () => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
   const showOpener = read?.kind === "ready" && waiting === null && !form;
+  useEffect(() => { if (refocus && showOpener) { opener.current?.focus(); setRefocus(false); } }, [refocus, showOpener]);
 
   return (
     <section className={styles.requestPanel} aria-label={title} data-testid="produljenje-panel" data-kind={kind}>
@@ -126,19 +139,19 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
       {read !== null && read.kind === "session-expired" && (
         <>
           <p className="note" role="alert">{t.signedOut}</p>
-          <Button tone="secondary" onClick={() => goToSignIn(here())}>{t.signIn}</Button>
+          <Action onClick={() => goToSignIn(here())} opens>{t.signIn}</Action>
         </>
       )}
       {read !== null && (read.kind === "greska" || read.kind === "nepoznato") && (
         <>
           <p className="note" role="alert">{read.kind === "greska" ? t.notFound : t.unavailable}</p>
-          <Button tone="secondary" onClick={() => void load()}>{t.retry}</Button>
+          <Action onClick={() => void load()}>{t.retry}</Action>
         </>
       )}
       {waiting !== null && (
-        <div data-testid="produljenje-stanje" data-state="pending">
+        <div className={styles.requestState} data-testid="produljenje-stanje" data-state="pending" data-kind={waiting.kind}>
           <p className="note"><b>{t.pending}</b> {pendingLine(waiting)}</p>
-          <Button tone="secondary" busy={busy === "withdraw"} onClick={() => void withdraw(waiting)}>{busy === "withdraw" ? t.withdrawing : t.withdraw}</Button>
+          <Action busy={busy === "withdraw"} onClick={() => void withdraw(waiting)}>{busy === "withdraw" ? t.withdrawing : t.withdraw}</Action>
         </div>
       )}
       {last !== null && last.state === "approved" && (
@@ -150,8 +163,8 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
       {note !== null && (
         <p className="note" role={note.tone === "alert" ? "alert" : "status"} data-testid="produljenje-poruka"><b>{note.bold}</b>{note.rest === null ? null : <> {note.rest}</>}</p>
       )}
-      {note?.bold === t.unknown && <Button tone="secondary" onClick={() => void load()}>{t.check}</Button>}
-      {showOpener && <Button ref={opener} tone="secondary" onClick={() => { setForm(true); setNote(null); }}>{openLabel}</Button>}
+      {note?.bold === t.unknown && <Action onClick={() => void load()}>{t.check}</Action>}
+      {showOpener && <Action ref={opener} opens onClick={() => { setForm(true); setNote(null); }}>{openLabel}</Action>}
       {form && read?.kind === "ready" && (
         <form className={styles.requestForm} noValidate aria-label={title} onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <div className={styles.requestField}>
@@ -160,18 +173,16 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
               aria-describedby={`${fieldId}-rok-hint`} aria-invalid={problem === "needDue" || problem === "dueNotLater" || problem === "dueNotFuture" || undefined} />
             <p className={styles.requestMeta} id={`${fieldId}-rok-hint`}>{t.dueHint}</p>
           </div>
-          {kind === "extension" && (
-            <Select label={t.reasonKindField} placeholder={t.reasonKindPlaceholder} value={reasonId}
-              options={EXTENSION_REASONS.map((value) => ({ value, label: t.reasonKinds[value] }))}
-              onChange={(e) => setReasonId(e.target.value)} aria-invalid={problem === "needReasonId" || undefined} />
-          )}
+          <Select label={t.reasonKindField} placeholder={t.reasonKindPlaceholder} value={reasonId}
+            options={EXTENSION_REASONS.map((value) => ({ value, label: t.reasonKinds[value] }))}
+            onChange={(e) => setReasonId(e.target.value)} aria-invalid={problem === "needReasonId" || undefined} />
           <TextArea label={t.reasonField} hint={t.reasonHint} value={reason} rows={3} onChange={(e) => setReason(e.target.value)}
             invalid={problem === "needReason" || problem === "reasonTooLong" || problem === "reasonBad"} />
           <p className={styles.requestMeta}>{t.medical}</p>
           {problem !== null && <p className="note" role="alert">{problemText(problem)}</p>}
           <div className={styles.requestActs}>
             <Button type="submit" busy={busy === "send"}>{busy === "send" ? t.sending : t.send}</Button>
-            <Button type="button" tone="secondary" onClick={() => { setForm(false); setProblem(null); opener.current?.focus(); }}>{t.cancel}</Button>
+            <Action onClick={() => { setForm(false); setProblem(null); setRefocus(true); }}>{t.cancel}</Action>
           </div>
         </form>
       )}
