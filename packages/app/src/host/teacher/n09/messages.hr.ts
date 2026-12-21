@@ -65,9 +65,9 @@ export const n09Messages = {
   sourcePasted: "zalijepljeno",
   // PASTE-IZVOR: an observation of the editor about the clipboard, with the note that it proves no authorship.
   sourcePastedFrom: {
-    word: "zalijepljeno · editor opazio: uređivač teksta (nije dokaz autorstva)",
-    web: "zalijepljeno · editor opazio: web (nije dokaz autorstva)",
-    other: "zalijepljeno · editor opazio: običan tekst (nije dokaz autorstva)",
+    word: "zalijepljeno, editor opazio: uređivač teksta (nije dokaz autorstva)",
+    web: "zalijepljeno, editor opazio: web (nije dokaz autorstva)",
+    other: "zalijepljeno, editor opazio: običan tekst (nije dokaz autorstva)",
   },
   sourceGap: "praznina u zapisu",
   footNotesLabel: "Bilješke",

@@ -23,7 +23,6 @@ export { FOOTNOTE, CROSS_REFERENCE, CitationV3, Footnote, CrossReference } from 
 export * from "./outline";
 export * from "./quote";
 export * from "./schema";
-export * from "./paste-claim";
 export * from "./source";
 export * from "./storable-input";
 export * from "./storable-text";
