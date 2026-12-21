@@ -110,6 +110,7 @@ async function measure(page: Page, sample: boolean) {
         boxSizing: paper.boxSizing, maxWidth: paper.maxWidth, background: paper.backgroundColor,
         titleFont: type.fontFamily, titleSize: type.fontSize, titleWeight: type.fontWeight, titleColor: type.color,
         ink: paper.color, titleLine: type.lineHeight, titleTracking: type.letterSpacing,
+        whiteSpace: body.whiteSpace, textWrap: body.textWrap,
         bodyColor: body.color, bodyFont: body.fontFamily, bodySize: body.fontSize,
         bodyLine: body.lineHeight, bodyWeight: body.fontWeight, bodyTracking: body.letterSpacing,
         headerFont: getComputedStyle(header).fontFamily,
@@ -139,6 +140,7 @@ test("paper, header, toolbar and dock follow the sample across draft breakpoints
       await settledEditor(page, 1);
       const metrics = await measure(page, role === "sample");
       expect.soft(metrics.zoom, `${role} ${view} native zoom`).toBe(1);
+      expect.soft(metrics.style.whiteSpace, `${role} ${view} manuscript spaces`).toBe("pre-wrap");
       expect.soft(metrics.visibleContent, `${role} ${view} visible manuscript and controls`).toBe(true);
       expect.soft(metrics.paragraphLines.length, `${role} ${view} multiline paragraph`).toBeGreaterThan(1);
       if (index === 0) {
