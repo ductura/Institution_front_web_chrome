@@ -11,6 +11,7 @@ import {
 } from "../../../i18n";
 
 import { contractInbox, readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
+import { QuietHoursSettings } from "./QuietHoursSettings";
 import { teacherSettings } from "./text";
 
 type Status = { readonly tone: "status" | "alert"; readonly text: string } | null;
@@ -87,6 +88,7 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
           </form>
         )}
       {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
+      <QuietHoursSettings />
     </>
   );
 }
