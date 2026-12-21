@@ -103,8 +103,8 @@ export default function LegalAddendumPage() {
                 title={<span className={styles.name}>{t.language[language]}</span>}
                 meta={<span className={styles.meta}>{addendum === null ? t.currentNone : fill(t.currentSince, { version: String(addendum.version), date: date(addendum.inForceAt) })}</span>}
                 actions={addendum === null ? undefined : (
-                  <Button size="small" tone="quiet" className={styles.rowAction} aria-expanded={open} aria-label={`${open ? t.hideText : t.showText}: ${t.language[language]}`}
-                    onClick={() => setShown(open ? null : language)}>{open ? t.hideText : t.showText}</Button>
+                  <Button size="small" tone="quiet" className={styles.quiet} aria-expanded={open} aria-label={`${open ? t.hideText : t.showText}: ${t.language[language]}`}
+                    onClick={() => setShown(open ? null : language)}>{open ? t.hideText : <>{t.showText} <span className={styles.arrow} aria-hidden="true">→</span></>}</Button>
                 )}
                 details={addendum !== null && open ? <p className={styles.text} lang={language}>{addendum.content}</p> : undefined} />
             );
@@ -113,7 +113,7 @@ export default function LegalAddendumPage() {
       </section>
       <section aria-label={t.versionsTitle}>
         <h2 className={styles.heading}>{t.versionsTitle}</h2>
-        {stale && <p className={styles.note} role="alert">{t.stale} <Button size="small" tone="quiet" className={styles.rowAction} onClick={reload}>{t.retry}</Button></p>}
+        {stale && <p className={styles.note} role="alert">{t.stale} <Button size="small" tone="quiet" className={styles.quiet} onClick={reload}>{t.retry}</Button></p>}
         {versions.length === 0 ? <p className={styles.note}>{t.empty}</p> : (
           <CalmRows dense label={t.versionsTitle}>
             {versions.map((row) => (

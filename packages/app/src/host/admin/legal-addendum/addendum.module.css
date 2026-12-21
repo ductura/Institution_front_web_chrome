@@ -11,10 +11,13 @@ section:not(.form) > .heading + .note { padding-block-start: 12px; }
 .shell > div { position: relative; }
 .propose { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
 
-/* Every action in a row looks like this; a change of the look is made here only. */
-.page .rowAction.rowAction { min-block-size: 44px; min-inline-size: 44px; padding-inline: 0; border-color: transparent; background: none; white-space: nowrap; }
-.page .rowAction.rowAction:not(:focus-visible) { box-shadow: none; }
-.page .rowAction.rowAction:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Every action but the gold one is quiet text, without a frame or a ground (Daniel 21. 12. 2026.); a change of the look is made here only.
+   The repeated class outranks the shared button in every state. */
+.quiet.quiet.quiet.quiet.quiet { min-block-size: 44px; min-inline-size: 44px; border-color: transparent; background: none; white-space: nowrap; }
+.quiet.quiet.quiet.quiet.quiet:not(:focus-visible) { box-shadow: none; }
+.quiet.quiet:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.page li .quiet.quiet, .page .note .quiet.quiet { padding-inline: 0; }
+.arrow { color: var(--accent); }
 
 /* The doubled class outranks the shared list's own rules. */
 .page li.row.row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; row-gap: 0; padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; }

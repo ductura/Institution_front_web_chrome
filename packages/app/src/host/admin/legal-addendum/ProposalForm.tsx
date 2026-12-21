@@ -74,12 +74,12 @@ export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose,
       <div className={styles.actions}>
         {/* One gold button at a time: the confirmation takes it over while it is open. */}
         <Button tone={asked ? "secondary" : "primary"} busy={busy} onClick={review}>{t.review}</Button>
-        <Button tone="secondary" disabled={busy} onClick={onClose}>{t.close}</Button>
+        <Button tone="quiet" className={styles.quiet} disabled={busy} onClick={onClose}>{t.close}</Button>
       </div>
       {asked && (
         <Dialog open title={t.confirmTitle} onClose={() => setAsked(null)}
           actions={<>
-            <Button tone="quiet" onClick={() => setAsked(null)}>{t.cancel}</Button>
+            <Button tone="quiet" className={styles.quiet} onClick={() => setAsked(null)}>{t.cancel}</Button>
             <Button tone="primary" onClick={() => void send()}>{t.confirm}</Button>
           </>}>
           <p>{t.confirmBody}</p>
