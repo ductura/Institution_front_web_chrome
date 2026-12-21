@@ -59,6 +59,11 @@ const row = (selector: string, body: string) => {
   if (!found) throw new Error(`no row ${body}`);
   return found;
 };
+const chooseInMenu = async (body: string, name: string) => {
+  await click(pageRow(body), page.more);
+  const item = [...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === name);
+  await act(async () => { (item as HTMLElement).click(); });
+};
 const pageRow = (body: string) => row('[data-testid="banka-unos"]', body);
 /** The page continues its meta line after a comma, in lower case. */
 const inLine = (line: string) => `, ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
@@ -129,7 +134,7 @@ describe("sharing on the bank page", () => {
     const { port, sent } = bank([SHARED]);
     await showPage(port);
     const mark = inLine(t.sharedWith("Ogledni kolegij (2026./2027.)"));
-    await click(pageRow(SHARED.body), page.edit);
+    await chooseInMenu(SHARED.body, page.edit);
     await write("Izmijenjeni unos.");
     await click(document.body, page.saveEntry);
     expect(sent[0]).not.toHaveProperty("sharedCourseId");
@@ -154,16 +159,16 @@ describe("sharing on the bank page", () => {
     const others = pageRow(OTHERS.body);
     expect(others.textContent).toContain(inLine(t.fromColleague("Drugi kolegij (2026./2027.)")));
     expect(others.querySelectorAll("button")).toHaveLength(0);
-    expect(buttons(pageRow(OWN.body), page.edit)).toHaveLength(1);
+    expect(buttons(pageRow(OWN.body), page.more)).toHaveLength(1);
     expect(document.body.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("1 od 200");
   });
 
   it("says before removing a shared entry that the course's teachers lose it too", async () => {
     await showPage(bank([OWN, SHARED]).port);
-    await click(pageRow(OWN.body), page.remove);
+    await chooseInMenu(OWN.body, page.remove);
     expect(document.body.textContent).not.toContain(page.confirmShared);
     await click(document.body, page.cancel);
-    await click(pageRow(SHARED.body), page.remove);
+    await chooseInMenu(SHARED.body, page.remove);
     expect(document.body.textContent).toContain(page.confirmShared);
   });
 

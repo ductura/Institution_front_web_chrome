@@ -2,6 +2,7 @@
 // Add, edit, remove after a confirmation, "n od 200", a failed read said as unavailable; axe at 1250 and 400 px.
 // The institution server is faked per test (page.route, stateful); invented text only.
 import AxeBuilder from "@axe-core/playwright";
+import type { Locator } from "@playwright/test";
 
 import { BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
@@ -42,6 +43,12 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
   return held;
 }
 
+/** Edit and remove live behind the row's "Više" button. */
+async function choose(page: Page, row: Locator, name: string) {
+  await row.getByRole("button", { name: /^Više/ }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
@@ -60,17 +67,17 @@ test("the teacher adds, edits and removes an entry without opening a work", asyn
   await expect(page.getByTestId("banka-broj")).toContainText("3 od 200");
   expect(held.map((e) => e.text)).toContain("Ogledni novi komentar.");
 
-  await page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." }).getByRole("button", { name: "Uredi" }).click();
+  await choose(page, page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." }), "Uredi");
   await page.getByLabel("Tekst unosa").fill("Teza je jasno izložena.");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
   await expect(page.getByTestId("banka-unos").filter({ hasText: "Teza je jasno izložena." })).toHaveCount(1);
   expect(held.map((e) => e.text)).toContain("Teza je jasno izložena.");
 
-  await page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
+  await choose(page, page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }), "Ukloni");
   await expect(page.getByRole("dialog", { name: "Ukloniti unos iz banke?" })).toBeVisible();
   await page.getByRole("button", { name: "Odustani" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(3);
-  await page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
+  await choose(page, page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }), "Ukloni");
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(2);
   await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
@@ -94,7 +101,7 @@ test("categories survive edits and reload at phone width without input zoom", as
   await page.reload();
   await page.getByLabel("Filtriraj po kategoriji").selectOption("structure");
   await expect(rows).toHaveCount(1);
-  await rows.getByRole("button", { name: "Uredi" }).click();
+  await choose(page, rows, "Uredi");
   await expect(page.getByLabel("Kategorija unosa")).toHaveValue("structure");
   await page.getByLabel("Kategorija unosa").selectOption("");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
@@ -121,7 +128,7 @@ test("an entry already gone on the server leaves the list without it", async ({ 
   await page.goto("/aplikacija/nastavnik/banka-komentara");
   await expect(page.getByTestId("banka-unos")).toHaveCount(2);
   held.splice(0, 1);
-  await page.getByTestId("banka-unos").first().getByRole("button", { name: "Ukloni" }).click();
+  await choose(page, page.getByTestId("banka-unos").first(), "Ukloni");
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   // The client answers a 404 on remove as it does any answer the entry is gone by; the list ends without it either way.
   await expect(page.getByTestId("banka-unos")).toHaveCount(1);
@@ -143,6 +150,14 @@ for (const width of [1250, 400]) {
     await page.goto("/aplikacija/nastavnik/banka-komentara");
     await expect(page.getByTestId("banka-unos")).toHaveCount(2);
     expect(await axe(page)).toEqual([]);
+    const more = page.getByTestId("banka-unos").first().getByRole("button", { name: /^Više/ });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Uredi" })).toBeFocused();
+    expect(await axe(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(more).toBeFocused();
     await page.getByRole("button", { name: "Novi unos" }).click();
     await expect(page.getByTestId("banka-obrazac")).toBeVisible();
     expect(await axe(page)).toEqual([]);

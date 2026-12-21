@@ -1,7 +1,7 @@
 export const bankPageMessages = {
   title: "Banka komentara",
   lead: "Vaši komentari za pregled radova, spremni za ponovnu uporabu. Vidite ih samo vi.",
-  leadSharing: "Vaši komentari za pregled radova, spremni za ponovnu uporabu. Vidite ih samo vi, osim unosa koje podijelite s kolegijem.",
+  leadSharing: "Vaši komentari za ponovnu uporabu. Vidite ih samo vi, osim podijeljenih s kolegijem.",
   loading: "Učitavanje banke komentara…",
   unavailable: "Banka komentara trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
@@ -17,6 +17,8 @@ export const bankPageMessages = {
   add: "Novi unos",
   edit: "Uredi",
   remove: "Ukloni",
+  more: "Više",
+  moreFor: (body: string) => `Više radnji: ${body}`,
   entryText: "Tekst unosa",
   entryKind: "Vrsta",
   entryLabel: "Oznaka (neobavezno)",

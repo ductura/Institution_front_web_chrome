@@ -28,12 +28,12 @@ export const shareInput = (entry: BankEntry, sharedCourseId: string | null): Ban
   ({ text: entry.body, kind: entry.kind, label: entry.label, category: entry.category ?? null, sharedCourseId });
 
 /** The row's one sharing action: "Podijeli s kolegijem" opens the course choice in the row, "Prestani dijeliti" stops at once. */
-export function ShareAction({ entry, sharing, open, busy, onToggle, onShare }: {
-  entry: BankEntry; sharing: Sharing; open: boolean; busy: boolean; onToggle: () => void; onShare: (courseId: string | null) => void;
+export function ShareAction({ entry, sharing, open, busy, quiet = false, onToggle, onShare }: {
+  entry: BankEntry; sharing: Sharing; open: boolean; busy: boolean; quiet?: boolean; onToggle: () => void; onShare: (courseId: string | null) => void;
 }) {
   if (sharing === null) return null;
   const shared = (entry.sharedCourseId ?? null) !== null;
-  return <Button tone="secondary" size="small" disabled={busy} aria-expanded={shared ? undefined : open}
+  return <Button tone={quiet ? "quiet" : "secondary"} size="small" disabled={busy} aria-expanded={shared ? undefined : open}
     onClick={() => (shared ? onShare(null) : onToggle())}>{shared ? text.shareStop : text.share}</Button>;
 }
 
@@ -46,12 +46,14 @@ export function SharePanel({ sharing, busy, onShare, onCancel }: {
   const options = courses?.kind === "ready" ? courses.courses.map(({ id, label }) => ({ value: id, label })) : [];
   return (
     <div className={bank.panel} role="group" aria-label={text.share}>
-      <Select label={text.shareCourse} name="share" value={course} placeholder={text.sharePick} options={options} busy={busy || courses === null}
-        hint={courses?.kind === "unavailable" ? text.shareCoursesUnavailable : text.shareHint}
-        onChange={({ currentTarget }) => setCourse(currentTarget.value)} />
-      <div className="acts">
-        <Button tone="secondary" size="small" disabled={busy || course === ""} onClick={() => onShare(course)}>{text.shareConfirm}</Button>
-        <Button tone="secondary" size="small" disabled={busy} onClick={onCancel}>{text.cancel}</Button>
+      <div className={bank.choice}>
+        <Select className={bank.pick} label={text.shareCourse} name="share" value={course} placeholder={text.sharePick} options={options} busy={busy || courses === null}
+          hint={courses?.kind === "unavailable" ? text.shareCoursesUnavailable : text.shareHint}
+          onChange={({ currentTarget }) => setCourse(currentTarget.value)} />
+        <div className="acts">
+          <Button tone="secondary" size="small" disabled={busy || course === ""} onClick={() => onShare(course)}>{text.shareConfirm}</Button>
+          <Button tone="secondary" size="small" disabled={busy} onClick={onCancel}>{text.cancel}</Button>
+        </div>
       </div>
     </div>
   );

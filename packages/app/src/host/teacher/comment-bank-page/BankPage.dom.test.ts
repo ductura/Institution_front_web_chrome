@@ -36,10 +36,34 @@ describe("BankPage", () => {
   };
   const button = (host: ParentNode, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name);
 
+  /** Edit and remove live behind the row's "Više" button. */
+  const choose = async (host: ParentNode, scope: ParentNode, name: string) => {
+    await click(button(scope, t.more));
+    await click([...host.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === name));
+  };
+
   it("lists the bank with the exact count n od 200", async () => {
     const host = await mount(fakeCommentBankPort());
     expect(rows(host)).toHaveLength(3);
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("3 od 200");
+  });
+  it("keeps edit and remove in one row menu, remove last behind a separator, and Esc returns the focus", async () => {
+    const host = await mount(fakeCommentBankPort());
+    const row = host.querySelector<HTMLElement>('[data-testid="banka-unos"]')!;
+    expect(button(row, t.edit)).toBeUndefined();
+    expect(button(row, t.remove)).toBeUndefined();
+    const more = button(row, t.more)!;
+    expect(more.getAttribute("aria-label")).toBe(t.moreFor(FAKE_BANK[0]!.body));
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => { more.focus(); more.click(); });
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    const menu = host.querySelector('[role="menu"]')!;
+    expect([...menu.querySelectorAll('[role="menuitem"],[role="separator"]')].map((i) => i.getAttribute("role") === "separator" ? "-" : i.textContent)).toEqual([t.edit, "-", t.remove]);
+    await act(async () => { (document.activeElement ?? menu).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(more);
+    await choose(host, row, t.edit);
+    expect(document.activeElement).toBe(host.querySelector("textarea"));
   });
   it("filters by search and kind, and says no match instead of empty", async () => {
     const host = await mount(fakeCommentBankPort());
@@ -72,12 +96,12 @@ describe("BankPage", () => {
     };
     await select("categoryFilter", "citation");
     expect(rows(host)).toEqual([FAKE_BANK[0]!.body]);
-    await click(button(host, t.edit));
+    await choose(host, host, t.edit);
     expect(host.querySelector<HTMLSelectElement>('select[name="category"]')!.value).toBe("citation");
     await type(host.querySelector("textarea"), "Dodajte izvor.");
     await click(button(host, t.saveEntry));
     expect(rows(host)).toEqual(["Dodajte izvor."]);
-    await click(button(host, t.edit));
+    await choose(host, host, t.edit);
     await select("category", "");
     await click(button(host, t.saveEntry));
     expect(rows(host)).toHaveLength(0);
@@ -87,7 +111,7 @@ describe("BankPage", () => {
   it("edits an entry only after the server confirmed", async () => {
     const inner = fakeCommentBankPort();
     const host = await mount({ ...inner, update: async () => ({ kind: "rejected" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit);
     await type(host.querySelector("textarea"), "Promijenjeni tekst.");
     await click(button(host, t.saveEntry));
     expect(rows(host)).not.toContain("Promijenjeni tekst.");
@@ -95,10 +119,10 @@ describe("BankPage", () => {
   });
   it("removes only after the confirmation, and the cancel removes nothing", async () => {
     const host = await mount(fakeCommentBankPort());
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.cancel));
     expect(rows(host)).toHaveLength(3);
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(2);
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("2 od 200");
@@ -106,7 +130,7 @@ describe("BankPage", () => {
   it("an entry that is gone (404 on edit) is dropped and said", async () => {
     const inner = fakeCommentBankPort();
     const host = await mount({ ...inner, update: async () => ({ kind: "gone" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit);
     await click(button(host, t.saveEntry));
     expect(rows(host)).toHaveLength(2);
     expect(host.querySelector('[data-testid="banka-poruka"]')?.textContent).toContain("više ne postoji");
@@ -116,14 +140,14 @@ describe("BankPage", () => {
     let reads = 0;
     const gone: BankEntry[] = FAKE_BANK.slice(1) as BankEntry[];
     const host = await mount({ ...inner, read: async () => (reads++ === 0 ? { kind: "ready", entries: FAKE_BANK } : { kind: "ready", entries: gone }), remove: async () => ({ kind: "rejected" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(2);
     expect(host.querySelector('[data-testid="banka-poruka"]')?.textContent).toBe(t.stale);
   });
   it("a remove the server did not confirm leaves the entry listed", async () => {
     const host = await mount({ ...fakeCommentBankPort(), remove: async () => ({ kind: "unknown" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(3);
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
