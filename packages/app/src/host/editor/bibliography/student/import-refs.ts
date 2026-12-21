@@ -10,10 +10,38 @@ import type { ValidationError } from "@/domain/document/validate";
 export type Author = { kind: "person"; family: string; given: string } | { kind: "organization"; name: string };
 export type RefRecord = Record<string, unknown> & { type: string; authors: Author[]; year?: number; title?: string };
 
-const clean = (v: string) => v.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+const plain = (v: string) => v.replace(/\s+/g, " ").trim();
 
+// BibTeX: the escapes `toBibtex` writes give back their character; any other brace only groups and is dropped.
+const TEX_WORDS: Readonly<Record<string, string>> = { backslash: "\\", asciitilde: "~", asciicircum: "^" };
+const clean = (v: string) => plain(v.replace(/\\text(backslash|asciitilde|asciicircum)\{\}|\\([{}#$%&_])|[{}]/g,
+  (_, word: string | undefined, char: string | undefined) => (word ? TEX_WORDS[word]! : char ?? "")));
+
+/** The names of an author or editor field: apart by "and", except inside braces (an organization's own "and"). */
+function bibNames(field: string): Author[] {
+  const names: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (const m of field.matchAll(/\\.|[{}]|\s+and\s+/gi)) {
+    if (m[0] === "{") depth += 1;
+    else if (m[0] === "}") depth -= 1;
+    else if (depth === 0 && !m[0].startsWith("\\")) { names.push(field.slice(from, m.index)); from = m.index + m[0].length; }
+  }
+  names.push(field.slice(from));
+  return names.map((n) => {
+    const name = n.trim();
+    // A whole name in braces is never split into a family and a given name.
+    if (name.startsWith("{") && name.endsWith("}")) {
+      const whole = clean(name);
+      return whole ? { kind: "organization" as const, name: whole } : null;
+    }
+    return person(clean(name));
+  }).filter((a): a is Author => a !== null);
+}
+
+/** `text` is already free of its format's escapes. */
 function person(text: string): Author | null {
-  const t = clean(text);
+  const t = plain(text);
   if (!t) return null;
   if (t.includes(",")) {
     const [family = "", given = ""] = t.split(",", 2).map((x) => x.trim());
@@ -35,18 +63,21 @@ export function parseBibtex(text: string): RefRecord[] {
   for (const [, kind = "", body = ""] of text.matchAll(entry)) {
     if (/^(comment|string|preamble)$/i.test(kind)) continue;
     const f: Record<string, string> = {};
-    for (const m of body.matchAll(/(\w+)\s*=\s*(?:\{((?:[^{}]|\{[^{}]*\})*)\}|"([^"]*)"|([\w.-]+))/g)) {
-      f[m[1]!.toLowerCase()] = clean(m[2] ?? m[3] ?? m[4] ?? "");
+    for (const m of body.matchAll(/(\w+)\s*=\s*(?:\{((?:\\.|[^{}\\]|\{(?:\\.|[^{}\\]|\{[^{}]*\})*\})*)\}|"([^"]*)"|([\w.-]+))/g)) {
+      const name = m[1]!.toLowerCase();
+      const raw = m[2] ?? m[3] ?? m[4] ?? "";
+      // Names keep their braces until they are split.
+      f[name] = name === "author" || name === "editor" ? raw : clean(raw);
     }
     const k = kind.toLowerCase();
     const type = k === "article" ? "article" : k === "inbook" || k === "incollection" ? "chapter"
       : f.url && !f.publisher && !f.journal ? "web" : "book";
-    const authors = (f.author ?? "").split(/\s+and\s+/i).map(person).filter((a): a is Author => a !== null);
+    const authors = bibNames(f.author ?? "");
     out.push({
       type, authors, year: year(f.year ?? f.date), title: f.title,
       journal: f.journal, volume: f.volume, issue: f.number, pages: f.pages?.replace(/--/g, "–"),
       publisher: f.publisher, place: f.address, url: f.url, bookTitle: f.booktitle,
-      editors: (f.editor ?? "").split(/\s+and\s+/i).map(person).filter((a): a is Author => a !== null),
+      editors: bibNames(f.editor ?? ""),
     });
   }
   return out;
@@ -75,7 +106,7 @@ export function parseRis(text: string): RefRecord[] {
     if (!m) continue;
     if (m[1] === "TY") { close(); f = {}; }
     if (m[1] === "ER") { close(); continue; }
-    if (f) (f[m[1]!] ??= []).push(clean(m[2] ?? ""));
+    if (f) (f[m[1]!] ??= []).push(plain((m[2] ?? "").replace(/[{}]/g, "")));
   }
   close();
   return out;

@@ -7,7 +7,7 @@ import { citationStyleOf } from "../citation-styles/catalog";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import {
-  assignmentIdFromPath, buildLatexOf, downloadLatex, latexMenuItem, latexStyleOf, texCitationsOf, type LatexStyle,
+  assignmentIdFromPath, buildLatexOf, downloadLatex, downloadLatexPackage, latexMenuItem, latexStyleOf, texCitationsOf, type LatexStyle,
 } from "./latex-export-menu";
 import { stemHr } from "./messages.hr";
 
@@ -102,6 +102,21 @@ describe("downloadLatex", () => {
   it("reports a refusing browser as false", () => {
     vi.spyOn(URL, "createObjectURL").mockImplementation(() => { throw new Error("no"); });
     expect(downloadLatex(v4(), 4, READY)).toBe(false);
+  });
+});
+
+describe("downloadLatexPackage", () => {
+  const read = async () => ({ kind: "unavailable" as const });
+  it("uses the work's language and makes no file when it cannot be read", async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => { blobs.push(b as Blob); return "blob:x"; });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    expect(await downloadLatexPackage(v4(), 4, READY, read, "", async () => null)).toEqual({ ok: false, reason: stemHr.latex.languageUnavailable });
+    expect(blobs).toHaveLength(0);
+    expect(await downloadLatexPackage(v4(), 4, READY, read, "", async () => "en")).toEqual({ ok: true, fileName: "rad.tex", images: 0 });
+    const tex = await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.readAsText(blobs[0]!); });
+    expect(tex).toContain("\\usepackage[english]{babel}");
   });
 });
 

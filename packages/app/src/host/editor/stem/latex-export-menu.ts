@@ -3,7 +3,8 @@
 // WEB-V21-STEM-LATEX-IZVOZ: the "LaTeX (rad.tex)" item of the Izvezi menu. The file is built in the browser from
 // the work the editor holds (editor JSON -> canonical document v4 -> `buildTex`); nothing is sent to the server.
 // The citation style is the institution's (read once, display only); where it cannot be read the item says so
-// instead of exporting in a style the institution did not choose. Images stay out of the file (note in `latex.ts`).
+// instead of exporting in a style the institution did not choose. babel follows the work's language. A work with
+// pictures or sources is saved as rad.zip: the pictures, and the list of sources as .bib, RIS and CSL JSON.
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 
@@ -21,7 +22,9 @@ import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { liveInstitutionStyle, type InstitutionStyleRead } from "../citation-styles/use-institution-style";
 import { bytesOf, sha256Hex } from "../attachments/model";
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
-import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages } from "./latex";
+import { createApi } from "../../../../../../src/client/api";
+import { literatureFile, type ExportFormat } from "../bibliography/student/export-refs";
+import { buildTex, TEX_FILE, TEX_PACKAGE_FILE, type TexCitations, type TexImages, type TexLanguage } from "./latex";
 import { buildStoredZip } from "./latex-zip";
 import { stemHr as t } from "./messages.hr";
 
@@ -114,6 +117,33 @@ export function buildLatexOf(editor: Editor | null, schemaVersion: number | unde
   return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: texCitationsOf(style.style, candidate.doc.sources) }) };
 }
 
+/** The one read the export needs for the work's language (the signed-in student's own works). */
+export type WorksCall = (
+  id: "student-work.works.get", input: { params: undefined; query: undefined; body: undefined },
+) => Promise<{ readonly ok: boolean; readonly status: number; readonly body?: unknown }>;
+
+/** The language of the work of `assignmentId`; null when the server does not say (never guessed). */
+export async function readWorkLanguage(call: WorksCall, assignmentId: string): Promise<TexLanguage | null> {
+  try {
+    const answer = await call("student-work.works.get", { params: undefined, query: undefined, body: undefined });
+    const works = (answer.body as { works?: unknown } | null | undefined)?.works;
+    if (!answer.ok || answer.status !== 200 || !Array.isArray(works)) return null;
+    const work = (works as ({ assignmentId?: unknown; language?: unknown } | null)[]).find((w) => w?.assignmentId === assignmentId);
+    return work?.language === "hr" || work?.language === "en" ? work.language : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The language of the work on the page; Croatian where the address names no work. */
+async function liveWorkLanguage(): Promise<TexLanguage | null> {
+  const assignmentId = assignmentIdFromPath(window.location.pathname);
+  return assignmentId === null ? "hr" : readWorkLanguage(createApi() as unknown as WorksCall, assignmentId);
+}
+
+/** The files of the list of sources that go into the package, next to rad.tex. */
+const SOURCE_FORMATS: readonly ExportFormat[] = ["bibtex", "ris", "csl-json"];
+
 /** Downloads rad.tex; false (and no file) when the work cannot be built or the browser refuses. */
 export function downloadLatex(editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle, title = ""): boolean {
   const built = buildLatexOf(editor, schemaVersion, style, title);
@@ -141,15 +171,16 @@ export function imageAttachmentIds(doc: CanonicalDocumentV4): string[] {
 }
 
 /**
- * The export of a work: `rad.tex` alone when it has no picture with a file, otherwise `rad.zip` with `rad.tex` and
- * the pictures under `slike/`. Every picture is read once and checked against the digest the work holds; one that
+ * The export of a work: `rad.tex` alone when it has no source and no picture with a file, otherwise `rad.zip` with
+ * `rad.tex`, `literatura.bib`, `.ris` and `.json` (all sources of the work) and the pictures under `slike/`. Every picture is read once and checked against the digest the work holds; one that
  * cannot be read or does not match stops the export with a reason, it is never left out or replaced by another.
  */
 export async function buildLatexPackage(
   doc: CanonicalDocumentV4, title: string, citations: TexCitations, read: (attachmentId: string) => Promise<AttachmentRead>,
+  language: TexLanguage = "hr",
 ): Promise<LatexPackage> {
   const ids = imageAttachmentIds(doc);
-  if (ids.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
+  if (ids.length === 0 && doc.sources.length === 0) return { ok: true, fileName: TEX_FILE, blob: new Blob([buildTex(doc, { title, citations, language })], { type: "application/x-tex;charset=utf-8" }), images: 0 };
   const digestOf = new Map(doc.nodes.flatMap((n) => (n.type === "image" && n.attachmentId !== undefined ? [[n.attachmentId, n.attachmentSha256] as const] : [])));
   const images = new Map<string, { path: string }>();
   const files: { name: string; bytes: Uint8Array }[] = [];
@@ -163,8 +194,12 @@ export async function buildLatexPackage(
     images.set(id, { path });
     files.push({ name: path, bytes: got.bytes });
   }
-  const tex = buildTex(doc, { title, citations, images: images as TexImages });
-  const zip = buildStoredZip([{ name: TEX_FILE, bytes: encoder.encode(tex) }, ...files]);
+  const tex = buildTex(doc, { title, citations, language, images: images as TexImages });
+  const lists = doc.sources.length === 0 ? [] : SOURCE_FORMATS.map((format) => {
+    const list = literatureFile(format, doc.sources);
+    return { name: list.fileName, bytes: encoder.encode(list.text) };
+  });
+  const zip = buildStoredZip([{ name: TEX_FILE, bytes: encoder.encode(tex) }, ...lists, ...files]);
   if (!zip.ok) return { ok: false, reason: zip.reason === "too-big" || zip.reason === "too-many" ? t.latex.packageTooBig : t.latex.menuInvalid };
   return { ok: true, fileName: TEX_PACKAGE_FILE, blob: new Blob([new Uint8Array(zip.bytes)], { type: "application/zip" }), images: ids.length };
 }
@@ -174,12 +209,17 @@ export type LatexDownload = { readonly ok: true; readonly fileName: string; read
 /** Builds the export of the work in the editor (reading its pictures through `read`) and saves it; says why when it cannot. */
 export async function downloadLatexPackage(
   editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle, read: (attachmentId: string) => Promise<AttachmentRead>, title = "",
+  readLanguage: () => Promise<TexLanguage | null> = liveWorkLanguage,
 ): Promise<LatexDownload> {
   const item = latexMenuItem(editor, schemaVersion, style);
   if (item.disabled || !editor || style.kind !== "ready") return { ok: false, reason: item.hint ?? t.latex.menuInvalid };
-  const candidate = tiptapToCanonicalV4(editor.getJSON());
+  // A v5 work projects as v5, as in `buildLatexOf`.
+  const candidate = schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
   if (!candidate.ok) return { ok: false, reason: t.latex.menuInvalid };
-  const built = await buildLatexPackage(candidate.doc, title, texCitationsOf(style.style, candidate.doc.sources), read);
+  const doc = candidate.doc as unknown as CanonicalDocumentV4;
+  const language = await readLanguage();
+  if (language === null) return { ok: false, reason: t.latex.languageUnavailable };
+  const built = await buildLatexPackage(doc, title, texCitationsOf(style.style, doc.sources), read, language);
   if (!built.ok) return built;
   try {
     downloadBlob(built.blob, built.fileName);
