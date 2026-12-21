@@ -436,7 +436,9 @@ const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   "@xmldom/xmldom",
   // IDE-2FA-WEB-LOGIKA: the QR encoder of the TOTP enrolment (packages/app/src/host/account/qr.ts); a pure matrix
   // encoder, no fetch, XMLHttpRequest or WebSocket in the package.
-  "uqr"]);
+  "uqr",
+  // Preloader's browser-local platform classifier: a single entry with no transport or runtime dependencies.
+  "@ductura/device-platform"]);
 const CONFIG_IMPORTS = new Set(["vite", "vitest/config", "@playwright/test", "@vitejs/plugin-react"]);
 
 const RULES: readonly (readonly [string, RegExp])[] = [
@@ -1098,6 +1100,26 @@ describe("the scan catches the ways around it", () => {
     const source = readFileSync(entry, "utf8");
     expect(source.length).toBeGreaterThan(1000);
     expect(source).not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|sendBeacon|EventSource|importScripts|RTCPeerConnection)\b/);
+  });
+
+  it("allows only the exact, network-free installed device platform package", () => {
+    const file = "packages/app/src/host/shared/platform/shortcut-platform.ts";
+    const name = "@ductura/device-platform";
+    expect(directCalls(`import { resolvePlatform } from "${name}";`, file)).toEqual([]);
+    for (const spec of [`${name}/internal`, `${name}-net`, "@elsewhere/device-platform"]) {
+      expect(directCalls(`import { resolvePlatform } from "${spec}";`, file), spec).toEqual([`import ${spec}`]);
+    }
+
+    const entry = createRequire(join(ROOT, "packages/app/package.json")).resolve(name);
+    const manifest = JSON.parse(readFileSync(join(entry, "../package.json"), "utf8")) as Record<string, unknown>;
+    expect(manifest).toMatchObject({ name, exports: "./index.ts", files: ["index.ts"] });
+    for (const key of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "scripts", "bin"]) {
+      expect(manifest, key).not.toHaveProperty(key);
+    }
+    const source = readFileSync(entry, "utf8");
+    expect(source).toContain("export function resolvePlatform(");
+    expect(source).not.toMatch(/\b(?:import|require)\b|\bexport\s*\{[^}]*\}\s*from\b/u);
+    expect(directCalls(source, entry)).toEqual([]);
   });
 
   it("allows tool imports only in the config files of the catalogue and packages", () => {
