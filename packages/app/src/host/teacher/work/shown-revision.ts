@@ -90,12 +90,18 @@ export function useShownRevision(
       clearTimeout(timer);
       void resolve(hash, 0);
     };
+    // Mobile browsers can restore a background tab without a focus or online event.
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") resume();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("online", resume);
     window.addEventListener("focus", resume);
     void resolve(hash, 0);
     return () => {
       live = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("online", resume);
       window.removeEventListener("focus", resume);
     };
