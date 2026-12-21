@@ -3,11 +3,10 @@
 import { Button, Dialog, Select } from "@ductura/ui";
 import { useRef, useState } from "react";
 
-import { zagrebParts } from "@/components/summary/zagreb-time";
-
 import styles from "../InstitutionPanels.module.css";
 import { PlainSection } from "../Plain";
-import { displayName } from "../views";
+import { RowAction } from "../RowAction";
+import { dateOf, displayName } from "../views";
 import { mentorTransferMessages } from "./messages.hr";
 import { openCount, readTransferPreview, transferMentorships, type PendingTransfer, type TransferOutcome } from "./transfer";
 
@@ -81,7 +80,7 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
         <section className={styles.duties} aria-label={t.mentorships}>
           <h3>{t.mentorships}</h3>
           <ul>{pending.mentorships.map((m) => (
-            <li key={m.mentorshipId}>{fill(t.mentorshipLine, { type: t.workTypes[m.workType], date: zagrebParts(m.startedAt)?.date ?? "" })}</li>
+            <li key={m.mentorshipId}>{fill(t.mentorshipLine, { type: t.workTypes[m.workType], date: dateOf(m.startedAt) })}</li>
           ))}</ul>
         </section>
       )}
@@ -106,7 +105,7 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
           <Select label={t.pick} value={picked} placeholder={t.pickPlaceholder} disabled={asking}
             options={options.map((c) => ({ value: c.personId, label: displayName(c.name, "—") }))}
             onChange={(event) => setPicked(event.target.value)} />
-          <Button tone="secondary" disabled={picked === "" || asking} onClick={() => setStep({ kind: "asking" })}>{t.action}</Button>
+          <RowAction opens disabled={picked === "" || asking} onClick={() => setStep({ kind: "asking" })}>{t.action}</RowAction>
         </div>
       ))}
       {step.kind === "done" && !unknown && (
@@ -118,12 +117,12 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
         actions={unknown ? (
           <>
             <Button onClick={() => void check()}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</Button>
+            <RowAction ref={safe} onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</RowAction>
           </>
         ) : (
           <>
             <Button busy={step.kind === "working"} onClick={() => void send()}>{t.dialog.confirm}</Button>
-            <Button ref={safe} tone="secondary" busy={step.kind === "working"} onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</Button>
+            <RowAction ref={safe} disabled={step.kind === "working"} onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</RowAction>
           </>
         )}>
         {unknown ? null : <p>{fill(t.dialog.body, { from: fromName, to: target ? displayName(target.name, "—") : "" })}</p>}

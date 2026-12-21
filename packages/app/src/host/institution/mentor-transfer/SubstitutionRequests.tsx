@@ -1,13 +1,15 @@
 "use client";
 
-import { Button, CalmRow, CalmRows } from "@ductura/ui";
+import { CalmRow, CalmRows } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
 
-import { useRegion } from "../../settings/region/use-region";
+import styles from "../InstitutionPanels.module.css";
+import { MoreActions } from "../MoreActions";
 import { PlainSection } from "../Plain";
-import { displayName } from "../views";
+import { RowAction } from "../RowAction";
+import { dateOf, displayName } from "../views";
 import { mentorTransferMessages } from "./messages.hr";
 import { decideSubstitution, readRequests, type DecisionOutcome, type Read, type SubstitutionRequest } from "./transfer";
 
@@ -26,7 +28,6 @@ const lineOf = (o: DecisionOutcome): { text: string; ok: boolean } => {
 
 /** The temporary substitutions the administrator decides on (mentorship.substitution-decision.post). No work content is shown (§3). */
 export function SubstitutionRequests() {
-  const region = useRegion("hr");
   const [state, setState] = useState<{ kind: "loading" } | Read<readonly SubstitutionRequest[]>>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -58,20 +59,20 @@ export function SubstitutionRequests() {
   else if (state.kind === "signedOut") body = null;
   else if (state.kind === "denied") body = <p role="alert">{t.denied}</p>;
   else if (state.kind === "unavailable") {
-    body = <div role="alert"><p>{t.unavailable}</p><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>;
+    body = <div role="alert"><p>{t.unavailable}</p><RowAction onClick={() => setAttempt((n) => n + 1)}>{t.retry}</RowAction></div>;
   } else if (state.kind === "ok" && state.value.length === 0) body = <p>{t.empty}</p>;
   else if (state.kind === "ok") {
     body = (
       <CalmRows dense label={t.title}>
         {state.value.map((row) => (
-          <CalmRow key={row.substitutionId} title={fill(t.row, { type: w[row.workType], mentor: name(row.mentorName) })}
+          <CalmRow key={row.substitutionId} className={styles.person} title={fill(t.row, { type: w[row.workType], mentor: name(row.mentorName) })}
             meta={fill(t.rowDetail, { substitute: name(row.substituteName),
-              from: region.dateTime(row.startsAt), to: region.dateTime(row.endsAt) })}
+              from: dateOf(row.startsAt), to: dateOf(row.endsAt) })}
             actions={<>
-              <Button size="small" tone="secondary" busy={busy === row.substitutionId} disabled={busy !== null}
-                aria-label={fill(t.confirmFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "confirm")}>{t.confirm}</Button>
-              <Button size="small" tone="secondary" disabled={busy !== null}
-                aria-label={fill(t.declineFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "decline")}>{t.decline}</Button>
+              <RowAction aria-busy={busy === row.substitutionId || undefined} disabled={busy !== null}
+                aria-label={fill(t.confirmFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "confirm")}>{t.confirm}</RowAction>
+              <MoreActions label={t.more} name={fill(t.moreFor, { mentor: name(row.mentorName) })} disabled={busy !== null}
+                actions={[{ label: fill(t.declineFor, { mentor: name(row.mentorName) }), run: () => void decide(row, "decline") }]} />
             </>} />
         ))}
       </CalmRows>

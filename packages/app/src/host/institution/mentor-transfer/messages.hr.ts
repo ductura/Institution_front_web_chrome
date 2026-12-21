@@ -56,7 +56,8 @@ export const mentorTransferMessages = {
     rowDetail: "Zamjena: {substitute}, od {from} do {to}",
     unnamed: "bez prikazanog imena",
     confirm: "Potvrdi zamjenu",
-    decline: "Odbij zamjenu",
+    more: "Više",
+    moreFor: "Više za zamjenu: {mentor}",
     confirmFor: "Potvrdi zamjenu za {mentor}",
     declineFor: "Odbij zamjenu za {mentor}",
     outcome: {

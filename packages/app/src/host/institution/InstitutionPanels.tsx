@@ -8,7 +8,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { goToSignIn } from "@/client/api";
 import { appHref } from "@/components/index";
-import { zagrebParts } from "@/components/summary/zagreb-time";
 import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -32,6 +31,7 @@ import { courseSlot } from "../student/home/desk";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { PlainFailed, PlainSection } from "./Plain";
+import { RowAction } from "./RowAction";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
 import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
@@ -39,7 +39,7 @@ import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
   type FailedKind, type InstitutionCourse, type Read, type RoleAction, type RoleOutcome, type TeacherRoles,
 } from "./reads";
-import { chosenYear, displayName, overviewCounts, yearLabel } from "./views";
+import { chosenYear, dateOf, displayName, overviewCounts, yearLabel } from "./views";
 
 type State<T> = { kind: "loading" } | Read<T>;
 
@@ -170,7 +170,6 @@ const outcomeLine = (action: RoleAction, kind: RoleOutcome["kind"]): string => {
   }
 };
 
-const dateOf = (iso: string) => zagrebParts(iso)?.date ?? "";
 
 /** The two lists of "Korisnici i uloge" and the dialog that confirms or revokes a teacher role. */
 export function UsersPanel() {
@@ -250,7 +249,7 @@ export function UsersPanel() {
   };
 
   return (
-    <div>
+    <div className={styles.groups}>
       {feedback}
       {transferPanel}
       <Grouped scope="admin-roles" label="Po statusu"
@@ -278,9 +277,9 @@ export function UsersPanel() {
                 {pending.filter(p => people.has(p)).map((p) => {
                   const name = displayName(p.name, t.unnamed);
                   return (
-                    <CalmRow key={p.personId} title={name}
+                    <CalmRow key={p.personId} className={styles.person} title={name}
                       meta={p.revokedAt ? `${t.pending.revokedOn} ${dateOf(p.revokedAt)}` : undefined}
-                      actions={<Button tone="secondary" size="small" disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</Button>} />
+                      actions={<RowAction opens disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</RowAction>} />
                   );
                 })}
               </CalmRows>
@@ -290,13 +289,13 @@ export function UsersPanel() {
                 {confirmed.filter(c => people.has(c)).map((c) => {
                   const name = displayName(c.name, t.unnamed);
                   return (
-                    <CalmRow key={c.personId} title={name}
+                    <CalmRow key={c.personId} className={styles.person} title={name}
                       meta={<>
                         <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>
                         {c.forReview ? <span>{t.review.note}</span> : null}
                       </>}
                       trail={c.forReview ? t.review.mark : undefined}
-                      actions={<Button tone="secondary" size="small" disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</Button>} />
+                      actions={<RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>} />
                   );
                 })}
               </CalmRows>
@@ -314,14 +313,14 @@ export function UsersPanel() {
         actions={unknown ? (
           <>
             <Button onClick={check}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={leave}>{t.close}</Button>
+            <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
           </>
         ) : (
           <>
             <Button busy={working} onClick={() => void send()}>
               {revoking ? t.revokeAction : t.confirmAction}
             </Button>
-            <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
+            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
           </>
         )}
       >

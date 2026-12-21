@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { goToSignIn } from "@/client/api";
 
 import { useStepUp } from "../../auth/StepUp";
-import { useRegion } from "../../settings/region/use-region";
 import styles from "../InstitutionPanels.module.css";
 import { PlainSection } from "../Plain";
-import { displayName } from "../views";
+import { RowAction } from "../RowAction";
+import { dateOf, displayName } from "../views";
 import { changeAppointment, readAppointments, type AppointmentAction, type AppointmentOutcome, type AppointmentsRead } from "./appointments";
 import { appointmentMessages as t } from "./messages.hr";
 import { PersonPicker, type Person } from "./PersonPicker";
@@ -27,7 +27,6 @@ const lineOf = (action: AppointmentAction, name: string, outcome: Exclude<Appoin
 
 /** ARH-D1: who is an administrator or a network engineer of the institution, and the administrator's appointments. */
 export function AppointmentsPanel() {
-  const region = useRegion("hr");
   const stepUp = useStepUp();
   const [state, setState] = useState<{ kind: "loading" } | AppointmentsRead>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -74,9 +73,9 @@ export function AppointmentsPanel() {
   let body = null;
   if (state.kind === "loading") body = <p role="status">{t.loading}</p>;
   else if (state.kind === "refused") {
-    body = <div role="alert"><p>{t.refused[state.gate]}</p>{state.gate === "code" && <Button tone="secondary" onClick={() => void byCode(reread)}>{t.byCode}</Button>}</div>;
+    body = <div role="alert"><p>{t.refused[state.gate]}</p>{state.gate === "code" && <RowAction opens onClick={() => void byCode(reread)}>{t.byCode}</RowAction>}</div>;
   } else if (state.kind === "unavailable") {
-    body = <div role="alert"><p>{t.unavailable}</p><Button tone="secondary" onClick={reread}>{t.retry}</Button></div>;
+    body = <div role="alert"><p>{t.unavailable}</p><RowAction onClick={reread}>{t.retry}</RowAction></div>;
   } else if (state.kind === "ok") {
     body = (
       <>
@@ -85,24 +84,24 @@ export function AppointmentsPanel() {
             {entries.map((entry) => {
               const name = displayName(entry.name, t.unnamed);
               return (
-                <CalmRow key={`${entry.role}-${entry.personId}`} title={name}
+                <CalmRow key={`${entry.role}-${entry.personId}`} className={styles.person} title={name}
                   meta={<>
-                    <span>{fill(t.granted, "date", region.dateTime(entry.grantedAt))}</span>
+                    <span>{fill(t.granted, "date", dateOf(entry.grantedAt))}</span>
                     {entry.grantedBy === null ? null : <span>{fill(t.grantedBy, "name", displayName(entry.grantedBy.name, t.unnamed))}</span>}
                   </>}
                   trail={<span className={styles.role}>{t.role[entry.role]}</span>}
                   actions={entry.role === "network_engineer" ? (
-                    <Button size="small" tone="secondary" disabled={step !== null} aria-label={fill(t.revokeFor, "name", name)}
-                      onClick={() => ask("revokeEngineer", { id: entry.personId, name })}>{t.revoke}</Button>
+                    <RowAction opens disabled={step !== null} aria-label={fill(t.revokeFor, "name", name)}
+                      onClick={() => ask("revokeEngineer", { id: entry.personId, name })}>{t.revoke}</RowAction>
                   ) : undefined} />
               );
             })}
           </CalmRows>
         )}
         <p>{t.adminNote}</p>
-        <div className="acts">
-          <Button tone="secondary" onClick={() => ask("appointAdmin", null)}>{t.appointAdmin}</Button>
-          <Button tone="secondary" onClick={() => ask("appointEngineer", null)}>{t.appointEngineer}</Button>
+        <div className={styles.appoint}>
+          <RowAction opens onClick={() => ask("appointAdmin", null)}>{t.appointAdmin}</RowAction>
+          <RowAction opens onClick={() => ask("appointEngineer", null)}>{t.appointEngineer}</RowAction>
         </div>
       </>
     );
@@ -113,7 +112,7 @@ export function AppointmentsPanel() {
       {result === null ? null : (
         <div ref={feedback} tabIndex={-1} className={styles.roleResult}>
           {result.ok ? <p role="status">{result.text}</p> : <p role="alert">{result.text}</p>}
-          {again === undefined ? null : <Button tone="secondary" onClick={() => void byCode(again)}>{t.byCode}</Button>}
+          {again === undefined ? null : <RowAction opens onClick={() => void byCode(again)}>{t.byCode}</RowAction>}
         </div>
       )}
       {body}
@@ -123,7 +122,7 @@ export function AppointmentsPanel() {
         actions={unknown ? (
           <>
             <Button onClick={() => { leave(); reread(); }}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={leave}>{t.close}</Button>
+            <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
           </>
         ) : (
           <>
@@ -132,7 +131,7 @@ export function AppointmentsPanel() {
               if (step.person === null) setStep({ ...step, phase: "missing" });
               else void run(step.change, step.person);
             }}>{step === null || step.change === "revokeEngineer" ? t.revoke : t[step.change]}</Button>
-            <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
+            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
           </>
         )}>
         {step !== null && step.change !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
