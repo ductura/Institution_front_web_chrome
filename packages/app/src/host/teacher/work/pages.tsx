@@ -42,6 +42,7 @@ import { TeacherBibliographyHost } from "../../editor/bibliography/teacher/Teach
 import MobileReview from "../mobile-review/MobileReview";
 import { N12Consultations } from "../n12/N12Consultations";
 import { n12Messages as consultationMessages } from "../n12/messages.hr";
+import type { WorkAccessLost } from "../n06/read";
 import WorkFrame from "../n06/WorkFrame";
 import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
@@ -219,7 +220,16 @@ export function emptyStudioDraft(view: ReturnType<typeof useLiveView>["view"]): 
     && view.connection !== "loading" && !view.submitted && !view.awaitingPublication;
 }
 
-function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
+type LiveWorkProps = { documentId: string; workHref: string; session: SessionMark };
+
+function LiveWork(props: LiveWorkProps) {
+  // Unmount the reader and its subscriptions together when teacher.work.get refuses access.
+  const [lost, setLost] = useState<WorkAccessLost | null>(null);
+  if (lost) return <WorkStatus title={VIEWS.live.title}><PageState kind="empty" text={t.liveView.connection[lost]} /></WorkStatus>;
+  return <LiveReader {...props} onAccessLost={setLost} />;
+}
+
+function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkProps & { onAccessLost: (reason: WorkAccessLost) => void }) {
   const rubricCall = useMemo(() => createApi(), []);
   const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
@@ -272,7 +282,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
       <MentorContent.Provider value={{ doc: stopped ? null : view.document,
         insert: !stopped && revision !== null && comments.outcome?.kind === "ok" && !comments.outcome.stale && placeAnchor(view.document, draft)
           ? text => setInsertion(now => ({ n: (now?.n ?? 0) + 1, text })) : undefined }}>
-      <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+      <WorkFrame onAccessLost={onAccessLost} resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
         reviewDocument={stopped || comments.outcome?.stale || revision === null ? null : view.document} placed={placed} selection={draft}
