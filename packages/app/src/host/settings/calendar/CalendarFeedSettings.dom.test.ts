@@ -104,6 +104,13 @@ it("drops an address the server no longer names after an unconfirmed replacement
   expect(address(host)).toBeUndefined();
 });
 
+it("holds the other action while one is running", async () => {
+  const host = await mount(fake([{ kind: "ready", state: live }], { revoke: () => new Promise(() => undefined) }));
+  await press(host, "Opozovi vezu");
+  await press(host.querySelector("dialog")!, "Opozovi vezu");
+  expect(button(host, "Stvori novu vezu")!.disabled).toBe(true);
+});
+
 it("offers a retry only when the state could not be read", async () => {
   const host = await mount(fake([{ kind: "unavailable" }, { kind: "ready", state: none }]));
   expect(host.textContent).not.toContain("Nemate važeću vezu");

@@ -98,12 +98,12 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
           : active ? <p>{t.onlyOnce}</p> : null}
         <div className={fields.actions}>
           {url !== null ? <Button type="button" onClick={() => void copy()}>{t.copy}</Button> : null}
-          <Button type="button" tone={active ? "secondary" : "primary"} busy={busy === "create"}
+          <Button type="button" tone={active ? "secondary" : "primary"} busy={busy === "create"} disabled={busy === "revoke"}
             onClick={() => (active ? setConfirm("replace") : void run("create"))}>
             {busy === "create" ? t.creating : active ? t.replace : t.create}
           </Button>
           {active ? (
-            <Button type="button" tone="danger" busy={busy === "revoke"} onClick={() => setConfirm("revoke")}>
+            <Button type="button" tone="danger" busy={busy === "revoke"} disabled={busy === "create"} onClick={() => setConfirm("revoke")}>
               {busy === "revoke" ? t.revoking : t.revoke}
             </Button>
           ) : null}
