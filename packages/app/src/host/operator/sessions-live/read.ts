@@ -1,4 +1,4 @@
-import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+import { createApi, type AccountKind, type ApiOptions, type ApiResult } from "@/client/api";
 
 /**
  * The two doors of the same answer (Institution_server docs/contracts/operator-sessions-live.md §1):
@@ -15,8 +15,12 @@ export type LiveRole = LiveSession["role"];
 type LiveRead = { kind: "ready"; data: LiveSessionsData } | { kind: "denied" | "unavailable" };
 export type LiveState = LiveRead | { kind: "loading" };
 
-/** The scope of the page by the shell role: the administrator's own institution, everyone else the page lets in is the operator. */
-export const scopeOf = (role: string | null): Scope => (role === "admin" ? "institution" : "all");
+/**
+ * The scope of the page: the administrator's own institution, in any active space unless the account is the operator's
+ * too; everyone else the page lets in is the operator.
+ */
+export const scopeOf = (role: string | null, accounts: readonly AccountKind[] = []): Scope =>
+  role === "admin" || (accounts.includes("institution_admin") && !accounts.includes("operator")) ? "institution" : "all";
 
 /**
  * An institution's answer names one institution at most. Should it name more (a server out of its own

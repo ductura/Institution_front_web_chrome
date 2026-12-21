@@ -9,6 +9,8 @@ type Me = {
   sessionTag?: string;
   unit?: { slug: string; displayName: string | null };
   mentorshipEligible?: boolean;
+  operator?: boolean;
+  appAdmin?: boolean;
 };
 
 // Defaults apply to an explicit undefined too: JSON would drop such a field.

@@ -2,7 +2,7 @@
 // GET /api/v1/me, the sign-in redirect on 401 and sign-out through
 // auth.logout.post. Invented names only.
 import { describe, expect, it } from "vitest";
-import { goToSignIn, parseSession, readSession, SESSION_PATH, signOut } from "./api";
+import { accountsOf, goToSignIn, parseSession, readSession, SESSION_PATH, signOut } from "./api";
 
 const BASE = "http://127.0.0.1:1";
 const json = (status: number, body: unknown) =>
@@ -27,6 +27,34 @@ function answering(response: () => Response, seen: { url?: string; init?: Reques
     }) as typeof fetch,
   };
 }
+
+describe("parseSession: the operator and the application administrator (ARH-B2)", () => {
+  it("reads both from a server that sends them, beside the roles and without any", () => {
+    expect(parseSession({ roles: ["teacher"], operator: true, appAdmin: true })).toMatchObject({ role: "teacher", operator: true, appAdmin: true });
+    expect(parseSession({ roles: [], operator: true })).toMatchObject({ role: null, roles: [], operator: true });
+  });
+
+  it("leaves both out when the server does not send them or sends anything but its own true", () => {
+    const inherited: unknown = Object.create({ operator: true, appAdmin: true });
+    for (const body of [{ roles: ["teacher"] }, inherited, ...[false, null, "true", 1, {}, []].map((v) => ({ operator: v, appAdmin: v }))]) {
+      const session = parseSession(body);
+      expect(session).not.toBeNull();
+      expect(session).not.toHaveProperty("operator");
+      expect(session).not.toHaveProperty("appAdmin");
+    }
+  });
+
+  it("never takes either from the list of roles", () => {
+    expect(accountsOf(parseSession({ roles: ["operator", "app_admin"] })!)).toEqual([]);
+  });
+
+  it("accountsOf adds each kind only for its own field", () => {
+    expect(accountsOf({ roles: ["teacher", "network_engineer"] })).toEqual(["teacher", "network_engineer"]);
+    expect(accountsOf({ roles: [], operator: true })).toEqual(["operator"]);
+    expect(accountsOf({ roles: [], appAdmin: true })).toEqual(["app_admin"]);
+    expect(accountsOf({ roles: ["institution_admin"], operator: true, appAdmin: true })).toEqual(["institution_admin", "operator", "app_admin"]);
+  });
+});
 
 describe("parseSession", () => {
   it("reads role, name and the institution's display name and slug", () => {
@@ -79,7 +107,8 @@ describe("readSession", () => {
 
   it.each([
     ["no role (the unconfirmed screen)", { roles: [] }, { role: null, roles: [] }],
-    ["the 1.408.0 flags", { roles: ["teacher"], operator: true, appAdmin: false }, { role: "teacher", roles: ["teacher"] }],
+    ["the 1.408.0 flags", { roles: ["teacher"], operator: true, appAdmin: false }, { role: "teacher", roles: ["teacher"], operator: true }],
+    ["the operator without a role", { roles: [], operator: true, appAdmin: true }, { role: null, roles: [], operator: true, appAdmin: true }],
     ["the optional unit and mentorship flag", { unit: null, mentorshipEligible: true }, {}],
     ["empty names", { displayName: null, institution: { slug: "test", displayName: null } }, { displayName: null, institution: null }],
   ])("is signed in with %s", async (_name, over, expected) => {

@@ -5,7 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
-const ME = me({ roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = me({ roles: [], operator: true, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/notifications/mentorship-opened", "/api/v1/notifications/muted-kinds", "/api/v1/profile/interface-locale"];
 const OLD = "/aplikacija/operater/dnevnik-konzole";
 const PAGE = "/aplikacija/operater/dnevnik-operatera";

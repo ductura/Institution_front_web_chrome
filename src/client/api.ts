@@ -625,6 +625,11 @@ export const SESSION_PATH = "/api/v1/me";
 /** Account kinds that sign in at an institution (Institution_server server/roles/account-kinds.ts). */
 export const SESSION_ROLES = ["student", "teacher", "institution_admin", "network_engineer"] as const;
 export type SessionRole = (typeof SESSION_ROLES)[number];
+/**
+ * ARH-B2: whom the server admits to a page. The platform's operator and the application administrator are no role at
+ * an institution: the server keeps them on lists of its own and says so in `operator` and `appAdmin` of the session.
+ */
+export type AccountKind = SessionRole | "operator" | "app_admin";
 
 export type Session = {
   /** The role the shell shows: institution_admin, then teacher, then student, then any other; null without one. */
@@ -634,7 +639,16 @@ export type Session = {
   /** The institution's display name, shown in the shell. */
   readonly institution: string | null;
   readonly institutionSlug: string | null;
+  /** On the server's operator list, with or without the second factor confirmed; absent = not. */
+  readonly operator?: true;
+  /** On the server's list of application administrators; absent = not. */
+  readonly appAdmin?: true;
 };
+
+/** Every kind the account is, for the pages kept by account (`accounts` of the route table). */
+export function accountsOf(session: Pick<Session, "roles" | "operator" | "appAdmin">): readonly AccountKind[] {
+  return [...session.roles, ...(session.operator === true ? ["operator" as const] : []), ...(session.appAdmin === true ? ["app_admin" as const] : [])];
+}
 
 export type SessionRead =
   | { readonly kind: "signedIn"; readonly session: Session }
@@ -681,6 +695,8 @@ export function parseSession(body: unknown): Session | null {
     displayName: text(own(body, "displayName")),
     institution: institutionName ?? text(own(body, "institutionName")),
     institutionSlug: typeof slug === "string" && /^[a-z0-9-]{2,32}$/.test(slug) ? slug : null,
+    ...(own(body, "operator") === true ? { operator: true as const } : {}),
+    ...(own(body, "appAdmin") === true ? { appAdmin: true as const } : {}),
   };
 }
 

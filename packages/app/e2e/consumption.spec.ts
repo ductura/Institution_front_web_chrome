@@ -1,11 +1,10 @@
-// NF-O-POTROSNJA-WEB: /operater/potrosnja over a fake server (page.route), signed in as the fake AAI@EduHr network
-// engineer. The main flow: typing institutions shows a table by institution and month, with a warning at 80 % of the
+// NF-O-POTROSNJA-WEB: /operater/potrosnja over a fake server (page.route), signed in as the platform operator. The main flow: typing institutions shows a table by institution and month, with a warning at 80 % of the
 // seats; a refusal is shown plainly. Invented numbers only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
-const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
+const ME = me({ roles: [], operator: true, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const usage = (month: string, student: number) => ({
   month, asOf: "2026-12-13T08:00:00.000Z",
   seats: [["student", student, 100], ["teacher", 2, 20], ["network_engineer", 1, 5], ["institution_admin", 1, 5]].map(([role, occupied, allowed]) => ({ role, occupied, allowed })),
@@ -16,7 +15,7 @@ const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 
 test("the operator sees a table by institution and month with a warning at 80 % of the seats, and no axe findings", async ({ page }) => {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME("network_engineer") }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME }));
   await page.route("**/api/v1/ops/institutions/*/usage*", (route) => {
     const url = new URL(route.request().url());
     const slug = url.pathname.split("/")[5];
@@ -36,7 +35,7 @@ test("the operator sees a table by institution and month with a warning at 80 % 
 
 test("a wrong institution mark is refused before any read", async ({ page }) => {
   let reads = 0;
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME("network_engineer") }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME }));
   await page.route("**/api/v1/ops/institutions/**", (route) => { reads += 1; return route.fulfill({ json: {} }); });
   await page.goto("/aplikacija/operater/potrosnja");
   await page.getByLabel("Oznake ustanova").fill("Fakultet A");

@@ -1,5 +1,5 @@
 // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's page in the host, over a fake institution
-// server (page.route). Only an account with network_engineer or (QA-ADMIN-VIDI-OPERATER) institution_admin
+// server (page.route). Only the platform operator, whom ops.pilot-metrics.get admits,
 // opens it, and the operator's "/" leads there; every other account is refused without the measures being read. The page shows only the eight
 // aggregates of ops.pilot-metrics.get, with the prototype's states. Invented data only.
 import { openAccountMenu } from "./rail-izbornik";
@@ -8,7 +8,12 @@ import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
 const PAGE = "/aplikacija/operater/mjerila-pilota";
-const ME = (roles: string[]) => (me({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
+// The platform operator is no role of the institution: the session carries it as a field of its own (SRV #1865).
+const ME = (accounts: string[]) => me({
+  roles: accounts.filter((account) => account !== "operator"),
+  ...(accounts.includes("operator") ? { operator: true } : {}),
+  displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },
+});
 const FULL = {
   asOf: "2026-11-20T23:00:00.000Z",
   minimumGroup: 5,
@@ -46,7 +51,7 @@ const serious = async (page: Page) =>
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
 // OP-MREZNI-POCETNA: the measures refuse the network engineer (403), so its home is the system health.
-test("the operator lands on the system health from the app's home, inside the shell", async ({ page }) => {
+test("the network engineer lands on the system health from the app's home, inside the shell", async ({ page }) => {
   await fakeServer(page, ["network_engineer"], { status: 200, body: FULL });
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL(/\/aplikacija\/operater\/stanje-sustava$/);
@@ -57,8 +62,16 @@ test("the operator lands on the system health from the app's home, inside the sh
   await expect(page.getByText("Ovaj račun još nema ulogu", { exact: false })).toHaveCount(0);
 });
 
+test("the operator lands on the pilot measures from the app's home, inside the shell", async ({ page }) => {
+  await fakeServer(page, ["operator"], { status: 200, body: FULL });
+  await page.goto("/aplikacija/");
+  await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
+  await expect(page.getByRole("complementary", { name: "Bočna navigacija" })).toBeVisible();
+});
+
 test("only the allowed aggregates are shown, a hidden one as hidden; axe at 1250 and 400 px", async ({ page }) => {
-  const seen = await fakeServer(page, ["network_engineer"], { status: 200, body: FULL });
+  const seen = await fakeServer(page, ["operator"], { status: 200, body: FULL });
   await page.setViewportSize({ width: 1250, height: 900 });
   await page.goto(PAGE);
   const table = page.getByRole("table", { name: "Zbirna mjerila pilota" });
@@ -85,7 +98,7 @@ test("only the allowed aggregates are shown, a hidden one as hidden; axe at 1250
 });
 
 test("an answer outside the aggregate contract is never shown, and Pokušajte ponovno reads again", async ({ page }) => {
-  const seen = await fakeServer(page, ["network_engineer"],
+  const seen = await fakeServer(page, ["operator"],
     { status: 200, body: { ...FULL, helpRequests: { ...FULL.helpRequests, person: "demo-operator" } } },
     { status: 200, body: FULL });
   await page.goto(PAGE);
@@ -99,7 +112,7 @@ test("an answer outside the aggregate contract is never shown, and Pokušajte po
 });
 
 test("no measures yet shows the empty state", async ({ page }) => {
-  await fakeServer(page, ["network_engineer"], { status: 200, body: EMPTY });
+  await fakeServer(page, ["operator"], { status: 200, body: EMPTY });
   await page.goto(PAGE);
   await expect(page.getByRole("heading", { name: "Još nema mjerila" })).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
@@ -107,28 +120,28 @@ test("no measures yet shows the empty state", async ({ page }) => {
 });
 
 test("the server's refusal is shown as a refusal, without numbers", async ({ page }) => {
-  await fakeServer(page, ["network_engineer"], { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
+  await fakeServer(page, ["operator"], { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
   await page.goto(PAGE);
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup operatera i potvrda sigurnosnim ključem.");
+  await expect(page.locator("main").getByRole("link", { name: "Otvori sigurnosni ključ" })).toHaveAttribute("href", "/aplikacija/operater/sigurnosni-kljuc");
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pokušajte ponovno" })).toHaveCount(0);
 });
 
-// QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the faculty's administrator opens it in its own shell; the server
-// still decides the read, and its refusal shows as such, never as empty measures.
-test("the administrator opens the page in its own shell, and a refusal of the server shows as a refusal", async ({ page }) => {
-  const seen = await fakeServer(page, ["institution_admin"], { status: 200, body: FULL }, { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
+// The server decides every read: a refusal after a good one shows as such, never as the old or empty measures.
+test("the operator opens the page in the shell, and a later refusal of the server shows as a refusal", async ({ page }) => {
+  const seen = await fakeServer(page, ["operator"], { status: 200, body: FULL }, { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
   await page.goto(PAGE);
   await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
   await expect(page.getByRole("table", { name: "Zbirna mjerila pilota" })).toBeVisible();
   await page.reload();
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup operatera i potvrda sigurnosnim ključem.");
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(seen.metrics).toBe(2);
 });
 
-for (const roles of [["teacher"], ["student"]]) {
+for (const roles of [["network_engineer"], ["institution_admin"], ["teacher"], ["student"]]) {
   test(`a ${roles[0]} account is refused and the measures are never read`, async ({ page }) => {
     const seen = await fakeServer(page, roles, { status: 200, body: FULL });
     await page.goto(PAGE);
