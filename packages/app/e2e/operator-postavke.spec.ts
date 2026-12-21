@@ -2,6 +2,7 @@
 // The settings in one place: the own ones, the security key, the network and security level (ARH-S5: only the
 // application administrator writes it), the network keys of the institution's level and the IP rules (manage_ip_rules, no route yet: shown as not available).
 import AxeBuilder from "@axe-core/playwright";
+import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
@@ -41,9 +42,12 @@ async function settingsServer(page: Page, network: { status: number; json: unkno
   });
   return puts;
 }
-const serious = async (page: Page) =>
-  (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
+const serious = async (page: Page) => {
+  // The rows fade in; the contrast is measured once they stand.
+  await settle(page);
+  return (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
+};
 
 test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
   test("shows the levels, the key and the IP rules, and saves a network value only after the server's answer", async ({ page }) => {
