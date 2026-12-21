@@ -199,7 +199,8 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         </StudentWorkFrame>
         </div>
       </PlanContext.Provider>
-      {!student && <MentorTools key={documentId} {...mentor} documentId={documentId} facts={facts} title={context?.title} manuscript={manuscript} edition="live" />}
+      {/* A closed library keeps drafts in memory while preview disables the tools. */}
+      <MentorTools key={documentId} {...mentor} documentId={documentId} facts={facts} title={context?.title} manuscript={manuscript} edition="live" />
       <PlanDialog placed={placed} visible={planOpen} close={() => setPlanOpen(false)} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={leavePlan} facts={() => leavePlan()} submitted={false} prepare={prepareRevision} />

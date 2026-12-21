@@ -345,7 +345,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {dialog === "versions" && receipt && <VersionsDialog assignmentId={facts.assignmentId} replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
-      {!preview && confirmed && !emptyDraft && <MentorTools key={documentId} {...mentor} documentId={documentId} facts={facts} title={context?.title} manuscript={manuscript} edition={confirmed.version} hidePanel={hide} />}
+      {confirmed && !emptyDraft && <MentorTools key={documentId} {...mentor} documentId={documentId} facts={facts} title={context?.title} manuscript={manuscript} edition={confirmed.version} hidePanel={hide} />}
       {dialog === "appearance" && <AppearanceDialog typography={typography.controls} close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
       <PlanDialog placed={placed} key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
