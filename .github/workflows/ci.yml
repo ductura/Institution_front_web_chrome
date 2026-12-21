@@ -335,7 +335,8 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.ui == 'true' }}
     name: ui (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }})
-    runs-on: ubuntu-latest
+    # Keep browser dependencies on the explicit LTS image; other UI jobs keep the default.
+    runs-on: ${{ matrix.browser && 'ubuntu-24.04' || 'ubuntu-latest' }}
     permissions:
       contents: read
       packages: read
@@ -709,7 +710,8 @@ jobs:
     needs: [changes, build]
     if: ${{ needs.changes.outputs.app == 'true' }}
     name: app (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    # Playwright's dependency install must not follow the latest-image rollover.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
