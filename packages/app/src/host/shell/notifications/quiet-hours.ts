@@ -131,7 +131,7 @@ export const quietText = {
   active: "Tihi sati su u tijeku.",
   loading: "Učitavanje tihih sati…",
   unavailable: "Tihi sati trenutačno nisu dostupni.",
-  retry: "Pokušaj ponovno",
+  retry: "Ponovno učitaj tihe sate",
   save: "Spremi tihe sate",
   saving: "Spremanje…",
   saved: "Tihi sati su spremljeni.",
