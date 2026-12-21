@@ -14,7 +14,7 @@ const work = (workId: string, n: number, assignmentTitle: string, submitted: boo
   submissions: submitted ? [{ submittedAt: "2026-11-30T09:15:00.000Z", afterDeadline: false, withdrawn: false }] : [], deletesOn: null,
 });
 const request = (n: number, documentId: string, state: string, decidedAt: string | null) =>
-  ({ requestId: id(70 + n), documentId, reason: "Izmišljeni razlog.", state, createdAt: "2026-12-02T10:00:00.000Z", decidedAt });
+  ({ requestId: id(70 + n), documentId, reason: "Ogledni razlog.", state, createdAt: "2026-12-02T10:00:00.000Z", decidedAt });
 
 async function student(page: Page) {
   const sent: { path: string; body: unknown }[] = [];
@@ -97,14 +97,14 @@ for (const width of [400, 1440]) {
       await expect(ask).toBeFocused();
 
       await ask.click();
-      await page.getByLabel("Razlog").fill("Izmišljeni razlog za provjeru.");
+      await page.getByLabel("Razlog").fill("Ogledni razlog za provjeru.");
       await page.getByRole("button", { name: "Pošalji zahtjev" }).click();
       await expect(page.getByRole("status").filter({ hasText: "je poslan" })).toBeFocused();
       await expect(ask).toHaveCount(0);
       expect(sent).toEqual([
         { path: `/api/v1/student/works/${DRAFT}/trash`, body: {} },
         { path: `/api/v1/student/works/${TRASHED}/restore`, body: {} },
-        { path: `/api/v1/student/works/${SENT}/deletion-requests`, body: { reason: "Izmišljeni razlog za provjeru." } },
+        { path: `/api/v1/student/works/${SENT}/deletion-requests`, body: { reason: "Ogledni razlog za provjeru." } },
       ]);
     });
   }
