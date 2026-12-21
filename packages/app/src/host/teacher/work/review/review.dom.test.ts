@@ -2,7 +2,7 @@
 // WEB-NUZ-PG: "Pregled rada" as a teacher meets it, over stand-in reads. Invented work, student and course only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
 import { HostContext, type HostValue } from "../../../context";
@@ -117,6 +117,46 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     await settle();
     expect(el.querySelector("[data-review-print]")).toBeNull();
     expect(requested).not.toContain("rad-izmisljeni-a");
+  });
+
+  it("rechecks a returned work on tab resume and ignores an older response", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const visibility = (value: boolean) => {
+      hidden.mockReturnValue(value);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    let resolve!: (value: HeaderRead) => void;
+    const slow = new Promise<HeaderRead>(done => { resolve = done; });
+    const returned: HeaderRead = { kind: "ready", header: { ...READY.header,
+      facts: { ...READY.header.facts, state: "nije_predano", receipt: null, revisionDue: { round: 1, dueAt: null } },
+    } };
+    const header = vi.fn<ReviewReads["header"]>().mockResolvedValueOnce(READY).mockReturnValueOnce(slow).mockResolvedValue(returned);
+    try {
+      const el = await mount(reads({ header }));
+      expect(el.querySelector("[data-review-print]")).not.toBeNull();
+      await act(async () => { visibility(true); });
+      expect(header).toHaveBeenCalledTimes(1);
+      await act(async () => { visibility(false); });
+      await act(async () => { visibility(false); });
+      expect(header).toHaveBeenCalledTimes(2);
+      expect(el.querySelector("[data-review-print]")).toBeNull();
+      await act(async () => { visibility(true); visibility(false); });
+      expect(header).toHaveBeenCalledTimes(3);
+      await act(async () => { resolve(READY); });
+      await settle();
+      expect(el.textContent).toContain(t.awaitingReceipt);
+      expect(el.querySelector("[role=tab]")).toBeNull();
+      await act(async () => {
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        visibility(true);
+        visibility(false);
+      });
+      expect(header).toHaveBeenCalledTimes(3);
+      await act(async () => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+      expect(header).toHaveBeenCalledTimes(4);
+    } finally {
+      hidden.mockRestore();
+    }
   });
 
   it("offers the observed session outside the tab panels and keeps the selected tab in replay links", async () => {

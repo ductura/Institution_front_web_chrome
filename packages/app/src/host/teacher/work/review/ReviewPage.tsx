@@ -76,14 +76,31 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     return () => { live = false; };
   }, [reads, documentId, attempt]);
 
-  // A work restored from the browser cache may have been returned to its author.
+  // The work can be returned from another tab. A cached page may receive both
+  // visibilitychange and pageshow on resume; let pageshow own that refresh.
   useEffect(() => {
+    let hidden = document.hidden;
+    let cached = false;
+    const visibility = () => {
+      const resumed = hidden && !document.hidden;
+      hidden = document.hidden;
+      if (resumed && !cached) setAttempt(n => n + 1);
+    };
+    const leaving = (event: PageTransitionEvent) => { cached = event.persisted; };
     const restored = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
-      setAttempt(n => n + 1);
+      cached = false;
+      hidden = document.hidden;
+      if (!hidden) setAttempt(n => n + 1);
     };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", leaving);
     window.addEventListener("pageshow", restored);
-    return () => window.removeEventListener("pageshow", restored);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", leaving);
+      window.removeEventListener("pageshow", restored);
+    };
   }, []);
 
   const workPath = liveWorkHref(documentId) ?? "";
