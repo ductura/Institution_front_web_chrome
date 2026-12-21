@@ -35,7 +35,7 @@ export const MentorContent = createContext<{
 }>({ doc: null });
 
 export function MentorButton({ open }: { open: () => void }) {
-  return <button type="button" className={s.open} aria-haspopup="dialog" onClick={open}>
+  return <button type="button" className={s.open} aria-haspopup="dialog" data-mentor-tools-trigger="" onClick={open}>
     <OglIcon name="SlidersHorizontal" />Mentorski alati<OglIcon name="ChevronRight" size={16} />
   </button>;
 }
@@ -48,7 +48,12 @@ export function useMentorTools(active: boolean, documentId: string) {
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true],[role=textbox]")) return;
-      if ((e.key === "/" && (e.ctrlKey || e.metaKey)) || (e.key === "?" && !e.ctrlKey && !e.metaKey)) {
+      const modifierShortcut = e.key === "/" && (e.ctrlKey || e.metaKey);
+      // A single-character shortcut is active only on its focused control.
+      const focusedQuestionMark = e.key === "?" && !e.ctrlKey && !e.metaKey &&
+        e.target instanceof Element && e.target === document.activeElement &&
+        e.target.matches("button[data-mentor-tools-trigger]");
+      if (modifierShortcut || focusedQuestionMark) {
         e.preventDefault();
         set({ id: documentId, page: "shortcuts" });
       }
