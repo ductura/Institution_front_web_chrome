@@ -33,13 +33,15 @@ type View =
  * (alphabetical) and the consequence; after sending it lists the outcome per person. The selection leaves only
  * with the server's answer (B-6): on an error or an answer that proves nothing it stays, so the teacher can send again.
  */
-export default function SkupnoBar({ subjects, selection, onSelection, assignmentId, port, children }: {
+export default function SkupnoBar({ subjects, selection, onSelection, assignmentId, port, children, listBlocked = false, onRefreshList }: {
   subjects: readonly Subject[];
   selection: Selection;
   onSelection: (next: Selection) => void;
   /** The assignment the actions are for; null while none is chosen (the buttons stay off). */
   assignmentId: string | null;
   port: SkupnoPort;
+  listBlocked?: boolean;
+  onRefreshList?: () => void;
   /** Extra controls of the bar, e.g. the assignment choice of the course list. */
   children?: React.ReactNode;
 }) {
@@ -59,15 +61,15 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   useEffect(() => {
     let active = true;
     setSnapshot(null);
-    if (assignmentId && port.targets && documents !== "[]") {
+    if (!listBlocked && assignmentId && port.targets && documents !== "[]") {
       const receive = (targets: TargetMap | null) => {
         if (active) setSnapshot({ assignmentId, documents, targets });
       };
       void port.targets(assignmentId, JSON.parse(documents), () => active).then(receive, () => receive(null));
     }
     return () => { active = false; };
-  }, [assignmentId, documents, port, attempt]);
-  const current = snapshot?.assignmentId === assignmentId && snapshot?.documents === documents ? snapshot : null;
+  }, [assignmentId, documents, port, attempt, listBlocked]);
+  const current = !listBlocked && snapshot?.assignmentId === assignmentId && snapshot?.documents === documents ? snapshot : null;
   const people = chosen(selection, subjects);
   const selected = planOf("return", people);
   const ids = targetsFor(selected, current?.targets ?? null);
@@ -88,7 +90,12 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
       setOpened({ assignmentId, plan: selected, ids });
     } else setOpened(null);
     key.current = newKey();
-    if (next !== "return" || !conflict || !sameRecipients) setDraft(EMPTY_DRAFT);
+    // A name lookup may reorder the same recipients. Only a new dialog can bind the new order.
+    const previous = new Map(opened?.plan.sent.map(({ id, subject }) => [subject.key, id]));
+    if (next !== "return" || !conflict || opened?.assignmentId !== assignmentId ||
+        selected.sent.length !== previous.size || selected.sent.some(({ id, subject }) => previous.get(subject.key) !== id)) {
+      setDraft(EMPTY_DRAFT);
+    }
     setView({ phase: "form" });
     setOp(next);
   };
@@ -114,7 +121,7 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   };
 
   const tooMany = selection.size > SKUPNO_MAX;
-  const none = selection.size === 0 || assignmentId === null || tooMany;
+  const none = listBlocked || selection.size === 0 || assignmentId === null || tooMany;
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const form = op === null ? null : (
@@ -128,15 +135,15 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
       {plan.sent.length === 0 && <p className="note" role="status">{text.nothingToSend}</p>}
       {op === "extend" && (
         <>
-          <TextField label={text.dueLabel} hint={text.dueHint} type="datetime-local" value={draft.due} onChange={(e) => set({ due: e.target.value })} />
-          <Select label={text.reasonLabel} placeholder={text.reasonPlaceholder} value={draft.reasonId} onChange={(e) => set({ reasonId: e.target.value })}
+          <TextField disabled={!ready} label={text.dueLabel} hint={text.dueHint} type="datetime-local" value={draft.due} onChange={(e) => set({ due: e.target.value })} />
+          <Select disabled={!ready} label={text.reasonLabel} placeholder={text.reasonPlaceholder} value={draft.reasonId} onChange={(e) => set({ reasonId: e.target.value })}
             options={SKUPNO_REASONS.map((value) => ({ value, label: text.reasons[value] }))} />
         </>
       )}
       {op === "return" && (
         <>
-          <TextArea label={text.commentLabel} hint={text.commentHint} value={draft.comment} maxLength={2000} onChange={(e) => set({ comment: e.target.value })} />
-          <TextField label={text.revisionDueLabel} hint={text.revisionDueHint} type="datetime-local" value={draft.revisionDue} onChange={(e) => set({ revisionDue: e.target.value })} />
+          <TextArea disabled={!ready} label={text.commentLabel} hint={text.commentHint} value={draft.comment} maxLength={2000} onChange={(e) => set({ comment: e.target.value })} />
+          <TextField disabled={!ready} label={text.revisionDueLabel} hint={text.revisionDueHint} type="datetime-local" value={draft.revisionDue} onChange={(e) => set({ revisionDue: e.target.value })} />
         </>
       )}
       <p className="note">{text.kept}</p>
@@ -154,17 +161,19 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
 
   return (
     <section aria-label={text.barLabel} className="acts" data-testid="skupno-bar">
-      <Checkbox label={text.selectAll} checked={allSelected(selection, subjects)} disabled={subjects.length === 0}
+      <Checkbox label={text.selectAll} checked={allSelected(selection, subjects)} disabled={listBlocked || subjects.length === 0}
         onChange={(e) => onSelection(e.target.checked ? new Set(subjects.map((s) => s.key)) : new Set())} />
       <p role="status" data-testid="skupno-count">{tooMany ? text.tooMany(SKUPNO_MAX) : text.selected(selection.size)}</p>
       {children}
       {OPS.map((value) => (
         <Button key={value} tone="secondary" size="small" disabled={none || (value === "return" && !ids)} onClick={() => open(value)}>{text[value]}</Button>
       ))}
+      {!none && !ids && op === null && current?.targets && onRefreshList &&
+        <Button tone="secondary" size="small" onClick={onRefreshList}>{text.refreshList}</Button>}
       {!none && !ids && op === null && <p role="status">{checking ? text.checking : text.unconfirmed}</p>}
       {!none && !ids && op === null && port.targets && current?.targets === null &&
         <Button tone="secondary" size="small" onClick={refresh}>{text.retryTargets}</Button>}
-      <Button tone="quiet" size="small" disabled={selection.size === 0} onClick={() => onSelection(new Set())}>{text.clear}</Button>
+      <Button tone="quiet" size="small" disabled={listBlocked || selection.size === 0} onClick={() => onSelection(new Set())}>{text.clear}</Button>
       <Dialog open={op !== null} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe}
         title={op === null ? "" : text.dialogTitle(op)} error={changed ? text.conflict : view.phase === "failed" ? view.message : undefined}
         actions={view.phase === "result" ? (

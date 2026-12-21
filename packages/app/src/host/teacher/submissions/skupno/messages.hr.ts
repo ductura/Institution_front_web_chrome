@@ -25,6 +25,7 @@ export const skupnoMessages = {
   } satisfies Record<SkupnoOp, string>,
   notApplicable: (n: number): string => `Preskače se zbog nedostupnog rada ili zadatka: ${n}.`,
   checking: "Provjeravam odabrane predaje…",
+  refreshList: "Osvježi popis predaja",
   retryTargets: "Ponovno provjeri predaje",
   unconfirmed: "Nije moguće potvrditi sve predaje. Osvježite popis prije vraćanja na doradu.",
   nothingToSend: "Za odabrane studente nema što poslati.",

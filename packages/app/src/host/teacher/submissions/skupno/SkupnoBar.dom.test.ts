@@ -10,6 +10,8 @@ import { HostContext, type HostValue } from "../../../context";
 import CourseStudents from "../../n04/CourseStudents";
 import type { SubmissionsRead, TeacherSubmissionsPort, VersionRead } from "../../../../../../../src/client/teacher-submissions.ts";
 import TeacherSubmissions from "../TeacherSubmissions";
+import { submissionsMessages } from "../messages.hr";
+import { objavaMessages } from "../objava/messages.hr";
 import type { SkupnoOutcome, SkupnoRequest } from "./contract";
 import { skupnoMessages as t } from "./messages.hr";
 import type { SkupnoPort } from "./port";
@@ -55,8 +57,7 @@ describe("bulk actions over a selection", () => {
   }
   const done = (request: SkupnoRequest): SkupnoOutcome => ({ kind: "odgovor", items: request.ids.map((id) => ({ id, outcome: "done" as const })) });
 
-  async function mountSubmissions(port: SkupnoPort) {
-    const list = vi.fn(async () => ROWS);
+  async function mountSubmissions(port: SkupnoPort, list: TeacherSubmissionsPort["list"] = async () => ROWS) {
     const read: TeacherSubmissionsPort = { list, open: async (): Promise<VersionRead> => ({ kind: "nepoznato" }) };
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
@@ -207,6 +208,91 @@ describe("bulk actions over a selection", () => {
     await click(box(t.selectAll));
     await click(button(t.return));
     expect(dialog().querySelector("textarea")?.value).toBe("");
+  });
+
+  it("locks inputs while sending and keeps a conflicted draft through a real revision change and a failed refresh", async () => {
+    const { port, send } = skupno(done);
+    let resolve!: (outcome: SkupnoOutcome) => void;
+    send.mockImplementationOnce(() => new Promise<SkupnoOutcome>(finish => { resolve = finish; }));
+    const replacement = "00000000-0000-4000-8000-000000000033";
+    const targets = vi.fn(port.targets!);
+    const list = vi.fn(async (): Promise<SubmissionsRead> => ROWS);
+    await mountSubmissions({ ...port, targets }, list);
+    await click(box(t.selectOne("Šime Novak")));
+    await click(button(t.return));
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+    const dialog = () => document.querySelector("dialog")!;
+    await click(button(t.send.return, dialog()));
+    expect(dialog().querySelector("textarea")?.disabled).toBe(true);
+    expect((field(t.revisionDueLabel) as HTMLInputElement).disabled).toBe(true);
+    await act(async () => resolve({ kind: "greska", code: "conflict" }));
+    expect(dialog().querySelector("textarea")?.disabled).toBe(false);
+    targets.mockResolvedValue(new Map([["doc-a", { documentId: "doc-a", revision: 2, submissionId: replacement }]]));
+    await click(button(t.cancel, dialog()));
+    expect(button(t.return)?.disabled).toBe(true);
+    list.mockRejectedValueOnce(new Error("offline"));
+    await click(button(t.refreshList));
+    expect(button(t.return)?.disabled).toBe(true);
+    if (ROWS.kind !== "ready") throw new Error("Missing test rows");
+    list.mockResolvedValueOnce({ kind: "ready", rows: [{ ...ROWS.rows[0]!, revision: 2 }] });
+    expect(button(t.publish)?.disabled).toBe(true);
+    expect(button(t.extend)?.disabled).toBe(true);
+    await click(button(submissionsMessages.retry));
+    expect(box(t.selectOne("Šime Novak"))?.checked).toBe(true);
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    expect(send).toHaveBeenCalledTimes(1);
+    await click(button(t.send.return, dialog()));
+    expect(send.mock.calls[1]![0]).toMatchObject({ expectedSubmissionIds: [replacement], revisionDueAt: "2030-12-22T11:00:00.000Z" });
+    expect(send.mock.calls[1]![0].requestKey).not.toBe(send.mock.calls[0]![0].requestKey);
+  });
+
+  it("does not offer stale publication or cards while refreshing, then clears the list on lost access", async () => {
+    const { port } = skupno(done);
+    port.targets = async () => new Map([["doc-a", { documentId: "doc-a", revision: 2, submissionId: RECEIPT_A }]]);
+    let respond!: (result: SubmissionsRead) => void;
+    const list = vi.fn(async (): Promise<SubmissionsRead> => ROWS);
+    const read: TeacherSubmissionsPort = { list, open: async () => ({ kind: "nepoznato" }) };
+    const publish = vi.fn(async () => ({ kind: "nepoznato" as const }));
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => root!.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions,
+      { port: read, assignmentId: ASSIGNMENT, names: NAMES, skupno: port, objava: { publish } }))));
+    await click(box(t.selectOne("Šime Novak")));
+    expect(button(objavaMessages.publish)?.disabled).toBe(false);
+    list.mockReturnValueOnce(new Promise<SubmissionsRead>(resolve => { respond = resolve; }));
+    await click(button(t.refreshList));
+    expect(button(objavaMessages.publish)).toBeUndefined();
+    expect(document.querySelector("[data-submission-row]")).toBeNull();
+    expect(button(t.publish)?.disabled).toBe(true);
+    await act(async () => respond({ kind: "greska", code: "not_found" }));
+    expect(document.body.textContent).not.toContain("Šime Novak");
+    expect(document.querySelector("[data-testid=skupno-bar]")).toBeNull();
+    expect(button(objavaMessages.publish)).toBeUndefined();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("rebinds the same recipients in their new name order only on explicit reopen", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    const read: TeacherSubmissionsPort = { list: async () => ROWS, open: async () => ({ kind: "nepoznato" }) };
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    const render = (names: Record<string, string>) => act(async () => root!.render(h(HostContext.Provider,
+      { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names, skupno: port }))));
+    await render({});
+    await click(box(t.selectAll));
+    await click(button(t.return));
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+    const dialog = () => document.querySelector("dialog")!;
+    await click(button(t.send.return, dialog()));
+    expect(send.mock.calls[0]![0]).toMatchObject({ ids: ["doc-a", "doc-b"], expectedSubmissionIds: [RECEIPT_A, RECEIPT_B] });
+    await render(NAMES);
+    expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    await click(button(t.cancel, dialog()));
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    await click(button(t.send.return, dialog()));
+    expect(send.mock.calls[1]![0]).toMatchObject({ ids: ["doc-b", "doc-a"], expectedSubmissionIds: [RECEIPT_B, RECEIPT_A] });
   });
 
   it("blocks only returns when the snapshot has a newer revision", async () => {

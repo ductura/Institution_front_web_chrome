@@ -59,7 +59,7 @@ function SubmissionsForAssignment(
   { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava }: TeacherSubmissionsProps,
 ) {
   const region = useRegion("hr");
-  const [list, setList] = useState<ListState>(null);
+  const [list, setList] = useState<(NonNullable<ListState> & { refresh?: "pending" | "failed" }) | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [openPanel, setPanel] = useState<VersionPanel>(null);
   const read = forAssignment(list, assignmentId)?.read ?? null;
@@ -81,11 +81,25 @@ function SubmissionsForAssignment(
   const dates = published.assignmentId === assignmentId ? published.dates : new Map<string, string>();
   const choose = (keys: Selection) => setSelected({ assignmentId, keys: pruneTo(keys, subjects) });
 
+  const refreshList = () => {
+    setPanel(null);
+    setShown(null);
+    setList(previous => previous && { ...previous, refresh: "pending" });
+    setAttempt(n => n + 1);
+  };
+
   useEffect(() => {
     let active = true;
-    void port.list(assignmentId)
-      .then((next) => { if (active) setList({ assignmentId, read: next }); })
-      .catch(() => { if (active) setList({ assignmentId, read: { kind: "nepoznato" } }); });
+    void port.list(assignmentId).catch(() => ({ kind: "nepoznato" as const })).then(next => {
+      if (!active) return;
+      // A transient error must not unmount the dialog's draft. Access failures still clear the list.
+      setList(previous => next.kind === "nepoznato" && previous?.refresh === "pending"
+        ? { ...previous, refresh: "failed" } : { assignmentId, read: next });
+      if (next.kind === "ready") {
+        const listed = new Set(next.rows.map(row => row.studentId));
+        setSelected(previous => ({ assignmentId, keys: new Set([...previous.keys].filter(key => listed.has(key))) }));
+      }
+    });
     return () => { active = false; };
   }, [port, assignmentId, attempt]);
 
@@ -112,10 +126,13 @@ function SubmissionsForAssignment(
         : read.rows.length === 0 ? <p className="meta">{text.empty}</p>
           : (
             <>
-            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} />}
-            {objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
+            {list?.refresh === "pending" && <p role="status">{text.loading}</p>}
+            {list?.refresh === "failed" && <p role="alert">{text.unavailable} <Button tone="secondary" size="small" onClick={refreshList}>{text.retry}</Button></p>}
+            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno}
+              onRefreshList={refreshList} listBlocked={list?.refresh !== undefined} />}
+            {list?.refresh === undefined && objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
               onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
-            <FocusList key={assignmentId} items={read.rows}>{visible=>
+            {list?.refresh === undefined && <FocusList key={assignmentId} items={read.rows}>{visible=>
             <div className={styles.list}><TaskCardList label={text.caption}>
               {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
@@ -125,7 +142,7 @@ function SubmissionsForAssignment(
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
             </TaskCardList></div>}
-            </FocusList>
+            </FocusList>}
             </>
           )}
     </Card>
@@ -138,7 +155,7 @@ function SubmissionsForAssignment(
       </>
     )}
     {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)}
-      onRefresh={() => { setPanel(null); setList(null); setAttempt((n) => n + 1); }} />}
+      onRefresh={refreshList} />}
     </>
   );
 }
