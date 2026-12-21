@@ -222,16 +222,24 @@ export function emptyStudioDraft(view: ReturnType<typeof useLiveView>["view"]): 
 
 type LiveWorkProps = { documentId: string; workHref: string; session: SessionMark };
 
-function LiveWork(props: LiveWorkProps) {
-  // Unmount the reader and its subscriptions together when teacher.work.get refuses access.
+function DeniedLiveWork({ reason }: { reason: WorkAccessLost }) {
+  return <WorkStatus title={VIEWS.live.title}><PageState kind="empty" text={t.liveView.connection[reason]} /></WorkStatus>;
+}
+
+export function LiveWork(props: LiveWorkProps) {
+  // Unmount the reader and its subscriptions when either read refuses access.
   const [lost, setLost] = useState<WorkAccessLost | null>(null);
-  if (lost) return <WorkStatus title={VIEWS.live.title}><PageState kind="empty" text={t.liveView.connection[lost]} /></WorkStatus>;
+  if (lost) return <DeniedLiveWork reason={lost} />;
   return <LiveReader {...props} onAccessLost={setLost} />;
 }
 
 function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkProps & { onAccessLost: (reason: WorkAccessLost) => void }) {
   const rubricCall = useMemo(() => createApi(), []);
   const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
+  const denied = view.connection === "signedOut" || view.connection === "notFound" ? view.connection : null;
+  useEffect(() => {
+    if (denied !== null) onAccessLost(denied);
+  }, [denied, onAccessLost]);
   const stopped = liveStopped(view);
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
@@ -276,6 +284,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
     if (view.document && range) setDraft(anchorForSelection(view.document, range.nodeId, range.start, range.end));
   };
 
+  if (denied !== null) return <DeniedLiveWork reason={denied} />;
   return (
     <MobileReview>
       <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
