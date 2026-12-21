@@ -15,12 +15,10 @@
 .live :global(article.sheet) :global([data-teacher-work-links]) {
   margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); font-size: 13px;
 }
-/* Keep the live state in the shared save slot. Unlike a student, the teacher
-   needs to be able to leave student preview even after rotating the phone. */
+/* Keep the live state in the shared save slot. */
 @media (max-width: 640px) {
   .live header[data-teacher-live] .stamp { display: inline-flex; padding-inline: 2px; font-size: 12px; }
   .live .stamp > svg { display: none; }
-  .live header[data-teacher-live] button[data-student-switch] { display: inline-flex; }
 }
 @media (min-width: 390px) and (max-width: 430px) {
   .live header[data-teacher-live] .stamp > svg { display: block; }
