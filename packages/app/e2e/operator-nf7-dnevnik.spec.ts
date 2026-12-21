@@ -7,10 +7,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-// The platform operator is no role of the institution: the session carries it as a field of its own (SRV #1865).
+// The operator and the application's administrator are no roles of the institution: the session carries each as a field of its own (SRV #1865).
 const ME = (accounts: string[]) => ({
-  roles: accounts.filter((account) => account !== "operator"),
+  roles: accounts.filter((account) => account !== "operator" && account !== "app_admin"),
   ...(accounts.includes("operator") ? { operator: true } : {}),
+  ...(accounts.includes("app_admin") ? { appAdmin: true } : {}),
   displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },
 });
 const WARNING = "Za ovog studenta već postoji otvoren zahtjev za izvoz. Novi zahtjev nije zabilježen.";
@@ -130,6 +131,10 @@ for (const width of [390, 1280]) {
           ["Alati", "/operater/alati"],
           ["Postavke", "/operater/postavke"],
           ["Upute", "/operater/upute"],
+      ] },
+      { account: "app_admin", path: "/operater/postavke", heading: "Postavke", places: [
+          ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
+          ["Postavke", "/operater/postavke"],
       ] },
     ]) {
       test(`NF-O-STRANICE-PRAVA: the bar of ${account} lists its places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {

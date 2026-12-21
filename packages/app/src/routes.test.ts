@@ -394,9 +394,9 @@ describe("the pages kept by account, for every kind of account (ARH-B2)", () => 
     "/operater/stanje-sustava": ["operator", "network_engineer", "institution_admin"],
     [SYSTEM_TOPOLOGY]: ["operator", "network_engineer", "institution_admin"],
     "/operater/infrastruktura": ["operator", "network_engineer", "institution_admin"],
-    "/operater/sigurnosni-kljuc": ["operator", "network_engineer", "institution_admin"],
+    "/operater/sigurnosni-kljuc": ["operator", "network_engineer", "institution_admin", "app_admin"],
     "/operater/alati": ["network_engineer", "institution_admin"],
-    "/operater/postavke": ["network_engineer", "institution_admin"],
+    "/operater/postavke": ["network_engineer", "institution_admin", "app_admin"],
     "/operater/upute": ["network_engineer", "institution_admin"],
   };
   const KINDS = ["student", "teacher", "institution_admin", "network_engineer", "operator", "app_admin"] as const satisfies readonly AccountKind[];
@@ -461,6 +461,18 @@ describe("the pages kept by account, for every kind of account (ARH-B2)", () => 
     }
   });
 
+  it("open the settings and the key they link to to the application's administrator without another role, and nothing else of the network's (SRV #1860)", () => {
+    for (const role of [null, "student", "teacher"] as const) {
+      for (const path of [OPERATOR_SETTINGS, SECURITY_KEY]) expect(resolve(path, role, ["app_admin"])).toMatchObject({ kind: "page", page: { path } });
+      for (const path of [OPERATOR_TOOLS, OPERATOR_GUIDE, SYSTEM_HEALTH, INFRASTRUCTURE]) {
+        expect(resolve(path, role, ["app_admin"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+      }
+    }
+    expect(barFor(OPERATOR_SETTINGS, null, ["app_admin"])).toBe("operator");
+    // Their start stays the page that is theirs alone.
+    expect(resolve(OPERATOR_INDEX, null, ["app_admin"])).toEqual({ kind: "redirect", to: EDITOR_REPAIR });
+  });
+
   it("list in the administrator's bar the /operater places the server admits them to, under their own bar", () => {
     const places = placesFor("admin", undefined, ["institution_admin"]);
     expect(places.map((item) => item.href).filter((href) => href.startsWith("/operater/"))).toEqual([SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
@@ -493,8 +505,8 @@ describe("barFor (Figma 7. 12.)", () => {
     const listed = (kind: AccountKind) => placesFor("operator", undefined, [kind]).map((item) => item.href);
     expect(listed("operator")).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS]);
     expect(listed("network_engineer")).toEqual([SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
-    expect(listed("app_admin")).toEqual([]);
-    for (const kind of ["operator", "network_engineer"] as const) {
+    expect(listed("app_admin")).toEqual([SECURITY_KEY, OPERATOR_SETTINGS]);
+    for (const kind of ["operator", "network_engineer", "app_admin"] as const) {
       for (const href of listed(kind)) expect(resolve(href, null, [kind])).toMatchObject({ kind: "page", page: { path: href, current: href } });
     }
   });

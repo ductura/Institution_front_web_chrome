@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
-import { NETWORK_ACCOUNTS } from "../../../routes";
+import { SETTINGS_ACCOUNTS } from "../../../routes";
 import { INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_SETTINGS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
 import { scopeOf } from "../sessions-live/read";
 import { operatorSettingsMessages } from "../settings/messages.hr";
@@ -54,7 +54,7 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
           {link(LIVE_SESSIONS, t.sessions.link)}
           {link(SYSTEM_EVENTS, t.events.link)}
           {link(SECURITY_KEY, t.securityKey)}
-          {NETWORK_ACCOUNTS.some((kind) => accounts.includes(kind)) && link(OPERATOR_SETTINGS, operatorSettingsMessages.title)}
+          {SETTINGS_ACCOUNTS.some((kind) => accounts.includes(kind)) && link(OPERATOR_SETTINGS, operatorSettingsMessages.title)}
         </ul>
       </nav>
     </>

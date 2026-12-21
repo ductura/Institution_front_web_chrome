@@ -180,14 +180,17 @@ export const INFRASTRUCTURE_PERMISSION_ACCOUNTS: readonly AccountKind[] = ["oper
 export const EDITOR_REPAIR_ACCOUNTS: readonly AccountKind[] = ["app_admin"];
 /** ops.sessions-live.get for the operator, institution.sessions-live.get for the faculty's administrator; no one else. */
 export const LIVE_SESSIONS_ACCOUNTS: readonly AccountKind[] = ["operator", "institution_admin"];
-/** The network's tools, settings and handbook: the network engineer's and the faculty's administrator's (Daniel 10. 12.), not the operator's. */
+/** The network's tools and handbook: the network engineer's and the faculty's administrator's (Daniel 10. 12.), not the operator's. */
 export const NETWORK_ACCOUNTS: readonly AccountKind[] = ["network_engineer", "institution_admin"];
+/** The settings: read by the accounts above and by the application's administrator, who alone writes the level network_security (settings.*). */
+export const SETTINGS_ACCOUNTS: readonly AccountKind[] = [...NETWORK_ACCOUNTS, "app_admin"];
 /**
- * The state of the system (public probes), the security key (any session; the operator confirms the second factor
- * there) and the infrastructure board. The board's numbers need the grant "infrastruktura", which the operator does
+ * The state of the system (public probes) and the infrastructure board. The board's numbers need the grant "infrastruktura", which the operator does
  * not hold: it opens the board for the link to the page that grants it, and the board shows the server's refusal.
  */
 export const SYSTEM_ACCOUNTS: readonly AccountKind[] = ["operator", "network_engineer", "institution_admin"];
+/** The security key is any session's on the server (auth.webauthn-*); the settings link the application's administrator to it. */
+export const SECURITY_KEY_ACCOUNTS: readonly AccountKind[] = [...SYSTEM_ACCOUNTS, "app_admin"];
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -370,14 +373,14 @@ export const PAGES: readonly Page[] = [
   { path: OPERATOR_LOG, label: operatorLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_LOG },
   // NF-O-ALARMI-WEB: the alarms and incidents, reached from the state of the system.
   { path: ALARMS, label: alarmsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: ALARMS },
-  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: SYSTEM_ACCOUNTS, current: SECURITY_KEY },
+  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: SECURITY_KEY_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: LIVE_SESSIONS_ACCOUNTS, current: LIVE_SESSIONS },
   // MI-ALATI-WEB: the audited tools; the faculty's administrator has all the network engineer has (Daniel 10. 12.), the server decides each run.
   { path: OPERATOR_TOOLS, label: toolsMessages.title, kind: "pending", roles: [], accounts: NETWORK_ACCOUNTS, current: OPERATOR_TOOLS },
   // MI-POSTAVKE: the network engineer's settings in one place, open to the faculty's administrator as well (Daniel 10. 12.:
-  // the administrator has everything the network engineer has); the server decides each level (404 when not theirs).
-  { path: OPERATOR_SETTINGS, label: operatorSettingsMessages.title, kind: "pending", roles: [], accounts: NETWORK_ACCOUNTS, current: OPERATOR_SETTINGS },
+  // the administrator has everything the network engineer has) and to the application's administrator (SRV #1860); the server decides each level.
+  { path: OPERATOR_SETTINGS, label: operatorSettingsMessages.title, kind: "pending", roles: [], accounts: SETTINGS_ACCOUNTS, current: OPERATOR_SETTINGS },
   // MI-UPUTE: the network engineer's handbook, static text.
   { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: NETWORK_ACCOUNTS, current: OPERATOR_GUIDE },
   // OPER-PREKIDAC (Daniel 10. 12.): one switch for the whole system, so the operator alone opens it, not the faculty's
