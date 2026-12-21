@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
 import styles from "../InstitutionPanels.module.css";
-import { ToolRow } from "../Plain";
+import { ToolRow } from "../ToolRow";
 import type { InstitutionCourse, TeacherRoles } from "../reads";
 import { displayName } from "../views";
 import { handoverCandidates, handOverCourse, type HandoverOutcome } from "./handover";

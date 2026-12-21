@@ -31,7 +31,8 @@ import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessag
 import { HandoverTool } from "./course-handover/HandoverTool";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
-import { PlainFailed, PlainSection, ToolRow } from "./Plain";
+import { PlainFailed, PlainSection } from "./Plain";
+import { ToolRow } from "./ToolRow";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
 import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
