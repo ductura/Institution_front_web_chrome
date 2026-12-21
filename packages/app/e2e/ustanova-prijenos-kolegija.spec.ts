@@ -54,6 +54,7 @@ for (const theme of ["light", "dark"] as const) {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Ana Ogledna")).toBeVisible();
     await expect(dialog.getByText("Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju i u njegovim grupama.")).toBeVisible();
+    await expect(dialog.getByText("Mentorstva dosadašnjeg nositelja ostaju nepromijenjena.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Odustani" })).toBeFocused();
     expect(fake.posts).toEqual([]);
     expect(await serious(page)).toEqual([]);

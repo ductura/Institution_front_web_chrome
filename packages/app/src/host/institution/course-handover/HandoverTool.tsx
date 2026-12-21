@@ -57,7 +57,7 @@ export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: 
 
   const working = phase === "working";
   const unknown = phase === "unknown";
-  const points = [course.holder === null ? t.points.noHolder : t.points.ends, t.points.students, t.points.trail];
+  const points = [...(course.holder === null ? [t.points.noHolder] : [t.points.ends, t.points.mentorships]), t.points.students, t.points.trail];
   return (
     <section aria-label={`${t.heading}: ${course.name}`}>
       <h3>{t.heading}</h3>

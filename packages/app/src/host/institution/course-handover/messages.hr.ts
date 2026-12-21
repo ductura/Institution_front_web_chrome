@@ -12,6 +12,7 @@ export const handoverMessages = {
   previous: "Dosadašnji nositelj",
   points: {
     ends: "Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju i u njegovim grupama.",
+    mentorships: "Mentorstva dosadašnjeg nositelja ostaju nepromijenjena.",
     noHolder: "Kolegij sada nema nositelja, pa nikome ne završava članstvo.",
     students: "Studenti kolegija dobit će obavijest da se nositelj promijenio.",
     trail: "Prijenos se upisuje u revizijski trag, s vama kao izvršiteljem.",

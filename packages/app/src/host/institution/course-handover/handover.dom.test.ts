@@ -98,6 +98,7 @@ describe("course handover", () => {
     expect(said).toContain("Ana Ogledna");
     expect(said).toContain("Ivo Primjer");
     expect(said).toContain("Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju");
+    expect(said).toContain("Mentorstva dosadašnjeg nositelja ostaju nepromijenjena.");
     expect((await axe.run(host, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
     await click(t.cancel, dialog()!);
     expect(dialog()).toBeNull();
@@ -125,6 +126,7 @@ describe("course handover", () => {
     await ask();
     expect(dialog()!.textContent).toContain(t.points.noHolder);
     expect(dialog()!.textContent).not.toContain(t.points.ends);
+    expect(dialog()!.textContent).not.toContain(t.points.mentorships);
   });
 
   it("tells an unread teacher list from a team without another teacher", async () => {
