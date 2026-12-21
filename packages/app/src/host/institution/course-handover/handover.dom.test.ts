@@ -111,9 +111,11 @@ describe("course handover", () => {
     const said = dialog()!.textContent;
     expect(said).toContain("Ana Ogledna");
     expect(said).toContain("Ivo Primjer");
-    expect(said).toContain("Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju");
-    expect(said).toContain("Mentorstva dosadašnjeg nositelja ostaju nepromijenjena.");
-    for (const point of [t.points.works, t.points.worksEnd, t.points.notified]) expect(said).toContain(point);
+    expect(said).toContain("Ana Ogledna Odmah gubi pristup kolegiju, grupama i radovima. Mentorstva ostaju.");
+    expect(said).toContain("Ivo Primjer Odmah vidi sve radove kolegija, i one već započete.");
+    for (const line of ["Ogledni seminar", t.notified, t.trail]) expect(said).toContain(line);
+    // The way back comes first in the order of reading and has the focus.
+    expect([...dialog()!.querySelectorAll("button")].map((b) => b.textContent).filter((label) => label === t.cancel || label === t.action)).toEqual([t.cancel, t.action]);
     expect((await axe.run(host, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
     await click(t.cancel, dialog()!);
     expect(dialog()).toBeNull();
@@ -123,7 +125,7 @@ describe("course handover", () => {
   it("sends one handover, says it and shows the new holder from a fresh read", async () => {
     const world = await mount();
     await confirm();
-    expect(world.writes).toEqual([{ holderId: IVO }]);
+    expect(world.writes).toEqual([{ holderId: IVO, expectedHolderId: ANA }]);
     expect(world.reads).toBe(2);
     expect(text()).toContain(t.done.replace("{name}", "Ivo Primjer").replace("{course}", "Ogledni seminar"));
     expect(text()).toContain("Nositelj: Ivo Primjer");
@@ -137,14 +139,13 @@ describe("course handover", () => {
   });
 
   it("does not say a membership ends when the course has no holder", async () => {
-    await mount({ holder: null });
+    const world = await mount({ holder: null });
     await ask();
-    expect(dialog()!.textContent).toContain(t.points.noHolder);
-    expect(dialog()!.textContent).not.toContain(t.points.ends);
-    expect(dialog()!.textContent).not.toContain(t.points.mentorships);
-    expect(dialog()!.textContent).not.toContain(t.points.worksEnd);
-    expect(dialog()!.textContent).not.toContain(t.points.notified);
-    expect(dialog()!.textContent).toContain(t.points.notifiedNew);
+    expect(dialog()!.textContent).toContain(t.previous + t.nobody);
+    for (const line of [t.loses, t.notified]) expect(dialog()!.textContent).not.toContain(line);
+    for (const line of [t.gains, t.notifiedNew]) expect(dialog()!.textContent).toContain(line);
+    await click(t.action, dialog()!);
+    expect(world.writes).toEqual([{ holderId: IVO, expectedHolderId: null }]);
   });
 
   it("reads the recorded list once per page, not at every opening", async () => {
@@ -180,6 +181,29 @@ describe("course handover", () => {
   });
 
   it.each([
+    ["the person just sent is a success", ivo, t.done.replace("{name}", "Ivo Primjer")],
+    ["somebody else is said, with the new holder in the row", iva, t.failed.changed],
+  ])("a 409 whose course now belongs to %s; nothing is sent again", async (_, holder, line) => {
+    const world = await mount({}, (path, w) => {
+      if (path !== PATH) return undefined;
+      w.holder = holder;
+      return refusal(409);
+    });
+    await confirm();
+    expect(text()).toContain(line.replace("{course}", "Ogledni seminar"));
+    expect(text()).toContain(`Nositelj: ${holder.name.givenName} ${holder.name.familyName}`);
+    expect(world.writes).toHaveLength(1);
+    expect(dialog()).toBeNull();
+  });
+
+  it("leaves a 409 unknown when the course cannot be read again", async () => {
+    const world = await mount({}, (path, w) => path === PATH ? refusal(409) : path.endsWith("/admin/courses") && w.writes.length > 0 ? refusal(503) : undefined);
+    await confirm();
+    expect(dialog()!.textContent).toContain(t.failed.unknown);
+    expect(world.writes).toHaveLength(1);
+  });
+
+  it.each([
     ["pass", factor({ confirmed: true })], ["code", factor()], ["enrol", factor({ totp: "none" })], ["locked", factor({ locked: true })],
   ] as const)("explains a 403 when the second factor says %s", async (gate, state) => {
     const world = await mount({}, (path) => path === PATH ? refusal(403) : path.endsWith("/auth/second-factor") ? Response.json(state) : undefined);
@@ -202,7 +226,7 @@ describe("course handover", () => {
 
   it("sends nothing for an identifier that is not one", async () => {
     const fetch = vi.fn();
-    expect(await handOverCourse("kolegij", IVO, { fetchImpl: fetch })).toEqual({ kind: "invalid" });
+    expect(await handOverCourse({ courseId: "kolegij", name: "Ogledni seminar", students: 0, holder: ana, team: [], groups: [] }, "2026/2027", IVO, { fetchImpl: fetch })).toEqual({ kind: "invalid" });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

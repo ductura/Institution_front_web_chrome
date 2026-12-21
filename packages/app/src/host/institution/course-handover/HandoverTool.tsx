@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog, KeyValueList, Select } from "@ductura/ui";
+import { Button, Dialog, LinkArrow, Select } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
@@ -10,11 +10,14 @@ import { ToolRow } from "../ToolRow";
 import type { InstitutionCourse } from "../reads";
 import { displayName } from "../views";
 import { handoverCandidates, handOverCourse, readInstitutionTeachers, type HandoverOutcome, type InstitutionTeacher } from "./handover";
+import own from "./HandoverTool.module.css";
 import { handoverMessages as t } from "./messages.hr";
 
 type Refused = Extract<HandoverOutcome, { kind: "refused" }>;
 type Props = {
   readonly course: InstitutionCourse;
+  /** The academic year on the screen: after a 409 the course is read again from it. */
+  readonly year: string;
   readonly unnamed: string;
   /** The panel says the outcome and reads the courses again. */
   readonly onSettled: (change: { ok: boolean; text: string } | null) => void;
@@ -22,7 +25,7 @@ type Props = {
 };
 
 /** ARH-D4: hands the course over to any teacher of the institution, after a confirmation that says who loses and who gains access. */
-export function HandoverTool({ course, unnamed, onSettled, onEnded }: Props) {
+export function HandoverTool({ course, year, unnamed, onSettled, onEnded }: Props) {
   const stepUp = useStepUp();
   const [teachers, setTeachers] = useState<readonly InstitutionTeacher[] | "loading" | "failed">("loading");
   const [chosen, setChosen] = useState("");
@@ -55,7 +58,7 @@ export function HandoverTool({ course, unnamed, onSettled, onEnded }: Props) {
     inFlight.current = true;
     setRefused(null);
     setPhase("working");
-    const outcome = await handOverCourse(course.courseId, person.personId);
+    const outcome = await handOverCourse(course, year, person.personId);
     inFlight.current = false;
     if (outcome.kind === "unknown") return setPhase("unknown");
     setPhase(null);
@@ -70,11 +73,7 @@ export function HandoverTool({ course, unnamed, onSettled, onEnded }: Props) {
 
   const working = phase === "working";
   const unknown = phase === "unknown";
-  const p = t.points;
-  const points = [
-    ...(course.holder === null ? [p.noHolder, p.works, p.notifiedNew] : [p.ends, p.worksEnd, p.mentorships, p.works, p.notified]),
-    p.students, p.trail,
-  ];
+  const previous = course.holder === null ? null : displayName(course.holder.name, unnamed);
   return (
     <ToolRow label={`${t.heading}: ${course.name}`} heading={t.heading} toggle={t.open} toggleFor={course.name} onOpen={() => void load()}
       form={candidates.length === 0 ? (
@@ -98,22 +97,33 @@ export function HandoverTool({ course, unnamed, onSettled, onEnded }: Props) {
         error={unknown ? t.failed.unknown : undefined}
         actions={unknown ? (
           <>
-            <Button onClick={() => { leave(); onSettled(null); }}>{t.check}</Button>
             <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
+            <Button onClick={() => { leave(); onSettled(null); }}>{t.check}</Button>
           </>
         ) : (
           <>
-            <Button busy={working} onClick={() => void run()}>{t.action}</Button>
             <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
+            <Button busy={working} onClick={() => void run()}>{t.action}</Button>
           </>
         )}>
-        <KeyValueList items={[
-          { id: "course", label: t.course, value: course.name },
-          ...(course.holder === null ? [] : [{ id: "previous", label: t.previous, value: displayName(course.holder.name, unnamed) }]),
-          { id: "next", label: t.label, value: name },
-        ]} />
-        <div role="status">{working ? <p>{t.working}</p> : null}</div>
-        {unknown ? null : <ul>{points.map((point) => <li key={point}>{point}</li>)}</ul>}
+        <p className={own.course}>{course.name}</p>
+        <div className={own.change}>
+          <div className={own.previous}><p>{t.previous}</p><p>{previous ?? t.nobody}</p></div>
+          <span className={own.arrow} aria-hidden="true"><LinkArrow /></span>
+          <div><p>{t.label}</p><p>{name}</p></div>
+        </div>
+        <div>
+          <div role="status">{working ? <p>{t.working}</p> : null}</div>
+          {unknown ? null : (
+            <>
+              <ul className={own.effects}>
+                {previous === null ? null : <li><strong>{previous}</strong> {t.loses}</li>}
+                <li><strong>{name}</strong> {t.gains}</li>
+              </ul>
+              <p className={own.note}>{previous === null ? t.notifiedNew : t.notified} {t.trail}</p>
+            </>
+          )}
+        </div>
       </Dialog>
     </ToolRow>
   );

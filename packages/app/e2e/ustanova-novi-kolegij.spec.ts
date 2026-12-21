@@ -134,7 +134,7 @@ test("the administrator makes the course of 2027/2028 from the course of 2026/20
   await expect(page.getByText(/Kolegij „Ogledni seminar” je izrađen za akademsku godinu 2027\.\/2028\./)).toBeVisible();
   await expect(page.getByText(/Prenesi zadatke u drugi kolegij/)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByLabel("Akademske godine")).toHaveValue("2027/2028");
+  await expect(page.getByLabel("Akademska godina", { exact: true })).toHaveValue("2027/2028");
   expect(fake.posts).toEqual([{ name: "Ogledni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: T1, groups: ["Grupa A", "Grupa B"] }]);
 });
 

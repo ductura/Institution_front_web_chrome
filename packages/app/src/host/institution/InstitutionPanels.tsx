@@ -557,7 +557,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
               <p className={styles.line}>{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>
               <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
               <StudentActions />
-              <HandoverTool course={course} unnamed={unnamed} onSettled={settled} onEnded={ended} />
+              <HandoverTool course={course} year={year} unnamed={unnamed} onSettled={settled} onEnded={ended} />
               <ActionRow label={`${nc.nextYear.heading}: ${course.name}`} heading={nc.nextYear.heading} action={(
                 <RowAction opens aria-label={`${nc.nextYear.action}, ${course.name}`} onClick={() => {
                   const fields = nextYearFields(course, year);

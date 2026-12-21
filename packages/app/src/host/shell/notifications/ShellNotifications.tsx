@@ -64,12 +64,12 @@ const HISTORY_LIMIT = 5;
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications(props: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+export default function ShellNotifications(props: { base: Base; staff?: boolean; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
   // Drop both pending reads and displayed data when the signed-in person changes.
   return <OwnerNotifications key={props.owner} {...props} />;
 }
 
-function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
+function OwnerNotifications({ base, staff, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const region = useRegion("hr");
   const alive = useRef(true);
@@ -274,7 +274,7 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn, region)}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, staff)), deadlines, withdrawn, region)}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}

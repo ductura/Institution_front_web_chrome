@@ -323,8 +323,8 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
   }
 }
 
-/** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, or the questionnaires. */
-export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null }): string {
+/** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, or the questionnaires. A handover reaches the teachers too. */
+export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null }, staff = false): string {
   const id = encodeURIComponent(item.targetId);
   switch (item.kind) {
     case "assignment_version":
@@ -335,7 +335,7 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
     case "submission_recorded":
       return `/student/radni-prostor/${id}/predaja/potvrda`;
     case "course_handover":
-      return "/student/moji-kolegiji";
+      return staff ? "/nastavnik/moji-kolegiji" : "/student/moji-kolegiji";
     case "course_announcement":
       return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}#objava-${id}`;
     case "questionnaire_opened":

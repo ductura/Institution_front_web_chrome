@@ -35,9 +35,9 @@
   block-size: 7px;
   border: solid currentColor;
   border-width: 0 1.6px 1.6px 0;
-  transform: rotate(-45deg);
+  transform: translateX(-3px) rotate(-45deg);
 }
-.toggle[aria-expanded="true"]::before { transform: translateY(-2px) rotate(45deg); }
+.toggle[aria-expanded="true"]::before { transform: translate(1.5px, -2px) rotate(45deg); }
 .toggle:is(:hover, :focus-visible) { color: var(--ink); }
 
 /* A quiet line among the tools of a course. */
