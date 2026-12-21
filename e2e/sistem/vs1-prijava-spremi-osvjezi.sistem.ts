@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, test, type APIResponse, type BrowserContext, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test, type APIResponse, type Browser, type BrowserContext, type Page, type Request, type Response } from '@playwright/test';
 
 import {
   verifySignedEvidenceReceiptV2,
@@ -316,6 +316,17 @@ function pick(values: Values): Values {
 
 test('pilot: offline unos dočeka povrat veze i potvrđena se revizija otvara u svježem pregledniku', async ({ browser, context, page }) => {
   test.setTimeout(120_000);
+  await verifyOfflineRecovery(browser, context, page, 'same-tab');
+});
+
+test('pilot: zatvorena kartica nakon povratka veze sprema offline unos točno jednom', async ({ browser, context, page }) => {
+  test.setTimeout(120_000);
+  await verifyOfflineRecovery(browser, context, page, 'reopened-tab');
+});
+
+async function verifyOfflineRecovery(
+  browser: Browser, context: BrowserContext, page: Page, mode: 'same-tab' | 'reopened-tab',
+) {
   const marker = `Ogledni unos bez mreže (${randomUUID()}).`;
   await signInDemoStudent(page);
   const [opened, workPath] = await Promise.all([
@@ -346,23 +357,38 @@ test('pilot: offline unos dočeka povrat veze i potvrđena se revizija otvara u 
     await expect(chip).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
     await expect(chip).not.toContainText(ON_SERVER);
 
+    let active = page;
+    if (mode === 'reopened-tab') {
+      // Keep origin storage, but not the original tab or its editor in memory.
+      await page.close({ runBeforeUnload: false });
+      expect(page.isClosed()).toBe(true);
+      active = await context.newPage();
+      await context.setOffline(false);
+    }
     const [commit] = await Promise.all([
-      page.waitForResponse((response) =>
+      active.waitForResponse((response) =>
         carries(response.request(), marker) && response.status() !== 426, { timeout: 35_000 }),
-      context.setOffline(false),
+      mode === 'reopened-tab' ? active.goto(workPath) : context.setOffline(false),
     ]);
     const result = await commit.json().catch(() => null);
     expect(commit.status(), 'stvarni odgovor lokalnog Institution_servera').toBe(200);
     expect(result).toMatchObject({
       status: expect.stringMatching(/^(committed|duplicate)$/), revision: expect.any(Number),
     });
-    expect(result.revision).toBeGreaterThan(baseline.currentRevision);
+    if (mode === 'reopened-tab') {
+      expect(result).toMatchObject({ status: 'committed', revision: baseline.currentRevision + 1 });
+    } else {
+      expect(result.revision).toBeGreaterThan(baseline.currentRevision);
+    }
     const sent = commit.request().postDataJSON();
     expect(sent.documentId).toBe(baseline.documentId);
     const bytes = Buffer.from(sent.document, 'base64');
     const text = documentText(bytes);
     expect(text.split(marker)).toHaveLength(2);
-    await expect(chip).toHaveText(ON_SERVER, { timeout: 30_000 });
+    const activeEditor = active.getByRole('textbox', { name: 'Tekst rada', exact: true });
+    const activeChip = active.locator('footer[aria-label="Stanje rada"]').locator('[data-tone]').first();
+    await expect(activeEditor).toContainText(marker);
+    await expect(activeChip).toHaveText(ON_SERVER, { timeout: 30_000 });
 
     const fresh = await browser.newContext({ baseURL: webOrigin });
     try {
@@ -386,4 +412,4 @@ test('pilot: offline unos dočeka povrat veze i potvrđena se revizija otvara u 
   } finally {
     await context.setOffline(false);
   }
-});
+}
