@@ -71,15 +71,16 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__plan span { margin-inline-end: auto; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters small {
-  min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 12.4px var(--ff-ui);
+  min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 .775rem var(--ff-ui);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b { font-weight: 600; }
 /* Filters. */
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; gap: 4px; overflow-x: auto; margin: 8px 0; border-block-end: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; align-items: center; gap: 19px; overflow-x: auto; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
-  position: relative; display: flex; align-items: center; gap: 5px; justify-content: center; white-space: nowrap; flex: 1 0 auto; min-block-size: 44px; padding: 0; border: 0; border-radius: 0;
-  background: none; color: var(--ink-2); font: 500 .86rem var(--ff-ui);
+  position: relative; display: flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
+  background: none; color: var(--ink-2); font: 500 .86rem/1.52 var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter:hover,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"] { background: none; color: var(--accent); }
@@ -118,7 +119,7 @@
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__step:enabled:hover { color: var(--accent); background: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__step:disabled { opacity: .45; cursor: default; }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot > span { margin-inline-start: 3px; color: var(--ink-3); font-size: 13px; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot > span { margin-inline-start: 3px; color: var(--ink-3); font: 500 .78rem var(--ff-ui); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask {
   margin-inline-start: auto; min-block-size: 39px; padding: 8px 11px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--card); color: var(--ink); font: 550 .855rem/1.28 var(--ff-ui);
 }
@@ -148,7 +149,7 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write:hover { color: var(--accent); background: none; }
 .mentor-tab__who { display: grid; min-inline-size: 0; flex: 1; line-height: 1.48; }
 .mentor-tab__who b { font: 600 .91rem/1.48 var(--ff-ui); }
-.mentor-tab__who small { margin: 0; color: var(--ink-2); font-size: .84rem; }
+.mentor-tab__who small { margin: 0; color: var(--ink-3); font-size: .84rem; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots:hover { color: var(--accent); }
 /* The sample's two icon buttons: "Konzultacije" in the heading (the old people icon) and "Zapisnici konzultacija" in the person row. */
@@ -184,6 +185,7 @@
     padding: 12px var(--mentor-pad) var(--mentor-bottom);
   }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { padding: 10px 0; gap: 9px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter { min-block-size: 44px; padding-block: 0; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 7px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
@@ -191,6 +193,7 @@
 
 /* ED-OGL-1 and ED-OGL-5: the sample's mobile.css values for the right panel, literally (1200, 1090, 760, 382, low landscape). */
 @media (max-width: 1200px) {
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { gap: 13px; }
   :root[data-editor-look] [data-panel-scroll] .right-tabs { --mentor-pad: 13px; }
   :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 10px; }
 
