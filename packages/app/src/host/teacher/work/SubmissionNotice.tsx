@@ -15,6 +15,7 @@ export function SubmissionNotice({ verdict, submission, onContinue }: {
 }) {
   if (verdict === "ok") return null;
   if (verdict === "checking") return <p role="status">{t.checking}</p>;
+  if (verdict === "unshown") return <p role="status">{t.unshown} <a href={submission.href} target="_blank" rel="noopener noreferrer">{t.open}</a></p>;
   if (verdict === "unknown") return <LoadAlert body={t.unknown} retry={{ label: t.retry, onRetry: () => void submission.recheck() }} />;
   const shown = boundOf(submission.target) !== undefined;
   return <>

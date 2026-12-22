@@ -275,7 +275,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // ARH-C2: a grade and a level go to the submission on screen; the text of a draft changes all the time, its state does not.
   const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? `${view.hash}` : "draft",
-    href: workHref, enabled: !stopped && view.document !== null });
+    href: workHref, enabled: !stopped });
   // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
   // Use only the verified bytes on the page. A receipt can predate the current draft.
   const sources = useMemo(() => stopped ? [] : studioSources(view.document), [stopped, view.document]);

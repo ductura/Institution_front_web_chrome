@@ -10,9 +10,9 @@ export type LiveSubmission =
   | { readonly kind: "none" }
   | { readonly kind: "unknown" };
 
-/** The live submission against the revision on screen. */
+/** The live submission against the revision on screen. `unshown`: submitted, but that revision is not confirmed (or no text is on screen). */
 export type SubmissionTarget =
-  | { readonly kind: "none" | "checking" | "unknown" }
+  | { readonly kind: "none" | "checking" | "unknown" | "unshown" }
   /** `ready`: the live submission is on screen. `other`: another revision is. */
   | { readonly kind: "ready" | "other"; readonly id: string };
 
@@ -26,7 +26,7 @@ export interface ShownSubmission {
 
 /** What a form was filled in for: a submission, or null for a work that was not submitted. Set at the first input. */
 export type Bound = string | null;
-export type Verdict = "ok" | "checking" | "unknown" | "other" | "new" | "withdrawn";
+export type Verdict = "ok" | "checking" | "unknown" | "unshown" | "other" | "new" | "withdrawn";
 export type Refusal = Exclude<Verdict, "ok">;
 
 export type LiveRead = (documentId: string) => Promise<LiveSubmission>;
@@ -42,7 +42,7 @@ export async function readLiveSubmission(documentId: string): Promise<LiveSubmis
 export function targetOf(live: LiveSubmission | null, revision: number | null): SubmissionTarget {
   if (live === null) return { kind: "checking" };
   if (live.kind !== "submission") return { kind: live.kind };
-  if (revision === null) return { kind: "checking" };
+  if (revision === null) return { kind: "unshown" };
   return { kind: live.revision === revision ? "ready" : "other", id: live.id };
 }
 
@@ -53,7 +53,7 @@ export function boundOf(target: SubmissionTarget): Bound | undefined {
 
 export function judge(bound: Bound | undefined, target: SubmissionTarget): Verdict {
   switch (target.kind) {
-    case "checking": case "unknown": return target.kind;
+    case "checking": case "unknown": case "unshown": return target.kind;
     case "none": return typeof bound === "string" ? "withdrawn" : "ok";
     default:
       if (bound !== undefined && bound !== target.id) return "new";

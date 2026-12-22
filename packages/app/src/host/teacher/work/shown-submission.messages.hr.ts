@@ -2,6 +2,7 @@
 export const shownSubmissionHr = {
   checking: "Provjeravamo koja je predaja prikazana.",
   unknown: "Nismo mogli provjeriti koja je predaja posljednja. Ništa nije spremljeno, a vaš je unos ostao u obrascu.",
+  unshown: "Rad je predan, ali nije potvrđeno koja je predaja prikazana, pa se za nju ne može spremiti.",
   retry: "Provjeri ponovno",
   other: "Prikazana verzija nije posljednja predaja, pa se za nju ne može spremiti.",
   new: "Stigla je nova predaja. Ništa nije spremljeno, a vaš je unos ostao u obrascu.",

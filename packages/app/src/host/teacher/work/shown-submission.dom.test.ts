@@ -14,7 +14,7 @@ describe("the target", () => {
   it("is ready only when the live submission is the revision on screen", () => {
     expect(targetOf(live("s1", 2), 2)).toEqual({ kind: "ready", id: "s1" });
     expect(targetOf(live("s1", 2), 1)).toEqual({ kind: "other", id: "s1" });
-    expect(targetOf(live("s1", 2), null)).toEqual({ kind: "checking" });
+    expect(targetOf(live("s1", 2), null)).toEqual({ kind: "unshown" });
     expect(targetOf(null, 2)).toEqual({ kind: "checking" });
   });
   it("never reads an unknown state as an unsubmitted work", () => {
@@ -26,7 +26,7 @@ describe("the target", () => {
 describe("judge", () => {
   it.each([
     ["s1", { kind: "ready", id: "s1" }, "ok"], ["s1", { kind: "ready", id: "s2" }, "new"], ["s1", { kind: "other", id: "s2" }, "new"],
-    ["s1", { kind: "other", id: "s1" }, "other"], [undefined, { kind: "other", id: "s2" }, "other"], ["s1", { kind: "none" }, "withdrawn"],
+    ["s1", { kind: "other", id: "s1" }, "other"], [undefined, { kind: "other", id: "s2" }, "other"], ["s1", { kind: "unshown" }, "unshown"], ["s1", { kind: "none" }, "withdrawn"],
     [null, { kind: "none" }, "ok"], [null, { kind: "ready", id: "s1" }, "new"], ["s1", { kind: "unknown" }, "unknown"],
   ] as const)("input for %s on %o is %s", (bound, target, verdict) => { expect(judge(bound, target)).toBe(verdict); });
 });
@@ -71,6 +71,14 @@ describe("useShownSubmission", () => {
     root ??= createRoot(document.createElement("div"));
     await act(async () => { root!.render(h(Probe, props)); });
   };
+
+  it("answers for a work with no text on screen: gradable when unsubmitted, unshown when submitted", async () => {
+    await render({ read: async () => ({ kind: "none" }), revision: null, snapshot: "" });
+    expect(seen.target).toEqual({ kind: "none" });
+    act(() => root!.unmount()); root = undefined;
+    await render({ read: async () => live("s1"), revision: null, snapshot: "" });
+    expect(seen.target).toEqual({ kind: "unshown" });
+  });
 
   it("reads again when the text on screen changes and drops the earlier answer meanwhile", async () => {
     let finish!: (value: LiveSubmission) => void;

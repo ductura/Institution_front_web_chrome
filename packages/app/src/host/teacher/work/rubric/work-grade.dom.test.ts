@@ -163,7 +163,7 @@ describe("WorkGrade", () => {
       expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
     });
 
-    it.each([["checking", n.checking], ["unknown", n.unknown]] as const)("takes no input while the submission is %s", async (kind, text) => {
+    it.each([["checking", n.checking], ["unknown", n.unknown], ["unshown", n.unshown]] as const)("takes no input while the submission is %s", async (kind, text) => {
       const host = await open(table(() => ok(state(null))), shownFixture({ kind }));
       expect(host.textContent).toContain(text);
       expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
