@@ -31,7 +31,8 @@ async function show(next: () => Promise<Response>) {
   await act(async () => {});
 }
 const text = () => host!.textContent ?? "";
-const rowsCount = () => host!.querySelectorAll("tbody tr").length;
+const rowsCount = () => host!.querySelectorAll("ol li").length;
+const timeline = () => host!.querySelector("ol");
 const click = async (label: string) => { await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); };
 const set = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -47,21 +48,21 @@ describe("ActionLogPage", () => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     await act(async () => { root!.render(h(ActionLogPage)); });
-    expect(host.querySelector("table")).toBeNull();
+    expect(host.querySelector("ol")).toBeNull();
     expect(host.querySelector("[aria-busy='true']")).not.toBeNull();
   });
 
   it("prazno: kaže da nema radnji i nema filtara", async () => {
     await show(async () => Response.json({ entries: [], truncated: false }));
     expect(text()).toContain(t.emptyTitle);
-    expect(host!.querySelector("form")).toBeNull();
+    expect(host!.querySelector("[role='search']")).toBeNull();
   });
 
   it("greška: poruka i ponovni pokušaj čita opet", async () => {
     let calls = 0;
     await show(async () => (calls++ === 0 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ entries: [entry(1)], truncated: false })));
     expect(text()).toContain(t.unavailable);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     await click(t.retry);
     await act(async () => {});
     expect(rowsCount()).toBe(1);
@@ -70,7 +71,7 @@ describe("ActionLogPage", () => {
   it.each([401, 403])("odbijeno %s: kaže da nema ovlasti, bez tablice i bez ponovnog pokušaja", async (status) => {
     await show(async () => Response.json({ error: "forbidden" }, { status }));
     expect(text()).toContain(t.denied);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(false);
   });
 
@@ -78,14 +79,14 @@ describe("ActionLogPage", () => {
     await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Ogledna" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
     expect(text()).toContain("Ana Ogledna (administrator fakulteta)");
     expect(rowsCount()).toBe(2);
-    await set(field(t.filterRole), "operator");
+    await click(t.roleChoices.operator);
     expect(rowsCount()).toBe(1);
-    await set(field(t.filterRole), "");
+    await click(t.filterAll);
     await set(field(t.filterName), "izmisljena");
     expect(rowsCount()).toBe(1);
     await set(field(t.filterName), "nitko");
     expect(text()).toContain(t.noMatchTitle);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     await click(t.filterReset);
     expect(rowsCount()).toBe(2);
   });
@@ -100,6 +101,22 @@ describe("ActionLogPage", () => {
     expect(text()).toContain("Stranica 2 od 2");
     await set(field(t.filterAction), "rule_published");
     expect(text()).toContain("Stranica 1 od 2");
+  });
+
+  it("vremenska lista: najnovija radnja je prva, subjekt samo kad ga poslužitelj da", async () => {
+    await show(async () => Response.json({ truncated: false, entries: [entry(1), entry(3, { actorName: "Ana Ogledna", action: "role_confirmed", subjectRole: "teacher" })] }));
+    const items = [...host!.querySelectorAll("ol li")].map((li) => li.textContent ?? "");
+    expect(items[0]).toContain(`${t.subject}: nastavnik`);
+    expect(items[1]).not.toContain(t.subject);
+    expect(host!.querySelector("figure")?.textContent).toContain(t.perDay);
+    expect(text()).not.toContain(t.partNote);
+  });
+
+  it("graf prati filtre, a skraćen popis kaže da je najstariji dan možda nepotpun", async () => {
+    await show(async () => Response.json({ truncated: true, entries: [entry(1), entry(2, { actorRole: "operator" })] }));
+    expect(text()).toContain(t.partNote);
+    await set(field(t.filterName), "nitko");
+    expect(host!.querySelector("figure")).toBeNull();
   });
 
   it("odgovor sa studentskim poljem izvan ugovora je 'nedostupno', ne prikaz", async () => {
