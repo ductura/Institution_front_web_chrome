@@ -44,3 +44,20 @@ describe("F4-NAS-R16 revision due read", () => {
     expect(await readFrame(DOCUMENT, options)).toMatchObject({ kind: "ready", facts: { revisionDue: { round: 1, dueAt: "2026-11-20T22:59:00.000Z" } } });
   });
 });
+
+it.each([[401, "signedOut"], [403, "notFound"], [404, "notFound"], [503, "unavailable"]] as const)(
+  "classifies status %i from the primary work read", async (status, kind) => {
+    const sent: string[] = [];
+    const result = await readFrame(DOCUMENT, { baseUrl: ORIGIN, fetchImpl: async (input) => {
+      sent.push(new URL(String(input)).pathname);
+      return json(status, { error: "x", code: "unexpected", messageKey: "errors.x", status, requestId: "00000000-0000-4000-8000-000000000000" });
+    } });
+    expect(sent).toEqual([`/api/v1/teacher/works/${DOCUMENT}`]);
+    expect(result.kind).toBe(kind);
+  },
+);
+
+it("does not mistake a missing revision deadline for a missing work", async () => {
+  expect(await readFrame(DOCUMENT, server(() => json(404, {})).options))
+    .toMatchObject({ kind: "ready", facts: { revisionDue: null } });
+});

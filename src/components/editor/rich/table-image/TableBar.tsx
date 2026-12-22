@@ -57,7 +57,7 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
       {toggle("landscape", t.landscape, table.landscape, t.landscapeTitle)}
       {merged
         ? <Button tone="quiet" onClick={() => onAction("unmerge")}>{t.unmerge}</Button>
-        : <Button tone="quiet" busy={!canMerge} title={t.mergeNote} onClick={() => onAction("merge")}>{t.merge}</Button>}
+        : <Button data-merge-cells="" tone="quiet" busy={!canMerge} title={t.mergeNote} onClick={() => onAction("merge")}>{t.merge}</Button>}
       {colour(t.headerFill, table.headerFill, !table.header, onHeaderFill, t.headerFillShort)}
       {colour(t.cellFill, (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color, covered, onCellFill)}
     </div>

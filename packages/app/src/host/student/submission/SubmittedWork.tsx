@@ -11,6 +11,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "@/client/api";
 
+import { coreExtensionsFor } from "../../../../../editor-core/src/editor/schema";
 import { SheetLiterature, type LiteratureEditor } from "../../editor/bibliography/student/SheetLiterature";
 import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
@@ -85,6 +86,7 @@ function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedE
     const editor = new Editor({
       element,
       extensions: source.extensions,
+      enableCoreExtensions: coreExtensionsFor(source.extensions),
       content: source.content as never,
       editable: false,
       injectCSS: false, // app/prosemirror.css

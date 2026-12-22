@@ -54,10 +54,10 @@ function useCoursesRead(withStates: boolean): [CoursesRead | null, () => void] {
     let live = true;
     setRead(null);
     void (async () => {
-      const r = await readCourses(createApi() as unknown as CoursesCall, withStates);
+      const r = await readCourses(createApi(), withStates);
       // WEB-STUDENT-KOLEGIJI: add the enrolled courses without a task; a failed read leaves the task-only list.
       const merged: CoursesRead = r.kind === "ready"
-        ? { ...r, courses: mergeEnrollments(r.courses, await readEnrollments(() => createApi() as unknown as EnrollmentsCall)) }
+        ? { ...r, courses: mergeEnrollments(r.courses, await readEnrollments(() => createApi())) }
         : r;
       if (live) setRead(merged);
     })();

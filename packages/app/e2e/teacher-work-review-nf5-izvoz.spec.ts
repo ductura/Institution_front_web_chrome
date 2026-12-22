@@ -1,11 +1,10 @@
 // WEB-NF5-IZVOZ-MOB (NF-5 PG-11, PG-12, PG-13): export, print, the phone and accessibility of "Pregled rada", against
 // a fake institution server. Invented work, student and course only; no request leaves the browser.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "./fixtures/test";
 
-import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
+import { assignmentId, documentId, profileBody, receiptPath, signed, studentId } from "./fixtures/confirmed-review";
 
 import { axe, setTheme } from "./a11y/check";
 import { exportMessages as x } from "../src/host/teacher/work/review/export-messages.hr";
@@ -16,15 +15,7 @@ const BYTES = Buffer.from("%PDF-1.7 izmisljeni rad za e2e izvoza");
 const PDF = { filename: "rad.pdf", pdfBase64: BYTES.toString("base64"), outputSha256: createHash("sha256").update(BYTES).digest("hex"),
   format: "pdf", reportHash: null, docxBase64: "UEsDBA==", noticeKey: "workExport.plainPdf" };
 
-const vectors = JSON.parse(readFileSync(
-  new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
-)) as typeof ContractVectors;
-const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
-const profileBody = { ...profile, roles: ["teacher"] };
-const documentId = "rad-izmisljeni-pregled";
 const previousId = "rad-izmisljeni-prethodni";
-const assignmentId = "00000000-0000-4000-8000-0000000000a1";
-const studentId = "00000000-0000-4000-8000-0000000000e1";
 const review = `/aplikacija/nastavnik/rad/${documentId}/pregled`;
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -51,8 +42,9 @@ async function fakeServer(page: Page, { practice = false }: { practice?: boolean
         assignments: [{ id: assignmentId, title: "Lokalni mediji", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
           dueAt: "2026-11-30T22:59:00.000Z", currentVersion: 1, enrolledStudents: 12 }],
       }] } });
+      case receiptPath: return route.fulfill({ json: signed });
       case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: {
-        documentId, studentId, studentName: "Student A", assignmentId, state: "nije_predano", prevDocumentId: previousId, nextDocumentId: null,
+        documentId, studentId, studentName: "Student A", assignmentId, state: "predano", prevDocumentId: previousId, nextDocumentId: null,
       } });
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return practice
         ? route.fulfill({ status: 409, json: { error: "practice_assignment" } }) : route.fulfill({ json: { eligible: true } });
@@ -78,7 +70,6 @@ async function fakeServer(page: Page, { practice = false }: { practice?: boolean
   });
   return { failDetails: () => { detailsFail = true; }, recoverDetails: () => { detailsFail = false; } };
 }
-
 
 test("PG-11: „Izvezi PDF rada” downloads the file the server vouched for and says its fingerprint", async ({ page }) => {
   await fakeServer(page);

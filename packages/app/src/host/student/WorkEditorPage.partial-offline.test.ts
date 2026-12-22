@@ -34,6 +34,9 @@ vi.mock("../../../../../src/client/api.ts", async (original) => ({
   },
   browserTransport: async () => { throw new TypeError("Failed to fetch"); },
 }));
+vi.mock("../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts", () => ({
+  readSubmittedWork: async () => ({ kind: "session-expired" }),
+}));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({
   default: ({ noticeAcknowledged }: { noticeAcknowledged: boolean }) =>
@@ -136,8 +139,26 @@ it.each(["student.assignments.get", "student.mentored-assignments.get", "student
     answers.set(op, { ok: false, status: 401, code: "session_expired" });
     expect(await open()).toBeNull();
     expect(signIn).toHaveBeenCalledOnce();
+    // Navigation to sign-in can fail when the last connection drops.
+    expect(localStorage.getItem(FRAME_KEY_PREFIX + id)).toBeNull();
+    expect(localStorage.getItem(OPEN_KEY_PREFIX + id)).not.toBeNull();
+    answers.clear();
+    act(() => root.unmount());
+    root = createRoot(host);
+    expect(await open()).toBeNull();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
   },
 );
+
+it("forgets the frame if the session expires while reading the submission receipt", async () => {
+  answers.set("student.assignments.get", ok(assignments(false)));
+  answers.set("student.mentored-assignments.get", ok({ assignments: [] }));
+  answers.set("student.assignment-work.get", ok(work("submitted")));
+  expect(await open()).toBeNull();
+  expect(signIn).toHaveBeenCalledOnce();
+  expect(localStorage.getItem(FRAME_KEY_PREFIX + id)).toBeNull();
+  expect(localStorage.getItem(OPEN_KEY_PREFIX + id)).not.toBeNull();
+});
 
 it("forgets the stale frame after a mentor refusal even when courses fail and work is offline", async () => {
   answers.set("student.assignments.get", { ok: false, status: 503, code: "unavailable" });

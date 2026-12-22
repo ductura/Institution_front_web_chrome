@@ -84,24 +84,31 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
     requestOf(op, assignmentId, key.current, plan, draft, opened?.ids);
   const ready = view.phase === "form" || view.phase === "failed";
 
+  // Names may arrive after opening. Only a confirmed conflict permits a new
+  // receipt for the same student and document when the teacher reopens.
+  const canRestoreDraft = () => {
+    if (!opened || !ids || opened.assignmentId !== assignmentId || (!conflict && view.phase !== "form")) return false;
+    const previous = new Map(opened.plan.sent.map(({ id, subject }, i) => [subject.key, { id, receipt: opened.ids[i] }]));
+    return selected.sent.length === previous.size && selected.sent.every(({ id, subject }, i) => {
+      const before = previous.get(subject.key);
+      return before?.id === id && (conflict || before.receipt === ids[i]);
+    });
+  };
+
   const open = (next: SkupnoOp) => {
     if (next === "return") {
       if (!assignmentId || !ids) return;
       setOpened({ assignmentId, plan: selected, ids });
     } else setOpened(null);
     key.current = newKey();
-    // A name lookup may reorder the same recipients. Only a new dialog can bind the new order.
-    const previous = new Map(opened?.plan.sent.map(({ id, subject }) => [subject.key, id]));
-    if (next !== "return" || !conflict || opened?.assignmentId !== assignmentId ||
-        selected.sent.length !== previous.size || selected.sent.some(({ id, subject }) => previous.get(subject.key) !== id)) {
-      setDraft(EMPTY_DRAFT);
-    }
+    if (next !== "return" || !canRestoreDraft()) setDraft(EMPTY_DRAFT);
     setView({ phase: "form" });
     setOp(next);
   };
   const close = () => {
     if (view.phase === "sending") return;
     if (op === "return" && conflict) refresh();
+    else if (sameRecipients || !canRestoreDraft()) setOpened(null);
     setOp(null);
   };
 

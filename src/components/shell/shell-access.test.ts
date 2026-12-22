@@ -39,7 +39,9 @@ describe("shell role from /me (WEB-08)", () => {
   });
 
   it("asks /me with the cookie's transport and maps every answer", async () => {
-    const student = server(200, { roles: ["student"], institution: { displayName: "Ogledni fakultet" } });
+    const student = server(200, {
+      roles: ["student"], institution: { slug: "izm", displayName: "Ogledni fakultet" }, displayName: null, journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+    });
     expect(await readShellAccessWith("s=1", BASE, student)).toEqual({ kind: "signedIn", role: "student", institution: "Ogledni fakultet" });
     expect(String((student as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[0])).toBe(`${BASE}/api/v1/me`);
     expect(await readShellAccessWith("s=1", BASE, server(403, { error: "no_role" }))).toEqual({ kind: "noRole" });

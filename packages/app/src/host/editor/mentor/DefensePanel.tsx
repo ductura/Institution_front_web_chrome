@@ -7,6 +7,7 @@ import { ActionRow, Button, Select, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { EMPTY_THREAD, parseThread } from "../left/left-model";
+import { DefenseSlides } from "../defense-slides/DefenseSlides";
 import { useDeviceValue } from "../left/use-left";
 
 import { defenseInputOf, defenseText, parseDefense, type DefenseNode } from "./defense-model";
@@ -58,6 +59,7 @@ export function DefensePanel({ workId, doc, onCopy }: {
       {unsaved && <p role="status">{t.unsaved}</p>}
       {note === "copied" && <p role="status">{t.copied}</p>}
       {note === "copyFailed" && <p role="alert">{t.copyFailed}</p>}
+      <DefenseSlides key={workId} workId={workId} doc={doc} onCopy={onCopy} />
       <Rehearsal workId={workId} question={thread.question} doc={doc} />
     </div>
   );

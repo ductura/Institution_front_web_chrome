@@ -11,6 +11,7 @@ vi.mock("../views/ViewDefaultsSettings", () => ({ ViewDefaultsSettings: () => "P
 vi.mock("../teaching/TeachingDefaultsSettings", () => ({ TeachingDefaultsSettings: () => "Nastava" }));
 vi.mock("../shortcuts/ShortcutsSettings", () => ({ ShortcutsSettings: () => "Prečaci" }));
 vi.mock("../display/DisplaySettings", () => ({ DisplaySettings: () => "Izgled" }));
+vi.mock("../calendar/CalendarFeedSettings", () => ({ CalendarFeedSettings: () => "Kalendar" }));
 vi.mock("./ProfileFaceSettings", () => ({ ProfileFaceSettings: () => "Slika" }));
 vi.mock("../../account/SecondFactorSettings", () => ({ SecondFactorSettings: () => "Potvrda" }));
 vi.mock("../../shell/notifications/NotificationSettingsForm", () => ({ NotificationSettingsForm: () => "Obavijesti" }));
@@ -33,8 +34,8 @@ async function mount(selected: HostValue["role"]) {
 it("links each student preference to a distinct focus target without hiding sections", async () => {
   const host = await mount("student");
   const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("nav a"));
-  expect(links).toHaveLength(8);
-  expect(new Set(links.map(a => a.hash)).size).toBe(8);
+  expect(links).toHaveLength(9);
+  expect(new Set(links.map(a => a.hash)).size).toBe(9);
   for (const link of links) {
     const target = host.querySelector<HTMLElement>(link.hash)!;
     target.focus();
@@ -42,6 +43,7 @@ it("links each student preference to a distinct focus target without hiding sect
   }
   expect(host.querySelector("#postavke-prikazi")?.textContent).toContain("Prikazi");
   expect(host.querySelector("#postavke-obavijesti")?.textContent).toContain("Obavijesti");
+  expect(host.querySelector("#postavke-kalendar")?.textContent).toContain("Kalendar");
   expect(host.textContent).not.toContain("Nastava");
 });
 
@@ -50,5 +52,6 @@ it.each(["teacher", "admin"] as const)("keeps the %s profile and notification de
   expect(host.querySelector("nav")).toBeNull();
   expect(host.querySelectorAll("#postavke-obavijesti")).toHaveLength(1);
   expect(host.querySelector("#postavke-prikazi")).toBeNull();
+  expect(host.textContent).not.toContain("Kalendar");
   expect(host.textContent?.includes("Nastava")).toBe(selected === "teacher");
 });

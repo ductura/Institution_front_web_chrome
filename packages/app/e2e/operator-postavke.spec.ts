@@ -5,10 +5,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
+import { me } from "./fixtures/me";
 
 type Vector = { route: string; name: string; response: { status: number; body?: unknown } };
 const body = (route: string, name: string) => (vectors as Vector[]).find((v) => v.route === route && v.name === name)!.response.body;
-const ME_OF = (roles: string[]) => ({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME_OF = (roles: string[]) => (me({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const ME = ME_OF(["network_engineer"]);
 
 async function settingsServer(page: Page, network: { status: number; json: unknown } = { status: 200, json: body("settings.values.get", "network-security-bounded") }) {
