@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api.ts";
 import { announceSecondFactor, DroppedRequestError } from "../../../../../src/client/second-factor-signal.ts";
+import { accountSecondFactorMessages } from "../account/messages.hr";
+import { ActionResult, ConfirmAction } from "../shared/actions/ActionResult";
+import { useActionList } from "../shared/actions/action-list";
+import { settleWrite } from "../shared/actions/write-outcome";
 import { CodeEntry } from "./CodeEntry";
 import { secondFactorMessages as t } from "./messages.hr";
 import { PageCover } from "./PageCover";
@@ -271,6 +275,90 @@ describe("a request the server refuses for the missing second factor (ARH-W1)", 
     expect(page.seen).toMatchObject({ mounted: 1, answers: [404] });
     expect(page.server.sent).toBe(2);
     expect(await violations()).toEqual([]);
+  });
+  it("keeps the unsent text while the second factor is being switched on, and after", async () => {
+    const ENROL = { kind: "ready", state: { ...STATE, totp: "none" } } as const satisfies StateRead;
+    const page = await open([DOWN, ENROL, CONFIRMED], "second_factor_enrolment_required");
+    Object.assign(page.port, {
+      enrol: async () => ({ kind: "started", secret: "A".repeat(32), otpauthUri: `otpauth://totp/Ductura?secret=${"A".repeat(32)}&issuer=Ductura` }),
+      confirmEnrolment: async () => ({ kind: "codes", codes: ["ABCD-EFGH-IJKL-MNOP"] }),
+    } satisfies Partial<SecondFactorPort>);
+    const kept = comment();
+    kept.value = "Nedovršen komentar";
+    await click(button(accountSecondFactorMessages.start));
+    await giveCode("123456");
+    expect(cover()!.textContent).toContain("ABCD-EFGH-IJKL-MNOP");
+    expect(comment()).toBe(kept);
+    page.server.open = true;
+    await click(button(accountSecondFactorMessages.codes.done));
+    await page.settle();
+    expect(cover()).toBeNull();
+    expect(comment()).toBe(kept);
+    expect(kept.value).toBe("Nedovršen komentar");
+    expect(page.seen).toMatchObject({ mounted: 1, answers: [404] });
+  });
+  it.each([
+    ["locked", { kind: "ready", state: { ...STATE, locked: true } }],
+    ["unreadable", DOWN],
+  ] as const)("keeps the unsent text while the state is %s, and after", async (_, blocked) => {
+    const page = await open([DOWN, blocked, blocked, CONFIRMED], "second_factor_required");
+    const kept = comment();
+    kept.value = "Nedovršen komentar";
+    await click(button(t.gate.checkAgain));
+    expect(cover()).not.toBeNull();
+    page.server.open = true;
+    await click(button(t.gate.checkAgain));
+    await page.settle();
+    expect(cover()).toBeNull();
+    expect(comment()).toBe(kept);
+    expect([kept.value, page.seen.mounted]).toEqual(["Nedovršen komentar", 1]);
+  });
+  it("holds an action with its dialog and what is typed in both, sends it once more after the code and says it is done", async () => {
+    const fake = fakePort([OPEN, ASKS, CONFIRMED]);
+    let confirmed = false;
+    let sent = 0;
+    const api = createApi({
+      baseUrl: "https://ductura.example.invalid",
+      fetchImpl: async () => {
+        sent += 1;
+        return confirmed ? new Response(null, { status: 204 })
+          : new Response(JSON.stringify({ code: "forbidden", reason: "second_factor_required" }), { status: 403, headers: { "content-type": "application/json" } });
+      },
+    });
+    function Actions() {
+      const [asked, setAsked] = useState(false);
+      const list = useActionList(async () => ({ kind: "ok" as const, value: ["stavka"] }));
+      const send = () => list.act(() => settleWrite(() => api("notifications.read.post", {
+        params: { id: "00000000-0000-4000-8000-000000000001" }, query: undefined, body: undefined })), { done: "Uklonjeno." });
+      return createElement("main", null, createElement(ActionResult, { actions: list, hold: asked }),
+        createElement("input", { id: "comment" }), createElement("button", { onClick: () => setAsked(true) }, "Ukloni"),
+        createElement(ConfirmAction, { actions: list, open: asked, title: "Ukloniti?", confirmLabel: "Potvrdi", onConfirm: send, onClose: () => setAsked(false),
+          children: createElement("input", { id: "reason" }) }));
+    }
+    const settle = async () => { for (let turn = 0; turn < 5; turn += 1) await flush(); };
+    await mount(createElement(Shell, { port: fake.port, page: createElement(Actions) }));
+    await settle();
+    comment().value = "Nedovršen komentar";
+    await click(button("Ukloni"));
+    const reason = document.querySelector<HTMLInputElement>("#reason")!;
+    reason.value = "Razlog";
+    await click(button("Potvrdi"));
+    await settle();
+    const screen = document.querySelector<HTMLElement>(`dialog[aria-label="${t.gate.title}"]`)!;
+    expect(screen.contains(document.activeElement)).toBe(true);
+    expect(document.querySelector("#reason")).toBe(reason);
+    expect([reason.value, comment().value, sent]).toEqual(["Razlog", "Nedovršen komentar", 1]);
+    confirmed = true;
+    const field = screen.querySelector("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "123456");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { screen.querySelector("form")!.requestSubmit(); });
+    await settle();
+    expect(screen.isConnected).toBe(false);
+    expect([comment().value, sent]).toEqual(["Nedovršen komentar", 2]);
+    expect(document.activeElement?.textContent).toBe("Uklonjeno.");
   });
   it("gives the focus back to the field the person was writing in", async () => {
     const page = await open([DOWN, CONFIRMED, ASKS, CONFIRMED], "second_factor_required");
