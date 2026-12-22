@@ -89,7 +89,8 @@ import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
-import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { studentLeftSections } from "../editor/chapter-length/student-left-sections";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
 import { readTemplate } from "./start-work/template-port";
@@ -345,7 +346,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-CIJELI (prototype `#fnlist`, `#bib`): the notes and "Literatura" under the text; the rail card stays.
               sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
             }}
-            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
+            leftSections={({ documentId }) => ({ ...studentLeftSections(assignmentId, documentId, read.dueAt, workspaceDueAt(read), courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
               // This is the current student's assignment, never infer an author for an offline frame.
               workAuthor: kept !== null ? null : displayName ?? null,
               workKind: workKindLabel(read.workType),
