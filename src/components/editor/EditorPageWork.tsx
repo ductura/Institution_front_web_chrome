@@ -15,7 +15,7 @@
  */
 
 import { useHelpViewRequest } from "./help/help-request";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { ReadingSlot } from "./WorkspaceTopBar";
@@ -41,6 +41,7 @@ import { EditorHelpMenu } from "./help/EditorHelpMenu";
 import helpStyles from "./help/EditorHelp.module.css";
 import editorLayoutStyles from "./layout/Layout.module.css";
 import { EditorNotices } from "./help/EditorNotices";
+import { dictationRunning, watchDictationRunning } from "./addons/dictation/running";
 import { AssistantComingSoonCard } from "./assistant/coming-soon/AssistantComingSoonCard";
 import { EditorSourceProofs } from "./sources/proofs/editor-source-proofs";
 import StatusBar from "./StatusBar";
@@ -356,6 +357,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const { phase, state, receiptVerified } = useLocalSaveRead();
   const savingLocally = useLocalSavingOnDevice();
   const online = useOnline();
+  // DIKTAT-GOVOR-WEB-LOGIKA: while the microphone is on, the notice above the text says so and stops it.
+  const stopDictation = useSyncExternalStore(watchDictationRunning, dictationRunning, () => null);
   const pending = useLocalPending(online);
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
   const help = useEditorHelp();
@@ -420,7 +423,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       </>}>
       <EditorNotices notices={!online
         ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
-        : reconnected ? [{ kind: "reconnected", sending: reconnectText(pending) }] : []} />
+        : [...(reconnected ? [{ kind: "reconnected" as const, sending: reconnectText(pending) }] : []),
+          ...(stopDictation ? [{ kind: "dictation" as const, stop: stopDictation }] : [])]} />
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {hostSections?.sheetBottom?.(ctx)}

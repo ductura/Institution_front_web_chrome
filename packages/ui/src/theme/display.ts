@@ -103,11 +103,11 @@ export function saveDisplay(prefs: DisplayPrefs, storage: () => Pick<Storage, "s
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(DISPLAY_EVENT, { detail: prefs }));
 }
 
-/** Calls `listener` on a change in this tab (DISPLAY_EVENT) or in another one (storage). */
+/** Calls `listener` on a change in this tab (DISPLAY_EVENT) or in another one (storage; no key means it was cleared). */
 export function onDisplayChange(listener: (prefs: DisplayPrefs) => void): () => void {
   const own = (event: Event) => listener((event as CustomEvent<DisplayPrefs>).detail);
   const other = (event: StorageEvent) => {
-    if (event.key === DISPLAY_KEY) listener(parseDisplay(event.newValue));
+    if (event.key === DISPLAY_KEY || event.key === null) listener(parseDisplay(event.newValue));
   };
   window.addEventListener(DISPLAY_EVENT, own);
   window.addEventListener("storage", other);
@@ -127,5 +127,11 @@ export function reducedMotion(): boolean {
   }
 }
 
-/** `localStorage` behind a getter, because even reaching it can throw. */
-export const browserStorage = (): Storage | undefined => (typeof localStorage === "undefined" ? undefined : localStorage);
+/** `localStorage`, or undefined where there is none or the browser blocks it: even reaching it can throw. */
+export function browserStorage(): Storage | undefined {
+  try {
+    return typeof localStorage === "undefined" ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}

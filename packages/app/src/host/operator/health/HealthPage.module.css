@@ -18,8 +18,13 @@
   margin: 0;
 }
 
-/* The summary says "6 radi, 1 nije provjereno" in words, so a tile needs room for the sentence: on a narrow screen the two tiles stack. */
-div.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+/* The summary rows: the value on its own line in full ink, the detail muted under it. */
+.value { display: block; color: var(--ink); font-variant-numeric: tabular-nums; }
+.plainState { color: var(--ink-2); font-weight: 600; }
+
+/* A fact's value: on the right, at most half a line long, so the name always keeps its room; on a phone it goes under the name. */
+.fact { max-inline-size: 32rem; color: var(--ink-2); font-size: 0.875rem; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .fact { text-align: start; } }
 
 /* A version warning is its own row: the sentence and, beside it, "Osvježi". */
 .versionRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
@@ -37,26 +42,16 @@ div.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr
 .legend li { display: inline-flex; align-items: center; gap: var(--space-2, 8px); }
 .swatch { inline-size: 12px; block-size: 12px; border-radius: 3px; flex: none; }
 
-/* OP-EKRAN-STANJE: the parts of the system as small cards, as many side by side as the frame allows. */
-.parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: var(--space-3, 12px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+/* OP-EKRAN-STANJE: the parts of the system as flat rows, a thin line between them (the rhythm of the shared ListRow). */
+.parts { display: grid; margin: 0; padding: 0; list-style: none; }
 .part {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
-  gap: var(--space-1, 4px) var(--space-2, 8px);
-  padding: var(--space-3, 12px) var(--space-4, 16px);
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius-sm, 8px);
+  gap: 0 var(--space-3, 12px);
+  padding-block: var(--space-2, 8px);
 }
-
+.part + .part { border-block-start: 1px solid var(--rule-2); }
 .part > svg { margin-block-start: 3px; }
 .partName { margin: 0; color: var(--ink); font-weight: 600; }
 .partState { margin: 0; color: var(--ink-3); font-size: 0.875rem; white-space: nowrap; }
