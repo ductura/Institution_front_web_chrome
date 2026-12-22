@@ -72,6 +72,24 @@ describe("RubricMarks", () => {
     expect(host.textContent).not.toMatch(/\d+\s*\/\s*\d+|zbroj ukupno/i);
   });
 
+  it.each(["saved", "refused"])("closes the level and the note while the save is on its way, and opens them when it is %s", async (outcome) => {
+    let answer: (value: unknown) => void = () => undefined;
+    const call = client({ "teacher.work-rubric-mark.put": () => new Promise((resolve) => { answer = resolve; }) });
+    const host = await mount(call);
+    const note = host.querySelector("textarea")!;
+    const radio = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
+    await act(async () => { radio.click(); });
+    expect(note.disabled).toBe(false);
+    await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
+    await settle();
+    expect(note.matches(":disabled")).toBe(true);
+    expect(radio.matches(":disabled")).toBe(true);
+    await act(async () => { answer(outcome === "saved" ? ok({ criterionId: "k1", level: 1, note: null }) : { ok: false, status: 409, code: "conflict" }); });
+    await settle();
+    expect(note.matches(":disabled")).toBe(false);
+    expect(radio.checked).toBe(true);
+  });
+
   it("without a rubric shows no criteria but still offers the text for the student", async () => {
     const host = await mount(client({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }));
     expect(host.querySelector("ul")).toBeNull();
