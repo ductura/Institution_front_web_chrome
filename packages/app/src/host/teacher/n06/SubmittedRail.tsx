@@ -50,6 +50,9 @@ export default function SubmittedRail({ receipt, versions, outline, placed, open
   const at = new Date(receipt.submittedAt);
   const line = submittedVersions([...versions, { kind: "submission", revision: receipt.version, savedMinute: receipt.submittedAt }])
     .filter(({ revision }) => revision <= receipt.version).slice(0, 4).reverse();
+  // The name carries the visible labels in the order shown, so voice control can match them (WCAG 2.5.3).
+  const lineName = "Predane verzije, otvorena V" + receipt.version + ": "
+    + line.map(({ revision, savedMinute }) => "V" + revision + " " + shortDay.format(new Date(savedMinute))).join(" ");
   const tabs: readonly [SubmittedTab, string, number | null][] = [["contents", "Sadržaj", null], ["comments", "Komentari", open], ["tools", "Alati", null]];
   const pick = (next: SubmittedTab) => () => setTab(next);
   return <div className={s.rail}>
@@ -59,9 +62,9 @@ export default function SubmittedRail({ receipt, versions, outline, placed, open
         <span className={s.state}><Glyph name="done" size={13} />Predano</span>
       </div>
       <p className={s.when}><Glyph name="calendar" /><time dateTime={receipt.submittedAt}>{longDate.format(at)} u {clock.format(at)}</time></p>
-      {line.length > 0 && <button type="button" className={s.line} aria-haspopup="dialog" aria-label={"Predane verzije, otvorena V" + receipt.version} onClick={onVersions}>
+      {line.length > 0 && <button type="button" className={s.line} aria-haspopup="dialog" aria-label={lineName} onClick={onVersions}>
         {line.map(({ revision, savedMinute }) => <span key={revision} data-current={revision === receipt.version || undefined}>
-          <b>V{revision}</b><i aria-hidden="true" /><time dateTime={savedMinute}>{shortDay.format(new Date(savedMinute))}</time>
+          <b>V{revision}</b><i aria-hidden="true" />{" "}<time dateTime={savedMinute}>{shortDay.format(new Date(savedMinute))}</time>{" "}
         </span>)}
       </button>}
     </section>
