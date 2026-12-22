@@ -182,6 +182,9 @@ export const commentsHr = {
   submittedNote: "Rad je predan: komentare možete samo čitati.",
   proposalsLoading: "Učitavanje prijedloga nastavnika…",
   proposalsUnavailable: "Prijedlozi nastavnika trenutačno nisu dostupni.",
+  // ARH-E6: the teacher's direct edit this editor applied by itself, and one recorded as accepted whose text never arrived.
+  directApplied: "Nastavnikova izmjena unesena je u tekst.",
+  directNotApplied: (quote: string) => `Nastavnikova izmjena zabilježena je kao prihvaćena, ali nije unesena u tekst. Označeno mjesto: „${quote}”. Zamolite nastavnika da je pošalje ponovno.`,
   proposalsRefresh: "Osvježi prijedloge",
   proposalsReadOnly: "Rad je predan: prijedloge možete samo čitati.",
   // ED-98: the comment card on a phone (prototype text2.js `#t2card`).
