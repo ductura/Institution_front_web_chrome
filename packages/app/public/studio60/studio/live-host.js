@@ -192,7 +192,45 @@
     const original = targets.get(id);
     return original !== undefined && exit('studio-jump', { id: original });
   }
-  let summary = null, summaryTicket = 0, source = null;
+  let summary = null, summaryTicket = 0, source = null, pendingReturn = null;
+  function stopReturn() {
+    pendingReturn?.disconnect();
+    pendingReturn = null;
+  }
+  function remember(trigger) {
+    stopReturn();
+    source = trigger;
+  }
+  // The parent can ask before this frame is laid out again. Then focus once it is,
+  // unless the user has moved focus meanwhile.
+  function returnFocus(from) {
+    stopReturn();
+    const focus = () => {
+      const previous = ['portfolio','preview','example','replay'].includes(from) ? source : null;
+      source = null;
+      if (previous?.isConnected && previous.getClientRects().length) return previous.focus();
+      const button = from === 'rehearsal' ? '[data-sys=teacher]' :
+        from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
+        from === 'preview' ? '[data-sys=preview]' :
+        from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
+        from === 'mentors' ? '[data-do=cc-pair-open]' :
+        from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
+        from === 'peer' ? '[data-do=as-peer-assignment]' :
+        document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
+      document.querySelector(button)?.focus();
+    };
+    const hidden = () => !innerWidth || !document.documentElement.getClientRects().length;
+    if (!hidden() || typeof ResizeObserver !== 'function') return focus();
+    const started = document.activeElement;
+    pendingReturn = new ResizeObserver(() => {
+      const moved = document.activeElement !== started && document.activeElement !== document.body;
+      if (!moved && hidden()) return;
+      stopReturn();
+      if (moved) source = null;
+      else focus();
+    });
+    pendingReturn.observe(document.documentElement);
+  }
   function requestPortfolioSummary() {
     if (summary !== null) {
       summary = null;
@@ -208,12 +246,12 @@
       post('studio-microphone', { ticket: ++micTicket });
       return () => { if (onRecording === done) onRecording = null; };
     },
-    replay: (id, trigger) => { source = trigger; post('studio-replay', { nodeId: targets.get(id) }); },
+    replay: (id, trigger) => { remember(trigger); post('studio-replay', { nodeId: targets.get(id) }); },
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
     // Pointer activation need not focus the button. Return to the actual opener.
-    portfolio: trigger => { source = trigger; post('studio-portfolio'); },
+    portfolio: trigger => { remember(trigger); post('studio-portfolio'); },
     mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
     audio: (id, quote, note, audio) => {
       if(id===undefined)return post('studio-audio');
@@ -242,7 +280,7 @@
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
     example: (tool, trigger, selected) => {
-      source = trigger;
+      remember(trigger);
       const input = selected && tool !== 'peer' && practice(tool, selected);
       post('studio-example', { tool, practice: input ? { ...input, student: true } : null });
     },
@@ -309,27 +347,8 @@
       return;
     }
     if (input?.type === 'studio-resume') {
-      if (input.from === 'rehearsal') {
-        document.querySelector('[data-sys=teacher]')?.focus();
-        return;
-      }
       if (input.from === 'portfolio') requestPortfolioSummary();
-      if (['portfolio','preview','example','replay'].includes(input.from)) {
-        const previous = source;
-        source = null;
-        if (previous?.isConnected && previous.getClientRects().length) {
-          previous.focus();
-          return;
-        }
-      }
-      const button = input.from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
-        input.from === 'preview' ? '[data-sys=preview]' :
-        input.from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
-        input.from === 'mentors' ? '[data-do=cc-pair-open]' :
-        input.from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
-        input.from === 'peer' ? '[data-do=as-peer-assignment]' :
-        document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
-      document.querySelector(button)?.focus();
+      returnFocus(input.from);
       return;
     }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
@@ -340,6 +359,7 @@
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       ++summaryTicket;
+      stopReturn();
       pendingNotice = null;
       source = summary = null;
       visible = false;
@@ -357,6 +377,7 @@
     }
     document.documentElement.dataset.theme = input.theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.paper = input.paper === 'dark' ? 'dark' : 'light';
+    stopReturn();
     summary = source = null;
     visible = true;
     const paragraph = text(input.replayParagraph);
