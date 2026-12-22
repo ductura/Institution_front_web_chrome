@@ -70,7 +70,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
 
   const own = (all: Record<string, Form>, m: Mark): Form => (Object.hasOwn(all, m.criterionId) ? all[m.criterionId] : undefined) ?? { level: m.level, note: m.note ?? "", busy: false, message: null };
   const form = (m: Mark): Form => own(forms, m);
-  // From the state at the time of the change, so an answer never undoes what was typed while it was on its way.
+  // From the state at the time of the change, so an answer never undoes the input of another criterion.
   const patch = (m: Mark, next: Partial<Form>) => setForms((all) => ({ ...all, [m.criterionId]: { ...own(all, m), ...next } }));
 
   const shown = boundOf(submission.target);
@@ -115,7 +115,8 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
       <ul>
         {joinRows(read.rubric, marks).map(({ criterion, mark }) => {
           const f = form(mark);
-          // Input waits until the submission on screen is confirmed; a started one stays editable.
+          // Input waits until the submission on screen is confirmed; a started one stays editable. While a save is on its
+          // way level and note are both closed: the answer replaces the form, so anything entered meanwhile would be lost.
           const closed = f.busy || (f.bound === undefined && shown === undefined);
           const verdict = judge(f.bound, submission.target);
           const title = criterion?.title ?? t.unknownCriterion;
@@ -128,7 +129,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                   { value: NONE, label: t.noLevel },
                 ]}
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
-              <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={f.bound === undefined && shown === undefined}
+              <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
               <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
               {f.bound !== undefined && <SubmissionNotice verdict={verdict} submission={submission} unsure={f.unsure} onContinue={() => patch(mark, { bound: shown, message: null })} />}
