@@ -12,7 +12,7 @@
 //   the student may still accept the same suggestion by hand.
 import { SUGGESTION_ACCEPT_META, planAcceptance, type AcceptMeta, type ActionOutcome, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
-import type { DirectEditRead } from "../../student/direct-edit-setting/model";
+import type { DirectEditRead } from "../../shared/direct-edit-setting/model";
 
 type Editor = NonNullable<HostSectionContext["editor"]>;
 

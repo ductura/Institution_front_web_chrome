@@ -8,7 +8,7 @@ import { createTextAnchor } from "../../../../../editor-core/src/document/collab
 import { createEditorExtensions } from "../../../../../editor-core/src/editor/index.ts";
 import { SUGGESTION_ACCEPT_META, acceptanceTransaction, planAcceptance, type ActionOutcome, type Suggestion, type SuggestionState } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { originOfChange } from "../../../../../../src/components/editor/origin/origin-tracker.ts";
-import type { DirectEditRead } from "../../student/direct-edit-setting/model";
+import type { DirectEditRead } from "../../shared/direct-edit-setting/model";
 import { RETRY_MS, TEACHER_SUGGESTION_AUTO_APPLY, WRITING_PAUSE_MS, autoApply, type AutoApply } from "./auto-apply";
 
 const NODE = "0f8e2a64-1b3c-4d5e-8f60-718293a4b5c6";

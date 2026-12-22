@@ -27,7 +27,7 @@ import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAccepta
 
 import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { watchReviewUpdates } from "../../../../../../src/components/review-updates.ts";
-import { directEditPort } from "../../student/direct-edit-setting/port";
+import { directEditPort } from "../../shared/direct-edit-setting/port";
 import { TEACHER_SUGGESTION_AUTO_APPLY, autoApply, type AutoApply } from "./auto-apply";
 import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
