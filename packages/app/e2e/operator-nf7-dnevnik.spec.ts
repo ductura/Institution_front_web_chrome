@@ -237,6 +237,18 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
     return [box(count).top - box(table).bottom, box(note).top - box(count).bottom, box(nav).top - box(note).bottom];
   });
   for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
+  // "Stranica 1 od 3" stands apart from its buttons, side by side or wrapped.
+  const wide = page.viewportSize()!;
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: wide.height });
+    const apart = await page.getByRole("navigation", { name: "Stranice dnevnika radnji" }).evaluate((nav) => {
+      const boxes = [...nav.children].map((el) => el.getBoundingClientRect());
+      return boxes.slice(1).map((box, n) => Math.max(box.left - boxes[n]!.right, box.top - boxes[n]!.bottom));
+    });
+    expect(apart).toHaveLength(2);
+    for (const gap of apart) expect(gap, `${width} px`).toBeGreaterThanOrEqual(8);
+  }
+  await page.setViewportSize(wide);
   // Over one server page the columns do not sort, and the page says why.
   const note = page.getByText("Najnovije radnje su prve. Za razvrstavanje suzite popis filtrima.");
   await expect(note).toBeVisible();

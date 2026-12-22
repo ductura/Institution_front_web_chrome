@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useLocale } from "../../../i18n";
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { actionLogMessages as t } from "./messages.hr";
 import { readActionLog, SERVER_PAGE_SIZE, type ActionLogData, type ActionLogRead } from "./read";
 import { isFiltering, kindFilterOptions, NO_FILTER, PAGE_SIZE, pageOf, rowsOf, type ActionFilter, type ActionRow } from "./view";
@@ -138,7 +139,7 @@ function ActionLogList({ data, loading, filter, page, size, onFilter, onPage, on
         <p role="status">{loading ? "" : t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(data?.total))}</p>
         {data !== null && data.total > SERVER_PAGE_SIZE && <p>{t.newestFirst}</p>}
         {data !== null && view.pages > 1 && (
-          <nav aria-label={t.paging}>
+          <nav className={fields.actions} aria-label={t.paging}>
             <Button type="button" disabled={view.page === 1} onClick={() => onPage(view.page - 1)}>{t.previous}</Button>
             <span>{t.pageOf.replace("{page}", String(view.page)).replace("{pages}", String(view.pages))}</span>
             <Button type="button" disabled={view.page === view.pages} onClick={() => onPage(view.page + 1)}>{t.next}</Button>
