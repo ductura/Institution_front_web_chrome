@@ -287,8 +287,8 @@
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][data-active="true"] {
   background: var(--chrome); color: var(--ink); font-weight: 500;
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel input:not([type="checkbox"]):not([type="radio"]),
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel textarea {
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel input:not([type="checkbox"]):not([type="radio"]):where(:not(dialog *)),
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel textarea:where(:not(dialog *)) {
   background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius));
   padding: 7px 9px; font-size: 13px; color: var(--ink); min-block-size: 36px;
 }

@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 import { OglLead } from "../ogl-naredbe-b/OglRow";
-import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
+import { requestDialog, useDialogOffered, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { askPrintPreview, askWordDownload } from "../../../../../../src/components/editor/print-export/print-event";
 import { useStudentToast } from "../../student/toast/StudentToasts";
@@ -23,6 +23,7 @@ export function ExportDialog({ title }: { title: string }) {
   const editor = useLocalEditorIfAny();
   const toast = useStudentToast();
   useDialogRequest("export", () => { setManual(null); setOpen(true); });
+  const page = useDialogOffered("pageFormat");
   const live = !!editor && !editor.isDestroyed;
   const close = () => { setOpen(false); setManual(null); };
 
@@ -68,6 +69,7 @@ export function ExportDialog({ title }: { title: string }) {
           <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />
           {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
           {live && <OglEntry icon="Copy" title={t.copy.title} small={t.copy.note} onClick={() => { void copy(); }} />}
+          {page && <OglEntry icon="FileText" title={t.page.title} small={t.page.note} onClick={() => { close(); requestDialog("pageFormat"); }} />}
           <OglNote>{t.note}</OglNote>
         </>
       )}

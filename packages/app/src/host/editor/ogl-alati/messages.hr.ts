@@ -6,6 +6,7 @@ export const oglAlatiHr = {
     print: { title: "Ispis i PDF", note: "Odaberi spremanje PDF-a u prozoru za ispis" },
     txt: { title: "Običan tekst", note: "TXT" },
     copy: { title: "Stavi tekst u međuspremnik", note: "Odabrani dio ili cijeli rad" },
+    page: { title: "Oblik stranice", note: "Margine, prored i numeriranje" },
     note: "Komentari, osobne bilješke, isječci i povijest ostaju izvan dokumenta. Provjeri prijelome i navode u završnoj datoteci.",
     close: "Zatvori",
     txtStarted: "Datoteka je spremljena na uređaju.",

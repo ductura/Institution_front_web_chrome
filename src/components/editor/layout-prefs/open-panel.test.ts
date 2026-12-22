@@ -22,7 +22,7 @@ describe("ED-45 (P2-17): a part of the editor opens a group of the right panel",
     expect(seen).toEqual(["sources", "comments", null]);
   });
 
-  it("repeats a question until the opened panel answers, and gives up in the end", () => {
+  it("opens the panel before it asks, repeats the question until the panel answers, and gives up in the end", () => {
     vi.useFakeTimers();
     try {
       const opened: unknown[] = [];
@@ -36,12 +36,12 @@ describe("ED-45 (P2-17): a part of the editor opens a group of the right panel",
       asked = 0;
       askInPanel("sources", () => ++asked === 1, target);
       vi.runAllTimers();
-      expect([asked, opened]).toEqual([1, ["sources"]]);
+      expect([asked, opened]).toEqual([1, ["sources", "sources"]]);
 
       asked = 0;
       askInPanel("comments", () => { asked += 1; return false; }, target);
       vi.runAllTimers();
-      expect([asked, opened]).toEqual([31, ["sources", "comments"]]);
+      expect([asked, opened]).toEqual([31, ["sources", "sources", "comments"]]);
     } finally {
       vi.useRealTimers();
     }

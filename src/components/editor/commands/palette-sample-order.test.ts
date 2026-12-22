@@ -130,7 +130,7 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
       document.removeEventListener(OPEN_PANEL_EVENT, panel);
     }
     expect(asked).toEqual(["export", "readAloud", "plan", "sync", "structure"]);
-    expect(panels).toEqual(["work"]);
+    expect(panels).toEqual(["comments", "sources", "work"]);
     expect(takeConsult()).toBe("records");
   });
 
@@ -164,7 +164,7 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
       document.removeEventListener(OPEN_PANEL_EVENT, panel);
       document.removeEventListener(IMPORT_SOURCES_REQUEST, imp);
     }
-    expect(heard).toEqual(["import", "panel:sources"]);
+    expect(heard).toEqual(["panel:sources", "import", "panel:sources"]);
   });
 
   it("offers Sadržaj i komentari only while the left panel settings are on the page", () => {
