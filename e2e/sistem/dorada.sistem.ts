@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
 import { app, webOrigin } from './stog';
@@ -57,10 +57,44 @@ async function replay(page: Page, documentId: string) {
   return answer.body;
 }
 
-async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnType<typeof save>>) {
+// The published form makes the declaration mandatory (SRV #1795). The first submission fills it in; after
+// the return the text has changed, so the kept declaration is stale and only its confirmation is repeated.
+async function declare(page: Page, dialog: Locator, declaration: 'new' | 'stale') {
+  const send = dialog.getByRole('button', { name: 'Potvrdi predaju', exact: true });
+  const confirmed = dialog.getByRole('checkbox', { name: 'Potvrđujem izjavu', exact: true });
+  const again = dialog.getByRole('checkbox', { name: 'Potvrđujem izjavu ponovno', exact: true });
+  const stale = dialog.getByText('Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.', { exact: true });
+  const box = declaration === 'new' ? confirmed : again;
+  await expect(dialog.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
+  if (declaration === 'new') {
+    await expect(box).toBeDisabled();
+    await expect(stale).toHaveCount(0);
+  } else {
+    await expect(stale).toBeVisible();
+    await expect(box).toBeEnabled();
+  }
+  await expect(box).not.toBeChecked();
+  // Without a confirmed declaration the work cannot go on to the submission.
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await send.click({ force: true });
+  await expect(page.getByRole('dialog', { name: 'Predati rad?' })).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  if (declaration === 'new') {
+    await dialog.getByRole('button', { name: 'Spremi izjavu' }).click();
+    await expect(dialog.getByText('Izjava o pomoći je spremljena na poslužitelju.')).toBeVisible();
+    await expect(box).toBeEnabled();
+    await expect(send).toHaveAttribute('aria-disabled', 'true');
+  }
+  await box.click();
+  await expect(confirmed).toBeChecked();
+  await expect(stale).toHaveCount(0);
+  await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+}
+
+async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnType<typeof save>>, declaration: 'new' | 'stale') {
   await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: /^Predaj rad/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
-  await expect(dialog.getByText('Ovaj zadatak ne traži izjavu.', { exact: true })).toBeVisible();
+  await declare(page, dialog, declaration);
   await dialog.getByRole('button', { name: 'Potvrdi predaju' }).click();
   const confirmation = page.getByRole('dialog', { name: 'Predati rad?' });
   await expect(confirmation).toBeVisible();
@@ -77,7 +111,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
 }
 
 // The return of a whole submission and a decision on its plan item are separate server operations.
-test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
+test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
   test.setTimeout(150_000);
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   try {
@@ -99,7 +133,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     expect(first.revision).toBeGreaterThan(initial.revision);
     await student.reload();
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original, { timeout: 30_000 });
-    const firstId = await submit(student, assignmentId, first);
+    const firstId = await submit(student, assignmentId, first, 'new');
     const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
     const plans = work + '/revision-plans';
     const comment = 'Odakle dolazi voda u vrt?';
@@ -184,7 +218,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await student.setViewportSize({ width: 390, height: 844 });
     await student.goto(path);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.');
-    const secondId = await submit(student, assignmentId, second);
+    const secondId = await submit(student, assignmentId, second, 'stale');
     expect(secondId).not.toBe(firstId);
 
     await teacher.goto(teacherPath);
