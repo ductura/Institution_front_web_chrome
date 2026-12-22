@@ -19,7 +19,7 @@ Ni na jednoj snimci nema vodoravnog pomicanja stranice.
 
 ## Izmjereno: potvrde
 
-Na 400 px `pravni-dodaci-potvrda` i `prekid-zamjene-potvrda` stoje u sredini, a potvrde na zaslonu rada idu preko cijelog zaslona.
+Na 400 px `pravni-dodaci-potvrda`, `prekid-zamjene-potvrda`, `tema-potvrda` i `suglasnost-potvrda` stoje u sredini, a potvrde na zaslonu rada idu preko cijelog zaslona.
 
 | Zaslon | Od 1050 px | 400 px |
 | --- | --- | --- |
@@ -27,8 +27,10 @@ Na 400 px `pravni-dodaci-potvrda` i `prekid-zamjene-potvrda` stoje u sredini, a 
 | `objava-razine-potvrda` | 520×180, u sredini | 368×900 |
 | `pravni-dodaci-potvrda` | 542×270 (1250 i 1050: 480×239), u sredini | 368×316 |
 | `prekid-zamjene-potvrda` | 588×209 (1250 i 1050: 520×185), u sredini | 368×282 |
+| `tema-potvrda` | 588×170 (1250 i 1050: 520×150), u sredini | 368×225 |
+| `suglasnost-potvrda` | 588×195 (1250 i 1050: 520×173), u sredini | 368×225 |
 
-`etapa-potvrda` nema snimku „prije”. Na starom buildu izmjereno je da potvrda nije u sredini: margina 523,7 / 16 / 16 px umjesto automatske, na 1440 px pomak 888 px vodoravno. Uzrok je pravilo okvira zaslona koje mijenja marginu izravnoj djeci odjeljka; potvrde su zato izvan odjeljka. `objava-razine-potvrda`, `pravni-dodaci`, `pravni-dodaci-potvrda` i `prekid-zamjene-potvrda` novi su pa nemaju „prije”.
+`etapa-potvrda` nema snimku „prije”. Na starom buildu izmjereno je da potvrda nije u sredini: margina 523,7 / 16 / 16 px umjesto automatske, na 1440 px pomak 888 px vodoravno. Uzrok je pravilo okvira zaslona koje mijenja marginu izravnoj djeci odjeljka; potvrde su zato izvan odjeljka. `objava-razine-potvrda`, `pravni-dodaci`, `pravni-dodaci-potvrda`, `prekid-zamjene-potvrda`, `tema-potvrda` i `suglasnost-potvrda` novi su pa nemaju „prije”.
 
 ## Preostale razlike
 
