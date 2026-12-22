@@ -9,7 +9,7 @@ import { createEditorExtensions } from "../../../../../editor-core/src/editor/in
 import { SUGGESTION_ACCEPT_META, acceptanceTransaction, planAcceptance, type ActionOutcome, type Suggestion, type SuggestionState } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { originOfChange } from "../../../../../../src/components/editor/origin/origin-tracker.ts";
 import type { DirectEditRead } from "../../shared/direct-edit-setting/model";
-import { RETRY_MS, TEACHER_SUGGESTION_AUTO_APPLY, WRITING_PAUSE_MS, autoApply, type AutoApply } from "./auto-apply";
+import { RETRY_MS, TEACHER_SUGGESTION_AUTO_APPLY, WRITING_PAUSE_MS, autoApply, holdRejected, type AutoApply } from "./auto-apply";
 
 const NODE = "0f8e2a64-1b3c-4d5e-8f60-718293a4b5c6";
 const TEXT = "Tema je kućno kompostiranje u gradu i na selu";
@@ -47,7 +47,7 @@ describe("the teacher's direct edits in the student's editor", () => {
   });
 
   /** The server's list and its one decision per suggestion, and the hold of the editor around it. */
-  const start = (rows: Suggestion[], over: { mode?: () => DirectEditRead | Promise<DirectEditRead>; answer?: (s: Suggestion) => ActionOutcome | Promise<ActionOutcome>; hold?: () => ActionOutcome | null; late?: () => ActionOutcome | null; server?: Suggestion[] } = {}) => {
+  const start = (rows: Suggestion[], over: { mode?: () => DirectEditRead | Promise<DirectEditRead>; answer?: (s: Suggestion) => ActionOutcome | Promise<ActionOutcome>; hold?: (s: Suggestion) => ActionOutcome | null; late?: () => ActionOutcome | null; server?: Suggestion[] } = {}) => {
     const log: string[] = [];
     const server = over.server ?? rows;
     let deciding = false;
@@ -59,7 +59,7 @@ describe("the teacher's direct edits in the student's editor", () => {
       readMode: async () => { log.push("mode"); return over.mode ? over.mode() : on; },
       accept: async (s, allow, sending) => {
         log.push(`hold ${s.number}`);
-        const refused = over.hold?.();
+        const refused = over.hold?.(s);
         if (refused) return refused;
         editor.setEditable(false, false);
         try {
@@ -245,6 +245,42 @@ describe("the teacher's direct edits in the student's editor", () => {
     await wait(RETRY_MS); run.list(); await wait(WRITING_PAUSE_MS);
     expect(holds()).toBe(2);
     expect(run.sent()).toEqual([]);
+  });
+
+  it("a suggestion that cannot be applied does not hold the newer ones back, and is tried again after its own wait", async () => {
+    let failing = true;
+    const run = start([edit(1, "u gradu", "u velikom gradu"), edit(2, "na selu", "u selu")], { hold: (s) => (failing && s.number === 1 ? "unavailable" : null) });
+    await wait(WRITING_PAUSE_MS);
+    expect(run.log.slice(0, 3)).toEqual(["mode", "hold 1", "list"]);
+    expect(run.sent()).toEqual(["accept 2"]);
+    failing = false;
+    run.list(); await wait(RETRY_MS - 1);
+    expect(run.sent()).toEqual(["accept 2"]);
+    await wait(1); run.list(); await wait(WRITING_PAUSE_MS);
+    expect(run.sent()).toEqual(["accept 2", "accept 1"]);
+    expect(editor.state.doc.textContent).toBe("Tema je kućno kompostiranje u velikom gradu i u selu");
+  });
+
+  it("never applies by itself what the student rejected, also from a card opened again; the next one goes on", async () => {
+    const rows = [edit(1, "u gradu", "u velikom gradu"), edit(2, "na selu", "u selu")];
+    holdRejected(editor, id(1));
+    const run = start(rows);
+    for (let i = 0; i < 4; i += 1) { await wait(RETRY_MS); run.list(); }
+    expect(run.sent()).toEqual(["accept 2"]);
+    run.engine.stop();
+    const again = start([...run.server]);
+    await wait(RETRY_MS);
+    expect(again.sent()).toEqual([]);
+    expect(editor.state.doc.textContent).toBe("Tema je kućno kompostiranje u gradu i u selu");
+  });
+
+  it("withdraws an acceptance not yet sent when the student rejects that suggestion", async () => {
+    let reads = 0;
+    const run = start([edit(1, "u gradu", "u velikom gradu")], { mode: () => { if (++reads === 2) holdRejected(editor, id(1)); return on; } });
+    await wait(WRITING_PAUSE_MS * 5);
+    expect(run.log).toContain("hold 1");
+    expect(run.sent()).toEqual([]);
+    expect(editor.state.doc.textContent).toBe(TEXT);
   });
 
   it("does nothing for an own suggestion, a closed editor, a lost session or while the student decides by hand", async () => {
