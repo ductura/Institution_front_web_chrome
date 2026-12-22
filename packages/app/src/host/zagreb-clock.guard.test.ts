@@ -70,6 +70,17 @@ function* sources(dir: string): Generator<string> {
   }
 }
 
+/**
+ * Written by other sessions: there the count may not grow, but a fix does not
+ * have to touch this file in the same change. Everywhere else it is exact.
+ */
+const OWNED_ELSEWHERE = ["packages/app/src/host/editor/", "src/components/editor/", "packages/lekta/", "packages/dodatak-word/"];
+
+/** Listed places with fewer reads than listed: the number is lowered or the line removed, so that it cannot come back. */
+function stale(now: Readonly<Record<string, number>>, listed: Readonly<Record<string, number>>): string[] {
+  return Object.keys(listed).filter((path) => (now[path] ?? 0) < listed[path]! && !OWNED_ELSEWHERE.some((prefix) => path.startsWith(prefix)));
+}
+
 /** Places that still read the device's clock, with how many times. The list may only get shorter. */
 const EXCEPTIONS: Readonly<Record<string, number>> = {
   "packages/app/src/host/editor/assist/deadlines.ts": 3,
@@ -82,13 +93,11 @@ const EXCEPTIONS: Readonly<Record<string, number>> = {
   "packages/app/src/host/editor/proof-requests/proof-requests.ts": 3,
   "packages/app/src/host/editor/save-status/RecoveryOffer.tsx": 1,
   "packages/app/src/host/editor/work/consult/consult-model.ts": 3,
-  "packages/app/src/host/institution/new-course.ts": 3,
   "packages/app/src/host/lekta/alati/AlatiPage.tsx": 1,
   "packages/app/src/host/public/landing/How.tsx": 1,
   "packages/dodatak-word/src/Okno.tsx": 1,
   "packages/lekta/src/analysis/analyze-docx.ts": 1,
   "packages/lekta/src/tools/hr-date.ts": 5,
-  "src/app/ustanova/kolegiji/new-course.ts": 3,
   "src/components/editor/mentor/consultation-slots/slots-logic.ts": 1,
   "src/components/editor/pages/cover.ts": 2,
   "src/components/editor/review/checks.ts": 1,
@@ -111,9 +120,15 @@ describe("the clock of the institution", () => {
       }
     }
     expect(lines).toEqual([]);
-    // Fewer than listed: lower the number or remove the line, so that it cannot come back.
-    expect(now).toEqual(EXCEPTIONS);
+    expect(stale(now, EXCEPTIONS)).toEqual([]);
   }, 60_000);
+
+  it("asks for a shorter list after a fix, except in the folders of other sessions", () => {
+    const listed = { "packages/app/src/host/student/a.ts": 2, "src/app/b.ts": 1, "packages/app/src/host/editor/c.ts": 2, "src/components/editor/d.ts": 1, "packages/lekta/src/e.ts": 1, "packages/dodatak-word/src/f.ts": 1 };
+    expect(stale({}, listed)).toEqual(["packages/app/src/host/student/a.ts", "src/app/b.ts"]);
+    expect(stale({ ...listed, "packages/app/src/host/student/a.ts": 1 }, listed)).toEqual(["packages/app/src/host/student/a.ts"]);
+    expect(stale(listed, listed)).toEqual([]);
+  });
 
   it("recognises what it is there to stop", () => {
     const flagged = (code: string) => deviceClock("a.ts", code).length;
