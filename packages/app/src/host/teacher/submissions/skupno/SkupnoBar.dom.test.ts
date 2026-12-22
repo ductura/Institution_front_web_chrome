@@ -459,6 +459,31 @@ describe("bulk actions over a selection", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("a return without a known outcome comes back only for the submissions it was sent for", async () => {
+    const { port, send } = answers({ kind: "nepoznato" }, { kind: "greska", code: "conflict" });
+    const { render, dialog } = await draftBeforeNames(port);
+    await sendIt("return");
+    await cancel();
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    await sendIt("return");
+    // The first attempt is still unknown, so the refusal may not say that nothing was sent.
+    expect(dialog().textContent).toContain(t.conflictUnsure);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+    await cancel();
+    send.mockImplementationOnce(async () => ({ kind: "nepoznato" }));
+    await click(button(t.return));
+    await sendIt("return");
+    await cancel();
+    await render({}, { ...port, targets: async () => new Map([
+      ["doc-a", { documentId: "doc-a", revision: 1, submissionId: RECEIPT_A }],
+      ["doc-b", { documentId: "doc-b", revision: 1, submissionId: "00000000-0000-4000-8000-000000000033" }],
+    ]) });
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("");
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
   it("rebinds the same recipients in their new name order only on explicit reopen", async () => {
     const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
     const { render, dialog } = await draftBeforeNames(port);
