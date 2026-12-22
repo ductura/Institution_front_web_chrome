@@ -108,7 +108,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   ],
   "teacher/assignment-card/TeacherDashboard.tsx": ["student/home/format"],
   "teacher/assignment-facts/AssignmentFacts.tsx": ["student/home/TasksDesk.module.css"],
-  "teacher/code-tests/port.ts": ["student/peer-review/read"],
   "teacher/comment-bank-page/BankPage.tsx": ["student/home/format"],
   "teacher/first-visit/FirstVisit.dom.test.ts": ["student/home/stored"],
   "teacher/first-visit/FirstVisit.tsx": ["student/home/stored"],
@@ -130,7 +129,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "teacher/n12/N12Consultations.tsx": ["student/home/format"],
   "teacher/n13/Extensions.tsx": ["student/home/format"],
   "teacher/n16/WorksList.tsx": ["student/home/desk"],
-  "teacher/peer-review/read.ts": ["student/peer-review/read"],
   "teacher/provenance/composition-read.ts": ["student/work/origin/model"],
   "teacher/questionnaire/Questionnaires.tsx": [
     "student/home/TasksDesk.module.css",
