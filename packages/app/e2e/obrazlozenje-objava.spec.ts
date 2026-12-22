@@ -45,7 +45,9 @@ test("work page: private note apart, confirmation before sending, 'Objavljeno' o
   await page.route(`**/api/v1/teacher/works/${DOCUMENT}/assessment-publication`, (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     sent.push(body);
-    return route.fulfill(json({ id: "c1000000-0000-4000-8000-000000000001", replaces: null, publishedAt: PUBLISHED_AT, ...body }));
+    // As the server: the request key is taken in and never given back.
+    const { requestKey: _key, ...published } = body;
+    return route.fulfill(json({ id: "c1000000-0000-4000-8000-000000000001", replaces: null, publishedAt: PUBLISHED_AT, ...published }));
   });
   await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}`);
   await openWorkFolds(page);
@@ -68,7 +70,7 @@ test("work page: private note apart, confirmation before sending, 'Objavljeno' o
 
   await dialog.getByRole("button", { name: "Objavi studentu" }).click();
   await expect(card.getByTestId("objava-stanje")).toHaveText(/^Objavljeno 13\. ?12\. ?2026/);
-  expect(sent).toEqual([{ rubricVersion: 1, selectedLevels: [{ criterionId: "struktura", level: 2 }], feedback: "Struktura je jasna." }]);
+  expect(sent).toEqual([{ rubricVersion: 1, selectedLevels: [{ criterionId: "struktura", level: 2 }], feedback: "Struktura je jasna.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   expect(JSON.stringify(sent)).not.toContain(NOTE);
   await expect(card.getByRole("button", { name: "Objavi ispravak" })).toBeVisible();
   await axeClean(page);

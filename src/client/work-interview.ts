@@ -1,6 +1,7 @@
 // Teacher side of the interview preparation (SRV-1530, N-14): one function per operation of the
 // generated contract. Every function answers with a closed outcome and never throws; there is
 // deliberately no field for an outcome, grade, sanction or suspicion.
+import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import { createApi, type ApiOptions, type ApiResult, type Input } from "./api";
 
 type Body<T> = Extract<T, { ok: true }> extends { body: infer Shape } ? Shape : never;
@@ -67,9 +68,10 @@ export const readInterviewPdf = (documentId: string, options?: ApiOptions) =>
 export const readInterviewAsStudent = (documentId: string, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview.get", { params: { documentId }, ...none, body: undefined }), "notInvited");
 
-/** One explanation, up to 2000 characters; the answer is the explanation as the server stored it. */
+/** One explanation, up to 2000 characters; the answer is the explanation as the server stored it. Sent again after a lost answer it repeats the same `requestKey`, so it is never written twice. */
 export const sendInterviewExplanation = (documentId: string, input: { questionId: string | null; text: string }, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-explanations.post", { params: { documentId }, ...none, body: input }), "notInvited");
+  run(() => answerWithKey(`work.interview-explanations.post:${documentId}`, input, (requestKey) =>
+    createApi(options)("work.interview-explanations.post", { params: { documentId }, ...none, body: { ...input, requestKey } })), "notInvited");
 
 // PIL-K-RAZGOVOR-PRILOG (SRV #644): the owning student's note to the preparation, after the invitation.
 export type InterviewNoteInput = Input<"work.interview-notes.post">["body"];

@@ -1,5 +1,7 @@
 // NF-N-OBRAZ-WEB: teacher.assessment-publication.post through the shared client. A state is shown only from an
 // answer that proves it (B-6): the answer must repeat what was sent.
+import type { ApiResult } from "@/client/api";
+import { answerWithKey } from "../../../shared/actions/request-key";
 import type { Call } from "./port";
 import type { PublicationInput } from "./publication-model";
 
@@ -9,18 +11,23 @@ export type PublishAnswer =
   | { readonly kind: "conflict" } | { readonly kind: "invalid" } | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
 
+type Stored = Extract<ApiResult<"teacher.assessment-publication.post">, { ok: true }>["body"];
+const proves = (b: Stored, input: PublicationInput): boolean =>
+  b.rubricVersion === input.rubricVersion && b.feedback === input.feedback
+  && b.selectedLevels.length === input.selectedLevels.length
+  && b.selectedLevels.every((l, i) => l.criterionId === input.selectedLevels[i]?.criterionId && l.level === input.selectedLevels[i]?.level)
+  && Number.isFinite(Date.parse(b.publishedAt)) && typeof b.id === "string" && b.id !== "";
+
+/** Sent again after a lost or unproven answer it repeats the same `requestKey`, so one press never publishes twice. */
 export async function publishAssessment(call: Call, documentId: string, input: PublicationInput): Promise<PublishAnswer> {
   try {
-    const result = await call("teacher.assessment-publication.post", {
-      params: { documentId }, query: undefined,
-      body: { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback },
-    });
+    const content = { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback };
+    const result = await answerWithKey(`teacher.assessment-publication.post:${documentId}`, content, (requestKey) =>
+      call("teacher.assessment-publication.post", { params: { documentId }, query: undefined, body: { ...content, requestKey } }),
+    { expected: (answer) => proves(answer.body, input) });
     if (result.ok) {
       const b = result.body;
-      const same = b.rubricVersion === input.rubricVersion && b.feedback === input.feedback
-        && b.selectedLevels.length === input.selectedLevels.length
-        && b.selectedLevels.every((l, i) => l.criterionId === input.selectedLevels[i]?.criterionId && l.level === input.selectedLevels[i]?.level);
-      return same && Number.isFinite(Date.parse(b.publishedAt)) && typeof b.id === "string" && b.id !== "" ? { kind: "published", id: b.id, publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
+      return proves(b, input) ? { kind: "published", id: b.id, publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
     }
     switch (result.status) {
       case 401: return { kind: "signedOut" };

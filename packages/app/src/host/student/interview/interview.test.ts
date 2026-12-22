@@ -94,7 +94,7 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     const [url, init] = transport.mock.calls[0] ?? [];
     expect(String(url)).toContain(`/api/v1/works/${DOCUMENT}/interview/explanations`);
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ questionId: Q1, text: draft });
+    expect(JSON.parse(String(init?.body))).toEqual({ questionId: Q1, text: draft, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown });
     expect(done.sent).toBe(true);
     expect(done.message).toBe(text.sent);
     expect(done.read.explanations).toEqual([{ id: E1, questionId: Q1, text: draft }]);
