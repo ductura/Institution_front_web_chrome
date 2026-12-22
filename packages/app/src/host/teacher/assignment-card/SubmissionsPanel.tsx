@@ -54,7 +54,7 @@ export function SubmissionsPanel({ course, team, requests, onRequests }: {
     </a>}
     <a className={styles.entry} href={overview} aria-label={"Sve predaje, " + t.overview}>Sve predaje</a>
     {holder && tasks.length > 0 && <button className={panel.requests} type="button" aria-haspopup="dialog" onClick={onRequests}>
-      <span>Zahtjevi za produljenje</span>{requests !== undefined && <b>{requests}</b>}<span aria-hidden="true">→</span>
+      <span>Zahtjevi studenata</span>{requests !== undefined && <b>{requests}</b>}<span aria-hidden="true">→</span>
     </button>}
   </div>;
 }

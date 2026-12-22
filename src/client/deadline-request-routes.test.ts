@@ -1,9 +1,7 @@
-// ARH-E1: a request for a longer deadline goes through the extension contract (student.extension-request.post,
-// student.extension-requests.get, teacher.extension-requests.get, teacher.extension-request-decision.post), so the
-// student's reason (N-13, reasonId) reaches the server. The old deadline-request routes stay only where the new
-// contract has no counterpart: a late submission (filed, read, decided) and the withdrawal. This text scan pins that
-// closed list: no shipped file outside src/client names an old route, and in src/client each old route is called once,
-// from the function the gap needs. Test files, generated contract files and e2e are not scanned.
+// ARH-E1: requests for a longer deadline and for a late submission go through the extension contract alone (the two
+// extension-requests-v2 lists, student.extension-request.post and .delete, teacher.extension-request-decision.post).
+// The old deadline-request routes have no use left, and this text scan keeps it so: no shipped file names one. Test
+// files, generated contract files and e2e are not scanned.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -18,19 +16,6 @@ const NOT_SCANNED = /\.(?:test|spec)\.[cm]?[jt]sx?$|\.generated\.[cm]?[jt]s$/;
  */
 const OLD_ROUTE = /(?<=["'`])(?:student|teacher)\.deadline-request[a-z.-]*(?=["'`])|\/assignments\/[^"'`\s]*\/deadline-requests/g;
 
-/** The only old calls left, each where the extension contract has no counterpart (said in the PR). */
-const ALLOWED: Record<string, readonly string[]> = {
-  "src/client/student-deadline-requests.ts": [
-    "student.deadline-requests.get", // the late-submission read (the extension read is student.extension-requests.get)
-    "student.deadline-request.post", // filing a late submission
-    "student.deadline-request.delete", // withdrawing either kind: the extension contract has no withdrawal
-  ],
-  "src/client/deadline-requests.ts": [
-    "teacher.deadline-requests.get", // the late submissions of the teacher's list (extensions filtered out)
-    "teacher.deadline-request-decision.post", // deciding a late submission
-  ],
-};
-
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
@@ -41,7 +26,7 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("no deadline-request call outside the closed gap list (ARH-E1)", () => {
+describe("no deadline-request call is left (ARH-E1)", () => {
   const files = [...sources(join(ROOT, "src")), ...sources(join(ROOT, "packages"))];
   const hits = (file: string) => [...readFileSync(join(ROOT, file), "utf8").matchAll(OLD_ROUTE)].map((m) => m[0]);
 
@@ -50,17 +35,23 @@ describe("no deadline-request call outside the closed gap list (ARH-E1)", () => 
     expect(files.some((f) => f.startsWith("packages/app/src/host/student/courses/extension-request/"))).toBe(true);
   });
 
-  it("each old route is called once, only from the client function the gap needs", () => {
+  it("no shipped file names an old route", () => {
     const found = Object.fromEntries(files.map((f) => [f, hits(f)] as const).filter(([, h]) => h.length > 0));
-    expect(found).toEqual(ALLOWED);
+    expect(found).toEqual({});
   });
 
-  it("the extension calls go through the new contract", () => {
+  it("both kinds go through the extension contract", () => {
     const student = readFileSync(join(ROOT, "src/client/student-deadline-requests.ts"), "utf8");
     const teacher = readFileSync(join(ROOT, "src/client/deadline-requests.ts"), "utf8");
+    expect(student).toContain('"student.extension-requests-second.get"');
     expect(student).toContain('"student.extension-request.post"');
-    expect(student).toContain('"student.extension-requests.get"');
-    expect(teacher).toContain('"teacher.extension-requests.get"');
+    expect(student).toContain('"student.extension-request.delete"');
+    expect(teacher).toContain('"teacher.extension-requests-second.get"');
     expect(teacher).toContain('"teacher.extension-request-decision.post"');
+  });
+
+  it("the scan does see an old route when there is one", () => {
+    const old = 'client("student.deadline-request.post") fetch("/api/v1/student/assignments/x/deadline-requests")';
+    expect([...old.matchAll(OLD_ROUTE)]).toHaveLength(2);
   });
 });
