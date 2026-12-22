@@ -43,7 +43,7 @@ beforeEach(() => {
       confirmed: [
         { personId: id(2), name: null, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: true },
         { personId: id(3), name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
-        { personId: id(4), name: { givenName: "Eva", familyName: "Izmišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
+        { personId: id(4), name: { givenName: "Eva", familyName: "Zamišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
       ],
     });
   }));

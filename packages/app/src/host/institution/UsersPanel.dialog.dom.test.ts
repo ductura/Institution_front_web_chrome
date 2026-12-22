@@ -24,7 +24,7 @@ const LISTS = {
   ],
   confirmed: [
     { personId: NOBODY, name: null, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: true },
-    { personId: EVA, name: { givenName: "Eva", familyName: "Izmišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
+    { personId: EVA, name: { givenName: "Eva", familyName: "Zamišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
   ],
 };
 
@@ -83,7 +83,7 @@ describe("the two lists", () => {
   it("keep the order they were read in and say what is known about each person", async () => {
     await show();
     const text = host.textContent ?? "";
-    const places = ["Ivo Primjer", "Ana Ogledna", t.unnamed, "Eva Izmišljena"].map((name) => text.indexOf(name));
+    const places = ["Ivo Primjer", "Ana Ogledna", t.unnamed, "Eva Zamišljena"].map((name) => text.indexOf(name));
     expect(places.every((place) => place >= 0)).toBe(true);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(text).toContain(`${t.pending.revokedOn} 5. studenoga 2026.`);
@@ -123,7 +123,7 @@ describe("the decision", () => {
 
   it("sends nothing when it is cancelled", async () => {
     await show();
-    await click(row("Eva Izmišljena", t.revokeAction));
+    await click(row("Eva Zamišljena", t.revokeAction));
     expect(dialog().textContent).toContain(t.revokeDialog.title);
     await click(inDialog(t.cancel));
     expect(host.querySelector("dialog[open]")).toBeNull();
@@ -132,7 +132,7 @@ describe("the decision", () => {
 
   it.each([
     ["confirm", "Ana Ogledna", t.confirmAction, t.outcome.unknownConfirm, t.outcome.confirmed],
-    ["revoke", "Eva Izmišljena", t.revokeAction, t.outcome.unknownRevoke, t.outcome.revoked],
+    ["revoke", "Eva Zamišljena", t.revokeAction, t.outcome.unknownRevoke, t.outcome.revoked],
   ])("keeps the dialog open after an unknown outcome of %s and offers the check", async (_action, name, action, unknown, done) => {
     answer = () => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 });
     await show();
