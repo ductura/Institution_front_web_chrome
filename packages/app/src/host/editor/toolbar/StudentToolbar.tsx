@@ -90,6 +90,7 @@ import { readAloudHr } from "../read-aloud/messages.hr";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog";
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
+import { BLOCK_ACTIONS, isBlockAction, requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-button";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
@@ -719,6 +720,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "stash", label: toolbarBehaviourHr.menuStash, hint: "označeni tekst", disabled: !writeOk || state.selectionEmpty },
     { id: "sentenceUp", label: sentenceMenuHr.up, hint: "Alt+↑", disabled: !writeOk },
     { id: "sentenceDown", label: sentenceMenuHr.down, hint: "Alt+↓", disabled: !writeOk },
+    // ED-POB-81: whole blocks, also a selected table, picture, formula, code or page break.
+    ...BLOCK_ACTIONS.map((id) => ({ id, label: editorCommandsHr[id], hint: editorCommandsHr.blockHint, disabled: !writeOk })),
     { kind: "heading", label: t.toolbar.convert },
     { id: "toQuote", label: t.toolbar.convertItems.toQuote, hint: "uvučeno, bez navodnika", disabled: !writeOk || state.quote || state.selectionEmpty },
     { id: "fromQuote", label: t.toolbar.convertItems.fromQuote, hint: "vraća navodnike", disabled: !writeOk || !state.quote },
@@ -876,6 +879,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const done = selectionToFootnote(editor, confirmedWorkSchemaVersion);
           if (done !== "done") toast(selectionToFootnoteHr[done], "error");
         }, 0);
+        else if (isBlockAction(id) && writeOk) setTimeout(() => { requestSelectionAction(id); }, 0);
         // ED-129: after the menu has given the focus back, so the caret is the one in the text.
         else if ((id === "sentenceUp" || id === "sentenceDown") && writeOk) setTimeout(() => {
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
