@@ -291,6 +291,8 @@ for (const width of [1440, 400]) {
       const row = rows.filter({ hasText: text });
       const more = row.getByRole("button", { name: /^Više/ });
       const actions = row.getByRole("group", { name: /^Više/ });
+      // No actions also holds before the row is there, and then there is no motion to wait for yet.
+      await expect(more).toBeVisible();
       await expect(actions).toHaveCount(0);
       // The page comes in with motion of its own: the places to compare with are read once it rests.
       await settled(page.locator("body"));
