@@ -167,9 +167,10 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
           aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</TaskCardLink>
       }
       time={done ? null : timeLeftOf(a.dueAt, now.getTime(), timeLabels)}
-      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open.
-      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind="extension" dueAt={a.dueAt} />}
-      detailsLabel={done ? undefined : t.requestDetails.replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
+      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open; once the deadline
+      // has passed the same place asks for a late submission (ARH-E1).
+      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind={late ? "late_exception" : "extension"} dueAt={a.dueAt} />}
+      detailsLabel={done ? undefined : (late ? t.requestDetailsLate : t.requestDetails).replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
     />
   );
 }

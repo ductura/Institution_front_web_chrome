@@ -63,6 +63,7 @@ import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
 import { AttachmentsCard, SubmittedAttachments } from "../editor/attachments";
+import { DrawingsCard } from "../editor/drawings";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
 import { LiteratureList } from "../editor/sources-mention/LiteratureList";
 import { StudentBibliographyHost } from "../editor/bibliography/student/StudentBibliographyHost";
@@ -313,6 +314,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 {/* WEB-PRILOZI-ISTR: the work's research attachments under "Predaja rada": the card reads its list once seen,
                     and growing below the block never moves it out of view. */}
                 <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />
+                {/* WEB-PRILOG-CRTEZ-VERZIJE: the work's technical drawings with their versions, next to the attachments. */}
+                <DrawingsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>

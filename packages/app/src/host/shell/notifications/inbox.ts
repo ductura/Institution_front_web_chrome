@@ -20,6 +20,8 @@ export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 export const COURSE_ANNOUNCEMENT_KIND = "course_announcement" as const;
 /** The kind of notifications.retention-warnings.list.get (NF-S-ROK-BRISANJA-SRV): 30 days before the student's own work is deleted under its retention period. The line leads to "Moja arhiva". */
 export const RETENTION_WARNING_KIND = "retention_warning" as const;
+/** The kind of notifications.conversation-messages.list.get (PORUKE-SRV): another member wrote in a conversation of the person. Identifiers only, no text; the line leads to the conversation. */
+export const CONVERSATION_MESSAGE_KIND = "conversation_message" as const;
 /** The kind of notifications.digest.list.get (POST-SRV-SAZETAK): a daily or weekly count of the unread, by group. It names no target. */
 export const DIGEST_KIND = "notification_digest" as const;
 export const DIGEST_GROUPS = ["rokovi", "komentari", "predaje", "poruke", "mentorstvo", "ustanova", "sustav"] as const;
@@ -29,7 +31,7 @@ export type Digest = {
   readonly periodStart: string;
   readonly unread: Readonly<Record<DigestGroup, number>>;
 };
-export type AnyInboxKind = typeof DIGEST_KIND | InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND;
+export type AnyInboxKind = typeof DIGEST_KIND | InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND | typeof CONVERSATION_MESSAGE_KIND;
 
 export type InboxItem = {
   readonly id: string;
@@ -54,6 +56,8 @@ export type InboxItem = {
   readonly deletesAt?: string | null;
   /** notification_digest lines only: what the summary counts. */
   readonly digest?: Digest;
+  /** conversation_message lines only: the conversation the message is in (the line leads there); absent elsewhere. */
+  readonly conversationId?: string;
 };
 
 export type InboxRead =
@@ -79,6 +83,8 @@ export type InboxTransport = {
   listRetention?: (before?: string) => Promise<InboxAnswer>;
   /** The summaries (notifications.digest.list.get); a stand-in may leave it out. */
   listDigest?: (before?: string) => Promise<InboxAnswer>;
+  /** New messages in the person's conversations (notifications.conversation-messages.list.get); a stand-in may leave it out. */
+  listMessages?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
   /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
   archive?: (id: string) => Promise<InboxAnswer>;
@@ -115,9 +121,13 @@ export function inboxItem(raw: unknown, kinds: readonly string[] = INBOX_KINDS):
   const digest = r.kind === DIGEST_KIND ? digestOf(r) : undefined;
   // A summary with a count that cannot be read would tell the person something wrong: skipped like any item of another shape.
   if (digest === null) return null;
+  // A message line that does not name its conversation would lead nowhere: skipped like any item of another shape.
+  const conversationId = r.kind === CONVERSATION_MESSAGE_KIND && typeof r.conversationId === "string" && UUID.test(r.conversationId) ? r.conversationId.toLowerCase() : null;
+  if (r.kind === CONVERSATION_MESSAGE_KIND && conversationId === null) return null;
   return {
     ...(digest === undefined ? {} : { digest }),
     ...(r.kind === RETENTION_WARNING_KIND ? { deletesAt: r.deletesAt as string } : {}),
+    ...(conversationId === null ? {} : { conversationId }),
     courseId, studentId, studentName: name !== "" && name.length <= 200 ? name : null,
     id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt,
     archivedAt: typeof r.archivedAt === "string" ? r.archivedAt : null, snoozedUntil: typeof r.snoozedUntil === "string" ? r.snoozedUntil : null, archivable,
@@ -172,6 +182,13 @@ export async function readRetentionInbox(transport: InboxTransport, before?: str
   const list = transport.listRetention;
   if (list === undefined) return { kind: "available", items: [], nextBefore: null };
   return readPage(await settle(() => list(before)), [RETENTION_WARNING_KIND]);
+}
+
+/** One page of the new messages in the person's conversations; a transport without that route reads as an empty page. Never throws. */
+export async function readMessageInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listMessages;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), [CONVERSATION_MESSAGE_KIND]);
 }
 
 /** One page of the summaries; a transport without that route reads as an empty page. A summary has no target, so its own id stands for it. Never throws. */
@@ -237,7 +254,7 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
   await Promise.all([
     walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
     walk((before) => readWorkEventInbox(transport, before)), walk((before) => readAnnouncementInbox(transport, before)),
-    walk((before) => readRetentionInbox(transport, before)), walk((before) => readDigestInbox(transport, before)),
+    walk((before) => readRetentionInbox(transport, before)), walk((before) => readDigestInbox(transport, before)), walk((before) => readMessageInbox(transport, before)),
   ]);
   return [...ids];
 }
@@ -314,6 +331,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     listAnnouncements: (before) => readOp("notifications.course-announcements.list.get", before),
     listRetention: (before) => readOp("notifications.retention-warnings.list.get", before),
     listDigest: (before) => readOp("notifications.digest.list.get", before),
+    listMessages: (before) => readOp("notifications.conversation-messages.list.get", before),
     archive: (id) => step("notifications.archive.post", id),
     restore: (id) => step("notifications.restore.post", id),
     snooze: async (id, until) => {
@@ -341,7 +359,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
   }
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get" | "notifications.digest.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get" | "notifications.digest.list.get" | "notifications.conversation-messages.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -359,8 +377,8 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
   }
 }
 
-/** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, or the questionnaires. */
-export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null }): string {
+/** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, the questionnaires, or the conversation. A handover reaches the teachers too. */
+export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null; readonly conversationId?: string }, staff = false): string {
   const id = encodeURIComponent(item.targetId);
   switch (item.kind) {
     // A summary leads to no single thing; the bell links its groups (digestLinks) and uses the profile when it has none.
@@ -374,7 +392,7 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
     case "submission_recorded":
       return `/student/radni-prostor/${id}/predaja/potvrda`;
     case "course_handover":
-      return "/student/moji-kolegiji";
+      return staff ? "/nastavnik/moji-kolegiji" : "/student/moji-kolegiji";
     case "course_announcement":
       return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}#objava-${id}`;
     case "questionnaire_opened":
@@ -390,5 +408,8 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
       return `/nastavnik/zadatak/${id}/predaje`;
     case "mentorship_requested":
       return "/nastavnik/radovi-uz-mentora";
+    // PORUKE-WEB: a new message opens its conversation (the item's conversationId; targetId names the same conversation).
+    case "conversation_message":
+      return `/poruke/${encodeURIComponent(item.conversationId ?? item.targetId)}`;
   }
 }

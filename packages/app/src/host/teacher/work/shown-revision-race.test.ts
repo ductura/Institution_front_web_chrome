@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { REVISION_ZERO_JCS } from "../../../../../editor-core/src/document/document/revision-zero";
-import type { TimeMachineVersion, VersionsResult } from "../../../../../../src/client/time-machine";
+import type { TimeMachineVersion } from "../../../../../../src/client/time-machine";
 import { useShownRevision, type VersionsRead } from "./shown-revision";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,8 +14,8 @@ const version = (revision: number, kind: TimeMachineVersion["kind"] = "checkpoin
   ({ kind, revision, savedMinute: "2026-11-03T08:15:00.000Z" });
 
 function Reader({ view, current, read, check }: { view: typeof initial; current: () => boolean; read: VersionsRead; check: NonNullable<Parameters<typeof useShownRevision>[6]> }) {
-  const revision = useShownRevision(view.documentId, view.hash, view.submitted, current, true, read, check);
-  return h("output", null, revision ?? "unknown");
+  const { revision, refresh, commentState } = useShownRevision(view.documentId, view.hash, view.submitted, current, true, read, check);
+  return h("output", { onClick: refresh, "data-confirmed": commentState?.hash }, revision ?? "unknown");
 }
 
 let cleanup: (() => void) | undefined;
@@ -25,20 +25,20 @@ async function mount(check: NonNullable<Parameters<typeof useShownRevision>[6]> 
   const container = document.createElement("div");
   const root = createRoot(container);
   cleanup = () => act(() => root.unmount());
-  const pending: Array<(result: VersionsResult) => void> = [];
-  const read: VersionsRead = () => new Promise<VersionsResult>((resolve) => pending.push(resolve));
+  const pending: Array<(result: Awaited<ReturnType<VersionsRead>>) => void> = [];
+  const read: VersionsRead = () => new Promise<Awaited<ReturnType<VersionsRead>>>((resolve) => pending.push(resolve));
   let active = true;
   const current = () => active;
   const show = async (view: typeof initial) => {
     await act(async () => root.render(h(Reader, { view, current, read, check })));
     expect(container.textContent).toBe("unknown");
   };
-  const answer = async (index: number, result: VersionsResult) => {
+  const answer = async (index: number, result: Awaited<ReturnType<VersionsRead>>) => {
     await act(async () => pending[index]!(result));
     return container.textContent;
   };
   await show(initial);
-  return { show, answer, reads: () => pending.length, signOut: () => { active = false; } };
+  return { show, answer, output: container.querySelector("output")!, reads: () => pending.length, signOut: () => { active = false; } };
 }
 
 it("retries once on mobile foreground after all four timed retries are exhausted", async () => {
@@ -135,4 +135,16 @@ it("forgets confirmed A while B is pending and the next A cannot be verified", a
   await act(async () => { window.dispatchEvent(new Event("online")); });
   const latest = { kind: "ready" as const, versions: [version(27)], confirmedRevision: 27 };
   expect(await answer(3, latest)).toBe("27");
+});
+
+it("removes the previous confirmation before checking a write conflict on identical bytes", async () => {
+  const { answer, output, reads } = await mount();
+  const commentState = { ...initial, revision: 3 };
+  expect(await answer(0, { kind: "ready", versions: [version(3)], confirmedRevision: 3, commentState })).toBe("3");
+  expect(output.dataset.confirmed).toBe(initial.hash);
+  await act(async () => { output.click(); });
+  expect(output.textContent).toBe("unknown");
+  expect(output.dataset.confirmed).toBeUndefined();
+  expect(reads()).toBe(2);
+  expect(await answer(1, { kind: "ready", versions: [version(5)], confirmedRevision: null })).toBe("unknown");
 });
