@@ -17,7 +17,12 @@
 //         may carry it, or the web does not call it yet).
 // Exit 1 on any FAIL; DRIFT and INFO never fail. "Accepts" is decided by
 // scripts/schema-accepts.mjs, which answers no when it cannot tell. Error
-// responses and response headers are not compared.
+// responses and response headers are not compared. For profile.me.get and
+// messages.conversations.* the client accepts a little more than the extract
+// (currentResponseSchema and conversationResponse in src/client/api.ts, both to
+// be removed once the extract has those fields). This does not follow them, so
+// such a field fails here until the extract is refreshed.
+// CI runs this through scripts/ci/contract-drift.mjs.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +30,12 @@ import { fileURLToPath } from "node:url";
 import { accepts, pointer } from "./schema-accepts.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const EXTRACT = "src/client/migration-contracts.generated.json";
+export const EXTRACT = "src/client/migration-contracts.generated.json";
+/** How to repair a FAIL, for whoever reads the log. */
+export const FIX =
+  `refresh these operations in the extract: in ${EXTRACT} take method, path, params, query, body and 2xx responses from openapi/v1.json of Institution_server main, ` +
+  "then the same operations in migration-contract-types.generated.ts and migration-contract-vectors.generated.json, and the code that uses them. " +
+  "For a POST route that is already in the extract and has only path parameters, run: node scripts/replay-contracts.mjs ../Institution_server <operation id>";
 // Code that may name an operation id; tests, generated declarations and installed packages are not the web's calls.
 const CODE_DIRS = ["src", "packages"];
 const SKIP_DIR = new Set(["node_modules", ".next", "dist", "build", "coverage", "test-results"]);
@@ -186,7 +196,7 @@ export function report(result, { serverVersion = "?", extractSize = 0 } = {}) {
   for (const { id, reason } of result.drift) lines.push(`DRIFT ${id}: ${reason}`);
   lines.push(`INFO ${result.info.length} server operation(s) not in the extract${result.info.length ? ": " + result.info.join(", ") : ""}`);
   lines.push(`referenced: ${result.referenced} operation id(s) named in the web's code`);
-  if (result.fail.length > 0) lines.push("fix: refresh these operations in the extract from the server's openapi/v1.json, with the code that uses them");
+  if (result.fail.length > 0) lines.push(`fix: ${FIX}`);
   lines.push(result.fail.length === 0 ? `result: PASS${result.drift.length ? ` (${result.drift.length} drift)` : ""}` : `result: FAIL (${result.fail.length})`);
   return lines;
 }

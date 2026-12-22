@@ -419,7 +419,7 @@ test('changes: a vlak/* branch does not turn other jobs on', () => {
 test('changes: a hostile head ref is data, not script', () => {
   const o = changesFor(['docs/x.md'], { headRef: 'x"; echo pwned >> "$GITHUB_OUTPUT"; "' });
   assert.equal(o.sistem, 'false');
-  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'contract-drift', 'preglednik', 'sistem', 'test', 'ui']);
+  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'contract-drift', 'contract-strict', 'preglednik', 'sistem', 'test', 'ui']);
 });
 test('changes: head_ref reaches the script through env only', () => {
   const step = jobsOf(workflow).changes.steps.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'));
@@ -702,10 +702,47 @@ test('contract-drift blocks (ARH-G1): in ci-ok, gated by changes, read-only, no 
   assert.doesNotMatch(JSON.stringify(job), /secrets\.|GITHUB_TOKEN|github\.token/, 'reads no secret');
   for (const s of job.steps) if (s.uses) assert.match(s.uses, /@[0-9a-f]{40} ?/, `${s.uses} pinned`);
   const drift = job.steps.find((s) => typeof s.run === 'string');
-  assert.match(drift.run, /^set -euo pipefail$/m, 'a failed download fails the job');
-  assert.match(drift.run, /raw\.githubusercontent\.com\/ductura\/Institution_server\/main\/openapi\/v1\.json/);
-  assert.match(drift.run, /node scripts\/server-contract-diff\.mjs /);
-  assert.doesNotMatch(drift.run, /\|\|/, 'nothing swallows its exit code');
+  // The script alone decides the exit code; download, modes and the server's address: contract-drift.test.js.
+  assert.equal(drift.run.trim(), 'node scripts/ci/contract-drift.mjs', 'nothing swallows its exit code');
+  assert.deepEqual(drift.env, { MODE: "${{ needs.changes.outputs.contract-strict == 'false' && 'warn' || 'strict' }}" }, 'strict unless changes said false');
+  // Straight from the path rule: vec-zeleno.mjs passes on only the outputs it knows.
+  assert.equal(jobsOf(workflow).changes.outputs['contract-strict'], '${{ steps.paths.outputs.contract-strict }}');
+});
+const strictFor = (files, options) => {
+  const o = changesFor(files, options);
+  return `${o['contract-drift']},${o['contract-strict']}`;
+};
+test('changes: a pull request that touches the contract or its check is strict', () => {
+  for (const file of [
+    'src/client/api.ts', 'src/client/package.json', 'src/client/migration-contracts.generated.json', 'src/client/migration-contract-types.generated.ts',
+    'src/client/migration-contract-vectors.generated.json', 'src/client/revision-plan-types.generated.ts', 'src/client/č.ts',
+    'scripts/server-contract-diff.mjs', 'scripts/schema-accepts.mjs', 'scripts/replay-contracts.mjs', 'scripts/ci/contract-drift.mjs',
+    'test/unit/server-contract-diff.test.js', 'test/unit/contract-drift.test.js', '.github/workflows/ci.yml',
+  ]) {
+    assert.equal(strictFor([file]), 'true,true', file);
+    assert.equal(strictFor(['docs/x.md', 'packages/app/src/a.tsx', file]), 'true,true', `${file} among others`);
+  }
+});
+test('changes: any other pull request runs contract-drift as a warning', () => {
+  for (const file of ['packages/app/src/a.tsx', 'src/components/a.tsx', 'src/clients/a.ts', 'scripts/other.mjs', 'e2e/a.ts', 'package.json', '.github/workflows/codeql.yml']) {
+    assert.equal(strictFor([file], { headRef: 'claude/x' }), 'true,false', file);
+  }
+});
+test('changes: a push, a schedule, a run by hand and a train are strict whatever they change', () => {
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) assert.equal(strictFor(['packages/app/src/a.tsx'], { event }), 'true,true', event);
+  assert.equal(strictFor(['packages/app/src/a.tsx'], { headRef: 'vlak/web-1' }), 'true,true');
+  assert.equal(strictFor(['package.json'], { headRef: 'vlak/web-1' }), 'true,true');
+});
+test('changes: without a list of changed files contract-drift is strict', () => {
+  assert.equal(strictFor(['packages/app/src/a.tsx'], { base: false }), 'true,true', 'no base sha');
+  assert.equal(strictFor(['packages/app/src/a.tsx'], { missingBase: true }), 'true,true', 'diff failed');
+  assert.equal(strictFor([]), 'true,true', 'empty diff');
+  assert.equal(strictFor(['packages/app/src/a.tsx'], { mergeCommit: true }), 'true,false', 'the merge commit still has the list');
+});
+test('changes: the list of files names both ends of a move', () => {
+  const diffs = changesScript.match(/git [^|)]*diff [^|)]*/g);
+  assert.equal(diffs.length, 2);
+  for (const diff of diffs) assert.match(diff, /--no-renames/, 'a file moved out of src/client/ counts as touched');
 });
 test('ci-ok is red when contract-drift fails, or is skipped although changes turned it on', () => {
   assert.equal(run(needs({ changes: 'success', 'contract-drift': 'success' })).code, 0);
