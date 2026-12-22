@@ -18,8 +18,8 @@ const cases = [
   [['catalog/src/a.ts'], 'changes,preglednik,ui,ui-baselines'],
   [['src/client/api.ts'], 'app,build,changes,contract-drift,preglednik,sistem,ui'],
   [['e2e/contracts/canonical-server.test.ts'], 'build,changes,contract-drift,sistem,test'],
-  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,preglednik,sistem,ui'],
-  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,preglednik,sistem,ui'],
+  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,contract-drift,preglednik,sistem,ui'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,contract-drift,preglednik,sistem,ui'],
 ];
 for (const [files, expected] of cases) {
   test(`ci:local: ${files.join(', ')} runs [${expected}]`, () => {
