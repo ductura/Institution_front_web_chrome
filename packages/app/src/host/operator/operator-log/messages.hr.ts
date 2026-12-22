@@ -1,7 +1,7 @@
 /** Interface text of "Dnevnik radnji operatera" (NF-O-DNEVNIK-WEB): ops.action-log.get, read only. */
 export const operatorLogMessages = {
   title: "Dnevnik radnji operatera",
-  lead: "Zapisi radnji u sustavu za odabrano razdoblje, s filtrima po ustanovi i radnji. Samo pregled.",
+  lead: "Zapisi radnji u sustavu za odabrano razdoblje, s filtrima po ustanovi, radnji, osobi i onome na što se radnja odnosi. Samo pregled.",
   entriesTitle: "Zapisi",
   filters: "Filtri dnevnika",
   periodFrom: "Od dana",
@@ -12,6 +12,9 @@ export const operatorLogMessages = {
   periodLong: "Razdoblje može biti najviše godinu dana.",
   filterInstitution: "Ustanova",
   filterAction: "Radnja",
+  filterSubject: "Na što se odnosi",
+  filterPerson: "Osoba",
+  filterPersonHint: "Ime ili prezime. Velika i mala slova i dijakritici ne smetaju.",
   filterAll: "Sve",
   filterReset: "Poništi filtre",
   table: "Zapisi radnji",
@@ -25,7 +28,7 @@ export const operatorLogMessages = {
   next: "Sljedeća",
   pageOf: "Stranica {page} od {pages}",
   noMatchTitle: "Nema zapisa za filtre",
-  noMatchBody: "Nijedan učitani zapis ne odgovara odabranoj ustanovi i radnji.",
+  noMatchBody: "Nijedan učitani zapis ne odgovara odabranim filtrima.",
   emptyTitle: "Nema zapisa",
   emptyBody: "U odabranom razdoblju nema zapisanih radnji.",
   denied: "Za pregled dnevnika potreban je pristup operatera.",

@@ -1,6 +1,7 @@
 // NF-N-OBJAVA-WEB: the course announcements' read. Invented data only.
 import { describe, expect, it, vi } from "vitest";
 import { announcementOf, appendPage, pageOf, readAnnouncements, type AnnouncementsReadCall } from "./announcements";
+import { stubCall } from "../../shared/api-call-stub";
 
 const A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e01";
 const B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e02";
@@ -35,7 +36,7 @@ describe("pageOf", () => {
 });
 
 describe("readAnnouncements", () => {
-  const answer = (result: { ok: boolean; status: number; body?: unknown }): AnnouncementsReadCall => vi.fn(async () => result);
+  const answer = (result: { ok: boolean; status: number; body?: unknown }): AnnouncementsReadCall => stubCall<AnnouncementsReadCall>(vi.fn(async () => result.ok ? { ...result, ok: true as const } : { ...result, ok: false as const, code: "x" }));
   it("reads by the role's own route, and sends `before` only when asked", async () => {
     const call = vi.fn(async () => ({ ok: true, status: 200, body: { courseId: COURSE, announcements: [row(A)], nextBefore: B } }));
     const read = await readAnnouncements("student", COURSE, undefined, call as AnnouncementsReadCall);

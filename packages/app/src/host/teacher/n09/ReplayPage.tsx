@@ -317,7 +317,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     }));
   }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
-  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
+  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: histories.get(id) ?? player.paragraphHistory(id) })), [histories, player, change]);
   const [compare, setCompare] = useState(false);
   const [pinned, setPinned] = useState<{
     label: string; document: typeof priorDocument; blocks: typeof priorNodes;
@@ -548,7 +548,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
     // A grouped deletion (several keys in one paragraph) spans a range and plays that whole range, as typing does.
-    if (g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
+    if (g.kind === "studio" || g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
       setPeekAt(g.first);
       setTimeout(() => setPeekAt((at) => (at === g.first ? null : at)), 1450);
       return;
@@ -568,7 +568,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
   const annotation = change === null || held ? null : annotationLabel(change);
-  const tag = change === null || held ? null : annotation ?? sourceTag(change.source).text;
+  const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {
@@ -898,7 +898,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
                       : p.kind === "paste" ? (big ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
                     const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
                     return (
-                      <span key={`${p.kind}${p.first}`} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
+                      <span key={index} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
                         {c.now !== "" && <Tag data-new="" className={cls(styles.pieceNow)}>{c.now}</Tag>}
                         {c.ahead !== "" && <Tag hidden className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}

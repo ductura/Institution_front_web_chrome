@@ -6,14 +6,15 @@ import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms
 import { readStudentHistory, type HistoryCall, type HistoryEvent } from "./contract";
 import { historyText } from "./messages.hr";
 import { historyRows, lastIsWithdrawal } from "./model";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const vector = (name: string) => (vectors as { route: string; name: string; response: { status: number; body: unknown } }[])
   .find((v) => v.route === "student.submission-history.get" && v.name === name)!;
-const answering = (name: string): HistoryCall => async () => {
+const answering = (name: string): HistoryCall => stubCall<HistoryCall>(async () => {
   const { status, body } = vector(name).response;
   return status === 200 ? { ok: true, status, body } : { ok: false, status, code: (body as { code: string }).code };
-};
+});
 
 describe("student.submission-history.get (PO-38, PO-39)", () => {
   it("reads the contract's history: two submissions, the first withdrawn, and the switch", async () => {
@@ -36,7 +37,7 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
   it("reads one's own submissions, where the server sends teamConfirmedAt as null on every one", async () => {
     const { body } = vector("history").response as { body: { events: { kind: string }[] } };
     const withNull = { ...body, events: body.events.map((e) => (e.kind === "submission" ? { ...e, teamConfirmedAt: null } : e)) };
-    const read = await readStudentHistory(async () => ({ ok: true, status: 200, body: withNull }), ASSIGNMENT);
+    const read = await readStudentHistory(stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body: withNull })), ASSIGNMENT);
     expect(read.kind).toBe("ready");
   });
 
@@ -48,7 +49,7 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(await readStudentHistory(answering("unauthorized"), ASSIGNMENT)).toEqual({ kind: "session-expired" });
     expect(await readStudentHistory(answering("not-found"), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
     expect(await readStudentHistory(answering("unavailable"), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
-    expect(await readStudentHistory(async () => ({ ok: true, status: 200, body: { withdrawalAllowed: true, events: [] } }), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
+    expect(await readStudentHistory(stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body: { withdrawalAllowed: true, events: [] } })), ASSIGNMENT)).toEqual({ kind: "nepoznato" });
     expect(await readStudentHistory(async () => { throw new Error("offline"); }, ASSIGNMENT)).toEqual({ kind: "nepoznato" });
     expect(await readStudentHistory(answering("history"), "nije-id")).toEqual({ kind: "nepoznato" });
   });

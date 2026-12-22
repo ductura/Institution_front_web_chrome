@@ -84,10 +84,10 @@ export function confirmRead(model: ArchiveModel, id: string, readAt: string): Ar
 export function applyServerRead(
   model: ArchiveModel, start: ReadStart, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead, muted: readonly string[] | null,
   workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" },
-  messages: InboxRead = { kind: "unavailable" },
+  digest: InboxRead = { kind: "unavailable" }, messages: InboxRead = { kind: "unavailable" },
 ): ArchiveModel {
   if (start.ticket < model.readTicket) return model;
-  const read = applyReads(model.confirmed, main, questionnaires, mentorship, workEvents, announcements, retention, messages);
+  const read = applyReads(model.confirmed, main, questionnaires, mentorship, workEvents, announcements, retention, digest, messages);
   const local = new Map([...model.local].filter(([, entry]) => entry.version > start.since));
   const items = read.items.map((n) => {
     const fields = local.get(n.id)?.fields;

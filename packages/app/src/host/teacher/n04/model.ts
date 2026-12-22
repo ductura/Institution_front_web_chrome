@@ -23,6 +23,10 @@ export type RosterWork = {
   readonly version?: number | null;
   readonly record?: EvidenceRecord | null;
   readonly documentId?: string | null;
+  /** NTE-KLG-1B: UTC instant of the last activity on this work; null = none yet, absent = the read does not say. */
+  readonly lastActivityAt?: string | null;
+  /** NTE-KLG-1B: whether the teacher has graded this work; absent = the read does not say (never "not graded"). */
+  readonly graded?: boolean;
   /** NZ-10: this student's extended deadline ("Rok produljen do …"); absent or null when none or not read. */
   readonly extendedTo?: string | null;
   /** Absent: the read does not say. That is not "no revision". */
@@ -67,6 +71,26 @@ export function whenHr(iso: string | null | undefined): string | null {
   if (!Number.isFinite(ms)) return null;
   const p = Object.fromEntries(ZAGREB.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
   return `${Number(p.day)}. ${Number(p.month)}. ${p.year}. ${text.at} ${p.hour}:${p.minute}`;
+}
+
+/** NTE-KLG-1B: the latest activity over the student's works; `unknown` when no work says, `none` when all say none. */
+export function lastActivity(student: RosterStudent): { readonly kind: "unknown" } | { readonly kind: "none" } | { readonly kind: "at"; readonly iso: string } {
+  let best: { ms: number; iso: string } | null = null;
+  let said = false;
+  for (const w of student.works) {
+    if (w.lastActivityAt === undefined) continue;
+    said = true;
+    const ms = typeof w.lastActivityAt === "string" ? Date.parse(w.lastActivityAt) : NaN;
+    if (Number.isFinite(ms) && (best === null || ms > best.ms)) best = { ms, iso: w.lastActivityAt as string };
+  }
+  return best !== null ? { kind: "at", iso: best.iso } : said ? { kind: "none" } : { kind: "unknown" };
+}
+
+/** NTE-KLG-1B: graded works of the submitted ones; null when the read does not say (no work carries `graded`). */
+export function gradedCount(student: RosterStudent): { readonly graded: number; readonly submitted: number } | null {
+  if (!student.works.some((w) => w.graded !== undefined)) return null;
+  const submitted = student.works.filter((w) => w.status === "submitted");
+  return { graded: submitted.filter((w) => w.graded === true).length, submitted: submitted.length };
 }
 
 /** The state of one work in words, as the prototype's `subLine`. */

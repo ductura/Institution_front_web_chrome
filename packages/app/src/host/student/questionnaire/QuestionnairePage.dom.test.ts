@@ -56,6 +56,24 @@ describe("QuestionnairePage in the browser", () => {
   const pick = async (value: string) => { await click(host.querySelector(`input[type=radio][value="${value}"]`)!); };
   const submit = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
 
+  it("focuses the requested row after loading and reports closed links without requesting a form", async () => {
+    const original = window.location.href;
+    const api = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_B, ROW_A] }) });
+    try {
+      history.replaceState(null, "", "#upitnik-" + A);
+      await render(api.call);
+      expect(document.activeElement?.id).toBe("upitnik-" + A);
+      expect(host.querySelector("[data-from-notification]")?.textContent).toContain(ROW_A.title);
+      history.replaceState(null, "", "#upitnik-" + B);
+      await act(async () => { window.dispatchEvent(new Event("hashchange")); });
+      expect(document.activeElement?.id).toBe("upitnik-" + B);
+      history.replaceState(null, "", "#upitnik-" + COURSE);
+      await act(async () => { window.dispatchEvent(new Event("hashchange")); });
+      expect(text()).toContain(t.noLongerOpen);
+      expect(api.calls.map(c => c.id)).toEqual(["student.questionnaires.get"]);
+    } finally { history.replaceState(null, "", original); }
+  });
+
   it("keeps the anonymity notice on the page in every state", async () => {
     await render(apiOf({ "student.questionnaires.get": () => fail(503, "unavailable") }).call);
     expect(text()).toContain(t.anonymityNotice);

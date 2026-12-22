@@ -5,6 +5,7 @@ import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 import { startWorkText as s } from "../src/host/student/start-work/messages.hr";
+import { me } from "./fixtures/me";
 
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
@@ -18,7 +19,7 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
   const seen = { starts: 0, made: 0 };
   let started = false;
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -94,8 +95,8 @@ test("a new text assignment already shows its own cover and waits for Start on a
 test("the first start mounts the editable sheet and chapter controls without a reload", async ({ page }) => {
   const seen = await server(page);
   await page.route("**/api/v1/me", route => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" },
-      journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-1402" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" },
+      journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await startButton(page).click();

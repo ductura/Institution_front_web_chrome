@@ -225,6 +225,12 @@
   background: transparent;
 }
 
+.studio {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--rl-blue);
+}
+
 .suggestion {
   border-radius: 2px;
   border: 2px solid var(--rl-teal);

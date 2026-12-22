@@ -7,6 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { BLOCKING, setTheme, settle, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "7c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "7c1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -43,9 +44,9 @@ type Calls = { codeState: number; revocations: number; issued: string[]; team: s
 async function teacher(page: Page, { role = "holder" as Role, code = "valid" as "valid" | "none" } = {}): Promise<Calls> {
   const calls: Calls = { codeState: 0, revocations: 0, issued: [], team: [], packages: [] };
   let assistantIds: string[] = [];
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json(role === "holder" ? {
     role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Ogledni" }],
@@ -287,7 +288,8 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   const toggle = page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` });
   await toggle.focus();
   await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("dialog", { name: "Nastavni tim i grupe" })).toBeVisible();
+  await page.locator("dialog summary").filter({ hasText: "Uloge na kolegiju" }).click();
   const roles = page.getByRole("region", { name: "Uloge na kolegiju" });
   await expect(roles).toContainText("Vaša uloga: nositelj.");
   await expect(roles.getByRole("listitem")).toHaveText([
@@ -295,6 +297,7 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   ]);
   await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(roles).toContainText("Nastavnika kojeg nema na popisu dodaje administrator ustanove");
+  await page.getByRole("button", { name: "Uredi tim" }).click();
   const member = page.getByRole("checkbox", { name: "Marko Ogledni" }).first();
   await member.focus();
   await page.keyboard.press("Space");
@@ -302,6 +305,9 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   await page.getByRole("button", { name: "Spremi nastavni tim" }).click();
   await expect(page.getByText("Nastavni tim je spremljen na poslužitelju.")).toBeVisible();
   expect(calls.team).toEqual([[ASSISTANT]]);
+  await page.getByRole("button", { name: "Natrag na kolegij", exact: true }).click();
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
 
 test("NZ-14: a collaborator sees the role and only the students of the own group", async ({ page }) => {
@@ -309,6 +315,7 @@ test("NZ-14: a collaborator sees the role and only the students of the own group
   await openCourse(page);
   await openMore(page);
   await page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` }).click();
+  await page.locator("dialog summary").filter({ hasText: "Uloge na kolegiju" }).click();
   const roles = page.getByRole("region", { name: "Uloge na kolegiju" });
   await expect(roles).toContainText("Vaša uloga: suradnik.");
   await expect(roles).not.toContainText("dodaje administrator ustanove");
@@ -389,8 +396,15 @@ for (const width of [390, 1280]) {
       await expect(card).toContainText("Vrijedi do 1. 12. 2099. u 23:59.");
       await openMore(page);
       await page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` }).click();
+      const team = page.getByRole("dialog", { name: "Nastavni tim i grupe" });
+      await expect(team.getByRole("button", { name: "Uredi tim" })).toBeVisible();
+      await expect(team.getByRole("checkbox")).toHaveCount(0);
+      expect(await team.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await team.locator("summary").filter({ hasText: "Uloge na kolegiju" }).click();
       await expect(page.getByRole("region", { name: "Uloge na kolegiju" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(team).not.toBeVisible();
       await card.getByRole("button", { name: `Opozovi kod: ${COURSE_NAME}` }).click();
       await expect(page.getByRole("dialog", { name: "Opozvati kod za upis?" })).toBeVisible();
       expect(await axe(page)).toEqual([]);

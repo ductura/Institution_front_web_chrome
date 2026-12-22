@@ -90,7 +90,7 @@ describe("comment bank port (WEB-1704)", () => {
     const port = commentBankPortFor(() => stub({
       "teacher.comment-bank.get": () => ({ ok: true, status: 200, body: { entries: [{ id: C1, kind: "must", text: "Navedite izvor.", createdAt: "2026-11-23T10:00:00.000Z" }] } }),
     }));
-    expect(await port.read()).toEqual({ kind: "ready", entries: [{ id: C1, kind: "must", title: "Obavezno", label: null, body: "Navedite izvor." }] });
+    expect(await port.read()).toEqual({ kind: "ready", entries: [{ id: C1, kind: "must", title: "Obavezno", label: null, category: null, body: "Navedite izvor." }] });
   });
 
   it("removes an entry only on the server's confirmation", async () => {
@@ -109,16 +109,33 @@ describe("comment bank port (WEB-1704)", () => {
     expect(await port.read()).toMatchObject({ entries: [{ kind: "q", label: "Pitanje o izvoru" }] });
   });
 
+  it("keeps a category on read, rejects unknown values and sends it on creation and removal", async () => {
+    const sent: unknown[] = [];
+    let category = "language";
+    const port = commentBankPortFor(() => stub({
+      "teacher.comment-bank.get": () => ({ ok: true, status: 200, body: { entries: [{ id: C1, kind: "q", text: "Zašto?", category }] } }),
+      "teacher.comment-bank.post": ({ body }) => { sent.push(body); return { ok: true, status: 201, body: { id: C1 } }; },
+      "teacher.comment-bank-entry.put": ({ body }) => { sent.push(body); return { ok: true, status: 204, body: undefined }; },
+    }));
+    expect(await port.read()).toMatchObject({ entries: [{ category: "language" }] });
+    category = "not-known";
+    expect(await port.read()).toEqual({ kind: "unavailable" });
+    const input = { text: "Zašto?", kind: "q", label: null, category: "citation" } as const;
+    expect(await saveBankEntry(port, input)).toMatchObject({ kind: "saved", entry: { category: "citation" } });
+    expect(await updateBankEntry(port, C1, { ...input, category: null })).toMatchObject({ kind: "updated", entry: { category: null } });
+    expect(sent).toEqual([input, { ...input, category: null }]);
+  });
+
   it("sends an edited entry through the PUT route and shows it only after 204", async () => {
     const sent: unknown[] = [];
     const answer = (status: number) => commentBankPortFor(() => stub({
       "teacher.comment-bank-entry.put": (input) => { sent.push(input.body); return status === 204 ? { ok: true, status, body: undefined } : { ok: false, status }; },
     }));
-    const input = { text: "Novi tekst", kind: "praise", label: "Pohvala" } as const;
+    const input = { text: "Novi tekst", kind: "praise", label: "Pohvala", category: "content" } as const;
     expect(await updateBankEntry(answer(204), C1, input)).toEqual({
-      kind: "updated", entry: { id: C1, kind: "praise", title: "Pohvala", label: "Pohvala", body: "Novi tekst" },
+      kind: "updated", entry: { id: C1, kind: "praise", title: "Pohvala", label: "Pohvala", category: "content", body: "Novi tekst" },
     });
-    expect(sent).toEqual([{ text: "Novi tekst", kind: "praise", label: "Pohvala" }]);
+    expect(sent).toEqual([{ text: "Novi tekst", kind: "praise", label: "Pohvala", category: "content" }]);
     expect(await updateBankEntry(answer(503), C1, input)).toEqual({ kind: "unknown" });
     expect(await updateBankEntry(answer(422), C1, input)).toEqual({ kind: "rejected" });
     expect(await updateBankEntry(answer(401), C1, input)).toEqual({ kind: "signedOut" });
@@ -126,7 +143,7 @@ describe("comment bank port (WEB-1704)", () => {
 
   it("treats another teacher's or a missing entry (404) as gone, never as updated", async () => {
     const port = commentBankPortFor(() => stub({ "teacher.comment-bank-entry.put": () => ({ ok: false, status: 404 }) }));
-    expect(await updateBankEntry(port, C1, { text: "Tekst", kind: "sugg", label: null })).toEqual({ kind: "gone" });
+    expect(await updateBankEntry(port, C1, { text: "Tekst", kind: "sugg", label: null, category: null })).toEqual({ kind: "gone" });
   });
 
   it("sends nothing for a bad input (blank text, long text, long or control label)", async () => {
@@ -136,10 +153,10 @@ describe("comment bank port (WEB-1704)", () => {
       "teacher.comment-bank-entry.put": () => ({ ok: true, status: 204, body: undefined }),
     }, log));
     for (const input of [
-      { text: "   ", kind: "must", label: null },
-      { text: "a".repeat(2001), kind: "must", label: null },
-      { text: "Tekst", kind: "must", label: "x".repeat(41) },
-      { text: "Tekst", kind: "must", label: "a\u0007b" },
+      { text: "   ", kind: "must", label: null, category: null },
+      { text: "a".repeat(2001), kind: "must", label: null, category: null },
+      { text: "Tekst", kind: "must", label: "x".repeat(41), category: null },
+      { text: "Tekst", kind: "must", label: "a\u0007b", category: null },
     ] as const) {
       expect(await saveBankEntry(port, input)).toEqual({ kind: "rejected" });
       expect(await updateBankEntry(port, C1, input)).toEqual({ kind: "rejected" });
@@ -149,7 +166,7 @@ describe("comment bank port (WEB-1704)", () => {
 
   it("reads a 422 on a valid input as a full bank, other refusals as before", async () => {
     const answer = (status: number) => commentBankPortFor(() => stub({ "teacher.comment-bank.post": () => ({ ok: false, status }) }));
-    const input = { text: "Tekst", kind: "sugg", label: null } as const;
+    const input = { text: "Tekst", kind: "sugg", label: null, category: null } as const;
     expect(await saveBankEntry(answer(422), input)).toEqual({ kind: "full" });
     expect(await saveBankEntry(answer(401), input)).toEqual({ kind: "signedOut" });
     expect(await saveBankEntry(answer(403), input)).toEqual({ kind: "rejected" });
@@ -158,10 +175,10 @@ describe("comment bank port (WEB-1704)", () => {
 
   it("saves a new entry as the server named it, and is unknown when the answer names none", async () => {
     const good = commentBankPortFor(() => stub({ "teacher.comment-bank.post": () => ({ ok: true, status: 201, body: { id: C1, createdAt: "2026-11-23T10:00:00.000Z" } }) }));
-    expect(await saveBankEntry(good, { text: "Tekst", kind: "sugg", label: null })).toEqual({
-      kind: "saved", entry: { id: C1, kind: "sugg", title: "Prijedlog", label: null, body: "Tekst" },
+    expect(await saveBankEntry(good, { text: "Tekst", kind: "sugg", label: null, category: null })).toEqual({
+      kind: "saved", entry: { id: C1, kind: "sugg", title: "Prijedlog", label: null, category: null, body: "Tekst" },
     });
     const empty = commentBankPortFor(() => stub({ "teacher.comment-bank.post": () => ({ ok: true, status: 201, body: {} }) }));
-    expect(await saveBankEntry(empty, { text: "Tekst", kind: "sugg", label: null })).toEqual({ kind: "unknown" });
+    expect(await saveBankEntry(empty, { text: "Tekst", kind: "sugg", label: null, category: null })).toEqual({ kind: "unknown" });
   });
 });

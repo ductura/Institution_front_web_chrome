@@ -233,6 +233,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       const panel = commentsPanel(teacherPage);
       const form = panel.getByRole('form', { name: commentText.newTitle, exact: true });
       await expect(form).toBeVisible();
+      await form.locator('summary').filter({ hasText: commentText.extras }).click();
       await form.getByRole('textbox', { name: commentText.suggestion.label }).fill(proposal);
       // A valid proposal on a submitted revision must conflict without writing a thread.
       const before = await postFromBrowser(teacherPage, '/api/v1/comments/list', { documentId });
@@ -324,7 +325,8 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
         otherPage.goto(workPath),
       ]);
       expect(denied.status()).toBe(404);
-      await expect(otherPage.getByRole('document', { name: t.liveView.documentLabel })).toHaveText(t.liveView.connection.notFound);
+      await expect(otherPage.getByText(t.liveView.connection.notFound, { exact: true })).toBeVisible();
+      await expect(otherPage.getByRole('document', { name: t.liveView.documentLabel })).toHaveCount(0);
       const summary = await postFromBrowser(otherPage, '/api/v1/process-summary', { documentId });
       expect(summary.status).toBe(404);
       const comments = await postFromBrowser(otherPage, '/api/v1/comments/list', { documentId });

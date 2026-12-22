@@ -7,11 +7,11 @@
  * Sve je lokalno: ni rjecnik ni tekst rada ne napustaju preglednik. Domacin daje samo `citaj`, pa nema
  * novog mreznog ni izravnog uvoza. Rjecnik: LGPL/SISSL, Denis Lackovic 2003, vidi DICTIONARY-LICENSE.txt.
  *
- * Lektin spellcheck-runner (src/, pribijen uz PRILAGODBE.patch) ocekuje modul oblika hunspell-asm
- * (`loadModule` -> `mountBuffer` + `create`). Ovaj pogon daje taj oblik nad JS provjerom, pa Lektin kod
- * ostaje kakav jest.
+ * Lektin spellcheck-runner od v2.2.18 prima tvornicu provjernika (`setHrCheckerFactory`, L2/DAN-1628):
+ * ovaj modul daje tu tvornicu nad JS provjerom, pa runner ne ucitava ni WASM ni Lektin rjecnik, a Lektin
+ * kod ostaje nepromijenjen.
  */
-import type { PravopisniPogon } from "../src/integration/ductura-adapteri.ts";
+import type { HrCheckerFactory } from "../src/audits/spellcheck-runner.ts";
 import { dodajDopune, HR_DOPUNE, procitajDopune } from "./dopune.ts";
 import { createSpellEngine, type Speller } from "./spell/engine.ts";
 
@@ -30,35 +30,23 @@ export interface HrDictOpcije {
   dopune?: string;
 }
 
-/** Modul u obliku koji Lektin spellcheck-runner ocekuje, nad JS provjerom; dopune ulaze preko addRoot. */
-export function jsProvjeraModul(dopune: readonly string[] = []) {
-  const datoteke = new Map<string, Uint8Array>();
-  return {
-    mountBuffer: (bajtovi: Uint8Array, ime: string) => {
-      const putanja = `/${ime}`;
-      datoteke.set(putanja, bajtovi);
-      return putanja;
-    },
-    create: (affPutanja: string, dicPutanja: string): Speller => {
-      const aff = datoteke.get(affPutanja);
-      const dic = datoteke.get(dicPutanja);
-      if (!aff || !dic) throw new Error("Datoteka rjecnika nije ucitana.");
-      const provjera = createSpellEngine(aff, dic);
-      dodajDopune(provjera, dopune);
-      return provjera;
-    },
-  };
+/** Provjera nad ucitanim bajtovima rjecnika; dopune ulaze u memoriji (datoteke rjecnika se ne mijenjaju). */
+export function stvoriProvjeru(aff: Uint8Array | undefined, dic: Uint8Array | undefined, dopune: readonly string[] = []): Speller {
+  if (!aff?.length || !dic?.length) throw new Error("Datoteka rjecnika nije ucitana.");
+  const provjera = createSpellEngine(aff, dic);
+  dodajDopune(provjera, dopune);
+  return provjera;
 }
 
 /**
- * Pogon za `postaviDucturaAdaptere({ poziv, pravopis })`. Rjecnik se cita nepromijenjen; dopune se
- * dodaju u svaku stvorenu provjeru preko addRoot (nista se ne zapisuje u datoteke rjecnika).
+ * Tvornica za `postaviDucturaAdaptere({ poziv, pravopis })` (Lektin `HrCheckerFactory`). Rjecnik se cita
+ * nepromijenjen; dopune se dodaju u stvorenu provjeru (nista se ne zapisuje u datoteke rjecnika).
  */
-export function stvoriHrDictPogon(opcije: HrDictOpcije): PravopisniPogon {
+export function stvoriHrCheckerFactory(opcije: HrDictOpcije): HrCheckerFactory {
   const rijeci = procitajDopune(opcije.dopune ?? HR_DOPUNE);
-  return {
-    ucitajHunspell: async () => ({ loadModule: async () => jsProvjeraModul(rijeci) }),
-    aff: () => opcije.citaj(HR_DICT_DATOTEKE.aff),
-    dic: () => opcije.citaj(HR_DICT_DATOTEKE.dic),
+  return async () => {
+    const [aff, dic] = await Promise.all([opcije.citaj(HR_DICT_DATOTEKE.aff), opcije.citaj(HR_DICT_DATOTEKE.dic)]);
+    const provjera = stvoriProvjeru(aff, dic, rijeci);
+    return { correct: (w) => provjera.spell(w), suggest: (w) => provjera.suggest(w) };
   };
 }

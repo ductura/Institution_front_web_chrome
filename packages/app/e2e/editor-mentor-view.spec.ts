@@ -1,8 +1,4 @@
-// ED-MENTOR-POGLED (replaces editor-teacher-preview.spec.ts and editor-teacher-preview-layout.spec.ts, whose separate
-// "Kako vidi nastavnik" page was removed): the Mentor switch in the student's top bar shows the mentor's view on the
-// same page, as in the ogledni rad. The text turns read only, the right panel goes to the Mentor tab with the open
-// topics, nothing is written while it is on, and a second click brings writing back. The server is the VIZ "puno"
-// scenario; every person, text and identifier is invented.
+// The top bar and the phone dock open comments while a draft is being written.
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -27,36 +23,42 @@ async function open(page: Page) {
   return { writes };
 }
 
-for (const width of [1440, 400]) {
-  test(`the mentor's view at ${width} px stays on the page, reads only and goes back to writing`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const { writes } = await open(page);
-    const text = page.locator(".ProseMirror");
-    const mentor = page.locator("button[data-mentor-switch]");
-    await expect(page.locator('a[href*="kako-vidi-nastavnik"]')).toHaveCount(0);
-    await expect(mentor).toHaveAttribute("aria-pressed", "false");
-    await expect(text).toHaveAttribute("contenteditable", "true");
+for (const width of [1440, 400, 320]) {
+  const phone = width < 600;
+  test.describe(`draft at ${width} px`, () => {
+    test.use({ hasTouch: phone, viewport: { width, height: 844 } });
+    test("Mentor opens comments without switching to review or losing the draft", async ({ page }) => {
+      const { writes } = await open(page);
+      const text = page.locator(".ProseMirror");
+      const mentor = page.locator("button[data-mentor-switch]");
+      await expect(page.locator('a[href*="kako-vidi-nastavnik"]')).toHaveCount(0);
+      await expect(mentor).toHaveAttribute("title", "Komentari mentora");
+      await expect(mentor).not.toHaveAttribute("aria-pressed");
+      await expect(text).toHaveAttribute("contenteditable", "true");
+      const before = await text.innerText();
 
-    // The switch may sit in a collapsed slot on a phone; its own click is what the test checks.
-    await mentor.evaluate((button: HTMLButtonElement) => button.click());
-    await expect(mentor).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL(new RegExp(`${PATH}$`));
-    await expect(text).toHaveAttribute("contenteditable", "false");
-    const before = await text.innerText();
-    await text.click({ position: { x: 20, y: 20 }, timeout: 2000 }).catch(() => undefined);
-    await page.keyboard.type("x");
-    expect(await text.innerText()).toBe(before);
-    expect(writes).toEqual([]);
-    if (width === 1440) {
-      const tab = page.locator("[data-mentor-tab]");
+      if (phone) {
+        await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+      } else {
+        await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Izvori/u }).click();
+        await mentor.click();
+      }
+      const tab = page.locator("[data-mentor-tab]:visible");
       await expect(tab).toBeVisible();
-      await expect(tab).toHaveAttribute("data-show", "open");
-      await expect(tab.locator(".mentor-tab__ask")).toBeDisabled();
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-
-    await mentor.evaluate((button: HTMLButtonElement) => button.click());
-    await expect(mentor).toHaveAttribute("aria-pressed", "false");
-    await expect(text).toHaveAttribute("contenteditable", "true");
+      await expect(tab.locator(".mentor-tab__ask")).toBeEnabled();
+      await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (phone) {
+        const sheet = page.locator('dialog[data-drawer-side="right"]');
+        await sheet.locator('[data-student-dock="sheet"] [data-dock="write"]').tap();
+        await expect(sheet).toBeHidden();
+      }
+      await expect(text).toHaveAttribute("contenteditable", "true");
+      expect(await text.innerText()).toBe(before);
+      expect(writes).toEqual([]);
+      await text.focus();
+      await page.keyboard.insertText("Dopuna uvoda.");
+      await expect(text).toContainText("Dopuna uvoda.");
+    });
   });
 }

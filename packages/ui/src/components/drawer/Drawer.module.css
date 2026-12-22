@@ -1,7 +1,7 @@
 /*
  * The drawer (UI-6A): measures of the editor prototype's rail and panel drawers
  * (docs/prototip/INVENTAR-editor.md: rail min(320px,88vw), panel min(380px,100vw),
- * .15s slide, --lift shadow, --scrim behind) on the tokens of this package.
+ * --lift shadow, --scrim behind) on the tokens of this package.
  */
 .drawer {
   position: fixed;
@@ -37,7 +37,7 @@
   right: auto;
   width: min(320px, 88vw);
   border-right: 1px solid var(--rule);
-  animation: slide-left 0.15s ease-out;
+  --drawer-from: -12px 0;
 }
 
 .right {
@@ -45,7 +45,7 @@
   left: auto;
   width: min(380px, 100vw);
   border-left: 1px solid var(--rule);
-  animation: slide-right 0.15s ease-out;
+  --drawer-from: 12px 0;
 }
 
 .drawer::backdrop {
@@ -102,16 +102,14 @@
   padding: 12px;
 }
 
-@keyframes slide-left {
-  from { transform: translateX(-102%); }
-  to { transform: none; }
-}
-
-@keyframes slide-right {
-  from { transform: translateX(102%); }
-  to { transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .left, .right { animation: none; }
+/* Only on opening. Changing motion preferences must not replay the entrance. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .drawer:not(.inline)[open] {
+    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+    @starting-style { translate: var(--drawer-from); }
+  }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .drawer:not(.inline)[open]::backdrop {
+    transition: opacity var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+    @starting-style { opacity: 0; }
+  }
 }

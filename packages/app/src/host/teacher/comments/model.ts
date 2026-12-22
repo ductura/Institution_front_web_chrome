@@ -1,5 +1,5 @@
 import type { CommentKind, CommentThread, ThreadComment } from "@/client/comments";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 import { teacherCommentsMessages as t } from "./messages.hr";
 
@@ -24,7 +24,7 @@ export function revisionLabel(revision: number | null): string | null {
 }
 
 /** Entry author line: „Vi, 3. 11. 2026. u 9:15” (own entries are „Vi”, never a name). */
-export function entryWho(comment: Pick<ThreadComment, "isOwn" | "role" | "createdWindow">): string {
+export function entryWho(comment: Pick<ThreadComment, "isOwn" | "role" | "createdWindow">, stamp: Stamp = DEFAULT_STAMP): string {
   const who = comment.isOwn ? t.own : comment.role === "teacher" ? t.teacher : t.student;
-  return `${who}, ${formatDateTimeHr(comment.createdWindow)}`;
+  return `${who}, ${stamp.dateTime(comment.createdWindow)}`;
 }

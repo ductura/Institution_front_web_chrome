@@ -151,10 +151,8 @@
   height: calc(76dvh / var(--editor-scale, 1));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   border-top: 1px solid var(--rule-2);
-  animation-name: slidePanelUp;
+  --drawer-from: 0 12px;
 }
-@keyframes slidePanelUp { from { transform: translateY(104%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bottomDrawer > dialog { animation: none; } }
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
   /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
@@ -229,6 +227,8 @@
   cursor: pointer;
 }
 .dock > button[data-dock="write"] { max-width: 67px; }
+/* Give longer mentor labels their natural width even on a 320 px screen. */
+.dock[data-comment-dock] > button { flex-basis: auto; }
 .dock > button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock > button[aria-current="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
 .dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

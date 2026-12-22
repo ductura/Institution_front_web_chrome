@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { bytesToHex } from "../../../student/evidence/log-crypto";
 import { b64url, signer, type Signer } from "../../../student/evidence/log.fixture";
 import { eventLogMessages as t } from "./messages.hr";
-import { checkEventLog, PAGE_SIZE, visibleRows, type EventLogRead, type EventRow, type ReceiptRead } from "./model";
+import { checkEventLog, PAGE_SIZE, rowsOf, visibleRows, type EventLogRead, type EventRow, type ReceiptRead } from "./model";
 
 const typeAt = (pos: number, value: string, source?: "paste"): RecordEdit => ({ source, edit: (tr) => { tr.insert(pos, schema.text(value)); } });
 const three = () => buildRecord(start, [
@@ -154,5 +154,21 @@ describe("visibleRows", () => {
     expect(visibleRows(rows, 2)).toHaveLength(PAGE_SIZE * 2);
     expect(visibleRows(rows, 3)).toHaveLength(rows.length);
     expect(visibleRows(rows, 0)).toHaveLength(PAGE_SIZE);
+  });
+});
+
+describe("PASTE-IZVOR: the source of a paste in the log", () => {
+  const rows = (event: Record<string, unknown>) =>
+    rowsOf([{ events: [{ sequence: 1, source: "paste", steps: [], ...event }] }])[0]!.kind;
+
+  it("names an outside clipboard as the editor's observation", () => {
+    expect(rows({ pasteExternal: "word" })).toBe(t.pasteExternal.word);
+    expect(rows({ pasteExternal: "web" })).toBe(t.pasteExternal.web);
+    expect(rows({ pasteExternal: "other" })).toBe(t.pasteExternal.other);
+  });
+
+  it("shows an unconfirmed Ductura claim and an unknown class as unobserved", () => {
+    expect(rows({ pasteOrigin: { kind: "ductura-document" } })).toBe(t.sources.paste);
+    expect(rows({ pasteExternal: "constructor" })).toBe(t.sources.paste);
   });
 });

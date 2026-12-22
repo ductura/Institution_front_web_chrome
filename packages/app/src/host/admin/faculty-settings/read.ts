@@ -1,7 +1,7 @@
 import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { readThresholds, ORIGIN_KINDS, type OriginThreshold, type ThresholdCall } from "../../institution/origin-thresholds/contract";
+import { offeredKinds, readThresholds, type OriginThreshold } from "../../institution/origin-thresholds/contract";
 import { currentOf, readRules, type RuleRow, type RuleVersion } from "../institution-config/rules";
 
 export const WORK_TYPES = ["short_paper", "essay", "seminar_paper", "bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"] as const;
@@ -15,7 +15,7 @@ export const readRulesPart = async (): Promise<Part<readonly RuleRow[]>> => {
 };
 
 export const readThresholdsPart = async (): Promise<Part<readonly OriginThreshold[]>> => {
-  const out = await readThresholds(createApi() as unknown as ThresholdCall);
+  const out = await readThresholds(createApi());
   return out.kind === "ready" ? { kind: "ready", value: out.thresholds } : { kind: out.kind };
 };
 
@@ -34,7 +34,7 @@ export function summariseRules(rows: readonly RuleRow[]): RulesSummary {
 }
 
 export const summariseThresholds = (rows: readonly OriginThreshold[]) => ({
-  set: new Set(rows.map((row) => row.origin)).size, total: ORIGIN_KINDS.length,
+  set: new Set(rows.map((row) => row.origin)).size, total: offeredKinds(rows).length,
 });
 
 /** Classes with a decided period; "never deleted" counts as decided, a null period does not. */

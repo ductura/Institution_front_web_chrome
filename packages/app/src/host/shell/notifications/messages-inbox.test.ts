@@ -45,7 +45,7 @@ describe("new messages in the bell", () => {
   });
   it("counts with the other inboxes and has a text, an icon of its own and no mute of the whole kind", async () => {
     const messages = await readMessageInbox(transport({ ok: true, body: { notifications: [line()], nextBefore: null } }));
-    const state = applyReads(INITIAL, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, messages);
+    const state = applyReads(INITIAL, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, messages);
     expect(unreadOf(state)).toBe(1);
     const [entry] = entriesOf(state, (item) => inboxRoute(item));
     expect(entry).toMatchObject({ text: notificationKindText.conversation_message, kind: "message", href: `/poruke/${CONVERSATION}` });
@@ -54,8 +54,8 @@ describe("new messages in the bell", () => {
     expect(Object.keys(serverKindOf)).not.toContain("message");
   });
   it("a failed messages read keeps the lines already known", async () => {
-    const first = applyReads(INITIAL, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, await readMessageInbox(transport({ ok: true, body: { notifications: [line()], nextBefore: null } })));
-    const after = applyReads(first, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, { kind: "unavailable" });
+    const first = applyReads(INITIAL, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, await readMessageInbox(transport({ ok: true, body: { notifications: [line()], nextBefore: null } })));
+    const after = applyReads(first, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, { kind: "unavailable" });
     expect(after.items.map((i) => i.id)).toEqual([ID]);
   });
   it("'mark all' collects the unread message lines too", async () => {

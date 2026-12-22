@@ -60,16 +60,13 @@
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 
-/* The count after each view's name; the number is swapped, never counted (DIZ-POKRET-3). */
-.num {
-  display: inline-block;
-  margin-inline-start: 6px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-3);
-  counter-reset: n var(--n);
-}
-.num::after { content: counter(n); }
-/* Daniel 19. 12.: the sliding selection keeps the shared silver of SegmentedControl, as everywhere else. */
+/* The segmented switch names the view; each group already shows its count. The
+   separate .sr span retains the count for the accessible name of each button. */
+.num { display: none; }
+/* Keep the selected view legible before and after the sliding pad is measured. */
+.desk .filters[data-slide] > span[aria-hidden="true"],
+.desk .filters:not([data-slide]) > button[aria-pressed="true"] { background: #e7e7e5; }
+.desk .filters > button[aria-pressed="true"] { color: #20201f; }
 @media (forced-colors: active) {
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }
@@ -86,13 +83,25 @@
 .done p { margin: 0; font: 400 var(--fs-title-sm)/1.25 var(--ff-display); color: var(--ink); }
 
 /* A group: a head that folds it (chevron, name, count, a hairline running on), then its rows. */
-.group:not([open]) + .group { margin-block-start: 10px; }
 .group { min-width: 0; display: grid; margin-block-start: 16px; }
 .gtop { display: flex; align-items: center; gap: 10px; min-block-size: 32px; margin-block-end: 4px; cursor: pointer; list-style: none; border-radius: 8px; }
 .gtop::-webkit-details-marker { display: none; }
 .gtop:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
 .gchev { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate 0.32s var(--ease); }
 .fold[open] > .gtop .gchev { rotate: 0deg; }
+/* Native details remains the fallback. Only animate a measured intrinsic size,
+   so even a long list stays in flow and the next heading moves with it. */
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .fold::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      transition: block-size 320ms var(--ease), content-visibility 320ms allow-discrete;
+    }
+    .fold:not([open])::details-content { block-size: 0; }
+  }
+}
 .ghead { display: grid; grid-template-columns: minmax(0, 1fr) max-content; min-width: 0; align-items: center; overflow-wrap: anywhere; gap: 8px; margin: 0; font: 550 15px/1.3 var(--ff-ui); color: var(--ink-2); }
 .results[data-order="rok"] .ghead { inline-size: 7.5em; }
 .results[data-order="kolegij"] .ghead { inline-size: min(52%, 18em); }
@@ -102,8 +111,6 @@
   min-inline-size: 3ch;
   min-block-size: 21px;
   padding-inline: 3px;
-  border-radius: 6px;
-  background: var(--gold-wash);
   color: var(--gold);
   font: 600 12px/1 var(--ff-ui);
   font-variant-numeric: tabular-nums;
@@ -159,8 +166,21 @@ label.title { cursor: pointer; }
 .item[data-kind="predano"] .title { color: var(--ink-2); }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--ink-3); font-size: .875rem; line-height: 1.42; }
 /* No dot before the course (Daniel 13. 12.: točke nigdje). */
-.eyebrow { display: inline-flex; align-items: center; }
+.eyebrow { display: inline-flex; align-items: center; min-inline-size: 0; overflow-wrap: anywhere; }
 .due { font-variant-numeric: tabular-nums; }
+.previousReceipt {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-size: .875rem;
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+}
+.previousReceipt:hover { color: var(--ink); }
+.previousReceipt:focus-visible, .focusBar button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }
+@media (pointer: coarse) { .previousReceipt { min-height: 44px; } }
 .when [data-tone="near"] { color: var(--gold); }
 .when [data-tone="late"] { color: var(--error); font-weight: 600; }
 .when [data-tone="first"] { color: var(--ink-2); }
@@ -203,8 +223,12 @@ label.title { cursor: pointer; }
 @media (hover: hover) { .open:hover { translate: 0 -1px; } }
 .open:active { translate: none; }
 
-.details { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 4px 4px 70px; animation: unfold 0.32s var(--ease) both; }
+.details { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 12px; padding: 12px 4px 4px 70px; animation: unfold 0.32s var(--ease) both; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+.instructionBlock { display: grid; gap: 8px; min-width: 0; }
+.instructionBlock:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }
+.retryLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.revisionDue { margin: 0; font: 550 .9375rem/1.45 var(--ff-ui); color: var(--ink); overflow-wrap: anywhere; }
 .instructions { margin: 0; max-inline-size: 68ch; font: 400 var(--fs-md)/1.6 var(--ff-display); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .dnote { margin: 0; font-size: 13px; color: var(--ink-2); }
 
@@ -298,6 +322,12 @@ label.title { cursor: pointer; }
 /* Compact and Focus keep their own row spacing even with five or more tasks. */
 .desk:where([data-dense]) .item:not([data-lead]) { padding-block: 13px; }
 
+:global(html:is([data-animation="less"], [data-animation="off"], [data-display-motion="reduce"])) .desk :is(.item, .details, .gchev, .chev, .open, .more) {
+  animation: none;
+  transition: none;
+  translate: none;
+  scale: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .num, .item, .tab, .tab::after, .gchev, .chev, .open, .more { transition: none; }
   .item, .details { animation: none; }
@@ -315,7 +345,6 @@ label.title { cursor: pointer; }
   /* A row: the leaf, the text and the time, then the actions under the text; the link 44 px tall for touch. */
   .item { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding: 14px 2px; }
   .cal { inline-size: 44px; block-size: 50px; }
-  .search input { font-size: max(16px, 1rem); }
   .gtop { min-block-size: 44px; }
   .actions { grid-column: 2 / -1; justify-content: start; }
   .open { min-block-size: 44px; margin-inline-start: auto; }
@@ -333,6 +362,22 @@ label.title { cursor: pointer; }
 
 /* Keep the step text clear of the native date picker on narrow task cards. */
 @container (max-width: 505px) {
+  /* Put progress below long course names, keeping the count in one fixed column. */
+  .results[data-order="kolegij"] .gtop {
+    display: grid;
+    grid-template-columns: 16px 16px minmax(0, 1fr);
+    gap: 5px 8px;
+    min-block-size: 44px;
+    padding-block: 4px;
+  }
+  .results[data-order="kolegij"] .ghead { grid-column: 2 / -1; inline-size: 100%; }
+  .results[data-order="kolegij"] .ring { grid-column: 2; }
+  .results[data-order="kolegij"] .gshare { grid-column: 3; overflow-wrap: anywhere; }
+  .results[data-order="kolegij"] .grule { display: none; }
+  .details .instructions { font-size: max(16px, 1rem); }
+  .details .dnote { font-size: .9375rem; overflow-wrap: anywhere; }
+  .details .planLink, .details .planAct { min-block-size: 44px; }
+  .details .planBox { min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .step {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px;
@@ -389,10 +434,11 @@ label.title { cursor: pointer; }
   :global(html[data-face]) .actions{grid-column:1/-1!important;gap:2px}
   :global(html[data-face]) .more, :global(html[data-face]) .open{padding:0 6px;min-height:42px}
   :global(html[data-face]) .item{column-gap:7px}
-  :global(html[data-face]) .when{font-size:calc(13px*var(--appearance-zoom,1))}
+  :global(html[data-face]) .when{font-size:calc(14px*var(--appearance-zoom,1))}
+  :global(html[data-face]) .cday, :global(html[data-face]) .gshare{font-size:calc(13px*var(--appearance-zoom,1))}
 }
 :global(html[data-look][data-face]) .actions{
- display:grid;grid-template-columns:calc(110px * var(--appearance-zoom,1)) 40px calc(150px * var(--appearance-zoom,1));align-items:center;gap:6px;min-width:0;justify-content:end
+ display:grid;grid-template-columns:calc(110px * var(--appearance-zoom,1)) var(--task-pin-column, 40px) calc(150px * var(--appearance-zoom,1));align-items:center;gap:6px;min-width:0;justify-content:end
 }
 :global(html[data-look][data-face]) .actions>*{margin:0;justify-self:stretch;min-width:0;width:100%;box-sizing:border-box}
 :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{
@@ -413,8 +459,9 @@ label.title { cursor: pointer; }
  :global(html[data-look][data-face]) .cal{height:auto;min-height:41px}
 }
 @container(max-width:420px){
+ :global(html[data-look][data-face]) .actions{grid-template-columns:minmax(0, .9fr) 44px minmax(0, 1.35fr)}
  :global(html[data-look][data-face]) .actions .arrow,:global(html[data-look][data-face]) .actions .chev{display:none}
- :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{min-height:52px!important;padding-block:2px}
+ :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{padding-block:2px;overflow-wrap:anywhere}
 }
 .focusBar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 0;font-variant-numeric:tabular-nums}.focusBar button{background:transparent;color:inherit;border:1px solid var(--line-2);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
 
@@ -440,4 +487,112 @@ label.title { cursor: pointer; }
     align-items: center;
     overflow-wrap: anywhere;
   }
+}
+
+/* On a phone the first visible task can carry the recommendation itself. */
+.suggested { font: 600 .875rem/1.3 var(--ff-ui); color: var(--ink-2); }
+.desk .item[data-next-step] .actions > .open {
+  background: var(--gold);
+  border-color: transparent;
+  color: #24211a;
+  font-weight: 600;
+}
+:global(:root[data-theme="light"]) .desk .item[data-next-step] .actions > .open { color: #fff; }
+
+/* Let the following tasks move down with the panel. Never move a focused field
+   while the phone keyboard is opening. Other engines keep the fade above. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .details {
+      interpolate-size: allow-keywords;
+      animation-name: expandPlan;
+      animation-fill-mode: backwards;
+    }
+    .desk .item .details[data-focus-plan] { animation: none; }
+    @keyframes expandPlan {
+      from { block-size: 0; opacity: 0; overflow: clip; }
+      to { block-size: auto; opacity: 1; overflow: clip; }
+    }
+  }
+}
+
+/* The phone has room for a plan line below the date and title, across the entire list. */
+.item > .plan {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: .875rem;
+}
+.item > .plan .planProgress {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding-inline: 2px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.item > .plan .planAct {
+  min-block-size: 44px;
+  border: none;
+  padding-inline: 6px;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+.item > .plan .planAct + .sr + .planAct { grid-column: 3; }
+.item > .plan .planNote { color: var(--ink); }
+.more[aria-expanded=true] { color: var(--ink); font-weight: 600; }
+.details :is(input, button) { scroll-margin-block: 6rem; }
+.details .planHead { font: 550 1.125rem/1.3 var(--ff-display); }
+.details .planBox { gap: 6px; }
+.details .steps { gap: 4px; }
+.details .steps > li + li { border-block-start: 1px solid var(--line); padding-block-start: 4px; }
+@container (max-width: 505px) {
+  .desk .group { margin-block-start: 10px; }
+  .desk .list .item:not([data-lead]) { padding-block: 10px; row-gap: 4px; }
+  .desk .item .details { gap: 10px; padding: 8px 0; }
+  .desk .item .instructionBlock { gap: 4px; }
+  .details .stepForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .details .stepForm .planAct { padding-inline: 8px; }
+  .details .stepDay, .details .stepInput { background-color: var(--hover); }
+  .desk .clock .ctime { font-weight: 600; }
+  .desk .filters > button { min-block-size: 44px; }
+}
+@container (min-width: 350px) and (max-width: 505px) {
+  .details .step {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 44%) 44px;
+    gap: 4px;
+  }
+  .details .stepLabel { grid-column: 1; }
+  .details .stepDay { padding-inline: 4px; }
+}
+@container (max-width: 310px) {
+  .details .stepForm { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Leave the input and the first search result clear of the mobile toolbar. */
+.desk .search input, .results summary, .empty button { scroll-margin-block: 5rem 1rem; }
+@media (max-width: 640px), (pointer: coarse) {
+  .desk .search input { font-size: max(16px, 1rem); }
+  .desk .search button {
+    inline-size: 44px;
+    block-size: 44px;
+    margin-inline: -6px;
+  }
+  .desk .search button svg { inline-size: 16px; block-size: 16px; }
+  .desk .empty { padding: 16px 4px; gap: 8px; }
+  .desk .empty p { font: 500 1rem/1.4 var(--ff-ui); overflow-wrap: anywhere; }
+  .desk .empty button { min-block-size: 44px; }
+}
+
+/* A wide touch screen can show the full plan in a single row. Keep its controls
+   as large as on a phone, without changing the icon size or the desktop density. */
+@media (max-width: 900px), (pointer: coarse) {
+  .desk .gtop, .desk .filters > button, .desk .previousReceipt,
+  .desk .planProgress, .desk .planLink, .desk .planAct, .desk .stepLabel,
+  .desk .stepInput, .desk .stepDay, .desk .stepRemove { min-block-size: 44px; }
+  .desk .filters > button, .desk .planProgress, .desk .planAct, .desk .stepRemove { min-inline-size: 44px; }
+  .desk .stepInput, .desk .stepDay { font-size: max(16px, 1rem); }
+  .desk .actions { --task-pin-column: 44px; }
+  :global(html[data-look][data-face]) .desk .actions > :is(button, a) { min-block-size: 44px; }
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "./fixtures/test";
 
 import { mentorshipRequestText as s } from "../src/host/student/mentorship-request/messages.hr";
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
+import { me } from "./fixtures/me";
 
 // WEB-1404: the mentorship pages in the host with an invented /api/v1. WEB-2002 spojio
 // studentsku stranicu na rute ugovora (mentorship.*); the teacher's decision still has no route in the
@@ -9,7 +10,7 @@ import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 // over the invented server (fake-port.ts).
 async function session(page: Page, role: "student" | "teacher") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
+    json: me({ roles: [role], institution: { displayName: "Ogledni fakultet" } }),
   }));
 }
 

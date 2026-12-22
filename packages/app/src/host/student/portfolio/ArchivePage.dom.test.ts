@@ -118,3 +118,61 @@ describe("Moja arhiva", () => {
     expect(host.textContent).toContain(t.empty);
   });
 });
+
+describe("archive search and export recovery", () => {
+  it("searches title, course and year together and keeps a previously opened work when cleared", async () => {
+    const d = deps({ archive: async () => ({ kind: "ok", works: [
+      work(), work({ workId: "rad-2", assignmentTitle: "Čitanje", courseName: "Književnost", academicYear: "2024/2025" }),
+    ] }) });
+    await mount(d);
+    await press(t.portfolio);
+    const input = host.querySelector("input")!;
+    const search = (value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await search("2024 knjizevnost CITANJE");
+    const visible = () => [...host.querySelectorAll("section[data-archive-year]:not([hidden])")].map(s => s.getAttribute("data-archive-year"));
+    expect(visible()).toEqual(["2024/2025"]);
+    await search("2024 esej");
+    expect(visible()).toEqual([]);
+    expect(host.textContent).toContain(t.noMatches);
+    await search("");
+    expect(visible()).toEqual(["2025/2026", "2024/2025"]);
+    expect(host.querySelector("[data-pdf]")).not.toBeNull();
+    expect(d.entry).toHaveBeenCalledTimes(1);
+    expect(d.exports).toHaveBeenCalledTimes(1);
+    expect(d.request).not.toHaveBeenCalled();
+  });
+
+  it("retries one unavailable work without requesting an archive package", async () => {
+    const d = deps();
+    vi.mocked(d.entry).mockResolvedValueOnce({ kind: "unavailable" });
+    await mount(d);
+    await press(t.portfolio);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe(t.portfolioNone);
+    await press(t.retry);
+    expect(host.querySelector("[data-pdf]")).not.toBeNull();
+    expect(d.request).not.toHaveBeenCalled();
+  });
+
+  it("offers a return to the archive after a session expires during a single export", async () => {
+    await mount(deps({ entry: async () => ({ kind: "signedOut" }) }));
+    await press(t.portfolio);
+    expect(host.querySelector("[role=alert] a")?.textContent).toBe(t.signIn);
+    expect(button(t.retry)).toBeUndefined();
+  });
+
+  it("does not offer a second package while the first request awaits the updated list", async () => {
+    let finish!: (value: ListOutcome) => void;
+    const pending = new Promise<ListOutcome>(resolve => { finish = resolve; });
+    const d = deps();
+    vi.mocked(d.exports).mockResolvedValueOnce({ kind: "ok", exports: [] }).mockReturnValueOnce(pending);
+    await mount(d);
+    await press(t.all.request);
+    expect(button(t.all.request)).toBeUndefined();
+    await act(async () => { finish(ready()); });
+    expect(host.querySelector("[data-archive-all] a")?.textContent).toBe(t.all.download);
+    expect(d.request).toHaveBeenCalledTimes(1);
+  });
+});

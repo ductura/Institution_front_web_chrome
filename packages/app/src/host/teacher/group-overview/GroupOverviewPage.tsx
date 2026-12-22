@@ -10,5 +10,5 @@ const port = courseStudentsPort();
 
 export default function GroupOverviewPage({ courseId, segment }: { courseId: string; segment: string }) {
   const group = groupFromSegment(segment);
-  return <GroupOverview courseId={courseId} group={group} port={port} announcements={group === "" ? undefined : <CourseAnnouncements courseId={courseId} groupName={group} />} />;
+  return <GroupOverview courseId={courseId} group={group} port={port} announcements={group === "" ? undefined : <CourseAnnouncements groupOverview courseId={courseId} groupName={group} />} />;
 }

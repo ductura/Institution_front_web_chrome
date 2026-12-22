@@ -105,3 +105,27 @@
     min-block-size: max(35px, var(--target)); padding-block: 6px;
   }
 }
+
+/* Keep the keyboard target visible even if its row is below the fold. */
+[data-heading-match] {
+  margin: 4px 10px 8px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+[data-heading-match] small { display: block; color: var(--ink-2); }
+@media (pointer: coarse) {
+  [data-heading-match] small { display: none; }
+  [data-rail-tools] input[type="search"] { font-size: 16px; }
+}
+
+/* Both editors share the same hierarchy. Keep outlines starting at level two flush with the rail. */
+:root[data-editor-look] .outline .l1 .rt { color: var(--ink); font-weight: 550; }
+:root[data-editor-look] .outline:has(.l1) .l2 { padding-inline-start: 12px; }
+:root[data-editor-look] .outline:has(.l1) .l3 { padding-inline-start: 24px; }
+:root[data-editor-look] .outline:has(.l1) .l4 { padding-inline-start: 36px; }
+:root[data-editor-look] .outline:is([data-reader-outline], :has(.l1)) .rnum { margin-inline-end: 4px; }
+@media (pointer: coarse), (max-width: 1050px) {
+  :root[data-editor-look] .outline .outline__item > .car { inline-size: var(--target); block-size: var(--target); }
+}

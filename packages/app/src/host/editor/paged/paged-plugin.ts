@@ -5,7 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { cssZoomOf } from "@ductura/ui";
-import { isIntro, pageLabel } from "@/components/editor/pages/page-label";
+import { isIntro } from "@/components/editor/pages/page-label";
 import type { Block, Break, Line } from "./paged";
 import styles from "./Paged.module.css";
 
@@ -20,16 +20,7 @@ export function labelOf(drawn: Drawn, page: number) {
   return drawn.labels ? drawn.labels[page - 1] ?? null : page;
 }
 
-/** The contents and the feet share one projection, including the pages with no printed number. */
-export function pageNumbers(pages: number, intro: number | undefined, format: {numberStart: "all" | "intro"; known: {numbering: boolean}; romanFront?: boolean}, cover: boolean, toc: boolean) {
-  const all = format.numberStart === "all" && format.known.numbering;
-  const prefix = all ? Number(cover) + Number(toc) : format.romanFront && toc ? 1 : 0;
-  const first = format.numberStart === "intro" ? (intro ?? Infinity) + prefix : 1;
-  return {
-    labels: Array.from({ length: pages }, (_, i) => pageLabel(i + 1 + prefix, first, format.romanFront)),
-    toc: toc && prefix ? pageLabel(prefix, first, format.romanFront) : null,
-  };
-}
+export { pageNumbers } from "@/components/editor/pages/page-label";
 
 /** The widgets of a drawn state: built once, then moved with the positions while only plain text is typed. */
 const widgetsOf = new WeakMap<Drawn, { readonly set: DecorationSet; readonly doc: PmNode }>();

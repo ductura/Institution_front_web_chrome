@@ -54,7 +54,7 @@ describe("P-1 inbox over notifications.list.get", () => {
     expect(inboxRoute({ kind: "comment_posted", targetId: TARGET })).toBe(`/student/radni-prostor/${TARGET}`);
     expect(inboxRoute({ kind: "submission_recorded", targetId: TARGET })).toBe(`/student/radni-prostor/${TARGET}/predaja/potvrda`);
     expect(inboxRoute({ kind: "course_handover", targetId: TARGET })).toBe("/student/moji-kolegiji");
-    expect(inboxRoute({ kind: "questionnaire_opened", targetId: TARGET })).toBe("/student/upitnici");
+    expect(inboxRoute({ kind: "questionnaire_opened", targetId: TARGET })).toBe(`/student/upitnici#upitnik-${TARGET}`);
   });
 });
 
@@ -302,7 +302,7 @@ describe("NF-N-OBJAVA-WEB: the student's course announcements over notifications
     expect(await readAnnouncementInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
   });
   it("leads to the course of the announcement, and to the courses when the course is not known", () => {
-    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/student/moji-kolegiji/${COURSE}`);
+    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/student/moji-kolegiji/${COURSE}#objava-${TARGET}`);
     expect(inboxRoute({ kind: "course_announcement", targetId: TARGET })).toBe("/student/moji-kolegiji");
   });
   it("is marked read with the others, over every page", async () => {

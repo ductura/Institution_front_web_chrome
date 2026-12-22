@@ -106,35 +106,59 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
     const lines = next.lines();
     return lines.length >= 2 * KEEP ? lines[KEEP]!.top : next.height;
   };
-  blocks.forEach((block, i) => {
+  // Keep a chapter heading, any immediate subheadings, and the first lines of the
+  // next paragraph together. Check each group once, even in a long outline.
+  let groupEnd = 0;
+  let groupAtTop = false;
+  let end = blocks.length;
+  while (end && blocks[end - 1]!.manual) end--;
+  for (let i = 0; i < end; i++) {
+    const block = blocks[i]!;
     const intro = layout?.fromIntro && block.intro && introPage === undefined;
-    const next = blocks[i + 1];
-    const pair = block.heading && next && !next.heading && !next.manual && next.height <= pageHeight;
-    const needed = block.height + (pair ? keptWith(next, pageHeight - used - block.height) : 0);
-    const headingAtTop = blocks[i - 1]?.heading && !block.heading && (i === 1 || breaks.at(-1)?.pos === blocks[i - 1]?.pos);
+    const groupStart = block.heading && i >= groupEnd;
+    let needed = block.height;
+    if (groupStart) {
+      groupEnd = i + 1;
+      while (groupEnd < end) {
+        const next = blocks[groupEnd]!;
+        if (!next.heading || (layout?.fromIntro && next.intro && introPage === undefined && !intro)) break;
+        if (needed + next.height > pageHeight) break;
+        needed += next.height;
+        groupEnd++;
+      }
+      const next = blocks[groupEnd];
+      if (next && !next.heading && !next.manual) needed += keptWith(next, pageHeight - used - needed);
+    }
+    const headingAtTop = groupAtTop && i === groupEnd && !block.heading;
     const forced = i > 0 && (blocks[i - 1]?.manual || intro);
     const over = !block.heading && !block.manual && used + block.height > pageHeight + 0.5;
-    if (forced || (i > 0 && !headingAtTop && !block.manual && used + needed > pageHeight + 0.5)) {
-      if (!forced && over && split(block)) return;
+    // A masthead can leave too little room even when the work starts with a
+    // plain paragraph. Try splitting here first, then move it and retry only
+    // if a fresh sheet can hold its first legal fragment.
+    const canCut = i > 0 || (used > 0 && (
+      (groupStart && needed <= pageHeight + 0.5) ||
+      (over && block.lines && keptWith(block, pageHeight) <= pageHeight + 0.5)
+    ));
+    if (forced || (canCut && !headingAtTop && !block.manual && used + needed > pageHeight + 0.5)) {
+      if (!forced && over && split(block)) continue;
       cut(block.pos);
     }
+    if (groupStart) groupAtTop = i === 0 || breaks.at(-1)?.pos === block.pos;
     if (intro) introPage = breaks.length + 1;
-    if (!block.heading && !block.manual && used + block.height > pageHeight + 0.5 && split(block)) return;
+    if (!block.heading && !block.manual && used + block.height > pageHeight + 0.5 && split(block)) continue;
     used += block.height;
-  });
+  }
+  // Trailing markers can still take up room while editing, but no text follows them.
+  for (let i = end; i < blocks.length; i++) used += blocks[i]!.height;
   return { breaks, pages: breaks.length + 1, ...(layout && { endFill: fill(), introPage }) };
 }
 
-/**
- * ED-PAPIR-WORD (Daniel 19. 12.): new writers see the A4 page as Word lays it out, so what they see is what they export.
- * Continuous (0) and the readable manuscript sheets (2) stay explicit choices. The old "paper" value was the former
- * default, written whenever pages were switched back on, so it is read as A4 rather than as a deliberate choice.
- */
+/** Start with the sample manuscript. Preserve explicit A4, continuous and manuscript choices. */
 export type PageView = "continuous" | "paper" | "a4";
 export function readPageView(): PageView {
   let stored: string | null = null;
   try { stored = window.localStorage.getItem(KEY); } catch { /* use the default */ }
-  return stored === "0" ? "continuous" : stored === "2" ? "paper" : "a4";
+  return stored === "0" ? "continuous" : stored === "1" ? "a4" : "paper";
 }
 
 export function keepPageView(view: PageView): void {

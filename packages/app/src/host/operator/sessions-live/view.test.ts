@@ -96,6 +96,11 @@ describe("opseg i vrata", () => {
     expect(scopeOf("admin")).toBe("institution");
     expect(scopeOf(null)).toBe("all");
     expect(scopeOf("teacher")).toBe("all");
+    // ARH-B2: the account decides, not the active space: an administrator in the teacher's space is still no operator.
+    expect(scopeOf("teacher", ["teacher", "institution_admin"])).toBe("institution");
+    expect(scopeOf("teacher", ["teacher", "institution_admin", "operator"])).toBe("all");
+    expect(scopeOf("teacher", ["teacher", "operator"])).toBe("all");
+    expect(scopeOf("admin", ["institution_admin", "operator"])).toBe("institution");
   });
 
   it("odgovor ustanove s više ustanova nije u opsegu", () => {
