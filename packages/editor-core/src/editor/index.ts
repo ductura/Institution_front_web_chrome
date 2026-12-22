@@ -6,7 +6,7 @@ export { LongChapterWindow } from "./long-chapter-window";
 export { blockMarkerRule } from "./block-marker";
 export * from "./bullet-item";
 export * from "./capture";
-export * from "./capture-rewrite";
+export { writtenSteps } from "./capture-rewrite";
 export * from "./chapter-numbers";
 export * from "./citation";
 export * from "./comment-anchor";
