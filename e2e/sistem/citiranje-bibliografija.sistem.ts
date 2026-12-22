@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { devices, expect, test, type Browser, type Locator, type Page, type Response } from '@playwright/test';
 
 import { webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent, type FreshStudent } from './student';
+import { createFreshAssignment, enrolAndStartWork, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 /**
  * IDE-F3-WEB-CITIRANJE-E2E (Ductus#2074): citing and the bibliography to the end on the real stack, on desktop and on
@@ -50,7 +50,7 @@ async function setInstitutionStyle(browser: Browser, style: 'fpzg' | 'ieee') {
 }
 
 /** A teacher's own assignment, so the demo work keeps its sources for the other tests. */
-async function freshWork(browser: Browser, student: Page, account: 'demo-student' | 'demo-student-12') {
+async function freshWork(browser: Browser, student: Page, who: 'demo-student' | 'unenrolled') {
   await setInstitutionStyle(browser, 'fpzg');
   const context = await browser.newContext({ baseURL: webOrigin });
   try {
@@ -60,8 +60,12 @@ async function freshWork(browser: Browser, student: Page, account: 'demo-student
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: 'Ogledni seminar o citiranju ' + suffix, title: 'Ogledni gradski vrtovi ' + suffix,
     });
-    await signInDemoStudent(student, account);
-    return await enrolAndStartWork(student, code, assignmentId);
+    if (who === 'unenrolled') {
+      const account = await signInUnenrolledStudent(student);
+      return { account, path: await enrolFirstCourseAndStartWork(student, code, assignmentId) };
+    }
+    await signInDemoStudent(student, who);
+    return { account: who, path: await enrolAndStartWork(student, code, assignmentId) };
   } finally {
     await context.close();
   }
@@ -131,7 +135,7 @@ async function citeByMention(page: Page) {
   await expect(page.getByText('Slanje na poslužitelj je zaustavljeno', { exact: false })).toHaveCount(0);
 }
 
-async function expectOnServer(browser: Browser, path: string, account: 'demo-student' | 'demo-student-12') {
+async function expectOnServer(browser: Browser, path: string, account: 'demo-student' | FreshStudent) {
   const context = await browser.newContext({ baseURL: webOrigin });
   try {
     const clean = await context.newPage();
@@ -162,7 +166,7 @@ async function closeStyledList(page: Page) {
 test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (desktop)', async ({ browser, page }) => {
   test.setTimeout(180_000);
   const title = 'Ogledna knjiga o gradskim vrtovima ' + randomUUID().slice(0, 6);
-  const path = await freshWork(browser, page, 'demo-student');
+  const { path } = await freshWork(browser, page, 'demo-student');
   await addSource(page, title);
   await citeByMention(page);
   await expect(citations(page).first()).toHaveAttribute('data-cite-label', `(${AUTHOR.family}, 2021)`);
@@ -219,10 +223,10 @@ test.describe('na mobitelu', () => {
   test('Citiranje i bibliografija na stvarnom stogu: izvor i navod (mobitel)', async ({ browser, page }) => {
     test.setTimeout(150_000);
     const title = 'Ogledna knjiga o školskim vrtovima ' + randomUUID().slice(0, 6);
-    const path = await freshWork(browser, page, 'demo-student-12');
+    const { account, path } = await freshWork(browser, page, 'unenrolled');
     await addSource(page, title);
     await citeByMention(page);
-    await expectOnServer(browser, path, 'demo-student-12');
+    await expectOnServer(browser, path, account);
     await openPart(page, 'Izvori');
     const { styled } = await styledList(page);
     await expect(styled).toContainText('Stil: FPZG');

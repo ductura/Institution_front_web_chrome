@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { createApi } from "../../../../../../src/client/api";
 import { PAGES } from "../../../routes";
 import { resolve } from "../../../routes";
 import { allHidden, nothingCounted, readUsageMetrics, seriesOf } from "./contract";
@@ -39,6 +40,27 @@ describe("readUsageMetrics", () => {
       null,
     ];
     for (const metrics of bad) expect(await readUsageMetrics(fakeUsageServer({ metrics }).call), JSON.stringify(metrics)?.slice(0, 60)).toEqual({ kind: "unavailable" });
+  });
+
+  it("uses a queryless GET through the shared client and refuses a malformed privacy threshold", async () => {
+    const metrics = demoMetrics();
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockImplementationOnce(async () => Response.json(metrics))
+      .mockImplementationOnce(async () => Response.json({ ...metrics, minimumGroup: 4 }));
+    const call = createApi({ baseUrl: "https://example.test", fetchImpl });
+
+    const good = await readUsageMetrics(call);
+    expect(good.kind).toBe("ready");
+    if (good.kind !== "ready") throw new Error("Expected valid usage metrics");
+    expect(seriesOf(good.metrics, "mentor")).toEqual(Array(28).fill(null));
+
+    expect(await readUsageMetrics(call)).toEqual({ kind: "unavailable" });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    for (const [url, init] of fetchImpl.mock.calls) {
+      expect(String(url)).toBe("https://example.test/api/v1/institution/usage-metrics");
+      expect(init?.method).toBe("GET");
+      expect(init?.body).toBeUndefined();
+    }
   });
 
   it("tells all-hidden from nothing counted", () => {

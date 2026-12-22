@@ -21,6 +21,7 @@ export function useFindReplace(editor: Editor) {
   const [scope, setScopeState] = useState<FindScope>("all");
   const [matchCase, setMatchCaseState] = useState(false);
   const [wholeWord, setWholeWordState] = useState(false);
+  const [ignoreDiacritics, setIgnoreDiacriticsState] = useState(false);
   const [current, setCurrent] = useState(0);
   const [message, setMessage] = useState("");
   const view = useEditorState({ editor, selector: ({ editor: e }) => ({ doc: e.state.doc, editable: e.isEditable, head: e.state.selection.head }) });
@@ -30,8 +31,8 @@ export function useFindReplace(editor: Editor) {
 
   const { from, to } = scope === "chap" ? chapterRange(doc, head) : { from: 0, to: doc.content.size };
   const result = useMemo(
-    () => findMatches(doc, query, matchCase, matchInScope(doc, scope, from, to), wholeWord),
-    [doc, query, matchCase, scope, from, to, wholeWord],
+    () => findMatches(doc, query, matchCase, matchInScope(doc, scope, from, to), wholeWord, ignoreDiacritics),
+    [doc, query, matchCase, scope, from, to, wholeWord, ignoreDiacritics],
   );
   const total = result?.matches.length ?? 0;
   const shown = current < total ? current : 0;
@@ -76,13 +77,14 @@ export function useFindReplace(editor: Editor) {
   };
 
   return {
-    doc, editable, result, total, shown, message, query, replacement, scope, matchCase, wholeWord,
+    doc, editable, result, total, shown, message, query, replacement, scope, matchCase, wholeWord, ignoreDiacritics,
     canReplace: editable && total > 0,
     setQuery: (next: string) => { setQueryState(next); reset(); },
     setReplacement,
     setScope: (next: FindScope) => { setScopeState(next); reset(); },
     setMatchCase: (next: boolean) => { setMatchCaseState(next); setCurrent(0); },
     setWholeWord: (next: boolean) => { setWholeWordState(next); setCurrent(0); },
+    setIgnoreDiacritics: (next: boolean) => { setIgnoreDiacriticsState(next); setCurrent(0); },
     show, step, replaceAt, replaceShown: () => replaceAt(shown), replaceAll,
   };
 }

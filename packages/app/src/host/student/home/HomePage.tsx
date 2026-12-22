@@ -117,12 +117,12 @@ export function HomePage() {
     let live = true;
     setRead(null);
     void (async () => {
-      const result = await readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]);
+      const result = await readMyWorks(withMentoredAssignments(createApi()));
       if (!live) return;
       if (result.kind !== "ready") return setRead(result);
       // Only the no-task view needs courses missing from the assignments response.
       if (result.courses.some(course => course.assignments.length > 0)) return setRead(result);
-      const enrollments = await readEnrollments(() => createApi() as unknown as EnrollmentsCall);
+      const enrollments = await readEnrollments(() => createApi());
       if (!live) return;
       // Preserve known courses, but never infer zero courses from a failed enrollment read.
       setRead(enrollments === null && result.courses.length === 0
@@ -140,7 +140,7 @@ export function HomePage() {
     if (read === null || read.kind !== "ready") return;
     let live = true;
     const call = createApi();
-    void readHomeExtras(call as unknown as Parameters<typeof readHomeExtras>[0], serverHistory, read.courses as unknown as Parameters<typeof readHomeExtras>[2], read.states)
+    void readHomeExtras(call, serverHistory, read.courses, read.states)
       .then((result) => { if (live) setExtras(result); }).catch(() => { if (live) setExtras(null); });
     return () => { live = false; };
   }, [read]);

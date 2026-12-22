@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import css from "./PageCover.module.css";
 import { secondFactorMessages as t } from "./messages.hr";
-import type { Gate, SecondFactorPort } from "./second-factor";
+import type { DemandedGate, SecondFactorPort } from "./second-factor";
 import { SecondFactorScreen } from "./SecondFactorGate";
 
 const KEYS = ["keydown", "keypress", "keyup"] as const;
@@ -18,7 +18,7 @@ const KEYS = ["keydown", "keypress", "keyup"] as const;
  * The cover is a modal <dialog>: only the browser's top layer stands above a page's own open dialog.
  */
 export function PageCover({ gate, shown, checking, recheck, port, children }: {
-  gate: Gate;
+  gate: DemandedGate;
   shown: boolean;
   checking: boolean;
   recheck: () => void;

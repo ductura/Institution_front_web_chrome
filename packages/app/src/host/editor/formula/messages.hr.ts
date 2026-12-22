@@ -2,7 +2,8 @@
 export const formulaDialogHr = {
   title: "Formula",
   inlineTitle: "Formula u retku",
-  hint: "Kliknite oblik pa upišite što ide u prazna mjesta (□). Tab vodi na sljedeće prazno mjesto.",
+  hint: "Odaberite oblik i ispunite prazna mjesta (□). Za prijelaz koristite „Sljedeće polje” ili Tab.",
+  nextBlank: "Sljedeće polje",
   inlineHint: "Stoji unutar rečenice, bez broja.",
   field: "Zapis (LaTeX); možete ga i sami upisati",
   placeholder: "npr. \\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i",

@@ -76,7 +76,7 @@ export function parseCslJson(text: string): RefRecord[] | null {
     out.push({
       type: kind === "article-journal" || kind === "article" ? "article" : kind === "chapter" ? "chapter" : kind === "webpage" ? "web" : "book",
       authors: people("author"), editors: people("editor"), year, title: str("title"),
-      journal: str("container-title"), volume: str("volume"), issue: str("issue"), pages: str("page"),
+      ...(kind === "chapter" ? { bookTitle: str("container-title") } : { journal: str("container-title") }), volume: str("volume"), issue: str("issue"), pages: str("page"),
       publisher: str("publisher"), place: str("publisher-place"), url: str("URL"),
     });
   }

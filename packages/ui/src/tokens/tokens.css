@@ -79,6 +79,8 @@
   --glass-panel: var(--chrome);
   --glass-raised: var(--raised);
   --glass-card: var(--card);
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
   --ambient: linear-gradient(transparent, transparent);
 }
 

@@ -43,6 +43,8 @@ export const statusHostHr = {
   uncitedNone: "Svi izvori su citirani.",
   noSources: "Još nema izvora u radu.",
   uncited: (count: number) => `Necitirano: ${count}.`,
+  // IDE-F3-WEB-PREDAJA-BLOK: sources are there, but the text points at none of them.
+  noCitations: (count: number) => `U tekstu još nema navoda izvora. Necitirano: ${count}.`,
   // WEB-NUZ-PREDAJA-1 (P-16): the rehearsal's rows from what the server holds, or why they cannot say.
   proofsLoading: "Provjeravam zatražene potvrde…",
   proofsUnavailable: "Zatražene potvrde se trenutačno ne mogu pročitati.",

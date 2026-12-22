@@ -99,9 +99,12 @@ function inputFor(vector: Vector) {
   return { params, query, body } as Input<ApiOperationId>;
 }
 
-/** ARH-W1: the reason a 403 gives is part of the result, exactly as the server sent it. */
-function expectedReason({ response: { status, body } }: Vector): { reason?: unknown } {
-  return status === 403 && typeof body === "object" && body !== null && "reason" in body ? { reason: body.reason } : {};
+/** ARH-W1: a 403 carries the server's reason as sent. A bank write refused for its course (422) carries its own; every other error result has none. */
+function expectedReason({ route, response: { status, body } }: Vector): { reason?: unknown } {
+  if (typeof body !== "object" || body === null || !("reason" in body)) return {};
+  if (status === 403) return { reason: body.reason };
+  const bankWrite = route === "teacher.comment-bank.post" || route === "teacher.comment-bank-entry.put";
+  return bankWrite && status === 422 && body.reason === "course_not_taught" ? { reason: "course_not_taught" } : {};
 }
 
 describe("WEB-07 temporary API contracts", () => {

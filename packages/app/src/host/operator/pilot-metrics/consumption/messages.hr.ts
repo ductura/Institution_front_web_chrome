@@ -38,7 +38,7 @@ export const consumptionMessages = {
   denied: "Nemate pristup",
   missing: "Ustanova nije pronađena",
   unavailable: "Nije dostupno",
-  deniedAll: "Za pregled potrošnje potreban je pristup operatera i potvrda sigurnosnim ključem ili pristup administratora te ustanove.",
+  deniedAll: "Za pregled potrošnje potreban je pristup operatera i potvrda sigurnosnim ključem.",
   keyLink: "Otvori sigurnosni ključ",
   unavailableAll: "Potrošnja trenutačno nije dostupna.",
   retry: "Pokušajte ponovno",

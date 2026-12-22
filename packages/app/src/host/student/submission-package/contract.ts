@@ -4,16 +4,14 @@
 //   student.submission-package.get        the downloadPath of that answer (the token is in the link) -> the file
 // There is no asynchronous job, no status route and no cancellation: the server answers with a link that
 // expires, and the screen renders it as a link. The registrar's package is the kind "referada".
+import type { ApiCall } from "../../shared/api-call";
 import { SERVER_PREFIX } from "../../../../../../src/client/api";
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
 
 export type PackageKind = "package" | "referada";
 export const PACKAGE_KIND: PackageKind = "referada";
 
-export type PackageCall = (
-  id: "student.submission-package-link.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code?: string }>;
+export type PackageCall = ApiCall<"student.submission-package-link.post">;
 
 export type PackageLink = { readonly kind: PackageKind; readonly href: string; readonly expiresAt: string };
 
@@ -47,7 +45,7 @@ export function isPackageHref(href: string, submissionId: string, kind: PackageK
 export async function requestPackageLink(call: PackageCall, submissionId: string, kind: PackageKind = PACKAGE_KIND): Promise<PackageRequest> {
   if (!matchesSchema(UUID, submissionId)) return { kind: "greska", code: "not_found" };
   try {
-    const result = await call("student.submission-package-link.post", { params: { submissionId }, body: { kind } });
+    const result = await call("student.submission-package-link.post", { params: { submissionId }, query: undefined, body: { kind } });
     if (result.ok) {
       if (result.status !== 201 || !matchesSchema(LINK, result.body)) return UNKNOWN;
       const answer = result.body as { kind: PackageKind; downloadPath: string; expiresAt: string };

@@ -134,9 +134,10 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
-  /** STUD-2: the faculty card over the panel (the institution, the course; with `href` a link to the student's works); nothing is drawn without a title. */
+  /** STUD-2: the faculty card over the panel. Nothing is drawn without a title. */
   faculty?: {
     title: string; kind?: string; program?: string; href?: string;
+    destination?: "works" | "courses";
     /** Sample `.institution` ("Moji radovi i novi rad"): when given, the card is a button that opens this dialog; `close` shuts it. */
     works?: (close: () => void) => ReactNode;
   } | null;
@@ -510,9 +511,11 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
   const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
   const facultySub = faculty && leftHr.facultySub(faculty.kind, faculty.program);
+  const destination = messagesHr.shell.nav[faculty?.destination ?? "works"].toLocaleLowerCase("hr");
   const facultyBody = faculty && <>
     <span data-rail-crest="" aria-hidden="true" />
     <span><b>{faculty.title}</b>{facultySub && <small>{facultySub}</small>}</span>
+    {(faculty.works || faculty.href) && <><span className="visually-hidden">, {destination}</span><span data-rail-switch="" aria-hidden="true" /></>}
   </>;
   // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
   const viewRef = useRef<HTMLDetailsElement>(null);
@@ -536,9 +539,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   return <>
     <div data-rail-scroll="" ref={scroll}>
       {faculty && (faculty.works
-        ? <button type="button" data-rail-faculty="" aria-haspopup="dialog" title={leftHr.faculty(faculty.title)} onClick={() => setWorksOpen(true)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></button>
+        ? <button type="button" data-rail-faculty="" aria-haspopup="dialog" title={leftHr.faculty(faculty.title, destination)} onClick={() => setWorksOpen(true)}>{facultyBody}</button>
         : faculty.href
-        ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></a>
+        ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title, destination)}>{facultyBody}</a>
         : <div data-rail-faculty="">{facultyBody}</div>)}
       {faculty?.works && worksOpen && createPortal(faculty.works(() => setWorksOpen(false)), document.body)}
       {layout === "c" && subPage !== null && groups.includes(subPage)

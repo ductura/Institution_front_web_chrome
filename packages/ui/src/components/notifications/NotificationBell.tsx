@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 
+import { formatTime } from "../../i18n/format";
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import { reducedMotion } from "../../theme/display";
 import { RailArt } from "../side-shell/rail-art";
@@ -46,6 +47,9 @@ export type NotificationEntry = {
   due?: string | undefined;
   /** False when the server does not keep the archive of this line (an older contract): "…" then offers neither archive, snooze nor restore for it. */
   archivable?: boolean | undefined;
+  /** Places the line also leads to (a summary's lists), each a plain link under it, and the name of that list. */
+  links?: readonly { readonly text: string; readonly href: string }[] | undefined;
+  linksLabel?: string | undefined;
 };
 
 /**
@@ -199,8 +203,8 @@ const SNOOZE_MS = 3_600_000;
 const MAX_TIMER_MS = 2_147_483_647;
 const OWN_SAID_MS = 2500;
 
-/** The hour and minute a snoozed line comes back, in the person's local time. */
-const timeOf = (at: number) => new Intl.DateTimeFormat("hr-HR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
+/** The hour and minute a snoozed line comes back, on the Zagreb clock, like every other time in the bell. */
+const timeOf = (at: number) => formatTime(at);
 
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
@@ -786,6 +790,17 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                           </span>
                           {meta(entry, group.group, bundle.read)}
                         </a>
+                        {!lineHidden && entry.links !== undefined ? (
+                          <ul className={styles.sub} aria-label={entry.linksLabel}>
+                            {entry.links.map((link) => (
+                              <li key={link.text}>
+                                <a className={styles.subEntry} href={link.href} onClick={() => openBundle(bundle)}>
+                                  <span className={styles.text}>{link.text}</span>
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
                         {!lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
                           <span className={styles.actions}>
                             <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}

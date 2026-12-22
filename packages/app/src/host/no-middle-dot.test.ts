@@ -35,6 +35,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "editor/lekta/LektaDialog.tsx": 7,
   "editor/ogl-naredbe-a/SampleADialogs.tsx": 1,
   "editor/sheet-import/SheetImport.tsx": 1,
+  "editor/source-search/search-model.ts": 1,
   "editor/status/PageJump.tsx": 1,
   "lekta/izvjestaj/IzvjestajPage.tsx": 1,
   "lekta/popravak/PopravakPage.tsx": 1,

@@ -140,16 +140,10 @@ export const commentsHr = {
     panel: "Prilagodi desni panel",
     panelHint: "Kartice, redoslijed i širina desnog panela.",
   },
-  // ED-CIJELI D51 / D55 / D38 (comments2.js): journal, dictation and the alongside-text view.
+  // ED-CIJELI D51 / D55 / D38 (comments2.js): journal and the alongside-text view.
   myChangesMenu: "Što sam promijenio/la",
   journal: "Dnevnik",
   journalWaiting: "Dnevnik dorade trenutačno nije dostupan.",
-  dictate: "Diktiraj",
-  dictateStop: "Stani",
-  dictateOn: "Diktiranje je uključeno. Govorite, tekst se dodaje na kraj komentara.",
-  dictateOff: "Diktiranje nije dostupno u ovom pregledniku.",
-  dictateFailed: "Diktiranje je prekinuto. Pokušajte ponovno.",
-  dictateDenied: "Pristup mikrofonu nije dopušten. Dopustite ga u postavkama preglednika.",
   alongside: "Uz tekst",
   alongsideHint: "Poravnaj komentare s mjestom u tekstu.",
   alongsideOff: "Uz tekst: nedostupno, čeka vezu kartica s mjestima u tekstu (oznake komentara nisu dio ove kartice).",

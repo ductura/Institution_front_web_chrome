@@ -9,14 +9,14 @@ import { Enrolment } from "../account/Enrolment";
 import { SignOutDialogButton } from "../SignOut";
 import { CodeEntry } from "./CodeEntry";
 import { secondFactorMessages as t } from "./messages.hr";
-import { gateOf, secondFactorPort, type Gate, type SecondFactorPort, type StateRead } from "./second-factor";
+import { gateOf, secondFactorPort, type DemandedGate, type SecondFactorPort, type StateRead } from "./second-factor";
 
 /** A state that has not been read by then counts as unavailable, so the next refusal asks again. */
 export const READ_LIMIT_MS = 10_000;
 
 export type SecondFactorGate = {
   /** Null until the first answer for this person; later reads keep the last answer until the new one comes. */
-  readonly gate: Gate | null;
+  readonly gate: DemandedGate | null;
   /** The page of this person has been on the screen: it now stays mounted under the confirmation. */
   readonly shown: boolean;
   /** A newer read is on its way. */
@@ -36,11 +36,11 @@ export type SecondFactorGate = {
 export function useSecondFactorGate(person: string | null, port?: SecondFactorPort, onSignedOut?: () => void): SecondFactorGate {
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ readonly person: string; readonly attempt: number; readonly gate: Gate; readonly shown: boolean } | null>(null);
+  const [result, setResult] = useState<{ readonly person: string; readonly attempt: number; readonly gate: DemandedGate; readonly shown: boolean } | null>(null);
   // The server refused for the factor and no read has let the person through since.
   const demanded = useRef(false);
   const reading = useRef(false);
-  const last = useRef<{ readonly gate: Gate; readonly shown: boolean } | null>(null);
+  const last = useRef<{ readonly gate: DemandedGate; readonly shown: boolean } | null>(null);
   const ended = useRef(onSignedOut);
   useEffect(() => { ended.current = onSignedOut; }, [onSignedOut]);
 
@@ -109,7 +109,7 @@ export function useSecondFactorGate(person: string | null, port?: SecondFactorPo
  * server says the session is confirmed. `covers`: it stands over a page (PageCover.tsx), which keeps `#main`.
  */
 export function SecondFactorScreen({ gate, recheck, checking = false, port, covers = false }: {
-  gate: Exclude<Gate, "pass">;
+  gate: Exclude<DemandedGate, "pass">;
   recheck: () => void;
   checking?: boolean;
   port?: SecondFactorPort;

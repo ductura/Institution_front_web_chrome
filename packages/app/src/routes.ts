@@ -44,7 +44,10 @@ import { announcementMessages } from "./host/institution/announcements/messages.
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
+import { defaultsMessages } from "./host/admin/institution-config/messages.defaults.hr";
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
+import { deletionRequestsMessages } from "./host/admin/deletion-requests/messages.hr";
+import { legalAddendumMessages } from "./host/admin/legal-addendum/messages.hr";
 import { MESSAGES_HR as examTermsMessages } from "./host/admin/faculty-exam-terms/model";
 import { newYearMessages } from "./host/admin/new-year/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
@@ -77,6 +80,7 @@ import { qualCodingText } from "./host/student/qual-coding/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
 import { addinWordText } from "./host/student/addin-word/messages.hr";
+import { deletionText } from "./host/student/work-deletion/messages.hr";
 import { coursePageText } from "./host/student/courses/messages.hr";
 import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
@@ -232,6 +236,8 @@ export const PAGES: readonly Page[] = [
   { path: "/student/zahtjev-za-mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // NF-S-ARHIVA-WEB: "Moja arhiva", the student's own works also of closed courses; reached from the bell's retention_warning.
   { path: "/student/moji-zadaci/arhiva", label: archiveText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // ARH-D2: the trash of drafts and the deletion requests, linked on the works page.
+  { path: "/student/moji-radovi/brisanje", label: deletionText.title, kind: "pending", roles: ["student"], current: "/student/moji-radovi" },
   // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V19-DNEVNIK-MENTOR: the mentor's side of the journal, entered from N-16 by a link.
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
@@ -318,11 +324,16 @@ export const PAGES: readonly Page[] = [
   // open to everyone signed in, since the registry office has no role of its own and the server decides.
   { path: STUDENT_DATA_EXPORT_PATH, label: studentDataExportMessages.title, kind: "pending", roles: [], current: STUDENT_DATA_EXPORT_PATH },
   // The faculty's settings, thresholds, milestone and work templates and the thesis list are items of the flat
-  // administrator bar (nav.ts); only the assistant's settings (NF-7 OA-9, read only) is reached from the settings page.
+  // administrator bar (nav.ts); the assistant's settings (NF-7 OA-9, read only) and the institution level of the
+  // settings (ARH-E5) are reached from the settings page.
   { path: "/ustanova/postavke-fakulteta/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
+  { path: "/ustanova/postavke-fakulteta/zadane-vrijednosti", label: defaultsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  { path: "/ustanova/zahtjevi-za-brisanje", label: deletionRequestsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // ARH-D3: the institution's legal addendum, proposed by its administrator; reached from the overview's settings links.
+  { path: "/ustanova/pravni-dodatak", label: legalAddendumMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-NOVA-GODINA-WEB: the new academic year in four steps, for the administrator; reached from the overview's settings links.
   { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.

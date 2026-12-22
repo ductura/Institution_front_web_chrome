@@ -63,8 +63,10 @@ export function secretGroups(secret: string): string {
   return secret.match(/.{1,4}/g)?.join(" ") ?? "";
 }
 
-/** What the shell does before a signed-in page: show it, ask for the code, ask to switch it on, say it is locked, or that its state cannot be read. */
-export type Gate = "pass" | "code" | "enrol" | "locked" | "unavailable";
+/** What the shell does before a signed-in page: show it, ask for the code, ask to switch it on, or say it is locked. */
+export type Gate = "pass" | "code" | "enrol" | "locked";
+/** After a refused request also that the state cannot be read. */
+export type DemandedGate = Gate | "unavailable";
 
 /**
  * A confirmed session, or one that needs no second factor and has none, sees its page. A person with an
@@ -75,7 +77,9 @@ export type Gate = "pass" | "code" | "enrol" | "locked" | "unavailable";
  * read that fails then says so instead of showing the page again. A read that answers decides by itself: it
  * comes from the same place as the server's own check and is newer than the refusal.
  */
-export function gateOf(read: StateRead, demanded = false): Gate {
+export function gateOf(read: StateRead): Gate;
+export function gateOf(read: StateRead, demanded: boolean): DemandedGate;
+export function gateOf(read: StateRead, demanded = false): DemandedGate {
   if (read.kind === "unavailable" && demanded) return "unavailable";
   if (read.kind !== "ready") return "pass";
   const { state } = read;

@@ -233,7 +233,12 @@ async function enterProtocol(protocol: CommitProtocol): Promise<(() => void) | n
  */
 type Answer = { readonly http: number; readonly body: unknown } | "lost" | "not_sent";
 
-type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post";
+type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post" | "evidence.commit-paste.post";
+
+/** PASTE-IZVOR: whether an event names the source of a paste, which only the paste route takes. */
+const namesPasteSource = (event: unknown): boolean =>
+  isObject(event) && (Object.hasOwn(event, "pasteExternal") ||
+    (isObject(event.pasteOrigin) && event.pasteOrigin.kind === "ductura-document"));
 
 /**
  * ED-D-VEZA: the route a segment goes to. Only `evidence.commit-four.post`
@@ -246,12 +251,50 @@ type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post";
 export function commitRouteFor(segment: Uint8Array): CommitRoute {
   try {
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(segment));
-    return isObject(parsed) && parsed.evidenceSchema === EVIDENCE_SEGMENT_SCHEMA_V4
-      ? "evidence.commit-four.post"
-      : "evidence.commit.post";
+    if (!isObject(parsed) || parsed.evidenceSchema !== EVIDENCE_SEGMENT_SCHEMA_V4) return "evidence.commit.post";
+    return Array.isArray(parsed.events) && parsed.events.some(namesPasteSource)
+      ? "evidence.commit-paste.post"
+      : "evidence.commit-four.post";
   } catch {
     return "evidence.commit.post";
   }
+}
+
+/**
+ * PASTE-IZVOR: `evidence.commit-paste.post` answers as `evidence.commit.post`
+ * ("the same body, guards, protocols and answers"). createApi does not yet list
+ * it among its protocol routes, so the header is added to its transport here
+ * and an error body is kept only when it is exactly one the commit declares for
+ * the status, as createApi does for the v4 route.
+ */
+async function sendPasteCommit(
+  body: { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string },
+  fetchImpl: FetchLike | undefined,
+  protocol: ProtocolVersion,
+): Promise<Answer> {
+  let errorText: string | undefined;
+  const api = createApi({
+    fetchImpl: async (url, init) => {
+      const headers = { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
+      const response = await (fetchImpl ?? browserTransport)(url instanceof Request ? url.url : String(url), { ...init, headers });
+      if (response.status >= 400 && response.headers.get("content-type")?.startsWith("application/json")) {
+        errorText = await response.clone().text();
+      }
+      return response;
+    },
+  });
+  const result = await api("evidence.commit-paste.post", { params: undefined, query: undefined, body });
+  if (result.ok) return { http: result.status, body: result.body };
+  if (result.status === 0) return result.code === "client_rejected" ? "not_sent" : { http: 0, body: undefined };
+  const schema = RESPONSES.get("evidence.commit.post")?.[String(result.status)]?.content?.["application/json"]?.schema;
+  let kept: unknown;
+  try {
+    const parsed: unknown = errorText === undefined ? undefined : JSON.parse(errorText);
+    if (schema !== undefined && matchesSchema(schema, parsed)) kept = parsed;
+  } catch {
+    // Not JSON: no body to vouch for.
+  }
+  return { http: result.status, body: kept };
 }
 
 async function send(
@@ -266,6 +309,9 @@ async function send(
     protocol,
   };
   try {
+    if (id === "evidence.commit-paste.post") {
+      return await sendPasteCommit(body as Parameters<typeof sendPasteCommit>[0], fetchImpl, protocol);
+    }
     const api = createApi(options);
     const commitBody = body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string };
     const result = id === "evidence.open.post"

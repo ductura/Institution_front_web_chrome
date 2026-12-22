@@ -6,9 +6,10 @@
 // their state in words, and a second request for the same student is refused (on the page and on 409).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 // The operator and the application's administrator are no roles of the institution: the session carries each as a field of its own (SRV #1865).
-const ME = (accounts: string[]) => ({
+const ME = (accounts: string[]) => me({
   roles: accounts.filter((account) => account !== "operator" && account !== "app_admin"),
   ...(accounts.includes("operator") ? { operator: true } : {}),
   ...(accounts.includes("app_admin") ? { appAdmin: true } : {}),
@@ -145,7 +146,7 @@ for (const width of [390, 1280]) {
         await page.goto(`/aplikacija${path}`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
         if (account === "operator") {
-          const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
+          const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
           await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
           // The settings belong to the network engineer and the administrator: the home links the operator to none.
           await expect(page.locator('a[href*="/operater/postavke"]')).toHaveCount(0);

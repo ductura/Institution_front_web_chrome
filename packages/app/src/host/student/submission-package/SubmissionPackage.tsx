@@ -12,7 +12,7 @@ import { useRegion } from "../../settings/region/use-region";
 import { PACKAGE_KIND, requestPackageLink, type PackageCall, type PackageKind, type PackageLink } from "./contract";
 import { portablePackageText, submissionPackageText } from "./messages.hr";
 
-const defaultCall = () => createApi() as unknown as PackageCall;
+const defaultCall = () => createApi();
 
 export default function SubmissionPackage(
   { assignmentId, submissionId, kind = PACKAGE_KIND, call = defaultCall, now = () => new Date() }:

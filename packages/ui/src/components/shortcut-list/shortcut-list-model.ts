@@ -10,7 +10,7 @@ export type ShortcutEntry = {
 export type ShortcutListGroup = { id: string; title: string; items: readonly ShortcutEntry[] };
 
 const SPOKEN: Readonly<Record<string, string>> = {
-  Ctrl: "Control", Cmd: "Command", Alt: "Alt", Shift: "Shift", Esc: "Escape",
+  Ctrl: "Control", Cmd: "Command", "⌘": "Command", "Ctrl/⌘": "Control ili Command", Alt: "Alt", Shift: "Shift", Esc: "Escape",
   "/": "kosa crta", ".": "točka", "\\": "obrnuta kosa crta", "@": "znak at",
   "↑": "strelica gore", "↓": "strelica dolje",
 };
