@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
+import { dueText } from "../../shared/milestone-due";
 import { workMilestonesMessages } from "./messages.hr";
-import { buildDue, dueText, rowsOf, todayZagreb, withDue, type Milestone } from "./model";
+import { buildDue, rowsOf, todayZagreb, withDue, type Milestone } from "./model";
 
 const M = (id: string, title: string, dueAt: string | null, description = ""): Milestone => ({ id, title, description, dueAt });
 
