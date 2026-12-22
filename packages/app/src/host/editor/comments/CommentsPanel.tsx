@@ -490,7 +490,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
       {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
-        <div key={g.key} className={`${styles.card} ${styles.note}`}>
+        <div key={g.key} className={styles.card}>
           <b>{t.repeated(g.total)}: {g.text}</b>
           <p>({g.open})</p>
           {(() => {

@@ -89,3 +89,16 @@
 @media not (prefers-reduced-transparency: reduce) {
   :root[data-editor-look]:not([data-display-contrast="more"]) { --glass-scrim-blur: blur(4px); }
 }
+
+/* Right panel: rows between thin lines instead of cards (Daniel, 22 Dec 2026, "bez kartica"). The shared Card of
+ * packages/ui keeps its look on every other screen; inside the panel it is a plain section. Its own parts are module
+ * classes, so it is found by its marks: a `section` with a `_card` class named by its heading. */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel section[class*="_card"][aria-labelledby] {
+  background: none; border: 0; border-block: 1px solid var(--rule-2); border-radius: 0; box-shadow: none; padding: 13px 6px;
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel section[class*="_card"][aria-labelledby]::before,
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel section[class*="_card"][aria-labelledby]::after { content: none; }
+/* The sections under the work's rows do not stick to the line above them. */
+:root[data-editor-look] [data-panel-scroll] [data-work-head] ~ :is(button, section:not(:has(> button:first-child))) { margin-block-start: 14px; }
+/* An empty list says so in the middle, as the sample's `.empty` (editor.css 197). */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel .rail-empty.rail-empty { margin: 0; padding: 28px 10px; text-align: center; font-size: .9rem; color: var(--ink-3); }
