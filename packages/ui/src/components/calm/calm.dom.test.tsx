@@ -59,6 +59,14 @@ describe("CalmGroup", () => {
     expect(el.querySelector("details")).toBeNull();
     expect(el.querySelector("section h3")?.textContent).toBe("Arhiva");
   });
+
+  it("names the non-folding section by its heading, so it is a named region", () => {
+    const el = mount(<CalmGroup heading="Arhiva" foldable={false}><p>retci</p></CalmGroup>);
+    const section = el.querySelector("section");
+    const heading = el.querySelector("section h3");
+    expect(heading?.id).toBeTruthy();
+    expect(section?.getAttribute("aria-labelledby")).toBe(heading?.id);
+  });
 });
 
 describe("CalmRows and CalmRow", () => {
