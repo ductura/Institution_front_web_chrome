@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildRows, checkDefault, isChanged, nextRowIndex, readUserDefaults, rowAria, saveUserDefault, type UserDefaultRow } from "./user-defaults";
+import { buildFacultyRows, buildRows, checkDefault, isChanged, nextRowIndex, readUserDefaults, rowAria, saveUserDefault, type UserDefaultRow } from "./user-defaults";
 
 const baseUrl = "https://ductura.example.invalid";
 const entry = (key: string, kind: "boolean" | "integer" | "enum", levels: string[], extra: object = {}) => ({ key, kind, levels, default: kind === "boolean" ? false : kind === "integer" ? 1 : "a", ...extra });
@@ -19,6 +19,15 @@ describe("zadane postavke korisnika: čitanje", () => {
   });
   it("broj korisnika s vlastitom vrijednošću nije nula dok ugovor ne postoji", () => {
     for (const r of buildRows(catalogue as never, level as never)) expect(r.ownValues).toEqual({ kind: "unavailable" });
+  });
+  it("postavke fakulteta: vlastita vrijednost, pa naslijeđena, pa ugrađena; ključa kojeg nema u katalogu nema ni u popisu", () => {
+    const style = { keys: [entry("citation.style", "enum", ["institution"], { values: ["a", "b", "c"] })] };
+    const read = (values: object[], inherited: object[]) => buildFacultyRows(style as never, { ...level, values, inherited } as never);
+    const above = (bound: object | null) => [{ key: "citation.style", value: "b", source: "system", bound }];
+    expect(read([], [])).toMatchObject([{ key: "citation.style", value: null, effective: "a", lockedAbove: false }]);
+    expect(read([], above({ locked: true }))).toMatchObject([{ value: null, effective: "b", lockedAbove: true }]);
+    expect(read([{ key: "citation.style", value: "c", bound: null, updatedAt: stamp }], above(null))).toMatchObject([{ value: "c", effective: "c", lockedAbove: false }]);
+    expect(buildFacultyRows(catalogue as never, level as never)).toEqual([]);
   });
   it("čita katalog i razinu ustanove kroz zajednički klijent", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async (url) => Response.json(String(url).includes("catalogue") ? catalogue : level));
@@ -67,11 +76,12 @@ describe("zadane postavke korisnika: spremanje", () => {
     await expect(saveUserDefault(rowOf(), null, true, { baseUrl, fetchImpl })).resolves.toEqual({ kind: "invalid" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
-  it.each([[404, "denied"], [409, "bound"], [422, "invalid"], [503, "unavailable"]])("odgovor %s je %s", async (status, kind) => {
+  it.each([[404, "denied"], [409, "bound"], [422, "invalid"], [403, "unavailable"], [503, "unconfirmed"]])("odgovor %s je %s", async (status, kind) => {
     await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => err(status) })).resolves.toEqual({ kind });
   });
-  it("prekid mreže je nedostupno", async () => {
-    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unavailable" });
+  it("prekid mreže i nečitljiv uspjeh nisu potvrda", async () => {
+    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unconfirmed" });
+    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => new Response("not json", { status: 200 }) })).resolves.toEqual({ kind: "unconfirmed" });
   });
   it("izmjena se prepoznaje po vrijednosti i zaključavanju", () => {
     expect(isChanged(rowOf(), null, false)).toBe(false);
