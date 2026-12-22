@@ -96,7 +96,7 @@ export function StartWork({ assignmentId, title, call = defaultCall, onOpened, t
         aria-describedby={sharedText === null ? undefined : sharedId}>
         {busy ? t.starting : t.start}
       </Button>
-      <p id={sharedId} className={sharedText === null ? styles.facts : styles.shared} role="status">{sharedText}</p>
+      <p id={sharedId} className={sharedText === null ? styles.silent : styles.shared} role="status">{sharedText}</p>
       <p className={styles.facts} role="status">
         {opened === null ? null : `${t.opened} ${workFacts(opened).join(". ")}.`}
       </p>

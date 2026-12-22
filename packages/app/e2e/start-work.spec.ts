@@ -144,11 +144,18 @@ test("on a team's shared document the sentence stands beside the button before t
 
 test("work that is not shared shows no such sentence", async ({ page }) => {
   await server(page);
+  await page.route(`**/api/v1/student/assignments/${ID}/template`, (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await expect(startButton(page)).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(s.shared)).toHaveCount(0);
   await expect(page.getByText(s.sharedUnknown)).toHaveCount(0);
+  // The empty sentence takes no place in the row: without it the next text stands at the same spot.
+  const next = page.getByText(s.templateUnavailable);
+  await expect(next).toBeVisible();
+  const before = await next.boundingBox();
+  await startButton(page).evaluate((button) => { (button.nextElementSibling as HTMLElement).style.display = "none"; });
+  expect(await next.boundingBox()).toEqual(before);
 });
 
 test("a double click makes one work and sends one request", async ({ page }) => {

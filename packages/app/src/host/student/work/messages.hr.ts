@@ -36,4 +36,8 @@ export const workText = {
   notStarted: "Rad još nije započet. Započnite ga da biste mogli pisati.",
   teamNotStarted: "Zajednički rad još nije započet. Započnite ga da biste mogli pisati.",
   teamNewWork: "Zajednički rad još nije započet",
+  /** The team's state was not read, so nothing is claimed about the work. */
+  teamUnknown: "Stanje tima trenutačno nije dostupno",
+  teamUnknownNote: "Stanje tima trenutačno nije dostupno. Pokušajte ponovno ili započnite rad.",
+  workNotStarted: "Rad još nije započet",
 } as const;

@@ -17,7 +17,7 @@ const template: { answer: { ok: boolean; status: number; body?: unknown } } = { 
 /** What the server says about the student's team and its document; null is the default "not found". */
 const shared: { document: object | null } = { document: null };
 /** The two team reads can be held, as on a slow server. */
-const held: { ops: readonly string[] } = { ops: [] };
+const held: { ops: readonly string[]; failed: readonly string[] } = { ops: [], failed: [] };
 const lifecycle: { workState: "not_started" | "in_progress"; completeStart: (() => void) | null } = { workState: "in_progress", completeStart: null };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
@@ -44,6 +44,7 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
     }
     calls.push(op);
     if (held.ops.includes(op)) return new Promise(() => {});
+    if (held.failed.includes(op)) return { ok: false, status: 503, code: "unavailable" };
     if (op === "student.assignments.get") {
       return { ok: true, status: 200, body: { courses: [{ name: "Kolegij A", assignments: [{ id: ID, title: "Prezentacija", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false, ...kinds }] }] } };
     }
@@ -99,7 +100,7 @@ afterEach(() => {
   lifecycle.workState = "in_progress";
   lifecycle.completeStart = null;
   shared.document = null;
-  held.ops = [];
+  held.ops = held.failed = [];
   calls.length = 0;
   localStorage.clear();
 });
@@ -220,6 +221,54 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     expect(el.textContent).toContain("TEKSTNI-UREDNIK");
   });
 
+  // Claims about the content stand only when they were read: a student may have written alone before the team.
+  const claimsNothing = (el: HTMLElement) => {
+    expect(el.textContent).not.toContain("još ništa nije upisano");
+    expect(el.textContent).not.toMatch(/(^|\D)0 riječi/);
+    expect([...el.querySelectorAll("button")].map((button) => button.textContent)).toContain("Započni rad");
+  };
+
+  it.each(["text", "slides", "spreadsheet"])("a team's work the server lists as not started never says that nothing is written (%s)", async (kind) => {
+    kinds.documentKind = kind;
+    lifecycle.workState = "not_started";
+    shared.document = { state: "none" };
+    const el = await open();
+    claimsNothing(el);
+    expect(el.textContent).toContain("Zajednički rad još nije započet. Započnite ga da biste mogli pisati.");
+  });
+
+  it.each([
+    ["the team read fails", ["student.work-team.get"], []],
+    ["the document read fails", ["student.work-team-document.get"], []],
+    ["the team read is late", [], ["student.work-team.get"]],
+    ["the document read is late", [], ["student.work-team-document.get"]],
+  ])("after a refusal, when %s, the page says only that the team's state is not available and reads it again", async (_name, failed, late) => {
+    shared.document = { state: "ready", documentId: "izmisljeni-dokument", changes: [], notice: "not_authorship_evidence" };
+    const el = await open();
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    shared.document = { state: "none" };
+    held.failed = failed;
+    held.ops = late;
+    await refuse();
+    await until(() => /Započni rad/.test(el.innerHTML));
+    claimsNothing(el);
+    expect(el.textContent).toContain("Stanje tima trenutačno nije dostupno");
+    held.failed = held.ops = [];
+    const retry = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Pokušaj ponovno")!;
+    await act(async () => { retry.click(); });
+    await until(() => el.textContent!.includes("Zajednički rad još nije započet."));
+    claimsNothing(el);
+    expect(el.textContent).not.toContain("Stanje tima trenutačno nije dostupno");
+  });
+
+  it("a new work whose team could not be read claims nothing about its content either", async () => {
+    lifecycle.workState = "not_started";
+    held.failed = ["student.work-team.get"];
+    const el = await open();
+    claimsNothing(el);
+    expect(el.textContent).toContain("Stanje tima trenutačno nije dostupno");
+  });
+
   it("a refusal without an answer about the team still offers the start, and another work's refusal changes nothing", async () => {
     const el = await open();
     const { openWork } = await import("../../../../../src/client/evidence-ingest.ts");
@@ -228,6 +277,7 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     await refuse();
     await until(() => /Započni rad/.test(el.innerHTML));
     expect(el.textContent).toContain("Rad još nije započet");
+    claimsNothing(el);
     expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
   });
 

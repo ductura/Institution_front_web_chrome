@@ -13,6 +13,12 @@
   color: var(--ink);
 }
 
+/* Empty live region: out of the row, so it adds no gap on an assignment without a team. */
+.silent {
+  position: absolute;
+  margin: 0;
+}
+
 /* Beside the button where there is room, under it on a phone; the button never moves when the sentence arrives. */
 .shared {
   flex: 1 1 240px;

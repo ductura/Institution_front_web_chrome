@@ -44,11 +44,11 @@ describe("readTeamStart", () => {
   type Call = Parameters<typeof readTeamStart>[1];
 
   it.each([
-    ["a member whose team has no document yet", member, none, true],
-    ["the team's document is open", member, { ok: true, status: 200, body: { state: "ready", documentId: "d", changes: [], notice: "not_authorship_evidence" } }, false],
-    ["the document mode is off", member, { ok: true, status: 200, body: { state: "disabled" } }, false],
-    ["the document read failed", member, failed, false],
-    ["the team read failed", failed, none, false],
+    ["a member whose team has no document yet", member, none, "notStarted"],
+    ["the team's document is open", member, { ok: true, status: 200, body: { state: "ready", documentId: "d", changes: [], notice: "not_authorship_evidence" } }, "no"],
+    ["the document mode is off", member, { ok: true, status: 200, body: { state: "disabled" } }, "no"],
+    ["the document read failed", member, failed, "unknown"],
+    ["the team read failed", failed, none, "unknown"],
   ])("%s", async (_name, team, document, said) => {
     const ask = readTeamStart("a", port(team, document) as unknown as Call);
     await settled();
@@ -63,7 +63,7 @@ describe("readTeamStart", () => {
     const call = port({ ok: true, status: 200, body }, none);
     const ask = readTeamStart("a", call as unknown as Call);
     await settled();
-    expect(await ask()).toBe(false);
+    expect(await ask()).toBe("no");
     expect(call).toHaveBeenCalledTimes(1);
   });
 
@@ -71,7 +71,7 @@ describe("readTeamStart", () => {
     vi.useFakeTimers();
     const ask = readTeamStart("a", (() => new Promise(() => {})) as unknown as Call);
     // No timer is advanced: the answer is there at once.
-    expect(await ask()).toBe(false);
+    expect(await ask()).toBe("unknown");
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -79,12 +79,12 @@ describe("readTeamStart", () => {
     vi.useFakeTimers();
     const ask = readTeamStart("a", ((op: string) => op === "student.work-team.get" ? Promise.resolve(member) : new Promise(() => {})) as unknown as Call);
     await vi.advanceTimersByTimeAsync(0);
-    let said: boolean | null = null;
+    let said: string | null = null;
     void ask().then((value) => { said = value; });
     await vi.advanceTimersByTimeAsync(DOCUMENT_WAIT_MS - 1);
     expect(said).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
-    expect(said).toBe(false);
+    expect(said).toBe("unknown");
     expect(DOCUMENT_WAIT_MS).toBeLessThanOrEqual(1_000);
   });
 
@@ -96,6 +96,6 @@ describe("readTeamStart", () => {
     }) as unknown as Call);
     const answer = ask(true);
     await vi.advanceTimersByTimeAsync(400);
-    expect(await answer).toBe(true);
+    expect(await answer).toBe("notStarted");
   });
 });

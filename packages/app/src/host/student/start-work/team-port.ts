@@ -38,19 +38,25 @@ export function readSharedWork(assignmentId: string, read: (id: string) => Promi
 /** How long an opening work may wait for the team's document, and only once the work is known to be the team's. */
 export const DOCUMENT_WAIT_MS = 1_000;
 
+/** The team's shared document: nobody opened it yet, that was not read, or there is nothing to start for the team. */
+export type TeamStart = "notStarted" | "unknown" | "no";
+
 /**
  * Whether the student is in a team with a shared document that nobody has opened yet (`student.work-team-document.get`
  * answers "none"). The reads start at once, next to the page's own; the returned question never holds a work that is not
- * known to be the team's, unless the server already refused to open it (`refused`). Without an answer in time the work opens as before and the server decides.
+ * known to be the team's, unless the page shows the start anyway (`wait`). A failed or late read is "unknown", never "no".
  */
-export function readTeamStart(assignmentId: string, call: ReturnType<typeof createApi> = createApi()): (refused?: boolean) => Promise<boolean> {
+export function readTeamStart(assignmentId: string, call: ReturnType<typeof createApi> = createApi()): (wait?: boolean) => Promise<TeamStart> {
   let teamKnown = false;
-  const notStarted = (async () => {
+  let read: TeamStart = "unknown";
+  const answer = (async (): Promise<TeamStart> => {
     const team = await readTeam(call, assignmentId);
-    if (team.kind !== "ok" || team.view.state !== "member" || team.view.documentMode !== "shared_document") return false;
+    if (team.kind === "unavailable") return "unknown";
+    if (team.kind !== "ok" || team.view.state !== "member" || team.view.documentMode !== "shared_document") return "no";
     teamKnown = true;
     const document = await readTeamDocument(call, assignmentId);
-    return document.kind === "ok" && document.view.state === "none";
-  })().catch(() => false);
-  return (refused = false) => teamKnown || refused ? inTime(() => notStarted, false, DOCUMENT_WAIT_MS) : Promise.resolve(false);
+    if (document.kind === "unavailable") return "unknown";
+    return document.kind === "ok" && document.view.state === "none" ? "notStarted" : "no";
+  })().catch((): TeamStart => "unknown").then((said) => (read = said));
+  return (wait = false) => teamKnown || wait ? inTime(() => answer, "unknown", DOCUMENT_WAIT_MS) : Promise.resolve(read);
 }

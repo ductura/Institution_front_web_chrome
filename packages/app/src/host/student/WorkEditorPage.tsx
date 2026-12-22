@@ -93,6 +93,7 @@ import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
 import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
+import { startFrame, type StartFrame } from "./start-work/start-frame";
 import { readTeamStart } from "./start-work/team-port";
 import { readTemplate } from "./start-work/template-port";
 import { startContentFor } from "./start-work/template";
@@ -126,7 +127,7 @@ const openStyleDialog = () => { requestSampleA("style"); };
 const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }, notStarted: string = workText.notStarted): ReactNode {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }, start: StartFrame = startFrame("no", true), readTeamAgain?: () => void): ReactNode {
   if (variant === "submission") {
     return (
       <>
@@ -139,7 +140,8 @@ function sheetBody(variant: StudentView, assignmentId: string, title: string | n
   if (variant === "start") {
     return (
       <>
-        <SheetNote>{notStarted}</SheetNote>
+        <SheetNote>{start.note}</SheetNote>
+        {start.retry && readTeamAgain && <SheetRetry label={workText.retry} onRetry={readTeamAgain} />}
         <p aria-hidden="true">{workText.placeholder}</p>
         <StartWork assignmentId={assignmentId} title={title ?? ""} onOpened={reread} spreadsheet={spreadsheet} />
       </>
@@ -212,7 +214,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     void (async () => {
       const client = createApi();
       const known = start.current?.id === assignmentId ? start.current.state : null;
-      const teamNotStarted = known === "started" ? null : readTeamStart(assignmentId);
+      const teamRead = known === "started" ? null : readTeamStart(assignmentId);
       const [courses, mentored, workAnswer, wordRange] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.mentored-assignments.get", NONE).catch(() => UNREACHED),
@@ -245,10 +247,15 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // A team's shared document nobody has opened yet: also a student who already wrote alone starts it by "Započni rad",
       // where the sentence about who sees the work stands. A work kept for writing without a network opens as before.
       const writing = opening.view === "draft" && kept === null;
-      const teamStart = writing && teamNotStarted !== null && await teamNotStarted(known === "refused");
+      const isNew = opening.view === "start";
+      const refused = writing && known === "refused";
+      // A page that shows the start anyway waits a moment for the team's answer; an editor waits only for a known team.
+      const team = isNew ? await (teamRead ?? readTeamStart(assignmentId))(true)
+        : writing && teamRead !== null ? await teamRead(refused) : "no";
       if (!live) return;
-      const frame = teamStart || (writing && known === "refused") ? { ...opening, view: "start" as const } : opening;
-      const notStarted = teamStart ? workText.teamNotStarted : workText.notStarted;
+      const frame = refused || (writing && team === "notStarted") ? { ...opening, view: "start" as const } : opening;
+      const beforeStart = startFrame(team, isNew);
+      const readTeamAgain = () => setAttempt((n) => n + 1);
       const onStarted = () => {
         start.current = { id: assignmentId, state: "started" };
         setAttempt((n) => n + 1);
@@ -264,7 +271,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
         context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
         readOnly={frame.view === "submission"} inert={frame.view === "unavailable" || frame.view === "start"}
-        inertReason={frame.view === "start" ? notStarted : undefined} compact={frame.view === "draft"}
+        inertReason={frame.view === "start" ? beforeStart.note : undefined} compact={frame.view === "draft"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
         useBeforeCount={frame.view === "draft" ? useBeforeCount : undefined} />;
       // WEB-2136: "samo naslovi" and panel widths, only where the panels are (the full editor). ED-MENTOR-POGLED:
@@ -422,7 +429,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (read.kind === "ready" && frame.view === "start" && kind === "text" && !spreadsheet) {
         return setShown({ kind: "page", node: <StartWorkWorkspace assignmentId={assignmentId} base={base} title={read.title}
           byline={{ kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }}
-          header={topBar} headerNote={practiceNote} onOpened={onStarted} teamWork={teamStart}
+          header={topBar} headerNote={practiceNote} onOpened={onStarted} start={beforeStart} onRetry={readTeamAgain}
           range={frame.range} profile={institutionSlug ? institutionSlug.toUpperCase() : null} /> });
       }
       const submission = frame.view === "submission"
@@ -473,7 +480,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             status={frame.view === "unavailable"
               ? <FrameStatus chip={<SaveState state="ERROR" label={workText.errorStatus} />} />
               : frame.view === "start"
-                ? <FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={teamStart ? workText.teamNewWork : workText.newWork} />} length={length} withNet />
+                ? <FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={beforeStart.chip} />} length={length} withNet />
                 : frame.view === "submission" && submittedAt !== null
                   ? <FrameStatus chip={<SaveState state="SYNCED" label={workText.submittedStatus.replace("{at}", submittedAt)} />} note={t.workspace.readOnly} length={length} />
                   : <StatusBar save={null} readOnly={frame.view === "submission"} length={length} />}
@@ -487,7 +494,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
           >
-            {sheetBody(frame.view, assignmentId, title, frame.view === "start" ? onStarted : () => setAttempt((n) => n + 1), spreadsheet, receipt, notStarted)}
+            {sheetBody(frame.view, assignmentId, title, frame.view === "start" ? onStarted : () => setAttempt((n) => n + 1), spreadsheet, receipt, beforeStart, readTeamAgain)}
           </EditorPage>
         ),
       });
