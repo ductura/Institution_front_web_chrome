@@ -2,7 +2,7 @@
 // host on the page can answer it (dialog-request.ts), so an entry never appears to work when it does not.
 import type { Command } from "@ductura/ui";
 
-import { requestPanel } from "../layout-prefs/open-panel";
+import { askInPanel, requestPanel } from "../layout-prefs/open-panel";
 import { panelSettingsOffered, requestPanelSettings } from "../layout-prefs/panel-settings-request";
 import { requestRevealSection } from "../layout-prefs/reveal-section";
 import { openImportSources, openSyncSources } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
@@ -18,9 +18,7 @@ const VIEWS: Readonly<Record<string, OglView>> = { outline: "outline", seams: "s
 
 /** The plan window belongs to the Mentor tab: where the tab is not on the page yet, the panel is opened first and asked again. */
 function openPlanWindow(): void {
-  if (requestDialog("plan")) return;
-  requestPanel("comments");
-  setTimeout(() => { requestDialog("plan"); }, 150);
+  askInPanel("comments", () => requestDialog("plan"));
 }
 
 /** The doors of this step's entries, by the sample's entry id. */

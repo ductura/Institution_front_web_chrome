@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PanelTabs } from "@ductura/ui";
 
-import { OPEN_PANEL_EVENT, requestedPanel, requestPanel } from "./open-panel";
+import { askInPanel, OPEN_PANEL_EVENT, requestedPanel, requestPanel } from "./open-panel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement | null = null;
@@ -20,6 +20,31 @@ describe("ED-45 (P2-17): a part of the editor opens a group of the right panel",
     requestPanel("comments", target);
     target.dispatchEvent(new CustomEvent(OPEN_PANEL_EVENT, { detail: "nepoznato" }));
     expect(seen).toEqual(["sources", "comments", null]);
+  });
+
+  it("repeats a question until the opened panel answers, and gives up in the end", () => {
+    vi.useFakeTimers();
+    try {
+      const opened: unknown[] = [];
+      const target = new EventTarget();
+      target.addEventListener(OPEN_PANEL_EVENT, (event) => opened.push(requestedPanel(event)));
+      let asked = 0;
+      askInPanel("sources", () => ++asked === 8, target);
+      vi.runAllTimers();
+      expect([asked, opened]).toEqual([8, ["sources"]]);
+
+      asked = 0;
+      askInPanel("sources", () => ++asked === 1, target);
+      vi.runAllTimers();
+      expect([asked, opened]).toEqual([1, ["sources"]]);
+
+      asked = 0;
+      askInPanel("comments", () => { asked += 1; return false; }, target);
+      vi.runAllTimers();
+      expect([asked, opened]).toEqual([31, ["sources", "comments"]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the tabs open the asked tab, keep the person's clicks and keep every panel mounted", async () => {

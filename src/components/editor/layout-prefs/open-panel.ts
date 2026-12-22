@@ -17,6 +17,21 @@ export function requestPanel(group: PanelGroup, target: EventTarget = document):
   target.dispatchEvent(new CustomEvent(OPEN_PANEL_EVENT, { detail: group }));
 }
 
+const ASK_EVERY_MS = 100;
+const ASK_TIMES = 30;
+
+/**
+ * Opens `group` and repeats `ask` until something in it answers (true). A panel is loaded only when it is first
+ * opened, so a single later question can come before its content listens. It gives up after three seconds.
+ */
+export function askInPanel(group: PanelGroup, ask: () => boolean, target: EventTarget = document): void {
+  if (ask()) return;
+  requestPanel(group, target);
+  let left = ASK_TIMES;
+  const again = () => { if (!ask() && --left > 0) setTimeout(again, ASK_EVERY_MS); };
+  setTimeout(again, ASK_EVERY_MS);
+}
+
 /** The group an event asks for; anything else (an old or foreign event) asks for nothing. */
 export function requestedPanel(event: Event): PanelGroup | null {
   const detail = (event as CustomEvent<unknown>).detail;

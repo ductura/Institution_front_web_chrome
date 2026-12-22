@@ -5,7 +5,7 @@
  */
 import type { Editor } from "@tiptap/core";
 
-import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { askInPanel, requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover";
 
 export const NEW_SOURCE_REQUEST = "ductura:source-new";
@@ -55,9 +55,7 @@ export function requestEditSource(sourceId: string, target: EventTarget = docume
  * first when its list is not on the page yet, and the request is repeated once it is there.
  */
 export function openSourceEdit(sourceId: string, target: EventTarget = document): void {
-  if (requestEditSource(sourceId, target)) return;
-  requestPanel("sources", target);
-  setTimeout(() => { requestEditSource(sourceId, target); }, 150);
+  askInPanel("sources", () => requestEditSource(sourceId, target), target);
 }
 
 export const IMPORT_SOURCES_REQUEST = "ductura:source-import-request";
@@ -69,9 +67,7 @@ export function requestImportSources(target: EventTarget = document): boolean {
 
 /** The palette's "Uvoz izvora": opens the Literatura panel first when its list is not on the page yet, then asks again. */
 export function openImportSources(target: EventTarget = document): void {
-  if (requestImportSources(target)) return;
-  requestPanel("sources", target);
-  setTimeout(() => { requestImportSources(target); }, 150);
+  askInPanel("sources", () => requestImportSources(target), target);
 }
 
 export const SYNC_SOURCES_REQUEST = "ductura:source-sync-request";
@@ -83,7 +79,5 @@ export function requestSyncSources(target: EventTarget = document): boolean {
 
 /** The palette's "Uskladi literaturu": opens the Literatura panel first when its list is not on the page yet. */
 export function openSyncSources(target: EventTarget = document): void {
-  if (requestSyncSources(target)) return;
-  requestPanel("sources", target);
-  setTimeout(() => { requestSyncSources(target); }, 150);
+  askInPanel("sources", () => requestSyncSources(target), target);
 }
