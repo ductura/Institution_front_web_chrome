@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startTransition, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -111,6 +111,7 @@ import { useToolbarActionRequest } from "./palette-request";
 import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
 import { listenLinkKey } from "./link-key";
+import { listenPageBreakKey } from "./page-break-key";
 import { applyLink, linkActive, linkAvailable, linkTextOf, listLinks, removeLink, removeLinkAt } from "../link/link-commands";
 import { UnlinkDialog } from "../link/UnlinkDialog";
 import { LinkDialog } from "../link/LinkDialog";
@@ -654,6 +655,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (!writeOk || !editor || !linkAvailable(editor)) return;
     return listenLinkKey(editor, () => startLink(editor));
   }, [writeOk, editor, startLink]);
+  const breakPage = useEffectEvent(() => { blocks.run("pageBreak"); });
+  const breaksPages = writeOk && !!pageBreakItem && !pageBreakItem.disabled;
+  useEffect(() => (editor && breaksPages ? listenPageBreakKey(editor, () => breakPage()) : undefined), [editor, breaksPages]);
 
   const [insertOpen, setInsertOpen] = useState(false);
   const chapterOffered = useDialogOffered("chapter");
