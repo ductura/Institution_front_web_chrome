@@ -63,14 +63,19 @@ async function declare(page: Page, dialog: Locator, declaration: 'new' | 'stale'
   const send = dialog.getByRole('button', { name: 'Potvrdi predaju', exact: true });
   const confirmed = dialog.getByRole('checkbox', { name: 'Potvrđujem izjavu', exact: true });
   const again = dialog.getByRole('checkbox', { name: 'Potvrđujem izjavu ponovno', exact: true });
-  const stale = dialog.getByText('Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.', { exact: true });
+  // Said twice on purpose: next to the declaration and as the reason why the work cannot be submitted yet.
+  const staleText = 'Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.';
+  const stale = dialog.getByText(staleText, { exact: true });
   const box = declaration === 'new' ? confirmed : again;
   await expect(dialog.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
   if (declaration === 'new') {
     await expect(box).toBeDisabled();
     await expect(stale).toHaveCount(0);
   } else {
-    await expect(stale).toBeVisible();
+    await expect(stale).toHaveCount(2);
+    await expect(dialog.getByRole('status').filter({ hasText: staleText })).toBeVisible();
+    await expect(dialog.locator('#submission-why')).toBeVisible();
+    await expect(dialog.locator('#submission-why')).toHaveText(staleText);
     await expect(box).toBeEnabled();
   }
   await expect(box).not.toBeChecked();
