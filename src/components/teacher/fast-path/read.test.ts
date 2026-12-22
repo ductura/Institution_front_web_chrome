@@ -19,8 +19,23 @@ describe("assignment read", () => {
     const fetchImpl = answer({ kind: "ok", students });
     expect(await readFastPath(assignmentId, { baseUrl, fetchImpl })).toEqual({ kind: "ok", students });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/teacher/fast-path`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/teacher/fast-path/v2`);
     expect(init).toMatchObject({ method: "POST", body: JSON.stringify({ assignmentId }) });
+  });
+
+  it.each([["slides", "not_calculated"], ["spreadsheet", "not_calculated"], ["text", "unreadable"], ["text", "none"]] as const)(
+    "accepts a submitted %s work whose record is %s", async (workKind, recordState) => {
+      const students = [{ ...started, work: "submitted" as const, workKind, recordState, record: null }];
+      expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students }) })).toEqual({ kind: "ok", students });
+    });
+
+  it.each([
+    ["a record that is said to be missing", { ...started, recordState: "not_calculated" }],
+    ["a ready record that is not there", { ...started, record: null }],
+    ["an answer without the state of the record", { ...started, recordState: undefined }],
+    ["an unknown kind of work", { ...started, workKind: "video" }],
+  ])("does not show %s", async (_, row) => {
+    expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students: [row] }) })).toEqual({ kind: "unavailable" });
   });
 
   it("keeps empty distinct from unauthorized and rejects unknown data", async () => {

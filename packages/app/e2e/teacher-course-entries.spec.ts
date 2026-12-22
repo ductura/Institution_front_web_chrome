@@ -7,6 +7,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { settle, BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { messagesHr } from "../../../src/lib/i18n/messages.hr";
+import { fastPathControlsHr } from "../../../src/components/teacher/fast-path/messages.hr";
 
 const K1 = "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -236,7 +238,7 @@ test("NZ-1: an empty roster's „Izdaj novi kod” opens dk-h on the course card
 
 test("NZ-1: Brz put without an assignment shows the first one with the chooser", async ({ page }) => {
   await teacher(page);
-  await page.route("**/api/v1/teacher/fast-path", (route) => route.fulfill(json({ kind: "ok", students: [] })));
+  await page.route("**/api/v1/teacher/fast-path/v2", (route) => route.fulfill(json({ kind: "ok", students: [] })));
   await page.goto("/aplikacija/nastavnik/brz-put");
   await expect(page.getByLabel("Zadatak")).toHaveValue(A1);
   await page.getByLabel("Zadatak").selectOption(A2);
@@ -245,9 +247,27 @@ test("NZ-1: Brz put without an assignment shows the first one with the chooser",
   await expect(page).toHaveURL(`/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
 });
 
+test("Brz put says why a submitted slide deck and an unreadable work have no numbers, and opens them", async ({ page }) => {
+  await teacher(page);
+  const row = { work: "submitted", lastChangeAt: "2026-11-05T18:05:00.000Z", record: null };
+  await page.route("**/api/v1/teacher/fast-path/v2", (route) => route.fulfill(json({ kind: "ok", students: [
+    { ...row, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d11", givenName: "Ana", surname: "Anić", documentId: "izmisljeni-rad-0011", workKind: "slides", recordState: "not_calculated" },
+    { ...row, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d12", givenName: "Bruno", surname: "Babić", documentId: "izmisljeni-rad-0012", workKind: "text", recordState: "unreadable" },
+  ] })));
+  await page.goto(`/aplikacija/nastavnik/brz-put?zadatak=${A1}`);
+  const main = page.getByRole("main");
+  await expect(main.getByText(fastPathControlsHr.slidesNotCalculated)).toBeVisible();
+  await expect(main.getByRole("link", { name: messagesHr.fastPath.openWork })).toHaveAttribute("href", /izmisljeni-rad-0011/);
+  await expect(main.locator("article, dl")).toHaveCount(0);
+  await main.getByRole("link", { name: /Babić/ }).first().click();
+  await expect(main.getByText(fastPathControlsHr.unreadable)).toBeVisible();
+  await expect(main.getByRole("link", { name: messagesHr.fastPath.openWork })).toHaveAttribute("href", /izmisljeni-rad-0012/);
+  await expect(main.locator("article, dl")).toHaveCount(0);
+});
+
 test("NZ-1: the Brz put chooser opens an assignment only through Otvori, by keyboard, and keeps the focus", async ({ page }) => {
   await teacher(page);
-  await page.route("**/api/v1/teacher/fast-path", (route) => route.fulfill(json({ kind: "ok", students: [] })));
+  await page.route("**/api/v1/teacher/fast-path/v2", (route) => route.fulfill(json({ kind: "ok", students: [] })));
   await page.goto(`/aplikacija/nastavnik/brz-put?zadatak=${A1}`);
   const chooser = page.getByLabel("Zadatak");
   await expect(chooser).toHaveValue(A1);

@@ -19,6 +19,7 @@ import {
   bySurname,
   fastPathLines,
   fullName,
+  recordNotice,
   textRuns,
   whenText,
   type FastPathLoad,
@@ -191,7 +192,7 @@ function Roster({ students, revisions }: { readonly students: readonly FastPathS
       ),
       current.record
         ? h(Record, { student: current, record: current.record, href })
-        : h("p", { className: styles.state }, t.noRecordYet),
+        : h("p", { className: styles.state }, recordNotice(current)),
       h("div", { className: controls.actions },
         step(students[index - 1], t.previous),
         step(students[index + 1], t.next),

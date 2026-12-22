@@ -18,7 +18,6 @@ export const fastPathHostText = {
   marked: "Pregledano",
   note: "Oznake su vidljive samo Vama i brišu se kad napustite ili osvježite ovaj prikaz.",
   details: "Podaci o radu",
-  notStarted: "Rad još nije započet, pa nema teksta ni sažetka.",
   work: {
     notice_pending: "Obavijest nije potvrđena",
     writing: "U pisanju",

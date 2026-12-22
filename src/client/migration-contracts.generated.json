@@ -29405,6 +29405,971 @@
       ]
     }
   },
+  "teacher.fast-path-second.post": {
+    "path": "/api/v1/teacher/fast-path/v2",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the students, possibly none",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "kind",
+                "students"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "ok",
+                  "type": "string"
+                },
+                "students": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "surname": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "type": "null"
+                          },
+                          "work": {
+                            "const": "notice_pending",
+                            "type": "string"
+                          },
+                          "lastChangeAt": {
+                            "type": "null"
+                          },
+                          "record": {
+                            "type": "null"
+                          },
+                          "workKind": {
+                            "type": "null"
+                          },
+                          "recordState": {
+                            "const": "none",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "surname": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "const": "writing",
+                                "type": "string"
+                              },
+                              {
+                                "const": "submitted",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "lastChangeAt": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "record": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "pastesWithoutSource",
+                              "blocks",
+                              "summary"
+                            ],
+                            "properties": {
+                              "pastesWithoutSource": {
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "type": "integer"
+                              },
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "kind",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "kind": {
+                                      "anyOf": [
+                                        {
+                                          "const": "heading",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "paragraph",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "bulletItem",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "quote",
+                                          "type": "string"
+                                        }
+                                      ]
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "summary": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "summaryFormat",
+                                  "sessions",
+                                  "pastes",
+                                  "gaps",
+                                  "recordState"
+                                ],
+                                "properties": {
+                                  "summaryFormat": {
+                                    "const": "ductus-process-summary-v1",
+                                    "type": "string"
+                                  },
+                                  "sessions": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "evidenceKind",
+                                      "breakAboveMinutes",
+                                      "count",
+                                      "items"
+                                    ],
+                                    "properties": {
+                                      "evidenceKind": {
+                                        "const": "observed",
+                                        "type": "string"
+                                      },
+                                      "breakAboveMinutes": {
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "count": {
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "from",
+                                            "to"
+                                          ],
+                                          "properties": {
+                                            "from": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            },
+                                            "to": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "pastes": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "evidenceKind",
+                                      "listedAboveCharacters",
+                                      "listed",
+                                      "smallerCount"
+                                    ],
+                                    "properties": {
+                                      "evidenceKind": {
+                                        "const": "observed",
+                                        "type": "string"
+                                      },
+                                      "listedAboveCharacters": {
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "listed": {
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "at",
+                                            "characters",
+                                            "origin"
+                                          ],
+                                          "properties": {
+                                            "at": {
+                                              "additionalProperties": false,
+                                              "type": "object",
+                                              "required": [
+                                                "from",
+                                                "to"
+                                              ],
+                                              "properties": {
+                                                "from": {
+                                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                                  "type": "string"
+                                                },
+                                                "to": {
+                                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "characters": {
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991,
+                                              "type": "integer"
+                                            },
+                                            "origin": {
+                                              "const": "not_observed",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "smallerCount": {
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    }
+                                  },
+                                  "gaps": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "evidenceKind",
+                                      "items"
+                                    ],
+                                    "properties": {
+                                      "evidenceKind": {
+                                        "const": "observed",
+                                        "type": "string"
+                                      },
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "previousEndedAt",
+                                            "nextStartedAt"
+                                          ],
+                                          "properties": {
+                                            "previousEndedAt": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            },
+                                            "nextStartedAt": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "recordState": {
+                                    "anyOf": [
+                                      {
+                                        "const": "complete",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "has_gaps",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "workKind": {
+                            "anyOf": [
+                              {
+                                "const": "text",
+                                "type": "string"
+                              },
+                              {
+                                "const": "slides",
+                                "type": "string"
+                              },
+                              {
+                                "const": "spreadsheet",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "recordState": {
+                            "const": "ready",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "surname": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "const": "writing",
+                                "type": "string"
+                              },
+                              {
+                                "const": "submitted",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "lastChangeAt": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "record": {
+                            "type": "null"
+                          },
+                          "workKind": {
+                            "anyOf": [
+                              {
+                                "const": "text",
+                                "type": "string"
+                              },
+                              {
+                                "const": "slides",
+                                "type": "string"
+                              },
+                              {
+                                "const": "spreadsheet",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "recordState": {
+                            "anyOf": [
+                              {
+                                "const": "not_calculated",
+                                "type": "string"
+                              },
+                              {
+                                "const": "unreadable",
+                                "type": "string"
+                              },
+                              {
+                                "const": "none",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "type": "null"
+                          },
+                          "surname": {
+                            "type": "null"
+                          },
+                          "documentId": {
+                            "type": "null"
+                          },
+                          "work": {
+                            "const": "notice_pending",
+                            "type": "string"
+                          },
+                          "lastChangeAt": {
+                            "type": "null"
+                          },
+                          "record": {
+                            "type": "null"
+                          },
+                          "workKind": {
+                            "type": "null"
+                          },
+                          "recordState": {
+                            "const": "none",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "type": "null"
+                          },
+                          "surname": {
+                            "type": "null"
+                          },
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "const": "writing",
+                                "type": "string"
+                              },
+                              {
+                                "const": "submitted",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "lastChangeAt": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "record": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "pastesWithoutSource",
+                              "blocks",
+                              "summary"
+                            ],
+                            "properties": {
+                              "pastesWithoutSource": {
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "type": "integer"
+                              },
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "kind",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "kind": {
+                                      "anyOf": [
+                                        {
+                                          "const": "heading",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "paragraph",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "bulletItem",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "quote",
+                                          "type": "string"
+                                        }
+                                      ]
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "summary": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "summaryFormat",
+                                  "sessions",
+                                  "pastes",
+                                  "gaps",
+                                  "recordState"
+                                ],
+                                "properties": {
+                                  "summaryFormat": {
+                                    "const": "ductus-process-summary-v1",
+                                    "type": "string"
+                                  },
+                                  "sessions": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "evidenceKind",
+                                      "breakAboveMinutes",
+                                      "count",
+                                      "items"
+                                    ],
+                                    "properties": {
+                                      "evidenceKind": {
+                                        "const": "observed",
+                                        "type": "string"
+                                      },
+                                      "breakAboveMinutes": {
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "count": {
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "from",
+                                            "to"
+                                          ],
+                                          "properties": {
+                                            "from": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            },
+                                            "to": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "pastes": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "evidenceKind",
+                                      "listedAboveCharacters",
+                                      "listed",
+                                      "smallerCount"
+                                    ],
+                                    "properties": {
+                                      "evidenceKind": {
+                                        "const": "observed",
+                                        "type": "string"
+                                      },
+                                      "listedAboveCharacters": {
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      },
+                                      "listed": {
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "at",
+                                            "characters",
+                                            "origin"
+                                          ],
+                                          "properties": {
+                                            "at": {
+                                              "additionalProperties": false,
+                                              "type": "object",
+                                              "required": [
+                                                "from",
+                                                "to"
+                                              ],
+                                              "properties": {
+                                                "from": {
+                                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                                  "type": "string"
+                                                },
+                                                "to": {
+                                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                                  "type": "string"
+                                                }
+                                              }
+                                            },
+                                            "characters": {
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991,
+                                              "type": "integer"
+                                            },
+                                            "origin": {
+                                              "const": "not_observed",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "smallerCount": {
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    }
+                                  },
+                                  "gaps": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "evidenceKind",
+                                      "items"
+                                    ],
+                                    "properties": {
+                                      "evidenceKind": {
+                                        "const": "observed",
+                                        "type": "string"
+                                      },
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "previousEndedAt",
+                                            "nextStartedAt"
+                                          ],
+                                          "properties": {
+                                            "previousEndedAt": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            },
+                                            "nextStartedAt": {
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "recordState": {
+                                    "anyOf": [
+                                      {
+                                        "const": "complete",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "has_gaps",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "workKind": {
+                            "anyOf": [
+                              {
+                                "const": "text",
+                                "type": "string"
+                              },
+                              {
+                                "const": "slides",
+                                "type": "string"
+                              },
+                              {
+                                "const": "spreadsheet",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "recordState": {
+                            "const": "ready",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "type": "null"
+                          },
+                          "surname": {
+                            "type": "null"
+                          },
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "const": "writing",
+                                "type": "string"
+                              },
+                              {
+                                "const": "submitted",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "lastChangeAt": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "record": {
+                            "type": "null"
+                          },
+                          "workKind": {
+                            "anyOf": [
+                              {
+                                "const": "text",
+                                "type": "string"
+                              },
+                              {
+                                "const": "slides",
+                                "type": "string"
+                              },
+                              {
+                                "const": "spreadsheet",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "recordState": {
+                            "anyOf": [
+                              {
+                                "const": "not_calculated",
+                                "type": "string"
+                              },
+                              {
+                                "const": "unreadable",
+                                "type": "string"
+                              },
+                              {
+                                "const": "none",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
   "teacher.mentorship.get": {
     "path": "/api/v1/teacher/mentorships/{mentorshipId}",
     "method": "GET",

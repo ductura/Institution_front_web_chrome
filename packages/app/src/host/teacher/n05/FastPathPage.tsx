@@ -11,7 +11,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { ProcessSummaryView } from "../../../../../../src/components/summary/ProcessSummaryView";
-import { bySurname, fullName, textRuns, type FastPathRecord, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
+import { bySurname, fullName, recordNotice, textRuns, type FastPathRecord, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
 import { readFastPath } from "../../../../../../src/components/teacher/fast-path/read";
 import { fastPathControlsHr as c } from "../../../../../../src/components/teacher/fast-path/messages.hr";
 import { liveWorkHref, SUMMARY_ANCHOR } from "../../../../../../src/components/teacher/LiveWorkFrame";
@@ -147,7 +147,7 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
   const current = sorted[index]!;
   const work = liveWorkHref(current.documentId);
   const documentId = current.documentId;
-  const persistent = assignmentId && current.work === "submitted" && documentId;
+  const persistent = assignmentId && current.work === "submitted" && current.record && documentId;
   const step = (to: FastPathStudent | undefined, label: string, direction: -1 | 1) => (
     <button type="button" className={styles.step} aria-label={label} title={label} aria-disabled={to === undefined ? "true" : undefined}
       onClick={() => to && setChosenId(to.id)}>
@@ -184,7 +184,7 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
         </div>
         {!persistent && current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
         {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
-          : <p className="note" role="status">{t.notStarted}</p>}
+          : <p className="note" role="status">{recordNotice(current)}</p>}
         {assignmentId && documentId && current.record && <PrivateNotes key={documentId} documentId={documentId}
           draft={drafts.get(documentId) ?? ""} change={value => setDrafts(old => {
             const next = new Map(old);

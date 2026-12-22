@@ -9,14 +9,17 @@ type Read =
   | { kind: "ok"; students: FastPathStudent[] }
   | { kind: "signedOut" | "forbidden" | "unavailable" };
 
+/** A row that says one thing about its record and carries another is not shown. */
+const agrees = (s: FastPathStudent) => (s.record !== null) === (s.recordState === "ready") && (!s.record || summaryAgrees(s.record.summary));
+
 export async function readFastPath(assignmentId: string, options: ApiOptions = {}): Promise<Read> {
   try {
-    const result = await createApi({ fetchImpl: browserTransport, ...options })("teacher.fast-path.post", {
+    const result = await createApi({ fetchImpl: browserTransport, ...options })("teacher.fast-path-second.post", {
       params: undefined, query: undefined, body: { assignmentId },
     });
     if (result.status === 401) return { kind: "signedOut" };
     if (result.status === 403) return { kind: "forbidden" };
-    if (result.ok && result.status === 200 && result.body.students.every((s) => !s.record || summaryAgrees(s.record.summary))) {
+    if (result.ok && result.status === 200 && result.body.students.every(agrees)) {
       return { kind: "ok", students: result.body.students };
     }
   } catch {

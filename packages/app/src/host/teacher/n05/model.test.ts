@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { bySurname, fullName } from "../../../../../../src/components/teacher/fast-path";
+import { bySurname, fullName, recordNotice } from "../../../../../../src/components/teacher/fast-path";
 import { DEMO_FAST_PATH } from "../../../../../../src/lib/i18n/demo-fast-path.hr";
 
 import { FastPathBody } from "./FastPathPage";
@@ -66,9 +66,22 @@ describe("N-05 fast path body", () => {
     expect(html).not.toContain("ed-sheet");
   });
 
-  it("says a work not yet started has no text and no summary", () => {
-    const html = render(DEMO_FAST_PATH.filter((s) => s.record === null));
-    expect(html).toContain(t.notStarted);
+  it("says a student without a confirmed notice has no record", () => {
+    const pending = DEMO_FAST_PATH.find((s) => s.record === null)!;
+    const html = render([pending]);
+    expect(html).toContain(recordNotice(pending));
     expect(html).not.toContain(t.lines.pastes);
   });
+
+  it.each([["slides", "not_calculated"], ["spreadsheet", "not_calculated"], ["text", "unreadable"], ["text", "none"]] as const)(
+    "a submitted %s work that is %s is named so, opens, and is never empty or not started", (workKind, recordState) => {
+      const row = { ...started, work: "submitted" as const, workKind, recordState, record: null };
+      const html = renderToStaticMarkup(createElement(FastPathBody, { students: [row], assignmentId: "a1", hrefOf: (path: string) => `/demo${path}` }));
+      expect(html).toContain(recordNotice(row));
+      expect(html).toContain('href="/demo/');
+      expect(html).not.toContain("<article");
+      expect(html).not.toContain(t.lines.pastes);
+      expect(html).not.toContain(t.mark);
+      expect(html).not.toMatch(/nije započet|još nije/);
+    });
 });

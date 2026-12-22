@@ -4,6 +4,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { zagrebParts } from "../summary/zagreb-time";
 
+import { fastPathControlsHr } from "./fast-path/messages.hr";
+
 export { compareHr };
 
 const t = messagesHr.fastPath;
@@ -11,10 +13,20 @@ const t = messagesHr.fastPath;
 /**
  * The fast path of a teacher through the works of one assignment (F-11, D-80
  * point 2): the data shape and the pure parts of the screen. The shape is the
- * answer of B-11c (#757 "Oblik odgovora"), read by `fast-path/read.ts`.
+ * answer of B-11c (#757 "Oblik odgovora") in its second version, which says why
+ * a work has no record; it is read by `fast-path/read.ts`.
  */
 
 export type WorkState = "notice_pending" | "writing" | "submitted";
+
+export type WorkKind = "text" | "slides" | "spreadsheet";
+
+/**
+ * Whether the record of a work can be shown. `not_calculated`: the summary is not
+ * worked out for this kind of work. `unreadable`: the stored work cannot be read.
+ * `none`: there is no record at all.
+ */
+export type RecordState = "ready" | "not_calculated" | "unreadable" | "none";
 
 /** The block kinds of #757: the document's own type names (F-150 point 1, E1). */
 export const TEXT_BLOCK_KINDS = ["heading", "paragraph", "bulletItem", "quote"] as const;
@@ -53,14 +65,25 @@ export type FastPathStudent = {
   /** Both null when the account has no name (#757 D1); never a stand-in. */
   readonly givenName: string | null;
   readonly surname: string | null;
-  /** The work to open (#1284); null exactly when there is no record (`notice_pending`). */
+  /** The work to open (#1284); null when there is no work yet. A work without a record can still be opened. */
   readonly documentId: string | null;
   readonly work: WorkState;
+  /** Null when there is no work yet. */
+  readonly workKind: WorkKind | null;
+  readonly recordState: RecordState;
   /** ISO instant on a whole minute, or null when there is no record yet. */
   readonly lastChangeAt: string | null;
-  /** Null until the student has confirmed the notice: there is no record. */
+  /** Present exactly when `recordState` is `ready`; `recordNotice` says why it is missing. */
   readonly record: FastPathRecord | null;
 };
+
+/** Why a work has no text and numbers on screen: a missing record is never shown as zero or as not started. */
+export function recordNotice({ work, workKind, recordState }: FastPathStudent): string {
+  const c = fastPathControlsHr;
+  if (recordState === "not_calculated") return workKind === "slides" ? c.slidesNotCalculated : workKind === "spreadsheet" ? c.spreadsheetNotCalculated : c.notCalculated;
+  if (recordState === "unreadable") return c.unreadable;
+  return work === "notice_pending" ? t.noRecordYet : work === "submitted" ? c.submittedWithoutRecord : c.writingWithoutRecord;
+}
 
 export type FastPathLoad =
   | { readonly state: "loading" }

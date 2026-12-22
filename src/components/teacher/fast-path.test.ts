@@ -8,15 +8,16 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { findForbiddenTerms } from "../../../scripts/forbidden-terms/terms";
 import { FastPath } from "./FastPath";
-import { bySurname, compareHr, fastPathLines, fullName, textRuns, type FastPathStudent } from "./fast-path";
+import { bySurname, compareHr, fastPathLines, fullName, recordNotice, textRuns, type FastPathStudent } from "./fast-path";
 import { fastPathControlsHr } from "./fast-path/messages.hr";
 import { liveWorkHref, SUMMARY_ANCHOR } from "./LiveWorkFrame";
 
 const t = messagesHr.fastPath;
+const c = fastPathControlsHr;
 
 // Invented names only.
 function student(givenName: string | null, surname: string | null, id = `${givenName}-${surname}`): FastPathStudent {
-  return { id, givenName, surname, documentId: null, work: "writing", lastChangeAt: null, record: null };
+  return { id, givenName, surname, documentId: null, work: "writing", workKind: "text", recordState: "none", lastChangeAt: null, record: null };
 }
 
 const SAMPLE = DEMO_FAST_PATH;
@@ -156,6 +157,37 @@ describe("FastPath states", () => {
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain(t.openWork);
     expect(html).toMatch(new RegExp(`<button[^>]*disabled[^>]*>${fastPathControlsHr.next}</button>`));
+  });
+
+  it.each([
+    ["submitted", "slides", "not_calculated", c.slidesNotCalculated],
+    ["writing", "slides", "not_calculated", c.slidesNotCalculated],
+    ["submitted", "spreadsheet", "not_calculated", c.spreadsheetNotCalculated],
+    ["submitted", "text", "not_calculated", c.notCalculated],
+    ["submitted", "text", "unreadable", c.unreadable],
+    ["submitted", "text", "none", c.submittedWithoutRecord],
+    ["writing", "text", "none", c.writingWithoutRecord],
+    ["notice_pending", null, "none", t.noRecordYet],
+  ] as const)("says why a %s work (%s, %s) has no numbers and still opens it", (work, workKind, recordState, notice) => {
+    const documentId = work === "notice_pending" ? null : "demo-document-9";
+    const html = render({ state: "ready", students: [{ ...student("Ana", "Anić"), work, workKind, recordState, documentId }], stale: false });
+    expect(html).toContain(notice);
+    expect(html.includes(t.openWork)).toBe(documentId !== null);
+    expect(html).not.toContain("<dl");
+    expect(html).not.toContain("<article");
+    expect(html).not.toContain(">0<");
+    if (work !== "notice_pending") expect(html).not.toContain(t.noRecordYet);
+  });
+
+  it("gives every missing record its own sentence", () => {
+    const row = student("Ana", "Anić");
+    const notices = [
+      recordNotice({ ...row, workKind: "slides", recordState: "not_calculated" }),
+      recordNotice({ ...row, workKind: "spreadsheet", recordState: "not_calculated" }),
+      recordNotice({ ...row, recordState: "unreadable" }),
+      recordNotice({ ...row, work: "submitted" }), recordNotice(row), recordNotice({ ...row, work: "notice_pending" }),
+    ];
+    expect(new Set(notices).size).toBe(notices.length);
   });
 
   it("offers no control that sorts or writes (I1, I3)", () => {

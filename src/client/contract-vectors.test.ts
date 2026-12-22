@@ -100,7 +100,7 @@ const NO_VECTORS_YET: readonly string[] = [];
 
 // test-fakes 5.0.0 is ahead of contracts 3.0.0 on this operation: it has routes and vectors, the package has neither.
 // Since the extract of 3e70cb35 the server's extract has its route, so src/client/api sends it by that route alone.
-const NOT_IN_PACKAGE: readonly string[] = ["teacher.course-assignments-copy.post"];
+const NOT_IN_PACKAGE: readonly string[] = ["teacher.course-assignments-copy.post", "teacher.fast-path-second.post"];
 // The generated client of contracts 3.0.0 cannot send these vectors: it writes `null` for an absent JSON body, and fetch
 // writes its own multipart boundary where the vector names a fixed one. Instead of the generated client, their answers
 // are read on the wire (`readOnWire`), which sends the vector's own bytes to the same fake server.

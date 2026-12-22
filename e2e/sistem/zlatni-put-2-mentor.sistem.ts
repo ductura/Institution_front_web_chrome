@@ -311,7 +311,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await expect(otherPage.getByRole('heading', { name: otherCourse, exact: true })).toBeVisible();
       await expect(otherPage.getByText(title, { exact: true })).toHaveCount(0);
       const [foreignList] = await Promise.all([
-        otherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/teacher/fast-path`
+        otherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/teacher/fast-path/v2`
           && response.request().method() === 'POST' && response.request().postDataJSON()?.assignmentId === assignmentId),
         otherPage.goto(fastPath),
       ]);
