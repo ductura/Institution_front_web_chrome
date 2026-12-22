@@ -12,10 +12,6 @@ import { ENTRIES, SCREEN_ENTRIES } from "./entries";
 // Components present in the migration base before catalogue integration.
 // New component files still need a public export and catalogue entry.
 const PENDING_SCREEN_ENTRIES = new Set([
-  "admin/FacultyRules.tsx",
-  "admin/InstitutionCourses.tsx",
-  "admin/InstitutionOverview.tsx",
-  "admin/TeacherRoles.tsx",
   "auth/AccessCard.tsx",
   "auth/SignInScreen.tsx",
   "editor/CommentPanel.tsx",
@@ -94,15 +90,12 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "student/AccessLogView.tsx",
   "student/AssignmentNotice.tsx",
   "student/NoticeCourse.tsx",
-  "student/StudentWorkspace.tsx",
   "student/Submission.tsx",
   "student/TeacherViewSheet.tsx",
   "student/WorkDocumentProvider.tsx",
   "student/radovi/MyWorks.tsx",
-  "student/receipt/ReceiptRecord.tsx", // WEB-9E: awaits mounting under ReceiptPanel (predaja, another lane).
   "student/upis/EnrollForm.tsx",
   "summary/ProcessSummaryView.tsx",
-  "support/ProblemReport.tsx",
   "teacher/AssignmentVersionForm.tsx",
   "teacher/FastPath.tsx",
   "teacher/LiveText.tsx",
