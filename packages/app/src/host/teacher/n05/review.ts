@@ -20,7 +20,7 @@ export async function inspect(documentId: string, call: Call = createApi()): Pro
 }
 
 // The fast-path projection has no revision. Check the visible text again
-// and bracket the write with revision checks. The server has no If-Match.
+// and name the shown revision in the write, so a newer one is not marked.
 export async function confirmReview(assignmentId: string, visible: FastPathStudent, expected: number, live: () => boolean,
   load = readFastPath, check = inspect, mark = markChangesReviewed): Promise<Check> {
   const id = visible.documentId;
@@ -35,7 +35,7 @@ export async function confirmReview(assignmentId: string, visible: FastPathStude
     if (!live() || typeof current === "string") return current;
     if (expected !== current.revision) return "stale";
     if (current.reviewedAt) return current;
-    const saved = await mark(id);
+    const saved = await mark(id, expected);
     if (saved.kind !== "marked") return "unavailable";
     if (saved.reviewedRevision !== expected) return "stale";
     return { revision: expected, reviewedAt: saved.reviewedAt };
