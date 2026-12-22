@@ -41,7 +41,12 @@ const COMMITS = { [M]: { tree: T, parents: [B, H] }, [M2]: { tree: T, parents: [
 const commit = (sha) => COMMITS[sha] ?? null;
 const ctx = { repo: REPO, runId: 99, tree: T, commit, onMain: (sha) => sha === B || sha === B2 };
 const paths = (on) => Object.fromEntries(KEYS.map((k) => [k, on.includes(k) ? 'true' : 'false']));
-const ALL_ON = paths(['test', 'client', 'ui', 'preglednik', 'app', 'app-build', 'sistem', 'build']);
+const ALL_ON = paths(['test', 'client', 'ui', 'preglednik', 'app', 'app-build', 'sistem', 'build', 'contract-drift']);
+
+test('contract-drift is never off because this tree was green: the server moves without it', () => {
+  const jobs = [...ALL_JOBS, { ...ALL_JOBS[0], name: 'contract-drift' }];
+  assert.equal(decide(ALL_ON, [{ run: goodRun, jobs }]).outputs['contract-drift'], 'true');
+});
 
 test('a group is green only when it ran and every job of it succeeded', () => {
   assert.equal(groupGreen(ALL_JOBS, 'app'), true);

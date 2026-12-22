@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { SessionRole } from "../../../../../src/client/api.ts";
 import { PAGES, type Page } from "../../routes";
-import { adminGuideHr } from "../admin/guide/messages.hr";
+import { adminGuideHr } from "../institution/guide/messages.hr";
 import { HostContext } from "../context";
 import { teacherGuideHr } from "../teacher/guide/messages.hr";
 import { ADMIN_GUIDE, guideLinks, TEACHER_GUIDE, type Guide } from "./guide";

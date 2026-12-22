@@ -84,10 +84,11 @@ export const HELD_KEYS: readonly string[] = [
  * quiet hours, push and privacy keys, which neither the server nor the web applies yet; the editor's keys, of which
  * only the line width and the reading rate are applied, and those are set in the editor's own reading settings. The
  * request limits are held by decision, not for lack of effect: the server reads the stored values, and its
- * environment only caps them.
+ * environment only caps them. The network engineer's own view is held as well: the server marks
+ * it as not in use and no operator screen reads it.
  */
 const HELD_PREFIXES: readonly string[] = [
-  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_",
+  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_", "operator.",
 ];
 /** A teacher's own keys stand in the profile's settings; the server refuses them (422) to an account without that role. */
 const TEACHER_PREFIX = "teacher.";

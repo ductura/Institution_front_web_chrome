@@ -100,6 +100,36 @@ describe("changeTeacherRole", () => {
     expect(await changeTeacherRole("revoke", A, { baseUrl: BASE, fetchImpl: vi.fn(async () => { throw new Error("offline"); }) })).toEqual({ kind: "unknown" });
   });
 
+  it("sends an empty body once, also after a failure", async () => {
+    for (const status of [200, 403, 500, 503]) {
+      const fetchImpl = reply(status, status === 200 ? { confirmed: true } : error("x"));
+      await changeTeacherRole("confirm", A, { baseUrl: BASE, fetchImpl });
+      expect(fetchImpl, String(status)).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)), String(status)).toEqual({});
+    }
+  });
+
+  it("tells a refused request from an outcome nobody knows", async () => {
+    for (const action of ["confirm", "revoke"] as const) {
+      for (const status of [400, 413, 415]) {
+        expect(await changeTeacherRole(action, A, { baseUrl: BASE, fetchImpl: reply(status, error("x")) }), `${action} ${status}`).toEqual({ kind: "invalid" });
+      }
+      for (const status of [302, 500]) {
+        expect(await changeTeacherRole(action, A, { baseUrl: BASE, fetchImpl: reply(status, error("x")) }), `${action} ${status}`).toEqual({ kind: "unknown" });
+      }
+    }
+  });
+
+  it("takes a 200 with any other body as unknown", async () => {
+    const bodies = [{ confirmed: "true" }, { confirmed: true, extra: 1 }, { revoked: true }, [{ confirmed: true }], null, "confirmed"];
+    for (const body of bodies) {
+      expect(await changeTeacherRole("confirm", A, { baseUrl: BASE, fetchImpl: reply(200, body) }), JSON.stringify(body)).toEqual({ kind: "unknown" });
+    }
+    expect(await changeTeacherRole("revoke", A, { baseUrl: BASE, fetchImpl: reply(200, { confirmed: true }) })).toEqual({ kind: "unknown" });
+    const html = vi.fn(async () => new Response("<html>", { status: 200, headers: { "content-type": "application/json" } }));
+    expect(await changeTeacherRole("confirm", A, { baseUrl: BASE, fetchImpl: html })).toEqual({ kind: "unknown" });
+  });
+
   it("sends nothing for an id that is not a UUID", async () => {
     const fetchImpl = reply(200, { confirmed: true });
     expect(await changeTeacherRole("confirm", "nije-uuid", { baseUrl: BASE, fetchImpl })).toEqual({ kind: "invalid" });

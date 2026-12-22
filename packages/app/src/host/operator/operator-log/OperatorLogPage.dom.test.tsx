@@ -20,6 +20,8 @@ const entry = (seq: number, over: object = {}) => ({
   seq, at: "2026-12-10T10:00:00.000Z", actorKind: "account", actorId: null, actorRole: "operator", actorName: null,
   systemJob: null, action: "log_read", subjectKind: "none", subjectId: null, requestId: null, sessionId: null, deviceLabel: null, ...over,
 });
+/** A page with more behind it: the contract gives `next` only with exactly 1000 entries. */
+const fullPage = (next: number) => ({ entries: Array.from({ length: 1000 }, (_, i) => entry(next + 999 - i)), next });
 const urls: string[] = [];
 const stub = (answer: () => Response | Promise<Response>) => vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
   urls.push(String(input instanceof Request ? input.url : input));
@@ -109,7 +111,7 @@ describe("Dnevnik radnji operatera, stanja", () => {
 
   it("odbijanje pri učitavanju starijih uklanja popis", async () => {
     let calls = 0;
-    stub(() => (++calls === 1 ? Response.json({ entries: [entry(2)], next: 2 }) : Response.json({}, { status: 403 })));
+    stub(() => (++calls === 1 ? Response.json(fullPage(2)) : Response.json({}, { status: 403 })));
     await mount();
     await click(t.more);
     await settle();
@@ -122,7 +124,7 @@ describe("Dnevnik radnji operatera, stanja", () => {
     let calls = 0;
     stub(() => {
       calls += 1;
-      if (calls === 1) return Response.json({ entries: [entry(5)], next: 5 });
+      if (calls === 1) return Response.json(fullPage(5));
       if (calls === 2) return new Promise<Response>((done) => { release = done; });
       return Response.json({ entries: [entry(9), entry(8)], next: null });
     });
@@ -138,7 +140,7 @@ describe("Dnevnik radnji operatera, stanja", () => {
     let calls = 0;
     stub(() => {
       calls += 1;
-      if (calls === 1) return Response.json({ entries: [entry(5)], next: 5 });
+      if (calls === 1) return Response.json(fullPage(5));
       return new Promise<Response>((done) => { release = done; });
     });
     await mount();
@@ -148,6 +150,6 @@ describe("Dnevnik radnji operatera, stanja", () => {
     const button = Array.from(host!.querySelectorAll("button")).find((b) => b.textContent === t.more);
     expect(button?.disabled).toBe(true);
     await act(async () => { release(Response.json({ entries: [entry(4)], next: null })); await new Promise((d) => setTimeout(d, 0)); });
-    expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(host!.textContent).toContain(t.shown.replace("{from}", "1").replace("{to}", "25").replace("{total}", "1001"));
   });
 });

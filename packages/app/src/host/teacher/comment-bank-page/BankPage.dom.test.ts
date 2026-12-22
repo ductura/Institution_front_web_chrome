@@ -151,6 +151,25 @@ describe("BankPage", () => {
     expect(button(host, commentBankMessages.share)!.querySelector(arrow)).not.toBeNull();
     expect(button(host, t.more)!.querySelector(arrow)).toBeNull();
   });
+  it("brings the answer of a row into view after the focus, and nothing when there is no answer", async () => {
+    const shown: string[] = [];
+    const proto = HTMLElement.prototype as { scrollIntoView?: (options?: unknown) => void };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function scrollIntoView(this: HTMLElement, options?: unknown) {
+      shown.push(`${this.dataset.testid} ${JSON.stringify(options)} ${document.activeElement === document.body ? "no focus" : "focused"}`);
+    };
+    try {
+      const host = await mount({ ...fakeCommentBankPort(), update: async () => ({ kind: "unknown" }) });
+      const row = host.querySelectorAll<HTMLElement>('[data-testid="banka-unos"]')[2]!;
+      await choose(host, row, t.edit);
+      expect(shown).toEqual([]);
+      await click(button(row, t.saveEntry));
+      expect(row.querySelector('[data-testid="banka-poruka"]')).not.toBeNull();
+      expect(shown).toEqual(['banka-poruka {"block":"nearest"} focused']);
+    } finally {
+      if (before) proto.scrollIntoView = before; else delete proto.scrollIntoView;
+    }
+  });
   it("removes only after the confirmation, and the cancel removes nothing", async () => {
     const host = await mount(fakeCommentBankPort());
     await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
