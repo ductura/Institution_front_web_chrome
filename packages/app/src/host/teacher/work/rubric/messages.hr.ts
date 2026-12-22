@@ -14,6 +14,7 @@ export const rubricMarksHr = {
   save: "Spremi",
   saved: "Spremljeno na poslužitelju.",
   failed: "Oznaka nije spremljena na poslužitelju. Pokušajte ponovno.",
+  conflict: "Oznaka nije zapisana jer se stanje rada promijenilo. Provjerite prikazani rad i pokušajte ponovno.",
   conflictGone: "Kriterij više ne postoji. Učitajte kriterije ponovno.",
   noteTooLong: (max: number) => `Bilješka može imati najviše ${max} znakova.`,
   unmarked: "Nije označeno",

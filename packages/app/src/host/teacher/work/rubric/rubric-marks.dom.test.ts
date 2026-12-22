@@ -4,6 +4,9 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { shownFixture } from "../shown-submission.fixture";
+import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
+import type { ShownSubmission } from "../shown-submission";
 import { RubricMarks } from "./RubricMarks";
 import type { Call } from "./port";
 
@@ -31,7 +34,7 @@ describe("RubricMarks", () => {
   const mount = async (call: Call) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(RubricMarks, { documentId: "d1", call })));
+    act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission: shownFixture() })));
     await settle();
     return host;
   };
@@ -108,5 +111,69 @@ describe("RubricMarks", () => {
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
     await settle();
     expect(call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark.put")![1]).toMatchObject({ body: { level: 0, note: "too-long" } });
+  });
+
+  describe("the submission on screen (ARH-C2)", () => {
+    const FOR = "teacher.work-rubric-mark-for-submission.put";
+    const other = async () => ({ kind: "submission" as const, id: "s2", revision: 2 });
+    const show = async (host: HTMLElement, call: Call, submission: ShownSubmission) => {
+      act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission })));
+      await settle();
+    };
+    const open = async (call: Call, submission: ShownSubmission) => {
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await show(host, call, submission);
+      return host;
+    };
+    const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+    const press = async (el: HTMLElement) => { await act(async () => { el.click(); }); await settle(); };
+    const level = (host: HTMLElement) => host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
+    const puts = (call: ReturnType<typeof vi.fn>) => call.mock.calls.filter((c) => String(c[0]).startsWith("teacher.work-rubric-mark"));
+
+    it("marks the submission the teacher is looking at", async () => {
+      const call = client({ [FOR]: () => ok({ criterionId: "k1", level: 1, note: null }) });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      expect(puts(call)).toEqual([[FOR, expect.objectContaining({ params: { documentId: "d1", criterionId: "k1" }, body: { level: 1, note: null, expectedSubmissionId: "s1" } })]]);
+      expect(host.textContent).toContain("Spremljeno na poslužitelju.");
+    });
+
+    it("on 409 keeps the level, links to the new submission and moves to it only on the teacher's word", async () => {
+      let refuse = true;
+      const call = client({ [FOR]: () => refuse ? { ok: false, status: 409, code: "conflict" } : ok({ criterionId: "k1", level: 1, note: null }) });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }, other));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.new);
+      expect([...host.querySelectorAll("a")].some((a) => a.textContent === n.open && a.getAttribute("href") === "/nastavnik/radovi/d1")).toBe(true);
+      expect(level(host).checked).toBe(true);
+      expect(button(host, "Spremi")!.disabled).toBe(true);
+      expect(puts(call)).toHaveLength(1);
+      refuse = false;
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }, other));
+      expect(puts(call)).toHaveLength(1);
+      await press(button(host, n.useInput)!);
+      await press(button(host, "Spremi")!);
+      expect(puts(call)).toHaveLength(2);
+      expect(puts(call)[1]![1].body).toMatchObject({ level: 1, expectedSubmissionId: "s2" });
+    });
+
+    it("a work submitted while its draft was marked is not marked", async () => {
+      const call = client();
+      const host = await open(call, shownFixture({ kind: "none" }, other));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      expect(puts(call)).toHaveLength(0);
+      expect(level(host).checked).toBe(true);
+    });
+
+    it("takes no level while the submission on screen is not confirmed", async () => {
+      const host = await open(client(), shownFixture({ kind: "unknown" }));
+      expect(host.textContent).toContain(n.unknown);
+      expect(level(host).matches(":disabled")).toBe(true);
+    });
   });
 });

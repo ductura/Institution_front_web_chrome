@@ -4,6 +4,8 @@ import { Button, OptionGroup, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
+import { SubmissionNotice } from "../SubmissionNotice";
+import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
 import { AssessmentPublication } from "./AssessmentPublication";
 import { ObjectionAnswers } from "./ObjectionAnswers";
 import { rubricMarksHr as t } from "./messages.hr";
@@ -25,13 +27,15 @@ function PublishAndAnswer(props: Omit<PublishProps, "onPublished">) {
     <ObjectionAnswers documentId={props.documentId} call={props.call} correctedPublicationId={corrected} onSessionEnd={props.onSessionEnd} />
   </>;
 }
-type Form = { level: Level | null; note: string; busy: boolean; message: string | null };
+/** `bound`: the submission the first input was for; undefined while the form is untouched. */
+type Form = { level: Level | null; note: string; busy: boolean; message: string | null; bound?: Bound };
 
 /**
  * The teacher's level mark per criterion of the assignment's rubric, on one work (WEB-V17-RUBRIC-MARK).
+ * A mark goes to the submission that was on screen when it was entered (ARH-C2).
  * Without a rubric only the text for the student can be published. Never shows a number, a sum, a grade or an order.
  */
-export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: string; call: Call; onSessionEnd?: () => void }) {
+export function RubricMarks({ documentId, call, submission, onSessionEnd }: { documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
   const [marks, setMarks] = useState<readonly Mark[]>([]);
   const [forms, setForms] = useState<Record<string, Form>>({});
@@ -63,49 +67,68 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
     return <section aria-label={t.heading}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => void load() }} /></section>;
   }
 
-  const form = (m: Mark): Form => (Object.hasOwn(forms, m.criterionId) ? forms[m.criterionId] : undefined) ?? { level: m.level, note: m.note ?? "", busy: false, message: null };
-  const patch = (m: Mark, next: Partial<Form>) => setForms((all) => ({ ...all, [m.criterionId]: { ...form(m), ...next } }));
+  const own = (all: Record<string, Form>, m: Mark): Form => (Object.hasOwn(all, m.criterionId) ? all[m.criterionId] : undefined) ?? { level: m.level, note: m.note ?? "", busy: false, message: null };
+  const form = (m: Mark): Form => own(forms, m);
+  // From the state at the time of the change, so an answer never undoes what was typed while it was on its way.
+  const patch = (m: Mark, next: Partial<Form>) => setForms((all) => ({ ...all, [m.criterionId]: { ...own(all, m), ...next } }));
+
+  const shown = boundOf(submission.target);
+  /** The first input fixes the submission; a later one keeps it, even after a new submission arrived. */
+  const enter = (m: Mark, next: Partial<Form>) => {
+    const { bound } = form(m);
+    patch(m, { ...next, message: null, bound: bound === undefined ? shown : bound });
+  };
 
   const save = async (m: Mark) => {
     const f = form(m);
+    const bound = f.bound === undefined ? shown : f.bound;
+    if (bound === undefined || judge(bound, submission.target) !== "ok") return;
     const note = noteValue(f.note);
     if (!note.ok) { patch(m, { message: t.noteTooLong(NOTE_MAX) }); return; }
     if (sending.current.has(m.criterionId)) return;
     sending.current.add(m.criterionId);
-    patch(m, { busy: true, message: null });
-    const result = await saveMark(call, documentId, m.criterionId, f.level, note.note);
+    patch(m, { busy: true, message: null, bound });
+    const sent = await sendForSubmission(bound, submission.recheck, (expected) => saveMark(call, documentId, m.criterionId, f.level, note.note, expected));
     sending.current.delete(m.criterionId);
     if (!alive.current) return;
+    if ("refused" in sent) { patch(m, { busy: false }); return; }
+    const { result } = sent;
     if (result.kind === "saved") {
       setMarks((all) => withMark(all, result.mark));
       setForms((all) => ({ ...all, [m.criterionId]: { level: result.mark.level, note: result.mark.note ?? "", busy: false, message: t.saved } }));
     } else {
-      patch(m, { busy: false, message: result.kind === "gone" ? t.conflictGone : result.kind === "signedOut" ? t.signedOut : t.failed });
+      patch(m, { busy: false, message: result.kind === "gone" ? t.conflictGone : result.kind === "signedOut" ? t.signedOut : result.kind === "conflict" ? t.conflict : t.failed });
       if (result.kind === "signedOut") onSessionEnd?.();
     }
   };
 
+  const started = Object.values(forms).some((f) => f.bound !== undefined);
   return (
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
+      {!started && <SubmissionNotice verdict={judge(undefined, submission.target)} submission={submission} />}
       <ul>
         {joinRows(read.rubric, marks).map(({ criterion, mark }) => {
           const f = form(mark);
+          // Input waits until the submission on screen is confirmed; a started one stays editable.
+          const closed = f.busy || (f.bound === undefined && shown === undefined);
+          const verdict = judge(f.bound, submission.target);
           const title = criterion?.title ?? t.unknownCriterion;
           return (
             <li key={mark.criterionId}>
-              <OptionGroup legend={title} name={`rubric-${mark.criterionId}`} disabled={f.busy}
+              <OptionGroup legend={title} name={`rubric-${mark.criterionId}`} disabled={closed}
                 value={f.level === null ? NONE : String(f.level)}
                 options={[
                   ...(criterion?.levels.map((level, i) => ({ value: String(i), label: level.descriptor !== "" ? `${level.label} — ${level.descriptor}` : level.label })) ?? []),
                   { value: NONE, label: t.noLevel },
                 ]}
-                onChange={(value) => patch(mark, { level: value === NONE ? null : (Number(value) as Level), message: null })} />
-              <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX}
-                onChange={(event) => patch(mark, { note: event.target.value, message: null })} />
-              <Button type="button" disabled={f.busy || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
+                onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
+              <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={f.bound === undefined && shown === undefined}
+                onChange={(event) => enter(mark, { note: event.target.value })} />
+              <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
+              {f.bound !== undefined && <SubmissionNotice verdict={verdict} submission={submission} onContinue={() => patch(mark, { bound: shown, message: null })} />}
               {f.message !== null && f.message !== t.saved
                 ? <LoadAlert body={f.message} />
                 : <p role="status" aria-live="polite">{f.message}</p>}

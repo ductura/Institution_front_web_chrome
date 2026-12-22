@@ -1,17 +1,20 @@
 "use client";
 
 import { Button, DatePicker, Dialog, LinkArrow, TextArea } from "@ductura/ui";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import type { RevisionRequest } from "@/client/revision-requests";
 import { zagrebWall } from "@/lib/i18n/zagreb";
 import { watchReviewUpdates } from "@/components/review-updates";
+import { appHref } from "@/components/shell/nav";
+import { HostContext } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { isSubmitted, revisionDueText, type Facts, type RevisionDue } from "../n06/model";
 import { readFrame, readRevisionDue } from "../n06/read";
 import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toast";
 import BankPicker from "../comment-bank/BankPicker";
 import type { CommentBankPort } from "../comment-bank/model";
+import { workHref } from "../submissions/port";
 import { revisionMessages as t } from "./messages.hr";
 import { bannerOf, buildRevision, type Banner, type FormError } from "./model";
 import { revisionPort, type ActionOutcome, type RevisionPort } from "./port";
@@ -83,11 +86,14 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<ReturnDraft | null>(null);
+  // What the teacher wrote for a request that could not go out. Asking again starts from it, on the submission shown then.
+  const [kept, setKept] = useState<(RevisionDraft & { documentId: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<ActionOutcome, "ok"> | null>(null);
   // "Povuci zahtjev" asks first: a withdrawn request is final (#594 review, point 4).
   const [confirming, setConfirming] = useState(false);
   const toasts = useTeacherToasts();
+  const base = useContext(HostContext)?.base ?? "";
 
   const live = liveFacts !== undefined;
   useEffect(() => {
@@ -150,6 +156,8 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   const receiptId = liveFacts ? liveFacts.receipt?.submissionId : read.submissionId;
   const target = submitted && !needsRefresh && receiptId && (visibleSubmissionId === undefined || visibleSubmissionId === receiptId)
     ? receiptId : null;
+  // The submission the server has now, also when it is not the one the page shows.
+  const newest = submitted && !read.stale && receiptId ? receiptId : null;
   // Freeze the receipt on opening, including when a plan prepares the instruction. A refresh cannot retarget it.
   const prepare = (input: RevisionDraft) => setDraft({ ...input, documentId, expectedSubmissionId: target });
   const act = async (run: () => Promise<ActionOutcome>, done: string) => {
@@ -217,26 +225,41 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   ) : null;
   return <>{children({
     prepare: submitted && !needsRefresh && !draft && !busy ? prepare : undefined,
-    action: submitted ? <Button disabled={busy || needsRefresh || !!draft} onClick={() => prepare({ instruction: "", due: "" })}>{t.ask}</Button> : null,
+    action: submitted ? <Button disabled={busy || needsRefresh || !!draft} onClick={() => prepare(kept?.documentId === documentId ? { instruction: kept.instruction, due: kept.due } : { instruction: "", due: "" })}>{t.ask}</Button> : null,
     banner: banners,
     dialog: <>
-      {draft && draft.documentId === documentId && <AskDialog draft={draft} target={target} update={setDraft} current={current} port={port} bank={bank} onClose={() => setDraft(null)}
-        onSent={() => { setDraft(null); toasts.show(t.sent); changed(); }} />}
+      {draft && draft.documentId === documentId && <AskDialog draft={draft} target={target} update={setDraft} current={current} port={port} bank={bank}
+        newest={newest} href={appHref(base, workHref(documentId))} onConflict={changed}
+        onClose={(blocked) => {
+          if (blocked && (draft.instruction.trim() || draft.due)) setKept({ instruction: draft.instruction, due: draft.due, documentId });
+          setDraft(null);
+        }}
+        onSent={() => { setDraft(null); setKept(null); toasts.show(t.sent); changed(); }} />}
       {withdrawDialog}
     </>,
   })}</>;
 }
 
-function AskDialog({ draft, target, update, current, port, bank, onClose, onSent }: {
+function AskDialog({ draft, target, newest, href, update, current, port, bank, onConflict, onClose, onSent }: {
   draft: ReturnDraft; target: string | null; update: (next: ReturnDraft) => void;
+  /** The submission the server has now, or null when it is not known. */
+  newest: string | null;
+  /** The work page, which shows the newest submission. */
+  href: string;
   current: () => boolean;
-  port: RevisionPort; bank?: CommentBankPort; onClose: () => void; onSent: () => void;
+  port: RevisionPort; bank?: CommentBankPort;
+  /** The server refused the frozen submission: the page reads the newest one, nothing is sent again. */
+  onConflict: () => void;
+  onClose: (blocked: boolean) => void; onSent: () => void;
 }) {
   const { instruction, due, documentId, expectedSubmissionId } = draft;
   const setInstruction = (text: string) => update({ ...draft, instruction: text });
-  const blocked = draft.conflict || !target || target !== expectedSubmissionId;
+  const blocked = draft.conflict === true || !target || target !== expectedSubmissionId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FormError | Exclude<ActionOutcome, "ok"> | "sendUnavailable" | null>(null);
+  // After an answer that proves nothing the page may not say that nothing was sent.
+  const isNew = blocked && newest !== null && expectedSubmissionId !== null && newest !== expectedSubmissionId
+    && (draft.conflict === true || error !== "sendUnavailable");
   const today = todayZagreb();
   const submit = async () => {
     if (busy || blocked || !expectedSubmissionId || !current()) return;
@@ -247,16 +270,17 @@ function AskDialog({ draft, target, update, current, port, bank, onClose, onSent
     setBusy(false);
     if (!current()) return;
     if (outcome === "ok") return onSent();
-    if (outcome === "conflict") return update({ ...draft, conflict: true });
+    if (outcome === "conflict") { update({ ...draft, conflict: true }); return onConflict(); }
     setError(outcome === "unavailable" ? "sendUnavailable" : outcome);
   };
-  const message = blocked ? t.receiptChanged : error === null ? undefined : error === "sendUnavailable" ? t.sendUnavailable : t.errors[error];
+  const message = isNew ? t.newSubmission : blocked ? t.receiptChanged : error === null ? undefined : error === "sendUnavailable" ? t.sendUnavailable : t.errors[error];
   return (
-    <Dialog open title={t.title} onClose={onClose} dismissible={!busy} error={message}
+    <Dialog open title={t.title} onClose={() => onClose(blocked)} dismissible={!busy} error={message}
       actions={<>
-        <Button tone="quiet" onClick={onClose} disabled={busy}>{t.cancel}</Button>
+        <Button tone="quiet" onClick={() => onClose(blocked)} disabled={busy}>{t.cancel}</Button>
         <Button onClick={() => void submit()} disabled={blocked} busy={busy}>{busy ? t.sending : t.send}</Button>
       </>}>
+      {blocked && <p><a href={href} target="_blank" rel="noopener noreferrer">{t.openNewest}<LinkArrow /></a></p>}
       <p>{t.explain}</p>
       <TextArea label={t.instructionLabel} value={instruction} busy={busy} onChange={(e) => setInstruction(e.target.value)} />
       <BankPicker value={instruction} limit={INSTRUCTION_LIMIT} onChange={setInstruction} port={bank} disabled={busy} />

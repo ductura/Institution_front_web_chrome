@@ -389,4 +389,39 @@ describe("returning the displayed submission", () => {
     expect(button(t.send)?.disabled).toBe(true);
     expect(create).not.toHaveBeenCalled();
   });
+
+  it("after a 409 names the new submission, links to it and keeps the instruction for an explicit new request", async () => {
+    const { render, create } = await setup("conflict");
+    await render(first);
+    await click("Plan");
+    await click(t.send);
+    await render(second);
+    expect(dialog()?.textContent).toContain(t.newSubmission);
+    const link = [...dialog()!.querySelectorAll("a")].find((a) => a.textContent?.startsWith(t.openNewest));
+    expect(link?.getAttribute("href")).toContain("d1");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(create).toHaveBeenCalledTimes(1);
+    await click(t.cancel);
+    await click(t.ask);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(create).toHaveBeenCalledTimes(1);
+    create.mockResolvedValueOnce("ok");
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenLastCalledWith("d1", expect.objectContaining({ instruction: INSTRUCTION, expectedSubmissionId: second }));
+    await click(t.ask);
+    expect(dialog()?.querySelector("textarea")?.value).toBe("");
+  });
+
+  it("does not claim that nothing was sent when the answer was lost and a new submission arrives", async () => {
+    const { render, create } = await setup("unavailable");
+    await render(first);
+    await click("Plan");
+    await click(t.send);
+    await render(second);
+    expect(dialog()?.textContent).not.toContain(t.newSubmission);
+    expect(button(t.send)?.disabled).toBe(true);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
 });

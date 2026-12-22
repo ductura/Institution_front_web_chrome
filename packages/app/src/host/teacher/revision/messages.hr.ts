@@ -34,6 +34,8 @@ export const revisionMessages = {
   retry: "Pokušaj ponovno",
   stale: "Osvježavanje dorade nije uspjelo. Prikazano je posljednje učitano stanje.",
   receiptChanged: "Predaju nije moguće potvrditi. Uputa je ostala u obrascu. Prije novog zahtjeva provjerite posljednju predaju.",
+  newSubmission: "Stigla je nova predaja. Zahtjev nije poslan, a uputa je ostala u obrascu.",
+  openNewest: "Otvori posljednju predaju u novoj kartici",
   sendUnavailable: "Slanje zahtjeva za doradu trenutačno nije dostupno.",
   stateTitle: (state: string) => `Zahtjev za doradu, ${state}`,
   stateHead: (state: string, at: string) => `Zahtjev za doradu, ${state}, zatražen ${at}`,

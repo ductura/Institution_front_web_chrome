@@ -13,6 +13,8 @@ export type MarksRead =
   | { kind: "notFound" }
   | { kind: "unavailable" };
 export type MarkSave = { kind: "saved"; mark: Mark } | { kind: "signedOut" }
+  /** The submission the mark was for is no longer the live one (409); nothing is written. */
+  | { kind: "conflict" }
   | { kind: "gone" }
   | { kind: "failed" };
 
@@ -51,15 +53,21 @@ export async function readRubricMarks(call: Call, documentId: string): Promise<M
   }
 }
 
-/** teacher.work-rubric-mark.put; saved only when the answer names the criterion that was sent. */
-export async function saveMark(call: Call, documentId: string, criterionId: string, level: Level | null, note: string | null): Promise<MarkSave> {
+/**
+ * teacher.work-rubric-mark-for-submission.put for a submitted work, teacher.work-rubric-mark.put for one that was not
+ * submitted. Saved only when the answer names the criterion that was sent.
+ */
+export async function saveMark(call: Call, documentId: string, criterionId: string, level: Level | null, note: string | null, expectedSubmissionId?: string): Promise<MarkSave> {
   try {
-    const result = await call("teacher.work-rubric-mark.put", { params: { documentId, criterionId }, query: undefined, body: { level, note } });
+    const params = { documentId, criterionId };
+    const result = expectedSubmissionId === undefined
+      ? await call("teacher.work-rubric-mark.put", { params, query: undefined, body: { level, note } })
+      : await call("teacher.work-rubric-mark-for-submission.put", { params, query: undefined, body: { level, note, expectedSubmissionId } });
     if (result.ok) {
       const b = result.body;
       return b.criterionId === criterionId ? { kind: "saved", mark: { criterionId, level: b.level, note: b.note } } : { kind: "failed" };
     }
-    return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "gone" : "failed" };
+    return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "gone" : result.status === 409 ? "conflict" : "failed" };
   } catch {
     return { kind: "failed" };
   }

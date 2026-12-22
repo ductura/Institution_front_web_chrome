@@ -4,6 +4,9 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { shownFixture } from "../shown-submission.fixture";
+import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
+import type { LiveSubmission, ShownSubmission } from "../shown-submission";
 import { WorkGrade } from "./WorkGrade";
 import { workGradeHr as t } from "./messages.hr";
 import type { Call } from "./work-grade-port";
@@ -22,7 +25,7 @@ describe("WorkGrade", () => {
   const mount = async (call: Call) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(WorkGrade, { documentId: "d1", call })));
+    act(() => root!.render(h(WorkGrade, { documentId: "d1", call, submission: shownFixture() })));
     await settle();
     return host;
   };
@@ -85,5 +88,93 @@ describe("WorkGrade", () => {
     expect(items[0]).toContain("2026-12-05");
     expect(items[0]).toContain("Razlog: Dorada teksta.");
     expect(items[1]).toContain("2026-12-01");
+  });
+
+  describe("the submission on screen (ARH-C2)", () => {
+    const live = (id: string): LiveSubmission => ({ kind: "submission", id, revision: 1 });
+    const other = async () => live("s2");
+    const show = async (host: HTMLElement, call: Call, submission: ShownSubmission) => {
+      act(() => root!.render(h(WorkGrade, { documentId: "d1", call, submission })));
+      await settle();
+      return host;
+    };
+    const open = async (call: Call, submission: ShownSubmission) => {
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      return show(host, call, submission);
+    };
+    const puts = (call: ReturnType<typeof vi.fn>) => call.mock.calls.filter((c) => c[0] === "teacher.work-grade.put");
+    const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+    const link = (host: HTMLElement) => [...host.querySelectorAll("a")].find((a) => a.textContent === n.open);
+    const table = (put: () => unknown) => client({ "teacher.work-grade.get": () => ok(state(null)), "teacher.work-grade.put": put });
+
+    it("sends the submission the teacher is looking at", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(puts(call)).toEqual([["teacher.work-grade.put", expect.objectContaining({ body: { grade: "4", reason: null, publish: false, expectedSubmissionId: "s1" } })]]);
+      expect(host.textContent).toContain(t.saved);
+    });
+
+    it("on 409 keeps the input, names the new submission with a way to it and sends nothing again", async () => {
+      const call = table(() => ({ ok: false, status: 409, code: "conflict" }));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }, other));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.new);
+      expect(link(host)?.getAttribute("href")).toBe("/nastavnik/radovi/d1");
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, n.useInput)).toBeUndefined();
+      expect(puts(call)).toHaveLength(1);
+    });
+
+    it("sends the kept input for the new submission only after it is on screen and the teacher says so", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
+      expect(button(host, t.save)!.disabled).toBe(true);
+      await click(button(host, n.useInput)!);
+      expect(puts(call)).toHaveLength(0);
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(1);
+      expect(puts(call)[0]![1].body).toMatchObject({ grade: "4", expectedSubmissionId: "s2" });
+    });
+
+    it("a 409 with the same submission is not called a new one", async () => {
+      const call = table(() => ({ ok: false, status: 409, code: "conflict" }));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(host.textContent).toContain(t.conflict);
+      expect(host.textContent).not.toContain(n.new);
+      expect(puts(call)).toHaveLength(1);
+    });
+
+    it("a work submitted while its draft was graded is not graded", async () => {
+      const call = table(() => ok(state(E({}))));
+      const host = await open(call, shownFixture({ kind: "none" }, other));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(0);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+    });
+
+    it.each([["checking", n.checking], ["unknown", n.unknown]] as const)("takes no input while the submission is %s", async (kind, text) => {
+      const host = await open(table(() => ok(state(null))), shownFixture({ kind }));
+      expect(host.textContent).toContain(text);
+      expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+    });
+
+    it("an older submission on screen takes no grade and links to the last one", async () => {
+      const host = await open(table(() => ok(state(null))), shownFixture({ kind: "other", id: "s2" }));
+      expect(host.textContent).toContain(n.other);
+      expect(link(host)).toBeDefined();
+      expect(button(host, t.save)!.disabled).toBe(true);
+    });
   });
 });

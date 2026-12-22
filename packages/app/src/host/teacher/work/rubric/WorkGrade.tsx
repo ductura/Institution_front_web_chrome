@@ -4,6 +4,8 @@ import { Button, Checkbox, OptionGroup, TextArea, TextField } from "@ductura/ui"
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
+import { SubmissionNotice } from "../SubmissionNotice";
+import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
 import { workGradeHr as t } from "./messages.hr";
 import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "./work-grade-port";
 import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "./work-grade-model";
@@ -20,13 +22,16 @@ const line = (e: GradeEntry): string => {
 
 /**
  * The teacher's working grade on one work and its history (NF-N-OCJENA-WEB). The grade is not official and not final;
- * the state changes only after the server confirmed. No average, no order by grade.
+ * the state changes only after the server confirmed. It goes to the submission that was on screen when it was entered
+ * (ARH-C2). No average, no order by grade.
  */
-export function WorkGrade({ documentId, call, onSessionEnd }: { documentId: string; call: Call; onSessionEnd?: () => void }) {
+export function WorkGrade({ documentId, call, submission, onSessionEnd }: { documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<GradeRead | null>(null);
   const [form, setForm] = useState<FormState>(formOf(null));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  /** The submission the first input was for; undefined while the form is untouched. */
+  const [bound, setBound] = useState<Bound | undefined>(undefined);
   const alive = useRef(true);
   const sending = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -35,7 +40,7 @@ export function WorkGrade({ documentId, call, onSessionEnd }: { documentId: stri
     setRead(null);
     const result = await readWorkGrade(call, documentId);
     if (!alive.current) return;
-    if (result.kind === "ready") { setForm(formOf(result.current)); setMessage(null); }
+    if (result.kind === "ready") { setForm(formOf(result.current)); setBound(undefined); setMessage(null); }
     if (result.kind === "signedOut") onSessionEnd?.();
     setRead(result);
   }, [call, documentId, onSessionEnd]);
@@ -49,7 +54,19 @@ export function WorkGrade({ documentId, call, onSessionEnd }: { documentId: stri
   }
   const state: Ready = read;
 
+  const shown = boundOf(submission.target);
+  const verdict = judge(bound, submission.target);
+  // Input waits until the submission on screen is confirmed; a started one stays editable.
+  const closed = busy || (bound === undefined && shown === undefined);
+  /** The first input fixes the submission; a later one keeps it, even after a new submission arrived. */
+  const enter = (next: Partial<FormState>) => {
+    setForm({ ...form, ...next }); setMessage(null);
+    if (bound === undefined) setBound(shown);
+  };
+
   const save = async () => {
+    const target = bound === undefined ? shown : bound;
+    if (target === undefined || verdict !== "ok") return;
     const built = buildPut(form, state.current);
     if (!built.ok) {
       setMessage({ ok: false, text: built.error === "reasonTooLong" ? t.errors.reasonTooLong(REASON_MAX) : t.errors[built.error] });
@@ -57,14 +74,17 @@ export function WorkGrade({ documentId, call, onSessionEnd }: { documentId: stri
     }
     if (sending.current) return;
     sending.current = true;
-    setBusy(true); setMessage(null);
-    const result = await saveWorkGrade(call, documentId, built.body);
+    setBusy(true); setMessage(null); setBound(target);
+    const sent = await sendForSubmission(target, submission.recheck, (expected) =>
+      saveWorkGrade(call, documentId, expected === undefined ? built.body : { ...built.body, expectedSubmissionId: expected }));
     sending.current = false;
     if (!alive.current) return;
     setBusy(false);
+    if ("refused" in sent) return;
+    const { result } = sent;
     if (result.kind === "saved") {
       setRead({ kind: "ready", current: result.current, shown: result.shown, history: result.history });
-      setForm(formOf(result.current));
+      setForm(formOf(result.current)); setBound(undefined);
       setMessage({ ok: true, text: t.saved });
       return;
     }
@@ -78,18 +98,19 @@ export function WorkGrade({ documentId, call, onSessionEnd }: { documentId: stri
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       <p role="status">{state.shown ? line(state.shown) : t.none}</p>
-      <OptionGroup legend={t.gradeLegend} name={`work-grade-${documentId}`} disabled={busy}
+      <OptionGroup legend={t.gradeLegend} name={`work-grade-${documentId}`} disabled={closed}
         value={form.grade ?? ""} options={GRADE_VALUES.map((v) => ({ value: v, label: t.gradeNames[v] ?? v }))}
-        onChange={(v) => { if (isGradeValue(v)) { setForm({ ...form, grade: v }); setMessage(null); } }} />
-      <TextField label={t.pointsValue} hint={t.pointsHint} inputMode="decimal" value={form.pointsValue} disabled={busy}
-        onChange={(e) => { setForm({ ...form, pointsValue: e.target.value }); setMessage(null); }} />
-      <TextField label={t.pointsMax} inputMode="decimal" value={form.pointsMax} disabled={busy}
-        onChange={(e) => { setForm({ ...form, pointsMax: e.target.value }); setMessage(null); }} />
-      <TextArea label={t.reasonLabel} hint={t.reasonHint} rows={2} maxLength={REASON_MAX} value={form.reason} disabled={busy}
-        onChange={(e) => { setForm({ ...form, reason: e.target.value }); setMessage(null); }} />
-      <Checkbox label={t.publish} hint={t.publishHint} checked={form.publish} disabled={busy}
-        onChange={(e) => { setForm({ ...form, publish: e.target.checked }); setMessage(null); }} />
-      <Button type="button" disabled={busy} onClick={() => void save()}>{t.save}</Button>
+        onChange={(v) => { if (isGradeValue(v)) enter({ grade: v }); }} />
+      <TextField label={t.pointsValue} hint={t.pointsHint} inputMode="decimal" value={form.pointsValue} disabled={closed}
+        onChange={(e) => enter({ pointsValue: e.target.value })} />
+      <TextField label={t.pointsMax} inputMode="decimal" value={form.pointsMax} disabled={closed}
+        onChange={(e) => enter({ pointsMax: e.target.value })} />
+      <TextArea label={t.reasonLabel} hint={t.reasonHint} rows={2} maxLength={REASON_MAX} value={form.reason} disabled={closed}
+        onChange={(e) => enter({ reason: e.target.value })} />
+      <Checkbox label={t.publish} hint={t.publishHint} checked={form.publish} disabled={closed}
+        onChange={(e) => enter({ publish: e.target.checked })} />
+      <SubmissionNotice verdict={verdict} submission={submission} onContinue={() => { setBound(shown); setMessage(null); }} />
+      <Button type="button" disabled={closed || verdict !== "ok"} onClick={() => void save()}>{t.save}</Button>
       {message !== null && (message.ok ? <p role="status" aria-live="polite">{message.text}</p> : <LoadAlert body={message.text} />)}
       <h3>{t.historyHeading}</h3>
       {history.length === 0 ? <p>{t.historyEmpty}</p> : (
