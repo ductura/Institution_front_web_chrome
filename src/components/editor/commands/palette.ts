@@ -44,6 +44,8 @@ import { askComment } from "../../../../packages/app/src/host/editor/comments/as
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
 import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
 import { requestCleanToggle } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
+import { addonsMessages } from "../addons/messages.hr";
+import { dictationRunning } from "../addons/dictation/running";
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
@@ -149,6 +151,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); }), text.commentStepHint),
     action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); }), text.commentStepHint),
     action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), text.sheetTocHint, !toolbarActionOffered("sheetToc")),
+    // DIKTAT-GOVOR-WEB-LOGIKA: listed only while the toolbar offers it (our server has dictation on), never grey.
+    ...(state.editable && toolbarActionOffered("dictate")
+      ? [action("dictate", dictationRunning() ? addonsMessages.dictateStop : addonsMessages.dictate, later(edit(() => { requestToolbarAction("dictate"); })), addonsMessages.dictateHint)] : []),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), text.holeHint, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),

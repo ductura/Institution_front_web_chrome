@@ -151,18 +151,18 @@ describe("MessagesView in the browser", () => {
   });
 
   it("a teacher starts a group conversation with a whole group of a course, named after it", async () => {
-    const started = { conversation: { ...GROUP, conversationId: C2, title: "Ogledni kolegij · Grupa A" }, message: msg(4, ME, "Dobar dan svima.", "2026-12-14T10:00:00.000Z") };
+    const started = { conversation: { ...GROUP, conversationId: C2, title: "Ogledni kolegij, Grupa A" }, message: msg(4, ME, "Dobar dan svima.", "2026-12-14T10:00:00.000Z") };
     const api = apiOf(teacherRoutes({ "messages.conversations.post": () => ok(started, 201) }));
     await render(api.call);
     await click(button(t.start.open));
-    const group = [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith("Ogledni kolegij · Grupa A"))!;
+    const group = [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith("Ogledni kolegij, Grupa A"))!;
     await click(host.querySelector(`#${CSS.escape(group.htmlFor)}`)!);
     expect(text()).toContain(t.start.chosen(2));
-    expect((field(t.start.titleLabel) as HTMLInputElement).value).toBe("Ogledni kolegij · Grupa A");
+    expect((field(t.start.titleLabel) as HTMLInputElement).value).toBe("Ogledni kolegij, Grupa A");
     await type(field(t.start.message), "Dobar dan svima.");
     await click(button(t.start.submit));
     const post = api.calls.find((c) => c.id === "messages.conversations.post")!;
-    expect(post.input.body).toEqual({ participantIds: [ANA, BORNA], title: "Ogledni kolegij · Grupa A", body: "Dobar dan svima." });
+    expect(post.input.body).toEqual({ participantIds: [ANA, BORNA], title: "Ogledni kolegij, Grupa A", body: "Dobar dan svima." });
     expect(go).toHaveBeenCalledWith(`/poruke/${C2}`);
   });
 
@@ -329,20 +329,20 @@ describe("MessagesView in the browser", () => {
     await render(api.call);
     await click(button(t.start.open));
     const title = () => field(t.start.titleLabel).value;
-    await click(checkbox("Ogledni kolegij · Grupa A"));
-    expect(title()).toBe("Ogledni kolegij · Grupa A");
-    await click(checkbox("Ogledni kolegij · Grupa A"));
+    await click(checkbox("Ogledni kolegij, Grupa A"));
+    expect(title()).toBe("Ogledni kolegij, Grupa A");
+    await click(checkbox("Ogledni kolegij, Grupa A"));
     expect(title()).toBe("");
     // The same with one member taken out: one recipient is the pair's own conversation, without a title.
-    await click(checkbox("Ogledni kolegij · Grupa A"));
+    await click(checkbox("Ogledni kolegij, Grupa A"));
     await click(checkbox("Borna Borić"));
     expect(title()).toBe("");
     await type(field(t.start.message), "Dobar dan.");
     await click(button(t.start.submit));
     expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan." });
     await type(field(t.start.titleLabel), "Konzultacije");
-    await click(checkbox("Ogledni kolegij · Grupa A"));
-    await click(checkbox("Ogledni kolegij · Grupa A"));
+    await click(checkbox("Ogledni kolegij, Grupa A"));
+    await click(checkbox("Ogledni kolegij, Grupa A"));
     expect(title()).toBe("Konzultacije");
   });
 

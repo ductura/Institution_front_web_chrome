@@ -72,7 +72,8 @@ function ThresholdRow({ origin, row, draft, problems, hintId, busy, onEdit, onRe
             <span className={`${rowStyles.control} ${styles.kind}`} data-wide>
               <select {...field("strictness", t.strictnessLabel)} value={draft.strictness} disabled={busy}
                 onChange={(event) => onEdit("strictness", event.currentTarget.value)}>
-                <option value="" disabled>{t.strictnessPick}</option>
+                {/* A stored threshold always has a strictness; a kind without one may go back to empty. */}
+                <option value="" disabled={row !== undefined}>{t.strictnessPick}</option>
                 {STRICTNESS.map((value) => <option key={value} value={value}>{t.strictness[value]}</option>)}
               </select>
             </span>
