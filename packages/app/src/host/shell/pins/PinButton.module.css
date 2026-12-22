@@ -3,9 +3,9 @@
 .pin.pin {
   display: inline-grid;
   place-items: center;
-  inline-size: 44px;
-  min-inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--pin-size, 44px);
+  min-inline-size: var(--pin-size, 44px);
+  block-size: var(--pin-size, 44px);
   padding: 0;
   flex: none;
   border: 0;
