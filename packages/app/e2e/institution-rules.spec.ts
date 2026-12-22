@@ -47,7 +47,7 @@ test("the administrator reads the history, compares and publishes a new version"
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
   await page.getByRole("button", { name: "Objavi novu verziju" }).click();
-  await expect(page.getByText("Objavljena je verzija 3.")).toBeVisible();
+  await expect(page.getByText("Pravila su objavljena kao nova verzija.")).toBeVisible();
   expect(fake.posts).toEqual([{
     workType: "seminar_paper", basedOnVersionNo: 2, aiPolicy: "partially_allowed", aiPurposes: ["formatting"], evidenceProfile: "basic", importAllowed: true,
   }]);
@@ -65,7 +65,7 @@ test("a 422 is shown beside its field and nothing is published as done", async (
   await page.getByRole("button", { name: "Objavi novu verziju" }).click();
   const group = page.getByRole("group", { name: "Dopuštene uporabe" });
   await expect(group.getByText("Poslužitelj nije prihvatio odabrane uporabe.")).toBeVisible();
-  await expect(page.getByText(/Objavljena je verzija/)).toHaveCount(0);
+  await expect(page.getByText(/objavljena kao nova verzija/)).toHaveCount(0);
 });
 
 test("the check before sending stops purposes under a prohibition, with no request", async ({ page }) => {

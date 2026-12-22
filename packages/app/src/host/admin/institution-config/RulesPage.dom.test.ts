@@ -50,6 +50,10 @@ const importBox = () => {
 };
 const publish = async () => { await click("Pregledaj razliku"); await click("Objavi novu verziju"); };
 const enter = async () => { await act(async () => { importBox().click(); }); };
+const profile = () => [...host!.querySelectorAll("select")].find((s) => s.querySelector('option[value="extended"]') !== null)!;
+const chooseProfile = async (value: string) => {
+  await act(async () => { profile().value = value; profile().dispatchEvent(new Event("change", { bubbles: true })); });
+};
 
 describe("Pravila fakulteta: ishod objave", () => {
   it("409 čuva unos, traži novi pregled razlike i objavljuje na temelju nove verzije", async () => {
@@ -65,15 +69,21 @@ describe("Pravila fakulteta: ishod objave", () => {
   });
 
   it("objava ostaje rečena i kad ponovno čitanje padne", async () => {
-    stub((n) => (n === 2 ? new Response("{}", { status: 503 }) : rules(version(1))), () => Response.json({ versionNo: 2, publishedAt: "2026-11-21T09:00:00.000Z" }, { status: 201 }));
+    stub((n) => (n === 2 ? new Response("{}", { status: 503 }) : n === 1 ? rules(version(1)) : rules(version(1), { ...version(2), importAllowed: true })), () => Response.json({ versionNo: 2, publishedAt: "2026-11-21T09:00:00.000Z" }, { status: 201 }));
     await mount();
     await enter();
     await publish();
-    expect(document.activeElement?.textContent).toContain("Objavljena je verzija 2");
-    expect(text()).toContain("nisu ponovno učitana");
-    await click("Pokušaj ponovno");
-    expect(text()).toContain("Objavljena je verzija 2");
-    expect(importBox().checked).toBe(false);
+    expect(document.activeElement?.textContent).toContain("objavljena kao nova verzija");
+    expect(text()).toContain("Prikaz se nije osvježio");
+    await click("Osvježi prikaz");
+    expect(document.activeElement?.textContent).toContain("Prikaz je osvježen");
+    expect(text()).not.toContain("Prikaz se nije osvježio");
+    expect(text()).toContain("Verzija 2");
+    // The form holds what was just published, so the same rules cannot be published a second time.
+    expect(importBox().checked).toBe(true);
+    await click("Pregledaj razliku");
+    expect(text()).toContain("Nema promjena u odnosu na verziju na snazi");
+    expect(button("Objavi novu verziju")).toBeUndefined();
   });
 
   it.each([
@@ -85,7 +95,7 @@ describe("Pravila fakulteta: ishod objave", () => {
     await enter();
     await publish();
     expect(text()).not.toContain("Ništa nije promijenjeno");
-    expect(document.activeElement?.textContent).toContain("možda ipak objavljena");
+    expect(document.activeElement?.textContent).toContain("Nije potvrđeno je li promjena spremljena");
     expect(importBox().checked).toBe(true);
   });
 
@@ -94,7 +104,42 @@ describe("Pravila fakulteta: ishod objave", () => {
     await mount();
     await enter();
     await publish();
-    expect(document.activeElement?.textContent).toContain("nije dopustio objavu");
+    expect(document.activeElement?.textContent).toContain("Nemate pravo na ovu radnju");
     expect(importBox().checked).toBe(true);
+  });
+
+  it("nakon objave obrazac kreće od objavljene verzije", async () => {
+    stub((n) => (n === 1 ? rules(version(1)) : rules(version(1), { ...version(2), importAllowed: true })), () => Response.json({ versionNo: 2, publishedAt: "2026-11-21T09:00:00.000Z" }, { status: 201 }));
+    await mount();
+    await enter();
+    await publish();
+    expect(importBox().checked).toBe(true);
+    await click("Pregledaj razliku");
+    expect(button("Objavi novu verziju")).toBeUndefined();
+  });
+
+  it("objavljeno, osvježavanje padne, novi unos, 409, osvježavanje uspije: novi unos ostaje", async () => {
+    let posts = 0;
+    stub(
+      (n) => (n === 2 ? new Response("{}", { status: 503 }) : n === 1 ? rules(version(1)) : rules(version(1), { ...version(2), importAllowed: true })),
+      () => (++posts === 1 ? Response.json({ versionNo: 2, publishedAt: "2026-11-21T09:00:00.000Z" }, { status: 201 }) : refusal(409, "conflict")),
+    );
+    await mount();
+    await enter();
+    await publish();
+    await chooseProfile("extended");
+    await publish();
+    expect(document.activeElement?.textContent).toContain("objavljena novija verzija");
+    expect(profile().value).toBe("extended");
+  });
+
+  it("422 bez imena polja kaže se na obrascu i čuva unos", async () => {
+    stub(() => rules(version(1)), () => refusal(422, "invalid_input"));
+    await mount();
+    await enter();
+    await publish();
+    expect(document.activeElement?.textContent).toContain("nije prihvatio ove vrijednosti");
+    expect(importBox().checked).toBe(true);
+    expect(button("Objavi novu verziju")).toBeUndefined();
   });
 });
