@@ -38,7 +38,7 @@ h2,h3,.brand{letter-spacing:normal}
 .q[aria-expanded=true],.q[data-on]{background:var(--hover);color:var(--text)}
 
 /* The scope and the speed are real selects: nine speeds, and every paragraph, chapter and session to choose from. */
-.opseg{position:relative;max-width:230px}
+.opseg{position:relative;max-width:230px;text-align:center}
 .opseg span{overflow:hidden;text-overflow:ellipsis}
 .opseg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .opseg:hover{background:var(--hover);color:var(--text)}
