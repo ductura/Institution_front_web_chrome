@@ -94,7 +94,7 @@ describe("dnevnik radnji (NF-7 OA-3)", () => {
 });
 
 describe("radnje po danu (OP-EKRAN-DNEVNIK)", () => {
-  const rows = (...times: string[]) => rowsOf(times.map((at) => ({ at, actorRole: "operator" as const, action: "hold_placed" as const, subjectRole: null, outcome: "completed" as const })));
+  const rows = (...times: string[]) => rowsOf(times.map((at) => ({ at, actorRole: "operator" as const, action: "hold_placed" as const, subjectRole: null, outcome: "completed" as const, actorName: null })));
 
   it("broji po zagrebačkom danu i crta prazne dane između", () => {
     expect(actionsPerDay(rows("2026-03-28T23:30:00.000Z", "2026-03-29T12:00:00.000Z", "2026-03-31T22:30:00.000Z"))).toEqual({
