@@ -99,8 +99,11 @@ for (const [label, digits, tex] of [
     await expect(field).toHaveValue(tex);
     await expect(save).toBeEnabled();
     if (digits.length === 4) {
-      await expect(dialog.locator(".katex-html")).toBeHidden();
-      const cells = dialog.locator("math mtd");
+      // KaTeX writes every formula twice; only the MathML copy may show, in the preview and in the tiles.
+      const copies = dialog.locator(".katex-html");
+      expect(await copies.count()).toBeGreaterThan(0);
+      for (const copy of await copies.all()) await expect(copy).toBeHidden();
+      const cells = dialog.getByRole("group", { name: "Pregled formule", exact: true }).locator("math mtd");
       await expect(cells).toHaveCount(4);
       const positions = await cells.evaluateAll(items => items.map(el => {
         const { top, bottom, left, right, width, height } = el.getBoundingClientRect();
