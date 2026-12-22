@@ -106,6 +106,7 @@
 // ARH-E7: teacher.comment-bank.get, teacher.comment-bank.post, teacher.comment-bank-entry.put from Institution_server b31f2a008 (API 1.421.0).
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
+// ARH-C2: teacher.work-grade.put, teacher.work-rubric-mark-for-submission.put from Institution_server 2feb76cc (API 1.424.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -2304,6 +2305,13 @@ export type MigrationOperations = {
     body: { "level": 0 | 1 | 2 | null; "note": string | null };
     success: { status: 200; body: { "criterionId": string; "level": 0 | 1 | 2 | null; "note": string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "teacher.work-rubric-mark-for-submission.put": {
+    params: { "documentId": string; "criterionId": string };
+    query: undefined;
+    body: { "level": 0 | 1 | 2 | null; "note": string | null; "expectedSubmissionId": string };
+    success: { status: 200; body: { "criterionId": string; "level": 0 | 1 | 2 | null; "note": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "conflict" | "invalid_input" | "unavailable" | "forbidden";
   };
   "teacher.work-rubric.get": {
     params: { "documentId": string };
