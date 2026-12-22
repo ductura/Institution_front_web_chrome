@@ -33,6 +33,32 @@ function firstLine(block: Element, offset: number) {
   return undefined;
 }
 
+/**
+ * One numbered spot per open thread that stands in the drawn text, top to bottom, in viewport pixels;
+ * `number` is the number of the thread's card.
+ */
+export function pinSpots(blocks: ReadonlyMap<string, Element>, placed: readonly PlacedThread[]) {
+  const spots = [];
+  for (const { thread, range, pending } of placed) {
+    if (!range || pending || thread.state === "resolved") continue;
+    const block = blocks.get(range.nodeId);
+    if (!block || !block.getClientRects().length) continue;
+    const mark = firstLine(block, range.start);
+    const rect = block.getBoundingClientRect();
+    spots.push({ number: thread.number, start: range.start, y: mark ? mark.top + mark.height / 2 : rect.top + 16,
+      rect, quote: thread.anchor?.quote.slice(0, 105) ?? "",
+      answered: thread.state === "answered", kind: threadKind(thread) });
+  }
+  spots.sort((a, b) => a.y - b.y || a.start - b.start);
+  // Keep the tap targets separate when several comments refer to the same line.
+  let previous = -Infinity;
+  for (const spot of spots) {
+    spot.y = Math.max(spot.y, previous + 32);
+    previous = spot.y;
+  }
+  return spots;
+}
+
 // Geometry is read only. The marks, selection and verified editor document stay untouched.
 function measure(view: HTMLElement, root: HTMLElement, stage: HTMLElement, placed: readonly PlacedThread[]): Layout {
   const box = view.getBoundingClientRect();
@@ -43,31 +69,14 @@ function measure(view: HTMLElement, root: HTMLElement, stage: HTMLElement, place
   const column = paper.querySelector('[role="document"]') ?? paper.querySelector("[data-node-id]");
   const left = (edge + (column?.getBoundingClientRect().right ?? edge - 44)) / 2 - origin.left;
   const blocks = elementsById(root);
-  const pins: Pin[] = [];
   const chapters: Chapter[] = [];
   for (const [id, el] of blocks) {
     if (!el.matches("h1,h2,h3,h4")) continue;
     const label = el.textContent?.trim();
     if (label) chapters.push({ id, label: label.slice(0, 100), y: el.getBoundingClientRect().top + fromTop });
   }
-  for (const { thread, range, pending } of placed) {
-    if (!range || pending || thread.state === "resolved") continue;
-    const block = blocks.get(range.nodeId);
-    if (!block || !block.getClientRects().length) continue;
-    const mark = firstLine(block, range.start);
-    const rect = block.getBoundingClientRect();
-    const y = mark ? mark.top + mark.height / 2 : rect.top + 16;
-    pins.push({ number: thread.number, start: range.start, y: y + fromTop,
-      anchor: rect.top + rect.height / 3 + fromTop, quote: thread.anchor?.quote.slice(0, 105) ?? "",
-      answered: thread.state === "answered", kind: threadKind(thread) });
-  }
-  pins.sort((a, b) => a.y - b.y || a.start - b.start);
-  // Keep the tap targets separate when several comments refer to the same line.
-  let previous = -32;
-  for (const pin of pins) {
-    pin.y = Math.max(pin.y, previous + 32);
-    previous = pin.y;
-  }
+  const pins: Pin[] = pinSpots(blocks, placed).map(({ rect, ...pin }) =>
+    ({ ...pin, y: pin.y + fromTop, anchor: rect.top + rect.height / 3 + fromTop }));
   // The timeline and work facts below the sheet are not part of the manuscript.
   const height = view.clientHeight;
   const length = Math.max(height, bottom + fromTop);
