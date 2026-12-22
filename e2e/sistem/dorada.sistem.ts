@@ -66,7 +66,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
   await expect(confirmation).toBeVisible();
   expect(await confirmation.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const [submitted] = await Promise.all([
-    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v3' && r.request().method() === 'POST'),
+    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v4' && r.request().method() === 'POST'),
     confirmation.getByRole('button', { name: 'Predaj rad', exact: true }).click(),
   ]);
   expect(submitted.status()).toBe(200);

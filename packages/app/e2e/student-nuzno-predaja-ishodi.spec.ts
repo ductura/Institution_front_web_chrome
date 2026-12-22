@@ -46,7 +46,7 @@ const OPENED = {
 const EXCEPTION_UNTIL = "2026-11-12T22:59:00.000Z";
 
 type Answers = {
-  /** The answer of submission.submit-third.post: a status and a body. */
+  /** The answer of submission.submit-fourth.post: a status and a body. */
   submit?: { status: number; body: unknown };
   /** student.submission.get: a status to answer with (503 keeps the outcome unknown). */
   state?: number;
@@ -71,7 +71,7 @@ async function student(page: Page, answers: Answers = {}) {
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (req.method() === "GET" && path.endsWith("/declaration-v2")) return route.fulfill({ json: CONFIRMED });
+    if (req.method() === "GET" && path.endsWith("/declaration-v3")) return route.fulfill({ json: CONFIRMED });
     if (req.method() === "POST" && path === "/api/v1/evidence/open") return route.fulfill({ json: OPENED });
     // WEB-V17-FORMAT-CHECK: invented format rules for the form check of step 3.
     if (req.method() === "GET" && path.endsWith("/format-rules")) return route.fulfill({ json: { wordMin: 100, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font: null, size: null, spacing: null } });
@@ -83,7 +83,7 @@ async function student(page: Page, answers: Answers = {}) {
       return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: { exceptions: answers.late.exceptionsUntil.map((untilAt, i) => (
         { id: `00000000-0000-4000-8000-0000000000a${i}`, kind: "exception", untilAt, reasonId: "justified", createdAt: "2026-11-09T09:00:00.000Z" })) } });
     }
-    if (req.method() === "POST" && path === "/api/v1/submission/v3" && answers.submit !== undefined) {
+    if (req.method() === "POST" && path === "/api/v1/submission/v4" && answers.submit !== undefined) {
       return route.fulfill({ status: answers.submit.status, json: answers.submit.body });
     }
     if (req.method() === "GET" && path.endsWith("/submission") && answers.state !== undefined) {
@@ -142,7 +142,7 @@ for (const width of [390, 1280]) {
   test(`IDE-F3-WEB-PREDAJA-BLOK: too few and too many words are said on steps 3 and 4 and never stop the submission (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     let posts = 0;
-    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v3")) posts += 1; });
+    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v4")) posts += 1; });
     const range = { min: 100 as number | null, max: null as number | null };
     await student(page, { range, submit: { status: 409, body: { status: "not_open" } } });
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
@@ -197,7 +197,7 @@ for (const width of [390, 1280]) {
   test(`F4-PRE-R01: an assignment without late submission says so on steps 3 and 4 before the click (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     let posts = 0;
-    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v3")) posts += 1; });
+    page.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/v1/submission/v4")) posts += 1; });
     await student(page, { now: "2026-11-10T12:00:00+01:00", late: { allowed: false, exceptionsUntil: [] } });
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
     await expect(page.getByText(/^Predaja za ovaj zadatak više nije otvorena\. Rok je bio 8\. 11\. 2026\. u 23:59\./)).toBeVisible();
@@ -356,7 +356,7 @@ test("final revision review keeps the editor confirmation available if the plan 
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20000 });
   await page.route("**/api/v1/evidence/open", route => route.fulfill({ json: OPENED }));
-  await page.route("**/declaration-v2", route => route.fulfill({ json: CONFIRMED }));
+  await page.route("**/declaration-v3", route => route.fulfill({ json: CONFIRMED }));
   await page.route("**/works/*/revision-due", route => route.fulfill({ json: {
     returned: { round: 1, revisionDueAt: null, returnedAt: "2026-11-05T11:20:00.000Z" },
   } }));
