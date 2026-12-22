@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5, parseEditSteps } from "../document/document/edit-step";
 import { REVISION_ZERO_V5_JCS, REVISION_ZERO_V5_SHA256, revisionZeroDocumentV5 } from "../document/document/revision-zero";
-import { MAX_IMAGE_ALT_CODE_POINTS } from "../document/document/schema";
 import { validateDocumentV5 } from "../document/document/validate-v4";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
@@ -207,23 +206,6 @@ describe("document v5 capture and replay", () => {
       expect(Object.keys(v4.nodes[type]!.spec.attrs ?? {})).not.toContain("level");
       expect(Object.keys(v5.nodes[type]!.spec.attrs ?? {})).toContain("level");
     }
-  });
-
-  it("inserts an image with its tidied alternative text, replays it, and refuses one over the limit", async () => {
-    const { replayed, final } = await run((editor, state, record) => {
-      record(state().tr.insertText("Uvod", 1));
-      record(state().tr.split(5));
-      record(state().tr.split(7));
-      record(state().tr.insertText("Kraj", 9));
-      // On the empty line between the two paragraphs.
-      selectIn(editor, 1);
-      expect(editor.commands.insertImage({ widthPercent: 50, alt: "x".repeat(MAX_IMAGE_ALT_CODE_POINTS + 1) })).toBe(false);
-      expect(editor.commands.insertImage({ widthPercent: 50, title: "Ogledna slika", alt: " Stup\ni krug " })).toBe(true);
-    });
-    expect(replayed.ok).toBe(true);
-    const images = final.ok ? final.doc.nodes.filter((node) => node.type === "image") : [];
-    expect(images).toHaveLength(1);
-    expect(images[0]).toMatchObject({ title: "Ogledna slika", alt: "Stup i krug" });
   });
 
   it("round-trips every v5 field through the editor JSON", () => {

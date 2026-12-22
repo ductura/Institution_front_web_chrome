@@ -116,7 +116,7 @@ describe("useImageHost", () => {
     await render(4, api);
     await pick(png());
     expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.dialogTitle);
-    expect(dialogInputs()).toHaveLength(1); // a v4 image has no alternative text field: only the caption is offered
+    expect(dialogInputs()).toHaveLength(1); // only the caption: the server refuses `alt` on an image
     expect(calls).toHaveLength(0);
     await insertFromDialog();
     expect(calls[0]).toMatchObject({ id: "work.attachments.post", input: { params: { assignmentId: ASSIGNMENT } } });
@@ -126,22 +126,21 @@ describe("useImageHost", () => {
     expect(message().getAttribute("role")).toBe("status");
   });
 
-  it("a v5 work gets the caption and the alternative text from the dialog; cancelling uploads nothing", async () => {
+  it("a v5 work gets the caption from the dialog and no alternative text, which the server refuses; cancelling uploads nothing", async () => {
     const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
     await render(5, api);
     await pick(png());
-    expect(dialogInputs()).toHaveLength(2);
-    // The document takes 500 characters of each: the field stops there, so an uploaded picture is not refused afterwards.
-    expect(dialogInputs().map((input) => input.maxLength)).toEqual([500, 500]);
+    expect(dialogInputs()).toHaveLength(1);
+    // The document takes 500 characters: the field stops there, so an uploaded picture is not refused afterwards.
+    expect(dialogInputs().map((input) => input.maxLength)).toEqual([500]);
     const cancel = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.cancel)!;
     await act(async () => { cancel.click(); });
     expect(calls).toHaveLength(0);
     expect(document.querySelector("dialog")).toBeNull();
     await pick(png());
     await typeInto(dialogInputs()[0]!, "Kompost, vlastita fotografija");
-    await typeInto(dialogInputs()[1]!, "Hrpa komposta u vrtu");
     await insertFromDialog();
-    expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT, title: "Kompost, vlastita fotografija", alt: "Hrpa komposta u vrtu" });
+    expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT, title: "Kompost, vlastita fotografija", alt: null });
   });
 
   it("draws the picked picture on a canvas in the dialog, never through an object URL, and hides one it cannot read", async () => {

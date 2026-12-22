@@ -171,7 +171,7 @@ test("Umetni, Slika uploads the picture and puts an image into the text", async 
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Slika\b/u }).click();
   await (await chooser).setFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: PNG });
-  // ED-OGL-21: the picture is sent only after "Umetni" in the "Umetni sliku" window; a v4 work has no alternative text.
+  // ED-OGL-21: the picture is sent only after "Umetni" in the "Umetni sliku" window; alternative text is not offered (the server refuses it).
   const dialog = page.getByRole("dialog", { name: "Umetni sliku", exact: true });
   await expect(dialog.getByLabel("Alternativni tekst")).toHaveCount(0);
   expect(posts).toHaveLength(0);

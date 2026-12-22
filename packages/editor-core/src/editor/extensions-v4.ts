@@ -40,7 +40,6 @@ import {
   DOCUMENT_SCHEMA_VERSION_V4,
   isSourceId,
   MAX_CODE_CAPTION_CODE_POINTS,
-  MAX_IMAGE_ALT_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   validateDocumentV4,
   validateMarksV4,
@@ -111,8 +110,6 @@ export type ImageInput = {
   attachmentSha256?: string;
   title?: string;
   source?: string;
-  /** Alternative text (v5 only; a v4 editor has no such attribute and ignores it). */
-  alt?: string;
 };
 
 /**
@@ -445,11 +442,11 @@ export const PageBreak = blockAtom("pageBreak");
  * so that the next insertion does not replace it; false when the fields do
  * not validate.
  */
-function insertBlockAtom(commands: Editor["commands"], type: BlockAtomType, fields: Record<string, unknown>, extra: Record<string, unknown> = {}): boolean {
+function insertBlockAtom(commands: Editor["commands"], type: BlockAtomType, fields: Record<string, unknown>): boolean {
   const node = validBlockAtom(type, tidyFields(fields));
   return (
     node !== null &&
-    commands.insertContent({ type, attrs: { ...blockAtomToAttrs(node), ...extra } }) &&
+    commands.insertContent({ type, attrs: blockAtomToAttrs(node) }) &&
     commands.command(({ tr }) => {
       const { $to } = tr.selection;
       // Last in its parent: an empty paragraph after it, as a horizontal rule gets.
@@ -475,14 +472,8 @@ export const BlockAtomCommands = Extension.create({
           insertBlockAtom(commands, "table", { header: true, stripes: false, landscape: false, ...table }),
       insertImage:
         (image) =>
-        ({ commands, editor }) => {
-          const { alt, ...rest } = image;
-          const text = typeof alt === "string" ? tidyText(alt) : "";
-          const attrs = editor.schema.nodes.image?.spec.attrs;
-          const takesAlt = text !== "" && !!attrs && "alt" in attrs;
-          if (takesAlt && [...text].length > MAX_IMAGE_ALT_CODE_POINTS) return false;
-          return insertBlockAtom(commands, "image", { widthPercent: 100, align: "center", landscape: false, ...rest }, takesAlt ? { alt: text } : {});
-        },
+        ({ commands }) =>
+          insertBlockAtom(commands, "image", { widthPercent: 100, align: "center", landscape: false, ...image }),
       insertFormula:
         (tex) =>
         ({ commands }) =>

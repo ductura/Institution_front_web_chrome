@@ -1,11 +1,11 @@
 "use client";
 
 // ED-OGL-21: "Umetni sliku" as in the sample paper (app.js uploadImage, tools.js putImage): the picture, "Opis i izvor ispod slike"
-// (the caption, our `title`) and "Alternativni tekst" (our `alt`, only when the document schema carries it), then "Umetni".
+// (the caption, our `title`), then "Umetni". The sample's "Alternativni tekst" waits until the server accepts `alt` on an image.
 import { Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
+import { MAX_FIGURE_TEXT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import { checkFile } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
 import { scaledSize } from "../../../../../../src/components/editor/rich/table-image/image-downscale.ts";
 import styles from "../shell/ogl-dialog.module.css";
@@ -39,15 +39,12 @@ async function drawPreview(canvas: HTMLCanvasElement, file: File, closed: () => 
   } catch { /* unreadable picture: no preview */ }
 }
 
-export function ImageDialog({ file, withAlt, onInsert, onClose }: {
+export function ImageDialog({ file, onInsert, onClose }: {
   file: File;
-  /** False when the open document's image has no alternative text field: the field is then not offered. */
-  withAlt: boolean;
-  onInsert: (fields: { title: string; alt: string }) => void;
+  onInsert: (title: string) => void;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState("");
-  const [alt, setAlt] = useState("");
   const picture = useRef<HTMLCanvasElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -57,17 +54,13 @@ export function ImageDialog({ file, withAlt, onInsert, onClose }: {
     void drawPreview(canvas, file, () => closed);
     return () => { closed = true; canvas.hidden = true; };
   }, [file]);
-  const submit = () => onInsert({ title: title.trim(), alt: alt.trim() });
+  const submit = () => onInsert(title.trim());
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
   return (
     <Dialog open sheet title={t.dialogTitle} onClose={onClose} initialFocus={first}>
       <canvas ref={picture} className={styles.exerciseImage} aria-hidden="true" data-image-preview="" hidden />
       <label className={styles.field}><span>{t.captionField}</span>
         <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
-      {withAlt ? (
-        <label className={styles.field}><span>{t.altField}</span>
-          <input type="text" value={alt} maxLength={MAX_IMAGE_ALT_CODE_POINTS} autoComplete="off" onChange={(event) => setAlt(event.target.value)} onKeyDown={onEnter} /></label>
-      ) : null}
       <Foot cancel={t.cancel} onCancel={onClose} label={t.insertLabel} icon="Image" onPrimary={submit} />
     </Dialog>
   );
