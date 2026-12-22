@@ -2,6 +2,7 @@
 // only. It keeps the rules of the plan (P-D3): a withdrawal only while `open` is true, each one
 // answered with a signed receipt, the state as the single source of `withdrawable`.
 import type { SignedWithdrawalReceipt, WithdrawalReceipt, WithdrawCall } from "./contract";
+import { stubCall } from "../../../shared/api-call-stub";
 
 export const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const ok = (body: unknown, status = 200) => ({ ok: true as const, status, body });
@@ -24,11 +25,11 @@ export function envelopeOf(r: WithdrawalReceipt): SignedWithdrawalReceipt {
 export function fakeWithdrawServer(opts: { open?: boolean; submitted?: boolean } = {}) {
   const state = { open: opts.open ?? true, submitted: opts.submitted ?? true };
   const receipts: WithdrawalReceipt[] = [];
-  const call: WithdrawCall = async (id, input) => {
+  const call = stubCall<WithdrawCall>(async (id, input) => {
     if (id === "student.submission-withdrawal.get") {
       return ok({ withdrawable: state.open && state.submitted, receipts });
     }
-    if (input.params?.assignmentId !== ASSIGNMENT) return fail(404, "not_found");
+    if (input.params.assignmentId !== ASSIGNMENT) return fail(404, "not_found");
     if (!state.open || !state.submitted) return fail(409, "conflict");
     const receipt: WithdrawalReceipt = {
       withdrawalId: `00000000-0000-4000-8000-${String(receipts.length + 1).padStart(12, "0")}`,
@@ -37,6 +38,6 @@ export function fakeWithdrawServer(opts: { open?: boolean; submitted?: boolean }
     receipts.push(receipt);
     state.submitted = false;
     return ok({ status: "withdrawn", receipt: envelopeOf(receipt) });
-  };
+  });
   return { call, receipts, close: () => { state.open = false; }, resubmit: () => { state.submitted = true; } };
 }

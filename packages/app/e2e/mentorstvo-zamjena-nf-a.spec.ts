@@ -4,6 +4,7 @@
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { substitutionText as t } from "../src/host/teacher/mentorships/messages.hr";
+import { me } from "./fixtures/me";
 
 const TODAY = "2026-12-01T12:00:00+01:00";
 const M1 = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2b01";
@@ -28,7 +29,7 @@ async function serve(page: Page, role: "teacher" | "student", state: { rows: unk
   const sent: Sent[] = [];
   await page.clock.setFixedTime(new Date(TODAY));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
+    json: me({ roles: [role], institution: { displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/teacher/mentorships", (route) => route.fulfill({ json: { works: WORKS } }));
   await page.route("**/api/v1/teacher/mentorship-requests", (route) => route.fulfill({ json: { requests: [] } }));

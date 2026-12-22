@@ -3,9 +3,10 @@
 // in a dialog; the list is read again after every answer, so the page shows what the server keeps.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 // The platform operator is no role of the institution: the session carries it as a field of its own (SRV #1865).
-const ME = (accounts: string[]) => ({
+const ME = (accounts: string[]) => me({
   roles: accounts.filter((account) => account !== "operator"),
   ...(accounts.includes("operator") ? { operator: true } : {}),
   displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },

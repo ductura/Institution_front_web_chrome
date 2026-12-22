@@ -127,3 +127,10 @@ it("writes CSL JSON that the import reads back, organization as author included"
   expect(literatureFile("csl-json", [BOOK]).fileName).toBe("literatura.json");
   expect(toCslJson([])).toBe("[]\n");
 });
+
+it("comes back from BibTeX with its special characters, and an organization with its own \"and\" stays one", () => {
+  const title = "Skup {A} \\ ~ ^ 50% & _ # $";
+  const authors = [{ kind: "organization", name: "Zavod for Testing and Measurement" }];
+  const [back] = parseBibtex(toBibtex([{ ...BOOK, title, authors } as ExportSource]));
+  expect(back).toMatchObject({ title, authors });
+});

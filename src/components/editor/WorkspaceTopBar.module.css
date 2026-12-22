@@ -284,12 +284,11 @@
   .one .rule { display: none; }
 }
 
-/* Draft comments are in the phone dock. A submitted snapshot has no writing
-   toolbar, so keep its preview button accessible beside replay. */
+/* Draft comments are in the phone dock. Both roles must be able to leave preview after rotation. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }
   .one .acts .roleBtn { display: none; }
-  .one .acts .roleBtn[data-mentor-switch][aria-pressed] { display: inline-flex; min-width: 44px; min-height: 44px; justify-content: center; }
+  .one .acts .roleBtn[aria-pressed] { display: inline-flex; min-width: 44px; min-height: 44px; justify-content: center; }
   .one .acts .pri > svg { margin-right: 6px; }
   .one .group, .one .acts { gap: 5px; }
 }

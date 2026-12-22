@@ -10,6 +10,8 @@ import { useEditorRead } from "@/components/editor/use-editor-read";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
 import { createSourceLookup, createSourceSearch } from "@/components/editor/sources/quick-source/server-lookup";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
+import { ClaimSearchLinks } from "../claim-source/ClaimSearchLinks";
+import { claimSourceHr } from "../claim-source/messages.hr";
 import { ImportTextHost } from "../import-text/ImportTextHost";
 import { HolesBanner } from "../praznine/HolesBanner";
 import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
@@ -65,7 +67,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const [notes, setNotes] = useState<readonly MentionNote[]>([]);
-  const [quick, setQuick] = useState<{ author: string; identifier?: string; prefill?: NewSourcePrefill } | null>(null);
+  const [quick, setQuick] = useState<{ author: string; identifier?: string; prefill?: NewSourcePrefill; claim?: boolean } | null>(null);
+  // LM-N4-WEB: what stands in the search field now, so the Hrčak and CROSBI links follow the student's edits.
+  const [claimText, setClaimText] = useState("");
   const [problem, setProblem] = useState<"addFailed" | "limit" | null>(null);
 
   const offered = useSlashCommands(editor);
@@ -93,7 +97,11 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     if (!writable) return;
     const take = (event: Event) => {
       event.preventDefault();
-      const detail = (event as CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill } | null>).detail;
+      const detail = (event as CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill; claim?: string } | null>).detail;
+      if (detail?.claim) {
+        setClaimText(detail.claim);
+        return setQuick({ author: "", identifier: detail.claim, claim: true });
+      }
       const identifier = detail?.identifier;
       setQuick({ author: "", ...(identifier ? { identifier } : {}), ...(detail?.prefill?.author ? { prefill: detail.prefill } : {}) });
     };
@@ -139,8 +147,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     {problem && <p role="alert">{t[problem]}</p>}
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
-    {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
-      {quick && <QuickSource allowCite={canCiteAfterSelection(editor.state)} disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
+    {createPortal(<Dialog open={quick !== null} title={quick?.claim ? claimSourceHr.dialogTitle : t.quickTitle} onClose={() => setQuick(null)}>
+      {quick?.claim && <ClaimSearchLinks query={claimText} />}
+      {quick && <QuickSource onIdentifierChange={setClaimText} allowCite={canCiteAfterSelection(editor.state)} disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}
   </>;
 }

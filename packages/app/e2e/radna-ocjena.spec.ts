@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures/test";
 import { openWorkFolds } from "./fixtures/folds";
 import { workGradeHr as t } from "../src/host/teacher/work/rubric/messages.hr";
 import { studentGradeHr as st } from "../src/host/student/rubric/messages.hr";
+import { me } from "./fixtures/me";
 
 // NF-N-OCJENA-WEB: the working grade of a work on a stand-in API. Invented work and people only.
 const ASSIGNMENT = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c6a";
@@ -66,9 +67,9 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
 
 test("student prije objave ne vidi ništa, a nakon objave vidi radnu ocjenu i povijest", async ({ page }) => {
   const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d6a";
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ocjena",
-  } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({
+    roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64),
+  }) }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{
     id: COURSE, name: "Ogledni kolegij", assignments: [{ id: ASSIGNMENT, title: "Ogledni rad", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, documentKind: "text", workKind: "spreadsheet" }],
   }] } }));

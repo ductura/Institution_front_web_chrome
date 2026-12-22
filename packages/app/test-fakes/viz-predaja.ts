@@ -6,7 +6,7 @@
 // Invented people, documents and receipts only; the signature is the contract vector's
 // placeholder (the browser does not check it, P-4).
 
-/** What submission.submit-second.post answers in this run (default: the work is submitted). */
+/** What submission.submit-third.post answers in this run (default: the work is submitted). */
 export const ISHODI_PREDAJE = ["predano", "nije-otvoreno", "odbijeno", "vec-zatrazeno", "izjava", "nepoznato"] as const;
 export type IshodPredaje = (typeof ISHODI_PREDAJE)[number];
 
@@ -31,7 +31,7 @@ function vektor(vectors: readonly Vector[], route: string, name: string): Record
 }
 
 export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: string }, ishod: IshodPredaje, sada: string) {
-  const potvrda = vektor(vectors, "submission.submit-second.post", "submitted").receipt as Record<string, any>;
+  const potvrda = vektor(vectors, "submission.submit-third.post", "submitted").receipt as Record<string, any>;
   const povlacenje = vektor(vectors, "student.submission-withdrawal.post", "withdrawn").receipt as Record<string, any>;
   const state = {
     receipt: null as Record<string, any> | null,
@@ -104,7 +104,7 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
     if (operation === "work.submission-acceptance.get" && current && current.documentId === documentId) {
       return { status: 200, body: { submissionId: current.submissionId, revision: current.revision, acceptedAt: null } };
     }
-    if (operation === "submission.submit-second.post") return submit(body);
+    if (operation === "submission.submit-third.post") return submit(body);
     if (operation === "student.submission-withdrawal.post") return assignmentId === t1.id ? withdraw() : undefined;
     if (operation === "evidence.open.post") {
       const opened = vektor(vectors, "evidence.open.post", "opened-after-commit");
