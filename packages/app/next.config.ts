@@ -96,7 +96,19 @@ const nextConfig: NextConfig = {
   // ignores it.
   allowedDevOrigins: ["127.0.0.1"],
   // The screens, locales and the client are imported from the workspace root.
-  turbopack: { root },
+  turbopack: {
+    root,
+    // The contracts the API client reads, written without their repeated parts (loaders/contract-data.cjs).
+    rules: {
+      // An import with { type: "json" } would skip the two rules below (loaders/contract-import.cjs).
+      "*.{ts,tsx}": {
+        condition: { content: /(?:migration-contracts\.generated|@ductura\/contracts\/openapi\/v1)\.json["']\s+with\b/ },
+        loaders: ["./loaders/contract-import.cjs"],
+      },
+      "**/src/client/migration-contracts.generated.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
+      "**/@ductura/contracts/openapi/v1.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
+    },
+  },
   transpilePackages: ["@ductura/device-platform"],
   outputFileTracingRoot: root,
   async redirects() {

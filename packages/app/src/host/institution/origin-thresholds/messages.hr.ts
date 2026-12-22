@@ -1,7 +1,7 @@
 // Interface text of "Pragovi po vrsti podrijetla" (PIL-P1-PRAGOVI-ADMIN; P-1 rule 12). No text judges a
 // student: a threshold only decides which neutral label the summary shows (u skladu / za pregled / prekoračeno).
 import { originText } from "../../teacher/provenance/origin-messages.hr";
-import type { OriginKind, ReadRefusal, Strictness, WriteRefusal } from "./contract";
+import type { ReadRefusal, Strictness, ThresholdKind, WriteRefusal } from "./contract";
 
 const strictness = { hard: "Strogi", soft: "Blagi" } satisfies Record<Strictness, string>;
 
@@ -16,25 +16,27 @@ export const thresholdMessages = {
     imported_file: originText.kindImportedFile,
     pasted_known: originText.kindPastedKnown,
     pasted_unknown: originText.kindPastedUnknown,
-  } satisfies Record<OriginKind, string>,
-  current: "Trenutačno",
+    unknown_input: "Uneseno bez tipkanja, izvor nije opažen",
+  } satisfies Record<ThresholdKind, string>,
+  listTitle: "Vrste podrijetla",
+  loading: "Učitavam pragove.",
   none: "Bez praga",
   // No "·" in the interface (DIZ-POPR-TEKST): the percent, then the kind after a comma.
   shown: (percent: number, kind: Strictness) => `${String(percent).replace(".", ",")} %, ${strictness[kind].toLowerCase()}`,
   percent: "Prag (%)",
-  percentHint: "Cijeli broj od 0 do 100.",
+  hint: "Prag je cijeli broj od 0 do 100. Iznad strogog praga sažetak piše „prekoračeno”, iznad blagog „za pregled”.",
   percentInvalid: "Upišite cijeli broj od 0 do 100.",
   strictnessLabel: "Vrsta praga",
-  strictnessPick: "Odaberite vrstu praga",
+  strictnessPick: "Vrsta praga",
   strictnessMissing: "Odaberite vrstu praga.",
   strictness,
-  strictnessHint: "Iznad strogog praga sažetak piše „prekoračeno”, iznad blagog „za pregled”.",
+  // The two fields have no label of their own in the row: a screen reader hears which kind each belongs to.
+  fieldFor: (label: string, kind: string) => `${label} – ${kind}`,
   save: "Spremi",
   remove: "Ukloni prag",
-  // The visible name first (WCAG 2.5.3), then the kind, so the six remove buttons differ.
+  // The visible name first (WCAG 2.5.3), then the kind, so the remove buttons differ.
   removeFor: (kind: string) => `Ukloni prag – ${kind}`,
   saved: (n: number) => (n === 1 ? "Prag je spremljen na poslužitelju." : `Pragovi su spremljeni na poslužitelju (${n}).`),
-  noChange: "Nema promjena za spremanje.",
   removed: "Prag je uklonjen. Vrsta je opet bez praga.",
   retry: "Pokušaj ponovno",
   reload: "Ponovno učitaj pragove",

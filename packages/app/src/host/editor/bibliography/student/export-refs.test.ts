@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 const downloadBlob = vi.hoisted(() => vi.fn());
 vi.mock("@/components/editor/EarlierDraft", () => ({ downloadBlob }));
 
-import { bareDoi, citationKeys, downloadLiterature, escapeBibtex, fromSourceRow, literatureFile, toBibtex, toRis, type ExportSource } from "./export-refs";
+import { bareDoi, citationKeys, downloadLiterature, escapeBibtex, fromSourceRow, literatureFile, toBibtex, toCslJson, toRis, type ExportSource } from "./export-refs";
+import { parseCslJson } from "../import/literature-io-model";
 import { parseBibtex, parseRis } from "./import-refs";
 
 afterEach(() => downloadBlob.mockReset());
@@ -113,4 +114,23 @@ it("takes the DOI and the ISBN from the server's source row beside its record", 
   const { doi: _doi, ...record } = ARTICLE;
   expect(toRis([fromSourceRow({ record, doi: "10.0000/red", isbn: null })])).toContain("DO  - 10.0000/red\r\n");
   expect(fromSourceRow({ record })).toMatchObject({ doi: null, isbn: null });
+});
+
+it("writes CSL JSON that the import reads back, organization as author included", () => {
+  const items = JSON.parse(toCslJson([BOOK, ARTICLE, CHAPTER, WEB])) as Record<string, unknown>[];
+  expect(items.map((i) => i.type)).toEqual(["book", "article-journal", "chapter", "webpage"]);
+  expect(items[1]).toMatchObject({ id: "peric2020", "container-title": "Ogledni časopis", page: "45–67", DOI: "10.0000/izmisljeno.1" });
+  expect(items[3]).toMatchObject({ author: [{ literal: "Ogledni zavod za statistiku" }], accessed: { "date-parts": [[2026, 12, 1]] } });
+  const back = parseCslJson(toCslJson([BOOK, CHAPTER]))!;
+  expect(back[0]).toMatchObject({ type: "book", title: BOOK.title, year: 2021, place: "Zagreb", authors: BOOK.authors });
+  expect(back[1]).toMatchObject({ type: "chapter", bookTitle: CHAPTER.bookTitle, editors: CHAPTER.editors, pages: "10-20" });
+  expect(literatureFile("csl-json", [BOOK]).fileName).toBe("literatura.json");
+  expect(toCslJson([])).toBe("[]\n");
+});
+
+it("comes back from BibTeX with its special characters, and an organization with its own \"and\" stays one", () => {
+  const title = "Skup {A} \\ ~ ^ 50% & _ # $";
+  const authors = [{ kind: "organization", name: "Zavod for Testing and Measurement" }];
+  const [back] = parseBibtex(toBibtex([{ ...BOOK, title, authors } as ExportSource]));
+  expect(back).toMatchObject({ title, authors });
 });

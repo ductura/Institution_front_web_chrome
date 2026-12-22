@@ -2,10 +2,10 @@
 // WEB-V20-POSTAVKE-DIJALOG: the way in from the real student toolbar (not the source text), the saved settings put on <html>
 // when the toolbar is drawn, and the speed of the dialog reaching the reader. Invented text; fake speechSynthesis.
 import { createElement, act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
 
@@ -21,6 +21,29 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   document.body.innerHTML = "";
+  // No server here: every request fails at once, and its method is kept.
+  requests.length = 0;
+  vi.stubGlobal("fetch", async (_url: unknown, init?: { method?: string }) => {
+    requests.push(init?.method ?? "GET");
+    throw new Error("offline");
+  });
+});
+
+// A toolbar left mounted keeps saving the personal settings, and a save that ends after jsdom is gone makes
+// react-dom throw "window is not defined". So every root is removed and what is on its way ends here.
+const roots: Root[] = [];
+const requests: string[] = [];
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+const draw = (toolbar: typeof StudentToolbar) => {
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  roots.push(root);
+  act(() => { root.render(createElement(toolbar, { workPartsKey: "k" })); });
+};
+
+afterEach(async () => {
+  act(() => { for (const root of roots.splice(0)) root.unmount(); });
+  await settle();
+  vi.unstubAllGlobals();
 });
 
 const click = (el: Element | undefined) => { if (!el) throw new Error("missing element"); act(() => { (el as HTMLElement).click(); }); };
@@ -28,8 +51,7 @@ const byText = (text: string, sel = "button, [role=menuitem]") => [...document.q
 
 describe("reading settings in the student toolbar", () => {
   it("is reached from the Prikaz menu of the real toolbar and opens the dialog", () => {
-    const host = document.body.appendChild(document.createElement("div"));
-    act(() => { createRoot(host).render(createElement(StudentToolbar, { workPartsKey: "k" })); });
+    draw(StudentToolbar);
     expect(document.querySelector("dialog[open]")).toBeNull();
     click(byText("Prikaz", "button"));
     click(byText(t.menu, "[role=menuitem], [role=menu] button, li, button"));
@@ -42,8 +64,7 @@ describe("reading settings in the student toolbar", () => {
     localStorage.setItem("ductura.reading.v1", JSON.stringify({ font: "dyslexia", width: "narrow" }));
     vi.resetModules();
     const { StudentToolbar: Fresh } = await import("../toolbar/StudentToolbar");
-    const host = document.body.appendChild(document.createElement("div"));
-    act(() => { createRoot(host).render(createElement(Fresh, { workPartsKey: "k" })); });
+    draw(Fresh);
     expect(document.documentElement.getAttribute("data-reading-font")).toBe("dyslexia");
     expect(document.documentElement.getAttribute("data-reading-width")).toBe("narrow");
   });
@@ -62,7 +83,7 @@ describe("the speed of the dialog reaches the reader", () => {
     return { reading: createEditorReading({ isDestroyed: false, state, view: { dispatch: () => undefined } } as never, speech), spoken };
   };
 
-  it("speaks at the chosen speed, and at the default once reset", () => {
+  it("speaks at the chosen speed, and at the default once reset", async () => {
     resetReadAloudRateNow();
     setReadAloudRate(1.5);
     const a = make();
@@ -73,5 +94,8 @@ describe("the speed of the dialog reaches the reader", () => {
     const b = make();
     b.reading.read("work");
     expect(b.spoken[0]?.rate).toBe(1);
+    // No toolbar of an earlier test is still listening, so nothing is sent to the account.
+    await settle();
+    expect(requests).toEqual([]);
   });
 });
