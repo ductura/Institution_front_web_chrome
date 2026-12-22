@@ -28,10 +28,12 @@ export function workLine(work: WorkItem, currentId: string): string {
 
 const readOwnCourses = () => readCourses(createApi(), true);
 
-export function WorksDialog({ currentId, hrefOf, newHref, onClose, load = readOwnCourses }: {
+export function WorksDialog({ currentId, hrefOf, newHref, enrolHref, onClose, load = readOwnCourses }: {
   currentId: string;
   hrefOf: (assignmentId: string) => string;
+  /** A blank work kept on this device (/student/skica/nova). */
   newHref: string;
+  enrolHref: string;
   onClose: () => void;
   load?: () => Promise<CoursesRead>;
 }) {
@@ -45,7 +47,8 @@ export function WorksDialog({ currentId, hrefOf, newHref, onClose, load = readOw
   return (
     <Dialog open sheet title={t.title} onClose={onClose}>
       <div className={styles.stack}>
-        <a className={styles.primary} href={newHref} title={t.newHint}><Icon name="Plus" />{t.newWork}</a>
+        <a className={styles.primary} href={newHref}><Icon name="Plus" />{t.newWork}</a>
+        <a className={styles.quiet} href={enrolHref}>{t.enrol}</a>
       </div>
       {read.kind === "loading" && <p className={styles.note} role="status">{t.loading}</p>}
       {read.kind === "failed" && <p className={styles.note} role="status">{t.failed}</p>}

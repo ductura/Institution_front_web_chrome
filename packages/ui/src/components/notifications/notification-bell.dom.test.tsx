@@ -63,7 +63,7 @@ describe("NotificationBell archive", () => {
     mount();
     const more = button("Mogućnosti: Novi komentar na radu");
     act(() => more.click());
-    button(labels.muteKind.comment).focus();
+    button(labels.muteKind.comment ?? "").focus();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(document.activeElement).toBe(more);
     expect(more.getAttribute("aria-expanded")).toBe("false");
@@ -116,7 +116,7 @@ describe("NotificationBell archive", () => {
   it("writes nothing to the browser and drops this visit's memory when the account changes", () => {
     mount({ owner: "p1" });
     act(() => button("Mogućnosti: Novi komentar na radu").click());
-    act(() => button(labels.muteKind.comment).click());
+    act(() => button(labels.muteKind.comment ?? "").click());
     expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
     expect(localStorage.length).toBe(0);
     unmount();
@@ -158,7 +158,7 @@ describe("NotificationBell archive", () => {
       act(() => button(labels.hideOne).click());
       act(() => button(labels.snooze ?? "").click());
       act(() => button("Mogućnosti: Novi komentar na radu").click());
-      act(() => button(labels.muteKind.comment).click());
+      act(() => button(labels.muteKind.comment ?? "").click());
       expect(calls).toEqual(["archive a", "snooze a true", "mute comment true"]);
       // Nothing is confirmed by the host: the bell shows the server's state, not its own guess.
       expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);

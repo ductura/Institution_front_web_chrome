@@ -1,0 +1,171 @@
+/* PORUKE-WEB: layout only (grid and stack with the shared tokens); colours, type and rows come from @ductura/ui.
+   No cards: the list and the conversation lie on the page, parted by one hairline. The page is measured by its own
+   width, not the window's, so it also folds to one column when the open notifications take a part of the window. */
+.frame {
+  container-type: inline-size;
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.list,
+.thread {
+  min-width: 0;
+}
+
+@container (min-width: 660px) {
+  .layout {
+    grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr);
+    gap: 0;
+  }
+
+  .list {
+    padding-inline-end: var(--space-5);
+  }
+
+  .thread {
+    padding-inline-start: var(--space-5);
+    border-inline-start: 1px solid var(--rule-2);
+  }
+
+  .backLink {
+    display: none;
+  }
+
+  .choose {
+    margin-block-start: 34px;
+  }
+}
+
+/* Narrow: an open conversation takes the column and the list waits behind "Svi razgovori". */
+@container (max-width: 659.98px) {
+  .layout[data-open="true"] .list {
+    display: none;
+  }
+}
+
+/* A row of the list: the name with its tag beside it (below when there is no room), two lines of the last message, its time. */
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.open {
+  color: inherit;
+  text-decoration: none;
+  text-wrap: balance;
+}
+
+/* The whole row opens the conversation. */
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.open[aria-current="page"] {
+  color: var(--calm-gold);
+}
+
+.preview {
+  display: -webkit-box;
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.title {
+  font: 500 23px/29px var(--ff-display);
+  letter-spacing: -0.35px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The groups of choices in the form: named by their legend, without the browser's frame. */
+fieldset.stack {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.stack > legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-weight: 550;
+}
+
+.messages {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--calm-line);
+}
+
+.message:last-child {
+  border-block-end: 0;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.when {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.people {
+  display: grid;
+  gap: var(--space-2);
+  max-block-size: 40vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

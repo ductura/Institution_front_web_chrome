@@ -13,6 +13,7 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
+import { SkicaHome } from "../skica/SkicaHome";
 import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
 import { protoDateTime, todayLine } from "./format";
@@ -199,6 +200,7 @@ export function HomePage() {
   return (
     <div className={styles.wrap}>
       <Hero now={now} />
+      <SkicaHome />
       {body}
     </div>
   );
