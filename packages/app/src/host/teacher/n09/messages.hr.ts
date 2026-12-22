@@ -217,6 +217,9 @@ export const panelMessages = {
   kindReplace: "Izmjena",
   kindFormat: "Oblikovanje",
   paragraph: (ordinal: number | null): string => (ordinal === null ? "Obrisani odlomak" : `Odlomak ${ordinal}`),
+  /** "Teorijski okvir, odlomak 7", or the paragraph alone where the work has no chapters. */
+  place: (chapter: string | null, ordinal: number | null): string =>
+    (chapter === null ? panelMessages.paragraph(ordinal) : `${chapter}, ${ordinal === null ? "obrisani odlomak" : `odlomak ${ordinal}`}`),
   session: (n: number): string => `Sesija ${n}`,
   /** "Lijepljenje, Odlomak 2, promjena 235": the name of a change entry for a screen reader. */
   entryName: (title: string, where: string, first: number, last: number): string =>
@@ -244,8 +247,6 @@ export const panelMessages = {
 
   // Sessions
   sessionsEmpty: "Ovaj zapis ne nosi sesije.",
-  sessionsLead: "Odaberite naziv za skok na početak sesije, a gumb uz njega za reprodukciju samo te sesije.",
-  sessionJump: (n: number, date: string): string => `Sesija ${n}, ${date}`,
 
   // Bookmarks
   addBookmark: "Dodaj oznaku",
@@ -254,7 +255,8 @@ export const panelMessages = {
   bookmarksEmptyTitle: "Označite promjenu",
   bookmarksEmpty: "Vratite se na odabrano mjesto tijekom razgovora o radu. Oznake ostaju samo dok je ova stranica otvorena.",
   bookmarksLead: "Oznake ostaju dostupne samo dok je ova stranica otvorena.",
-  bookmarkRow: (n: number, where: string): string => `Promjena ${n}, ${where}`,
+  bookmarkOwn: "Moja oznaka",
+  moreMarks: "Prikaži još oznaka",
   removeBookmarkN: (n: number): string => `Ukloni oznaku ${n}`,
   bookmarkCount: (n: number): string => `${n} ${pluralHr(n, "oznaka", "oznake", "oznaka")}`,
 } as const;
@@ -334,13 +336,12 @@ export const kindMessages = {
     type: "utipkano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
     studio: "iz Studija", restore: "vraćeno", format: "oblikovano",
   },
-  filterLabel: "Prikaži samo jednu vrstu promjene",
+  filterLabel: "Prikaži samo",
   filterButton: (title: string, count: number): string => `${title} ${count} ${pluralHr(count, "promjena", "promjene", "promjena")}`,
   filterEmpty: "Prikazana promjena nije među odabranima.",
   notInFinal: "Nije u završnoj verziji",
   beforeChapters: "Prije prvog poglavlja",
   submitted: (n: number): string => `Predana verzija ${n}`,
-  submittedNote: "Ovdje završava prikazani zapis.",
   countChanges: (n: number): string => `${n} ${pluralHr(n, "promjena", "promjene", "promjena")}`,
   wordsAdded: (n: number): string => `${n} ${pluralHr(n, "riječ dodana", "riječi dodane", "riječi dodano")}`,
   wordsRemoved: (n: number): string => `${n} ${pluralHr(n, "uklonjena", "uklonjene", "uklonjeno")}`,

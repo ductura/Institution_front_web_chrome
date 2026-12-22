@@ -505,12 +505,18 @@ describe("N09Player: the track and its parts", () => {
       const rows = () => [...win.querySelectorAll<HTMLElement>("li[data-kind]")].map((li) => li.dataset.kind);
       const all = rows();
       expect(new Set(all).size).toBeGreaterThan(1);
-      const only = [...win.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${km.filterLabel}"] button`)].find((b) => b.getAttribute("aria-label") === km.filterButton(km.title.delete, 1))!;
+      const only = [...win.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${km.filterLabel}"] button`)].find((b) => b.getAttribute("aria-label") === km.filterButton("Izbrisano", 1))!;
       expect(only.getAttribute("aria-pressed")).toBe("false");
       click(only);
       expect(only.getAttribute("aria-pressed")).toBe("true");
       expect(rows()).toEqual(["delete"]);
       expect(shown(win)).toBe(m.sliderValue(4, 5));
+      // A second kind is shown beside the first one, in the order of the record.
+      const typed = [...win.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${km.filterLabel}"] button`)].find((b) => b.dataset.tone === "type")!;
+      click(typed);
+      expect(rows()).toEqual(all.filter((kind) => kind === "delete" || kind === "type"));
+      click(typed);
+      expect(rows()).toEqual(["delete"]);
       click(only);
       expect(rows()).toEqual(all);
     });

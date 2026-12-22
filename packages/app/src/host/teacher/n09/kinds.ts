@@ -34,6 +34,8 @@ export const lookOfPin = (kind: PinKind): LookKind => kind;
 
 export const kindTitle = (kind: LookKind): string => kindMessages.title[kind];
 export const kindDone = (kind: LookKind): string => kindMessages.done[kind];
+/** The word of the filter: what the changes of the kind did, written as a name. */
+export const kindFilter = (kind: LookKind): string => kindDone(kind).replace(/^./, (first) => first.toUpperCase());
 
 export type KindRun = { first: number; last: number; kind: LookKind };
 

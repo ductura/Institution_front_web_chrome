@@ -4,7 +4,7 @@
  * invents a name: a group is named by its kind, its paragraph and its change numbers.
  */
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { annotationLabel, characters } from "@/components/replay/replay-view";
+import { annotationLabel } from "@/components/replay/replay-view";
 
 import { pasted, type Histories, type SessionPiece } from "./video";
 import type { SessionSpan } from "./model";
@@ -118,6 +118,12 @@ export function excerpt(text: string, max: number): string {
   return chars.length > max ? `${chars.slice(0, max).join("")}…` : chars.join("");
 }
 
+/** As `excerpt`, but cut between two words, for a line that is read as a sentence. */
+export function brief(text: string, max: number): string {
+  const chars = Array.from(text.trim());
+  return chars.length > max ? `${chars.slice(0, max).join("").replace(/\s\S*$/, "")} …` : chars.join("");
+}
+
 /** What a typed group has put in up to change `n`, so the card grows as the replay writes. */
 export function insertedUpTo(group: ChangeGroup, n: number, texts: ReadonlyMap<number, Text>): string {
   if (group.first === group.last) return group.inserted;
@@ -158,10 +164,3 @@ export const wordHere = (word: WordItem, n: number): boolean => n >= word.first 
 /** A sorted set of bookmarked change numbers; adding twice or removing a missing one changes nothing. */
 export const withBookmark = (list: readonly number[], n: number): number[] => (list.includes(n) || n < 1 ? [...list] : [...list, n].sort((a, b) => a - b));
 export const withoutBookmark = (list: readonly number[], n: number): number[] => list.filter((b) => b !== n);
-
-/** A short phrase of what a change did, for a bookmark row. */
-export function changeWords(text: Text | undefined, max = 60): string {
-  if (text === undefined) return "";
-  const said = text.inserted.trim() !== "" ? text.inserted : text.removed;
-  return characters(said) > max ? `${excerpt(said, max)}` : said.trim();
-}

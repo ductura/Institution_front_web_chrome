@@ -6,7 +6,6 @@
 import type { Ref } from "react";
 import { displayMessages as d } from "./display.messages.hr";
 import { panelMessages as pm } from "./panel.messages.hr";
-import { PanelIcon } from "./panel-icons";
 import { KindIcon } from "./KindIcon";
 import { kindTitle, type LookKind } from "./kinds";
 import styles from "./Display.module.css";
@@ -32,7 +31,7 @@ export function MobileRow({ buttonRef, annotation, look, ordinal, chapter, at, p
       {onPeek && (
         <button type="button" className={styles.mobileAction} onClick={onPeek} aria-pressed={peek}
           aria-label={peek ? pm.afterLabel : pm.beforeLabel} title={peek ? pm.afterLabel : pm.beforeLabel}>
-          <PanelIcon name="compare" />
+          <KindIcon name="compare" />
         </button>
       )}
       <button type="button" className={`${styles.mobileAction} ${styles.mobileOpen}`} aria-label={d.drawerOpen} title={d.drawerOpen} onClick={(event) => onOpen(event.currentTarget)}>

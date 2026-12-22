@@ -155,8 +155,9 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const fromRef = useRef<HTMLElement | null>(null);
   // What a move made on the page with the window closed is said as; the open window says its own moves.
   const [said, setSaid] = useState("");
-  // REPRODUKCIJA-IZGLED-2: the kind the list and the track are narrowed to, the track of one session, the rows of the sessions.
-  const [filter, setFilter] = useState<LookKind | null>(null);
+  // REPRODUKCIJA-IZGLED-2: the kinds the list and the track are narrowed to, the track of one session, the rows of the sessions.
+  const [filter, setFilter] = useState<ReadonlySet<LookKind>>(() => new Set());
+  const toggleKind = (kind: LookKind) => setFilter((on) => { const next = new Set(on); if (!next.delete(kind)) next.add(kind); return next; });
   const [alone, setAlone] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
   const [repeatOpen, setRepeatOpen] = useState(false);
@@ -1207,9 +1208,10 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
           peek={peeking} onPeek={showBefore} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
           onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks}
-          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={setFilter} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
-          onCopyLink={copyLink} />
-        {drawerOpen && <button ref={drawerClose} type="button" className={display.drawerClose} onClick={closeDrawer}>{dm.drawerClose}</button>}
+          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
+          onCopyLink={copyLink}
+          close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
+            <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>} />
       </div>
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>

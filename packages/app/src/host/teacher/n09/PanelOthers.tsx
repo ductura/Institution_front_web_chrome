@@ -1,18 +1,19 @@
 "use client";
 
-// REP-3: the tabs "Riječi", "Sesije" and "Oznake" of the right panel.
+// REP-3: the tabs "Riječi", "Sesije" and "Oznake" of the right panel, in the flat rows of REPRODUKCIJA-IZGLED-2.
 import { useState } from "react";
 
-import { kindCounts, kindDone, type LookKind } from "./kinds";
+import { kindCounts, kindDone, kindTitle, type LookKind } from "./kinds";
+import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m } from "./messages.hr";
 import { sessionDate, sessionMinutes, type SessionSpan } from "./model";
-import { PanelIcon } from "./panel-icons";
 import { wordHere, type WordKind, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
 import type { Bookmarks } from "./bookmarks";
 
 const WORD_STEP = 400;
+const MARK_STEP = 200;
 const KIND_WORD: Record<WordKind, string> = { text: pm.wordKindText, studio: pm.kindStudio, paste: pm.wordKindPaste, delete: pm.wordKindDelete };
 
 /** Words of the work by session and paragraph; pasted ones are underlined, removed ones struck through, a click goes to the change. */
@@ -52,7 +53,7 @@ export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRow
   );
 }
 
-/** One row for each session: its name jumps to its start, the button beside it plays that session alone. */
+/** One row for each session: the row goes to the session's start, the button beside it plays that session alone. */
 export function PanelSessions({ spans, here, onlySession, playing, onJump, onPlay, kinds, words = [], submitted = null, total }: {
   spans: readonly SessionSpan[]; here: number | null; onlySession: number | null; playing: boolean;
   onJump: (number: number) => void; onPlay: (number: number) => void;
@@ -62,72 +63,91 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
   if (spans.length === 0) return <p className={panel.lead}>{pm.sessionsEmpty}</p>;
   return (
     <div className={panel.listBox} role="region" aria-label={pm.tabSessions} tabIndex={0}>
-      {spans.map((s) => {
-        const running = onlySession === s.number && playing;
-        return (
-          <div key={s.number} className={`${panel.row} ${here === s.number ? panel.chosen : ""}`}>
-            <button type="button" className={panel.rowLink} aria-current={here === s.number ? "step" : undefined} onClick={() => onJump(s.number)}>
-              <strong>{pm.sessionJump(s.number, sessionDate(s.startedAt))}</strong>
-              <span>{`Promjene ${s.first} do ${s.last}, ${m.sessionLength(sessionMinutes(s))}`}</span>
-              {kinds !== undefined && <Summary span={s} kinds={kinds} words={words.find((w) => w.session === s.number)}
-                submitted={submitted !== null && s.last === total ? submitted : null} />}
-            </button>
-            <button type="button" className={panel.round} aria-pressed={running} aria-label={running ? m.laneStop(s.number) : m.lanePlay(s.number)} title={m.lanePlay(s.number)} onClick={() => onPlay(s.number)}>
-              <PanelIcon name={running ? "pause" : "play"} />
-            </button>
-          </div>
-        );
-      })}
-      <p className={panel.lead}>{pm.sessionsLead}</p>
+      <ul className={panel.entries}>
+        {spans.map((s) => {
+          const running = onlySession === s.number && playing;
+          return (
+            <li key={s.number} className={`${panel.row} ${here === s.number ? panel.chosen : ""}`}>
+              <button type="button" className={panel.rowLink} aria-current={here === s.number ? "step" : undefined} onClick={() => onJump(s.number)}>
+                <span className={panel.ordinal} aria-hidden="true">{s.number}</span><span className="visually-hidden">{pm.session(s.number)}, </span>
+                <strong>{sessionDate(s.startedAt)}</strong>{" "}
+                <span className={panel.number}>{km.countChanges(s.last - s.first + 1)}</span>{" "}
+                <Summary span={s} kinds={kinds} words={words.find((w) => w.session === s.number)}
+                  submitted={submitted !== null && s.last === total ? submitted : null} />
+              </button>
+              <button type="button" className={panel.icon} aria-pressed={running} aria-label={running ? m.laneStop(s.number) : m.lanePlay(s.number)} title={m.lanePlay(s.number)} onClick={() => onPlay(s.number)}>
+                <KindIcon name={running ? "pause" : "play"} size={14} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-/** What a session did, counted from the record alone: the words that came and went, and its changes by kind. */
-function Summary({ span, kinds, words, submitted }: { span: SessionSpan; kinds: ReadonlyMap<number, LookKind>; words: WordRows | undefined; submitted: number | null }) {
+/** What a session did, counted from the record alone: its length, the words that came and went, and its changes by kind. */
+function Summary({ span, kinds, words, submitted }: { span: SessionSpan; kinds: ReadonlyMap<number, LookKind> | undefined; words: WordRows | undefined; submitted: number | null }) {
   const all = words?.rows.flat() ?? [];
   const removed = all.filter((w) => w.kind === "delete").length;
-  const counts = kindCounts(kinds, span);
-  const facts = [km.countChanges(span.last - span.first + 1), km.wordsAdded(all.length - removed), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
+  const counts = kinds === undefined ? [] : kindCounts(kinds, span);
+  const facts = [m.sessionLength(sessionMinutes(span)), ...(kinds === undefined ? [] : [km.wordsAdded(all.length - removed)]), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
     ...(submitted === null ? [] : [km.submitted(submitted).toLowerCase()])];
   return (
     <>
-      <span>{facts.join(", ")}</span>
-      <span className={panel.mix} aria-hidden="true">{counts.map(({ kind, count }) => <i key={kind} data-tone={kind} style={{ flexGrow: count }} />)}</span>
-      <span className={panel.mixWords}>{counts.map(({ kind, count }, i) => <span key={kind} data-tone={kind}>{`${kindDone(kind)} ${count}${i < counts.length - 1 ? "," : ""}`}{" "}</span>)}</span>
+      <small>{facts.join(", ")}</small>{" "}
+      {counts.length > 0 && <span className={panel.mix} aria-hidden="true">{counts.map(({ kind, count }) => <i key={kind} data-tone={kind} style={{ flexGrow: count }} />)}</span>}
+      {counts.length > 0 && <small>{counts.map(({ kind, count }) => `${kindDone(kind)} ${count}`).join(", ")}</small>}
     </>
   );
 }
 
-/** The bookmarks, in change order; they live in memory for this page only. */
-export function PanelBookmarks({ bookmarks, n, describe, onJump }: {
-  bookmarks: Bookmarks; n: number | null; describe: (index: number) => { where: string; words: string }; onJump: (index: number) => void;
+/**
+ * The marks in change order: the ones the record itself has (a paste, an accepted suggestion, a restored version) and the reader's
+ * own, which live in memory for this page only and can be taken off here.
+ */
+export function PanelBookmarks({ bookmarks, marks, kinds, submitted = null, total, n, where, onJump }: {
+  bookmarks: Bookmarks; marks: readonly number[]; kinds?: ReadonlyMap<number, LookKind> | undefined; submitted?: number | null | undefined; total: number;
+  n: number | null; where: (index: number) => string; onJump: (index: number) => void;
 }) {
-  if (bookmarks.items.length === 0) {
-    return (
-      <div className={panel.empty}>
-        <PanelIcon name="bookmark" />
-        <h3>{pm.bookmarksEmptyTitle}</h3>
-        <p className={panel.lead}>{pm.bookmarksEmpty}</p>
-        <button type="button" className={panel.small} disabled={n === null} onClick={() => { if (n !== null) bookmarks.add(n); }}><PanelIcon name="bookmark" />{pm.addBookmark}</button>
-      </div>
-    );
-  }
+  const [limit, setLimit] = useState(MARK_STEP);
+  const own = bookmarks.items;
+  const sent = submitted !== null && total > 0;
+  const marked = new Set(marks);
+  const rows = markRows(own, marks, sent ? total : null);
+  if (rows.length === 0) return (
+    <div className={panel.empty}>
+      <h3>{pm.bookmarksEmptyTitle}</h3>
+      <p>{pm.bookmarksEmpty}</p>
+      <button type="button" className={panel.small} disabled={n === null} onClick={() => { if (n !== null) bookmarks.add(n); }}><KindIcon name="bookmark" />{pm.addBookmark}</button>
+    </div>
+  );
   return (
     <div className={panel.listBox} role="region" aria-label={pm.tabBookmarks} tabIndex={0}>
-      {bookmarks.items.map((b) => {
-        const d = describe(b);
-        return (
-          <div key={b} className={`${panel.row} ${n === b ? panel.chosen : ""}`}>
-            <button type="button" className={panel.rowLink} onClick={() => onJump(b)}>
-              <strong>{pm.bookmarkRow(b, d.where)}</strong>
-              {d.words !== "" && <span>{d.words}</span>}
-            </button>
-            <button type="button" className={panel.round} title={pm.removeBookmark} aria-label={pm.removeBookmarkN(b)} onClick={() => bookmarks.remove(b)}><PanelIcon name="close" /></button>
-          </div>
-        );
-      })}
-      <p className={panel.lead}>{pm.bookmarksLead}</p>
+      <ul className={panel.entries}>
+        {rows.slice(0, limit).map((index) => {
+          const mine = own.includes(index);
+          const kind = kinds?.get(index) ?? "type";
+          const end = sent && index === total;
+          return (
+            <li key={index} className={`${panel.row} ${n === index ? panel.chosen : ""}`}>
+              <button type="button" className={panel.rowLink} aria-current={n === index ? "step" : undefined} onClick={() => onJump(index)}>
+                <span className={panel.pin} data-tone={mine || end ? undefined : kind}><KindIcon name={mine ? "bookmark" : end ? "send" : kind} size={20} /></span>
+                <strong>{end ? km.submitted(submitted) : marked.has(index) ? kindTitle(kind) : pm.bookmarkOwn}</strong>{" "}
+                <span className={panel.number}>{index}</span>{" "}
+                <small>{where(index)}</small>
+              </button>
+              {mine && <button type="button" className={panel.icon} title={pm.removeBookmark} aria-label={pm.removeBookmarkN(index)} onClick={() => bookmarks.remove(index)}><KindIcon name="close" /></button>}
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > limit && <button type="button" className={panel.small} onClick={() => setLimit((l) => l + MARK_STEP)}>{pm.moreMarks}</button>}
+      {own.length > 0 && <p className={panel.lead}>{pm.bookmarksLead}</p>}
     </div>
   );
 }
+
+/** Every marked change once, in order: the reader's own, the record's and the one a submitted version ends with. */
+export const markRows = (own: readonly number[], marks: readonly number[], end: number | null): number[] =>
+  [...new Set([...own, ...marks, ...(end === null ? [] : [end])])].sort((a, b) => a - b);

@@ -17,7 +17,7 @@ export type SessionBarProps = {
   n: number; total: number; held: boolean;
   /** The session the replay is in, and whether the track shows only that one. */
   session: SessionSpan | null; alone: boolean;
-  kind: LookKind | null; filter: LookKind | null;
+  kind: LookKind | null; filter: ReadonlySet<LookKind>;
   bookmarks: readonly number[]; submitted: number | null; loop: Loop | null;
   onSeek: (change: number) => void;
 };
@@ -69,7 +69,7 @@ export function SessionBar({ spans, runs, n, total, held, session, alone, kind, 
           );
         })}
         <svg className={css.kinds} viewBox={`0 0 ${length} 1`} preserveAspectRatio="none" focusable="false">
-          {drawn.map((path) => <path key={path.kind} d={path.d} data-tone={path.kind} data-off={filter !== null && filter !== path.kind ? "" : undefined} />)}
+          {drawn.map((path) => <path key={path.kind} d={path.d} data-tone={path.kind} data-off={filter.size > 0 && !filter.has(path.kind) ? "" : undefined} />)}
         </svg>
         {length <= APART && <span className={css.apart} data-many={length > 60 ? "" : undefined} style={{ "--one": share(1, length) } as CSSProperties} />}
         {loop !== null && loop.to >= first && loop.from <= last && (

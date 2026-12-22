@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import type { SessionSpan } from "./model";
-import { changeTexts, excerpt, groupChanges, groupIndexAt, insertedUpTo, lastChars, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
+import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, insertedUpTo, lastChars, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
 import type { Histories, SessionPiece } from "./video";
 
 type C = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">;
@@ -92,6 +92,9 @@ describe("texts", () => {
     expect(lastChars("abcdef", 3)).toBe("…def");
     expect(lastChars("abc", 3)).toBe("abc");
     expect(excerpt("abcdef", 3)).toBe("abc…");
+    expect(brief("prva druga treća", 12)).toBe("prva druga …");
+    expect(brief(" prva druga ", 12)).toBe("prva druga");
+    expect(brief("abcdef", 3)).toBe("abc …");
   });
 });
 

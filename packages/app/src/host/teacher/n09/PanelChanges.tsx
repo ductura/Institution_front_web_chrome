@@ -9,21 +9,26 @@ import { KindIcon } from "./KindIcon";
 import { lookOfPin, type LookKind } from "./kinds";
 import { kindMessages as km } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
-import { PanelIcon } from "./panel-icons";
-import { excerpt, groupIndexAt, insertedUpTo, lastChars, type ChangeGroup, type PinKind } from "./panel-model";
+import { brief, groupIndexAt, insertedUpTo, lastChars, type ChangeGroup, type PinKind } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
 
 /** Up to this many groups the whole list is drawn; above it only the window. */
 export const WINDOW_ABOVE = 80;
 /** The heights the windowed list counts with; the stylesheet gives the rows the same ones. */
-const ROW = 64;
+const ROW = 68;
+/** A change with no words of its own (a new paragraph, a format) is one line. */
+const BARE = 45;
 const SESSION = 44;
-const CHAPTER = 34;
+const CHAPTER = 35;
+const SENT = 47;
 const OVERSCAN = 8;
 const VIEW_FALLBACK = 600;
-const PHRASE = 62;
-const LONG = 240;
+const PHRASE = 64;
+const LONG = 110;
+/** What the session's name covers at the top of the list, and where in the view a followed change is brought. */
+const COVERED = 36;
+const FOLLOW_AT = 0.3;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
 export const groupTitle = (kind: PinKind): string => TITLE[kind];
@@ -40,7 +45,7 @@ export type ChangesProps = {
   onJump: (index: number) => void;
   onRepeat: (group: ChangeGroup) => void;
   /** The kind a change is shown as; without it a row takes the kind the list groups by. */
-  kinds?: ReadonlyMap<number, LookKind> | undefined; filter?: LookKind | null | undefined;
+  kinds?: ReadonlyMap<number, LookKind> | undefined; filter?: ReadonlySet<LookKind> | undefined;
   spans?: readonly SessionSpan[] | undefined;
   /** The chapter a paragraph of the final document stands in, or null for a paragraph that is no longer in it. */
   chapterOf?: ((blockId: string) => string | null) | undefined;
@@ -53,7 +58,8 @@ type Item =
   | { type: "chapter"; label: string }
   | { type: "change"; g: ChangeGroup; at: number }
   | { type: "submitted"; revision: number };
-const HEIGHT: Record<Item["type"], number> = { session: SESSION, chapter: CHAPTER, change: ROW, submitted: ROW };
+const bare = (g: ChangeGroup): boolean => g.inserted.trim() === "" && g.removed.trim() === "";
+const heightOf = (item: Item): number => (item.type === "session" ? SESSION : item.type === "chapter" ? CHAPTER : item.type === "submitted" ? SENT : bare(item.g) ? BARE : ROW);
 
 /** The rows in order: a session's head, then a chapter's name wherever the writing moved to another chapter. */
 function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], chapterOf: ChangesProps["chapterOf"], submitted: number | null): Item[] {
@@ -78,24 +84,34 @@ function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], 
 }
 
 export function PanelChanges(props: ChangesProps) {
-  const { current, filter = null, kinds, spans, chapterOf, submitted = null } = props;
-  const groups = useMemo(() => (filter === null ? props.groups
-    : props.groups.filter((g) => (kinds?.get(g.first) ?? lookOfPin(g.kind)) === filter)), [props.groups, kinds, filter]);
+  const { current, filter, kinds, spans, chapterOf, submitted = null } = props;
+  const groups = useMemo(() => (filter === undefined || filter.size === 0 ? props.groups
+    : props.groups.filter((g) => filter.has(kinds?.get(g.first) ?? lookOfPin(g.kind)))), [props.groups, kinds, filter]);
   const at = groupIndexAt(groups, current);
   const items = useMemo(() => itemsOf(groups, spans ?? [], chapterOf, submitted), [groups, spans, chapterOf, submitted]);
   /** Where each row starts, counted with the fixed heights, and the whole height last. */
   const tops = useMemo(() => {
     const out = [0];
-    for (const item of items) out.push(out[out.length - 1]! + HEIGHT[item.type]);
+    for (const item of items) out.push(out[out.length - 1]! + heightOf(item));
     return out;
   }, [items]);
   const itemAt = useMemo(() => items.findIndex((item) => item.type === "change" && item.at === at), [items, at]);
+  const closed = itemAt < 0 ? ROW : heightOf(items[itemAt]!);
   const boxRef = useRef<HTMLDivElement>(null);
   const manual = useRef(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [extra, setExtra] = useState(160);
   const windowed = groups.length > WINDOW_ABOVE;
-  const view = boxRef.current?.clientHeight || VIEW_FALLBACK;
+  // A phone's drawer has no height until it is opened: the list then finds its change as if it were new.
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (box === null || typeof ResizeObserver === "undefined") return;
+    const seen = new ResizeObserver(() => { if (box.clientHeight === 0) manual.current = false; setHeight(box.clientHeight); });
+    seen.observe(box);
+    return () => seen.disconnect();
+  }, []);
+  const view = height || boxRef.current?.clientHeight || VIEW_FALLBACK;
 
   // The paragraph numbers are read when a row is drawn, once each: a window never asks for the whole work.
   const ordinals = useRef(new Map<number, number | null>());
@@ -121,7 +137,7 @@ export function PanelChanges(props: ChangesProps) {
   const cardRef = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const h = cardRef.current?.offsetHeight ?? 0;
-    if (windowed && h > ROW && Math.abs(h - ROW - extra) > 2) setExtra(h - ROW);
+    if (windowed && h > closed && Math.abs(h - closed - extra) > 2) setExtra(h - closed);
   });
 
   // The list follows the writing by itself, until the reader moves it by hand (a new tab starts it again).
@@ -129,8 +145,9 @@ export function PanelChanges(props: ChangesProps) {
     const box = boxRef.current;
     if (box === null || manual.current || itemAt < 0 || box.clientHeight === 0) return;
     const rowAt = windowed ? tops[itemAt]! : (cardRef.current?.offsetTop ?? tops[itemAt]!);
-    box.scrollTop = Math.max(0, rowAt - (box.clientHeight - ROW) / 2);
-  }, [itemAt, windowed, tops]);
+    const end = rowAt + (cardRef.current?.offsetHeight ?? closed + extra);
+    if (rowAt < box.scrollTop + COVERED || end > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, rowAt - box.clientHeight * FOLLOW_AT);
+  }, [itemAt, windowed, tops, closed, extra, height]);
 
   if (props.groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;
 
@@ -151,26 +168,28 @@ export function PanelChanges(props: ChangesProps) {
     if (item.type === "chapter") return <li key={key} className={panel.chapter}>{item.label}</li>;
     if (item.type === "submitted") return (
       <li key={key} className={`${panel.entry} ${panel.sent}`}>
-        <span className={panel.pin}><KindIcon name="send" /></span>
-        <div className={panel.entryBody}><strong>{km.submitted(item.revision)}</strong><p className={panel.preview}>{km.submittedNote}</p></div>
+        <span className={panel.pin}><KindIcon name="send" size={20} /></span>
+        <strong>{km.submitted(item.revision)}</strong>
       </li>
     );
     const { g } = item;
     const here = item.at === at;
     const look = kinds?.get(g.first) ?? lookOfPin(g.kind);
-    const where = [pm.paragraph(ordinalOf(g)), ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
+    const chapter = g.blockId === null ? null : chapterOf?.(g.blockId) ?? null;
+    const place = pm.place(chapter, ordinalOf(g));
+    const where = [place, ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
     const title = g.annotation ?? km.title[look];
     const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
     const removedOnly = g.inserted.trim() === "";
-    const phrase = excerpt(removedOnly ? g.removed : g.inserted, PHRASE);
+    const phrase = brief(removedOnly ? g.removed : g.inserted, PHRASE);
     return (
-      <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : ""}`} data-kind={look} data-tone={look}>
-        <span className={panel.pin} aria-hidden="true"><KindIcon name={look} /></span>
+      <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : phrase === "" ? panel.bare : ""}`} data-kind={look} data-tone={look}>
+        <span className={panel.pin} aria-hidden="true"><KindIcon name={look} size={20} /></span>
         <div className={panel.entryBody}>
           <button type="button" className={panel.go} aria-current={here ? "step" : undefined}
             aria-description={pm.entryName(title, where, g.first, g.last)}
             onClick={() => props.onJump(g.first)}>
-            <span className={panel.ename}><strong>{title}</strong>{" "}<small className={here ? undefined : panel.quiet}>{where}</small></span>{" "}
+            <span className={panel.ename}><strong>{title}</strong>{" "}<small className={here ? undefined : panel.quiet}>{chapter === null ? where : place}</small></span>{" "}
             <span className={panel.number}>{number}</span>
           </button>
           {here && current !== null ? <Detail {...props} g={g} n={current} />
@@ -184,7 +203,7 @@ export function PanelChanges(props: ChangesProps) {
     <div ref={boxRef} className={panel.listBox} role="region" aria-label={pm.listLabel} tabIndex={0}
       onScroll={(e) => { if (windowed) setScrollTop(e.currentTarget.scrollTop); }}
       onWheel={() => { manual.current = true; }} onTouchMove={() => { manual.current = true; }}>
-      {filter !== null && at < 0 && current !== null && <p className={panel.lead}>{km.filterEmpty}</p>}
+      {filter !== undefined && filter.size > 0 && at < 0 && current !== null && <p className={panel.lead}>{km.filterEmpty}</p>}
       <ol className={panel.entries}>
         {kept !== null && draw(kept, "kept")}
         {topSpace > 0 && <li aria-hidden="true" style={{ height: topSpace }} />}
@@ -197,21 +216,20 @@ export function PanelChanges(props: ChangesProps) {
 
 function Detail({ g, n, texts, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
   const removed = g.removed.trim();
-  const long = (text: string) => (Array.from(text).length > 45 ? panel.long : "");
   return (
     <div className={panel.detail}>
-      {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{excerpt(removed, LONG)}</del></div>}
-      {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastChars(insertedUpTo(g, n, texts), PHRASE)}</span></div>}
+      {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{brief(removed, LONG)}</del></div>}
+      {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastChars(insertedUpTo(g, n, texts), LONG)}</span></div>}
       {(g.kind === "studio" || g.kind === "paste" || g.kind === "replace") && g.inserted.trim() !== "" && (
-        <div className={`${panel.diff} ${long(g.inserted)}`}><span aria-hidden="true">{pm.insertedMark}</span><ins>{excerpt(g.inserted, LONG)}</ins></div>
+        <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><ins className={panel.fragment}>{brief(g.inserted, LONG)}</ins></div>
       )}
       <div className={panel.actions}>
         {(g.annotation !== undefined || marked(g.kind)) && (
           <button type="button" className={panel.small} aria-pressed={peek} aria-label={peek ? pm.afterLabel : pm.beforeLabel} onClick={() => onPeek(!peek)}>
-            <PanelIcon name="compare" />{peek ? pm.after : pm.before}
+            <KindIcon name="compare" />{peek ? pm.after : pm.before}
           </button>
         )}
-        <button type="button" className={panel.small} aria-label={pm.repeatLabel} onClick={() => onRepeat(g)}><PanelIcon name="again" />{pm.repeat}</button>
+        <button type="button" className={panel.small} aria-label={pm.repeatLabel} onClick={() => onRepeat(g)}><KindIcon name="again" />{pm.repeat}</button>
       </div>
     </div>
   );
