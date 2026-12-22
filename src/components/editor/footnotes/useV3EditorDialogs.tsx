@@ -25,6 +25,7 @@ export function useV3EditorDialogs(
   editor: Editor | null,
   confirmedWorkSchemaVersion: number | undefined,
   Footnote: FootnoteDialogComponent = FootnoteDialog,
+  includeFirstLevelChapters = false,
 ) {
   const [request, setRequest] = useState<Request | null>(null);
   const active = editor && !editor.isDestroyed && supportsAcademicAtoms(editor.schema, confirmedWorkSchemaVersion)
@@ -138,7 +139,7 @@ export function useV3EditorDialogs(
       }
     }
   } else if (request.mode === "insert") {
-    dialog = <CrossReferenceDialog mode="insert" document={active.state.doc}
+    dialog = <CrossReferenceDialog mode="insert" document={active.state.doc} includeFirstLevelChapters={includeFirstLevelChapters}
       anchor={active.view.dom} getAnchorRect={() => active.view.coordsAtPos(active.state.selection.from)}
       onInsert={(targetId) => {
         const applied = insert({ targetId });

@@ -124,6 +124,33 @@ describe("return to the note in the work", () => {
     } finally { root.remove(); vi.unstubAllGlobals(); }
   });
 
+  it("replaces a repeated jump and releases the active resize watcher at teardown", async () => {
+    const { returnToNote, stopReturningToNote } = await import("./note-return");
+    const root = document.createElement("article");
+    root.innerHTML = '<span data-footnote tabindex="0"></span>';
+    document.body.append(root);
+    root.querySelector("span")!.scrollIntoView = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      observe() {}
+      disconnect = disconnect;
+    });
+    try {
+      expect(returnToNote(root, 1, 1)).toBe(true);
+      expect(returnToNote(root, 1, 1)).toBe(true);
+      expect(disconnect).toHaveBeenCalledOnce();
+      root.remove();
+      stopReturningToNote(root);
+      expect(disconnect).toHaveBeenCalledTimes(2);
+      document.dispatchEvent(new Event("pointerdown"));
+      expect(disconnect).toHaveBeenCalledTimes(2);
+    } finally {
+      stopReturningToNote(root);
+      root.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the submitted sheet static even when a jump handler exists", () => {
     const shown = effectiveStyle({ kind: "footnote", style: citationStyleOf("fpzg")! });
     const json = docOf([], { type: "footnote", attrs: { text: "Bilješka" } });
