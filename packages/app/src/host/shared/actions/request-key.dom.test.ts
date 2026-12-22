@@ -143,3 +143,46 @@ it("answerWithKey gives back the very answer or throws the very error, and keeps
   await run(yes);
   expect(keys[4]).not.toBe(keys[0]);
 });
+
+const FULL = {
+  title: "Naslov", body: "Tekst", pinned: false, version: 1, groupId: null, participantIds: ["a", "b"],
+  schedule: { from: "2030-01-01", to: null }, file: { name: "a.docx", size: 10, sha256: "aa" },
+};
+it.each([
+  ["title", { title: "Naslov." }],
+  ["body", { body: "Tekst " }],
+  ["pinned", { pinned: true }],
+  ["version", { version: 2 }],
+  ["groupId", { groupId: "g" }],
+  ["a left out field", { groupId: undefined }],
+  ["an added participant", { participantIds: ["a", "b", "c"] }],
+  ["the order of participants", { participantIds: ["b", "a"] }],
+  ["a nested field", { schedule: { from: "2030-01-01", to: "2030-01-02" } }],
+  ["the file name", { file: { ...FULL.file, name: "b.docx" } }],
+  ["the file size", { file: { ...FULL.file, size: 11 } }],
+  ["the file digest", { file: { ...FULL.file, sha256: "ab" } }],
+])("a change of %s gives a new key while the first outcome is unknown", async (_, change) => {
+  open(FULL);
+  const first = await attempt("lost");
+  open({ ...FULL });
+  expect(await attempt("lost")).toBe(first);
+  open({ ...FULL, ...change });
+  expect(await attempt("lost")).not.toBe(first);
+});
+
+it.each([409, 422])("a %i discards the key of the same content, also after a lost answer", async (status) => {
+  open(FULL);
+  const first = await attempt("lost");
+  expect(await attempt(no(status))).toBe(first);
+  expect(await attempt(yes)).not.toBe(first);
+});
+
+it("refuses a file or a form as content, since two of them would read the same, and sends nothing", async () => {
+  const form = new FormData();
+  form.set("text", "a");
+  for (const content of [new File(["a"], "a.docx"), { file: new Blob(["a"]) }, form, { bytes: new Uint8Array([1]) }]) {
+    let sent = 0;
+    await expect(answerWithKey(operation, content, async () => { sent += 1; return yes; })).rejects.toThrow(TypeError);
+    expect(sent).toBe(0);
+  }
+});

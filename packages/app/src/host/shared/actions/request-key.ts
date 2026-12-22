@@ -12,11 +12,16 @@ type Slot = { session: string | null; content: string; key: string; open: number
 // In memory on purpose: content may be personal, so it never goes to browser storage. A full page load forgets the key.
 const slots = new Map<string, Slot>();
 
-/** Same data, same text: key order and undefined fields do not count, as on the wire. */
-const fingerprint = (content: unknown): string => JSON.stringify(content, (_, value: unknown) =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : value) ?? "";
+/**
+ * Same data, same text: key order and undefined fields do not count, as on the wire. A file or a form would read as
+ * `{}`, so another file would go with the old key: such content is refused before anything is sent.
+ */
+const fingerprint = (content: unknown): string => JSON.stringify(content, (_, value: unknown) => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== null && Object.getPrototypeOf(proto) !== null) throw new TypeError("requestKey content must be plain data; describe a file by its name, size and digest");
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)));
+}) ?? "";
 
 function take(operation: string, content: unknown): Slot {
   const session = currentSession(browserMarkStore())?.tag ?? null;
