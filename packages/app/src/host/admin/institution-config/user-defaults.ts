@@ -1,5 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite } from "../../shared/actions/write-outcome";
+
 const CATALOGUE = "settings.catalogue.get";
 const VALUES = "settings.values.get";
 const SAVE = "settings.values.put";
@@ -125,18 +127,13 @@ export type SaveDefaultResult = { kind: "saved"; changed: boolean } | { kind: "i
 /** Sets the start value and the lock of one key. `value` null with no lock removes the row, so the built-in value holds again. */
 export async function saveUserDefault(row: UserDefaultRow, value: DefaultValue | null, locked: boolean, options?: ApiOptions): Promise<SaveDefaultResult> {
   if (!checkDefault(row, value) || (locked && value === null)) return { kind: "invalid" };
-  try {
-    const result = await createApi(options)(SAVE, { params: undefined, query: undefined, body: { level: LEVEL, course: null, key: row.key, value, locked, min: row.range.min, max: row.range.max } });
-    if (result.ok) return { kind: "saved", changed: result.body.changed };
-    if (result.status === 404) return { kind: "denied" };
-    if (result.status === 409) return { kind: "bound" };
-    if (result.status === 422) return { kind: "invalid" };
-    // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable", like the operator page.
-    if (result.status >= 500 || (result.status >= 200 && result.status < 300)) return { kind: "unconfirmed" };
-  } catch {
-    return { kind: "unconfirmed" };
-  }
-  return { kind: "unavailable" };
+  const outcome = await settleWrite(() => createApi(options)(SAVE, { params: undefined, query: undefined, body: { level: LEVEL, course: null, key: row.key, value, locked, min: row.range.min, max: row.range.max } }));
+  if (outcome.kind === "done") return { kind: "saved", changed: outcome.result.body.changed };
+  if (outcome.kind === "unconfirmed") return outcome;
+  if (outcome.status === 404) return { kind: "denied" };
+  if (outcome.status === 409) return { kind: "bound" };
+  // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable", like the operator page.
+  return { kind: outcome.status === 422 ? "invalid" : "unavailable" };
 }
 
 /** Whether the row differs from what is stored, so a save with nothing to say is not sent. */
