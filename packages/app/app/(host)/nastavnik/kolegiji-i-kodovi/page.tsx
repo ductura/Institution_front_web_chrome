@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import CourseCodesRoot from "../../../../src/host/nastavnik/kolegiji/CourseCodesRoot";
+import CourseCodesRoot from "../../../../src/host/teacher/kolegiji/CourseCodesRoot";
 
 // FUN-NAV-KOLEGIJI-KODOVI: "Kolegiji i kodovi za upis", the teacher's courses and the state of their enrolment codes.
 // NZ-1 (WEB-NUZ-NZ): a link that still carries a query (`?objava=prekinuta&kolegij=…&zadatak=…`, `?pokusaj=…`) is the
