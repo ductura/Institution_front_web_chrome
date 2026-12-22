@@ -13,7 +13,7 @@ import { LocalDocumentSaver } from "@/lib/journal/local-document-saver";
 import { DOC, journalKit, json } from "@/lib/sync/evidence-test-kit";
 
 import {
-  createDocumentSaver, evidenceNotice, saveAnnouncement, snapshotSpeaks, stoppedSaved, submittedOf, writingClosed,
+  createDocumentSaver, deviceLacksText, evidenceNotice, saveAnnouncement, snapshotSpeaks, stoppedSaved, submittedOf, writingClosed,
 } from "./document-saver";
 import { EvidenceSession } from "./evidence-session";
 
@@ -27,6 +27,17 @@ const { open: openJournal, cleanup } = journalKit("d");
 afterEach(async () => {
   await cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("whether the typed text is not on the device yet", () => {
+  it.each([
+    ["EDITING", null, true], ["SAVING_LOCAL", null, true], ["ERROR", "quota", true], ["LOCAL_DURABLE", "unavailable", true],
+    ["LOCAL_DURABLE", null, false], ["SYNCING", null, false], ["SYNCED", null, false],
+    // A refused send or a stopped record: the text itself is saved here.
+    ["ERROR", null, false],
+  ] as const)("%s with failure %s: %s", (state, failure, lacks) => {
+    expect(deviceLacksText({ state, failure })).toBe(lacks);
+  });
 });
 
 const TEXT: CanonicalDocument = (() => {
