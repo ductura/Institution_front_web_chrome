@@ -184,13 +184,14 @@ describe("sources and language", () => {
   });
 
   it("reads the language of this work only, and never guesses it", async () => {
-    const answer = (status: number, body: unknown) => async () => ({ ok: status === 200, status, body });
+    type Call = Parameters<typeof readWorkLanguage>[0];
+    const answer = (status: number, body: unknown) => (async () => ({ ok: status === 200, status, body })) as unknown as Call;
     const works = { works: [{ assignmentId: "a", language: "hr" }, { assignmentId: "b", language: "en" }] };
     expect(await readWorkLanguage(answer(200, works), "b")).toBe("en");
     expect(await readWorkLanguage(answer(200, works), "tudji")).toBeNull();
     expect(await readWorkLanguage(answer(401, {}), "b")).toBeNull();
-    expect(await readWorkLanguage(answer(200, { works: [null] }), "b")).toBeNull();
-    expect(await readWorkLanguage(async () => { throw new Error("net"); }, "b")).toBeNull();
+    expect(await readWorkLanguage(answer(200, { works: [] }), "b")).toBeNull();
+    expect(await readWorkLanguage((async () => { throw new Error("net"); }) as unknown as Call, "b")).toBeNull();
   });
 });
 

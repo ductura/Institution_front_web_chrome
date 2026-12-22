@@ -117,19 +117,11 @@ export function buildLatexOf(editor: Editor | null, schemaVersion: number | unde
   return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: texCitationsOf(style.style, candidate.doc.sources) }) };
 }
 
-/** The one read the export needs for the work's language (the signed-in student's own works). */
-export type WorksCall = (
-  id: "student-work.works.get", input: { params: undefined; query: undefined; body: undefined },
-) => Promise<{ readonly ok: boolean; readonly status: number; readonly body?: unknown }>;
-
 /** The language of the work of `assignmentId`; null when the server does not say (never guessed). */
-export async function readWorkLanguage(call: WorksCall, assignmentId: string): Promise<TexLanguage | null> {
+export async function readWorkLanguage(call: ReturnType<typeof createApi>, assignmentId: string): Promise<TexLanguage | null> {
   try {
     const answer = await call("student-work.works.get", { params: undefined, query: undefined, body: undefined });
-    const works = (answer.body as { works?: unknown } | null | undefined)?.works;
-    if (!answer.ok || answer.status !== 200 || !Array.isArray(works)) return null;
-    const work = (works as ({ assignmentId?: unknown; language?: unknown } | null)[]).find((w) => w?.assignmentId === assignmentId);
-    return work?.language === "hr" || work?.language === "en" ? work.language : null;
+    return answer.ok ? answer.body.works.find((w) => w.assignmentId === assignmentId)?.language ?? null : null;
   } catch {
     return null;
   }
@@ -138,7 +130,7 @@ export async function readWorkLanguage(call: WorksCall, assignmentId: string): P
 /** The language of the work on the page; Croatian where the address names no work. */
 async function liveWorkLanguage(): Promise<TexLanguage | null> {
   const assignmentId = assignmentIdFromPath(window.location.pathname);
-  return assignmentId === null ? "hr" : readWorkLanguage(createApi() as unknown as WorksCall, assignmentId);
+  return assignmentId === null ? "hr" : readWorkLanguage(createApi(), assignmentId);
 }
 
 /** The files of the list of sources that go into the package, next to rad.tex. */
