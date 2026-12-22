@@ -25,7 +25,7 @@
 // The run's workflow and every script it ran are then the ones in this tree:
 // a lie in that run is in the code under review here. No base or head that a
 // marker names plays a part (ductura/sigurnosni-nalazi#96).
-// A job group (test, ui, app, sistem) counts as green only when it ran in
+// A job group (test, ui, preglednik, app, sistem) counts as green only when it ran in
 // that run and the newest attempt of every one of its jobs (all shards)
 // succeeded (a partial re-run lists only what it re-ran, so all attempts are read);
 // ui with the src/client checks only when GitHub reports both src/client
@@ -47,8 +47,8 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const WORKFLOW = ".github/workflows/ci.yml";
-export const GROUPS = ["test", "ui", "app", "sistem"];
-export const KEYS = ["test", "client", "ui", "app", "app-build", "baselines", "sistem", "build"];
+export const GROUPS = ["test", "ui", "preglednik", "app", "sistem"];
+export const KEYS = ["test", "client", "ui", "preglednik", "app", "app-build", "baselines", "sistem", "build"];
 export const BASE_BRANCH = "main";
 /** The two steps of the ui part `checks` that hold the src/client checks (ci.yml). */
 export const CLIENT_STEPS = ["Typecheck of src/client", "Tests of src/client"];

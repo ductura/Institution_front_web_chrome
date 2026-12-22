@@ -1555,10 +1555,20 @@ test.describe("Touch navigation", () => {
     const manuscript = page.getByRole("textbox", { name: "Tekst rada" });
     await expect(manuscript).toContainText(text);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    for (const [width, height] of [[390,844],[844,390],[320,568],[568,320],[1440,900]] as const) {
+    for (const [width, height] of [[390,844],[844,390],[320,568],[568,320],[768,1024],[1440,900]] as const) {
       await page.setViewportSize({ width, height });
       await expect(button("Studio")).toBeInViewport({ ratio: 0.99 });
       await expect(button("Prikaz studenta")).toBeInViewport({ ratio: 0.99 });
+      if (width <= 1050) {
+        await expect.poll(() => button("Prikaz studenta").evaluate(el => {
+          const header = el.closest("header")!;
+          const controls = Array.from(header.querySelectorAll("button")).filter(b => !b.closest("nav"));
+          return controls.length === 5 && header.scrollWidth <= header.clientWidth + 1 && controls.every(b => {
+            const r = b.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          });
+        })).toBe(true);
+      }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await page.screenshot({path: `test-results/editor-roles/mentor-${width}.jpg`, quality: 90, animations: "disabled", caret: "hide"});
       await button("Prikaz studenta").tap();

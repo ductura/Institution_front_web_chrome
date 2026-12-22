@@ -234,6 +234,23 @@ describe("in a browser DOM", () => {
     expect(host.querySelector<HTMLInputElement>('input[type="datetime-local"]')!.value).toMatch(/T18:15$/);
   });
 
+  it.each(["America/New_York", "Europe/London", "Pacific/Auckland"])("an empty field opens on today in Zagreb on a device in %s", async (zone) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    const instant = zone === "Pacific/Auckland" ? "2027-07-01T13:00:00Z" : "2027-07-01T22:30:00Z"; // 1 July 15:00, 2 July 00:30 in Zagreb
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(instant) });
+    try {
+      const host = await mount(<TextField label="Rok" type="date" />);
+      await click(opener(host));
+      await frame();
+      expect((document.activeElement as HTMLElement).dataset.day).toBe(zone === "Pacific/Auckland" ? "2027-07-01" : "2027-07-02");
+    } finally {
+      vi.useRealTimers();
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
   it("time has no calendar button", async () => {
     const host = await mount(<TextField label="Sat" type="time" defaultValue="14:30" />);
     expect(opener(host)).toBeNull();

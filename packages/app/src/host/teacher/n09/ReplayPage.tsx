@@ -568,7 +568,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
   const annotation = change === null || held ? null : annotationLabel(change);
-  const tag = change === null || held ? null : annotation ?? sourceTag(change.source).text;
+  const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {

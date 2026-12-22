@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { openWorkFolds } from "./fixtures/folds";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WORK = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e701";
@@ -37,7 +38,7 @@ async function serve(page: Page, role: "student" | "teacher") {
   const asked: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: role === "student"
-      ? { role, displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }
+      ? me({ roles: [role], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })
       : { ...teacherProfile, roles: ["teacher"] },
   }));
   await page.route(`**/api/v1/works/${WORK}/milestone-versions`, (route) => route.fulfill({

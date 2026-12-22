@@ -1,18 +1,31 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
+import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
 import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
 
 describePageOnFailure();
 
-async function save(page: Page, addition: string) {
+async function save(page: Page, addition: string, offline = false) {
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
   await expect(editor).toBeEditable({ timeout: 30_000 });
   await dismissGuide(page);
   await editor.click();
   await page.keyboard.press('Control+End');
+  const chip = page.locator('footer[aria-label="Stanje rada"] [data-tone]').first();
+  if (offline) {
+    await page.context().setOffline(true);
+    try {
+      await page.keyboard.insertText(addition);
+      await expect(editor).toContainText(addition.trim());
+      await expect(chip).toContainText('Izvan mreže, spremljeno na uređaju', { timeout: 20_000 });
+    } catch (error) {
+      await page.context().setOffline(false);
+      throw error;
+    }
+  }
   const [commit] = await Promise.all([
     page.waitForResponse(response => {
       if (response.url() !== webOrigin + '/api/v1/evidence/commit' || response.request().method() !== 'POST'
@@ -20,16 +33,28 @@ async function save(page: Page, addition: string) {
       const snapshot = response.request().postDataJSON()?.document;
       return typeof snapshot === 'string' && Buffer.from(snapshot, 'base64').toString('utf8').includes(addition.trim());
     }, { timeout: 30_000 }),
-    page.keyboard.insertText(addition),
+    offline ? page.context().setOffline(false) : page.keyboard.insertText(addition),
   ]);
   expect(commit.status()).toBe(200);
   const { documentId, document } = commit.request().postDataJSON();
   const { revision } = await commit.json();
   expect(revision).toBeGreaterThan(0);
-  await expect(page.locator('footer[aria-label="Stanje rada"] [data-tone]').first())
-    .toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
+  await expect(chip).toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
   return { documentId: documentId as string, revision: revision as number,
     artifactSha256: createHash('sha256').update(Buffer.from(document, 'base64')).digest('hex') };
+}
+
+async function replay(page: Page, documentId: string) {
+  const answer = await page.evaluate(async (documentId) => {
+    const response = await fetch('/api/v1/evidence/replay', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'ductus-protocol': '1' },
+      body: JSON.stringify({ documentId, from: 0 }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, documentId);
+  expect(answer.status).toBe(200);
+  expect(answer.body).toMatchObject({ replayFormat: 'ductus-evidence-replay-v1', next: null });
+  return answer.body;
 }
 
 async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnType<typeof save>>) {
@@ -41,7 +66,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
   await expect(confirmation).toBeVisible();
   expect(await confirmation.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const [submitted] = await Promise.all([
-    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v2' && r.request().method() === 'POST'),
+    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v3' && r.request().method() === 'POST'),
     confirmation.getByRole('button', { name: 'Predaj rad', exact: true }).click(),
   ]);
   expect(submitted.status()).toBe(200);
@@ -65,8 +90,15 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     });
     await signInDemoStudent(student, 'demo-student-12');
     const path = await enrolAndStartWork(student, code, assignmentId);
-    const original = 'Kišni vrt kratko zadržava vodu.';
-    const first = await save(student, original);
+    const opening = 'Kišni vrt kratko';
+    const offline = ' zadržava vodu.';
+    const original = opening + offline;
+    const initial = await save(student, opening);
+    const first = await save(student, offline, true);
+    expect(first.documentId).toBe(initial.documentId);
+    expect(first.revision).toBeGreaterThan(initial.revision);
+    await student.reload();
+    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original, { timeout: 30_000 });
     const firstId = await submit(student, assignmentId, first);
     const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
     const plans = work + '/revision-plans';
@@ -90,6 +122,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
       form.getByRole('button', { name: 'Dodaj komentar', exact: true }).click(),
     ]);
     expect(created.status()).toBe(200);
+    expect(created.request().postDataJSON()).toMatchObject({ documentId: first.documentId, revision: first.revision });
     const { id: threadId } = await created.json();
     expect(threadId).toEqual(expect.any(String));
     const openPlan = teacher.getByRole('button', { name: /^Plan.*1/ }).first();
@@ -115,6 +148,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
       teacher.getByRole('dialog', { name: 'Zatražiti doradu?' }).getByRole('button', { name: 'Pošalji zahtjev' }).click(),
     ]);
     expect(returned.status()).toBe(200);
+    expect(returned.request().postDataJSON()).toMatchObject({ expectedSubmissionId: firstId });
     expect(await returned.json()).toMatchObject({ state: 'returned_for_revision', comment: expect.stringContaining(comment) });
 
     await student.goto(path);
@@ -253,6 +287,23 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await Promise.all([check(teacher), check(student)]);
     await expect(start).toHaveCount(0);
     expect(writes).toEqual([secondId]);
+
+    await test.step('Obje uloge vide istu reprodukciju do prihvaćene predaje', async () => {
+      const [own, reviewed] = await Promise.all([replay(student, second.documentId), replay(teacher, second.documentId)]);
+      expect(reviewed).toEqual(own);
+      const hashes = own.segments.map((segment: string) => {
+        const event = JSON.parse(segment);
+        expect(event.documentId).toBe(second.documentId);
+        return event.finalDocumentHash;
+      });
+      expect(hashes).toEqual([initial.artifactSha256, first.artifactSha256, second.artifactSha256]);
+      expect(own.head.segmentHash).toBe(createHash('sha256').update(own.segments.at(-1)).digest('hex'));
+      await teacher.goto(teacherPath + '/reprodukcija');
+      await teacher.getByRole('button', { name: replayText.popOpen, exact: true }).click();
+      await expect(teacher.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(teacher.getByText(replayText.error, { exact: true })).toHaveCount(0);
+      await expect(teacher.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+    });
   } finally {
     await teacherContext.close();
   }

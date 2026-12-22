@@ -25,6 +25,8 @@ import { replayLink } from "../../../teacher/n09/entry";
 import styles from "../../../submitted/overview.module.css";
 import SheetSummary from "../sheet/SheetSummary";
 import { historyText } from "../history/messages.hr";
+import { submittedNotices } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
+import { warningsOf } from "../length/submitted-warnings";
 
 /** What the page reads for a submitted work; the server's routes by default, recorded ones in tests. */
 export type SubmittedPorts = {
@@ -57,7 +59,7 @@ export type SubmittedReceiptProps = Omit<ReceiptScreenProps, "summary" | "given"
 };
 
 export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, course, ...screen }: SubmittedReceiptProps) {
-  const { assignmentId, revision } = screen.read.receipt.payload;
+  const { assignmentId, revision, submissionId } = screen.read.receipt.payload;
   const online = useOnline();
   const { gate } = useDeclarationGate(assignmentId, ports.gate);
   const [notes, setNotes] = useState<NotesRead>({ kind: "loading" });
@@ -116,7 +118,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
         <a href="#povijest-predaja">{historyText.title}</a>
       </SubmittedOverview>
       <div className={styles.receipt} id="potvrda-rada" tabIndex={-1}>
-        <ReceiptScreen {...screen} given={given} code={code} summary={<>
+        <ReceiptScreen {...screen} given={given} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
           <SummaryPanel replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}

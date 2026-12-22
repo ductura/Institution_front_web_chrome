@@ -3,8 +3,14 @@
 // in a dialog, and the stopped app shows the entry screen with the operator's message to everyone.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+// The platform operator is no role of the institution: the session carries it as a field of its own (SRV #1865).
+const ME = (accounts: string[]) => me({
+  roles: accounts.filter((account) => account !== "operator"),
+  ...(accounts.includes("operator") ? { operator: true } : {}),
+  displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },
+});
 const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/notifications/mentorship-opened", "/api/v1/notifications/muted-kinds", "/api/v1/profile/interface-locale"];
 const ACTOR = "0a000000-0000-4000-8000-000000000071";
 const INSTITUTION = "0a000000-0000-4000-8000-000000000001";
@@ -37,7 +43,7 @@ const serious = async (page: Page) =>
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
 test("OPER-PREKIDAC: the operator stops the app with a reason and the confirmation; the log shows the change", async ({ page }) => {
-  const puts = await fakeServer(page, ["network_engineer"]);
+  const puts = await fakeServer(page, ["operator"]);
   await page.goto("/aplikacija/operater/prekidac-aplikacije");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prekidač aplikacije");
   await expect(page.locator('[data-e2="app-switch-state"]')).toHaveAttribute("data-state", "running");
@@ -59,8 +65,8 @@ test("OPER-PREKIDAC: the operator stops the app with a reason and the confirmati
   await expect(page.getByRole("table")).toContainText("Planirana nadogradnja baze.");
 });
 
-test("OPER-PREKIDAC: the faculty's administrator, a teacher and a student are refused the switch", async ({ page }) => {
-  for (const roles of [["institution_admin"], ["teacher"], ["student"]]) {
+test("OPER-PREKIDAC: the network engineer, the faculty's administrator, a teacher and a student are refused the switch", async ({ page }) => {
+  for (const roles of [["network_engineer"], ["institution_admin"], ["teacher"], ["student"]]) {
     await page.unrouteAll();
     const puts = await fakeServer(page, roles);
     await page.goto("/aplikacija/operater/prekidac-aplikacije");
@@ -70,7 +76,7 @@ test("OPER-PREKIDAC: the faculty's administrator, a teacher and a student are re
 });
 
 test("OPER-PREKIDAC: the operator reaches the switch from the system state", async ({ page }) => {
-  await fakeServer(page, ["network_engineer"]);
+  await fakeServer(page, ["operator"]);
   await page.goto("/aplikacija/operater/stanje-sustava");
   await expect(page.getByRole("link", { name: "Prekidač aplikacije" })).toHaveAttribute("href", "/aplikacija/operater/prekidac-aplikacije");
 });
@@ -92,7 +98,7 @@ test("OPER-PREKIDAC: while stopped the operator still opens the switch and start
   await page.route("**/api/v1/**", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/api/v1/app-state")) return route.fulfill({ json: { state: "stopped", message: CHANGE.message, changedAt: CHANGE.changedAt } });
-    if (url.pathname.endsWith("/api/v1/me")) return route.fulfill({ json: ME(["network_engineer"]) });
+    if (url.pathname.endsWith("/api/v1/me")) return route.fulfill({ json: ME(["operator"]) });
     if (url.pathname.endsWith("/api/v1/ops/app-state")) {
       if (route.request().method() !== "PUT") return route.fulfill({ json: STOPPED });
       puts.push(route.request().postDataJSON());

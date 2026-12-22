@@ -284,6 +284,10 @@ describe("watchClosedBySubmission (F-155)", () => {
     expect((await heard(`${COMMIT}/v4/x`, async () => true)).asked).toBe(0);
   });
 
+  it("hears the paste commit's not_accepting as the commit's (PASTE-IZVOR)", async () => {
+    expect((await heard(`${COMMIT}/paste`, async () => true)).fired).toBe(1);
+  });
+
   it("closes nothing when the server says not submitted or cannot be asked", async () => {
     expect((await heard(COMMIT, async () => false)).fired).toBe(0);
     expect((await heard(COMMIT, async () => { throw new Error("invented outage"); })).fired).toBe(0);
