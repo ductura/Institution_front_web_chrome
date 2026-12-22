@@ -24,6 +24,7 @@ export function ExportDialog({ title }: { title: string }) {
   const toast = useStudentToast();
   useDialogRequest("export", () => { setManual(null); setOpen(true); });
   const page = useDialogOffered("pageFormat");
+  const evidence = useDialogOffered("evidence");
   const live = !!editor && !editor.isDestroyed;
   const close = () => { setOpen(false); setManual(null); };
 
@@ -70,6 +71,7 @@ export function ExportDialog({ title }: { title: string }) {
           {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
           {live && <OglEntry icon="Copy" title={t.copy.title} small={t.copy.note} onClick={() => { void copy(); }} />}
           {page && <OglEntry icon="FileText" title={t.page.title} small={t.page.note} onClick={() => { close(); requestDialog("pageFormat"); }} />}
+          {evidence && <OglEntry icon="FileDown" title={t.evidence.title} small={t.evidence.note} onClick={() => { close(); requestDialog("evidence"); }} />}
           <OglNote>{t.note}</OglNote>
         </>
       )}

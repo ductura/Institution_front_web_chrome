@@ -7,6 +7,7 @@ export const oglAlatiHr = {
     txt: { title: "Običan tekst", note: "TXT" },
     copy: { title: "Stavi tekst u međuspremnik", note: "Odabrani dio ili cijeli rad" },
     page: { title: "Oblik stranice", note: "Margine, prored i numeriranje" },
+    evidence: { title: "Preuzmi svoju evidenciju", note: "Nije predaja" },
     note: "Komentari, osobne bilješke, isječci i povijest ostaju izvan dokumenta. Provjeri prijelome i navode u završnoj datoteci.",
     close: "Zatvori",
     txtStarted: "Datoteka je spremljena na uređaju.",

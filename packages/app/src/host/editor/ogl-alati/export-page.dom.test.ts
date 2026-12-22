@@ -20,7 +20,7 @@ const show = () => {
   act(() => root!.render(createElement(ExportDialog, { title: "Rad" })));
   act(() => { requestDialog("export"); });
 };
-const row = () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(oglAlatiHr.export.page.title));
+const row = (title: string = oglAlatiHr.export.page.title) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(title));
 
 describe("the export window's row for the page format", () => {
   it("closes the export and asks for the page format window", () => {
@@ -43,5 +43,29 @@ describe("the export window's row for the page format", () => {
     show();
     expect(document.querySelector("dialog")).not.toBeNull();
     expect(row()).toBeUndefined();
+  });
+});
+
+// NF-S-EVID-IZVOZ-WEB: once "Izvezi" is folded off the bar, this window is the only way to the evidence.
+describe("the export window's row for the student's evidence", () => {
+  it("closes the export and asks for the evidence window", () => {
+    const asked: string[] = [];
+    const heard = (e: Event) => { asked.push((e as CustomEvent<string>).detail); };
+    const withdraw = offerDialog("evidence");
+    try {
+      show();
+      document.addEventListener("ductura:editor-dialog", heard);
+      act(() => row(oglAlatiHr.export.evidence.title)!.click());
+      expect(asked).toEqual(["evidence"]);
+      expect(document.querySelector("dialog")).toBeNull();
+    } finally {
+      act(() => withdraw());
+      document.removeEventListener("ductura:editor-dialog", heard);
+    }
+  });
+
+  it("is absent until the work's document is known", () => {
+    show();
+    expect(row(oglAlatiHr.export.evidence.title)).toBeUndefined();
   });
 });
