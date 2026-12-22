@@ -121,6 +121,11 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();
+  // The rows of the sessions stay closed under the track until they are asked for.
+  const rows = player.locator('button[aria-controls="rp-lanes"]');
+  await expect(rows).toHaveAttribute('aria-expanded', 'false');
+  await rows.click();
+  await expect(rows).toHaveAttribute('aria-expanded', 'true');
   // The shared timeline starts with the session overview. Its existing display-level control
   // opens the annotated rail without changing the replay or its underlying evidence.
   await player.getByRole('combobox', { name: 'Razina prikaza', exact: true }).selectOption({ label: 'Oznake i legenda' });

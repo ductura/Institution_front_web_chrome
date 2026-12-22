@@ -59,7 +59,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
     return <div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
-        player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} />
+        player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} />
     </Suspense></div>;
   }
   return <>
