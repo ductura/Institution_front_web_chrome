@@ -1,10 +1,11 @@
 // ARH-D2: /ustanova/zahtjevi-za-brisanje over a fake institution server (page.route). The waiting requests, a decision
 // after a confirmation, and what the administrator sees when the server refuses. Made-up example data only.
 import AxeBuilder from "@axe-core/playwright";
+import { me } from "./fixtures/me";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ADDRESS = "/aplikacija/ustanova/zahtjevi-za-brisanje";
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => me({ roles: [role], displayName: "Ana Ogledna", institution: { displayName: "Ogledni fakultet za testove" } });
 const FIRST = "11111111-1111-4111-8111-111111111111";
 const SECOND = "22222222-2222-4222-8222-222222222222";
 const refusal = (status: number, code: string) => ({ status, json: { error: code, code, messageKey: `errors.${code}`, status } });

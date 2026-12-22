@@ -2,6 +2,7 @@
 // its state. Every person, course and identifier here is invented; the server is faked per test and keeps the state.
 import AxeBuilder from "@axe-core/playwright";
 import { setTheme } from "./a11y/check";
+import { me } from "./fixtures/me";
 import { expect, test, type Page } from "./fixtures/test";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -21,7 +22,7 @@ async function student(page: Page) {
   let trash = [{ documentId: TRASHED, trashedAt: "2099-12-01T11:00:00.000Z", purgeAfter: "2099-12-31T11:00:00.000Z" }];
   const requests = [request(1, PENDING, "pending", null), request(2, REJECTED, "rejected", "2026-12-05T10:00:00.000Z")];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/archive", (route) => route.fulfill({ json: { works: [
     work(DRAFT, 1, "Esej o oglednom gradu", false), work(TRASHED, 2, "Osvrt na ogledni film", false),
