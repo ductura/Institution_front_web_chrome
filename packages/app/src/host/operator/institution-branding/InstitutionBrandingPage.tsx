@@ -17,7 +17,8 @@ const trimmedOrNull = (value: string) => (value.trim() === "" ? null : value.tri
 /**
  * WEB-USTANOVA-ZNAK: the institution's display mark. Read by everyone with a session of the
  * institution; written only by its administrator (the server decides, and the screen is read-only
- * for any other role). The outcome of a save, and a refused file, are announced in one live region.
+ * for any other role). A saved mark is announced as a status; a refused file, a problem in the form, a refusal and
+ * an unknown outcome as an alert.
  */
 export default function InstitutionBrandingPage() {
   const { role } = useHost();
@@ -56,19 +57,20 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [problems, setProblems] = useState<{ file?: string; label?: string; source?: string; note?: string }>({});
-  const [announce, setAnnounce] = useState("");
+  const [said, setSaid] = useState<{ role: "status" | "alert"; text: string } | null>(null);
+  const setAlert = (text: string) => setSaid(text === "" ? null : { role: "alert", text });
   const [busy, setBusy] = useState(false);
   const fileId = useId();
 
   const choose = async (file: File | undefined) => {
-    setAnnounce("");
+    setAlert("");
     if (file === undefined) { setChosen(null); setProblems((p) => ({ ...p, file: undefined })); return; }
     const check = await checkLogoFile(file);
     if (!check.ok) {
       const message = t.upload[check.problem];
       setChosen(null);
       setProblems((p) => ({ ...p, file: message }));
-      setAnnounce(message);
+      setAlert(message);
       return;
     }
     setChosen({ ...check, name: file.name });
@@ -87,10 +89,10 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
     if (saved.logo !== null && chosen === null && !removeLogo) found.file = t.problems.keepLogo;
     setProblems(found);
     const first = found.label ?? found.source ?? found.note ?? found.file;
-    if (first !== undefined) { setAnnounce(first); return; }
+    if (first !== undefined) { setAlert(first); return; }
 
     setBusy(true);
-    setAnnounce("");
+    setAlert("");
     const outcome = await saveBranding({
       shortLabel: label.trim(),
       universityNameHr: trimmedOrNull(nameHr),
@@ -107,7 +109,8 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
       setRemoveLogo(false);
       setProblems({});
     }
-    setAnnounce(outcome.kind === "saved" ? t.outcome.saved : t.outcome[outcome.kind]);
+    if (outcome.kind === "saved") setSaid({ role: "status", text: t.outcome.saved });
+    else setAlert(t.outcome[outcome.kind]);
   };
 
   return (
@@ -150,7 +153,8 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
           {canEdit && <div className={fields.actions}><Button type="submit" busy={busy} busyLabel={t.saving}>{t.save}</Button></div>}
         </form>
       </Card>
-      <p role="status" aria-live="polite" aria-atomic="true">{announce}</p>
+      <p role="status" aria-live="polite" aria-atomic="true">{said?.role === "status" ? said.text : ""}</p>
+      <p role="alert">{said?.role === "alert" ? said.text : ""}</p>
     </>
   );
 }
