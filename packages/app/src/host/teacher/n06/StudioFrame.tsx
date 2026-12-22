@@ -25,6 +25,7 @@ import { Icon } from "./StudioIcons";
 import { TeacherReadAloud } from "./TeacherReadAloud";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
+import SubmittedRail, { type SubmittedTab } from "./SubmittedRail";
 import { MentorButton, MentorTools, useMentorTools } from "./MentorTools";
 import StudioDialog from "./StudioDialog";
 import { PlanContext, usePlanChoices } from "./PlanContext";
@@ -73,6 +74,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const [focus, setFocus] = useState(false);
   const [preview, setPreview] = useState(false);
   const [scale, setScale] = useState(100);
+  const [tab, setTab] = useState<SubmittedTab>("contents");
   const narrow = useNarrow("(max-width: 1050px)");
   const paper = useSheetTheme();
   const typography = useReviewTypography();
@@ -137,6 +139,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
+    if (tool === "comments") setTab("comments");
+    else if (["mentor", "tools", "sources", "criteria", "grade"].includes(tool)) setTab("tools");
     if (tool === "voice") {
       close();
       requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>("[data-teacher-voice]")?.click());
@@ -226,27 +230,58 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const confirmed = readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version
     ? receipt : null;
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
+  // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
+  const predano = !!confirmed;
+  const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
+  const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
+    <summary>
+      <Icon name="check" size={16} />
+      <span>Predani rad V{confirmed.version}</span>
+      <span>Sesije i alati</span>
+      <Icon name="down" size={15} />
+    </summary>
+    <SubmittedOverview key={documentId + ":" + confirmed.version} role="teacher" revision={confirmed.version} submittedAt={confirmed.submittedAt}
+      sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
+      <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
+      <a href={workHref + "/usporedba"}>Usporedi verzije</a>
+      <a href={workHref + "/sazetak"}>Sažetak procesa</a>
+      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("plan")}>Plan dorade</button>
+      <button type="button" onClick={() => reveal("facts")}>Predaja i dorada</button>
+      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("versions")}>Predane verzije</button>
+      <ConsultationsLink href={workHref + "/konzultacije"} documentId={documentId}>Zapisnici konzultacija</ConsultationsLink>
+    </SubmittedOverview>
+  </details>;
+  const commentsTool = <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>;
+  const mentorTool = <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{!preview && confirmed && !emptyDraft && <MentorButton open={() => mentor.show("menu")} />}{aside}</div>;
+  const sourcesTool = below != null && <div data-tool="sources" tabIndex={-1} className={s.sources}>{below}</div>;
   const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
     <ReviewTextProvider documentId={documentId} doc={reviewDocument} edition={studioEdition}>
-    <div ref={root} className={s.frame} data-focus={reading} data-preview={preview} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
+    <div ref={root} className={s.frame} data-focus={reading} data-preview={preview} data-host={host} data-collapsed={collapsed} data-drawer={drawer}
+      data-layout={predano ? "predano" : undefined}>
       <header className={s.header}>
         <div className={s.identity}>
-          <button className={s.mobile} aria-label="Sadržaj i alati" aria-expanded={drawer === "left"} onClick={(event) => { drawerTrigger.current = event.currentTarget; setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
+          <button className={s.mobile} aria-label="Sadržaj i alati" aria-expanded={drawer === (predano ? "right" : "left")} onClick={(event) => {
+            drawerTrigger.current = event.currentTarget; setFocus(false); setPreview(false);
+            if (predano) setTab("contents");
+            setDrawer(predano ? "right" : "left");
+          }}><Icon name="menu" /></button>
           <button className={s.brand} aria-label="Ductura, glavna navigacija" aria-expanded={host} onClick={() => setHost(!host)}>
             <DucturaMark /><span>Ductura</span>
           </button>
+          {predano && <span className={s.place}>Predani rad</span>}
         </div>
         <nav className={s.tabs} aria-label={t.linksLabel}>
-          <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />Pregled</button>
+          <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />{predano ? "Cijeli rad" : "Pregled"}</button>
           {submitted && <a aria-label={t.linkCompare} href={workHref + "/usporedba"}><Icon name="compare" />Usporedba</a>}
+          {predano && <a href={workHref + "/predaja"}><Icon name="check" />O predaji</a>}
           <a className={s.playAction} href={pinReplay(workHref + "/reprodukcija", replayRevision)}><Icon name="play" />{t.linkReplay}</a>
         </nav>
         <div className={s.actions}>
           <button className={s.studio} onClick={() => reveal("studio")}><Icon name="studio" />Studio</button>
           <button className={s.preview} aria-label={preview ? "Nastavnički prikaz" : "Prikaz studenta"} aria-pressed={preview}
-            onClick={() => { setFocus(false); setPreview(!preview); hide(); }}>
+            onClick={togglePreview}>
             <Icon name="eye" /><span>{preview ? "Nastavnički prikaz" : "Prikaz studenta"}</span>
           </button>
           <button className={s.plan} onClick={() => setDialog("plan")}><Icon name="plan" />Plan <span>dorade</span>
@@ -254,11 +289,11 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         </div>
       </header>
       <div className={s.workspace}>
-        <div ref={rail} className={s.rail}>
+        {!predano && <div ref={rail} className={s.rail}>
           <StudioRail receipt={receipt} versions={versions} studentName={facts.studentName} context={context} outline={outline} workHref={workHref}
             summary={summary} placed={placed} backHref={backHref} onTool={reveal} onClose={hide} search={dialog === "search"}
             closeSearch={close} manuscript={manuscript} />
-        </div>
+        </div>}
         <div className={s.stage} inert={narrow && drawer !== null}>
           <div className={s.toolbar}>
             <button className={s.desktop} disabled={reading} aria-label={collapsed ? "Pokaži sadržaj" : "Sakrij sadržaj"}
@@ -294,25 +329,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
             <div ref={manuscript} {...typography.manuscript}>
               <StudioPaper submitted={!!confirmed} context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
-                {!reading && confirmed &&
-                  <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
-                    <summary>
-                      <Icon name="check" size={16} />
-                      <span>Predani rad V{confirmed.version}</span>
-                      <span>Sesije i alati</span>
-                      <Icon name="down" size={15} />
-                    </summary>
-                    <SubmittedOverview key={documentId + ":" + confirmed.version} role="teacher" revision={confirmed.version} submittedAt={confirmed.submittedAt}
-                      sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
-                      <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
-                      <a href={workHref + "/usporedba"}>Usporedi verzije</a>
-                      <a href={workHref + "/sazetak"}>Sažetak procesa</a>
-                      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("plan")}>Plan dorade</button>
-                      <button type="button" onClick={() => reveal("facts")}>Predaja i dorada</button>
-                      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("versions")}>Predane verzije</button>
-                      <ConsultationsLink href={workHref + "/konzultacije"} documentId={documentId}>Zapisnici konzultacija</ConsultationsLink>
-                    </SubmittedOverview>
-                  </details>}
+                {!reading && !predano && overview}
                 {children}
               </StudioPaper>
             </div>
@@ -324,13 +341,21 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
           {!reading && <MarginMap scroll={scroll} manuscript={manuscript} placed={placed} onSelect={(n) => reveal("comments", n)} />}
         </div>
         {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={dismissDrawer} />}
-        <div className={s.panel} ref={panel} data-review-drawer={narrow && drawer === "right" ? "" : undefined} inert={narrow && drawer !== "right"}>
-          <aside aria-label="Alati pregleda">
+        <div className={s.panel} ref={panel} data-review-drawer={narrow && drawer === "right" ? "" : undefined} inert={narrow && drawer !== "right" && !(predano && dialog === "search")}>
+          {predano && confirmed ? <aside aria-label="Alati pregleda">
             {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
-            <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>
-            <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{!preview && confirmed && !emptyDraft && <MentorButton open={() => mentor.show("menu")} />}{aside}</div>
-          </aside>
-          {below != null && <div data-tool="sources" tabIndex={-1} className={s.sources}>{below}</div>}
+            <SubmittedRail receipt={confirmed} versions={versions} outline={outline} placed={placed} open={open.length} manuscript={manuscript}
+              summary={summary} workHref={workHref} backHref={backHref} tab={tab} setTab={setTab} onTool={reveal}
+              onVersions={() => setDialog("versions")} onPreview={togglePreview} onClose={hide} search={dialog === "search"} closeSearch={close}
+              comments={commentsTool} tools={<>{mentorTool}{overview}{sourcesTool}</>} />
+          </aside> : <>
+            <aside aria-label="Alati pregleda">
+              {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
+              {commentsTool}
+              {mentorTool}
+            </aside>
+            {sourcesTool}
+          </>}
         </div>
       </div>
       {!reading && <div className={s.dock} onClickCapture={(event) => {
