@@ -148,6 +148,7 @@ export const pageLabelsHr = {
   guideAgain: "Ponovi vodič kroz Ducturu",
   appSwitch: "Prekidač aplikacije",
   editorRepair: "Lektin popravak u editoru",
+  legalAddendumProposals: "Pravni dodaci",
   infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",

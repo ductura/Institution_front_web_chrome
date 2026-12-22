@@ -1,0 +1,25 @@
+/* Rows on hairlines, no cards (DIZAJN-PRAVILA); the look follows "Zahtjevi za brisanje". */
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: var(--dens-text, 14px); }
+.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 500 1.8rem/1.2 var(--ff-display); letter-spacing: -0.02em; }
+.empty { margin: 0; padding-block: 16px; color: var(--ink-3); }
+.note { margin: 0; max-inline-size: 72ch; color: var(--ink-2); line-height: 1.5; }
+.note a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.name { display: block; font: 550 16px/1.4 var(--ff-ui); letter-spacing: normal; }
+.line { display: block; inline-size: 100%; max-inline-size: 72ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.text { margin: 0; max-inline-size: 70ch; padding-block: 8px; color: var(--ink); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.about { margin: 0; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }
+
+/* Quiet text without a frame; the only gold button is in the dialog. The repeated class outranks the shared button in every state. */
+.quiet.quiet.quiet.quiet.quiet { min-block-size: 44px; min-inline-size: 44px; padding-inline: 0; border-color: transparent; background: none; white-space: nowrap; }
+.quiet.quiet.quiet.quiet.quiet:not(:focus-visible) { box-shadow: none; }
+.quiet.quiet:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+
+/* The doubled class outranks the shared list's own rules. */
+.page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.page li.row.row:hover { background: none; }
+.page .row:last-child { border-block-end: 0; }
+
+@media (max-width: 640px) {
+  .page li.row.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
+}

@@ -157,6 +157,7 @@ export const pageLabelsEn = {
   guideAgain: "Replay the Ductura guide",
   appSwitch: "Application switch",
   editorRepair: "Lekta editor repair",
+  legalAddendumProposals: "Legal addenda",
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",

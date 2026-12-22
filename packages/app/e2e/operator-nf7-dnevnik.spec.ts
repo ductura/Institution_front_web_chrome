@@ -127,6 +127,7 @@ for (const width of [390, 1280]) {
           ["Stanje sustava", "/operater/stanje-sustava"],
           ["Infrastruktura", "/operater/infrastruktura"],
           ["Aktivne sesije", "/operater/aktivne-sesije"],
+          ["Pravni dodaci", "/operater/pravni-dodaci"],
       ] },
       { account: "network_engineer", path: "/operater/stanje-sustava", heading: "Stanje sustava", places: [
           ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
@@ -140,6 +141,7 @@ for (const width of [390, 1280]) {
           ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
           ["Postavke", "/operater/postavke"],
           ["Lektin popravak", "/operater/lektin-popravak"],
+          ["Pravni dodaci", "/operater/pravni-dodaci"],
       ] },
     ]) {
       test(`NF-O-STRANICE-PRAVA: the bar of ${account} lists its places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
