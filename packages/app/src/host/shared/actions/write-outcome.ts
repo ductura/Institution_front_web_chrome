@@ -43,17 +43,23 @@ export type RefusalTexts = Readonly<Record<"invalid" | "signedOut" | "secondFact
 
 /** The sentences for a refusal while an earlier attempt is unknown: what to do first (`other` has nothing), then what is not known. */
 export type AfterUnknownTexts = Readonly<Record<"signedOut" | "secondFactor" | "denied" | "other", string>>;
+export type AfterUnknown = keyof AfterUnknownTexts;
+
+/** Which of those sentences a refusal needs; undefined when no earlier attempt is unknown, so "not written" is true. */
+export function whyAfterUnknown(refusal: { status: number; reason?: string; unconfirmed?: true }): AfterUnknown | undefined {
+  if (!refusal.unconfirmed) return undefined;
+  if (refusal.status === 401) return "signedOut";
+  if (refusal.status !== 403) return "other";
+  return asksSecondFactor(refusal.reason) ? "secondFactor" : "denied";
+}
 
 /**
  * What to show for a refusal: the page's own sentence where it has one, else the shared one. Not so after an attempt
  * whose outcome is unknown: every other sentence says "not written", which would deny that attempt.
  */
 export function shownRefusal(refusal: Refusal, texts: { refused: RefusalTexts; afterUnknown: AfterUnknownTexts }, own?: (refusal: Refusal) => string | undefined): string {
-  if (refusal.unconfirmed) {
-    if (refusal.status === 401) return texts.afterUnknown.signedOut;
-    if (refusal.status !== 403) return texts.afterUnknown.other;
-    return asksSecondFactor(refusal.reason) ? texts.afterUnknown.secondFactor : texts.afterUnknown.denied;
-  }
+  const why = whyAfterUnknown(refusal);
+  if (why !== undefined) return texts.afterUnknown[why];
   return own?.(refusal) ?? refusalText(refusal, texts.refused);
 }
 

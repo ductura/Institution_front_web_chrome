@@ -1,5 +1,6 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 import { answerWithKey } from "../../shared/actions/request-key";
+import { whyAfterUnknown, type AfterUnknown } from "../../shared/actions/write-outcome";
 
 const ALARMS = "ops.alarms.get";
 const INCIDENTS = "ops.incidents.get";
@@ -19,8 +20,12 @@ export type AlarmsData = { alarms: readonly Alarm[]; incidents: readonly Inciden
 type AlarmsRead = { kind: "ready"; data: AlarmsData } | { kind: "denied" | "unavailable" };
 export type AlarmsState = AlarmsRead | { kind: "loading" };
 
-/** What a write came to: only "done" is a saved change; the rest are shown as refused or unconfirmed, never as done. */
-export type WriteResult = { kind: "done"; changed: boolean } | { kind: "denied" | "invalid" | "failed" };
+/**
+ * What a write came to: only "done" is a saved change; the rest are shown as refused or unconfirmed, never as done.
+ * `incident` is the incident as the server stored it. `why`: refused now, but an earlier attempt with the same
+ * content is still unknown, so "nothing was written" may not be said.
+ */
+export type WriteResult = { kind: "done"; changed: boolean; incident?: Incident } | { kind: "denied" | "invalid" } | { kind: "failed"; why?: AfterUnknown };
 
 /**
  * NF-O-ALARMI-WEB: one read of the alarms and of the incidents with their journal. 401/403 on either is "denied"
@@ -46,7 +51,10 @@ export async function readAlarms(options?: ApiOptions): Promise<AlarmsRead> {
   }
 }
 
-function refused(status: number): WriteResult {
+function refused(answer: { status: number; reason?: string; unconfirmed?: true }): WriteResult {
+  const why = whyAfterUnknown(answer);
+  if (why !== undefined) return { kind: "failed", why };
+  const { status } = answer;
   if (status === 401 || status === 403) return { kind: "denied" };
   return status === 422 ? { kind: "invalid" } : { kind: "failed" };
 }
@@ -55,7 +63,7 @@ function refused(status: number): WriteResult {
 export async function acknowledgeAlarm(alarmId: string, options?: ApiOptions): Promise<WriteResult> {
   try {
     const answer = await createApi(options)(ACKNOWLEDGE, { ...NONE, body: { alarmId } });
-    return answer.ok ? { kind: "done", changed: answer.body.changed } : refused(answer.status);
+    return answer.ok ? { kind: "done", changed: answer.body.changed } : refused(answer);
   } catch {
     return { kind: "failed" };
   }
@@ -67,19 +75,24 @@ export async function openIncident(input: OpenInput, options?: ApiOptions): Prom
   try {
     const body = { institutionId: null, alarmId: input.alarmId, state: input.state, note: input.note, publicMessage: input.publicMessage === "" ? null : input.publicMessage };
     const answer = await answerWithKey(OPEN_INCIDENT, body, (requestKey) => createApi(options)(OPEN_INCIDENT, { ...NONE, body: { ...body, requestKey } }));
-    return answer.ok ? { kind: "done", changed: true } : refused(answer.status);
+    return answer.ok ? { kind: "done", changed: true, incident: answer.body } : refused(answer);
   } catch {
     return { kind: "failed" };
   }
 }
 
-export type UpdateInput = { incidentId: string; state: IncidentState; note: string; publicMessage: string };
-/** Adds a note to an incident and sets its state and the message to the institutions. */
+/** The incident as the form showed it: its state, when it last changed, and how many of its journal entries were read. */
+export type SeenIncident = { state: IncidentState; updatedAt: string; entries: number };
+export type UpdateInput = { incidentId: string; state: IncidentState; note: string; publicMessage: string; seen: SeenIncident };
+/**
+ * Adds a note to an incident and sets its state and the message to the institutions. `seen` stays in the page: the
+ * same note and state sent from a newer incident is a new change, not a repeat of the lost one.
+ */
 export async function updateIncident(input: UpdateInput, options?: ApiOptions): Promise<WriteResult> {
   try {
     const body = { incidentId: input.incidentId, state: input.state, note: input.note, publicMessage: input.publicMessage === "" ? null : input.publicMessage };
-    const answer = await answerWithKey(UPDATE_INCIDENT, body, (requestKey) => createApi(options)(UPDATE_INCIDENT, { ...NONE, body: { ...body, requestKey } }));
-    return answer.ok ? { kind: "done", changed: true } : refused(answer.status);
+    const answer = await answerWithKey(UPDATE_INCIDENT, { ...body, seen: input.seen }, (requestKey) => createApi(options)(UPDATE_INCIDENT, { ...NONE, body: { ...body, requestKey } }));
+    return answer.ok ? { kind: "done", changed: true, incident: answer.body } : refused(answer);
   } catch {
     return { kind: "failed" };
   }

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ALARMS, PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import AlarmsPage from "./AlarmsPage";
 import { alarmsMessages as t } from "./messages.hr";
 
@@ -185,6 +186,40 @@ describe("Alarmi i incidenti: radnje", () => {
     await type(note!, "Nova bilješka");
     await click(button(t.form.submitUpdate));
     expect(host!.textContent).toContain(t.status.invalid);
+    expect(host!.querySelector("[data-e2='alarm-form']")).not.toBeNull();
+  });
+
+  it("spremljena izmjena pokazuje stanje koje je poslužitelj vratio i kad ponovno čitanje još traje", async () => {
+    let written = false;
+    const list = reads([alarm], [incident], [entry]);
+    stub({
+      ...list,
+      "GET /incidents": (body) => (written ? new Promise<Response>(() => {}) : list["GET /incidents"]!(body)),
+      "POST /incidents/updates": () => { written = true; return Response.json({ ...incident, state: "monitoring", publicMessage: "Pratimo.", updatedAt: "2026-12-01T10:00:00.000Z" }); },
+    });
+    await mount();
+    await click(button(t.incidents.update));
+    await type(host!.querySelectorAll("textarea")[0]!, "Nova bilješka");
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(t.status.incidentUpdated);
+    const shown = host!.querySelectorAll("[data-e2='incident']");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.textContent).toContain(t.states.monitoring);
+    expect(shown[0]!.textContent).toContain("Pratimo.");
+  });
+
+  it("odbijanje (403) nakon izgubljenog odgovora ne kaže da ništa nije zapisano", async () => {
+    let status = 503;
+    stub({ ...reads([alarm], [incident], [entry]), "POST /incidents/updates": () => Response.json({ error: "forbidden" }, { status }) });
+    await mount();
+    await click(button(t.incidents.update));
+    await type(host!.querySelectorAll("textarea")[0]!, "Izgubljena bilješka");
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(t.status.failed);
+    status = 403;
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(actionsHr.afterUnknown.denied);
+    expect(host!.textContent).not.toContain(t.status.denied);
     expect(host!.querySelector("[data-e2='alarm-form']")).not.toBeNull();
   });
 });

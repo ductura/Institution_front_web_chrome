@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { appHref } from "@/components/index";
 
 import { useHost } from "../../context";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import pageStyles from "../operator-page.module.css";
 import { SYSTEM_HEALTH } from "../paths";
 import styles from "./alarms.module.css";
@@ -16,11 +17,12 @@ import { checkForm, isEmpty, journalOf, openIncidentOf, sortAlarms, sortIncident
 const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
 const when = (iso: string) => stamp.format(new Date(iso));
 
-type Form = { mode: "open"; alarmId: string } | { mode: "update"; incident: Incident };
+type Form = { mode: "open"; alarmId: string } | { mode: "update"; incident: Incident; entries: number };
 const STATES: readonly IncidentState[] = ["investigating", "identified", "monitoring", "resolved"];
 
 function statusText(result: WriteResult, done: string, again?: string): string {
   if (result.kind === "done") return result.changed || again === undefined ? done : again;
+  if (result.kind === "failed" && result.why !== undefined) return actionsHr.afterUnknown[result.why];
   return t.status[result.kind];
 }
 
@@ -107,7 +109,7 @@ function Board({ data, busy, run, setForm }: { data: AlarmsData; busy: boolean; 
       <Card title={t.incidents.title} level={2} empty={data.incidents.length === 0 ? t.incidents.empty : undefined}>
         {data.incidents.length > 0 ? (
           <ul className={styles.list} aria-label={t.incidents.list} data-e2="incidents">
-            {sortIncidents(data.incidents).map((i) => <IncidentItem key={i.incidentId} incident={i} data={data} busy={busy} onUpdate={() => setForm({ mode: "update", incident: i })} />)}
+            {sortIncidents(data.incidents).map((i) => <IncidentItem key={i.incidentId} incident={i} data={data} busy={busy} onUpdate={() => setForm({ mode: "update", incident: i, entries: journalOf(i.incidentId, data.journal).length })} />)}
           </ul>
         ) : null}
       </Card>
@@ -133,6 +135,11 @@ export default function AlarmsPage() {
   }, [attempt]);
   const retry = () => { setView({ kind: "loading" }); setAttempt((n) => n + 1); };
 
+  /** The incident exactly as the server answered it, on screen before the list is read again. */
+  const stored = (incident: Incident) => setView((current) => current.kind !== "ready" ? current : {
+    kind: "ready",
+    data: { ...current.data, incidents: [...current.data.incidents.filter((i) => i.incidentId !== incident.incidentId), incident] },
+  });
   /** A write is shown as done only after the server confirmed it; the list is then read again. */
   const run = (job: () => Promise<WriteResult>, done: string, again?: string, closeForm = false) => {
     setBusy(true);
@@ -140,13 +147,14 @@ export default function AlarmsPage() {
     void job().then((result) => {
       setBusy(false);
       setMessage({ text: statusText(result, done, again), ok: result.kind === "done" });
+      if (result.kind === "done" && result.incident !== undefined) stored(result.incident);
       if (result.kind === "done") { if (closeForm) setForm(null); setAttempt((n) => n + 1); }
     });
   };
   const submit = (state: IncidentState, note: string, publicMessage: string) => {
     if (form === null) return;
     if (form.mode === "open") run(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened, undefined, true);
-    else run(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated, undefined, true);
+    else run(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage, seen: { state: form.incident.state, updatedAt: form.incident.updatedAt, entries: form.entries } }), t.status.incidentUpdated, undefined, true);
   };
 
   return (
