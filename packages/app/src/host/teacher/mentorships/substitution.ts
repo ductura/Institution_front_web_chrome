@@ -3,6 +3,7 @@
 // for a period, mentorship.substitution-end.post ends one. An administrator confirms (not on this page). Every answer is
 // parsed whole: a row that does not fit the contract makes the read "unavailable", never a shorter list (B-6).
 // Only a 201 / 200 counts as done; every other answer says what the server said, a broken connection says it is not known.
+import type { ApiCall } from "../../shared/api-call";
 
 export const SUBSTITUTION_STATES = ["pending", "scheduled", "active", "expired", "declined", "ended"] as const;
 export type SubstitutionState = (typeof SUBSTITUTION_STATES)[number];
@@ -27,10 +28,7 @@ export type Substitution = {
   readonly status: SubstitutionState;
 };
 
-export type SubstitutionCall = (
-  id: "mentorship.substitutions.get" | "mentorship.substitution.post" | "mentorship.substitution-end.post",
-  input: { params: { mentorshipId: string } | { substitutionId: string } | undefined; query: undefined; body: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type SubstitutionCall = ApiCall<"mentorship.substitutions.get" | "mentorship.substitution.post" | "mentorship.substitution-end.post">;
 
 export type SubstitutionsRead =
   | { kind: "ready"; items: readonly Substitution[] }

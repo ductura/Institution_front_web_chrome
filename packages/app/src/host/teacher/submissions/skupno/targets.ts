@@ -12,7 +12,7 @@ export async function readTargets(call: SkupnoCall, assignmentId: string, ids: s
     for (let start = 0; start < ids.length; start += SKUPNO_MAX) {
       if (!active()) return null;
       const documentIds = ids.slice(start, start + SKUPNO_MAX);
-      const result = await call("teacher.assignment-submission-ids.post", { params: { assignmentId }, body: { documentIds } });
+      const result = await call("teacher.assignment-submission-ids.post", { params: { assignmentId }, query: undefined, body: { documentIds } });
       if (!active()) return null;
       if (result.status === 401) onExpired();
       if (!result.ok || result.status !== 200) return null;
