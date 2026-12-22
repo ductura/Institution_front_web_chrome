@@ -42,12 +42,14 @@ export const studentDataExportMessages = {
   } satisfies StudentDataExportLabels,
   requested: "Zahtjev je poslan. Izvoz će pokrenuti administrator ustanove.",
   approved: "Izvoz je pokrenut. Student će dobiti poveznicu za preuzimanje.",
+  requestUnconfirmed: "Nije potvrđeno je li zahtjev zabilježen. Pošaljite ga ponovno: ako je već zabilježen, drugi se neće zabilježiti.",
+  approveUnconfirmed: "Nije potvrđeno je li izvoz pokrenut. Provjerite stanje zahtjeva na popisu.",
   /** NF-7 OA-6: what each state means, under the list, in the prototype's words. */
   statesNote: "Čeka odobrenje: zahtjev je zabilježen. Odobren i spreman za preuzimanje: student može preuzeti izvoz jednom. Preuzet ili istekao: zahtjev je zatvoren i za studenta se može zabilježiti novi.",
   errors: {
     unauthorized: "Prijava nije valjana. Prijavite se ponovno.",
     forbidden: "Zahtjeve za izvoz podataka predaje referada, a pokreće ih administrator ustanove.",
-    unavailable: "Poslužitelj trenutačno nije dostupan. Ništa nije promijenjeno; pokušajte ponovno.",
+    unavailable: "Poslužitelj trenutačno nije dostupan. Pokušajte ponovno.",
     invalid: "Poslužitelj nije prihvatio ove vrijednosti. Provjerite polja i pokušajte ponovno.",
     notFound: "Student s tom oznakom nije pronađen u ustanovi.",
     exists: "Za ovog studenta već postoji otvoren zahtjev za izvoz. Novi zahtjev nije zabilježen.",

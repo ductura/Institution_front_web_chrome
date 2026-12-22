@@ -3,10 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
-import { gradeSlot, readGrade } from "./contract";
+import { type GradeCall, gradeSlot, readGrade } from "./contract";
 import { fakeGradeServer } from "./fake-port";
 import { GradeGate, PracticeNotice } from "./GradeGate";
 import { gradeMessages as text } from "./messages.hr";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const ID = "00000000-0000-4000-8000-0000000000b1";
 const ACTIONS = createElement("button", { type: "button" }, "Preuzmi sve predaje");
@@ -23,7 +24,7 @@ describe("grade route of an assignment (PIL-D1-BEZ-OCJENE)", () => {
   it("offers the actions only for an exact 200 { eligible: true }", async () => {
     expect(await readGrade(fakeGradeServer("graded").call, ID)).toEqual({ kind: "graded" });
     expect(await readGrade(fakeGradeServer("bad").call, ID)).toEqual({ kind: "unavailable" });
-    expect(await readGrade(async () => ({ ok: false, status: 409, code: "conflict" }), ID)).toEqual({ kind: "unavailable" });
+    expect(await readGrade(stubCall<GradeCall>(async () => ({ ok: false, status: 409, code: "conflict" })), ID)).toEqual({ kind: "unavailable" });
     expect(await readGrade(async () => { throw new Error("x"); }, ID)).toEqual({ kind: "unavailable" });
   });
 

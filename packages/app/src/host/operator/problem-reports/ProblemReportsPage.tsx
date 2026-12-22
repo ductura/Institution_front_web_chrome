@@ -2,12 +2,14 @@
 
 import { Grouped } from "../../shared/Grouped";
 import { Button, Card, DataTable, PageFrame, Select, Tag, type DataTableColumn } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useHost } from "../../context";
+import { useActionList } from "../../shared/actions/action-list";
+import { ActionResult, ConfirmAction } from "../../shared/actions/ActionResult";
 import { problemReportsMessages as t } from "./messages.hr";
 import { categoryOptions, filterReports, NO_FILTER, parseChoice, stateOptions, type ReportFilter } from "./filter";
-import { escalateReport, readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
+import { escalateReport, readReports, setReportStatus, type ReportStatus } from "./read";
 import { routingFor, viewerOf, type RoutingRow } from "./routing";
 import { reportRows, type ReportRow } from "./view";
 
@@ -17,45 +19,42 @@ const routingColumns: DataTableColumn<RoutingRow>[] = [
   { id: "handler", header: t.handler, cell: (row) => (row.yours ? <>{row.handler} <Tag>{t.yours}</Tag></> : row.handler) },
 ];
 
+type Asked = { row: ReportRow; name: string };
+
 /**
  * NF-7 OA-7: the problem reports routed to the reader (operator or the faculty's administrator),
  * read from support.problem-reports.get, and the change of a report's state through
- * support.problem-report-status.post. A new state is shown only after the server confirms it.
- * States: loading, empty, error with a retry, no authority (401/403).
+ * support.problem-report-status.post. A new state is shown only once the list is read again after the write.
+ * An escalation is asked for first, because every operator sees the incident. What came of an action stays when the
+ * list cannot be read again, and a report whose change went through is not offered the same change before that. States: loading, empty, error with a retry, no authority (401/403).
  */
 export default function ProblemReportsPage() {
   const { role } = useHost();
-  const [view, setView] = useState<ReportsState>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
-  const [busy, setBusy] = useState<string | null>(null);
+  const actions = useActionList(() => readReports());
+  const { list, busy, refreshing, refresh } = actions;
   const [filter, setFilter] = useState<ReportFilter>(NO_FILTER);
-  const [notice, setNotice] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    void readReports().then((result) => { if (active) setView(result); });
-    return () => { active = false; };
-  }, [attempt]);
+  const [asking, setAsking] = useState<Asked | null>(null);
+  /** Reports whose last change the shown list may not carry yet. */
+  const [settled, setSettled] = useState<readonly string[]>([]);
+  const behind = refreshing || (list.kind === "ok" && list.stale);
 
   async function change(reference: string, name: string, status: ReportStatus) {
-    setBusy(reference);
-    const result = await setReportStatus(reference, status);
-    setBusy(null);
-    const say = (text: string) => setNotice(text.replace("{report}", name));
-    if (result.kind === "changed") {
-      say(t.changedOk);
-      setView((current) => current.kind !== "ready" ? current : { kind: "ready", data: { ...current.data, reports: current.data.reports.map((r) => (r.reference === reference ? { ...r, status: result.status, statusChangedAt: result.at } : r)) } });
-    } else if (result.kind === "denied") say(t.changeDenied);
-    else if (result.kind === "gone") { say(t.changeGone); setAttempt((n) => n + 1); }
-    else say(t.changeFailed);
+    const outcome = await actions.act(() => setReportStatus(reference, status), {
+      done: t.changedOk.replace("{report}", name),
+      refused: (refusal) => (refusal.status === 404 ? t.changeGone.replace("{report}", name) : undefined),
+    });
+    if (outcome?.kind === "done" || (outcome?.kind === "refused" && outcome.status === 404)) settle(reference);
   }
 
-  async function escalate(row: ReportRow, name: string) {
-    setBusy(row.reference);
-    const result = await escalateReport(row.reference, row.category);
-    setBusy(null);
-    setNotice((result.kind === "opened" ? t.escalated : result.kind === "denied" ? t.escalateDenied : t.escalateFailed).replace("{report}", name));
+  async function escalate({ row, name }: Asked) {
+    const outcome = await actions.act(() => escalateReport(row.reference, row.category), {
+      done: t.escalated.replace("{report}", name), unconfirmed: t.escalateUnconfirmed.replace("{report}", name),
+    });
+    if (outcome?.kind === "done") settle(row.reference);
+    return outcome;
   }
 
+  const settle = (reference: string) => setSettled((known) => (known.includes(reference) ? known : [...known, reference]));
   const nameOf = (row: ReportRow) => t.reportName.replace("{n}", String(row.n)).replace("{when}", date.format(new Date(row.createdAt)));
   const columns: DataTableColumn<ReportRow>[] = [
     { id: "number", header: t.number, cell: (row) => row.n, rowHeader: true },
@@ -67,14 +66,15 @@ export default function ProblemReportsPage() {
     {
       id: "action", header: t.actionColumn,
       cell: (row) => {
+        if (behind && settled.includes(row.reference)) return null;
         const next: ReportStatus = row.status === "received" ? "resolved" : "received";
         return (
           <>
-            <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${nameOf(row)}`} onClick={() => void change(row.reference, nameOf(row), next)}>
+            <Button size="small" tone="secondary" busy={busy} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${nameOf(row)}`} onClick={() => void change(row.reference, nameOf(row), next)}>
               {next === "resolved" ? t.markResolved : t.markReceived}
             </Button>
             {row.status === "received" && (
-              <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${t.escalate}: ${nameOf(row)}`} onClick={() => void escalate(row, nameOf(row))}>
+              <Button size="small" tone="secondary" busy={busy} aria-label={`${t.escalate}: ${nameOf(row)}`} onClick={() => { actions.clear(); setAsking({ row, name: nameOf(row) }); }}>
                 {t.escalate}
               </Button>
             )}
@@ -84,20 +84,20 @@ export default function ProblemReportsPage() {
     },
   ];
 
-  const shown = new Set(view.kind === "ready" ? filterReports(view.data.reports, filter).map((r) => r.reference) : []);
+  const shown = new Set(list.kind === "ok" ? filterReports(list.value.reports, filter).map((r) => r.reference) : []);
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-7">
       <PageFrame title={t.title} lede={t.lead}>
-        {notice !== null && <p role="status">{notice}</p>}
-        {view.kind === "loading" && <Card title={t.reportsTitle} level={2} busy />}
-        {view.kind === "denied" && <Card title={t.reportsTitle} level={2} error={t.denied} />}
-        {view.kind === "unavailable" && (
+        <ActionResult actions={actions} hold={asking !== null} />
+        {list.kind === "loading" && <Card title={t.reportsTitle} level={2} busy />}
+        {(list.kind === "denied" || list.kind === "signedOut") && <Card title={t.reportsTitle} level={2} error={t.denied} />}
+        {list.kind === "unavailable" && (
           <>
             <Card title={t.reportsTitle} level={2} error={t.unavailable} />
-            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+            <Button onClick={() => refresh()}>{t.retry}</Button>
           </>
         )}
-        {view.kind === "ready" && (view.data.reports.length === 0
+        {list.kind === "ok" && (list.value.reports.length === 0
           ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
           : (
             <Card title={t.reportsTitle} level={2}>
@@ -105,14 +105,14 @@ export default function ProblemReportsPage() {
                 <Select label={t.filterCategory} options={categoryOptions} value={filter.category} onChange={(event) => setFilter({ ...filter, category: parseChoice(event.target.value, categoryOptions) })} />
                 <Select label={t.filterState} options={stateOptions} value={filter.status} onChange={(event) => setFilter({ ...filter, status: parseChoice(event.target.value, stateOptions) })} />
               </div>
-              <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(view.data.reports.length))}</p>
+              <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(list.value.reports.length))}</p>
               {shown.size === 0
                 ? <Card title={t.filteredEmptyTitle} level={3} center empty={t.filteredEmptyBody} />
-                : <Grouped scope="admin-reports" label="Po statusu" items={reportRows(view.data.reports).filter(row=>shown.has(row.reference))}
+                : <Grouped scope="admin-reports" label="Po statusu" items={reportRows(list.value.reports).filter(row=>shown.has(row.reference))}
                     by={row=>t.stateNames[row.status]} alternative={{label:"Po vrsti zahtjeva",by:row=>row.category}}>
                     {items=><DataTable caption={t.table} columns={columns} rows={items} rowKey={(row) => row.reference} empty="" />}
                   </Grouped>}
-              {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
+              {list.value.truncated && <p>{t.truncated.replace("{count}", String(list.value.reports.length))}</p>}
               <p>{t.privacy}</p>
             </Card>
           ))}
@@ -120,6 +120,12 @@ export default function ProblemReportsPage() {
           <DataTable caption={t.routingCaption} columns={routingColumns} rows={routingFor(viewerOf(role))} rowKey={(row) => row.category} empty="" />
           <p>{t.states}</p>
         </Card>
+        <ConfirmAction
+          actions={actions} open={asking !== null} title={t.confirmTitle} confirmLabel={t.confirmConfirm}
+          onConfirm={async () => (asking === null ? null : escalate(asking))} onClose={() => setAsking(null)}
+        >
+          {asking !== null && <p>{t.confirmBody.replace("{report}", asking.name)}</p>}
+        </ConfirmAction>
       </PageFrame>
     </section>
   );

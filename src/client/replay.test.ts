@@ -34,6 +34,7 @@ import {
   REPLAY_PAGE_MAX_SEGMENTS,
   REPLAY_RESTARTS,
   replayStepsFor,
+  type ReplayBeginning,
 } from "./replay";
 
 // createApi names the page's own origin; the node test has none.
@@ -480,6 +481,72 @@ describe("loadReplay (DAN-537)", () => {
   it("passes signed out and not found through", async () => {
     expect(await loadReplay(DOC, () => true, scripted([{ status: 401 }]).fetcher)).toStrictEqual({ kind: "signedOut" });
     expect(await loadReplay(DOC, () => true, scripted([{ status: 404 }]).fetcher)).toStrictEqual({ kind: "notFound" });
+  });
+});
+
+describe("the text of the first page while the rest is read (ARH-R1)", () => {
+  /** Reads with every reply after the first page held until the first page has been judged. */
+  async function read(replies: Reply[], options: { current?: () => boolean; expected?: string } = {}) {
+    const seen: (ReplayBeginning | null)[] = [];
+    const { fetcher } = scripted(replies);
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 60));
+    const held = vi.fn<typeof fetch>(async (input, init) => {
+      if (held.mock.calls.length > 1) await settled();
+      return fetcher(input, init);
+    });
+    const outcome = await fetchReplayRecord(DOC, options.current, held, options.expected, (beginning) => { seen.push(beginning); });
+    const atAnswer = seen.length;
+    await settled();
+    // Nothing is shown after the answer.
+    expect(seen).toHaveLength(atAnswer);
+    return { outcome, seen };
+  }
+  const tamper = (page: ReturnType<typeof pageOf>, from: string, to: string) =>
+    ({ ...page, segments: page.segments.map((segment) => segment.replace(from, to)) });
+
+  it("gives the text at the end of the first page, once, and only as a text", async () => {
+    const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 1)), ok(pageOf(one, 2, 1))]);
+    expect(seen).toStrictEqual([{ document: one.ends[0].toJSON() }]);
+    expect(outcome.kind).toBe("ok");
+  });
+
+  it("gives nothing for a record of one page: the checked answer comes at once", async () => {
+    expect((await read([ok(pageOf(one, 0, 3))])).seen).toStrictEqual([]);
+    expect((await read([ok(EMPTY)])).seen).toStrictEqual([]);
+  });
+
+  it("gives nothing of a first page that fails a check, and the record is refused", async () => {
+    const seen: (ReplayBeginning | null)[] = [];
+    const { fetcher } = scripted([ok(tamper(pageOf(one, 0, 2), "\"X\"", "\"W\"")), ok(pageOf(one, 2, 1))]);
+    expect(await loadReplay(DOC, () => true, fetcher, (beginning) => { seen.push(beginning); })).toStrictEqual({ kind: "unavailable" });
+    expect(seen).toStrictEqual([]);
+  });
+
+  it("a fault on a later page still refuses the whole record, though the first page was in order", async () => {
+    const { fetcher } = scripted([ok(pageOf(one, 0, 1)), ok(tamper(pageOf(one, 1, 2), "\"Z\"", "\"W\""))]);
+    expect(await loadReplay(DOC, () => true, fetcher, () => undefined)).toStrictEqual({ kind: "unavailable" });
+  });
+
+  it("a missing later page refuses the record, and nothing of it is shown afterwards", async () => {
+    expect((await read([ok(pageOf(one, 0, 1)), "offline"])).outcome).toStrictEqual({ kind: "unavailable" });
+    expect((await read([ok(pageOf(one, 0, 1)), { status: 401 }])).outcome).toStrictEqual({ kind: "signedOut" });
+  });
+
+  it("is withdrawn when the record changes, and the new reading gives its own", async () => {
+    const { outcome, seen } = await read([ok(pageOf(one, 0, 1)), changed, ok(pageOf(other, 0, 2)), ok(pageOf(other, 2, 2))]);
+    expect(seen).toStrictEqual([{ document: one.ends[0].toJSON() }, null, { document: other.ends[1].toJSON() }]);
+    expect(outcome.kind).toBe("ok");
+  });
+
+  it("gives nothing of a record that is not the submitted one", async () => {
+    const { outcome, seen } = await read([ok(pageOf(other, 0, 1))], { expected: one.head!.segmentHash });
+    expect({ outcome, seen }).toStrictEqual({ outcome: { kind: "unavailable" }, seen: [] });
+  });
+
+  it("gives nothing once the session has ended", async () => {
+    let left = 1;
+    const { outcome, seen } = await read([ok(pageOf(one, 0, 1))], { current: () => left-- > 0 });
+    expect({ outcome, seen }).toStrictEqual({ outcome: { kind: "signedOut" }, seen: [] });
   });
 });
 

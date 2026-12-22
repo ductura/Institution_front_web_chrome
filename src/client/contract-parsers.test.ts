@@ -7,7 +7,7 @@
 // registry cannot go quiet. Invented data only: the bodies are the generated vectors.
 import { describe, expect, it } from "vitest";
 
-import { parseSession, RESPONSES } from "./api";
+import { parseSession, RESPONSES, type ApiResult } from "./api";
 import { threadsFromList } from "./comments";
 import { commitOutcomeFrom, openedWorkFrom } from "./evidence-ingest";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
@@ -30,7 +30,8 @@ type Entry = {
 };
 
 const action = (name: string) => (vector: Vector) => vector.request.params?.action === name;
-const answering = (vector: Vector): SubmissionsCall => async () => ({ ok: true, status: vector.response.status, body: vector.response.body });
+const answering = (vector: Vector): SubmissionsCall =>
+  async <Id extends Parameters<SubmissionsCall>[0]>() => ({ ok: true, status: vector.response.status, headers: {}, body: vector.response.body }) as ApiResult<Id>;
 
 /** Every domain parser over a response body, by route. A new hand-written parser gets a row here. */
 const PARSERS: Readonly<Record<string, Entry>> = {

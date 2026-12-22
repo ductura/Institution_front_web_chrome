@@ -1,6 +1,6 @@
 // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block, as in the prototype (acad.js paste hook).
 // Pure parsing lives here; the host attaches it to the editor's paste event.
-import { MAX_TABLE_CELLS } from "./table-commands.ts";
+import { onlyTable, rowsOfTable, tableRows } from "../../../../../editor-core/src/editor/paste-tables";
 
 const plural = (n: number, one: string, few: string, many: string): string => {
   const last = n % 10;
@@ -10,60 +10,20 @@ const plural = (n: number, one: string, few: string, many: string): string => {
   return many;
 };
 
-/** Rows of a pasted table: from an HTML `<table>` when there is one, else from tab-separated plain text. */
+/**
+ * Rows of a paste that is one table and nothing else: from an HTML `<table>` when there is one, else from tab-separated
+ * plain text. Null when text, another table or a picture stands beside it: the editor's own paste then takes the whole
+ * clipboard and puts each table in its place (editor-core paste-tables.ts), so no text is lost.
+ */
 export function parsePastedTable(html: string, text: string, parse: (html: string) => Document | null = defaultParse): string[][] | null {
-  let rows: string[][] | null = null;
   if (/<table[\s>]/i.test(html)) {
-    const table = parse(html)?.querySelector("table");
-    if (table) rows = gridOf(table);
-  } else {
-    const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.length > 0);
-    if (lines.length >= 2 && lines.every((line) => line.includes("\t"))) rows = lines.map((line) => line.split("\t").map((cell) => cell.trim()));
+    const body = parse(html)?.body;
+    const table = body && onlyTable(body);
+    return table ? rowsOfTable(table) : null;
   }
-  if (!rows) return null;
-  rows = rows.filter((row) => row.some((cell) => cell !== ""));
-  let width = 0;
-  for (const row of rows) if (row.length > width) width = row.length;
-  if (rows.length < 1 || width < 2 || rows.length * width > MAX_TABLE_CELLS) return null;
-  return rows.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
-}
-
-// SIG-EDITOR-WEB: colspan and rowspan come from the clipboard, so a span of thousands would build a huge grid before
-// the size check in parsePastedTable. Every place written counts against a budget (rows left empty are dropped later,
-// hence the margin over MAX_TABLE_CELLS), spans end at the table's last row, and the parse stops when it runs out.
-const GRID_BUDGET = 4 * MAX_TABLE_CELLS;
-
-/** The grid of an HTML table, or null when its spans ask for more places than any table the editor accepts. */
-function gridOf(table: HTMLTableElement): string[][] | null {
-  const trs = [...table.rows];
-  if (trs.length > GRID_BUDGET) return null;
-  let budget = GRID_BUDGET;
-  // A cell spanning rows keeps its columns taken in the rows below (Codex review of 1724e833), so the values
-  // after it stay in their own columns; the spanned places are left empty, as for colSpan.
-  const taken: boolean[][] = [];
-  const rows: string[][] = [];
-  for (const [r, tr] of trs.entries()) {
-    const out: string[] = [];
-    const busy = taken[r] ?? [];
-    let col = 0;
-    const skipTaken = () => { while (busy[col]) { out[col] = out[col] ?? ""; col += 1; } };
-    for (const cell of [...tr.cells]) {
-      skipTaken();
-      const across = Math.max(1, cell.colSpan || 1);
-      const down = Math.min(Math.max(1, cell.rowSpan || 1), trs.length - r);
-      budget -= across * down;
-      if (budget < 0) return null;
-      for (let i = 0; i < across; i++) out[col + i] = i === 0 ? (cell.textContent ?? "").replace(/\s+/g, " ").trim() : "";
-      for (let below = 1; below < down; below++) {
-        const row = (taken[r + below] ??= []);
-        for (let i = 0; i < across; i++) row[col + i] = true;
-      }
-      col += across;
-    }
-    skipTaken();
-    rows.push(Array.from(out, (cell) => cell ?? ""));
-  }
-  return rows;
+  const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.length > 0);
+  if (lines.length < 2 || !lines.every((line) => line.includes("\t"))) return null;
+  return tableRows(lines.map((line) => line.split("\t").map((cell) => cell.trim())));
 }
 
 function defaultParse(html: string): Document | null {

@@ -8,6 +8,7 @@
 // administrator may read or change them; the server answers 403 to anyone else.
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
 import { MARK_KINDS, ORIGIN_KINDS, type MarkKind } from "../../teacher/provenance/origin";
+import { settleWrite, type AnyAnswer, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { ApiCall } from "../../shared/api-call";
 
 /** Every kind that may hold a threshold: the six origins and `unknown_input`. */
@@ -76,11 +77,11 @@ export function parsePercent(typed: string): number | null {
 
 const readRefusal = (status: number): ReadRefusal => status === 401 ? "signedOut" : status === 403 ? "denied" : "unavailable";
 
-const writeRefusal = ({ status, code }: { status: number; code: string }): WriteRefusal =>
-  status === 401 ? "signedOut"
-    : status === 403 ? "denied"
-      : status === 422 ? "invalid"
-        : status === 0 && code === "client_rejected" ? "notSent" : "unconfirmed";
+const written = (outcome: WriteOutcome<AnyAnswer>): ThresholdWrite => {
+  if (outcome.kind !== "refused") return { kind: outcome.kind === "done" ? "saved" : "unconfirmed" };
+  const { status } = outcome;
+  return { kind: status === 401 ? "signedOut" : status === 403 ? "denied" : status === 422 ? "invalid" : status === 0 ? "notSent" : "unconfirmed" };
+};
 
 /** The thresholds the faculty wrote, in the order of THRESHOLD_KINDS; an answer outside the contract is unusable as a whole. */
 export async function readThresholds(call: ThresholdCall): Promise<ThresholdsRead> {
@@ -101,23 +102,17 @@ export async function readThresholds(call: ThresholdCall): Promise<ThresholdsRea
 export async function putThreshold(call: ThresholdCall, origin: ThresholdKind, typedPercent: string, strictness: string): Promise<ThresholdWrite> {
   const thresholdPercent = parsePercent(typedPercent);
   if (thresholdPercent === null || !isStrictness(strictness) || !THRESHOLD_KINDS.includes(origin)) return { kind: "notSent" };
-  try {
-    const result = await call("institution.origin-threshold-second.put", { params: { origin }, query: undefined, body: { thresholdPercent, strictness } });
-    if (!result.ok) return { kind: writeRefusal(result) };
-    return result.status === 200 ? { kind: "saved" } : { kind: "unconfirmed" };
-  } catch {
-    return { kind: "unconfirmed" };
-  }
+  return written(await settleWrite(
+    () => call("institution.origin-threshold-second.put", { params: { origin }, query: undefined, body: { thresholdPercent, strictness } }),
+    { expected: (result) => result.status === 200 },
+  ));
 }
 
 /** Removes the threshold of one kind: the kind is "bez praga" again. */
 export async function deleteThreshold(call: ThresholdCall, origin: ThresholdKind): Promise<ThresholdWrite> {
   if (!THRESHOLD_KINDS.includes(origin)) return { kind: "notSent" };
-  try {
-    const result = await call("institution.origin-threshold-second.delete", { params: { origin }, query: undefined, body: undefined });
-    if (!result.ok) return { kind: writeRefusal(result) };
-    return result.status === 204 ? { kind: "saved" } : { kind: "unconfirmed" };
-  } catch {
-    return { kind: "unconfirmed" };
-  }
+  return written(await settleWrite(
+    () => call("institution.origin-threshold-second.delete", { params: { origin }, query: undefined, body: undefined }),
+    { expected: (result) => result.status === 204 },
+  ));
 }

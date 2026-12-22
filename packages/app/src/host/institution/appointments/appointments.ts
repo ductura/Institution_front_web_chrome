@@ -7,7 +7,8 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 import { gateOf, secondFactorPort, type Gate } from "../../auth/second-factor";
-import { failed, type FailedKind } from "../reads";
+import { settleWrite } from "../../shared/actions/write-outcome";
+import { failed, invalidInput, type FailedKind } from "../reads";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,30 +44,26 @@ export async function readAppointments(options: ApiOptions = {}): Promise<Appoin
   }
 }
 
-/** Sends one action; the boolean says whether the server changed anything now. */
-async function send(action: AppointmentAction, userId: string, options: ApiOptions): Promise<boolean | number> {
+function send(action: AppointmentAction, userId: string, options: ApiOptions) {
   const call = createApi(options);
   const input = { params: { userId }, query: undefined, body: {} };
-  if (action === "revokeEngineer") {
-    const result = await call("institution.network-engineer-revocation.post", input);
-    return result.ok ? result.body.revoked : result.status;
-  }
-  const result = action === "appointAdmin"
-    ? await call("institution.admin-appointment.post", input)
-    : await call("institution.network-engineer-appointment.post", input);
-  return result.ok ? result.body.appointed : result.status;
+  if (action === "revokeEngineer") return settleWrite(() => call("institution.network-engineer-revocation.post", input));
+  return action === "appointAdmin"
+    ? settleWrite(() => call("institution.admin-appointment.post", input))
+    : settleWrite(() => call("institution.network-engineer-appointment.post", input));
 }
 
 export async function changeAppointment(action: AppointmentAction, userId: string, options: ApiOptions = {}): Promise<AppointmentOutcome> {
   if (!UUID.test(userId)) return { kind: "invalid" };
-  try {
-    const answer = await send(action, userId, options);
-    if (typeof answer === "boolean") return { kind: answer ? "done" : "unchanged" };
-    if (answer === 401) return { kind: "signedOut" };
-    if (answer === 403) return await refusal(options);
-    if (answer === 404) return { kind: "notFound" };
-    return { kind: [400, 413, 415, 422].includes(answer) ? "invalid" : "unknown" };
-  } catch {
-    return { kind: "unknown" };
+  const outcome = await send(action, userId, options);
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  if (outcome.kind === "done") {
+    const { body } = outcome.result;
+    // Whether the server changed anything now.
+    return { kind: ("revoked" in body ? body.revoked : body.appointed) ? "done" : "unchanged" };
   }
+  if (outcome.status === 401) return { kind: "signedOut" };
+  if (outcome.status === 403) return refusal(options);
+  if (outcome.status === 404) return { kind: "notFound" };
+  return { kind: invalidInput(outcome.status) ? "invalid" : "unknown" };
 }
