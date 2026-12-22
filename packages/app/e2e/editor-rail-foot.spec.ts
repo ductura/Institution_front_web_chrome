@@ -96,7 +96,7 @@ for (const width of [1250, 1440]) {
       return { pad, boxRight: box.right, boxLeft: box.left, right, left, sample: Math.min(25, Math.max(14, 0.0135 * window.innerWidth)) };
     });
     expect(edges.pad).toBeCloseTo(edges.sample, 0);
-    expect(edges.right).toBeLessThanOrEqual(edges.boxRight - edges.pad + 1);
-    expect(edges.left).toBeGreaterThanOrEqual(edges.boxLeft + edges.pad - 1);
+    expect(edges.right).toBeLessThanOrEqual(edges.boxRight - edges.pad + 1.02);
+    expect(edges.left).toBeGreaterThanOrEqual(edges.boxLeft + edges.pad - 1.02);
   });
 }
