@@ -181,6 +181,8 @@ export const pageLabelsHr = {
   thesisOverview: "Završni i diplomski radovi",
   workTemplate: "Predložak rada",
   myRights: "Moja prava",
+  conversations: "Poruke",
+  conversation: "Razgovor",
   isvuImport: "Povezivanje s ISVU-om (probni izvor)",
   isvuGrades: "Izvoz ocjena u ISVU (probni izvor)",
   analysis: "Statistička analiza",

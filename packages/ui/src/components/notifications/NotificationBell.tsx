@@ -16,13 +16,14 @@ import styles from "./NotificationBell.module.css";
  * (assignment_version, deadline_reminder, comment_posted, submission_recorded, course_handover).
  * "questionnaire" is the place kept for questionnaire_opened (SRV #1167, not merged): nothing in the
  * app produces it yet, so no entry of this kind is ever drawn from invented data.
+ * "message" is a new message in a conversation of the person (PORUKE-WEB, notifications.conversation-messages.list.get).
  */
-export type NotificationKind = "assignment" | "deadline" | "comment" | "submission" | "course" | "questionnaire" | "mentorship";
+export type NotificationKind = "assignment" | "deadline" | "comment" | "submission" | "course" | "questionnaire" | "mentorship" | "message";
 
 const KIND_ICON: Record<NotificationKind, RailIconName> = {
-  assignment: "layers", deadline: "calendar", comment: "comment", submission: "submitted", course: "courses", questionnaire: "questionnaire", mentorship: "mentor",
+  assignment: "layers", deadline: "calendar", comment: "comment", submission: "submitted", course: "courses", questionnaire: "questionnaire", mentorship: "mentor", message: "comment",
 };
-const KIND_ORDER: readonly NotificationKind[] = ["deadline", "comment", "submission", "assignment", "course", "questionnaire", "mentorship"];
+const KIND_ORDER: readonly NotificationKind[] = ["message", "deadline", "comment", "submission", "assignment", "course", "questionnaire", "mentorship"];
 
 export type NotificationEntry = {
   id: string;
@@ -118,7 +119,8 @@ export type NotificationBellLabels = {
   /** The "…" of one line, from the line's text, and what it offers: hide this line, stop showing its kind, show it again. */
   more: (text: string) => string;
   hideOne: string;
-  muteKind: Record<NotificationKind, string>;
+  /** A kind without a word here (or listed in `unmutable`) offers no "stop showing". */
+  muteKind: Partial<Record<NotificationKind, string>>;
   restore: string;
   /** The visible word of the row action that puts a line away for one hour ("Odgodi 1 h"), when given. */
   snooze?: string;
@@ -140,6 +142,8 @@ export type NotificationBellLabels = {
   snoozedSaid?: (time: string) => string;
   readSaid?: string;
   returnedSaid?: string;
+  /** The name of the link in the panel's head to the person's conversations (PORUKE-WEB), when the host gives one. */
+  messagesPlace?: string;
 };
 
 /** Daniel 3. 12.: the archive is a view of its own beside the unread and the read lines; the snoozed lines have one too (DIZ-OBAVIJESTI-RADNJE). */
@@ -172,6 +176,10 @@ export type NotificationBellProps = {
    * put away is dropped, so a second person on the same browser does not inherit it.
    */
   owner?: string | undefined;
+  /** Kinds the server cannot mute as a whole (a conversation is muted on its own): their lines offer no "stop showing". */
+  unmutable?: readonly NotificationKind[];
+  /** A link in the panel's head to a place of its own (the person's conversations); its name is also its title. */
+  place?: { readonly href: string; readonly label: string } | undefined;
 };
 
 /**
@@ -222,7 +230,8 @@ const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) 
  * the only one. Esc closes the panel and the focus goes back to the bell. A new line that comes while the
  * panel is closed shows for a moment in a short card in the corner, and the bell sways once.
  */
-export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner, archive }: NotificationBellProps) {
+export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner, archive, unmutable = [], place }: NotificationBellProps) {
+  const mutable = (k: NotificationKind | undefined): k is NotificationKind => k !== undefined && labels.muteKind[k] !== undefined && !unmutable.includes(k);
   const [open, setOpen] = useState(defaultOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
@@ -676,6 +685,11 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           <button type="button" className={styles.iconButton} aria-label={big ? labels.popIn : labels.popOut} title={big ? labels.popIn : labels.popOut} onClick={toggleBig}>
             <RailIcon name={big ? "collapse" : "popOut"} className={styles.icon} />
           </button>
+          {place !== undefined && place.label !== "" ? (
+            <a className={styles.iconButton} href={place.href} aria-label={place.label} title={place.label} onClick={() => close(false)}>
+              <RailIcon name="comment" className={styles.icon} />
+            </a>
+          ) : null}
           {settings !== undefined ? (
             <button ref={gear} type="button" className={styles.iconButton} aria-label={labels.settings} title={labels.settings}
               aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
@@ -801,7 +815,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             ))}
                           </ul>
                         ) : null}
-                        {!lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
+                        {!lineHidden && entry.canMute !== false && mutable(entry.kind) ? (
                           <span className={styles.actions}>
                             <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
                               onClick={() => setMenu(menuOpen ? null : entry.id)}>
@@ -809,9 +823,9 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             </button>
                           </span>
                         ) : null}
-                        {menuOpen && !lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
+                        {menuOpen && !lineHidden && entry.canMute !== false && mutable(entry.kind) ? (
                           <div className={styles.menu}>
-                            <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
+                            <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (mutable(entry.kind)) muteKind(entry.kind); }}>
                               <RailIcon name="bellOff" className={styles.icon} />
                               {labels.muteKind[entry.kind]}
                             </button>

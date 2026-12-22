@@ -65,6 +65,7 @@ import { teacherGuideHr } from "./host/teacher/guide/messages.hr";
 import { adminGuideHr } from "./host/admin/guide/messages.hr";
 import { editorRepairMessages } from "./host/operator/editor-repair/messages.hr";
 import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
+import { MESSAGES_PATH } from "./host/poruke/path";
 import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
@@ -366,6 +367,9 @@ export const PAGES: readonly Page[] = [
   { path: ADMIN_GUIDE, label: adminGuideHr.title, kind: "pending", roles: ["admin"], current: ADMIN_GUIDE },
   // NF-7 OA-5: "Moja prava", static help for everyone signed in.
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
+  // PORUKE-WEB: the conversations of everyone signed in (any role of the institution), reached from the bell; the server decides who may read and write.
+  { path: MESSAGES_PATH, label: pageLabelsHr.conversations, kind: "pending", roles: [], current: MESSAGES_PATH },
+  { path: `${MESSAGES_PATH}/[conversationId]`, label: pageLabelsHr.conversation, kind: "pending", roles: [], current: MESSAGES_PATH },
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
   // ARH-B2: each page under /operater opens to the accounts the server admits to its reads.
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },

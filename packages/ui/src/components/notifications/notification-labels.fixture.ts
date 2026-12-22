@@ -8,7 +8,7 @@ export const labels: NotificationBellLabels = {
   filter: "Prikaz obavijesti", filterAll: "Sve", filterUnread: (n) => `Nepročitane (${n})`, allRead: "Sve je pročitano.",
   markAll: "Označi sve pročitanim", markOne: (text) => `Označi pročitanom: ${text}`,
   loading: "Učitavanje obavijesti", settings: "Postavke obavijesti", kindFilter: "Vrsta obavijesti", kindAll: "Sve",
-  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo" },
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo", message: "Poruke" },
   count: (n) => `${n} obavijesti`, showRest: (n) => `Prikaži još ${n}`, hideRest: "Sakrij",
   dueIn: (days) => (days === 0 ? "Rok je danas" : `Još ${days} dana`), toastClose: "Zatvori",
   popOut: "Proširi na cijelu stranicu", popIn: "Vrati u bočnu ploču", more: (text) => `Mogućnosti: ${text}`, hideOne: "Sakrij ovu obavijest", snooze: "Odgodi 1 h",
