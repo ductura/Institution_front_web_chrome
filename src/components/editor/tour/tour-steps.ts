@@ -12,7 +12,6 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { section: "Gornja traka", title: "Stanje spremanja", text: "Ovdje vidite je li tekst spremljen na poslužitelj.", target: "button[data-save], button[data-cloud]" },
   { section: "Gornja traka", title: "Pogled mentora", text: "Pogledajte kako vaš rad vidi mentor.", target: '[title="Kako vidi nastavnik"]' },
   { section: "Gornja traka", title: "Predaj rad", text: "Glavna radnja: predaja rada nastavniku.", target: 'a[href$="/predaja"]' },
-  { section: "Gornja traka", title: "Reprodukcija", text: "Pregled nastanka rada, korak po korak.", target: 'a[data-student-replay="work"]' },
 
   { section: "Lijevi stupac", title: "Rad i kolegij", text: "Prebacivanje između vaših radova.", target: "[data-rail-faculty]" },
   { section: "Lijevi stupac", title: "Sadržaj rada", text: "Poglavlja rada i dodavanje novog gumbom +.", target: 'nav[aria-label="Naslovi u radu"], [data-dock="contents"]' },
@@ -26,6 +25,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { section: "Alatna traka", title: "Navod", text: "Umetnite izvor iz literature. U tekstu to radi i znak @.", target: `${TOOLS} [data-tool="cite"]` },
   { section: "Alatna traka", title: "Umetni", text: "Tablica, slika i fusnota.", target: `${TOOLS} [data-tool="insert"]` },
   { section: "Alatna traka", title: "Pisanje bez ometanja", text: "Sakrijte panele i ostanite samo s tekstom.", target: `${TOOLS} [data-tool="focus"]` },
+  // The sample's top bar has no "Reprodukcija": it is listed under "Svi alati i naredbe". A tour step with no such button on the page is skipped.
+  { section: "Alatna traka", title: "Svi alati i naredbe", text: "Sve naredbe na jednom mjestu, među njima Reprodukcija: pregled nastanka rada, korak po korak.", target: `${TOOLS} button[data-toolbar-action="more"]` },
 
   { section: "List", title: "Naslov i sadržaj", text: "Nastaju sami iz poglavlja koja dodate.", target: "article.sheet h1, article.sheet" },
   { section: "List", title: "Pisanje", text: "Naredbe počinju znakom /, a navod znakom @.", target: '.ProseMirror[contenteditable="true"], [data-dock="write"]' },

@@ -4,14 +4,13 @@ import { startTransition, useEffect, useState } from "react";
 import type { Node } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
-import { ReviewPlaces } from "../../../../../../src/components/editor/citations/ReviewPlaces.tsx";
 import { reviewPlaces } from "../../../../../../src/components/editor/citations/review-places.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { useSelectedWords } from "../../../../../../src/components/editor/StatusLength.tsx";
+import { SelectionWordsMirror } from "../../../../../../src/components/editor/stats-note.ts";
 import { beforeSubmission, useDeclarationGate } from "../../../../../../src/components/editor/submission-rehearsal/declaration-gate.ts";
 import { createApi } from "../../../../../../src/client/api.ts";
-import { readProofRequests, selectedLabel, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
-import { statusHostHr as t } from "./messages.hr.ts";
+import { readProofRequests, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
 import { PageJump } from "./PageJump";
 import { trailingDebounce } from "../trailing-debounce.ts";
 
@@ -61,16 +60,16 @@ const sameNumber = (a: number, b: number) => a === b;
 const sameCounts = (a: { total: number; uncited: number }, b: { total: number; uncited: number }) =>
   a.total === b.total && a.uncited === b.uncited;
 
-/** "n za provjeru" / "ništa za provjeru" and then "označeno: n riječi" (the prototype's order) at the end of the status bar (prototype app.js). */
+/**
+ * The sample's status bar draws none of these (public/ogledni-rad `bottom()`), so this draws nothing: the window "Idi na stranicu"
+ * (opened from the tool row), and the selected words, which "Statistika rada" says. What is left to check is in Provjera.
+ */
 export function StatusExtras() {
   const editor = useLocalEditor();
-  const places = useDocumentValue(reviewCount, sameNumber);
-  const selected = selectedLabel(useSelectedWords());
-  if (places === null) return null;
+  const selected = useSelectedWords();
   return <>
-    {editor && <PageJump editor={editor} />}
-    {places === 0 ? <span>{t.noHoles}</span> : <ReviewPlaces editor={editor} />}
-    {selected && <span>{selected}</span>}
+    {editor && <PageJump editor={editor} bare />}
+    <SelectionWordsMirror words={selected} />
   </>;
 }
 

@@ -34,7 +34,7 @@
 /* ED-STRUKTURA: the sheet's facts in the sample editor's look ("ogledni rad" editor.css). The status is the sample's `.filters`: plain
    buttons, the chosen one in the accent with a 2 px line under it (`.filters .on:after`). The chips are its `.row`/`small` text actions,
    no pill border. The ↑ ↓ are its `.ib` icon buttons (no border, 8px radius, the soft ground on hover). */
-.seg { display: flex; align-items: center; gap: 18px; margin-block-end: 6px; border-block-end: 1px solid var(--rule-2); }
+.seg { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 0; margin-block-end: 6px; border-block-end: 1px solid var(--rule-2); }
 .seg > button { position: relative; flex: none; block-size: 32px; min-block-size: max(32px, var(--target, 0px)); padding: 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--ink-2, inherit); white-space: nowrap; cursor: pointer; }
 .seg > button:hover:not(:disabled) { color: var(--accent); }
 .seg > button[aria-pressed="true"] { color: var(--accent); }
