@@ -65,7 +65,7 @@ describe("source buttons without the isTrusted guard", () => {
   });
 
   // "Umetni navod" of a card opens the pick list (sample `citation()`) and only for a real click; jsdom cannot send one, so the
-  // guard is what is checked here, and the form itself is CitationForm's own (citations/CitationPopover tests).
+  // guard is what is checked here, and the window itself is CiteWindow (CiteDialog.test.ts, citation-labels.test.ts).
   it("keeps the pick list of Umetni navod closed and writes nothing on a script's click", async () => {
     const host = await mount();
     await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-label^='Umetni navod']")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });

@@ -278,13 +278,14 @@ test.describe("Writing after a touch citation", () => {
     const form = page.getByRole("dialog", { name: "Umetni navod" });
     const smallestFont = () => form.locator("form input").evaluateAll(inputs =>
       Math.min(...inputs.map(input => parseFloat(getComputedStyle(input).fontSize))));
-    await expect(form.getByRole("combobox")).toBeFocused();
+    await expect(form.getByRole("searchbox", { name: "Traži među izvorima" })).toBeFocused();
     expect(await smallestFont()).toBeGreaterThanOrEqual(16);
-    await form.getByRole("option", { name: /Horvat/ }).first().tap();
-    const locator = form.getByRole("textbox", { name: "Stranica", exact: true });
+    await form.getByRole("button", { name: /Horvat/ }).first().tap();
+    const locator = form.getByRole("textbox", { name: "Stranica ili raspon (neobvezno)", exact: true });
     await expect(locator).toBeFocused();
     expect(await smallestFont()).toBeGreaterThanOrEqual(16);
     await locator.fill("47");
+    await expect(form.locator("[data-cite-preview]")).toHaveValue(/Horvat.*47/);
     await form.getByRole("button", { name: "Umetni", exact: true }).tap();
     await expect(editor.locator('[data-citation][data-locator="47"]')).toHaveCount(1);
   });

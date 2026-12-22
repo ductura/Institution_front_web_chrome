@@ -4,9 +4,7 @@ import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } fr
 import type { Transaction } from "@tiptap/pm/state";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { CitationForm } from "@/components/editor/citations/CitationPopover";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
-import { citationMessagesHr } from "@/components/editor/citations/messages.hr";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import SourceList from "@/components/editor/sources/panel/SourceList";
@@ -19,6 +17,7 @@ import {
   addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
+import { CiteWindow } from "./CiteWindow";
 import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
@@ -100,8 +99,6 @@ export function LiteratureList({ assignmentId, sync }: {
   const extras = useContext(SourceExtrasContext);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
-  const citationAttrs = editor.schema.nodes.citation?.spec.attrs;
-  const viaSupported = Boolean(citationAttrs && "via" in citationAttrs);
 
   const apply = (build: () => Transaction | null | "limit", done: string) => {
     if (editor.isDestroyed || !editor.isEditable) return setNotice({ alert: true, text: t.addFailed });
@@ -213,22 +210,21 @@ export function LiteratureList({ assignmentId, sync }: {
         }
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "cite"} sheet title={citationMessagesHr.insert} onClose={close}>
-      {open?.kind === "cite" && <CitationForm viaSupported={viaSupported}
-        sources={choices} recent={choices.filter((s) => s.id === open.id)}
-        onNewSource={() => setOpen({ kind: "new" })}
-        onCancel={() => { close(); editor.commands.focus(); }}
-        onInsert={(source, page, via) => {
-          if (editor.isDestroyed || !editor.isEditable) return false;
-          const range = citationRange(editor.state);
-          const tr = range && insertCitation(editor.state, range, source.id, page, via);
-          if (!tr) return false;
-          editor.view.dispatch(tr);
-          close();
-          editor.commands.focus();
-          return true;
-        }} />}
-    </Dialog>
+    {open?.kind === "cite" && <CiteWindow editor={editor} range={citationRange(editor.state)}
+      sources={choices} recent={choices.filter((s) => s.id === open.id)}
+      onClose={() => { close(); editor.commands.focus(); }}
+      onNewSource={() => setOpen({ kind: "new" })}
+      onImport={() => setOpen({ kind: "import" })}
+      onInsert={(source, page, via) => {
+        if (editor.isDestroyed || !editor.isEditable) return false;
+        const range = citationRange(editor.state);
+        const tr = range && insertCitation(editor.state, range, source.id, page, via);
+        if (!tr) return false;
+        editor.view.dispatch(tr);
+        close();
+        editor.commands.focus();
+        return true;
+      }} />}
     <Dialog open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
       {open?.kind === "edit" && <SourceForm open floating={false} editing anchor={anchor} initial={open.draft}
         disabled={!editable} onClose={close} onSubmit={(draft) => {

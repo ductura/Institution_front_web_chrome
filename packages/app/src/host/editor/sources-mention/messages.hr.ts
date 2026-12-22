@@ -5,6 +5,18 @@ export const sourcesMentionHr = {
   requiredRetry: "Pokušaj ponovno",
   requiredNone: "Nastavnik za ovaj kolegij nije naveo obveznu literaturu.",
   quickTitle: "Brzi izvor",
+  /** The sample's `citation()` window (CiteWindow). */
+  citeWindow: {
+    search: "Traži među izvorima",
+    searchHint: "Ime, godina ili naslov…",
+    add: "Dodaj izvor",
+    import: "Uvoz",
+    empty: "Nema izvora.",
+    noMatch: "Nema izvora za ovu pretragu.",
+    page: "Stranica ili raspon (neobvezno)",
+    pageHint: "Navedi stvarnu stranicu",
+    shown: "Prikaz u tekstu",
+  },
   cancel: "Odustani",
   close: "Zatvori",
   title: "Izvori",

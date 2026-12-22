@@ -20,7 +20,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 const dispatch = vi.fn();
 const focus = vi.fn();
-const editor = { isDestroyed: false, isEditable: true, state: {}, schema: { nodes: {} }, view: { dispatch }, commands: { focus } };
+const editor = { isDestroyed: false, isEditable: true, state: { config: { pluginsByKey: {} } }, schema: { nodes: {} }, view: { dispatch }, commands: { focus } };
 const SOURCES = [
   { id: "s1", label: "Oglednić, 2020", title: "Ogledna knjiga", search: "izmisljena" },
   { id: "s2", label: "Zamišljen, 2019", title: "Zamišljen članak", search: "zamisljen" },
@@ -53,8 +53,14 @@ describe("CiteDialog (STUD-6)", () => {
     expect(taken).toBe(true);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Umetni navod");
     expect(dialog()?.textContent).toContain("Zadnje korišteni");
-    const search = dialog()!.querySelector<HTMLInputElement>('[role="combobox"]')!;
-    await act(async () => { search.focus(); });
+    const search = dialog()!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(document.activeElement).toBe(search);
+    // The search keeps only the matching sources, also by words that are not shown in the row.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "IZMISLJENA");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(dialog()?.textContent).not.toContain("Zamišljen");
     const pick = [...dialog()!.querySelectorAll("button, [role=option]")].find((el) => el.textContent?.includes("Oglednić"));
     expect(pick).toBeDefined();
     await act(async () => { (pick as HTMLElement).click(); });
