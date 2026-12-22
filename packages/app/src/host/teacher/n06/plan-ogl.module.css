@@ -1,0 +1,24 @@
+/*
+ * The teacher's Plan dorade window as the sample's plan() (public/ogledni-rad/review.js): no card and no box. Each task is
+ * the sample's `.flex` line of an `.entry` row and its `.ib` icon buttons (editor.css): icon, gap 13px, padding 13px 6px,
+ * one --line rule under it, title 15.04px/540 in --text, small lines 400/1.35. Fields, notes and the footer are ogl-dialog's.
+ */
+.task { display: flex; gap: 13px; align-items: flex-start; padding: 13px 6px; border-bottom: 1px solid var(--line); color: var(--sub); font-weight: 500; line-height: 1.38; min-width: 0; }
+.task > svg { flex: none; margin-top: 2px; }
+.body { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.body > b { color: var(--text); font-size: 15.04px; font-weight: 540; }
+.body > small, .body > p { font-weight: 400; line-height: 1.35; }
+.body > p { margin: 0; white-space: pre-wrap; }
+.body > :global(label) { margin: 5px 0 0; }
+/* editor.css button + .ib: 35 x 36, --sub, radius 8, hover --exercise-hover; disabled at .42. */
+.acts { display: flex; align-items: center; flex: none; }
+.ib { display: inline-flex; align-items: center; justify-content: center; width: 35px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sub); cursor: pointer; transition: background 0.16s, color 0.16s, opacity 0.16s; }
+.ib:disabled { opacity: 0.42; cursor: default; }
+.ib:not(:disabled):hover { background-color: var(--exercise-hover, color-mix(in srgb, var(--text) 7%, transparent)); color: var(--text); }
+/* The row's links (location, awaiting review): the sample's .quiet, kept on the row's left edge. */
+.link { justify-self: start; display: inline-flex; align-items: center; gap: 7px; padding: 4px 0; border: 0; background: none; color: var(--sub); font: inherit; font-size: 13.76px; cursor: pointer; text-align: left; }
+.link:hover { color: var(--gold); }
+/* editor.css details/summary; mobile.css #modal summary in --gold. */
+.more { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.more > summary { font-size: 14.96px; font-weight: 560; padding: 4px 0; cursor: pointer; }
+@media (max-width: 760px) { .more { margin-block: 14px; } .more > summary { color: var(--gold); line-height: 1.55; } }
