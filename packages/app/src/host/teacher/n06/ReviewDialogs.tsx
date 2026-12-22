@@ -33,7 +33,9 @@ export function ReviewDialog({ title, children, close, search, wide }: {
       dialog.close();
     };
   }, [search]);
-  return createPortal(<dialog ref={ref} aria-labelledby={label} className={s.dialog} data-wide={wide}
+  // The sample's #modal: the editor look's colours, font, title and opening motion come from ogl-dialog.module.css
+  // (aria-modal plus the hidden OglScope mark); this file keeps only the parts the sample has no rule for.
+  return createPortal(<div data-editor-look=""><dialog ref={ref} aria-modal="true" aria-labelledby={label} className={s.dialog} data-wide={wide}
     onCancel={close} onClick={(event) => {
       if (event.target !== event.currentTarget) return;
       const r = event.currentTarget.getBoundingClientRect();
@@ -42,37 +44,42 @@ export function ReviewDialog({ title, children, close, search, wide }: {
     <header><h2 id={label}>{title}</h2>
       <button type="button" aria-label="Zatvori" onClick={close}><Icon name="close" /></button>
     </header>
-    <div>{children}</div>
-  </dialog>, document.body);
+    <div><OglScope />{children}</div>
+  </dialog></div>, document.body);
 }
 
-function Choices({ label, names, current, choose, silver }: {
-  silver?: boolean; label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
+function Choice({ label, names, current, choose }: {
+  label: string; names: Record<ShellTheme, string>; current: ShellTheme; choose: (theme: ShellTheme) => void;
 }) {
-  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options} data-silver={silver}>
-    {(["dark", "light"] as const).map((theme, i) => <button key={theme} aria-pressed={current === theme} onClick={() => choose(theme)}>
-      {current === theme && <Icon name="check" size={15} />}{names[i]}
-    </button>)}
-  </div></>;
+  return <label className={ogl.field}><span>{label}</span>
+    <select value={current} onChange={(event) => choose(event.currentTarget.value === "light" ? "light" : "dark")}>
+      {(Object.keys(names) as ShellTheme[]).map((theme) => <option key={theme} value={theme}>{names[theme]}</option>)}
+    </select>
+  </label>;
 }
 
+// tools.js "Prikaz i čitanje": Sučelje, Papir, Pismo and Prored in a grid2 of selects, then the text size and the buttons.
 export function AppearanceDialog({ close, zoom, reading, toggle, typography }: {
   close: () => void; typography: ReactNode; zoom: ReactNode; reading: boolean; toggle: () => void;
 }) {
   const [theme, setTheme] = useState(() => themeOf(document.documentElement.dataset.theme ?? null));
   const paper = useSheetTheme();
   return <ReviewDialog title="Prikaz rada" close={close}>
-    <Choices silver label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
-      document.documentElement.dataset.theme = next;
-      setTheme(next);
-      try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }
-    }} />
-    <Choices label="List" names={["Tamni", "Svijetli"]} current={paper} choose={setSheetTheme} />
-    {typography}
-    <div className={s.row}><b>Veličina teksta</b><div className={s.zoom}>{zoom}</div></div>
-    <footer><button onClick={toggle}><Icon name={reading ? "shrink" : "focus"} />
-      {reading ? "Izađi iz čitanja" : "Čitaj bez ometanja"}</button>
-      <button className={s.primary} onClick={close}>Gotovo</button></footer>
+    <div className={ogl.grid2}>
+      <Choice label="Sučelje" names={{ dark: "Grafit", light: "Bjelokost" }} current={theme} choose={(next) => {
+        document.documentElement.dataset.theme = next;
+        setTheme(next);
+        try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }
+      }} />
+      <Choice label="Papir" names={{ light: "Svijetli", dark: "Tamni" }} current={paper} choose={setSheetTheme} />
+      {typography}
+    </div>
+    <div className={s.row}><span className={s.label}>Veličina teksta</span><div className={s.zoom}>{zoom}</div></div>
+    <div className={ogl.foot}>
+      <button type="button" className={ogl.quiet} onClick={toggle}><Icon name={reading ? "shrink" : "focus"} size={16} />
+        {reading ? "Izađi iz čitanja" : "Čitaj bez ometanja"}</button>
+      <button type="button" className={ogl.primary} onClick={close}>Gotovo</button>
+    </div>
   </ReviewDialog>;
 }
 

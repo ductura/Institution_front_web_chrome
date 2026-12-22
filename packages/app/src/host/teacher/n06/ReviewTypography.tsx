@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
 import styles from "./review-typography.module.css";
 
 // Match the sample's reading choices without touching the editor's format or export settings.
@@ -35,19 +36,20 @@ export function useReviewTypography() {
       "data-review-font": values.font || undefined,
       "data-review-line": values.line || undefined,
     },
-    controls: <div className={styles.fields}>
-      <label>Pismo za čitanje
+    // Two .field cells of the sample's "Prikaz i čitanje" grid2 (tools.js); the dialog places them next to Sučelje and Papir.
+    controls: <>
+      <label className={ogl.field}><span>Pismo za čitanje</span>
         <select value={values.font} onChange={event => change("font", event.currentTarget.value)}>
           <option value="">Zadano</option>
           {fonts.map(font => <option key={font} value={font}>{font}</option>)}
         </select>
       </label>
-      <label>Prored na zaslonu
+      <label className={ogl.field}><span>Prored na zaslonu</span>
         <select value={values.line} onChange={event => change("line", event.currentTarget.value)}>
           <option value="">Zadani</option>
           {lines.map(line => <option key={line} value={line}>{line.replace(".", ",")}</option>)}
         </select>
       </label>
-    </div>,
+    </>,
   };
 }

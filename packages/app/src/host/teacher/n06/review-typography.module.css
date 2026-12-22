@@ -1,23 +1,3 @@
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
-  gap: 12px 10px;
-  margin-bottom: 16px;
-}
-div.fields label { min-width: 0; margin-top: 0; }
-div.fields select {
-  appearance: auto;
-  min-width: 0;
-  min-height: 44px;
-  padding-inline: 8px;
-  text-overflow: ellipsis;
-}
-@media (min-width: 310px) and (max-width: 375px) {
-  .fields { grid-template-columns: minmax(0, 1fr) 120px; }
-  div.fields label { font-size: .85rem; }
-  div.fields select { padding-inline: 4px; }
-}
-
 @media screen {
   .text[data-review-font="Newsreader"] { --review-face: Newsreader, "Ductura Display", Georgia, serif; }
   .text[data-review-font="Georgia"] { --review-face: Georgia, serif; }
