@@ -436,9 +436,9 @@ const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   "@xmldom/xmldom",
   // IDE-2FA-WEB-LOGIKA: the QR encoder of the TOTP enrolment (packages/app/src/host/account/qr.ts); a pure matrix
   // encoder, no fetch, XMLHttpRequest or WebSocket in the package.
-  "uqr",
-  // Preloader's browser-local platform classifier: a single entry with no transport or runtime dependencies.
-  "@ductura/device-platform"]);
+  "uqr"]);
+// The browser-local classifier is consumed only through the shared shortcut adapter.
+const DEVICE_PLATFORM_ADAPTER = "packages/app/src/host/shared/platform/shortcut-platform.ts";
 const CONFIG_IMPORTS = new Set(["vite", "vitest/config", "@playwright/test", "@vitejs/plugin-react"]);
 
 const RULES: readonly (readonly [string, RegExp])[] = [
@@ -502,6 +502,7 @@ export function directCalls(text: string, file = ""): string[] {
     .map(([name]) => name);
   const allowed = config ? new Set([...BARE_IMPORTS, ...CONFIG_IMPORTS]) : BARE_IMPORTS;
   for (const spec of bareImports(plain)) {
+    if (spec === "@ductura/device-platform" && file === DEVICE_PLATFORM_ADAPTER) continue;
     if (!allowed.has(spec) && !BARE_PACKAGES.has(spec) && !BARE_PREFIXES.some((prefix) => spec.startsWith(prefix))) broken.push(`import ${spec}`);
   }
   return broken;
@@ -1106,6 +1107,17 @@ describe("the scan catches the ways around it", () => {
     const file = "packages/app/src/host/shared/platform/shortcut-platform.ts";
     const name = "@ductura/device-platform";
     expect(directCalls(`import { resolvePlatform } from "${name}";`, file)).toEqual([]);
+    const other = "packages/app/src/host/editor/toolbar/toolbar-model.ts";
+    for (const statement of [
+      `import { resolvePlatform } from "${name}";`,
+      `export { resolvePlatform } from "${name}";`,
+      `export * from "${name}";`,
+      `import("${name}");`,
+      `require("${name}");`,
+    ]) {
+      expect(directCalls(statement, other), statement).toContain(`import ${name}`);
+    }
+    expect(directCalls(`import("${name}");`, file)).toContain("code from URL");
     for (const spec of [`${name}/internal`, `${name}-net`, "@elsewhere/device-platform"]) {
       expect(directCalls(`import { resolvePlatform } from "${spec}";`, file), spec).toEqual([`import ${spec}`]);
     }
