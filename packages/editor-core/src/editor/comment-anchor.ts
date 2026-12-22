@@ -65,15 +65,20 @@ function indexedBlocks(doc: PmNode): Map<string, IndexedBlock[]> {
 /** Where the anchor lies in `doc`, or null when it cannot be placed reliably. */
 export function anchorRange(doc: PmNode, anchor: TextAnchor): CommentRange | null {
   const blocks = indexedBlocks(doc).get(anchor.nodeId);
-  if (!blocks) return null;
-  for (const { node, position } of blocks) {
-    const resolved = resolveTextAnchor(anchor, anchor.nodeId, node.textContent);
-    if (resolved.status !== "exact" && resolved.status !== "moved") continue;
-    const from = positionOf(node, position, resolved.start, false);
-    const to = positionOf(node, position, resolved.end, true);
-    if (from !== null && to !== null && from < to) return { from, to };
-  }
-  return null;
+  // A copied block may briefly share its id until the identity plugin runs.
+  if (blocks?.length !== 1) return null;
+  const { node, position } = blocks[0]!;
+  const text = node.textContent;
+  const resolved = resolveTextAnchor(anchor, anchor.nodeId, text);
+  if (resolved.status !== "exact" && resolved.status !== "moved") return null;
+  // After deletion the only remaining match may be a neighbour, even with
+  // identical punctuation. Require the recorded copies on their original sides.
+  const { quote, prefix, suffix } = anchor;
+  if (prefix.includes(quote) && text.indexOf(quote) + quote.length > resolved.start) return null;
+  if (suffix.includes(quote) && text.indexOf(quote, resolved.end) < 0) return null;
+  const from = positionOf(node, position, resolved.start, false);
+  const to = positionOf(node, position, resolved.end, true);
+  return from !== null && to !== null && from < to ? { from, to } : null;
 }
 
 /**

@@ -1,0 +1,29 @@
+/* Painted in the writing surface only. No added text in copy, export or print. */
+@media screen {
+  .marks [data-writing-space]::before,
+  .marks [data-writing-end]::after {
+    position: absolute;
+    color: var(--ink-2);
+    opacity: .7;
+    pointer-events: none;
+    user-select: none;
+    font-weight: normal;
+    font-style: normal;
+    font-size: .82em;
+  }
+  .marks [data-writing-space="space"]::before { content: "·" / ""; }
+  .marks [data-writing-space="fixed"]::before { content: "°" / ""; }
+  .marks [data-writing-space="tab"]::before { content: "→" / ""; }
+  .marks [data-writing-end]::after { content: "¶" / ""; margin-inline-start: .12em; }
+  .compact[data-pages] :global(.ductura-page-gap:not([data-end])) {
+    height: 12px;
+    cursor: row-resize;
+  }
+  .compact[data-pages] :global(.ductura-page-gap:not([data-end]) > .ductura-page-gap__f) { display: none; }
+  .compact[data-pages] :global(.ductura-page-gap:not([data-end]) > .ductura-page-gap__h) {
+    height: 0;
+  }
+  .compact[data-pages] :global(.ductura-page-gap:not([data-end]) > .ductura-page-gap__g) {
+    height: 12px;
+  }
+}

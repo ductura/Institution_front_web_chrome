@@ -7,13 +7,15 @@ import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
+import { useDefaultedState } from "../../settings/views/use-default-state";
+import { useViewDefaults } from "../../settings/views/use-view-defaults";
 import { TeacherFrame } from "../shell/TeacherPage";
 import { hostText } from "../../../text";
 import { messagesHr as hr } from "../../../../../../locales/hr";
 import styles from "./Calendar.module.css";
 import { calendarText as t } from "./messages.hr";
 import {
-  addDays, applyFilters, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
+  addDays, applyFilters, busyWeeks, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
   timeText, weekdayText, weekStart, type CalendarItem, type Filters, type ViewMode,
 } from "./model";
 import { readCalendar, type CalendarCall, type CalendarRead } from "./port";
@@ -21,6 +23,18 @@ import { readCalendar, type CalendarCall, type CalendarRead } from "./port";
 /** Today in Europe/Zagreb as YYYY-MM-DD. */
 function zagrebToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
+}
+
+/** A plain notice of the weeks in which deadlines of several courses meet; it follows the period, not the filters. */
+function BusyWeeks({ items }: { items: readonly CalendarItem[] }) {
+  const weeks = busyWeeks(items);
+  if (weeks.length === 0) return null;
+  return (
+    <section className={styles.busy} aria-labelledby="calendar-busy">
+      <h2 id="calendar-busy">{t.busy.heading}</h2>
+      <ul>{weeks.map(w => <li key={w.from}>{t.busy.week(dayText(w.from), dayText(w.to), w.courses.join(", "))}</li>)}</ul>
+    </section>
+  );
 }
 
 function Days({ items }: { items: readonly CalendarItem[] }) {
@@ -105,7 +119,9 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
   const { base } = useHost();
   const filterGroup = useRef<HTMLDivElement>(null);
   const [day, selectDay] = useReturnState("teacher-calendar:day", initialDay);
-  const [mode, setMode] = useReturnState<ViewMode>("teacher-calendar:mode", "week");
+  // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: the person's default calendar view (the month is not offered here: the week).
+  const views = useViewDefaults(null);
+  const [mode, setMode] = useDefaultedState<ViewMode>("teacher-calendar:mode", views.calendar.effective === "popis" ? "list" : "week");
   const [anchor, setAnchor] = useReturnState("teacher-calendar:anchor", () => weekStart(initialDay || today || zagrebToday()));
   const [filters, setFilters] = useReturnState<Filters>("teacher-calendar:filters", NO_FILTERS);
   const [read, setRead] = useState<CalendarRead | null>(null);
@@ -180,6 +196,7 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
           <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
             placeholder={t.filters.allKinds} options={kindOptions()} />
         </div>
+        {read?.kind === "ready" && <BusyWeeks items={items} />}
         <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>
       </div>
     </TeacherFrame>

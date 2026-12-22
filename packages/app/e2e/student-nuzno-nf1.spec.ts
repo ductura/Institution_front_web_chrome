@@ -4,6 +4,7 @@
 // course and identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d21";
@@ -24,7 +25,7 @@ async function axe(page: Page) {
 async function student(page: Page) {
   const seen = { reads: [] as string[], enrolments: [] as unknown[] };
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij medija", assignments: [
@@ -33,6 +34,7 @@ async function student(page: Page) {
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({
     json: { notifications: [
       { id: N1, kind: "assignment_version", targetId: LATE, createdAt: "2026-11-20T08:00:00.000Z", readAt: null },
@@ -98,6 +100,9 @@ test("P-1: the bell counts only known unread kinds, opens the list, and marks an
 
 test("VIZ-OBAVIJESTI: an opened questionnaire is a line of the bell, leads to the questionnaires and is marked read on the way", async ({ page }) => {
   const seen = await student(page);
+  await page.route("**/api/v1/student/questionnaires", route => route.fulfill({
+    json: { questionnaires: [{ id: QUESTIONNAIRE, courseId: COURSE, title: "Ogledni upitnik", participated: false }] },
+  }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({
     json: { notifications: [{ id: N4, kind: "questionnaire_opened", targetId: QUESTIONNAIRE, courseId: COURSE, createdAt: "2026-11-21T08:00:00.000Z", readAt: null }], nextBefore: null },
   }));
@@ -105,7 +110,8 @@ test("VIZ-OBAVIJESTI: an opened questionnaire is a line of the bell, leads to th
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 2" }).click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
   await list.getByRole("link", { name: /Otvoren je novi upitnik/ }).click();
-  await expect(page).toHaveURL(/\/aplikacija\/student\/upitnici$/);
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/upitnici#upitnik-${QUESTIONNAIRE}$`));
+  await expect(page.locator(`#upitnik-${QUESTIONNAIRE}`)).toBeInViewport();
   await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N4}/read`]);
 });
 
@@ -125,7 +131,7 @@ test("P-11 and P-10: the home has no code card (Daniel 6. 12.); E-5 cleans a car
   await page.goto("/aplikacija/student/upis-u-kolegij?kod=kol-d%202026");
   const field = page.getByRole("textbox");
   await expect(field).toHaveValue("KOLD2026");
-  await expect(field).toHaveAttribute("maxlength", "32");
+  await expect(field).toHaveAttribute("maxlength", "512");
 
   await page.getByRole("button", { name: "Upiši" }).click();
   const alert = page.getByRole("main").getByRole("alert").filter({ hasText: "Previše pokušaja" });

@@ -312,7 +312,10 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
         await expect.poll(observed.consumed).toBe(true);
         await expect(editorOf(student)).not.toBeEditable();
         await expect(editorOf(student)).toHaveText(before);
-        await expect(secondCard.getByRole('button', { name: editorSuggestionsHr.sending, exact: true })).toHaveCount(2);
+        // Only the chosen action changes its label. Both decisions must stay locked.
+        await expect(secondCard.getByRole('button')).toHaveCount(2);
+        await expect(secondCard.getByRole('button', { name: editorSuggestionsHr.sending, exact: true })).toBeDisabled();
+        await expect(secondCard.getByRole('button', { name: editorSuggestionsHr.reject, exact: true })).toBeDisabled();
         expect(commitRequests).toHaveLength(0);
         // A's real response has reached its continuation while B still holds isolation. Only
         // now does B fail; A must survive that contention and resume without another accept POST.

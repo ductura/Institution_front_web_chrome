@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Card, Dialog, Notice, Select } from "@ductura/ui";
+import { Button, Dialog, Select } from "@ductura/ui";
 import { useRef, useState } from "react";
 
-import { zagrebParts } from "@/components/summary/zagreb-time";
-
-import { displayName } from "../views";
+import styles from "../InstitutionPanels.module.css";
+import { PlainSection } from "../Plain";
+import { RowAction } from "../RowAction";
+import { dateOf, displayName } from "../views";
 import { mentorTransferMessages } from "./messages.hr";
 import { openCount, readTransferPreview, transferMentorships, type PendingTransfer, type TransferOutcome } from "./transfer";
 
@@ -73,39 +74,39 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
   const asking = step.kind === "asking" || step.kind === "working";
   const unknown = step.kind === "done" && step.unknown;
   return (
-    <Card level={2} title={t.title}>
+    <PlainSection title={t.title}>
       <p>{fill(t.lead, { name: fromName })}</p>
       {pending.mentorships.length > 0 && (
-        <section aria-label={t.mentorships}>
+        <section className={styles.duties} aria-label={t.mentorships}>
           <h3>{t.mentorships}</h3>
           <ul>{pending.mentorships.map((m) => (
-            <li key={m.mentorshipId}>{fill(t.mentorshipLine, { type: t.workTypes[m.workType], date: zagrebParts(m.startedAt)?.date ?? "" })}</li>
+            <li key={m.mentorshipId}>{fill(t.mentorshipLine, { type: t.workTypes[m.workType], date: dateOf(m.startedAt) })}</li>
           ))}</ul>
         </section>
       )}
       {pending.committees.length > 0 && (
-        <section aria-label={t.committees}>
+        <section className={styles.duties} aria-label={t.committees}>
           <h3>{t.committees}</h3>
           <ul>{pending.committees.map((c) => <li key={`${c.documentId}:${c.role}`}>{t.committeeLine[c.role]}</li>)}</ul>
         </section>
       )}
       {pending.courses.length > 0 && (
-        <section aria-label={t.courses}>
+        <section className={styles.duties} aria-label={t.courses}>
           <h3>{t.courses}</h3>
           <ul>{pending.courses.map((c) => (
             <li key={c.courseId}>{fill(t.courseLine, { name: c.name, year: c.academicYear.replace("/", ". / "), role: c.holder ? t.holderRole : t.teamRole })}</li>
           ))}</ul>
-          <Notice>{t.coursesUnavailable}</Notice>
+          <p>{t.coursesUnavailable}</p>
         </section>
       )}
       {openCount(pending) === 0 && <p>{t.outcome.done}</p>}
-      {movable > 0 && (options.length === 0 ? <Notice>{t.noCandidates}</Notice> : (
-        <>
+      {movable > 0 && (options.length === 0 ? <p>{t.noCandidates}</p> : (
+        <div className={styles.takeover}>
           <Select label={t.pick} value={picked} placeholder={t.pickPlaceholder} disabled={asking}
             options={options.map((c) => ({ value: c.personId, label: displayName(c.name, "—") }))}
             onChange={(event) => setPicked(event.target.value)} />
-          <Button disabled={picked === "" || asking} onClick={() => setStep({ kind: "asking" })}>{t.action}</Button>
-        </>
+          <RowAction opens disabled={picked === "" || asking} onClick={() => setStep({ kind: "asking" })}>{t.action}</RowAction>
+        </div>
       ))}
       {step.kind === "done" && !unknown && (
         <div role={step.ok ? "status" : "alert"}>{step.line}</div>
@@ -116,17 +117,17 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
         actions={unknown ? (
           <>
             <Button onClick={() => void check()}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</Button>
+            <RowAction ref={safe} onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</RowAction>
           </>
         ) : (
           <>
             <Button busy={step.kind === "working"} onClick={() => void send()}>{t.dialog.confirm}</Button>
-            <Button ref={safe} tone="secondary" busy={step.kind === "working"} onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</Button>
+            <RowAction ref={safe} disabled={step.kind === "working"} onClick={() => setStep({ kind: "idle" })}>{t.dialog.cancel}</RowAction>
           </>
         )}>
         {unknown ? null : <p>{fill(t.dialog.body, { from: fromName, to: target ? displayName(target.name, "—") : "" })}</p>}
         <div role="status">{step.kind === "working" ? <p>{t.dialog.working}</p> : null}</div>
       </Dialog>
-    </Card>
+    </PlainSection>
   );
 }

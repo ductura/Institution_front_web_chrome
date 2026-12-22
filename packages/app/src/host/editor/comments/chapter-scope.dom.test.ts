@@ -168,6 +168,24 @@ describe("comments in this chapter (ED-97)", () => {
     editor.destroy();
   });
 
+  it("starts a fresh scope at each H1 or H2, including after a nested section", () => {
+    const heading = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+    const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(), content: { type: "doc", content: [
+      heading(1, "Uvod"), heading(2, "Cilj"), heading(3, "Pitanje"), heading(1, "Metoda"), heading(1, "Zaključak"),
+    ] } });
+    const doc = editor.state.doc;
+    const goal = doc.child(0).nodeSize;
+    const method = goal + doc.child(1).nodeSize + doc.child(2).nodeSize;
+    const end = method + doc.child(3).nodeSize;
+    expect(chapterAt(doc, 0)).toEqual({ title: "1. Uvod", from: 0, to: goal });
+    expect(chapterAt(doc, method - 1)).toEqual({ title: "1.1. Cilj", from: goal, to: method });
+    expect(chapterNameAt(doc, method - 1)).toBe("Cilj");
+    expect(chapterAt(doc, method)).toEqual({ title: "2. Metoda", from: method, to: end });
+    expect(chapterNameAt(doc, method)).toBe("Metoda");
+    expect(chapterAt(doc, end)).toEqual({ title: "3. Zaključak", from: end, to: doc.content.size });
+    editor.destroy();
+  });
+
   it("puts the chapter after the kind in the card head, muted and without a dot (STUD-4)", async () => {
     const host = document.createElement("div");
     document.body.append(host);

@@ -121,6 +121,8 @@ export const coursePageText = {
   factsEmpty: "Osnovni podaci kolegija (ECTS, status, nositelj i nastava) još nisu stigli iz ISVU-a.",
   tasks: "Moji zadaci",
   tasksDone: "Predano {n} od {total}",
+  forRevision: "Za doradu",
+  dueSoon: "Rok uskoro",
   noTasks: "U ovom kolegiju zasad nema zadatka.",
   due: "Rok {when}",
   submitted: "predano",

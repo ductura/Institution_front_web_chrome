@@ -1,7 +1,10 @@
 "use client";
 
-import { Button, Card, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Checkbox, DataTable, LinkArrow, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useId, useState } from "react";
+
+import { appHref } from "@/components/index";
+import { useHost } from "../../context";
 
 import { configMessages as t } from "./messages.config.hr";
 import {
@@ -9,15 +12,15 @@ import {
   type ConfigChange, type ConfigDraft, type ConfigErrors, type ConfigRead, type ConfigVersion, type WorkLanguage,
 } from "./config";
 import styles from "./rules.module.css";
+import { useRegion } from "../../settings/region/use-region";
+import type { Stamp } from "../../settings/region/region";
 
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
 const languagesText = (value: readonly WorkLanguage[] | WorkLanguage | null): string =>
   value === null ? t.diffNew : typeof value === "string" ? t.languages[value] : value.map((l) => t.languages[l]).join(", ");
 
-const historyColumns: DataTableColumn<ConfigVersion>[] = [
+const historyColumns = (date: Stamp["date"]): DataTableColumn<ConfigVersion>[] => [
   { id: "version", header: t.colVersion, cell: (v) => v.version, numeric: true, rowHeader: true },
-  { id: "from", header: t.colEffective, cell: (v) => date.format(new Date(v.effectiveFrom)) },
-  { id: "style", header: t.citationStyle, cell: () => t.citationStyleValue },
+  { id: "from", header: t.colEffective, cell: (v) => date(v.effectiveFrom) },
   { id: "languages", header: t.workLanguages, cell: (v) => languagesText(v.rules.workLanguages) },
   { id: "default", header: t.defaultWorkLanguage, cell: (v) => languagesText(v.rules.defaultWorkLanguage) },
 ];
@@ -30,6 +33,8 @@ const diffColumns: DataTableColumn<ConfigChange>[] = [
 function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
   current: ConfigVersion | null; versions: readonly ConfigVersion[]; onPublished: (n: number) => void; onStale: () => void; onDenied: () => void;
 }) {
+  const { date } = useRegion("hr");
+  const { base } = useHost();
   const ids = useId();
   const [draft, setDraft] = useState<ConfigDraft>(() => draftOf(current));
   const [errors, setErrors] = useState<ConfigErrors>({});
@@ -63,11 +68,11 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
           <>
             <p className={styles.meta}>
               <span>{t.version.replace("{n}", String(current.version))}</span>
-              <span>{t.effectiveFrom.replace("{date}", date.format(new Date(current.effectiveFrom)))}</span>
+              <span>{t.effectiveFrom.replace("{date}", date(current.effectiveFrom))}</span>
               <Tag>{t.readOnlyVersion}</Tag>
             </p>
             <dl className={styles.kv}>
-              <dt>{t.citationStyle}</dt><dd>{t.citationStyleValue}</dd>
+              <dt>{t.citationStyle}</dt><dd><a href={appHref(base, "/ustanova/postavke-fakulteta/zadane-vrijednosti")}>{t.citationStyleLink}<LinkArrow /></a></dd>
               <dt>{t.workLanguages}</dt><dd>{languagesText(current.rules.workLanguages)}</dd>
               <dt>{t.defaultWorkLanguage}</dt><dd>{languagesText(current.rules.defaultWorkLanguage)}</dd>
             </dl>
@@ -76,7 +81,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
       </Card>
       {versions.length > 0 && (
         <Card level={2} title={t.historyHeading}>
-          <DataTable caption={t.historyCaption} columns={historyColumns} rows={[...versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion} />
+          <DataTable caption={t.historyCaption} columns={historyColumns(date)} rows={[...versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion} />
         </Card>
       )}
       <Card level={2} title={t.formHeading}>
@@ -131,7 +136,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
   );
 }
 
-/** OPE-R08: the institution's citation style and work languages, versioned (OPE-16). Every call goes through src/client. */
+/** OPE-R08: the institution's work languages, versioned (OPE-16). The citation style is the `citation.style` setting (D-298), so it is linked here. Every call goes through src/client. */
 export default function ConfigPage() {
   const [read, setRead] = useState<ConfigRead | { kind: "loading" }>({ kind: "loading" });
   const [notice, setNotice] = useState<string | null>(null);

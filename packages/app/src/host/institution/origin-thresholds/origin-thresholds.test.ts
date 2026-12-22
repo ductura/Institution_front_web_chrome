@@ -4,6 +4,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { PAGES, resolve, type Page } from "../../../routes";
 import { deleteThreshold, parsePercent, putThreshold, readThresholds, type ThresholdCall } from "./contract";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 import { DEMO_THRESHOLDS, fakeThresholdServer } from "./fake-port";
 import { thresholdMessages as t } from "./messages.hr";
 import { checkDraft } from "./OriginThresholdsPage";
@@ -12,8 +13,18 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("reads the thresholds with one request, in the order of the kinds; none written means none shown", async () => {
     const { call, calls } = fakeThresholdServer({ thresholds: DEMO_THRESHOLDS });
     expect(await readThresholds(call)).toEqual({ kind: "ready", thresholds: [DEMO_THRESHOLDS[1], DEMO_THRESHOLDS[0]] });
-    expect(calls).toEqual([{ id: "institution.origin-thresholds.get", params: undefined, body: undefined }]);
+    expect(calls).toEqual([{ id: "institution.origin-thresholds-second.get", params: undefined, body: undefined }]);
     expect(await readThresholds(fakeThresholdServer().call)).toEqual({ kind: "ready", thresholds: [] });
+  });
+
+  it("reads and writes a threshold of unknown input, last in the order", async () => {
+    const row = { origin: "unknown_input", thresholdPercent: 5, strictness: "hard" } as const;
+    const server = fakeThresholdServer({ thresholds: [row, ...DEMO_THRESHOLDS] });
+    const read = await readThresholds(server.call);
+    expect(read.kind === "ready" && read.thresholds.map((r) => r.origin)).toEqual(["assistant_inserted", "pasted_unknown", "unknown_input"]);
+    expect(await putThreshold(server.call, "unknown_input", "7", "soft")).toEqual({ kind: "saved" });
+    expect(await deleteThreshold(server.call, "unknown_input")).toEqual({ kind: "saved" });
+    expect(server.calls.slice(1).map((c) => c.params)).toEqual([{ origin: "unknown_input" }, { origin: "unknown_input" }]);
   });
 
   it("refuses an answer outside the contract as a whole", async () => {
@@ -41,7 +52,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   });
 
   it("claims a write neither done nor undone unless the server said so", async () => {
-    const answer = (result: Awaited<ReturnType<ThresholdCall>>): ThresholdCall => async () => result;
+    const answer = (result: LooseReply): ThresholdCall => stubCall<ThresholdCall>(async () => result);
     const both = async (call: ThresholdCall) => [(await putThreshold(call, "typed", "20", "soft")).kind, (await deleteThreshold(call, "typed")).kind];
     // The server's own refusals: nothing was written.
     expect(await both(fakeThresholdServer({ status: 401 }).call)).toEqual(["signedOut", "signedOut"]);
@@ -60,7 +71,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("sends a valid threshold with the contract's body", async () => {
     const server = fakeThresholdServer();
     expect(await putThreshold(server.call, "pasted_unknown", " 15 ", "soft")).toEqual({ kind: "saved" });
-    expect(server.calls).toEqual([{ id: "institution.origin-threshold.put", params: { origin: "pasted_unknown" }, body: { thresholdPercent: 15, strictness: "soft" } }]);
+    expect(server.calls).toEqual([{ id: "institution.origin-threshold-second.put", params: { origin: "pasted_unknown" }, body: { thresholdPercent: 15, strictness: "soft" } }]);
     expect(server.rows()).toEqual([DEMO_THRESHOLDS[0]]);
   });
 
@@ -82,7 +93,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("removing a threshold leaves the kind without one", async () => {
     const server = fakeThresholdServer({ thresholds: DEMO_THRESHOLDS });
     expect(await deleteThreshold(server.call, "pasted_unknown")).toEqual({ kind: "saved" });
-    expect(server.calls.at(-1)).toEqual({ id: "institution.origin-threshold.delete", params: { origin: "pasted_unknown" }, body: undefined });
+    expect(server.calls.at(-1)).toEqual({ id: "institution.origin-threshold-second.delete", params: { origin: "pasted_unknown" }, body: undefined });
     const read = await readThresholds(server.call);
     expect(read.kind === "ready" && read.thresholds.some((row) => row.origin === "pasted_unknown")).toBe(false);
   });
@@ -100,8 +111,8 @@ describe("PIL-P1-PRAGOVI-ADMIN route and text", () => {
   });
 
   it("holds no forbidden term in its text", () => {
-    const texts = [t.title, t.lead, t.notice, t.current, t.none, t.shown(15, "soft"), t.percent, t.percentHint, t.percentInvalid,
-      t.strictnessLabel, t.strictnessPick, t.strictnessMissing, t.strictnessHint, t.save, t.remove, t.saved(1), t.saved(3), t.noChange, t.removed,
+    const texts = [t.title, t.lead, t.notice, t.listTitle, t.loading, t.none, t.shown(15, "soft"), t.percent, t.hint, t.fieldFor(t.percent, t.kinds.typed), t.percentInvalid,
+      t.strictnessLabel, t.strictnessPick, t.strictnessMissing, t.save, t.remove, t.saved(1), t.saved(3), t.removed,
       t.retry, t.reload, t.stale, t.denied, t.removeFor("x"),
       ...Object.values(t.strictness), ...Object.values(t.kinds), ...Object.values(t.readErrors), ...Object.values(t.writeErrors)];
     for (const text of texts) expect({ text, terms: findForbiddenTerms(text) }).toEqual({ text, terms: [] });
@@ -121,14 +132,14 @@ describe("PIL-P1-PRAGOVI-ADMIN over the real client (createApi, contract extract
       sent.push({ method: request.method, url: request.url, body: request.method === "GET" || request.method === "DELETE" ? null : await request.text() });
       return replies.shift()!;
     }) as typeof fetch;
-    const call = createApi({ baseUrl: "https://izmisljeni.example", fetchImpl }) as unknown as ThresholdCall;
+    const call = createApi({ baseUrl: "https://izmisljeni.example", fetchImpl });
     expect((await readThresholds(call)).kind).toBe("ready");
     expect(await putThreshold(call, "assistant_match", "8", "hard")).toEqual({ kind: "saved" });
     expect(await deleteThreshold(call, "assistant_match")).toEqual({ kind: "saved" });
     expect(sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
-      "GET /api/v1/institution/origin-thresholds",
-      "PUT /api/v1/institution/origin-thresholds/assistant_match",
-      "DELETE /api/v1/institution/origin-thresholds/assistant_match",
+      "GET /api/v1/institution/origin-thresholds-v2",
+      "PUT /api/v1/institution/origin-thresholds-v2/assistant_match",
+      "DELETE /api/v1/institution/origin-thresholds-v2/assistant_match",
     ]);
     expect(JSON.parse(sent[1]!.body!)).toEqual({ thresholdPercent: 8, strictness: "hard" });
   });

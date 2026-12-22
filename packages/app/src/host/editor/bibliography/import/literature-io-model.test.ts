@@ -69,9 +69,9 @@ it("tells an empty file from an unreadable one", () => {
   expect(parseCslJson('"tekst"')).toBeNull();
 });
 
-it("does not call a file empty only because the preview cannot list its entries", () => {
+it("lists an entry written on one line, and calls a file of comments empty", () => {
   const oneLine = "@book{k1, author = {Kovač, Ana}, title = {Pisanje rada}, year = {2019}, publisher = {Naklada}, address = {Zagreb}}";
-  expect(previewFile(oneLine, "bibtex")).toEqual({ kind: "opaque", count: 1 });
+  expect(previewFile(oneLine, "bibtex")).toMatchObject({ kind: "ok", usable: 1, problems: 0 });
   expect(previewFile("@comment{nista}", "bibtex")).toEqual({ kind: "empty" });
 });
 

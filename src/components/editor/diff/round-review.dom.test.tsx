@@ -40,3 +40,16 @@ it("draws the given counts and the send-back action", async () => {
   expect(text).toContain("Vrati na doradu");
   expect(text).not.toContain("pitanja koja je otvorio student");
 });
+
+it("keeps a single sheet outside the drawer and restores focus when switching to submissions", async () => {
+  await render({ number: 2 });
+  const sheet = document.querySelector("dialog[open]")!;
+  expect(sheet.closest("[data-editor-look]")).toBeTruthy();
+  expect(host!.contains(sheet)).toBe(false);
+  await act(async () => root!.render(h(SubmissionComparisonDialogs, {
+    mode: "submissions", onClose: () => undefined, onCompare: () => undefined, client, documentId: "izmisljeni-rad", replayHref: "#",
+  })));
+  expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(sheet.textContent).toContain("Usporedi predaje");
+  expect(document.activeElement).toBe(sheet.querySelector("header button"));
+});

@@ -35,13 +35,16 @@ const button = (name: string) => [...document.querySelectorAll("button")].find((
 const click = async (name: string) => { await act(async () => button(name)!.click()); };
 const type = async (el: Element, value: string) => {
   await act(async () => {
-    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
+      : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
   });
 };
-const fill = async (due: string, reason: string) => {
+const fill = async (due: string, reason: string, reasonId = "justified") => {
   await type(document.querySelector('input[type="datetime-local"]')!, due);
+  const select = document.querySelector("select");
+  if (select !== null) await type(select, reasonId);
   await type(document.querySelector("textarea")!, reason);
 };
 const text = () => host.textContent ?? "";
@@ -127,6 +130,45 @@ describe("the form", () => {
     expect(p.file).not.toHaveBeenCalled();
   });
 
+  it("asks for the kind of reason from the closed list, and sends the one chosen (N-13)", async () => {
+    const p = port();
+    await mount(p);
+    await click(t.openExtension);
+    const options = [...document.querySelectorAll("select option")].map((o) => o.textContent);
+    expect(options).toEqual([t.reasonKindPlaceholder, t.reasonKinds.justified, t.reasonKinds.technical, t.reasonKinds.agreement]);
+    await fill("2026-12-30T12:00", "Prekid veze.", "");
+    await click(t.send);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.needReasonId);
+    expect(p.file).not.toHaveBeenCalled();
+    await fill("2026-12-30T12:00", "Prekid veze.", "technical");
+    await click(t.send);
+    expect(p.file).toHaveBeenCalledWith(A, expect.objectContaining({ kind: "extension", reasonId: "technical", reason: "Prekid veze." }));
+  });
+
+  it("a late submission asks for no kind of reason and sends none", async () => {
+    const p = port();
+    await mount(p, "late_exception");
+    await click(t.openLate);
+    expect(document.querySelector("select")).toBeNull();
+    await fill("2026-12-30T12:00", "Bolest.");
+    await click(t.send);
+    expect(p.file).toHaveBeenCalledWith(A, { kind: "late_exception", proposedAt: expect.any(String), reason: "Bolest." });
+  });
+
+  it("reads the requests of its own kind", async () => {
+    const p = port();
+    await mount(p, "late_exception");
+    expect(p.read).toHaveBeenCalledWith(A, "late_exception");
+  });
+
+  it("a deadline that passed meanwhile is said as such", async () => {
+    await mount(port({ file: async () => ({ kind: "greska", code: "not_open" }) }));
+    await click(t.openExtension);
+    await fill("2026-12-30T12:00", "Bolest.");
+    await click(t.send);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(t.notOpen);
+  });
+
   it("refuses a date not after the deadline in force without sending", async () => {
     const p = port();
     await mount(p);
@@ -153,7 +195,7 @@ describe("the form", () => {
     expect(text()).toContain(t.pending);
     expect(read).toHaveBeenCalledTimes(2);
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(p.file).toHaveBeenCalledWith(A, expect.objectContaining({ kind: "extension", reason: "Bolest u obitelji." }));
+    expect(p.file).toHaveBeenCalledWith(A, expect.objectContaining({ kind: "extension", reason: "Bolest u obitelji.", reasonId: "justified" }));
   });
 
   it("an unknown answer is not a success and offers to check the state", async () => {
@@ -239,10 +281,10 @@ describe("accessibility of the form (axe, WCAG 2.2 AA)", () => {
     }
   });
 
-  it("the date and reason fields have visible labels", async () => {
+  it("the date, kind of reason and reason fields have visible labels", async () => {
     await mount(port());
     await click(t.openExtension);
     const labels = [...document.querySelectorAll("label")].map((l) => l.textContent);
-    expect(labels).toEqual(expect.arrayContaining([t.dueField, t.reasonField]));
+    expect(labels).toEqual(expect.arrayContaining([t.dueField, t.reasonKindField, t.reasonField]));
   });
 });

@@ -9,6 +9,7 @@ import type * as ContractVectors from "../../../src/client/migration-contract-ve
 
 import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
 import { rubricLiveHr as live, rubricTakeHr as take } from "../src/host/teacher/rubric/messages.hr";
+import { me } from "./fixtures/me";
 
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8")) as {
   "teacher.courses.get": { courses: TeacherCourse[] };
@@ -62,6 +63,7 @@ test("create: criteria taken over from another assignment are shown, can be edit
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
 
+  await page.locator("#zs-criteria").click();
   await page.getByRole("button", { name: take.action }).click();
   await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Ogledni referat` });
   await page.getByRole("button", { name: take.take }).click();
@@ -85,6 +87,7 @@ test("edit: the page shows the stored rubric and its version, and saves a change
   const puts: Parameters<typeof fakeServer>[2] = [];
   await fakeServer(page, rubrics, puts);
   await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Kriteriji vrednovanja" }).click();
   await expect(page.getByText(live.version(2))).toBeVisible();
   const title = page.getByLabel("Naziv kriterija", { exact: true });
   await expect(title).toHaveValue("Tema rada");
@@ -101,6 +104,7 @@ test("edit: a stale version gets a message and the server's rubric, never a sile
   const puts: Parameters<typeof fakeServer>[2] = [];
   await fakeServer(page, rubrics, puts);
   await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Kriteriji vrednovanja" }).click();
   await expect(page.getByLabel("Naziv kriterija", { exact: true })).toHaveValue("Tema rada");
   // Someone else saves version 3 after this page read version 2.
   rubrics.set(EDITED, { version: 3, criteria: [criterion("tuda", "Tuđa izmjena")] });
@@ -120,6 +124,7 @@ test("edit: criteria are taken over from another assignment into the form and sa
   const puts: Parameters<typeof fakeServer>[2] = [];
   await fakeServer(page, rubrics, puts);
   await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Kriteriji vrednovanja" }).click();
   await page.getByRole("button", { name: take.action }).click();
   const options = await page.getByLabel(take.assignment).locator("option").allTextContents();
   expect(options).not.toContain(`${course.name}: Ogledni seminar`);
@@ -134,7 +139,7 @@ test("edit: criteria are taken over from another assignment into the form and sa
 });
 
 test("the student reads the criteria of the assignment without points, sum or grade", async ({ page }) => {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201" } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }) }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Ogledni kolegij", assignments: [
     { id: EDITED, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
   ] }] } }));

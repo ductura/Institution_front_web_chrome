@@ -29,7 +29,7 @@ import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
 import { onPregledView, onPregledWholeWork, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
-import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
+import { WorkDigestButton } from "./WorkDigest";
 
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
@@ -39,6 +39,7 @@ import v from "./PregledViews.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
+import { LektaDocxCheckLive } from "../lekta-docx/LektaDocxCheck";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
@@ -160,11 +161,12 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "brojke" && <Brojke editor={editor} doc={doc} scope={scope} />}
       {view === "navodi" && <Navodi editor={editor} doc={doc} scope={scope} />}
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
-      {view === "provjere" && <>
+      {view === "provjere" && <div className={v.view}>
         <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
-      </>}
+        <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />
+      </div>}
       {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
         </div>}
       </Dialog>
@@ -501,9 +503,10 @@ function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: Preg
         <dt>{c.characters}</dt><dd>{thousands(counts.characters)}</dd>
         <dt>{c.citations}</dt><dd>{thousands(counts.citations)}</dd>
       </dl>
-      <p className="meta" data-range-standing={standing ?? "unknown"}>
-        {target === null ? c.noRange : `${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
-      </p>
+      {/* WEB-PREGLED-PRAZNA-STANJA: without a range from the assignment there is nothing to say about it. */}
+      {target !== null && <p className="meta" data-range-standing={standing ?? "unknown"}>
+        {`${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
+      </p>}
       {scope.kind !== "work" && target !== null && <p className="meta">{c.rangeScope}</p>}
     </div>
   );
@@ -520,7 +523,6 @@ function Pocetak({ doc, from, wholeWork, documentId, onOpen, wordRange }: { doc:
       <HomeTools doc={doc} from={from} wholeWork={wholeWork} documentId={documentId} restMs={ANALYSIS_REST_MS} onOpen={onOpen} />
       <h3>{t.homeRead}</h3>
       <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => <HomeRow key={id} id={id} n={null} note={t.homeReadNote[id]} onOpen={onOpen} />)}</ul>
-      <ChangesSinceSend />
       <WorkDigestButton doc={doc} wordRange={wordRange} />
     </div>
   );

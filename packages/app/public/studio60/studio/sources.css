@@ -102,3 +102,9 @@
   .d30 .src-item small {grid-column:1}
 }
 .d30 .src-wrap .src-body .src-jump:hover,.d30 .src-wrap .src-item .src-edit:hover,.d30 .src-wrap .src-item button:not(:disabled):hover {color:var(--ink);background:color-mix(in srgb,var(--paperaccent) 10%,transparent)}
+@media (max-width:940px), (pointer:coarse){
+  .d30 .src-search input {height:48px;padding-right:50px}
+  .d30 .src-search .d-btn,.d30 .src-chapter .d-btn,.d30 .src-chapter select {min-width:44px;min-height:44px}
+  .d30 .src-line {padding-right:39px;min-height:44px}
+  .d30 .src-body .src-line .src-jump {width:44px;height:44px;top:0}
+}

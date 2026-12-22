@@ -920,6 +920,11 @@
   :root[data-editor-look] aside button[data-rail-foot]:hover { background: var(--hover); }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 12px; padding-block: 23px 19px; }
   :root[data-editor-look] aside [data-rail-foot] [data-foot-words] { font-size: .815rem; }
+  /* ED-LIJEVO-PODNOZJE: the sample's `.goal`: a rounded button inside the rail's padding, line-height 1.28, weight 500, the meter's track the rule. */
+  :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) {
+    inline-size: auto; margin-inline: var(--student-rail-pad); padding-inline: 5px; border-radius: 8px; line-height: 1.28; font-weight: 500;
+  }
+  :root[data-editor-look] aside [data-rail-foot] [data-foot-meter] { background: var(--rule); }
   :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0 0 0 4px; }
 }
 @media (min-width: 1091px) and (max-height: 820px) {
@@ -927,4 +932,38 @@
   :root[data-editor-look] aside [data-rail-sections] { margin-top: 11px; padding-top: 10px; }
   :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }
+}
+/* Match the manuscript on screen without changing the faculty's A4 metrics or print rules. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > article.sheet[data-pages="a4"][data-sheet-theme] {
+    --sheet: var(--work-paper);
+    --ink: var(--work-ink);
+    background-color: var(--sheet);
+    color: var(--ink);
+  }
+}
+
+/* Only v5 emits data-align. Its stored paragraph settings take precedence
+   over the reading defaults and the A4 margin shorthand. One step is 360 twips. */
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="left"] { text-align: left; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="center"] { text-align: center; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="right"] { text-align: right; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="justify"] { text-align: justify; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="1"] { --paragraph-step: 1; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="2"] { --paragraph-step: 2; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="3"] { --paragraph-step: 3; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="4"] { --paragraph-step: 4; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-indent] {
+  margin-inline-start: min(32%, calc(1.5em * var(--paragraph-step)));
+}
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-align][data-indent] {
+  margin-inline-start: calc(var(--pg-w) * 0.635 / 21 * var(--paragraph-step));
+}
+
+/* Top-level draft paragraphs match the sample's manual hyphenation on screen.
+   Keep nested content, paged sheets and printed output unchanged. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > [data-sheet-theme]:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not([data-submitted-text] *, [data-submitted-editor] *) {
+    hyphens: manual;
+  }
 }

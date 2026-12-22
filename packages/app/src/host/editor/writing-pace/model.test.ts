@@ -36,7 +36,7 @@ describe("paceView", () => {
   it("reached, no scope and unavailable are states of their own", () => {
     expect(paceView({ ...base, wordsNow: 1200, pace: { status: "reached" } } as PaceBody).state).toBe("reached");
     expect(paceView({ ...base, wordsNow: null, pace: { status: "no_scope" } } as PaceBody).state).toBe("noScope");
-    expect(paceView({ ...base, wordsNow: null, pace: { status: "unavailable" } } as PaceBody).state).toBe("unavailable");
+    expect(paceView({ ...base, wordsNow: null, pace: { status: "unavailable" } } as PaceBody)).toMatchObject({ state: "unavailable", line: "" });
   });
   it("writes a day in Croatian order", () => { expect(dayHr("2026-12-03")).toBe("3. 12. 2026."); });
 });

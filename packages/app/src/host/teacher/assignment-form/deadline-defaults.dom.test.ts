@@ -54,6 +54,18 @@ describe("AssignmentForm starts from the defaults of Za nastavu", () => {
     expect(document.body.textContent).not.toContain(f.fields.duePrefilled);
   });
 
+  it("marks the first calendar-only change to a prefilled deadline as a draft edit", async () => {
+    const onDirtyChange = vi.fn();
+    const host = await mount({ onDirtyChange, personalStore: storeWith([row("teacher.default_deadline_days", 14), row("teacher.default_deadline_hour", 18)]) });
+    expect(onDirtyChange).not.toHaveBeenCalled();
+    const opener = host.querySelectorAll<HTMLButtonElement>('#zs-2 + div button[aria-haspopup="dialog"]')[1]!;
+    await act(async () => opener.click());
+    const day = host.querySelector<HTMLButtonElement>('button[aria-label^="3. siječnja 2027."]')!;
+    await act(async () => day.click());
+    expect(due().value).toBe("2027-01-03T18:00");
+    expect(onDirtyChange).toHaveBeenCalledWith(true);
+  });
+
   it("a deadline the teacher typed before the answer came is kept", async () => {
     let release!: () => void;
     const held: PersonalSettingsPort = { read: () => new Promise((resolve) => { release = () => resolve({ kind: "ready", values: [row("teacher.default_deadline_days", 3), row("teacher.default_deadline_hour", 9)] }); }), save: async () => ({ kind: "failed" }) };

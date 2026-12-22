@@ -2,14 +2,15 @@
 // (page.route). All read only; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const RULES = { rules: [{ workType: "essay", versions: [{ versionNo: 1, aiPolicy: "partially_allowed", aiPurposes: ["formatting"], evidenceProfile: "basic", importAllowed: false, origin: "administrator", publishedAt: "2026-10-01T10:00:00.000Z" }] }] };
 
 async function fake(page: Page, role: string, writes: string[], puts: string[] = []) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(role) }));
   await page.route("**/api/v1/institution/faculty-rules", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: RULES }); });
-  await page.route("**/api/v1/institution/origin-thresholds", (route) => route.fulfill({ json: { thresholds: [] } }));
+  await page.route("**/api/v1/institution/origin-thresholds-v2", (route) => route.fulfill({ json: { thresholds: [] } }));
   await page.route("**/api/v1/institution/retention", (route) => route.fulfill({ json: { classes: [{ key: "sessions", label: "retention.sessions", retentionDays: null, mode: "dry-run", candidates: null, lastRunAt: null }] } }));
   await page.route("**/api/v1/institution/assistant-setting", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { assistant: false, transcription: false, tools: false, settingVersion: 1, changeable: false } }); });
   await page.route("**/api/v1/institution/thesis-forms", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { forms: [{ code: "izjava-mentora", version: 2, title: "Izjava mentora", workTypes: ["bachelor_thesis", "master_thesis"], active: true, publishedAt: "2026-10-02T10:00:00.000Z" }] } }); });
@@ -42,7 +43,7 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     await expect(page.getByText("Izjava mentora (izjava-mentora)", { exact: false })).toBeVisible();
     await expect(page.getByText("Suglasnost mentora potrebna je za predaju rada.")).toBeVisible();
     // WEB-DATUM-TOCKA: the date already ends with a dot, so the line has one dot after the year.
-    await expect(page.getByText(/Zadnja promjena: 3\. lis 2026\./).first()).toBeVisible();
+    await expect(page.getByText(/Zadnja promjena: 03\.10\.2026\./).first()).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/\d{4}\.\./);
     await axe(page);
     await page.getByRole("link", { name: "Asistent na fakultetu" }).click();

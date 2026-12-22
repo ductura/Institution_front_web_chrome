@@ -47,16 +47,16 @@ function VersionPicker({ client, documentId, versions, mode }: Pick<VersionCompa
   const [to, setTo] = useState(newest?.revision ?? 0);
   const [onlyChanges, setOnlyChanges] = useState(mode !== "page");
   const choices = mode === "with" ? versions.slice(1) : versions;
-  const options = choices.map(({ revision, savedMinute }) => ({ value: String(revision), label: t.version(revision, savedMinute) }));
+  const options = choices.map(({ revision, savedMinute }) => ({ value: String(revision), label: mode === "page" ? t.version(revision, savedMinute) : t.compactVersion(revision, savedMinute) }));
   const labelOf = (revision: number) => {
     const found = versions.find((version) => version.revision === revision);
     return found ? t.version(found.revision, found.savedMinute) : undefined;
   };
   return (
     <>
-      {mode === "submissions" && <div role="group" aria-label={t.timeline}>
-        {options.map(({ value, label }) => <Button key={value} tone="quiet" aria-pressed={Number(value) === from}
-          onClick={() => setFrom(Number(value))}>{label}</Button>)}
+      {mode === "submissions" && <div className={styles.timeline} role="group" aria-label={t.timeline}>
+        {options.map(({ value, label }) => <button type="button" key={value} title={label} aria-label={label} aria-pressed={Number(value) === from}
+          onClick={() => setFrom(Number(value))}>V{value}</button>)}
       </div>}
       {mode === "with" && <Select label={t.compareWith} options={options} value={from} hint={t.draftHint}
         onChange={(event) => setFrom(Number(event.currentTarget.value))} />}

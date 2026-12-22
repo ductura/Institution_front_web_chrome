@@ -1,5 +1,6 @@
 import { NOTICE_TEMPLATE_VERSION, noticeFingerprint } from "../../../src/components/student/obavijest/notice-fingerprint";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 const PATH = `/student/zadatak/${ID}`;
@@ -16,7 +17,7 @@ const notice = {
 
 async function studentSession(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }),
   }));
 }
 

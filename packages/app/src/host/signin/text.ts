@@ -12,6 +12,10 @@ export type SignInText = {
   readonly noRoleWho: string;
   readonly noRoleContact: string;
   readonly helpAccessBody: string;
+  readonly unconfirmedTitle: string;
+  readonly unconfirmedBody: string;
+  readonly unconfirmedStudent: string;
+  readonly unconfirmedStaff: string;
 };
 
 const hr: SignInText = {
@@ -22,6 +26,10 @@ const hr: SignInText = {
   noRoleWho: "Ulogu dodjeljuje administrator fakulteta.",
   noRoleContact: "Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.",
   helpAccessBody: "Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.",
+  unconfirmedTitle: "Uloga još nije potvrđena",
+  unconfirmedBody: "Prijava sustavom AAI@EduHr je uspjela, ali Vaš račun još nema potvrđenu ulogu u ustanovi.",
+  unconfirmedStudent: "Ako ste student, upišite se u kolegij kodom koji ste dobili od nastavnika. Nakon upisa otvara se Vaš prostor.",
+  unconfirmedStaff: "Ako ste nastavnik ili osoblje ustanove, Vaša uloga čeka potvrdu administratora ustanove. Kad je potvrdi, Vaš se prostor otvara pri sljedećoj prijavi.",
 };
 
 const en: SignInText = {
@@ -32,6 +40,10 @@ const en: SignInText = {
   noRoleWho: "Roles are assigned by the faculty administrator.",
   noRoleContact: "Contact the coordinator (the faculty administrator) at your institution.",
   helpAccessBody: "Contact the coordinator (the faculty administrator) at your institution.",
+  unconfirmedTitle: "Your role is not confirmed yet",
+  unconfirmedBody: "You signed in with AAI@EduHr, but your account has no confirmed role at the institution yet.",
+  unconfirmedStudent: "If you are a student, join a course with the code your teacher gave you. Your space opens once you have joined.",
+  unconfirmedStaff: "If you are a teacher or institution staff, your role is waiting for the institution administrator to confirm it. Once confirmed, your space opens the next time you sign in.",
 };
 
 export const signInText = { hr, en } as const;

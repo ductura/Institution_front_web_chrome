@@ -43,7 +43,7 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
   },
 }));
 // The real page's EditorPanelLayout fills the top bar's centre (the tools), which makes it the one bar of the package
-// (with the "Mentor" switch); the stand-in does the same so the bar under test is the one the student sees.
+// (with the "Mentor" button); the stand-in does the same so the bar under test is the one the student sees.
 vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", async () => {
   const { TopBarCenterSlot } = await import("../../../../../src/components/editor/WorkspaceTopBar.tsx");
   return { default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") }, topBar as never), createElement("p", null, "TEKSTNI-UREDNIK")); } };
@@ -214,13 +214,12 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     template.answer = { ok: false, status: 500 };
     expect(await mounted.startContent!(ID)).toBeNull();
   });
-  // ED-MENTOR-POGLED (replaces F4-EDI-R14's link): the mentor's view is a switch on this page, not a separate route.
-  it("the text editor offers the mentor's view as a switch on the same page, with no link to a separate teacher page", async () => {
+  it("offers comments without a teacher preview on a draft", async () => {
     const el = await open();
     expect(el.querySelector("a[href*='kako-vidi-nastavnik']")).toBeNull();
     const sw = el.querySelector<HTMLButtonElement>("button[data-mentor-switch]");
     expect(sw?.textContent).toContain("Mentor");
-    expect(sw?.getAttribute("aria-pressed")).toBe("false");
+    expect(sw?.hasAttribute("aria-pressed")).toBe(false);
   });
   it("F4-V13-R03: the slides editor offers .pptx and PDF, off with the reason until the server confirmed", async () => {
     kinds.documentKind = "slides";

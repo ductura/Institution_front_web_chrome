@@ -8,6 +8,7 @@ import { REVISION_ZERO_V3_JCS, REVISION_ZERO_V3_SHA256 } from "../../editor-core
 
 import { generatedDefaults } from "./fixtures/contract-api";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c14";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d14";
@@ -33,7 +34,7 @@ type Reply = { status: number; json: unknown; wait?: Promise<void> };
 async function server(page: Page, replies: Reply[]) {
   const bodies: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-0014" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

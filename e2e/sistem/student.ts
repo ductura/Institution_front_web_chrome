@@ -40,7 +40,7 @@ export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((p
     const key = 'ductura.home.v1';
     let saved: Record<string, unknown> = {};
     try { saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>; } catch { /* a broken entry is replaced */ }
-    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done' }));
+    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done', 'intro-teacher': 'done', 'intro-admin': 'done' }));
   });
   await page.goto('/ulaz');
   await reachSignInScreen(page);

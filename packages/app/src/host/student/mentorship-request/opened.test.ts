@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readOpened, withoutApproved, type OpenedCall } from "./opened";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 const M1 = "6d3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const M2 = "6d3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c32";
@@ -9,7 +10,7 @@ const item = (id: string, targetId: string) => ({
   id, targetId, workType: "master_thesis", topic: null, mentorName: { givenName: "Vesna", familyName: "Ogledna" },
   createdAt: "2026-11-20T10:00:00.000Z", readAt: null,
 });
-const answer = (a: Awaited<ReturnType<OpenedCall>>): OpenedCall => async () => a;
+const answer = (a: LooseReply): OpenedCall => stubCall<OpenedCall>(async () => a);
 
 describe("readOpened", () => {
   it("is the server's list, the mentorship id taken from targetId", async () => {

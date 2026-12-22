@@ -3,22 +3,23 @@
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool } from "./fixtures/bar-tool";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { generatedDefaults } from "./fixtures/contract-api";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c25";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d25";
 const SCOPE = "c".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0025";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -74,12 +75,12 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   })).toEqual({ wraps: false, overflow: false });
   expect(bar.filter((s) => s.width < 43.5 || s.height < 43.5)).toEqual([]);
   await row.getByRole("button", { name: "Više", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Više", exact: true });
-  await expect(menu).toBeVisible();
+  const palette = allTools(page);
+  await expect(palette.dialog).toBeVisible();
   // A folded tool of the editing group is still there to use.
-  if (!bar.some((b) => b.name === "Poništi")) await expect(menu.getByRole("menuitem", { name: /^Poništi/u })).toBeVisible();
-  // Izvezi is folded on a phone and opens its own menu from Više.
-  await menu.getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  if (!bar.some((b) => b.name === "Poništi")) await expect(palette.list.getByRole("option", { name: /^Poništi/u }).first()).toBeVisible();
+  // Izvezi is folded on a phone and opens its own menu from Svi alati.
+  await palette.list.getByRole("option", { name: /^Izvezi\b/u }).first().click();
   await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();
   const items = await sizes(page.getByRole("menu", { name: "Izvezi", exact: true }).getByRole("menuitem"));
   expect(items.length).toBeGreaterThan(0);
@@ -88,21 +89,29 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
 test("phone Više opens by keyboard, restores focus on Escape, closes outside and runs Find", async ({ page }) => {
   await openEditor(page, 390);
   const more = page.locator("[data-student-tools]").getByRole("button", { name: "Više", exact: true });
-  const menu = page.getByRole("menu", { name: "Više", exact: true });
-  await expect(more).toHaveAttribute("aria-haspopup", "menu");
+  const palette = allTools(page);
+  const menu = palette.dialog;
+  await expect(more).toHaveAttribute("aria-haspopup", "dialog");
   await more.press("Enter");
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: /^Naredbe\b/u })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: /^Traži\b/u })).toBeVisible();
+  await expect(palette.search).toBeVisible();
+  await expect(palette.list.getByRole("option", { name: "Naredbe", exact: true })).toHaveCount(0);
+  await expect(palette.list.getByRole("option", { name: /^Traži\b/u }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
   await more.press("Enter");
   await expect(menu).toBeVisible();
-  await page.mouse.click(1, 300);
+  // The phone sheet spans the viewport width. Only the strip above it is outside.
+  await expect.poll(async () => (await menu.boundingBox())?.y ?? 0).toBeGreaterThan(1);
+  const sheet = (await menu.boundingBox())!;
+  await page.mouse.click(sheet.x + sheet.width / 2, sheet.y / 2);
   await expect(menu).toBeHidden();
   await more.press("Enter");
-  await menu.getByRole("menuitem", { name: /^Traži\b/u }).press("Enter");
+  // The search field has focus; the first match of "Traži" is highlighted and Enter runs it.
+  await palette.search.fill("Traži");
+  await expect(palette.list.getByRole("option", { name: "Traži", exact: true, selected: true })).toBeVisible();
+  await page.keyboard.press("Enter");
   await expect(menu).toBeHidden();
   await expect(page.locator("[data-find-replace]").getByRole("searchbox")).toBeFocused();
 });
@@ -116,11 +125,12 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
     await expect(toolbar.getByRole("button", { name: "Kurziv", exact: true })).toHaveCount(0);
     const more = toolbar.getByRole("button", { name: "Više", exact: true });
     await more.click();
-    const menu = page.getByRole("menu", { name: "Više", exact: true });
-    await expect(menu.getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
-    // ED-CIJELI: as the prototype's fit(), Izvezi and Naredbe fold into Više before a writing tool: each is on the bar or in Više.
-    for (const [tool, name] of [["export", /^Izvezi\b/u], ["commands", /^Naredbe\b/u]] as const) {
-      if (!(await page.locator(`button[data-tool=${tool}]`).isVisible())) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    const list = allTools(page).list;
+    await expect(list.getByRole("option", { name: /^Kurziv\b/u }).first()).toBeVisible();
+    // The palette itself replaces Naredbe. It must not offer a recursive command.
+    await expect(allTools(page).search).toBeVisible();
+    if (!(await page.locator("button[data-tool=export]").isVisible())) {
+      await expect(list.getByRole("option", { name: /^Izvezi\b/u }).first()).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
@@ -137,7 +147,7 @@ test("a row tool folded into Više still opens from there, under Više", async (
   // Izvezi (28) folds before any writing tool, so at this width it is in Više.
   expect(folded).toEqual(expect.arrayContaining(["export"]));
   await more.click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  await allTools(page).list.getByRole("option", { name: /^Izvezi\b/u }).first().click();
   const view = page.getByRole("menu", { name: "Izvezi", exact: true });
   await expect(view).toBeVisible();
   // It opens under Više (kept inside the window), not at the corner of the page where the folded button has no box.
@@ -149,7 +159,7 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Traži\b/u }).click();
+  await allTools(page).list.getByRole("option", { name: /^Traži\b/u }).first().click();
   await expect(page.getByRole("searchbox", { name: "Traži…" })).toBeVisible();
 });
 
@@ -181,7 +191,7 @@ test("Pomoć folded into Više opens its own menu under Više, and its items wor
   await expect(helpTool).toHaveAttribute("data-folded", "");
   await more.click();
   // Named like on the bar, a menu of its own (no "▾" of the bar's button).
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć(\s*›)?$/u }).click();
+  await allTools(page).list.getByRole("option", { name: /^Pomoć(\s*›)?$/u }).first().click();
   const help = page.getByRole("menu", { name: "Pomoć", exact: true });
   await expect(help).toBeVisible();
   await expect(help.getByRole("menuitem").first()).toBeFocused();
@@ -250,8 +260,9 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
       overlap: tools.some(({ box }, i) => i > 0 && tools[i - 1]!.box.right > box.left + 1),
     };
   });
-  // ED-OGL-12: the style control is the "block" button; ED-OGL-17: a v4 work offers subscript, superscript and clear formatting.
-  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "sub", "sup", "clean", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  // ED-OGL-12: the style control is the "block" button. ED-TRAKA-OGLEDNI: as in the sample's row, subscript, superscript
+  // and clear formatting (ED-OGL-17) are in Više, not on the bar.
+  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
   expect(extent.heightDifference).toBeLessThanOrEqual(1);
   expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
@@ -264,15 +275,15 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
   await core.getByRole("button", { name: "Više", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Više", exact: true });
-  await expect(menu.getByRole("menuitem", { name: /^Komentar\b/u })).toBeEnabled();
-  await expect(menu.getByRole("menuitem", { name: /^Numerirani popis\b/u })).toBeEnabled();
-  await menu.getByRole("menuitem", { name: /^Marker\b/u }).click();
+  const list = allTools(page).list;
+  await expect(list.getByRole("option", { name: /^(?:Komentar|Komentiraj)\b/u }).first()).toBeEnabled();
+  await expect(list.getByRole("option", { name: /^Numerirani popis\b/u }).first()).toBeEnabled();
+  await list.getByRole("option", { name: /^Marker\b/u }).first().click();
   await page.getByRole("dialog", { name: "Marker" }).getByRole("button", { name: /^Marker:/u }).first().click();
   await expect(editor.locator("mark").first()).toHaveText("„Primjer citata”");
 
   // The bar refits as the block style changes: Uredi is taken from the bar or from Više, as a student would.
-  const edit = { click: () => clickBarTool(page, "convert", /^Uredi\b/u) };
+  const edit = { click: () => clickBarTool(page, "convert", /^Uredi$/u) };
   await edit.click();
   await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
   const quote = editor.locator('[data-block="quote"]');
@@ -302,7 +313,8 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Escape");
   await expect(focus).toBeFocused();
 
-  await clickBarTool(page, "commands", /^Naredbe\b/u);
+  if (await page.locator("button[data-tool=commands]").isVisible()) await page.locator("button[data-tool=commands]").click();
+  else await core.getByRole("button", { name: "Više", exact: true }).click();
   const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
   await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
   await search.fill("docx");

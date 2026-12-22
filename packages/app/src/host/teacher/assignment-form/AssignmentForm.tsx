@@ -4,13 +4,13 @@ import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, LinkArrow
 import { useContext, useEffect, useRef, useState } from "react";
 
 import {
-  AI_PURPOSES, assignmentBody, type AssignmentCreation, type AssignmentDraft, type WorkType,
+  AI_PURPOSES, assignmentBody, parseWordRange, type AssignmentCreation, type AssignmentDraft, type WorkType,
 } from "@/components/teacher/assignment-create";
 import { createApi, leaveFor } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
 import { publishAssignment } from "@/components/teacher/TeacherSetup/assignment-mutations";
 import type { TeacherCourse } from "@/components/teacher/teacher-courses-read";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { zagrebInstant } from "@/lib/i18n/zagreb";
 import { wordRangeHr } from "@/lib/i18n/length-line";
 import { assignmentSetupHr as setup, messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -41,6 +41,7 @@ import type { PersonalStore } from "../../settings/personal/store";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
+import layout from "./AssignmentForm.module.css";
 import { NoticePreview } from "../publish/NoticePreview";
 
 type Course = Pick<TeacherCourse, "id" | "name" | "academicYear" | "aiPolicy">;
@@ -73,7 +74,9 @@ const initialDraft: FormDraft = {
  * NAS-19: after the server confirmed, and every follow-up switch was set, the teacher goes back to /nastavnik,
  * where the toast says the assignment is published (3200 ms). A follow-up that failed keeps this screen with its alert.
  */
-export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient, personalStore, now = Date.now }: {
+export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient, personalStore, now = Date.now }: {
+  onPhaseChange?: (phase: Phase) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   course: Course; publish?: Publish; cancelHref?: string; doneHref?: string; navigate?: Navigate; loadGroups?: LoadGroups; setRules?: ApplyRules; setRubricFor?: SaveRubric;
   setTemplateFor?: SaveTemplate; setQuestionFor?: SaveQuestion; loadOutline?: LoadOutline;
   /** Client for the "take over a rubric" action; injectable for tests. */
@@ -88,6 +91,28 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const summary = useRef<HTMLParagraphElement>(null);
   const [draft, setDraft] = useState<FormDraft>(initialDraft);
   const [phase, setPhase] = useState<Phase>("form");
+  const wasReview = useRef(false);
+  const reviewIntro = useRef<HTMLParagraphElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const previewShortcut = useRef<HTMLButtonElement>(null);
+  const groupPanel = useRef<HTMLDetailsElement>(null);
+  const rubricPanel = useRef<HTMLDetailsElement>(null);
+  const assistance = useRef<HTMLDetailsElement>(null);
+  const changed = useRef(false);
+  const markEdited = () => {
+    if (changed.current) return;
+    changed.current = true;
+    onDirtyChange?.(true);
+  };
+  useEffect(() => {
+    onPhaseChange?.(phase);
+    if (phase === "review") reviewIntro.current?.focus();
+    if (phase === "form" && wasReview.current) {
+      previewShortcut.current?.parentElement?.querySelector<HTMLInputElement>("input")?.focus();
+    }
+    wasReview.current = phase === "review";
+    if (phase === "published") onDirtyChange?.(false);
+  }, [phase, onPhaseChange, onDirtyChange]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [uncertain, setUncertain] = useState<PublishAttempt | null>(null);
   const [restored, setRestored] = useState<{ attempt: PublishAttempt; session: PublishSession } | null>(null);
@@ -105,6 +130,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const [questionOutcome, setQuestionOutcome] = useState<QuestionOutcome>("none");
   const [templateOutcome, setTemplateOutcome] = useState<TemplateOutcome>("none");
   // The defaults of "Za nastavu" fill the deadline and the late rule once, and only a field the teacher has not touched.
+  const region = useRegion("hr", personalStore);
   const defaults = useTeacherDefaults(personalStore);
   const touched = useRef({ due: false, late: false, done: false });
   const [duePrefilled, setDuePrefilled] = useState(false);
@@ -117,7 +143,11 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     if (!touched.current.late && fill.lateAllowed !== null) setChoices((current) => ({ ...current, lateAllowed: fill.lateAllowed! }));
   }, [defaults, now]);
   const courseProhibits = course.aiPolicy === "prohibited";
-  const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => {
+    // The calendar can commit a prefilled time directly, without a React change event.
+    markEdited();
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
   const allowsHelp = !courseProhibits && draft.aiPurposes.length > 0;
   const summaryText = errorSummary(errors);
 
@@ -157,9 +187,15 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     const rubricFound = checkRubric(rubric);
     const rubricBad = rubricFound.list !== undefined || Object.keys(rubricFound.fields).length > 0;
     setRubricErrors(rubricBad ? rubricFound : undefined);
+    if (rubricBad && rubricPanel.current) rubricPanel.current.open = true;
+    if (found.groups && groupPanel.current) groupPanel.current.open = true;
     setErrors(found);
     setFailure(rubricBad ? rubricFormHr.summary : null);
     const questionBad = checkQuestion(question) !== null;
+    if ((questionBad || found.reasons) && assistance.current) {
+      assistance.current.open = true;
+      if (questionBad) assistance.current.querySelector<HTMLTextAreaElement>('textarea[name="zs-question"]')?.focus();
+    }
     if (Object.keys(found).length === 0 && !rubricBad && !questionBad) setPhase("review");
   }
 
@@ -226,7 +262,22 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     else { setFailure(outcome.error ?? a.errors.unavailable); setPhase("review"); }
   }
 
-  const heading = <p className="lede">{f.intro}</p>;
+  const words = parseWordRange(draft.wordMin, draft.wordMax);
+  const range = words && wordRangeHr({ min: words.wordMin, max: words.wordMax });
+  const due = zagrebInstant(draft.dueAt);
+  const preview = (
+    <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
+      {phase === "form" && <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>}
+      <p className={layout.course}>{course.name} / {documentKindHr.options[kindOf(draft.documentKind)]}</p>
+      {phase === "form" ? <h3>{draft.title.trim() || f.fields.title}</h3> : <h2 className={layout.reviewTitle}>{draft.title.trim()}</h2>}
+      <p className={layout.instructions}>{draft.instructions.trim() || "Ovdje će se prikazati upute za rad."}</p>
+      <p>{a.workTypes[draft.workType as "seminar_paper" | "essay"]}{range && `, ${range}`}</p>
+      {draft.practice && <p>{f.values.practice}</p>}
+      <p className={layout.due}>Rok predaje<strong>{due ? region.deadline(due) : "Rok nije određen"}</strong></p>
+      <p>{choices.lateAllowed ? "Predaja nakon roka označit će se kao kasna." : "Nakon roka ne možete predati rad."}</p>
+      {phase === "form" && <button className={layout.jump} type="button" onClick={() => previewShortcut.current?.focus()}>Natrag na početak obrasca</button>}
+    </aside>
+  );
 
   if (restored) {
     return (
@@ -259,29 +310,25 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }
 
   if (phase === "review") {
-    const range = wordRangeHr({ min: draft.wordMin.trim() ? Number(draft.wordMin) : null, max: draft.wordMax.trim() ? Number(draft.wordMax) : null });
     const everyGroup = groups?.kind === "ready" ? groups.groups : [];
     const groupsText = everyGroup.length > 0 && (choices.groupIds ?? []).length < everyGroup.length
       ? everyGroup.filter((g) => choices.groupIds?.includes(g.id)).map((g) => g.name).join(", ")
       : f.values.groupsAll;
     const rows = [
-      { id: "course", label: f.labels.course, value: course.name },
-      { id: "kind", label: f.labels.kind, value: draft.practice === true ? f.values.practice : f.values.regular },
-      { id: "documentKind", label: f.labels.documentKind, value: documentKindHr.options[kindOf(draft.documentKind)] },
-      { id: "title", label: f.labels.title, value: draft.title.trim() },
-      { id: "workType", label: f.labels.workType, value: a.workTypes[draft.workType as "seminar_paper" | "essay"] },
-      { id: "opens", label: f.labels.opens, value: formatDateTimeHr(draft.opensAt) },
-      { id: "due", label: f.labels.due, value: formatDateTimeHr(draft.dueAt) },
-      ...(range ? [{ id: "words", label: f.labels.words, value: range }] : []),
-      { id: "groups", label: f.labels.groups, value: groupsText },
+      { id: "opens", label: f.labels.opens, value: region.dateTime(draft.opensAt) },
+      { id: "kind", label: f.labels.kind, value: draft.practice ? f.values.practice : f.values.regular },
+      { id: "import", label: "Uvoz iz Worda i PDF-a", value: draft.importAllowed ? "Da" : "Ne" },
       { id: "ai", label: f.labels.ai, value: !allowsHelp ? f.values.aiNone : choices.summaryOnly ? f.values.aiSummary : f.values.aiCourse },
       { id: "tools", label: f.labels.tools, value: choices.externalTools ? f.values.toolsYes : f.values.toolsNo },
-      { id: "rubric", label: rubricFormHr.reviewLabel, value: rubric.length > 0 ? rubricFormHr.review(rubric.length) : rubricFormHr.none },
-      { id: "template", label: templateFieldHr.reviewLabel, value: useTemplate ? templateFieldHr.reviewOn : templateFieldHr.reviewOff },
-      { id: "question", label: questionHr.reviewLabel, value: normalizeQuestion(question) ?? questionHr.reviewNone },
       { id: "late", label: f.labels.late, value: choices.lateAllowed ? f.values.lateOn : f.values.lateOff },
       { id: "withdrawal", label: f.labels.withdrawal, value: choices.withdrawal ? f.values.withdrawalOn : f.values.withdrawalOff },
       { id: "declaration", label: f.labels.declaration, value: choices.declarationRequired ? f.values.declarationOn : f.values.declarationOff },
+    ];
+    const extraRows = [
+      { id: "documentKind", label: f.labels.documentKind, value: documentKindHr.options[kindOf(draft.documentKind)] },
+      { id: "rubric", label: rubricFormHr.reviewLabel, value: rubric.length > 0 ? rubricFormHr.review(rubric.length) : rubricFormHr.none },
+      { id: "template", label: templateFieldHr.reviewLabel, value: useTemplate ? templateFieldHr.reviewOn : templateFieldHr.reviewOff },
+      { id: "question", label: questionHr.reviewLabel, value: normalizeQuestion(question) ?? questionHr.reviewNone },
     ];
     // NAS-R09: the notice the student will read, built from this form (version 1); the due time is read as Zagreb time.
     const noticeFields = {
@@ -295,7 +342,10 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     };
     return (
       <>
-        <p className="lede">{f.reviewIntro}</p>
+        <div className={layout.reviewIntro}>
+          <p tabIndex={-1} ref={reviewIntro}>{course.name} / <span>{groupsText}</span></p>
+          <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
+        </div>
         {uncertain && host && (
           <Notice tone="warn">
             <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
@@ -306,18 +356,30 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
             </ActionRow>
           </Notice>
         )}
-        <section className="card" aria-labelledby="po-h2">
-          <h2 id="po-h2">{f.reviewHeading}</h2>
-          <SummaryList rows={rows} />
-          <NoticePreview fields={noticeFields} />
-          <p className="note">{seesLine(choices)}</p>
-          <p className="note">{publishHr.reviewNote}</p>
-          {failure && <p className="note" role="alert">{failure}</p>}
-          <ActionRow>
-            <Button type="button" onClick={() => void confirm()} disabled={rubricTaking}>{f.publish}</Button>
-            <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
-          </ActionRow>
-        </section>
+        <div className={layout.workspace} data-task-step={phase}>
+          <div className={layout.columns}>
+            {preview}
+            <section className={layout.review} aria-labelledby="po-h2">
+              <h2 id="po-h2">{f.reviewHeading}</h2>
+              <SummaryList rows={rows} />
+              <details className={layout.fold}>
+                <summary>Dokument, kriteriji i izjava</summary>
+                <SummaryList rows={extraRows} />
+                <p className="note">{seesLine(choices)}</p>
+              </details>
+              <details className={layout.fold}>
+                <summary>Obavijest za studente</summary>
+                <NoticePreview fields={noticeFields} />
+              </details>
+              <p className="note">{publishHr.reviewNote}</p>
+              {failure && <p className="note" role="alert">{failure}</p>}
+              <ActionRow>
+                <Button type="button" onClick={() => void confirm()} disabled={rubricTaking}>{f.publish}</Button>
+                <Button type="button" tone="secondary" onClick={() => setPhase("form")}>Uredi</Button>
+              </ActionRow>
+            </section>
+          </div>
+        </div>
       </>
     );
   }
@@ -330,38 +392,44 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     if (checked) ticked.add(id); else ticked.delete(id);
     return { ...current, groupIds: groups?.kind === "ready" ? groups.groups.map((g) => g.id).filter((g) => ticked.has(g)) : null };
   });
-  return (
-    <>
-      {heading}
-      <div className="card" role="group" aria-label={`${course.name}, ${course.academicYear}`}>
+  const editor = (
+    <div className={layout.editor} role="group" aria-label={`${course.name}, ${course.academicYear}`} onChangeCapture={markEdited}>
         {summaryText && <p id="wz-err" className="err" role="alert" tabIndex={-1} ref={summary}>{f.errorsPrefix} {summaryText}</p>}
         {failure && <p className="err" role="alert">{failure}</p>}
-        <SummaryList rows={[{ id: "course", label: f.course, value: `${course.name}, ${course.academicYear}` }]} />
+        {!onPhaseChange && <SummaryList rows={[{ id: "course", label: f.course, value: `${course.name}, ${course.academicYear}` }]} />}
 
         <Section id="zs-1" title={f.sections.basics}>
-          <TextField label={f.fields.title} value={draft.title} maxLength={160} autoComplete="off" hint={f.fields.titleHint}
+          <TextField placeholder="Unesite naslov" label={f.fields.title} value={draft.title} maxLength={160} autoComplete="off" hint={f.fields.titleHint} className={layout.guidance}
             {...invalid("title")} onChange={(event) => set("title", event.target.value)} />
-          <Select label={f.fields.workType} value={draft.workType} options={workOptions}
-            onChange={(event) => set("workType", event.target.value as WorkType)} />
-          <TextArea label={f.fields.description} rows={4} value={draft.instructions} maxLength={20_000}
+          <TextArea placeholder="Što student treba napraviti?" label={f.fields.description} rows={2} value={draft.instructions} maxLength={20_000}
             {...invalid("instructions")} onChange={(event) => set("instructions", event.target.value)} />
-          <DocumentKindField value={kindOf(draft.documentKind)} onChange={(value) => set("documentKind", value)} />
-          <PracticeField checked={draft.practice === true} onChange={(value) => set("practice", value)} />
+          <FieldGrid>
+            <Select label={f.fields.workType} value={draft.workType} options={workOptions}
+              onChange={(event) => set("workType", event.target.value as WorkType)} />
+            <DocumentKindField value={kindOf(draft.documentKind)} onChange={(value) => set("documentKind", value)} />
+          </FieldGrid>
         </Section>
 
         <Section id="zs-2" title={f.sections.schedule}>
           <FieldGrid>
-            <TextField label={f.fields.opens} type="datetime-local" value={draft.opensAt} hint={f.fields.opensHint}
+            <TextField label={f.fields.opens} type="datetime-local" value={draft.opensAt} hint={f.fields.opensHint} className={layout.guidance}
               {...invalid("opensAt")} onChange={(event) => set("opensAt", event.target.value)} />
-            <TextField label={f.fields.due} type="datetime-local" value={draft.dueAt} hint={duePrefilled && draft.dueAt !== "" ? f.fields.duePrefilled : f.fields.dueHint}
+            <TextField label={f.fields.due} type="datetime-local" value={draft.dueAt} className={duePrefilled && draft.dueAt ? "" : layout.guidance} hint={duePrefilled && draft.dueAt !== "" ? f.fields.duePrefilled : f.fields.dueHint}
               {...invalid("dueAt")} onChange={(event) => { touched.current.due = true; setDuePrefilled(false); set("dueAt", event.target.value); }} />
-            <TextField label={f.fields.wordMin} inputMode="numeric" value={draft.wordMin}
+            <TextField placeholder="Po želji" label={f.fields.wordMin} inputMode="numeric" value={draft.wordMin}
               onChange={(event) => set("wordMin", event.target.value)} />
-            <TextField label={f.fields.wordMax} inputMode="numeric" value={draft.wordMax}
+            <TextField placeholder="Po želji" label={f.fields.wordMax} inputMode="numeric" value={draft.wordMax}
               {...invalid("wordMax")} onChange={(event) => set("wordMax", event.target.value)} />
           </FieldGrid>
+          <span className={layout.zone}>Vrijeme u Zagrebu</span>
+        </Section>
+
+        {groups?.kind === "unavailable" && <p className="meta" role="status">{f.groups.unavailable}</p>}
+        <details className={layout.fold} ref={groupPanel}>
+          <summary id="zs-groups">Grupe i vrsta zadatka</summary>
+          <PracticeField checked={draft.practice === true} onChange={(value) => set("practice", value)} />
           {groups === null ? <p className="meta" role="status">{f.groups.loading}</p>
-            : groups.kind === "unavailable" ? <p className="meta" role="status">{f.groups.unavailable}</p>
+            : groups.kind === "unavailable" ? null
             : groups.groups.length === 0 ? <p className="meta">{f.groups.none}</p>
             : (
               <>
@@ -370,9 +438,10 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
                 {errors.groups ? <p className="err" role="alert">{errors.groups}</p> : <p className="meta">{f.groups.hint}</p>}
               </>
             )}
-        </Section>
+        </details>
 
-        <Section id="zs-3" title={f.sections.rules}>
+        <details className={layout.fold} ref={assistance}>
+          <summary id="zs-3">{f.sections.rules}</summary>
           <p className="note">{f.rules.note}</p>
           <OptionGroup legend={f.rules.aiLegend} name="ai" value={aiValue}
             options={[
@@ -393,28 +462,50 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <ImportAllowedField value={draft.importAllowed === true} onChange={(value) => set("importAllowed", value)} />
           <QuestionField value={question} onChange={setQuestion} />
           <p className="meta">{f.rules.seen}</p>
-        </Section>
+        </details>
 
-        <Section id="zs-4" title={f.sections.recorded}>
+        <details className={layout.fold}>
+          <summary id="zs-4">{f.sections.recorded}</summary>
           <p className="note">{f.recorded.note}</p>
           <ul className="facts">{f.recorded.items.map((text) => <li key={text}>{text}</li>)}</ul>
           <p className="note">{f.recorded.scope}</p>
-        </Section>
+        </details>
 
-        <Section id="zs-5" title={f.sections.submitRules}>
+        <details className={layout.fold}>
+          <summary id="zs-5">{f.sections.submitRules}</summary>
           <p className="note">{f.submitRules.note}</p>
           <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
-        </Section>
+        </details>
 
-        <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
+        <details className={layout.fold} ref={rubricPanel}>
+          <summary id="zs-criteria">{rubricFormHr.heading}</summary>
+          <RubricField value={rubric} onChange={(next) => { markEdited(); setRubric(next); }} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
 
-        <TemplateField value={useTemplate} onChange={setUseTemplate} workType={draft.workType} load={loadOutline} />
-
-        <p className="meta">{f.submitHint}</p>
-        <ActionRow>
-          <Button type="button" onClick={toReview} disabled={rubricTaking}>{f.review}</Button>
-          <a className="btn secondary" href={cancelHref}>{f.cancel}</a>
-        </ActionRow>
+        </details>
+        <details className={layout.fold}>
+          <summary>{templateFieldHr.reviewLabel}</summary>
+          <TemplateField value={useTemplate} onChange={setUseTemplate} workType={draft.workType} load={loadOutline} />
+        </details>
+    </div>
+  );
+  return (
+    <>
+      {!onPhaseChange && <p className="lede">{f.intro}</p>}
+      <div className={layout.workspace} data-task-step={phase}>
+        <button className={layout.jump} ref={previewShortcut} type="button" onClick={() => previewHeading.current?.focus()}>
+          Prikaži studentski pretpregled
+        </button>
+        <div className={layout.columns}>
+          {editor}
+          {preview}
+          <div className={layout.finish}>
+            <p className="meta">{f.submitHint}</p>
+            <ActionRow>
+              <Button type="button" onClick={toReview} disabled={rubricTaking}>{f.review}</Button>
+              <a className="btn secondary" href={cancelHref}>{f.cancel}</a>
+            </ActionRow>
+          </div>
+        </div>
       </div>
     </>
   );
