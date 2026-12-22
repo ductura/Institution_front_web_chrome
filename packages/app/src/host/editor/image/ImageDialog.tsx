@@ -17,7 +17,7 @@ import { imageHostHr as t } from "./messages.hr.ts";
 const PREVIEW_EDGE = 1000;
 
 /**
- * Draws the picked file on the canvas (the page's policy blocks `blob:` addresses, so no object URL). A picture that is too large
+ * Draws the picked file on the canvas (the page's policy allows pictures only from its own address, so no object URL). A picture that is too large
  * or that the browser cannot read leaves the canvas hidden; the upload then says why.
  */
 async function drawPreview(canvas: HTMLCanvasElement, file: File, closed: () => boolean): Promise<void> {
