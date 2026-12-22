@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
+import { validateDocumentV4, validateDocumentV5, validateVersionedDocument, documentWordCount, documentWordCountV4 } from "@/domain/document";
+
+import { wordCount } from "../../../packages/app/src/host/student/submission/submit/model";
 import { oneAtATime, readWork, textOf, whileShown } from "./Submission";
 
 // WEB-26: the open of the work and the one-request guard. Invented work only.
@@ -62,6 +65,92 @@ describe("textOf", () => {
     const bytes = Buffer.from(JSON.stringify({ nodes: [{ type: "image" }] }));
     expect(await textOf(bytes.toString("base64"), createHash("sha256").update(bytes).digest("hex"))).toBeNull();
     expect(await textOf("@@", HASH)).toBeNull();
+  });
+});
+
+// PREDAJA-NAVOD-CVOR: a work with a source cited as a node must open for submission as any other work does.
+describe("a work with inline and block nodes that are not text", () => {
+  const SOURCE = "33333333-3333-4333-8333-333333333333";
+  const id = (n: number) => `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`;
+  const text = (value: string, marks: unknown[] = []) => ({ type: "text", text: value, marks });
+  const citation = { type: "citation", sourceId: SOURCE, locator: "9" };
+  const sources = [{ id: SOURCE, type: "book", authors: [{ kind: "person", family: "Ogledni", given: "Autor" }], year: 2020, title: "Ogledna knjiga", place: "Zagreb", publisher: "Ogledna naklada" }];
+  const readOf = (document: unknown, over: Record<string, unknown> = {}) => {
+    const bytes = Buffer.from(JSON.stringify(document), "utf8");
+    return readWork(ASSIGNMENT, server(200, opened({ document: bytes.toString("base64"), documentHash: createHash("sha256").update(bytes).digest("hex"), ...over })));
+  };
+  const nodesOf = async (document: unknown) => {
+    const read = await readOf(document);
+    if (read.kind !== "ready") throw new Error(`not ready: ${read.kind}`);
+    return read.nodes;
+  };
+
+  it("one citation node: the work is ready with its revision, and the citation neither joins nor adds words", async () => {
+    const doc = { schemaVersion: 2, sources, nodes: [{ id: id(1), type: "paragraph", children: [text("Prva"), citation, text("riječ.")] }] };
+    expect(validateVersionedDocument(doc).ok).toBe(true);
+    const read = await readOf(doc);
+    expect(read).toMatchObject({ kind: "ready", documentId: "doc-izmisljeni-1", revision: 3 });
+    const nodes = await nodesOf(doc);
+    expect(nodes[0]?.children.map((child) => child.text).join("")).toBe("Prva riječ.");
+    expect(wordCount(nodes)).toBe(2);
+    expect(wordCount(nodes)).toBe(documentWordCount(doc as never));
+  });
+
+  it("a paragraph that is only a citation has no words", async () => {
+    const nodes = await nodesOf({ schemaVersion: 2, sources, nodes: [{ id: id(1), type: "paragraph", children: [citation] }] });
+    expect(wordCount(nodes)).toBe(0);
+  });
+
+  it("v3 footnote and cross reference: counted as the server counts them, the footnote's words not at all", async () => {
+    const doc = { schemaVersion: 3, sources, nodes: [
+      { id: id(1), type: "heading", level: 1, children: [text("Uvod")] },
+      { id: id(2), type: "quote", children: [text("Jedan"), { type: "footnote", text: "tri riječi bilješke" }, text("dva"), { type: "crossReference", targetId: id(1) }, { ...citation, via: "Drugi, 2019" }] },
+    ] };
+    expect(validateVersionedDocument(doc).ok).toBe(true);
+    expect(wordCount(await nodesOf(doc))).toBe(documentWordCount(doc as never));
+  });
+
+  const v4Nodes = [
+    { id: id(1), type: "paragraph", children: [text("Tekst "), text("poveznica", ["bold", { type: "link", href: "https://example.org/" }]), citation, { type: "inlineFormula", tex: "x^2" }, text("kraj")] },
+    { id: id(2), type: "orderedItem", children: [text("prva stavka"), citation] },
+    { id: id(3), type: "box", kind: "definition", children: [{ id: id(4), type: "paragraph", children: [text("u okviru"), citation] }] },
+    { id: id(5), type: "codeBlock", children: [text("kod se ne broji")] },
+    { id: id(6), type: "formula", tex: "a+b" },
+    { id: id(7), type: "pageBreak" },
+    { id: id(8), type: "image", widthPercent: 50, align: "center", landscape: false, title: "Ogledna slika" },
+  ];
+
+  it.each([
+    [4, validateDocumentV4],
+    [5, validateDocumentV5],
+  ])("v%i with a citation beside other blocks: ready, with the server's count and the marks by name", async (schemaVersion, validate) => {
+    const doc = { schemaVersion, sources, nodes: v4Nodes };
+    expect(validate(doc)).toMatchObject({ ok: true });
+    const nodes = await nodesOf(doc);
+    expect(wordCount(nodes)).toBe(documentWordCountV4(doc as never));
+    expect(nodes.map((node) => node.type)).toEqual(["paragraph", "paragraph", "paragraph"]);
+    expect(nodes[0]?.children[1]?.marks).toEqual(["bold", "link"]);
+  });
+
+  it("a table beside the text does not close the submission", async () => {
+    const nodes = await nodesOf({ schemaVersion: 4, sources, nodes: [v4Nodes[0], { id: id(9), type: "table", rows: [] }] });
+    expect(nodes).toHaveLength(1);
+  });
+
+  it.each([
+    ["an unknown inline node", [{ id: id(1), type: "paragraph", children: [citation, { type: "nepoznato" }] }]],
+    ["a text without marks", [{ id: id(1), type: "paragraph", children: [citation, { type: "text", text: "a" }] }]],
+    ["a mark without a name", [{ id: id(1), type: "paragraph", children: [text("a", [{ href: "x" }])] }]],
+    ["an unknown block", [{ id: id(1), type: "paragraph", children: [citation] }, { id: id(2), type: "nepoznato", children: [] }]],
+    ["an unknown node in a box", [{ id: id(1), type: "box", kind: "definition", children: [{ type: "nepoznato", children: [] }] }]],
+    ["a node that is no object", [null]],
+  ])("%s still keeps the whole work unavailable", async (_name, nodes) => {
+    expect(await readOf({ schemaVersion: 4, sources, nodes })).toEqual({ kind: "unavailable" });
+  });
+
+  it("a citation does not weaken the check against the server's hash", async () => {
+    const doc = { schemaVersion: 2, sources, nodes: [{ id: id(1), type: "paragraph", children: [citation] }] };
+    expect(await readOf(doc, { documentHash: "0".repeat(64) })).toEqual({ kind: "unavailable" });
   });
 });
 
