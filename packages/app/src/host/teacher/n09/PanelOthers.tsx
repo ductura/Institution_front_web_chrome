@@ -1,7 +1,7 @@
 "use client";
 
 // REP-3: the tabs "Riječi", "Sesije" and "Oznake" of the right panel, in the flat rows of REPRODUKCIJA-IZGLED-2.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { kindCounts, kindDone, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
@@ -16,14 +16,39 @@ const WORD_STEP = 400;
 const MARK_STEP = 200;
 const KIND_WORD: Record<WordKind, string> = { text: pm.wordKindText, studio: pm.kindStudio, paste: pm.wordKindPaste, delete: pm.wordKindDelete };
 
+/** Brings the row the replay stands in into view, when the tab opens and when that row changes; a row in view is left alone. */
+function useCurrentInView(at: number | null) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (box === null) return;
+    const show = () => {
+      const word = box.querySelector<HTMLElement>("[aria-current=step]");
+      if (word === null || box.clientHeight === 0) return;
+      const row = (word.closest("li") ?? word).getBoundingClientRect();
+      const view = box.getBoundingClientRect();
+      if (row.top < view.top || row.bottom > view.bottom) box.scrollTop += row.top - view.top - view.height * 0.3;
+    };
+    show();
+    if (typeof ResizeObserver === "undefined") return;
+    // A phone's drawer has no height until it is opened.
+    let had = box.clientHeight;
+    const seen = new ResizeObserver(() => { if (had === 0) show(); had = box.clientHeight; });
+    seen.observe(box);
+    return () => seen.disconnect();
+  }, [at]);
+  return ref;
+}
+
 /** Words of the work by session and paragraph; pasted ones are underlined, removed ones struck through, a click goes to the change. */
 export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRows[]; n: number | null; onJump: (index: number) => void }) {
   const [limit, setLimit] = useState(WORD_STEP);
+  const box = useCurrentInView(n);
   const total = sessions.reduce((sum, s) => sum + s.total, 0);
   if (total === 0) return <p className={panel.lead}>{pm.wordsEmpty}</p>;
   let budget = limit;
   return (
-    <div className={panel.listBox} role="region" aria-label={pm.tabWords} tabIndex={0}>
+    <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabWords} tabIndex={0}>
       <p className={panel.lead}>{pm.wordsLead}</p>
       {sessions.map((s) => {
         if (budget <= 0) return null;
@@ -60,9 +85,10 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
   /** What the summary of a session is counted from: the kinds of its changes and the words the "Riječi" tab lists. */
   kinds?: ReadonlyMap<number, LookKind> | undefined; words?: readonly WordRows[]; submitted?: number | null | undefined; total?: number;
 }) {
+  const box = useCurrentInView(here);
   if (spans.length === 0) return <p className={panel.lead}>{pm.sessionsEmpty}</p>;
   return (
-    <div className={panel.listBox} role="region" aria-label={pm.tabSessions} tabIndex={0}>
+    <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabSessions} tabIndex={0}>
       <ul className={panel.entries}>
         {spans.map((s) => {
           const running = onlySession === s.number && playing;
@@ -111,6 +137,7 @@ export function PanelBookmarks({ bookmarks, marks, kinds, submitted = null, tota
   n: number | null; where: (index: number) => string; onJump: (index: number) => void;
 }) {
   const [limit, setLimit] = useState(MARK_STEP);
+  const box = useCurrentInView(n);
   const own = bookmarks.items;
   const sent = submitted !== null && total > 0;
   const marked = new Set(marks);
@@ -123,7 +150,7 @@ export function PanelBookmarks({ bookmarks, marks, kinds, submitted = null, tota
     </div>
   );
   return (
-    <div className={panel.listBox} role="region" aria-label={pm.tabBookmarks} tabIndex={0}>
+    <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabBookmarks} tabIndex={0}>
       <ul className={panel.entries}>
         {rows.slice(0, limit).map((index) => {
           const mine = own.includes(index);
