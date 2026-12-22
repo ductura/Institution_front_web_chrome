@@ -364,7 +364,7 @@
 .frame[data-layout="predano"] .panel > aside { min-height: 100%; }
 @media (max-width:1260px) { .place { display: none; } }
 @media (max-width:1050px) {
-  .frame[data-layout="predano"] .header { grid-template-columns: max-content 1fr max-content; }
+  .frame[data-layout="predano"] .header { grid-template-columns: max-content 1fr max-content; column-gap: 18px; }
   .frame[data-layout="predano"] .tabs { justify-content: flex-start; }
   .frame[data-layout="predano"] .header .tabs > * svg { display: none; }
 }

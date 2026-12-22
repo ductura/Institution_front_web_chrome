@@ -72,3 +72,4 @@
 .rail .foot button { width: auto; min-height: 36px; gap: 8px; padding: 0 6px; font-size: .88rem; color: var(--sub-rail); }
 .rail .foot button:hover { color: var(--gold-rail); }
 .line:has(> span:only-child)::before { display: none; }
+.line > span:only-child { display: flex; align-items: center; gap: 8px; }
