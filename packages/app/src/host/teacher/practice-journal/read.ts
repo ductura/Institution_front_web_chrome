@@ -4,6 +4,7 @@
 // mentorships they lead. A refusal is never "saved": "not found", "signed out", "nothing to sign" and
 // "unknown" (503, a timeout, a lost answer: it may have been recorded) are states of their own.
 import type { createApi, Input } from "@/client/api";
+import { answerWithKey } from "../../shared/actions/request-key";
 
 export { readEntries, readPlacements } from "../../shared/practice-journal/read";
 export type { EntriesRead,  Placement, PlacementsRead,  } from "../../shared/practice-journal/read";
@@ -41,7 +42,8 @@ async function attempt<T>(run: () => Promise<T>): Promise<T | null> {
 }
 
 export async function openPlacement(call: Api, body: OpenInput): Promise<OpenOutcome> {
-  const r = await attempt(() => call("practice.placements.post", { params: undefined, query: undefined, body }));
+  const r = await attempt(() => answerWithKey("practice.placements.post", body, (requestKey) =>
+    call("practice.placements.post", { params: undefined, query: undefined, body: { ...body, requestKey } })));
   if (r === null) return { kind: "unknown" };
   if (r.ok) return { kind: "opened", placementId: r.body.placementId };
   if (signedOut(r)) return { kind: "signedOut" };

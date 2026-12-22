@@ -248,6 +248,8 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
     await run(async () => {
       const result = await port.addSheet(questionnaire.id, answers);
       if (result.kind === "ready") { setSheetNotice({ error: false, label: text.manualSaved }); setSheetRound((n) => n + 1); void reload(); }
+      // It may have been written: the form keeps the answers and the list shows the server's count.
+      else if (result.kind === "unknown") { setSheetNotice({ error: true, label: text.manualUnknown }); void reload(); }
       else {
         if (result.kind === "signedOut") onSignedOut();
         setSheetNotice({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.manualConflict : failureText(result.kind) });

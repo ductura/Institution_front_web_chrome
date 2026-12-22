@@ -2,7 +2,10 @@
 // the contract client of src/client, never a network call of its own. 401 is "signed out", 404 is "not found"
 // (foreign, unknown and malformed ids look the same), 409 a conflict, 422 or a refused input "invalid"; every other
 // failure, a broken connection or a body that is not the contract's shape is "unavailable", never an empty list.
+// A paper sheet that may have been written (a broken connection, 5xx) is "unknown"; the same answers sent again carry
+// the same request key, so the server keeps one sheet.
 import type { createApi } from "../../../../../../src/client/api";
+import { sendWithKey } from "../../shared/actions/request-key";
 import type { Answer, Body, ListItem, Questionnaire } from "./model";
 
 export type Api = ReturnType<typeof createApi>;
@@ -15,7 +18,7 @@ export type QuestionnairePort = {
   create(courseId: string, body: Body): Promise<Result<Questionnaire>>;
   change(id: string, body: Body): Promise<Result<Questionnaire>>;
   setState(id: string, state: "open" | "closed"): Promise<Result<"open" | "closed">>;
-  addSheet(id: string, answers: Answer[]): Promise<Result<null>>;
+  addSheet(id: string, answers: Answer[]): Promise<Result<null> | { kind: "unknown" }>;
 };
 
 function failure(status: number): Failure {
@@ -65,9 +68,11 @@ export function questionnairePort(call: Api): QuestionnairePort {
       const r = await call("teacher.questionnaire-state.post", { params: { id }, query: undefined, body: { state } });
       return r.ok ? got(r.body?.state) : { kind: failure(r.status) };
     }),
-    addSheet: (id, answers) => guarded<null>(async () => {
-      const r = await call("teacher.questionnaire-manual-responses.post", { params: { id }, query: undefined, body: { answers } });
-      return r.ok ? { kind: "ready", value: null } : { kind: failure(r.status) };
-    }),
+    addSheet: async (id, answers) => {
+      const outcome = await sendWithKey(`teacher.questionnaire-manual-responses.post:${id}`, { answers }, (requestKey) =>
+        call("teacher.questionnaire-manual-responses.post", { params: { id }, query: undefined, body: { answers, requestKey } }));
+      if (outcome.kind === "done") return { kind: "ready", value: null };
+      return outcome.kind === "unconfirmed" ? { kind: "unknown" } : { kind: failure(outcome.status) };
+    },
   };
 }

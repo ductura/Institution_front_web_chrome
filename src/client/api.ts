@@ -126,6 +126,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // ARH-S9b: the same for a step of the shared revision plan and for the bulk publication of prepared levels.
   "work.revision-plan-steps.post", "teacher.assessment-publications.post",
   "work.imports.post", "work.cloud-imports.versions.post", "work.milestone-plan.add.post", "student.submission-notes.post",
+  "institution.legal-holds.post", "practice.entries.post", "practice.placements.post",
+  "teacher.questionnaire-manual-responses.post", "ops.incidents.post", "ops.incident-updates.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */

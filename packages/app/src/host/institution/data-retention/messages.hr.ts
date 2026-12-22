@@ -11,6 +11,7 @@ export const retentionMessages = {
     stale: "Zadržavanje je u međuvremenu skinuto ili ne postoji. Popis je ponovno učitan.",
     releaseForbidden: "Ovo zadržavanje ne možete skinuti. Zadržavanje koje ste sami postavili skida drugi administrator ili mrežni inženjer.",
     missingSubject: "Predmet s tom oznakom ne postoji. Provjerite vrstu i oznaku predmeta.",
+    unknown: "Nije poznato je li promjena spremljena na poslužitelju. Popis je ponovno učitan; provjerite ga prije novog pokušaja.",
   },
   /** The name of each data class the server knows (LOK-WEB-3), by its key. */
   classNames: {

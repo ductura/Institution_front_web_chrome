@@ -43,7 +43,25 @@ describe("questionnaire port", () => {
       `POST /api/v1/teacher/questionnaires/${id}/responses/manual`,
     ]);
     expect(sent(transport)[4]![2]).toEqual({ state: "open" });
-    expect(sent(transport)[5]![2]).toEqual({ answers: [{ questionId: q1, value: "da" }] });
+    expect(sent(transport)[5]![2]).toEqual({ answers: [{ questionId: q1, value: "da" }], requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+
+  it("a sheet without a certain outcome is unknown and is sent again with the same key; other answers or a refusal take a new one", async () => {
+    const { transport, port } = setup();
+    const down = () => Response.json({ error: "unavailable" }, { status: 503 });
+    transport
+      .mockResolvedValueOnce(down())
+      .mockRejectedValueOnce(new TypeError("network"))
+      .mockResolvedValueOnce(Response.json({ error: "conflict" }, { status: 409 }))
+      .mockResolvedValueOnce(down())
+      .mockResolvedValueOnce(down());
+    const kinds: string[] = [];
+    for (const value of ["ne", "ne", "ne", "ne", "da"]) kinds.push((await port.addSheet(id, [{ questionId: q1, value }])).kind);
+    expect(kinds).toEqual(["unknown", "unknown", "conflict", "unknown", "unknown"]);
+    const keys = sent(transport).map(([, , body]) => (body as { requestKey: string }).requestKey);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).toBe(keys[0]);
+    expect(new Set(keys).size).toBe(3);
   });
 
   it("maps statuses: 401 signed out, 404 not found (also for another teacher's id), 409, 422, the rest unavailable", async () => {

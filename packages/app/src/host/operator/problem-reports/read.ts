@@ -1,5 +1,6 @@
 import { problemReportsMessages as t } from "./messages.hr";
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+import { sendWithKey } from "../../shared/actions/request-key";
 
 const LIST = "support.problem-reports.get";
 const STATUS = "support.problem-report-status.post";
@@ -38,22 +39,20 @@ export async function setReportStatus(reference: string, status: ReportStatus, o
 }
 
 const OPEN_INCIDENT = "ops.incidents.post";
-export type EscalateResult = { kind: "opened"; incidentId: string } | { kind: "denied" | "unavailable" };
+export type EscalateResult = { kind: "opened"; incidentId: string } | { kind: "denied" | "unavailable" | "unknown" };
 
 /**
  * Escalates one report into an incident (state "investigating"). Only the reference and the category go
  * into the incident's note: the student's own description never leaves the report (PRODUCT §5).
+ * `unknown`: the incident may have been opened; the same report escalated again carries the same request key.
  */
 export async function escalateReport(reference: string, categoryLabel: string, options?: ApiOptions): Promise<EscalateResult> {
-  try {
-    const note = incidentNote(reference, categoryLabel);
-    const answer = await createApi(options)(OPEN_INCIDENT, { params: undefined, query: undefined, body: { institutionId: null, alarmId: null, state: "investigating", note, publicMessage: null } });
-    if (answer.ok) return { kind: "opened", incidentId: answer.body.incidentId };
-    if (answer.status === 401 || answer.status === 403) return { kind: "denied" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-  return { kind: "unavailable" };
+  const body = { institutionId: null, alarmId: null, state: "investigating", note: incidentNote(reference, categoryLabel), publicMessage: null } as const;
+  const outcome = await sendWithKey(`${OPEN_INCIDENT}:report:${reference}`, body, (requestKey) =>
+    createApi(options)(OPEN_INCIDENT, { params: undefined, query: undefined, body: { ...body, requestKey } }));
+  if (outcome.kind === "done") return { kind: "opened", incidentId: outcome.result.body.incidentId };
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  return { kind: outcome.status === 401 || outcome.status === 403 ? "denied" : "unavailable" };
 }
 
 const incidentNote = (reference: string, category: string) => t.incidentNote.replace("{reference}", reference).replace("{category}", category);

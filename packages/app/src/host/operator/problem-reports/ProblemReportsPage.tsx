@@ -53,7 +53,7 @@ export default function ProblemReportsPage() {
     setBusy(row.reference);
     const result = await escalateReport(row.reference, row.category);
     setBusy(null);
-    setNotice((result.kind === "opened" ? t.escalated : result.kind === "denied" ? t.escalateDenied : t.escalateFailed).replace("{report}", name));
+    setNotice((result.kind === "opened" ? t.escalated : result.kind === "denied" ? t.escalateDenied : result.kind === "unknown" ? t.escalateUnknown : t.escalateFailed).replace("{report}", name));
   }
 
   const nameOf = (row: ReportRow) => t.reportName.replace("{n}", String(row.n)).replace("{when}", date.format(new Date(row.createdAt)));

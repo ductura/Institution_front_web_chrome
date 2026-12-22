@@ -65,9 +65,21 @@ describe("eskalacija prijave u incident", () => {
     expect(JSON.stringify(seen[0]!.body)).not.toContain("Ogledni opis");
   });
 
-  it("401 i 403 su 'nema ovlasti', ostalo i prekid veze 'nedostupno'", async () => {
+  it("401 i 403 su 'nema ovlasti', druga odbijanja 'nedostupno', a 5xx i prekid veze 'nepoznato'", async () => {
     for (const status of [401, 403]) await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status }) })).resolves.toEqual({ kind: "denied" });
-    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status: 500 }) })).resolves.toEqual({ kind: "unavailable" });
-    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unavailable" });
+    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status: 422 }) })).resolves.toEqual({ kind: "unavailable" });
+    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status: 500 }) })).resolves.toEqual({ kind: "unknown" });
+    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unknown" });
+  });
+
+  it("ponovna eskalacija iste prijave nakon nepoznatog ishoda nosi isti ključ, druga prijava i odbijanje novi", async () => {
+    const keys: string[] = [];
+    const send = (reference: string, status: number) => escalateReport(reference, "x", { baseUrl, fetchImpl: async (_url, init) => {
+      keys.push((JSON.parse(String(init?.body)) as { requestKey: string }).requestKey);
+      return Response.json({}, { status });
+    } });
+    await send("PR-00000000B1", 503); await send("PR-00000000B1", 422); await send("PR-00000000B1", 503); await send("PR-00000000B2", 503);
+    expect(keys[1]).toBe(keys[0]);
+    expect(new Set(keys).size).toBe(3);
   });
 });

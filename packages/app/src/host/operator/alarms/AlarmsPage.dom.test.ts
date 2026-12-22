@@ -173,7 +173,7 @@ describe("Alarmi i incidenti: radnje", () => {
     await type(message!, "Poruka ustanovama");
     await audit();
     await click(button(t.form.submitOpen));
-    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Ogledna bilješka", publicMessage: "Poruka ustanovama" });
+    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Ogledna bilješka", publicMessage: "Poruka ustanovama", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(host!.textContent).toContain(t.status.incidentOpened);
   });
 

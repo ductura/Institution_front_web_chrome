@@ -191,7 +191,7 @@ describe("MentorJournalPage in the browser", () => {
       setValue(inputs[3]!, "30. 6. 2026.");
     });
     await submit(form);
-    expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" });
+    expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(text()).toContain(t.opened);
     expect(host.querySelectorAll("[data-testid=placement]")).toHaveLength(1);
   });
