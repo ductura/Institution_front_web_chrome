@@ -1,15 +1,12 @@
 // ED-OGL-7: the voice chosen for reading aloud ("Glas" in the read-aloud dialog). Only the voice's id is kept, in this browser.
-// An id the browser no longer offers is ignored and the usual pick (a Croatian voice, else the default) is used.
-import type { SpeechVoice } from "../read-aloud/support";
+// An id the browser no longer offers is ignored and the usual pick (a local Croatian voice) is used.
+import { localCroatianVoices, type SpeechVoice } from "../read-aloud/support";
 
 export const VOICE_KEY = "ductura.editor.read-voice.v1";
 
-const isCroatian = (voice: SpeechVoice) => /^hr([-_]|$)/i.test(voice.lang);
-
-/** What the select offers: the Croatian voices when the browser has any, otherwise every voice (so the choice is never empty). */
+/** What the select offers: only the device's Croatian voices; an empty list means reading is not possible. */
 export function voiceChoices(voices: readonly SpeechVoice[]): SpeechVoice[] {
-  const croatian = voices.filter(isCroatian);
-  return croatian.length > 0 ? croatian : [...voices];
+  return localCroatianVoices(voices);
 }
 
 /** The chosen voice if it is still offered. */

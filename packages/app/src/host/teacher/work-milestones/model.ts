@@ -1,6 +1,7 @@
 // Pure rules of the teacher's milestones on one work (FUN-PLANER-WEB-RAD meduroci-rad-nastavnik).
 // Rows carry the title, the description and this work's deadline, shown in Zagreb time. No network call here.
 import { zagrebInstant, zagrebWall } from "@/lib/i18n/zagreb";
+import { dueText } from "../../shared/milestone-due";
 
 export type Milestone = {
   readonly id: string;
@@ -33,15 +34,6 @@ export function dayOf(iso: string): string {
 
 export function todayZagreb(now: number = Date.now()): string {
   return dayOf(new Date(now).toISOString());
-}
-
-/** "d. M. gggg." of an instant, or null when it is not one. */
-export function dueText(iso: string | null): string | null {
-  if (iso === null) return null;
-  const epoch = Date.parse(iso);
-  if (Number.isNaN(epoch)) return null;
-  const w = zagrebWall(epoch);
-  return `${w.day}. ${w.month}. ${w.year}.`;
 }
 
 /** Rows in the order the server gave them; an entry without a title is not shown. */

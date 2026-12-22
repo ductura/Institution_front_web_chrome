@@ -10,7 +10,7 @@ import { useLocale } from "../../../i18n";
 import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
-import { ObjectionPanel } from "./objection/ObjectionPanel";
+import { ObjectionPanel } from "../../shared/objection/ObjectionPanel";
 import { useRegion } from "../../settings/region/use-region";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
