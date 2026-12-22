@@ -94,7 +94,7 @@ const notice = (page: Page) => page.getByText("Diktiranje je uključeno.", { exa
 const item = (page: Page) => page.getByRole("menuitem", { name: /^Diktiraj/u });
 
 async function startDictating(page: Page) {
-  await clickBarTool(page, "convert", /^Uredi/u);
+  await clickBarTool(page, "convert", /^Uredi$/u);
   await item(page).click();
   await expect(notice(page)).toBeVisible();
   expect(await liveMicrophones(page)).toBe(1);
@@ -115,7 +115,7 @@ test("what is said goes to our server in short pieces and into the text at the c
 
 test("there is no Diktiraj while the server says dictation is not available, and the microphone is never asked for", async ({ page }) => {
   await open(page, off);
-  await clickBarTool(page, "convert", /^Uredi/u);
+  await clickBarTool(page, "convert", /^Uredi$/u);
   await expect(page.getByRole("menuitem", { name: /^Zapis nastanka|^Sljedeća promjena/u }).first()).toBeVisible();
   await expect(item(page)).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { opened: MediaStream[] }).opened.length)).toBe(0);

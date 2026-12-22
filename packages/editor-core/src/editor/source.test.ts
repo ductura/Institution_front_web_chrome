@@ -456,6 +456,21 @@ describe("citation-form", () => {
 });
 
 describe("a dictated phrase (DIKTAT-GOVOR-WEB-LOGIKA)", () => {
+  it("stands in the record as keyless-input, apart from the typing before and after it", async () => {
+    const t = setup();
+    t.select(9);
+    t.typeChar("x");
+    await endTask();
+    t.wait(50);
+    t.editor.view.dispatch(asDictation(t.editor.state.tr.insertText(" izgovorena rečenica ", 10)));
+    await endTask();
+    t.wait(50);
+    t.typeChar("y");
+    await endTask();
+    const { sources } = await check(t);
+    expect(sources).toEqual(["editor", "keyless-input", "editor"]);
+  });
+
   it("is keyless-input only when the code that wrote it declared it, whatever a page script puts in the metas", () => {
     const t = setup();
     const insert = () => t.editor.state.tr.insertText("izgovoreno ", 1);
