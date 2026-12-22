@@ -20,6 +20,8 @@ import { useReplayCommand } from "./replay-command";
 import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
+import { ariaKeyshortcuts, shellShortcutKeys } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
+import { useShortcutSettings } from "../../../../packages/app/src/host/shell/shortcuts/use-shortcut-settings";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
 import styles from "./EditorCommands.module.css";
 
@@ -33,6 +35,9 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const [finding, setFinding] = useState(false);
   const focusOn = useContext(FocusModeState);
   const toolbar = useRef<HTMLDivElement>(null);
+  // Loads the person's shortcut settings and draws again when they change; the key listener reads them on each press.
+  const { settings } = useShortcutSettings();
+  const paletteKeys = shellShortcutKeys("palette", settings, false);
   // Only whether the sheet is writable: the row wraps the whole toolbar, so following the text drew all of it again
   // after every letter (Daniel 7. 12.). The palette reads the editor when it opens, and no letter reaches the sheet meanwhile.
   const editable = useEditorState({ editor, selector: ({ editor: current }) => current?.isEditable ?? false });
@@ -110,8 +115,8 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
     setFinding(false);
     editor?.view.focus();
   };
-  const commandTrigger = editor ? <Button tone="quiet" data-command-trigger="" data-tool="commands" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-    title={`${t.palette} (Ctrl+K)`} onClick={openPalette}>{t.palette}</Button> : null;
+  const commandTrigger = editor ? <Button tone="quiet" data-command-trigger="" data-tool="commands" aria-haspopup="dialog" aria-keyshortcuts={ariaKeyshortcuts("palette", settings)}
+    title={paletteKeys ? `${t.palette} (${paletteKeys})` : t.palette} onClick={openPalette}>{t.palette}</Button> : null;
 
   return (
     <>
@@ -130,7 +135,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       {replay.link}
       <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
-      <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false)} onClose={close} />
+      <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false, settings)} onClose={close} />
     </>
   );
 }

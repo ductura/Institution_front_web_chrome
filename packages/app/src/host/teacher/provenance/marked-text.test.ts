@@ -167,7 +167,7 @@ describe("PG-2 marked text: read", () => {
     expect(await reader({ [SEGMENTS]: json(503, "unavailable") }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
     expect(await reader({ [SEGMENTS]: Response.json({ revision: 4, segments: [{ blockId: P1 }] }) }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
     const ok = Response.json({ revision: 4, segments: RANGES });
-    expect(await reader({ [SEGMENTS]: ok, [VERSION]: json(404, "not_found"), [`/api/v1/teacher/works/${DOCUMENT}/submitted-versions/4`]: json(401, "unauthorized") }).read(DOCUMENT)).toEqual({ kind: "signedOut" });
+    expect(await reader({ [SEGMENTS]: ok, [VERSION]: json(404, "not_found"), [`/api/v1/teacher/works/${DOCUMENT}/submission-versions/4`]: json(401, "unauthorized") }).read(DOCUMENT)).toEqual({ kind: "signedOut" });
     expect(await reader({ [SEGMENTS]: ok, [VERSION]: Response.json({ revision: 5, document: JSON.stringify(DOC) }) }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
     expect(await reader({ [SEGMENTS]: ok, [VERSION]: Response.json({ revision: 4, document: "{" }) }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
     expect(await reader({ [SEGMENTS]: new Error("offline") }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
@@ -175,7 +175,7 @@ describe("PG-2 marked text: read", () => {
   });
 });
 
-const SUBMITTED = `/api/v1/teacher/works/${DOCUMENT}/submitted-versions/4`;
+const SUBMITTED = `/api/v1/teacher/works/${DOCUMENT}/submission-versions/4`;
 
 describe("PODRIJETLO-TEKST-KOLEGIJ: a course teacher reads the submitted revision", () => {
   const ok = () => Response.json({ revision: 4, segments: RANGES });
@@ -184,7 +184,7 @@ describe("PODRIJETLO-TEKST-KOLEGIJ: a course teacher reads the submitted revisio
     const { transport, read } = reader({
       [SEGMENTS]: ok(),
       [VERSION]: json(404, "not_found"),
-      [SUBMITTED]: Response.json({ revision: 4, document: JSON.stringify(DOC) }),
+      [SUBMITTED]: Response.json({ revision: 4, current: true, round: 1, document: JSON.stringify(DOC) }),
     });
     const got = await read(DOCUMENT);
     expect(got.kind).toBe("text");
@@ -192,21 +192,31 @@ describe("PODRIJETLO-TEKST-KOLEGIJ: a course teacher reads the submitted revisio
     expect(transport.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([SEGMENTS, VERSION, SUBMITTED]);
   });
 
+  it("places the marks on an earlier submission when the ranges are of that revision", async () => {
+    const got = await reader({
+      [SEGMENTS]: ok(),
+      [VERSION]: json(404, "not_found"),
+      [SUBMITTED]: Response.json({ revision: 4, current: false, round: 1, document: JSON.stringify(DOC) }),
+    }).read(DOCUMENT);
+    expect(got.kind).toBe("text");
+    if (got.kind === "text") expect(got.text.revision).toBe(4);
+  });
+
   it("draws no marks when the submitted revision is not the revision of the ranges", async () => {
-    // The route answers 404 for a revision that is not the live submission (the ranges are on a later draft).
+    // The route answers 404 for a revision that was not submitted (the ranges are on a later draft).
     expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: json(404, "not_found") }).read(DOCUMENT)).toEqual({ kind: "notSubmitted" });
     // A body for another revision is never drawn with these ranges.
-    expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: Response.json({ revision: 3, document: JSON.stringify(DOC) }) }).read(DOCUMENT)).toEqual({ kind: "notSubmitted" });
+    expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: Response.json({ revision: 3, current: true, round: 1, document: JSON.stringify(DOC) }) }).read(DOCUMENT)).toEqual({ kind: "notSubmitted" });
   });
 
   it("maps the teacher route's other failures, and does not ask it when the owner route already answered", async () => {
     const miss = json(404, "not_found");
     expect(await reader({ [SEGMENTS]: ok(), [VERSION]: miss, [SUBMITTED]: json(401, "unauthorized") }).read(DOCUMENT)).toEqual({ kind: "signedOut" });
     expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: json(503, "unavailable") }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
-    expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: Response.json({ revision: 4, document: "{" }) }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
+    expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: Response.json({ revision: 4, current: true, round: 1, document: "{" }) }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
     expect(await reader({ [SEGMENTS]: ok(), [VERSION]: json(404, "not_found"), [SUBMITTED]: new Error("offline") }).read(DOCUMENT)).toEqual({ kind: "unavailable" });
     // The teacher route is asked only after a 404: on a 503 of the owner route it is never called.
-    const owner503 = reader({ [SEGMENTS]: ok(), [VERSION]: json(503, "unavailable"), [SUBMITTED]: Response.json({ revision: 4, document: JSON.stringify(DOC) }) });
+    const owner503 = reader({ [SEGMENTS]: ok(), [VERSION]: json(503, "unavailable"), [SUBMITTED]: Response.json({ revision: 4, current: true, round: 1, document: JSON.stringify(DOC) }) });
     expect(await owner503.read(DOCUMENT)).toEqual({ kind: "unavailable" });
     expect(owner503.transport.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([SEGMENTS, VERSION]);
   });

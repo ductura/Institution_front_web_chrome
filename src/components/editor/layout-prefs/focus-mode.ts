@@ -8,6 +8,7 @@
  */
 
 import { createContext } from "react";
+import { editorShortcutsOn } from "../commands/shortcut-settings";
 
 import { escFree } from "../esc-layers";
 
@@ -26,7 +27,7 @@ export function togglesFocus(event: Key, focus: boolean, modalOpen: boolean): bo
   // ProseMirror prevents every Esc in the sheet, so an Esc asks whether anybody used it (ED-OGL-23).
   if (event.key === "Escape") return focus && escFree(event);
   if (event.defaultPrevented) return false;
-  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === ".";
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "." && editorShortcutsOn();
 }
 
 /** Asks the panel layout of this page to turn focus mode on, or to set it to `on`. */
