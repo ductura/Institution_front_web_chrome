@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // NF-N-OCJENA-WEB: the working grade card over a stand-in client. Invented work only.
-import { act, createElement as h } from "react";
+import { act, createElement as h, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { shownFixture } from "../shown-submission.fixture";
+import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
+import type { LiveSubmission, ShownSubmission, SubmissionTarget } from "../shown-submission";
 import { WorkGrade } from "./WorkGrade";
 import { workGradeHr as t } from "./messages.hr";
 import type { Call } from "../../../shared/work-grade/work-grade-port";
@@ -22,7 +25,7 @@ describe("WorkGrade", () => {
   const mount = async (call: Call) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(WorkGrade, { documentId: "d1", call })));
+    act(() => root!.render(h(WorkGrade, { documentId: "d1", call, submission: shownFixture({ kind: "ready", id: "s1" }) })));
     await settle();
     return host;
   };
@@ -45,13 +48,13 @@ describe("WorkGrade", () => {
     await click(radio(host, t.gradeNames["4"]!));
     await click(radio(host, t.gradeNames["4"]!).closest("div")!.parentElement!.querySelector("input[type=checkbox]")!);
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
-    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true } });
+    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true, expectedSubmissionId: "s1" } });
     expect(host.textContent).toContain(t.saved);
     expect(host.textContent).toContain("objavljeno studentu");
   });
 
-  it("a failed save keeps the earlier state and says so", async () => {
-    const call = client({ "teacher.work-grade.get": () => ok(state(E({}))), "teacher.work-grade.put": () => fail(503) });
+  it("a refused save keeps the earlier state and says that nothing was saved", async () => {
+    const call = client({ "teacher.work-grade.get": () => ok(state(E({}))), "teacher.work-grade.put": () => fail(429) });
     const host = await mount(call);
     await click(radio(host, t.gradeNames["3"]!));
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
@@ -85,5 +88,215 @@ describe("WorkGrade", () => {
     expect(items[0]).toContain("2026-12-05");
     expect(items[0]).toContain("Razlog: Dorada teksta.");
     expect(items[1]).toContain("2026-12-01");
+  });
+
+  describe("the submission on screen (ARH-C2)", () => {
+    const live = (id: string): LiveSubmission => ({ kind: "submission", id, revision: 1 });
+    const other = async () => live("s2");
+    const show = async (host: HTMLElement, call: Call, submission: ShownSubmission) => {
+      act(() => root!.render(h(WorkGrade, { documentId: "d1", call, submission })));
+      await settle();
+      return host;
+    };
+    const open = async (call: Call, submission: ShownSubmission) => {
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      return show(host, call, submission);
+    };
+    const puts = (call: ReturnType<typeof vi.fn>) => call.mock.calls.filter((c) => c[0] === "teacher.work-grade.put");
+    const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+    const link = (host: HTMLElement) => [...host.querySelectorAll("a")].find((a) => a.textContent === n.open);
+    const table = (put: () => unknown) => client({ "teacher.work-grade.get": () => ok(state(null)), "teacher.work-grade.put": put });
+
+    it("sends the submission the teacher is looking at", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(puts(call)).toEqual([["teacher.work-grade.put", expect.objectContaining({ body: { grade: "4", reason: null, publish: false, expectedSubmissionId: "s1" } })]]);
+      expect(host.textContent).toContain(t.saved);
+    });
+
+    it("on 409 keeps the input, names the new submission with a way to it and sends nothing again", async () => {
+      const call = table(() => ({ ok: false, status: 409, code: "conflict" }));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }, other));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.new);
+      expect(link(host)?.getAttribute("href")).toBe("/nastavnik/radovi/d1");
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, n.useInput)).toBeUndefined();
+      expect(puts(call)).toHaveLength(1);
+    });
+
+    it("sends the kept input for the new submission only after it is on screen and the teacher says so", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
+      expect(button(host, t.save)!.disabled).toBe(true);
+      await click(button(host, n.useInput)!);
+      expect(puts(call)).toHaveLength(0);
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(1);
+      expect(puts(call)[0]![1].body).toMatchObject({ grade: "4", expectedSubmissionId: "s2" });
+    });
+
+    it("a 409 with the same submission is not called a new one", async () => {
+      const call = table(() => ({ ok: false, status: 409, code: "conflict" }));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(host.textContent).toContain(t.conflict);
+      expect(host.textContent).not.toContain(n.new);
+      expect(puts(call)).toHaveLength(1);
+    });
+
+    it("a draft takes no grade and says why", async () => {
+      const call = table(() => ok(state(E({}))));
+      const host = await open(call, shownFixture({ kind: "none" }));
+      expect(host.textContent).toContain(t.draft);
+      expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(0);
+    });
+
+    it("a submission withdrawn after the input is not graded and the input is not offered for the draft", async () => {
+      const call = table(() => ok(state(E({}))));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await show(host, call, shownFixture({ kind: "none" }));
+      expect(host.textContent).toContain(n.withdrawn);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(button(host, n.useInput)).toBeUndefined();
+      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(puts(call)).toHaveLength(0);
+    });
+
+    it.each([["503", () => fail(503)], ["a lost answer", () => { throw new TypeError("network"); }]])("%s does not claim the grade was not saved", async (_, put) => {
+      const call = table(put as () => unknown);
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(host.textContent).toContain(n.unconfirmed);
+      expect(host.textContent).not.toContain(t.failed);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(puts(call)).toHaveLength(1);
+    });
+
+    it("a 409 after a lost answer still does not claim that nothing was saved", async () => {
+      const answers = [fail(503), { ok: false, status: 409, code: "conflict" }];
+      const call = table(() => answers.shift());
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(2);
+      expect(host.textContent).toContain(n.unconfirmed);
+      expect(host.textContent).not.toContain(t.conflict);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.unsure.new);
+      expect(host.textContent).not.toContain(n.new);
+    });
+
+    it("the focus stays in the card after the input is kept for the work on screen", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await click(radio(host, t.gradeNames["4"]!));
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }));
+      button(host, n.useInput)!.focus();
+      await click(button(host, n.useInput)!);
+      expect(document.activeElement?.textContent).toBe(n.kept);
+      await click(button(host, t.save)!);
+      expect(host.textContent).not.toContain(n.kept);
+    });
+
+    it("a submission that cannot be named on screen can be checked again", async () => {
+      const recheck = vi.fn(async () => live("s1"));
+      const host = await open(table(() => ok(state(null))), shownFixture({ kind: "unshown" }, recheck));
+      await click(button(host, n.retry)!);
+      expect(recheck).toHaveBeenCalledTimes(1);
+    });
+
+    /** A card over a live submission that changes on "Provjeri ponovno", as on the page. */
+    const openLive = async (call: Call, first: SubmissionTarget, answers: SubmissionTarget[]) => {
+      const recheck = vi.fn();
+      const Live = () => {
+        const [target, setTarget] = useState(first);
+        const ask = async (): Promise<LiveSubmission> => {
+          recheck();
+          const next = answers.shift() ?? target;
+          await Promise.resolve();
+          setTarget(next);
+          return "id" in next ? live(next.id) : { kind: next.kind === "none" ? "none" : "unknown" };
+        };
+        return h(WorkGrade, { documentId: "d1", call, submission: { ...shownFixture(target), recheck: ask } });
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      act(() => root!.render(h(Live)));
+      await settle();
+      return { host, recheck };
+    };
+    const press = async (host: HTMLElement, label: string) => { button(host, label)!.focus(); await click(button(host, label)!); };
+
+    it("a work submitted meanwhile takes a grade after it is checked again, without a reload", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const { host, recheck } = await openLive(call, { kind: "none" }, [{ kind: "none" }, { kind: "ready", id: "s1" }]);
+      await press(host, n.retry);
+      expect(host.textContent).toContain(t.draft);
+      expect(document.activeElement).toBe(button(host, n.retry));
+      await press(host, n.retry);
+      expect(recheck).toHaveBeenCalledTimes(2);
+      expect(host.textContent).not.toContain(t.draft);
+      expect(document.activeElement?.textContent).toBe(n.checked);
+      await click(radio(host, t.gradeNames["4"]!));
+      expect(host.textContent).not.toContain(n.checked);
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(1);
+      expect(puts(call)[0]![1].body).toMatchObject({ grade: "4", expectedSubmissionId: "s1" });
+    });
+
+    it("a draft whose check fails or whose submission is not on screen stays closed, with the focus on the reason", async () => {
+      const { host } = await openLive(table(() => ok(state(null))), { kind: "none" }, [{ kind: "unknown" }, { kind: "unshown" }]);
+      await press(host, n.retry);
+      expect(document.activeElement?.textContent).toContain(n.unknown);
+      await press(host, n.retry);
+      expect(document.activeElement?.textContent).toContain(n.unshown);
+      expect(link(host)).toBeDefined();
+      expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
+    });
+
+    it("a withdrawn submission can be checked again; the input stays and nothing is sent by itself", async () => {
+      const call = table(() => ({ ok: false, status: 409, code: "conflict" }));
+      const { host, recheck } = await openLive(call, { kind: "ready", id: "s1" }, [{ kind: "none" }, { kind: "ready", id: "s2" }]);
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(host.textContent).toContain(n.withdrawn);
+      await press(host, n.retry);
+      expect(recheck).toHaveBeenCalledTimes(2);
+      expect(document.activeElement?.textContent).toContain(n.new);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, n.useInput)).toBeDefined();
+      expect(puts(call)).toHaveLength(1);
+    });
+
+    it.each([["checking", n.checking], ["unknown", n.unknown], ["unshown", n.unshown]] as const)("takes no input while the submission is %s", async (kind, text) => {
+      const host = await open(table(() => ok(state(null))), shownFixture({ kind }));
+      expect(host.textContent).toContain(text);
+      expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+    });
+
+    it("an older submission on screen takes no grade and links to the last one", async () => {
+      const host = await open(table(() => ok(state(null))), shownFixture({ kind: "other", id: "s2" }));
+      expect(host.textContent).toContain(n.other);
+      expect(link(host)).toBeDefined();
+      expect(button(host, t.save)!.disabled).toBe(true);
+    });
   });
 });

@@ -807,7 +807,7 @@ export function SideShell({
   };
 
   return (
-    <div ref={shellRef} className={styles.shell} data-shell-role={role ?? undefined}
+    <div ref={shellRef} className={styles.shell} data-shell="" data-shell-role={role ?? undefined}
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
