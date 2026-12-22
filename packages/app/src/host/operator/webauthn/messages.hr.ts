@@ -8,6 +8,8 @@ export const securityKeyMessages = {
   registerTitle: "Dodaj ključ",
   registerBody: "Povežite sigurnosni ključ ili otisak prsta ovog uređaja s vašim računom.",
   register: "Dodaj ključ",
+  /** The account's name in the browser's own dialog when a key is added. */
+  accountName: "Vaš račun",
   confirmTitle: "Potvrdi ključem",
   confirmBody: "Potvrdite sesiju ključem koji ste već dodali.",
   confirm: "Potvrdi ključem",
@@ -18,7 +20,11 @@ export const securityKeyMessages = {
   cancelled: "Postupak je prekinut ili je istekao. Pokušajte ponovno.",
   noKey: "Za ovaj račun još nije dodan nijedan ključ. Prvo dodajte ključ.",
   already: "Taj ključ je već dodan.",
-  denied: "Za sigurnosni ključ morate biti prijavljeni.",
+  signedOut: "Za sigurnosni ključ morate biti prijavljeni.",
+  /** 403 forbidden: the server does not say which reason it is, so neither does the text. */
+  registerForbidden: "Ovom računu nije moguće dodati novi ključ. Ako ključ već imate, potvrdite sesiju njime.",
+  confirmForbidden: "Taj ključ ne vrijedi za ovaj račun. Pokušajte ključem koji ste dodali ovom računu.",
+  refused: "Poslužitelj nije prihvatio zahtjev. Osvježite stranicu i pokušajte ponovno.",
   rejected: "Poslužitelj nije prihvatio ključ. Pokušajte ponovno ili dodajte novi.",
   replay: "Poslužitelj je odbio potvrdu jer ključ nije valjan za ovaj pokušaj. Pokušajte ponovno.",
   unavailable: "Sigurnosni ključ trenutačno nije moguće upotrijebiti. Pokušajte ponovno.",

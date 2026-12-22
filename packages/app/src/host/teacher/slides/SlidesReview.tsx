@@ -5,6 +5,7 @@
 // two revisions. `SlidesOrWork` is the one branch the teacher's work page makes by kind: a slides work opens
 // here, any other work keeps the existing page (`fallback`). Every state is the server's answer: loading and error
 // are never shown as "no slides". Somebody else's work is 404 on the server and "not available" here.
+import { renderBelow, type BelowReader } from "../work/below-reader.ts";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRevisionPlayback } from "../../shared/revision-playback/useRevisionPlayback";
 import { versionText as v } from "../../shared/revision-playback/messages.hr";
@@ -77,7 +78,7 @@ function Failure({ state, onRetry, home }: { state: { kind: "signedOut" | "notFo
 }
 
 export function SlidesReview({ documentId, path, revisions, more, below, embedded = false }: {
-  documentId: string; path: string; revisions: readonly Revision[]; more: boolean; below?: ReactNode; embedded?: boolean;
+  documentId: string; path: string; revisions: readonly Revision[]; more: boolean; below?: BelowReader; embedded?: boolean;
 }) {
   const { base } = useHost();
   const newest = revisions[0]!.revision;
@@ -153,14 +154,14 @@ export function SlidesReview({ documentId, path, revisions, more, below, embedde
         )}
       </section>
       {!embedded && <SlidesExport documentId={documentId} title={null} confirmed versionId={String(shown)} here={path} />}
-      {below}
+      {renderBelow(below, doc === null ? null : shown)}
     </div>
   );
 }
 
 /** The branch by kind: slides open here, everything else is `fallback` (the existing page of the work). */
 export function SlidesOrWork({ documentId, path, fallback, below, read = readSlidesRevisions }: {
-  documentId: string; path: string; fallback: ReactNode; below?: ReactNode; read?: (documentId: string) => Promise<SlidesRevisions>;
+  documentId: string; path: string; fallback: ReactNode; below?: BelowReader; read?: (documentId: string) => Promise<SlidesRevisions>;
 }) {
   const [loaded, setAnswer] = useState<{ documentId: string; value: SlidesRevisions } | null>(null);
   const answer = loaded?.documentId === documentId ? loaded.value : null;
