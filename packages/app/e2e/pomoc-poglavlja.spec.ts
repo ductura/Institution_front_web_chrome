@@ -58,10 +58,7 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(guide).toHaveCSS("border-right-width", "0px");
     await expect(guide).toHaveCSS("border-bottom-width", "0px");
     await expect(guide).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    // The review button is a quiet text button (no browser box); the mentor label sits on its own line above its text.
-    const reviewBtn = help.locator("[data-chapter-review]");
-    await expect(reviewBtn).toHaveCSS("border-top-width", "0px");
-    await expect(reviewBtn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // The mentor label sits on its own line above its text.
     const mentor = help.locator("[data-chapter-mentor]");
     const labelBox = await mentor.locator("> b").boundingBox();
     const textBox = await mentor.locator("> span").boundingBox();
@@ -72,7 +69,11 @@ test.describe("ED-36 writing help of a chapter", () => {
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Ogledni gradski vrtovi rastu u svakom kvartu.");
-    await help.getByRole("button", { name: "Pregledaj poglavlje" }).click();
+    // The review shows once the chapter has words: a quiet text button, no browser box.
+    const reviewButton = help.getByRole("button", { name: "Pregledaj poglavlje" });
+    await expect(reviewButton).toHaveCSS("border-top-width", "0px");
+    await expect(reviewButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await reviewButton.click();
     const review = page.getByRole("dialog", { name: "Pregled poglavlja" });
     await expect(review).toBeVisible();
     await review.getByRole("button", { name: "Ipak označi gotovo" }).click();
