@@ -28,7 +28,7 @@ async function student(page: Page, { draft = false } = {}) {
   const server = generatedServer("puno");
   const writes: Write[] = [];
   let unconfirmed = draft;
-  let refuse = false;
+  let refuse: { status: number; code: string } | null = null;
   let submitted = false;
   let release = () => {};
   let held: Promise<void> | null = null;
@@ -46,7 +46,7 @@ async function student(page: Page, { draft = false } = {}) {
     if (path.endsWith("/declaration-v3")) {
       if (req.method() === "PUT") {
         await held;
-        if (refuse) return route.fulfill({ status: 503, json: { code: "unavailable" } });
+        if (refuse) return route.fulfill({ status: refuse.status, json: { code: refuse.code } });
         unconfirmed = false;
         // The write answers with the same state the next read gives.
         return answer("GET");
@@ -65,7 +65,7 @@ async function student(page: Page, { draft = false } = {}) {
   return {
     writes,
     sent: (method: string, ending: string) => writes.filter((w) => w.method === method && w.path.endsWith(ending)),
-    refuse: (value: boolean) => { refuse = value; },
+    refuse: (value: { status: number; code: string } | null) => { refuse = value; },
     hold: () => { held = new Promise((resolve) => { release = () => { held = null; resolve(); }; }); },
     release: () => release(),
   };
@@ -114,17 +114,21 @@ test.describe("izjava: prva potvrda", () => {
     await expect(page).toHaveURL(new RegExp(`${STEPS}/pregled(\\?|$)`));
   });
 
-  test("a confirmation the server did not keep is said so, stays unconfirmed, and can be tried again", async ({ page }) => {
+  // An answer that settles nothing (503) is not called a failed save; a refusal (422) is called one.
+  for (const [name, answer, message] of [
+    ["whose outcome is unknown", { status: 503, code: "unavailable" }, "Nije potvrđeno je li potvrda spremljena na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno."],
+    ["the server did not accept", { status: 422, code: "invalid_input" }, "Poslužitelj nije prihvatio potvrdu. Provjerite izjavu i pokušajte ponovno."],
+  ] as const) test(`a confirmation ${name} is said so, stays unconfirmed, and can be tried again`, async ({ page }) => {
     const server = await student(page, { draft: true });
-    server.refuse(true);
+    server.refuse(answer);
     await page.goto(`${STEPS}/izjava`);
     const box = main(page).getByRole("checkbox", { name: "Potvrđujem izjavu" });
     await box.click();
-    await expect(main(page).getByRole("alert").filter({ hasText: "Potvrda nije spremljena na poslužitelju" })).toBeVisible();
+    await expect(main(page).getByRole("alert").filter({ hasText: /\S/ })).toHaveText(message);
     await expect(box).not.toBeChecked();
     await expect(button(page, "Dalje")).toHaveAttribute("aria-disabled", "true");
 
-    server.refuse(false);
+    server.refuse(null);
     await box.click();
     await expect(box).toBeChecked();
     await expect(button(page, "Dalje")).not.toHaveAttribute("aria-disabled", "true");
