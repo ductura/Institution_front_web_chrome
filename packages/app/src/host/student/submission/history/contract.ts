@@ -1,3 +1,4 @@
+import type { ApiCall } from "../../../shared/api-call";
 import { receiptWork } from "../../../shared/rounds/receipt";
 // NF-3 PR-13, PR-15 (E-11b, E-11c; PO-38, PO-39): the student's own history of submissions and
 // withdrawals, student.submission-history.get from the contract excerpt, checked against the
@@ -6,10 +7,7 @@ import migrationContracts from "../../../../../../../src/client/migration-contra
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
 import type { SignedWithdrawalReceipt } from "../withdraw/contract";
 
-export type HistoryCall = (
-  id: "student.submission-history.get",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type HistoryCall = ApiCall<"student.submission-history.get">;
 
 /** One entry of the history; a submission's receipt stays with the server, a withdrawal's can be saved. */
 export type HistoryEvent =
@@ -44,7 +42,7 @@ function toEvent(raw: Raw): HistoryEvent {
 export async function readStudentHistory(call: HistoryCall, assignmentId: string): Promise<HistoryRead> {
   if (!UUID.test(assignmentId)) return UNKNOWN;
   try {
-    const result = await call("student.submission-history.get", { params: { assignmentId } });
+    const result = await call("student.submission-history.get", { params: { assignmentId }, query: undefined, body: undefined });
     if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
     if (result.status !== 200 || !matchesSchema(HISTORY, result.body)) return UNKNOWN;
     const body = result.body as { withdrawalAllowed: boolean; dueAt: string; events: Raw[] };

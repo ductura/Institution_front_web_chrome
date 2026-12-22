@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api";
+import { workCode } from "./anonymous-grading/codes";
 import { overviewPort } from "./overview";
 import { forgetTeamReads } from "./teaching-team/team-read";
 import type { N17Card } from "./n17/model";
@@ -160,5 +161,33 @@ describe("N-17 overview port (NZ-2, NZ-10)", () => {
   });
   it("a failed course read is unavailable, never an empty overview", async () => {
     expect(await overviewPort({ course: null, task: null }, client({})).read()).toEqual({ kind: "unavailable" });
+  });
+});
+
+// ANON-OCJENJIVANJE-LOGIKA: a hidden assignment's rows carry codes; the course roster leaves the assignment out.
+describe("N-17 overview port while grading is anonymous", () => {
+  beforeEach(forgetTeamReads);
+  const hidden = { students: [S1, S2].map((studentId) => ({
+    studentId, givenName: null, familyName: null, groupName: null,
+    submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
+  })) };
+  const answers = {
+    ...ANSWERS,
+    [`/teacher/assignments/${A1}/overview`]: hidden,
+    [`/teacher/assignments/${A1}/anonymous-grading`]: { state: "hidden", changedAt: null, changedByName: null, ungradedCount: 0 },
+  };
+  const names = async (given: Record<string, unknown>) => {
+    const read = await overviewPort({ course: K1, task: null }, client(given)).read();
+    if (read.kind !== "ready") throw new Error(read.kind);
+    return read.cards[0]!.rows!.map((row) => row.name);
+  };
+
+  it("shows codes instead of names", async () => {
+    expect(await names(answers)).toEqual([`Šifra ${workCode(A1, S1)}`, `Šifra ${workCode(A1, S2)}`]);
+  });
+
+  it("leaves the names out when the state cannot be read", async () => {
+    const { [`/teacher/assignments/${A1}/anonymous-grading`]: _state, ...without } = answers;
+    expect(await names(without)).toEqual([null, null]);
   });
 });

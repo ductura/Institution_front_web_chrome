@@ -13,6 +13,7 @@ import { APP_SWITCH_ACCOUNTS, OPERATOR_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsBar, versionTile, type BoardTile } from "./board";
 import BackupsCard from "./BackupsCard";
+import ReleaseCard from "./ReleaseCard";
 import { healthMessages as t } from "./messages.hr";
 import { readSystemHealth, type HealthState, type SystemHealth } from "./read";
 import styles from "./HealthPage.module.css";
@@ -128,6 +129,7 @@ export default function HealthPage() {
         {view.kind === "ready" && (
           <>
             <Board data={view.data} />
+            <ReleaseCard ownRetry={false} />
             <BackupsCard ownRetry={false} />
             <div className={styles.actions}>
               <Button tone="secondary" onClick={retry}>{t.board.recheck}</Button>

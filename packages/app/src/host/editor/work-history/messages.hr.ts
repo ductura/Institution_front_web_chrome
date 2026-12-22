@@ -26,6 +26,7 @@ export const workHistoryHr = {
   compareTitle: "Usporedba poslanih verzija",
   compareVersions: "Usporedi verzije",
   replay: "Reprodukcija",
+  replayVersion: "Otvori verziju u reprodukciji",
   showText: "Tekst verzije",
   copiesTitle: "Osobne kopije",
   copyLabel: "Naziv kopije",

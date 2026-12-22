@@ -20,6 +20,7 @@ import {
 import { EvidenceContentNotSupportedV2 } from "@/domain/forensics/evidence-replay-v2";
 import type {
   EvidenceEventV2,
+  EvidencePasteExternalV4,
   EvidenceSegmentV2,
   EvidenceSourceV2,
   EvidenceStepFormat,
@@ -84,6 +85,8 @@ export type ReplayChange = ReplayAnnotation & {
   sequence: number;
   kind: ReplayChangeKind;
   source: EvidenceSourceV2;
+  /** PASTE-IZVOR: the editor's observation of an outside clipboard, on a `paste` only. */
+  pasteExternal?: EvidencePasteExternalV4;
   evidenceKind: "observed";
   /** The minutes of the segment (D-24); nothing finer. */
   minute: { from: string; to: string };
@@ -346,6 +349,7 @@ export async function buildReplayTimeline<TDocument>(
             sequence: event.sequence,
             kind: kindOf(recorded),
             source: event.source,
+            ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
             ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
             evidenceKind: "observed",
             minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },

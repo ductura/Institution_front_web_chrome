@@ -54,8 +54,6 @@ export const editorCommandsHr = {
   prevComment: "Prethodni komentar",
   commentStepReason: "koraci su u kartici Komentari",
   sheetToc: "Sadržaj na listu",
-  dictate: "Diktiraj",
-  dictateHint: "pišite govorom",
   sidebar: "bočna traka",
   tabSources: "Izvori",
   tabComments: "Mentor",
@@ -98,5 +96,7 @@ export const editorCommandsHr = {
     empty: "Nema rezultata.",
     close: "Zatvori",
     recent: "Nedavno",
+    // ED-SVI-ALATI: what the bar's Više listed (the folded tools and the bar's own extras).
+    bar: "Alatna traka",
   },
 } as const;

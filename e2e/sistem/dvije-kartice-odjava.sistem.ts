@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, journalHolds, openDemoWork, signInDemoStudent } from './student';
+import { signInOtherStudent } from './svjez-zadatak';
 
 // INT-20 (A10). Two tabs of one browser share the cookie, the session record and
 // the origin's IndexedDB. The student writes in tab A, the sentence stays only
@@ -111,7 +112,7 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
     });
 
     await test.step('B: drugi student u istom pregledniku ne vidi rad ni dnevnik kartice A', async () => {
-      await signInDemoStudent(tabB, 'demo-student-12');
+      await signInOtherStudent(browser, tabB);
       const me = await tabB.request.get('/api/v1/me');
       await expect(me).toBeOK();
       await expect(tabB.getByText(sentence)).toHaveCount(0);

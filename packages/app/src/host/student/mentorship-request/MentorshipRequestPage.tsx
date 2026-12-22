@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button, Card, PageFrame, RouteLoading, Select, Tag } from "@ductura/ui";
 
-import { createApi, goToSignIn } from "../../../../../../src/client/api";
+import { createApi, goToSignIn, type Input } from "../../../../../../src/client/api";
 import {
   canWithdraw, nameText, studentMentorshipCall, WORK_TYPES, type CandidatesRead, type MentorshipRead, type MentorshipWorkType, type StudentMentorshipCall,
 } from "../../../../../../src/client/mentorship";
@@ -24,11 +24,14 @@ import { approvedOf, canRetarget, readMentorCandidates, readMyMentorshipRequests
 /** The student's transport: the contract routes of mentorship.* through createApi. */
 const defaultCall = () => studentMentorshipCall();
 /** MK-13: the same timeline the mentor sees (mentorship.key-dates.get), for each approved mentorship. */
-const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
+const keyDatesCall = () => createApi();
 /** F4-MEN-R01: notifications.mentorship-opened.list.get, the mentorships a teacher opened for the student. */
-const openedCall = () => createApi() as unknown as OpenedCall;
+const openedCall = () => createApi();
 /** NF-A-MENTOR-ZAMJENA-WEB: mentorship.substitutions.get, who substitutes the mentor. */
-const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
+const substitutionsCall = (): SubstitutionCall => {
+  const call = createApi();
+  return (id, input) => call(id, input as Input<typeof id>);
+};
 
 /**
  * Student: "Zahtjev za mentorstvo" (WEB-1404). The form sends a request, the list

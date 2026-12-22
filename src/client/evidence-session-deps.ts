@@ -36,13 +36,15 @@ import { readOnline, type OnlineSource } from "./online-status";
 const COMMIT_OPERATION = "evidence.commit.post";
 const COMMIT_ROUTE = "/evidence/commit";
 const COMMIT_FOUR_ROUTE = "/evidence/commit/v4";
+const COMMIT_PASTE_ROUTE = "/evidence/commit/paste";
 
 /** Whether a request createApi makes goes to the commit route; anything unreadable does not. */
 function isCommitRoute(input: string): boolean {
   try {
     const path = new URL(input, "https://route.invalid").pathname;
     // ED-D-VEZA: a segment with an AI transfer goes to the v4 commit, the same route with the same answers.
-    return path.endsWith(COMMIT_ROUTE) || path.endsWith(COMMIT_FOUR_ROUTE);
+    // PASTE-IZVOR: and one that names the source of a paste to the paste commit.
+    return path.endsWith(COMMIT_ROUTE) || path.endsWith(COMMIT_FOUR_ROUTE) || path.endsWith(COMMIT_PASTE_ROUTE);
   } catch {
     return false;
   }

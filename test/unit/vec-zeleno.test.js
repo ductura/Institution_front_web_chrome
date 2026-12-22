@@ -22,7 +22,7 @@ const OTHER = 'f'.repeat(40);
 // The ui part `checks` with both src/client steps, as GitHub's jobs API lists them.
 const clientSteps = (conclusion) => [{ name: 'Install', conclusion: 'success' }, ...CLIENT_STEPS.map((n) => ({ name: `${n} (x)`, conclusion }))];
 const ALL_JOBS = [
-  'changes', 'build', 'test', 'ui (checks)', 'ui (unit 1/2)', 'ui (axe)', 'app (1/6)', 'app (6/6)', 'sistem / sistem', 'ci-ok',
+  'changes', 'build', 'test', 'ui (checks)', 'ui (unit 1/3)', 'preglednik (behaviour 1/3)', 'preglednik (axe)', 'app (1/6)', 'app (6/6)', 'sistem / sistem', 'ci-ok',
 ].map((name) => ({ name, conclusion: 'success', ...(name === 'ui (checks)' ? { steps: clientSteps('success') } : {}) }));
 const NO_CLIENT_JOBS = ALL_JOBS.map((j) => (j.name === 'ui (checks)' ? { ...j, steps: clientSteps('skipped') } : j));
 const M = '9'.repeat(40);
@@ -41,7 +41,7 @@ const COMMITS = { [M]: { tree: T, parents: [B, H] }, [M2]: { tree: T, parents: [
 const commit = (sha) => COMMITS[sha] ?? null;
 const ctx = { repo: REPO, runId: 99, tree: T, commit, onMain: (sha) => sha === B || sha === B2 };
 const paths = (on) => Object.fromEntries(KEYS.map((k) => [k, on.includes(k) ? 'true' : 'false']));
-const ALL_ON = paths(['test', 'client', 'ui', 'app', 'app-build', 'sistem', 'build']);
+const ALL_ON = paths(['test', 'client', 'ui', 'preglednik', 'app', 'app-build', 'sistem', 'build']);
 
 test('a group is green only when it ran and every job of it succeeded', () => {
   assert.equal(groupGreen(ALL_JOBS, 'app'), true);
@@ -56,19 +56,30 @@ test('a group is green only when it ran and every job of it succeeded', () => {
 
 test('after a partial re-run every job counts by its newest attempt, also the ones not re-run', () => {
   const ui = (name, conclusion, run_attempt, id) => ({ name, conclusion, run_attempt, id });
-  const first = [ui('ui (checks)', 'failure', 1, 1), ui('ui (axe)', 'failure', 1, 2), ui('ui (unit 1/2)', 'success', 1, 3)];
-  // Only ui (axe) was re-run: attempt 2 lists it alone, ui (checks) is still red.
-  assert.equal(groupGreen([...first, ui('ui (axe)', 'success', 2, 4)], 'ui'), false);
-  assert.equal(groupGreen([...first, ui('ui (axe)', 'success', 2, 4), ui('ui (checks)', 'success', 3, 5)], 'ui'), true);
+  const first = [ui('ui (checks)', 'failure', 1, 1), ui('ui (unit 2/3)', 'failure', 1, 2), ui('ui (unit 1/3)', 'success', 1, 3)];
+  // Only ui (unit 2/3) was re-run: attempt 2 lists it alone, ui (checks) is still red.
+  assert.equal(groupGreen([...first, ui('ui (unit 2/3)', 'success', 2, 4)], 'ui'), false);
+  assert.equal(groupGreen([...first, ui('ui (unit 2/3)', 'success', 2, 4), ui('ui (checks)', 'success', 3, 5)], 'ui'), true);
   assert.equal(groupGreen([ui('ui (checks)', 'success', 1, 1), ui('ui (checks)', 'failure', 2, 2)], 'ui'), false, 'a newer red attempt wins');
 });
 
 test('a trusted run on the same tree turns every green group off, build too', () => {
   const { outputs, notes } = decide(ALL_ON, [{ run: goodRun, jobs: ALL_JOBS }]);
-  for (const k of ['test', 'ui', 'app', 'app-build', 'sistem', 'build']) assert.equal(outputs[k], 'false', k);
+  for (const k of ['test', 'ui', 'preglednik', 'app', 'app-build', 'sistem', 'build']) assert.equal(outputs[k], 'false', k);
   assert.equal(outputs.client, 'true', 'client only steers steps inside ui');
-  assert.equal(notes.length, 4);
+  assert.equal(notes.length, 5);
   assert.match(notes.join('\n'), /sistem: already green on this tree in https:\/\/x\/runs\/7/);
+});
+
+// CI-NACRT-BRZO: a pull request that leaves draft on the same head has the tree
+// its draft run checked. That run may only spare it the jobs it really ran.
+test('a draft run on the same tree spares the full run only the quick checks', () => {
+  const quick = (name) => name === 'changes' || name.startsWith('ui (');
+  const draftJobs = ALL_JOBS.map((j) => ({ ...j, conclusion: quick(j.name) ? 'success' : j.name === 'ci-ok' ? 'failure' : 'skipped' }));
+  assert.deepEqual(decide(ALL_ON, [{ run: goodRun, jobs: draftJobs }]).outputs, { ...ALL_ON, ui: 'false' });
+  // GitHub lists a matrix job that was skipped once, under its raw name.
+  const raw = draftJobs.filter((j) => j.conclusion !== 'skipped').concat(['test', 'build', 'preglednik', 'app', 'sistem'].map((name) => ({ name, conclusion: 'skipped' })));
+  assert.deepEqual(decide(ALL_ON, [{ run: goodRun, jobs: raw }]).outputs, { ...ALL_ON, ui: 'false' });
 });
 
 test('without a trusted run the path outputs stay exactly as they are', () => {
@@ -100,7 +111,7 @@ test('a merge train never skips the system pass, also when it is green on the sa
   const { outputs, notes } = decide(ALL_ON, [{ run: goodRun, jobs: ALL_JOBS }], { train: true });
   assert.equal(outputs.sistem, 'true');
   assert.equal(outputs.build, 'true', 'sistem needs the build');
-  for (const k of ['test', 'ui', 'app', 'app-build']) assert.equal(outputs[k], 'false', k);
+  for (const k of ['test', 'ui', 'preglednik', 'app', 'app-build']) assert.equal(outputs[k], 'false', k);
   assert.doesNotMatch(notes.join('\n'), /sistem/);
   assert.equal(decide(paths(['test']), [], { train: true }).outputs.sistem, 'false', 'the train flag never turns a job on');
 });

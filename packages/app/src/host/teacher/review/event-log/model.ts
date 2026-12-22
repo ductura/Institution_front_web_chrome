@@ -53,7 +53,7 @@ type Segment = {
   documentId?: unknown; sequenceFrom?: unknown; sequenceTo?: unknown; observedStartedAt?: unknown; observedEndedAt?: unknown;
   events?: unknown; captureContext?: { transactionFormat?: unknown };
 };
-type Event = { sequence?: unknown; source?: unknown; steps?: unknown; pasteOrigin?: { kind?: unknown } };
+type Event = { sequence?: unknown; source?: unknown; steps?: unknown; pasteOrigin?: { kind?: unknown }; pasteExternal?: unknown };
 
 function parse(text: string): Segment | null {
   try {
@@ -75,7 +75,10 @@ export function rowsOf(segments: readonly (Segment | null)[], stamp: Stamp = DEF
     const from = typeof segment.observedStartedAt === "string" ? stamp.dateTime(segment.observedStartedAt) : "";
     const to = typeof segment.observedEndedAt === "string" ? stamp.dateTime(segment.observedEndedAt) : from;
     return (segment.events as Event[]).map((event, at) => {
-      const origin = event.source === "paste" ? label(event.pasteOrigin?.kind, t.pasteOrigin) : null;
+      // PASTE-IZVOR: a `ductura-document` claim has no label, so it reads as unobserved until the server can confirm it.
+      const origin = event.source === "paste"
+        ? label(event.pasteOrigin?.kind, t.pasteOrigin) ?? label(event.pasteExternal, t.pasteExternal)
+        : null;
       return {
         id: `${index}-${at}`, sequence: num(event.sequence) ?? 0, time: t.range(from, to),
         kind: origin ?? label(event.source, t.sources) ?? t.sources.other, steps: Array.isArray(event.steps) ? event.steps.length : 0,

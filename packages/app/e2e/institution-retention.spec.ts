@@ -4,8 +4,9 @@
 // shows the catalogue text. A 403 never shows a raw code. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const ID1 = "b1301000-0000-4000-8000-000000000001";
 const ID2 = "b1301000-0000-4000-8000-000000000002";
 const STUDENT = "c1301000-0000-4000-8000-000000000001";

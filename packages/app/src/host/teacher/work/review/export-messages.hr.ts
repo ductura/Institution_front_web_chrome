@@ -6,6 +6,7 @@ export const exportMessages = {
   warning: "Datoteka sadrži tekst rada i ime studenta; čuvajte je prema pravilima fakulteta.",
 
   pdf: "Izvezi PDF rada",
+  interrupted: "Izvoz PDF-a prekinut je pri povratku na rad. Pokrenite ga ponovno.",
   pdfLoading: "Pripremam PDF rada…",
   pdfDone: "PDF rada je preuzet.",
   pdfA: "Poslužitelj je potvrdio da je datoteka u formatu PDF/A.",

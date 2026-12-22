@@ -1,0 +1,364 @@
+// LM-E1-WEB: a work as a .docx built in the browser, without a server. A pure function of the canonical document,
+// the citation style, the title page Lekta composed and the pictures; the same input gives the same bytes. What it
+// cannot write refuses the export with a reason, it is never left out.
+import type {
+  DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
+} from "../../../../../editor-core/src/document/document/index.ts";
+import type { TexCitations } from "../stem/latex";
+import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
+import {
+  SAFE_LINK, citer, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
+} from "./local-model";
+import { localExportText as t } from "./messages.hr";
+
+export type LocalImage = {
+  readonly bytes: Uint8Array; readonly mediaType: "image/png" | "image/jpeg";
+  readonly pixelWidth: number; readonly pixelHeight: number;
+};
+export type Margins = { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+export type DocxInput = {
+  readonly doc: ExportDocument;
+  readonly citations: TexCitations;
+  readonly titlePage?: TitlePageModel;
+  readonly marginsCm?: Margins;
+  /** Keyed by attachment id. */
+  readonly images?: ReadonlyMap<string, LocalImage>;
+};
+/** What the file holds in a simpler form than the editor shows it. */
+export type ExportNote = "formula-as-tex" | "broken-reference" | "broken-citation";
+export type DocxResult =
+  | { readonly ok: true; readonly bytes: Uint8Array; readonly notes: readonly ExportNote[] }
+  | { readonly ok: false; readonly reason: "image" | "unsupported" | "source" };
+
+const DEFAULT_MARGINS: Margins = { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
+const PAGE = { width: 11906, height: 16838 } as const; // A4 in twips
+const EMU_PER_TWIP = 635;
+const twips = (cm: number): number => Math.round(cm * 567);
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+
+class Unsupported extends Error {
+  constructor(readonly reason: "image" | "unsupported") { super(reason); }
+}
+
+type Ctx = {
+  readonly labels: Labels;
+  readonly cite: ReturnType<typeof citer>;
+  readonly images: ReadonlyMap<string, LocalImage>;
+  readonly footnotes: string[];
+  readonly rels: { id: string; type: string; target: string; external: boolean }[];
+  readonly media: { name: string; data: Uint8Array }[];
+  readonly notes: Set<ExportNote>;
+  textWidth: number;
+};
+
+function relation(ctx: Ctx, type: string, target: string, external = false): string {
+  const found = ctx.rels.find((r) => r.type === type && r.target === target);
+  if (found) return found.id;
+  const id = `rId${ctx.rels.length + 1}`;
+  ctx.rels.push({ id, type, target, external });
+  return id;
+}
+
+/** A run of text; line breaks and tabs become their own elements. */
+function run(text: string, props = ""): string {
+  const parts = text.split(/(\r\n|\n|\r|\t)/).map((p) =>
+    p === "\t" ? "<w:tab/>" : p === "\n" || p === "\r" || p === "\r\n" ? "<w:br/>" : p === "" ? "" : `<w:t xml:space="preserve">${xmlSafe(p)}</w:t>`);
+  return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}${parts.join("")}</w:r>`;
+}
+
+const paragraph = (runs: string, props = ""): string => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ""}${runs}</w:p>`;
+const styled = (style: string, runs: string, props = ""): string => paragraph(runs, `<w:pStyle w:val="${style}"/>${props}`);
+
+function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): string {
+  let style = "", b = "", i = "", strike = "", u = "", shade = "", vertical = "", lang = "", href = "";
+  for (const mark of marks) {
+    if (mark === "bold") b = "<w:b/>";
+    else if (mark === "italic") i = "<w:i/>";
+    else if (mark === "underline") u = '<w:u w:val="single"/>';
+    else if (mark === "strike") strike = "<w:strike/>";
+    else if (mark === "sup" || mark === "sub") vertical = `<w:vertAlign w:val="${mark === "sup" ? "superscript" : "subscript"}"/>`;
+    else if (typeof mark === "object" && mark.type === "highlight") shade = `<w:shd w:val="clear" w:color="auto" w:fill="${mark.color.slice(1).toUpperCase()}"/>`;
+    else if (typeof mark === "object" && mark.type === "lang") lang = `<w:lang w:val="${xmlSafe(mark.lang)}"/>`;
+    else if (typeof mark === "object" && mark.type === "link" && SAFE_LINK.test(mark.href)) href = mark.href;
+    // `paste` and `imported` record where text came from; they have no look in the file.
+  }
+  if (href) style = '<w:rStyle w:val="Hyperlink"/>';
+  const out = run(text, `${style}${extra}${b}${i}${strike}${u}${shade}${vertical}${lang}`);
+  return href ? `<w:hyperlink r:id="${relation(ctx, "hyperlink", href, true)}">${out}</w:hyperlink>` : out;
+}
+
+const MATH_FONT = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>';
+
+function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string {
+  return children.map((c) => {
+    switch (c.type) {
+      case "text": return textRun(c.text, c.marks, ctx, extra);
+      case "inlineFormula":
+        ctx.notes.add("formula-as-tex");
+        return run(c.tex, MATH_FONT);
+      case "footnote": {
+        ctx.footnotes.push(c.text);
+        return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${ctx.footnotes.length}"/></w:r>`;
+      }
+      case "crossReference": {
+        const text = ctx.labels.references.get(c.targetId);
+        if (text === undefined) ctx.notes.add("broken-reference");
+        return run(text ?? t.brokenReference, extra);
+      }
+      case "citation": {
+        const text = ctx.cite.inText(c.sourceId, c.locator);
+        if (text === null) ctx.notes.add("broken-citation");
+        return run(text ?? t.brokenCitation, extra);
+      }
+      default: throw new Unsupported("unsupported");
+    }
+  }).join("");
+}
+
+/** A live `SEQ` number, with the number it has now as the shown value. */
+const sequence = (name: string, number: number): string =>
+  `<w:fldSimple w:instr=" SEQ ${name} \\* ARABIC ">${run(String(number))}</w:fldSimple>`;
+
+function caption(name: string, number: number, title: string | undefined, keepNext: boolean): string {
+  return styled("Caption", `${run(`${name} `)}${sequence(name, number)}${run(`.${title ? ` ${title}` : ""}`)}`, keepNext ? "<w:keepNext/>" : "");
+}
+const sourceLine = (source: string | undefined): string => (source ? styled("Caption", run(`${t.source} ${source}`)) : "");
+
+function table(node: TableNode, ctx: Ctx): string {
+  const columns = Math.max(1, ...node.rows.map((r) => r.length));
+  const width = Math.floor(ctx.textWidth / columns);
+  const rows = node.rows.map((row, r) => {
+    let cells = "";
+    for (let c = 0; c < columns;) {
+      const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
+      const span = merge?.columnSpan ?? 1;
+      const origin = !merge || (merge.row === r && merge.column === c);
+      const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color
+        ?? (node.header && r === 0 ? node.headerFill : undefined)
+        ?? (node.stripes && r > 0 && r % 2 === 0 ? "#f2f2f2" : undefined);
+      // A covered cell is empty in a valid table; text found there is still written, never dropped.
+      const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
+      const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
+      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}`
+        + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
+        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
+      c += span;
+    }
+    return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
+  }).join("");
+  const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
+  const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
+  return `${caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, true)}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${sourceLine(node.source)}`;
+}
+
+function image(node: ImageNode, ctx: Ctx): string {
+  const number = ctx.labels.numbers.get(node.id)!;
+  let picture = "";
+  // An image block without an attachment holds no picture yet: only its caption is there to write.
+  if (node.attachmentId !== undefined) {
+    const file = ctx.images.get(node.attachmentId);
+    if (!file || !(file.pixelWidth > 0) || !(file.pixelHeight > 0)) throw new Unsupported("image");
+    const name = `slika-${number}.${file.mediaType === "image/png" ? "png" : "jpg"}`;
+    ctx.media.push({ name: `word/media/${name}`, data: file.bytes });
+    const id = relation(ctx, "image", `media/${name}`);
+    const crop = node.crop ?? { top: 0, left: 0, right: 0, bottom: 0 };
+    const cx = Math.round((ctx.textWidth * EMU_PER_TWIP * node.widthPercent) / 100);
+    const cy = Math.round((cx * file.pixelHeight * (100 - crop.top - crop.bottom)) / (file.pixelWidth * (100 - crop.left - crop.right)));
+    const src = node.crop ? `<a:srcRect l="${crop.left * 1000}" t="${crop.top * 1000}" r="${crop.right * 1000}" b="${crop.bottom * 1000}"/>` : "";
+    const alt = xmlSafe(node.alt ?? node.title ?? "");
+    picture = paragraph(
+      `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${number}" name="${t.figure} ${number}" descr="${alt}"/>`
+      + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${number}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr>`
+      + `<pic:blipFill><a:blip r:embed="${id}"/>${src}<a:stretch><a:fillRect/></a:stretch></pic:blipFill>`
+      + `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
+      `<w:keepNext/><w:jc w:val="${node.align}"/>`,
+    );
+  }
+  return `${picture}${caption(t.figure, number, node.title, false)}${sourceLine(node.source)}`;
+}
+
+function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx): string {
+  switch (node.type) {
+    case "heading": {
+      const number = ctx.labels.headings.get(node.id);
+      return styled(`Heading${node.level}`, `${number ? run(`${number}. `) : ""}${inline(node.children, ctx)}`);
+    }
+    case "paragraph": {
+      const align = node.align ? `<w:jc w:val="${node.align === "justify" ? "both" : node.align}"/>` : "";
+      const indent = node.indent ? `<w:ind w:left="${node.indent * 709}"/>` : "";
+      return paragraph(inline(node.children, ctx), `${indent}${align}`);
+    }
+    case "quote": return styled("Quote", inline(node.children, ctx));
+    case "bulletItem":
+    case "orderedItem":
+      return styled("ListParagraph", inline(node.children, ctx), `<w:numPr><w:ilvl w:val="${place!.level}"/><w:numId w:val="${numId}"/></w:numPr>`);
+    case "formula":
+      ctx.notes.add("formula-as-tex");
+      return paragraph(`${run(node.tex, MATH_FONT)}${run(`\t(${ctx.labels.numbers.get(node.id)})`)}`, '<w:jc w:val="center"/>');
+    case "codeBlock": {
+      const code = node.children.map((c) => c.text).join("");
+      return `${caption(t.listing, ctx.labels.numbers.get(node.id)!, node.caption, true)}${styled("Code", run(code))}`;
+    }
+    case "box": {
+      const number = ctx.labels.numbers.get(node.id);
+      const name = node.kind === "proof" ? `${t.proof}. ` : `${t.boxes[node.kind]} ${number}. `;
+      const border = ["top", "left", "bottom", "right"].map((side) => `<w:${side} w:val="single" w:sz="6" w:space="4" w:color="000000"/>`).join("");
+      return node.children.map((p, i) => paragraph(`${i === 0 ? run(name, "<w:b/>") : ""}${inline(p.children, ctx)}`, `<w:pBdr>${border}</w:pBdr>`)).join("");
+    }
+    case "pageBreak": return paragraph('<w:r><w:br w:type="page"/></w:r>');
+    case "table": return table(node, ctx);
+    case "image": return image(node, ctx);
+    default: throw new Unsupported("unsupported");
+  }
+}
+
+function titleLine(line: TitleLine, newGroup: boolean): string {
+  const s = line.style ?? {};
+  const size = (s.sizePt ?? (line.role === "title" ? 16 : 14)) * 2;
+  const font = s.font ? `<w:rFonts w:ascii="${xmlSafe(s.font)}" w:hAnsi="${xmlSafe(s.font)}"/>` : "";
+  const bold = s.bold ?? (!line.style && line.role === "title");
+  const props = `${font}${bold ? "<w:b/>" : ""}${s.italic ? "<w:i/>" : ""}${s.uppercase ? "<w:caps/>" : ""}<w:sz w:val="${size}"/>`;
+  return styled("TitlePage", run(line.text, props), `<w:spacing w:before="${newGroup ? 1440 : 0}"/><w:jc w:val="${s.align ?? "center"}"/>`);
+}
+
+/** Lekta's title page lines; a new group (or, without a template, the title and what follows it) stands apart. */
+function titleBlocks(model: TitlePageModel): string {
+  return model.lines.map((line, i) => {
+    const before = model.lines[i - 1];
+    const apart = before !== undefined && (line.group !== undefined
+      ? line.group !== before.group
+      : ["author", "title", "mentor", "placeyear"].includes(line.role));
+    return titleLine(line, apart);
+  }).join("") + paragraph('<w:r><w:br w:type="page"/></w:r>');
+}
+
+/** numId 1 is the bullets; every restart of a numbered list is one more number with its own starts. */
+function numberLists(places: readonly ListPlace[]) {
+  const starts: number[][] = [];
+  const used = [0, 0, 0];
+  const counts = [0, 0, 0];
+  const ids = places.map((place) => {
+    if (!place) { counts.fill(0); return 0; }
+    counts.fill(0, place.level + 1);
+    counts[place.level] = place.number;
+    if (!place.ordered) return 1;
+    const current = starts.at(-1);
+    const next = used[place.level] ? used[place.level]! + 1 : current?.[place.level];
+    if (next !== place.number) {
+      starts.push(counts.map((n, level) => (level === place.level ? place.number : n + 1)));
+      used.fill(0);
+    }
+    used[place.level] = place.number;
+    used.fill(0, place.level + 1);
+    return starts.length + 1;
+  });
+  return { ids, starts };
+}
+
+const LEVELS = [0, 1, 2] as const;
+function numberingXml(starts: readonly number[][]): string {
+  const level = (i: number, format: string, text: string) =>
+    `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
+  const bullets = LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i]!)).join("");
+  const decimals = level(0, "decimal", "%1.") + level(1, "lowerLetter", "%2)") + level(2, "lowerRoman", "%3.");
+  const nums = starts.map((from, i) =>
+    `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/>${LEVELS.map((l) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${from[l]}"/></w:lvlOverride>`).join("")}</w:num>`).join("");
+  return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}</w:numbering>`;
+}
+
+function stylesXml(): string {
+  const style = (id: string, name: string, p = "", r = "", type = "paragraph") =>
+    `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${name}"/>${type === "paragraph" && id !== "Normal" ? '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' : ""}<w:qFormat/>${p ? `<w:pPr>${p}</w:pPr>` : ""}${r ? `<w:rPr>${r}</w:rPr>` : ""}</w:style>`;
+  const heading = (n: number, size: number) =>
+    style(`Heading${n}`, `heading ${n}`, `<w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="${n - 1}"/>`, `<w:b/><w:sz w:val="${size}"/>`);
+  const single = '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/>';
+  return `${HEAD}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:lang w:val="hr-HR"/></w:rPr></w:rPrDefault></w:docDefaults>`
+    + style("Normal", "Normal", '<w:spacing w:after="120" w:line="360" w:lineRule="auto"/>')
+    + heading(1, 32) + heading(2, 28) + heading(3, 24)
+    + style("Quote", "Quote", '<w:ind w:left="709" w:right="709"/>')
+    + style("ListParagraph", "List Paragraph")
+    + style("Caption", "caption", single, '<w:sz w:val="20"/>')
+    + style("TableText", "Table Text", single)
+    + style("Code", "Code", single, '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="20"/>')
+    + style("TitlePage", "Title Page", single)
+    + style("Bibliography", "Bibliography", '<w:ind w:left="709" w:hanging="709"/>')
+    + style("FootnoteText", "footnote text", single, '<w:sz w:val="20"/>')
+    + style("FootnoteReference", "footnote reference", "", '<w:vertAlign w:val="superscript"/>', "character")
+    + style("Hyperlink", "Hyperlink", "", '<w:u w:val="single"/>', "character")
+    + "</w:styles>";
+}
+
+function footnotesXml(texts: readonly string[]): string {
+  const separator = (id: number, kind: string) => `<w:footnote w:type="${kind}" w:id="${id}"><w:p><w:r><w:${kind}/></w:r></w:p></w:footnote>`;
+  const notes = texts.map((text, i) =>
+    `<w:footnote w:id="${i + 1}">${styled("FootnoteText", `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>${run(` ${text}`)}`)}</w:footnote>`).join("");
+  return `${HEAD}<w:footnotes ${NS}>${separator(-1, "separator")}${separator(0, "continuationSeparator")}${notes}</w:footnotes>`;
+}
+
+export async function buildDocx(input: DocxInput): Promise<DocxResult> {
+  const { doc, citations, titlePage } = input;
+  const margins = input.marginsCm ?? DEFAULT_MARGINS;
+  const ctx: Ctx = {
+    labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
+    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0,
+  };
+  for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
+  const footer = relation(ctx, "footer", "footer1.xml");
+
+  const sectionProps = (landscape: boolean, first: boolean): string => {
+    const size = landscape ? `w:w="${PAGE.height}" w:h="${PAGE.width}" w:orient="landscape"` : `w:w="${PAGE.width}" w:h="${PAGE.height}"`;
+    const pageMargins = (["top", "right", "bottom", "left"] as const).map((side) => `w:${side}="${twips(margins[side])}"`).join(" ");
+    // The title page carries no page number.
+    return `<w:sectPr><w:footerReference w:type="default" r:id="${footer}"/><w:pgSz ${size}/><w:pgMar ${pageMargins} w:header="708" w:footer="708" w:gutter="0"/>${first && titlePage ? "<w:titlePg/>" : ""}</w:sectPr>`;
+  };
+  const widthOf = (landscape: boolean) => (landscape ? PAGE.height : PAGE.width) - twips(margins.left) - twips(margins.right);
+
+  let body = titlePage ? titleBlocks(titlePage) : "";
+  let landscape = false;
+  let sections = 0;
+  const turn = (to: boolean) => {
+    if (to === landscape) return;
+    // A landscape table or picture stands in its own section; the break closes the one before it.
+    if (body !== "") { body += paragraph("", sectionProps(landscape, sections === 0)); sections += 1; }
+    landscape = to;
+  };
+  const places = listPlaces(doc);
+  const lists = numberLists(places);
+  let literature: string[];
+  try {
+    nodesOf(doc).forEach((node, i) => {
+      turn((node.type === "table" || node.type === "image") && node.landscape);
+      ctx.textWidth = widthOf(landscape);
+      body += block(node, places[i]!, lists.ids[i]!, ctx);
+    });
+    literature = ctx.cite.entries();
+  } catch (error) {
+    // The citation formatter refuses a source it cannot write.
+    return { ok: false, reason: error instanceof Unsupported ? error.reason : "source" };
+  }
+  if (literature.length > 0) {
+    turn(false);
+    body += styled("Heading1", run(t.bibliography)) + literature.map((entry) => styled("Bibliography", run(entry))).join("");
+  }
+
+  const text = new TextEncoder();
+  const part = (name: string, xml: string) => ({ name, data: text.encode(xml) });
+  const word = "application/vnd.openxmlformats-officedocument.wordprocessingml.";
+  const overrides = [["document", "document.main"], ["styles", "styles"], ["numbering", "numbering"], ["footnotes", "footnotes"], ["footer1", "footer"]]
+    .map(([name, type]) => `<Override PartName="/word/${name}.xml" ContentType="${word}${type}+xml"/>`).join("");
+  const relations = (list: readonly string[]) => `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join("")}</Relationships>`;
+  const bytes = await writeZip([
+    part("[Content_Types].xml", `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/>${overrides}</Types>`),
+    part("_rels/.rels", relations([`<Relationship Id="rId1" Type="${REL}officeDocument" Target="word/document.xml"/>`])),
+    part("word/document.xml", `${HEAD}<w:document ${NS}><w:body>${body}${sectionProps(landscape, sections === 0)}</w:body></w:document>`),
+    part("word/_rels/document.xml.rels", relations(ctx.rels.map((r) => `<Relationship Id="${r.id}" Type="${REL}${r.type}" Target="${xmlSafe(r.target)}"${r.external ? ' TargetMode="External"' : ""}/>`))),
+    part("word/styles.xml", stylesXml()),
+    part("word/numbering.xml", numberingXml(lists.starts)),
+    part("word/footnotes.xml", footnotesXml(ctx.footnotes)),
+    part("word/footer1.xml", `${HEAD}<w:ftr ${NS}>${paragraph(`<w:fldSimple w:instr=" PAGE ">${run("1")}</w:fldSimple>`, '<w:jc w:val="center"/>')}</w:ftr>`),
+    ...ctx.media,
+  ]);
+  return { ok: true, bytes, notes: [...ctx.notes].sort() };
+}

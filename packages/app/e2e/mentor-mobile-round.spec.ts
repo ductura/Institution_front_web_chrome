@@ -38,7 +38,7 @@ test("a whole-work return survives phone rotation and produces a second receipt 
   await student.route("**/api/v1/**", route => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (req.method() === "POST" && (path === "/api/v1/submission/v2" || path.endsWith("/revision-send"))) writes.push(path);
+    if (req.method() === "POST" && (path === "/api/v1/submission/v3" || path.endsWith("/revision-send"))) writes.push(path);
     if (instruction && path.endsWith("/notifications/returned-for-revision")) return route.fulfill({ json: {
       notifications: [{ id, targetId: T1, documentId: doc, ...instruction, createdAt: returnedAt, readAt: null }], nextBefore: null,
     } });
@@ -122,7 +122,7 @@ test("a whole-work return survives phone rotation and produces a second receipt 
     await expect(rows.first()).toContainText("Trenutno važeća predaja.");
     await expect(rows.last()).toContainText("Predaja 1, ");
     await expect(rows.last()).not.toContainText("Trenutno važeća predaja.");
-    expect(writes).toEqual(["/api/v1/submission/v2", `/api/v1/works/${doc}/return-for-revision`, "/api/v1/submission/v2"]);
+    expect(writes).toEqual(["/api/v1/submission/v3", `/api/v1/works/${doc}/return-for-revision`, "/api/v1/submission/v3"]);
   } finally {
     await teacher.close();
   }

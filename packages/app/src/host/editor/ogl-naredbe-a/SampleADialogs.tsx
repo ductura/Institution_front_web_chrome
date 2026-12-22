@@ -13,6 +13,8 @@ import { requestWorkHistory } from "../../../../../../src/components/editor/comm
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { useSampleARequest, type SampleADialog } from "../../../../../../src/components/editor/commands/sample-a-request.ts";
 import { sampleAHr as t } from "../../../../../../src/components/editor/commands/sample-a.messages.hr.ts";
+import { editorShortcutLabel, editorShortcutUsesMac } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { ariaKeyShortcuts, displayKeys, SHORTCUTS } from "../shortcuts/shortcut-definitions";
 import { ParagraphLayout } from "./ParagraphLayout";
 import guide from "./StyleGuide.module.css";
@@ -95,8 +97,10 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
   const mark = (name: string) => live && !!editor.schema.marks[name];
   const current = selectedStyle(editor);
   const shown = hovered ?? focused ?? current;
-  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
+  const platform = useShortcutPlatform();
+  const mac = editorShortcutUsesMac(platform);
   const shortcut = SHORTCUTS.find((item) => item.id === shown);
+  const hint = shortcut && editorShortcutLabel(platform, displayKeys(shortcut, false), displayKeys(shortcut, true));
   const styleProps = (key: StyleKey) => ({
     title: STYLE_LABEL[key],
     "aria-current": key === current ? "true" as const : undefined,
@@ -113,7 +117,7 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
         <div className={guide.help}>
           {writable ? shown ? <>
             <span><strong>{STYLE_LABEL[shown]}</strong> · {t.style.help[shown]}</span>
-            {shortcut && <kbd>{displayKeys(shortcut, mac)}</kbd>}
+            {hint && <kbd role="img" aria-label={hint.replaceAll("⌘", "Command")}>{hint}</kbd>}
           </> : t.style.choose : t.style.locked}
         </div>
         {live && <ParagraphLayout editor={editor} onClose={onClose} />}

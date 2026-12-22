@@ -29,6 +29,8 @@ import { RetryWaitText } from "../submit/retry-wait";
 import { dialogSentence } from "../submit/SubmitStep";
 import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
+import type { RequirementsRead } from "../length/use-requirements";
+import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
@@ -51,6 +53,8 @@ export type SubmitDialogProps = {
   readonly ports?: StepPorts;
   readonly attachedConversations?: AttachedCountRead;
   readonly sessionMark?: PageMarkRead;
+  /** The assignment's word range; the server's by default, a recorded one in tests. */
+  readonly readRequirements?: RequirementsRead;
 };
 
 export const EDITOR_CONFIRM_ID = "sb-editor-confirm";
@@ -60,6 +64,7 @@ const BLOCK_ID = "sb-editor-block";
 const LOADING_ID = "sb-editor-loading";
 const REVIEW_ID = "sb-editor-review";
 const LOCK_ID = "sb-editor-lock";
+const LENGTH_ID = "sb-editor-length";
 
 export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
   // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
@@ -128,9 +133,9 @@ function Group({ title, rows, onGo }: { readonly title: string; readonly rows: r
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark }:
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark, readRequirements }:
   Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
-  const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark });
+  const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark, readRequirements });
   const { submit } = s;
   const signIn = () => goToSignIn(s.href(s.here));
   const decl = useDeclarationConfirm(assignmentId, declarationGate, signIn, ports);
@@ -155,7 +160,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     } else intro.current?.focus();
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { blocks, warns } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks });
+  const { blocks, warns } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length });
   const held = s.sending || (step === 0 && decl.confirm === "sending");
   // A hidden mark in each of the dialog's bodies finds that dialog's own header (the intro stands on "Izjava" only).
   const anchor = useRef<HTMLSpanElement>(null);
@@ -206,6 +211,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
+          {s.requirements !== null && s.requirements.kind !== "ready" && <p>{rehearsal.rangeUnavailable}</p>}
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
           {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
@@ -315,6 +321,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
       <div className={styles.stack} data-submit-stage="confirm">
         {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
         <p id={REVIEW_ID} className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
+        {s.length !== null && <p id={LENGTH_ID} className="note" data-word-range={s.length.kind}><b>{s.length.title}.</b> {s.length.text}</p>}
         <p id={LOCK_ID} className="note">{st.noLonger}</p>
         {s.late && (
           <>
@@ -332,7 +339,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={back}>{t.back}</button>
           <button type="button" ref={submitButton} className={`${og.primary} ${s.sending || (s.lateHold && !s.sending) || !s.canConfirm ? styles.held : ""}`}
             aria-busy={s.sending || undefined} aria-disabled={s.sending || (s.lateHold && !s.sending) || !s.canConfirm || undefined}
-            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID} ${LOCK_ID}`}
+            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID}${s.length === null ? "" : ` ${LENGTH_ID}`} ${LOCK_ID}`}
             onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</button>
         </div>
       </div>

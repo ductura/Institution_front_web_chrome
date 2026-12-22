@@ -21,8 +21,13 @@ export type TexCitations = {
 /** A picture of the work that is in the package: its path inside it (`slike/slika-1.png`). Keyed by attachment id. */
 export type TexImages = ReadonlyMap<string, { readonly path: string }>;
 
+/** The language a work is written in (the server's work language). */
+export type TexLanguage = "hr" | "en";
+
 export type TexOptions = {
   readonly title: string;
+  /** The work's language, babel's main language; Croatian when not given. */
+  readonly language?: TexLanguage;
   readonly citations: TexCitations;
   /** The pictures the package holds; an image not in it keeps the note in its place. */
   readonly images?: TexImages;
@@ -31,6 +36,12 @@ export type TexOptions = {
 const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" };
 export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => SPECIAL[c]!);
 const hrefEscape = (s: string): string => s.replace(/[%#\\{}]/g, (c) => `\\${c}`);
+
+// babel's option names for the languages a `lang` mark may name; a code not listed here stays in italics only.
+const BABEL: ReadonlyMap<string, string> = new Map([
+  ["hr", "croatian"], ["en", "english"], ["de", "ngerman"], ["fr", "french"], ["it", "italian"], ["la", "latin"],
+  ["es", "spanish"], ["sl", "slovene"],
+]);
 
 const PREFIX = { heading: "sec", formula: "eq", codeBlock: "lst", box: "box", table: "tab", image: "fig" } as const;
 type Target = keyof typeof PREFIX;
@@ -72,16 +83,27 @@ type Ctx = {
   readonly citations: TexCitations;
   readonly cited: Set<string>;
   readonly images: TexImages;
+  readonly mainLanguage: string;
+  /** babel names of the other languages the marks ask for. */
+  readonly languages: Set<string>;
 };
 
-function markText(text: string, marks: readonly MarkV4[]): string {
+function markText(text: string, marks: readonly MarkV4[], ctx: Ctx): string {
   let out = texEscape(text);
   for (const mark of marks) {
     if (mark === "bold") out = `\\textbf{${out}}`;
     else if (mark === "italic") out = `\\textit{${out}}`;
     else if (mark === "sup") out = `\\textsuperscript{${out}}`;
     else if (mark === "sub") out = `\\textsubscript{${out}}`;
-    else if (typeof mark === "object" && mark.type === "lang") out = `\\textit{${out}}`;
+    else if (typeof mark === "object" && mark.type === "lang") {
+      out = `\\textit{${out}}`;
+      // The marked words are hyphenated and typeset by their own language's rules.
+      const language = BABEL.get(mark.lang);
+      if (language !== undefined && language !== ctx.mainLanguage) {
+        ctx.languages.add(language);
+        out = `\\foreignlanguage{${language}}{${out}}`;
+      }
+    }
     else if (typeof mark === "object" && mark.type === "link") out = `\\href{${hrefEscape(mark.href)}}{${out}}`;
   }
   return out;
@@ -90,7 +112,7 @@ function markText(text: string, marks: readonly MarkV4[]): string {
 function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   return children.map((c) => {
     switch (c.type) {
-      case "text": return markText(c.text, c.marks);
+      case "text": return markText(c.text, c.marks, ctx);
       case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
       case "footnote": return `\\footnote{${texEscape(c.text)}}`;
       case "crossReference": {
@@ -183,7 +205,11 @@ const LISTING_CROATIAN =
 export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
-  const ctx: Ctx = { sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set(), images: opts.images ?? new Map() };
+  const mainLanguage = BABEL.get(opts.language ?? "hr")!;
+  const ctx: Ctx = {
+    sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set(), images: opts.images ?? new Map(),
+    mainLanguage, languages: new Set(),
+  };
 
   const body: string[] = [];
   let list: "itemize" | "enumerate" | null = null;
@@ -209,7 +235,8 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     "\\documentclass[12pt,a4paper]{article}",
     "\\usepackage[utf8]{inputenc}",
     "\\usepackage[T1]{fontenc}",
-    "\\usepackage[croatian]{babel}",
+    // babel takes the last option as the main language of the document.
+    `\\usepackage[${[...[...ctx.languages].sort(), mainLanguage].join(",")}]{babel}`,
     "\\usepackage[margin=2.5cm]{geometry}",
     "\\usepackage{setspace}",
     "\\usepackage{amsmath,amssymb,amsthm}",
