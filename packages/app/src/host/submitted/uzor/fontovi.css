@@ -1,0 +1,6 @@
+/* The prototype's faces under its own names. The files already ship with @ductura/ui (OFL) and are the same ones
+   as in host/editor/shell/ogl-base.css; @font-face cannot be scoped, so it stays out of the scoped copies. */
+@font-face { font-family: Instrument; src: url("../../../../../ui/src/fonts/InstrumentSans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Instrument; src: url("../../../../../ui/src/fonts/InstrumentSans-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
+@font-face { font-family: Newsreader; src: url("../../../../../ui/src/fonts/Newsreader-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Newsreader; src: url("../../../../../ui/src/fonts/Newsreader-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }

@@ -17,18 +17,24 @@ import { submitDecision, type DecisionNote, type RequestsRead } from "../../../.
 const t = messagesHr.mentorshipRequests;
 const workTypes: Record<string, string> = messagesHr.teacher.assignment.workTypes;
 
-export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRead; here: string; call: MentorshipCall | null; onDecided: () => void }) {
+/**
+ * `note` is the outcome of the last decision. The page holds it, because a decision reads the page again
+ * and that takes this card down: kept here, the note would be gone before anyone could read it.
+ */
+export function RequestsCard({ read, here, call, note, onNote, onDecided, onRetry }: {
+  read: RequestsRead; here: string; call: MentorshipCall | null; note: DecisionNote | null;
+  onNote: (note: DecisionNote | null) => void; onDecided: () => void; onRetry: () => void;
+}) {
   const region = useRegion("hr");
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<{ id: string; decision: Decision } | null>(null);
-  const [note, setNote] = useState<DecisionNote | null>(null);
   const [declining, setDeclining] = useState<MentorshipRequest | null>(null);
   const [reason, setReason] = useState("");
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   async function decide(request: MentorshipRequest, decision: Decision, text = "") {
     if (busy !== null) return;
-    setNote(null);
+    onNote(null);
     setDialogError(null);
     setBusy({ id: request.requestId, decision });
     const next = await submitDecision({ call, refresh: onDecided, signIn: () => goToSignIn(here) }, request, decision, text);
@@ -37,17 +43,19 @@ export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRe
     if (next.drop) {
       setGone((now) => new Set(now).add(request.requestId));
       setDeclining(null);
-      setNote(next);
+      onNote(next);
     } else if (declining !== null) setDialogError(next.text);
-    else setNote(next);
+    else onNote(next);
   }
 
+  const outcome = note === null ? null : <p className="note" role={note.tone === "alert" ? "alert" : "status"}>{note.text}</p>;
   if (read.kind === "unavailable") {
     return (
       <section aria-label={t.title}>
         <CalmGroup foldable={false} heading={t.title}>
+          {outcome}
           <p className="note" role="alert">{t.unavailable}</p>
-          <div className="acts"><a className="btn secondary small" href={here}>{t.retry}</a></div>
+          <div className="acts"><Button size="small" tone="secondary" onClick={onRetry}>{t.retry}</Button></div>
         </CalmGroup>
       </section>
     );
@@ -56,7 +64,7 @@ export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRe
   return (
     <section aria-label={t.title}>
       <CalmGroup foldable={false} heading={t.title}>
-      {note === null ? null : <p className="note" role={note.tone === "alert" ? "alert" : "status"}>{note.text}</p>}
+      {outcome}
       {open.length === 0 ? <p className="note">{t.empty}</p> : (
         <CalmRows label={t.title}>
           {open.map((request) => {

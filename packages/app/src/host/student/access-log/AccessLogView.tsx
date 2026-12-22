@@ -71,6 +71,6 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
 }
 
 /** S-42: the frame in the error colour with "Pokušaj ponovno" under it (the shared LoadAlert). */
-export function AccessLogUnavailable({ retryHref }: { retryHref: string }) {
-  return <LoadAlert body={a.unavailable} retry={{ label: a.retry, href: retryHref }} />;
+export function AccessLogUnavailable({ onRetry }: { onRetry: () => void }) {
+  return <LoadAlert body={a.unavailable} retry={{ label: a.retry, onRetry }} />;
 }
