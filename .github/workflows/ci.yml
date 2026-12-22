@@ -643,6 +643,12 @@ jobs:
       - name: Axe tests of the catalogue (light shell)
         if: always() && matrix.part == 'axe'
         run: pnpm --filter @ductura/catalog run test:visual --grep "$AXE_LIGHT"
+      # The root chain `test` does not run in CI (the unit legs leave the
+      # workspace root out), so this browser suite of packages/app has its own
+      # step here: this part has the browser and runs on every change of packages/.
+      - name: Browser tests of the teacher direct-edit area (behaviour and axe)
+        if: always() && matrix.part == 'axe'
+        run: pnpm run test:direct-edit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
