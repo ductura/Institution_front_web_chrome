@@ -66,6 +66,9 @@ const ATOM_NAMES: ReadonlySet<string> = new Set([CITATION, "footnote", "crossRef
 const TEXT_ONLY: ReadonlySet<string> = new Set(["heading", "codeBlock"]);
 const isAtom = (node: PmNode) => ATOM_NAMES.has(node.type.name);
 
+/** False while the block holds an atom that a heading may not: the guard below refuses to make it a heading. */
+export const canBeHeading = (block: PmNode): boolean => !block.children.some(isAtom);
+
 /** Meta of the guard's own transaction, which takes marks off citations. */
 export const CITATION_UNMARK_META = "citationUnmark";
 

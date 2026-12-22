@@ -21,12 +21,12 @@
 .panel h3 {
   margin: 0;
   color: var(--ink);
-  font: 480 25px/1.2 var(--ff-display);
+  font: var(--fw-heading, 480) 25px/1.2 var(--ff-display);
   letter-spacing: -.025em;
 }
 .panel h3 span, .count {
   color: var(--team-gold);
-  font: 500 24px/1.15 var(--ff-display);
+  font: var(--fw-heading, 500) 24px/1.15 var(--ff-display);
   font-variant-numeric: tabular-nums;
 }
 .actions, .heading {
@@ -109,7 +109,7 @@ dialog[open][aria-modal="true"]:has(.screen) {
   align-content: start;
 }
 dialog[open][aria-modal="true"]:has(.screen) > div > h2 {
-  font: 480 clamp(36px, 4vw, 60px)/1.08 var(--ff-display);
+  font: var(--fw-heading, 480) clamp(36px, 4vw, 60px)/1.08 var(--ff-display);
   letter-spacing: -.035em;
 }
 .screen {

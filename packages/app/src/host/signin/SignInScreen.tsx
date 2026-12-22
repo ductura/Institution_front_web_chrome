@@ -52,24 +52,10 @@ function Chevron() {
   );
 }
 
-/** The layered graphite waves at the foot of the page (concept symbol "slojevi"). */
-function Layers() {
-  return (
-    <svg className={s.layers} viewBox="0 0 1440 558" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path className={s.layerSheet} d="M0 120C240 60 480 40 720 90S1200 150 1440 70V558H0Z" />
-      <path className={s.layerCard} d="M0 230C260 170 520 200 760 230S1180 190 1440 150V558H0Z" />
-      <path className={s.layerHover} d="M0 330C300 290 560 300 800 330S1200 300 1440 260V558H0Z" />
-      <path className={s.layerLine} vectorEffect="non-scaling-stroke" d="M0 318C280 296 520 344 820 332S1220 290 1440 306" />
-      <path className={s.layerRule1} d="M0 400C300 370 600 390 880 410S1240 370 1440 380V558H0Z" />
-      <path className={s.layerRule2} d="M0 470C320 440 620 470 900 480S1260 450 1440 460V558H0Z" />
-      <path className={s.layerRule3} d="M0 520C360 500 700 530 1000 520S1300 505 1440 515V558H0Z" />
-    </svg>
-  );
-}
-
 /**
- * E-1 Prijava in the host (paritet 2101), drawn after the concept
- * koncepti/prijava: a centred column on the line background, no boxed card.
+ * E-1 Prijava in the host (paritet 2101), on the plain ground of the signed-in
+ * app: the heading and the way in on the left, the explanations or the state on
+ * the right, no boxed card. Below 900 px the two stand under each other.
  * The states: zadano, pomoc (help open, first details closed), preusmjeravanje
  * (role=status, bar, disabled button), greska (role=alert, "Pokušaj ponovno" and
  * "Na početnu"), nedostupno and bezuloge (role=status, "Odjava" with its dialog).
@@ -144,7 +130,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
   if (view === "redirecting") {
     content = (
       <>
-        {heading("prijava-naslov")}
+        <div className={s.lead}>{heading("prijava-naslov")}</div>
         <div className={s.state} role="status" aria-labelledby="prijava-kartica">
           <h2 id="prijava-kartica" className={s.stateTitle}>{app.host.signInRedirecting}</h2>
           <div className={s.bar} aria-hidden="true"><span /></div>
@@ -162,7 +148,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
     // P-15: a refusal is not a fault of the sign-in, so there is no "Pokušaj ponovno".
     content = (
       <>
-        {heading("prijava-naslov")}
+        <div className={s.lead}>{heading("prijava-naslov")}</div>
         <div className={s.state} role="alert" aria-labelledby="prijava-kartica">
           <h2 id="prijava-kartica" className={s.stateTitle}>{extra.refusedTitle}</h2>
           <p className={s.text}>{extra.refusedBody}</p>
@@ -174,7 +160,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
   } else if (view === "failed" || view === "unavailable") {
     content = (
       <>
-        {heading("prijava-naslov")}
+        <div className={s.lead}>{heading("prijava-naslov")}</div>
         <div className={s.state} role="alert" aria-labelledby="prijava-kartica">
           <h2 id="prijava-kartica" className={s.stateTitle}>{view === "failed" ? work.auth.failedTitle : extra.unavailableTitle}</h2>
           <p className={s.text}>{view === "failed" ? work.auth.failedBody : work.auth.unavailableBody}</p>
@@ -189,7 +175,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
     // ARH-B1a (O5): a student joins a course with a code; a teacher or staff member waits for the administrator.
     content = (
       <>
-        {heading("prijava-naslov")}
+        <div className={s.lead}>{heading("prijava-naslov")}</div>
         <div className={s.state} role="region" aria-labelledby="prijava-kartica">
           <h2 id="prijava-kartica" className={s.stateTitle}>{extra.unconfirmedTitle}</h2>
           <p className={s.text}>{extra.unconfirmedBody}</p>
@@ -207,7 +193,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
   } else if (view === "noRole") {
     content = (
       <>
-        {heading("prijava-naslov")}
+        <div className={s.lead}>{heading("prijava-naslov")}</div>
         <div className={s.state} role="status" aria-labelledby="prijava-kartica">
           <h2 id="prijava-kartica" className={s.stateTitle}>{app.host.signInNoRoleTitle}</h2>
           <p className={s.text}>{app.host.signInNoRoleBody} {extra.noRoleWho}</p>
@@ -221,20 +207,22 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
   } else {
     content = (
       <>
-        {heading("prijava-kartica")}
-        <p className={s.text}>{body}</p>
-        {notice ? (
-          <div className={s.notice} role="status">
-            <strong>{notice.title}</strong> {notice.body}
+        <div className={s.lead}>
+          {heading("prijava-kartica")}
+          <p className={s.text}>{body}</p>
+          {notice ? (
+            <div className={s.notice} role="status">
+              <strong>{notice.title}</strong> {notice.body}
+            </div>
+          ) : null}
+          <div className={s.actions}>
+            <a className={`${s.button} ${s.primary}`} href={href} onClick={start}>
+              {p.button}
+              <Arrow />
+            </a>
           </div>
-        ) : null}
-        <div className={s.actions}>
-          <a className={`${s.button} ${s.primary}`} href={href} onClick={start}>
-            {p.button}
-            <Arrow />
-          </a>
+          {aaiNote}
         </div>
-        {aaiNote}
         <div className={s.more}>
           <div className={s.role}>
             <h2>{p.roleTitle}</h2>
@@ -263,7 +251,6 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
       </header>
       <div className={s.backdrop} aria-hidden="true" />
       <main id="sadrzaj" tabIndex={-1} className={s.main}>
-        <Layers />
         <section className={s.entry} aria-labelledby={view === "signIn" || view === "help" || view === "signedOut" || view === "expired" ? "prijava-kartica" : "prijava-naslov"}>
           {content}
         </section>

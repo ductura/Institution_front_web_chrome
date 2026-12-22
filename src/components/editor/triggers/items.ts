@@ -1,5 +1,7 @@
 import type { Editor } from "@tiptap/core";
+import type { ResolvedPos } from "@tiptap/pm/model";
 
+import { canBeHeading } from "../../../../packages/editor-core/src/editor/citation";
 import { appChange } from "../origin/origin-tracker";
 import { editorTriggersHr as t } from "./messages.hr";
 
@@ -37,6 +39,16 @@ export const builtIn: Record<BuiltIn, (chain: BuiltInChain) => BuiltInChain> = {
   popis: (chain) => chain.toggleNode("bulletItem", "paragraph"),
 };
 
+const HEADINGS: ReadonlySet<Command> = new Set(["naslov", "poglavlje", "potpoglavlje"]);
+const BLOCKS: ReadonlySet<Command> = new Set([...HEADINGS, "citat", "numerirano", "popis"]);
+
+/** Why the block at the caret cannot become what the command asks for, or null: without it the command would do nothing. */
+export function blockedHere(id: Command, at: ResolvedPos): string | null {
+  // A box holds paragraphs only.
+  if (BLOCKS.has(id) && at.depth > 1) return t.inBox;
+  return HEADINGS.has(id) && !canBeHeading(at.parent) ? t.textOnly : null;
+}
+
 export type Trigger = { mode: "at" | "slash" | "cite"; query: string; from: number; to: number };
 export type Item = { id: string; label: string; hint: string; disabled?: boolean; run?: () => void; transform?: (chain: BuiltInChain) => BuiltInChain };
 
@@ -57,7 +69,7 @@ function commandRank(id: Command, query: string): 0 | 1 | null {
   return [...label.split(" "), ...aliases.map(folded)].some((word) => word.startsWith(query)) ? 1 : null;
 }
 
-export function triggerItems(trigger: Trigger, sources: readonly Source[], actions: Actions, openCite: () => void): Item[] {
+export function triggerItems(trigger: Trigger, sources: readonly Source[], actions: Actions, openCite: () => void, at?: ResolvedPos): Item[] {
   if (trigger.mode === "slash") {
     const typed = folded(trigger.query);
     const ranked = (Object.keys(t.command) as Command[]).map((id) => ({ id, rank: commandRank(id, typed) }));
@@ -66,10 +78,11 @@ export function triggerItems(trigger: Trigger, sources: readonly Source[], actio
       const hint = t.command[id][1];
       const transform = id in builtIn ? builtIn[id as BuiltIn] : undefined;
       const run = id === "navod" && (actions.cite || actions.addSource) ? openCite : actions.commands?.[id as keyof NonNullable<Actions["commands"]>];
-      const disabled = !transform && !run;
+      const blocked = at ? blockedHere(id, at) : null;
+      const disabled = blocked !== null || (!transform && !run);
       // ED-03 (NF2-P5): a command the pilot does not offer says why, beside its name.
       // ED-24 (NF2-P25): a table or figure also says what it waits for.
-      const why = ADD_ON.has(id) ? t.addOn : TOOLBAR.has(id) ? t.notHere : NEW_SCHEMA.has(id) ? `${t.notInPilot}, ${t.newSchema}` : t.notInPilot;
+      const why = blocked ?? (ADD_ON.has(id) ? t.addOn : TOOLBAR.has(id) ? t.notHere : NEW_SCHEMA.has(id) ? `${t.notInPilot}, ${t.newSchema}` : t.notInPilot);
       return { id, label: `/${id}`, hint: disabled ? `${hint} (${why})` : hint, transform, run, disabled };
     });
   }

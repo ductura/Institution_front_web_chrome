@@ -45,6 +45,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const [editing, setEditing] = useState(props.mode === "insert");
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
+  const field = useRef<HTMLTextAreaElement>(null);
   const showField = props.mode !== "read" && editing;
   const prepared = showField ? prepareFootnoteText(text) : null;
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(t.unavailable));
@@ -63,7 +64,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   }
 
   return (
-    <Dialog open sheet title={showField ? t.title : title} error={error} onClose={props.onClose}
+    <Dialog open sheet initialFocus={field} title={showField ? t.title : title} error={error} onClose={props.onClose}
       actions={<>
         {showField && <Button tone="quiet" onClick={props.onClose}>{t.cancel}</Button>}
         {showField &&
@@ -82,7 +83,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
       </>}>
       {showField
         ? <label className={ogl.field}><span>{t.text}</span>
-            <textarea autoFocus rows={4} value={text} aria-invalid={prepared === null || undefined}
+            <textarea ref={field} rows={4} value={text} aria-invalid={prepared === null || undefined}
               onChange={(event) => { setText(event.target.value); setError(undefined); }} />
             {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>
         : <p className={styles.note}>{note?.text || t.empty}</p>}

@@ -13,6 +13,9 @@ export const editorTriggersHr = {
   // NAR-7: why an insert the toolbar answers for is grey now.
   addOn: "uključuje se u Dodacima editora",
   notHere: "sada nije dostupno",
+  // A change of the block that this place cannot take.
+  textOnly: "naslov ne može imati navod, fusnotu ni formulu",
+  inBox: "ne može unutar okvira",
   noSources: "Nema izvora. Dodajte ih u kartici Literatura.",
   command: {
     navod: ["Navod", "isto kao @"],

@@ -8,6 +8,9 @@
 //   it; a key pressed while the editor is being held withdraws an acceptance that was not sent yet.
 // - An acceptance is sent at most once for a suggestion in this open editor. Whatever its answer, the next
 //   step starts from a newly read list.
+// - A suggestion the student rejected in this open editor is never applied by itself, whatever became of the
+//   rejection. Accepting it by hand still works.
+// - An attempt that failed before anything was sent makes only that suggestion wait; the newer ones go on.
 // - Whether an edit entered the text is told by its own transaction, whoever accepted it: after a lost answer
 //   the student may still accept the same suggestion by hand.
 import { SUGGESTION_ACCEPT_META, planAcceptance, type AcceptMeta, type ActionOutcome, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
@@ -25,7 +28,7 @@ export const TEACHER_SUGGESTION_AUTO_APPLY = false;
 
 /** How long the student has not written before an edit may be applied. */
 export const WRITING_PAUSE_MS = 2_000;
-/** After an attempt that ended before anything was sent (no connection, an unconfirmed save); doubles up to the longest. */
+/** How long one suggestion waits after an attempt that ended before anything was sent (no connection, an unconfirmed save); doubles up to the longest. */
 export const RETRY_MS = 30_000;
 const RETRY_MAX_MS = 480_000;
 
@@ -33,6 +36,15 @@ const RETRY_MAX_MS = 480_000;
 type Sent = "sending" | "applied" | "unapplied";
 // Kept with the editor, not the card: a card that is closed and opened again must not send a second acceptance.
 const sentFrom = new WeakMap<Editor, Map<string, Sent>>();
+
+// Kept with the editor for the same reason: a rejection the server did not take leaves the suggestion waiting in the list.
+const rejectedIn = new WeakMap<Editor, Set<string>>();
+
+/** The student rejects this suggestion in this editor: from now on it is not applied by itself. */
+export function holdRejected(editor: Editor, suggestionId: string): void {
+  const held = rejectedIn.get(editor);
+  if (held) held.add(suggestionId); else rejectedIn.set(editor, new Set([suggestionId]));
+}
 
 type AcceptEvent = { transaction: { getMeta(key: string): unknown } };
 const enteredId = ({ transaction }: AcceptEvent) => (transaction.getMeta(SUGGESTION_ACCEPT_META) as AcceptMeta | undefined)?.suggestionId;
@@ -101,11 +113,12 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
   let missing: readonly Suggestion[] = [];
   let running = false;
   let stopped = false;
-  let retryAt = 0;
-  let failures = 0;
+  const waits = new Map<string, { readonly until: number; readonly failures: number }>();
 
   const ready = () => !stopped && !editor.isDestroyed && editor.isEditable && deps.open() && !deps.deciding() && navigator.onLine !== false;
-  const next = () => rows.find((s) => s.state === "pending" && !s.isOwn && !sent.has(s.id) && planAcceptance(editor.state.doc, s) !== null);
+  const rejected = (s: Suggestion) => rejectedIn.get(editor)?.has(s.id) === true;
+  const next = () => rows.find((s) => s.state === "pending" && !s.isOwn && !sent.has(s.id) && !rejected(s) &&
+    Date.now() >= (waits.get(s.id)?.until ?? 0) && planAcceptance(editor.state.doc, s) !== null);
   const direct = async () => {
     try {
       const read = await deps.readMode();
@@ -131,7 +144,7 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
     const startedAt = writing.last();
     let refused: "mode" | "busy" | null = null;
     // The editor is held by now, so it is not editable; the hold itself is checked by the decision.
-    const free = () => !stopped && deps.open() && !deps.deciding() && writing.last() === startedAt && !editor.view.composing;
+    const free = () => !stopped && !rejected(s) && deps.open() && !deps.deciding() && writing.last() === startedAt && !editor.view.composing;
     const allow = async () => {
       if (!free()) { refused = "busy"; return false; }
       if (!(await direct())) { refused = "mode"; return false; }
@@ -141,12 +154,12 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
     let out: ActionOutcome;
     try { out = await deps.accept(s, allow, () => { sent.set(s.id, "sending"); }); } catch { out = "unavailable"; }
     if (sent.has(s.id)) {
-      failures = 0;
+      waits.delete(s.id);
       if (sent.get(s.id) === "applied") deps.onApplied(out === "ok" ? "ok" : "pending");
       else sent.set(s.id, "unapplied");
     } else if (refused === null) {
-      retryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failures);
-      failures += 1;
+      const failures = waits.get(s.id)?.failures ?? 0;
+      waits.set(s.id, { until: Date.now() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failures), failures: failures + 1 });
     }
     // Holding the editor takes the focus from it. It is given back only if nothing else took it meanwhile; the page does not scroll.
     const active = document.activeElement;
@@ -154,7 +167,7 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
   }
 
   async function run(): Promise<void> {
-    if (running || stopped || Date.now() < retryAt || !ready() || !next()) return;
+    if (running || stopped || !ready() || !next()) return;
     running = true;
     let tried = false;
     try {

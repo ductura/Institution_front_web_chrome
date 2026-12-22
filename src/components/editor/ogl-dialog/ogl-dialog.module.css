@@ -6,8 +6,8 @@
 .scope { display: none; }
 /* The right panel's sample parts ([data-ogl], ED-OGL-7) take the same colour names. */
 :global([data-editor-look] dialog[aria-modal="true"]):has(.scope), :global([data-editor-look] [data-ogl]) {
-  --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9; --gold: #805b20; --btn: #866523;
-  --btn-text: #fff; --btn-hover: #765218; --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
+  --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9; --gold: #805b20; --btn: var(--cta-fill, #866523);
+  --btn-text: var(--cta-fill-ink, #fff); --btn-hover: var(--cta-fill-hover, #765218); --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
   --exercise-danger: #94452e; --exercise-ink: #282824; --paper: #fdfcf8; --etched: #bc9856;
 }
 :global([data-editor-look][data-theme="dark"] dialog[aria-modal="true"]):has(.scope),
