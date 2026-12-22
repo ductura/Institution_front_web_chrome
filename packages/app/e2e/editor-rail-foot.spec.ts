@@ -88,6 +88,8 @@ for (const width of [1250, 1440]) {
       for (const element of scroll.querySelectorAll("*")) {
         const r = element.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
+        // The date field's native input (packages/ui NativeInputs .carrier) is never drawn: opacity 0, clipped to nothing.
+        if (getComputedStyle(element).opacity === "0" && getComputedStyle(element).clipPath === "inset(50%)") continue;
         right = Math.max(right, r.right);
         left = Math.min(left, r.left);
       }
