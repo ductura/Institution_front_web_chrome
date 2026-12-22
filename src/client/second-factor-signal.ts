@@ -42,6 +42,18 @@ export function endHold(confirmed: boolean): void {
   ended?.end(confirmed);
 }
 
+/**
+ * A request that waited for the confirmation when the person left. It ends as a lost connection does, by
+ * throwing: "client_rejected" would say that the input is wrong, and a row of the work's own journal would
+ * then wait for the author instead of going with the next sign-in.
+ */
+export class DroppedRequestError extends Error {
+  constructor() {
+    super("dropped_with_second_factor");
+    this.name = "DroppedRequestError";
+  }
+}
+
 /** Changes each time a person leaves, so an answer that arrives late is never sent again for the next one. */
 export function holdEra(): number {
   return dropped;

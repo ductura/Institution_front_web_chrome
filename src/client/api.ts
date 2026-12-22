@@ -25,7 +25,7 @@ import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
-import { announceSecondFactor, asksSecondFactor, heldUntil, holdEra } from "./second-factor-signal";
+import { announceSecondFactor, DroppedRequestError, asksSecondFactor, heldUntil, holdEra } from "./second-factor-signal";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -566,7 +566,7 @@ export function createApi(options: ApiOptions = {}) {
   };
   async function afterHold<Id extends ApiOperationId>(held: Promise<boolean>, id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     if (await held) return ask(id, input);
-    return { ok: false, status: 0, code: "client_rejected" };
+    throw new DroppedRequestError();
   }
   /**
    * ARH-W1: a 403 for the missing second factor means the server did nothing, so once the person has confirmed
@@ -579,7 +579,9 @@ export function createApi(options: ApiOptions = {}) {
     if (result.ok || !("reason" in result) || !asksSecondFactor(result.reason)) return result;
     announceSecondFactor();
     const held = heldUntil(id);
-    return held !== null && era === holdEra() && await held ? send(id, input) : result;
+    if (held === null || era !== holdEra()) return result;
+    if (await held) return send(id, input);
+    throw new DroppedRequestError();
   }
   async function send<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);

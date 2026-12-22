@@ -1,7 +1,7 @@
 // ARH-W1: requests of the page under the confirmation wait for it, and none is sent twice or for another person.
 import { afterEach, describe, expect, it } from "vitest";
 import { createApi, type ApiOperationId } from "./api";
-import { endHold, heldUntil, holdRequests, onSecondFactorAsked } from "./second-factor-signal";
+import { DroppedRequestError, endHold, heldUntil, holdRequests, onSecondFactorAsked } from "./second-factor-signal";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const REFUSED = { ok: false, status: 403, code: "forbidden", reason: "second_factor_required" };
@@ -74,14 +74,14 @@ describe("requests while the confirmation is asked for", () => {
     await Promise.all(answers);
     expect(state.sent).toHaveLength(2);
   });
-  it("end unsent when the person leaves", async () => {
+  it("end unsent when the person leaves, as a lost connection and not as a refusal", async () => {
     const { state, ask } = server();
     const refused = ask();
     await turn();
-    const waiting = ask();
+    const answers = Promise.allSettled([refused, ask(), ask(), ask("profile.interface-locale.post", { ...NONE, body: { locale: "hr" } })]);
     endHold(false);
-    expect(await refused).toEqual(REFUSED);
-    expect(await waiting).toEqual({ ok: false, status: 0, code: "client_rejected" });
+    const dropped = { status: "rejected", reason: expect.any(DroppedRequestError) as unknown };
+    expect(await answers).toEqual([dropped, dropped, dropped, dropped]);
     expect(state.sent).toHaveLength(1);
   });
   it("do not send a late refusal of one person again in the hold of the next", async () => {
