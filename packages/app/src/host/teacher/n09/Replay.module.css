@@ -1,5 +1,8 @@
 /* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet in the middle and the player
    bar under it, the mark's facts above the bar; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
+@font-face { font-family: "Replay Newsreader"; src: url("../../../../../ui/src/fonts/Newsreader-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Replay Newsreader"; src: url("../../../../../ui/src/fonts/Newsreader-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
+
 .video {
   --rp-paste-big: var(--rp-k-delete);
   --rp-ui: var(--font-ui-latin, "Ductura UI"), var(--ff-ui);
@@ -983,6 +986,9 @@
   color: var(--rp-suggest-ink);
 }
 
+/* A new word right after the struck out one: a gap to see, not a character of the work. */
+.pop [data-apart] { margin-inline-start: 0.28em; }
+
 .play { touch-action: manipulation; user-select: none; }
 .play svg { pointer-events: none; }
 
@@ -1106,7 +1112,7 @@
   --rp-gutter: clamp(16px, 2.2vw, 32px);
   --rp-gap: clamp(24px, 3vw, 48px);
   --rp-aside: 356px;
-  --rp-serif: "Ductura Display", Georgia, serif;
+  --rp-serif: "Replay Newsreader", "Ductura Display", Georgia, serif;
   --rp-book: "Ductura Literata", Georgia, serif;
   --rp-paper-default: "Times New Roman", "Liberation Serif", Tinos, Times, serif;
   --rp-mono: "Ductura Mono", ui-monospace, monospace;
@@ -1357,7 +1363,7 @@
 
 .pop .legendHead .sideTitle {
   margin: 0;
-  font: 500 1.5rem/1.2 var(--rp-serif);
+  font: 600 1.5rem/1.2 var(--rp-serif);
   letter-spacing: -0.02em;
 }
 

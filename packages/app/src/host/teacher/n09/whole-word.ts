@@ -9,6 +9,8 @@ import type { ChangeGroup } from "./panel-model";
 import type { Histories } from "./video";
 
 const LETTER = /[\p{L}\p{M}\p{N}]/u;
+const HIGH = /[\uD800-\uDBFF]/;
+const LOW = /[\uDC00-\uDFFF]/;
 const HYPHEN = /[-‐‑]/;
 const letter = (chars: readonly string[], i: number): boolean => chars[i] !== undefined && LETTER.test(chars[i]!);
 const hyphen = (chars: readonly string[], i: number): boolean => chars[i] !== undefined && HYPHEN.test(chars[i]!);
@@ -19,6 +21,29 @@ function inside(chars: readonly string[], i: number): boolean {
   return hyphen(chars, i - 1) && letter(chars, i - 2) && letter(chars, i);
 }
 
+/**
+ * The stretch of whole words an edit went into, in characters: it took `removed` of them out of `was` at `start` and put
+ * `inserted` in, which made `now`. `at` is where the edit is read to stand, and `from` where its first word begins.
+ */
+export function wordSpan(was: readonly string[], now: readonly string[], start: number, removed: number, inserted: number): { at: number; from: number; wasTo: number; nowTo: number } {
+  let at = start;
+  // A repeated letter leaves the place of an addition open ("d" + "obra d" + "ruga"): the one between two words is taken.
+  const alone = removed === 0 ? { chars: now, other: was, size: inserted } : inserted === 0 ? { chars: was, other: now, size: removed } : null;
+  if (alone !== null) {
+    const { chars, other, size } = alone;
+    for (let i = start; ; i--) {
+      if (!inside(chars, i) && !inside(chars, i + size) && !inside(other, i)) { at = i; break; }
+      if (i === 0 || chars[i - 1] !== chars[i - 1 + size]) break;
+    }
+  }
+  let from = at;
+  let wasTo = at + removed;
+  let nowTo = at + inserted;
+  while (inside(was, from) || inside(now, from)) from--;
+  while (inside(was, wasTo) || inside(now, nowTo)) { wasTo++; nowTo++; }
+  return { at, from, wasTo, nowTo };
+}
+
 /** The edit of a paragraph widened to whole words. `after` is the text the edit is placed in. */
 export function wholeWords(after: string, edit: ParagraphEdit): ParagraphEdit & { left: string } {
   const now = [...after];
@@ -26,20 +51,7 @@ export function wholeWords(after: string, edit: ParagraphEdit): ParagraphEdit & 
   const inserted = [...edit.inserted];
   if (removed.length === 0 && inserted.length === 0) return { ...edit, left: "" };
   const was = [...now.slice(0, edit.start), ...removed, ...now.slice(edit.start + inserted.length)];
-  let from = edit.start;
-  // A repeated letter leaves the place of an addition open ("d" + "obra d" + "ruga"): the one between two words is taken.
-  const alone = removed.length === 0 ? { chars: now, other: was, size: inserted.length } : inserted.length === 0 ? { chars: was, other: now, size: removed.length } : null;
-  if (alone !== null) {
-    const { chars, other, size } = alone;
-    for (let at = from; ; at--) {
-      if (!inside(chars, at) && !inside(chars, at + size) && !inside(other, at)) { from = at; break; }
-      if (at === 0 || chars[at - 1] !== chars[at - 1 + size]) break;
-    }
-  }
-  let wasTo = from + removed.length;
-  let nowTo = from + inserted.length;
-  while (inside(was, from) || inside(now, from)) from--;
-  while (inside(was, wasTo) || inside(now, nowTo)) { wasTo++; nowTo++; }
+  const { from, wasTo, nowTo } = wordSpan(was, now, edit.start, removed.length, inserted.length);
   const kept = now.slice(from, nowTo).join("");
   return {
     start: from,
@@ -71,12 +83,15 @@ export function changedParagraphs(histories: Histories): Map<number, ChangedPara
 type Run = { blockId: string; before: string; after: string; start: number; end: number };
 
 /** Where one change of a paragraph begins, and how much it took out and put in, in the units of the string. */
-function placeOf({ before, after }: ChangedParagraph): { start: number; removed: number; inserted: number } {
+export function placeOf({ before, after }: Pick<ChangedParagraph, "before" | "after">): { start: number; removed: number; inserted: number } {
   const most = Math.min(before.length, after.length);
   let start = 0;
   while (start < most && before[start] === after[start]) start++;
+  // Never between the two halves of one character.
+  if (start > 0 && HIGH.test(before[start - 1]!)) start--;
   let end = 0;
   while (end < most - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  if (end > 0 && LOW.test(before[before.length - end]!)) end--;
   return { start, removed: before.length - start - end, inserted: after.length - start - end };
 }
 

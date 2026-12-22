@@ -17,7 +17,7 @@ import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-export default function StudentReplay({ documentId, session, target = null, submitted }: { submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
+export default function StudentReplay({ documentId, title = null, session, target = null, submitted }: { /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
@@ -28,7 +28,7 @@ export default function StudentReplay({ documentId, session, target = null, subm
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
       ? <PageState kind="empty" text={t.empty} />
-      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} paper={paper} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
+      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} paper={paper} work={title} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
   } else if (outcome.kind === "unavailable") {
     body = <PageState kind="error" text={`${t.unavailable} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;

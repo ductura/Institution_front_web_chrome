@@ -40,7 +40,6 @@ export type ChangesProps = {
   /** What each change did to the text of each paragraph, for the whole words a row shows. */
   paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>;
   /** Whether a change without text added a new empty paragraph; it is then called that. */
-  isNewParagraph?: ((group: ChangeGroup) => boolean) | undefined;
   /** The change the replay stands on, or null before the first one. */
   current: number | null;
   ordinalAt: (index: number, blockId: string) => number | null;
@@ -197,7 +196,7 @@ export function PanelChanges(props: ChangesProps) {
     const chapter = g.blockId === null ? null : chapterOf?.(g.blockId) ?? null;
     const place = pm.place(chapter, ordinalOf(g));
     const where = [place, ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
-    const title = g.annotation ?? (props.isNewParagraph?.(g) ? km.newParagraph : km.title[look]);
+    const title = g.annotation ?? km.title[look];
     const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
     const removedOnly = g.inserted.trim() === "";
     const phrase = bare(g) ? "" : brief(removedOnly ? wordsOf(g).removed : wordsOf(g).inserted, PHRASE);

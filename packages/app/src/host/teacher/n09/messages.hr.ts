@@ -331,16 +331,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
 export const kindMessages = {
   title: {
     type: "Utipkavanje", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
-    studio: "Iz Studija", restore: "Vraćanje verzije", format: "Oblikovanje",
+    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", format: "Oblikovanje",
   },
   done: {
     type: "utipkano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
-    studio: "iz Studija", restore: "vraćeno", format: "oblikovano",
+    studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", format: "oblikovano",
   },
   filterLabel: "Prikaži samo",
   filterButton: (title: string, count: number): string => `${title} ${count} ${pluralHr(count, "promjena", "promjene", "promjena")}`,
   filterEmpty: "Prikazana promjena nije među odabranima.",
-  newParagraph: "Novi odlomak",
   notInFinal: "Nije u završnoj verziji",
   beforeChapters: "Prije prvog poglavlja",
   submitted: (n: number): string => `Predana verzija ${n}`,

@@ -7,7 +7,7 @@ import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { replayEntry } from "./entry";
-import { kindCounts, kindRuns, lookKindOf, LOOK_KINDS, type LookKind } from "./kinds";
+import { kindCounts, kindRuns, lookKindOf, lookKinds, LOOK_KINDS, type LookKind } from "./kinds";
 import { kindMessages } from "./messages.hr";
 import { paperFormatOf } from "./paper-format";
 
@@ -23,6 +23,13 @@ describe("the kinds of a change", () => {
     expect(kind({ studio: "insert" }, "", "b")).toBe("studio");
     expect(kind({ suggestion: {} }, "a", "b")).toBe("suggestion");
     expect(kind({ restore: {} }, "a", "b")).toBe("restore");
+  });
+
+  it("gives a new empty paragraph a kind of its own, and only a change that wrote nothing", () => {
+    const changes = [1, 2, 3].map((index) => ({ index, source: "typed" })) as unknown as Parameters<typeof lookKinds>[0];
+    const kinds = lookKinds(changes, new Map([[3, { removed: "", inserted: "a" }]]), new Set([2, 3]));
+    expect([...kinds.values()]).toEqual(["format", "paragraph", "type"]);
+    expect(kindCounts(kinds)).toEqual([{ kind: "type", count: 1 }, { kind: "paragraph", count: 1 }, { kind: "format", count: 1 }]);
   });
 
   it("has a word of its own for every kind, so a colour never stands alone", () => {

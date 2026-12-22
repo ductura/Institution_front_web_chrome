@@ -84,7 +84,7 @@
 
 .kinds path[data-tone="type"] { stroke: none; }
 /* Colour is for the changes of the text; a step that changes none of it is a quiet piece of the line. */
-.kinds path[data-tone="format"] { opacity: 0.28; stroke: none; }
+.kinds path:is([data-tone="format"], [data-tone="paragraph"]) { opacity: 0.28; stroke: none; }
 .kinds path[data-off] { opacity: 0.18; }
 
 /* One pixel of the bar's ground between two changes. */

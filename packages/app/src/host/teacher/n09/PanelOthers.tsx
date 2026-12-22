@@ -126,8 +126,9 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
 function Summary({ span, kinds, words, submitted }: { span: SessionSpan; kinds: ReadonlyMap<number, LookKind> | undefined; words: WordRows | undefined; submitted: number | null }) {
   const all = words?.rows.flat() ?? [];
   const removed = all.filter((w) => w.kind === "delete").length;
+  const added = (words?.count ?? 0) - removed;
   const counts = kinds === undefined ? [] : kindCounts(kinds, span);
-  const facts = [m.sessionLength(sessionMinutes(span)), ...(kinds === undefined ? [] : [km.wordsAdded(all.length - removed)]), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
+  const facts = [m.sessionLength(sessionMinutes(span)), ...(kinds === undefined ? [] : [km.wordsAdded(added)]), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
     ...(submitted === null ? [] : [km.submitted(submitted).toLowerCase()])];
   return (
     <>

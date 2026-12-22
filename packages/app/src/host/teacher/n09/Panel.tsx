@@ -14,13 +14,13 @@ import { kindCounts, kindFilter, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { SessionSpan } from "./model";
-import { changeTexts, groupChanges, wordsOf, type ChangeGroup } from "./panel-model";
+import { changeTexts, groupChanges, type ChangeGroup } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import { PanelChanges } from "./PanelChanges";
 import { markRows, PanelBookmarks, PanelSessions, PanelWords } from "./PanelOthers";
 import type { MarkFacts } from "./summary";
 import type { Histories } from "./video";
-import { sessionPieces } from "./video";
+import { sessionWords } from "./session-words";
 import { changedParagraphs } from "./whole-word";
 import styles from "./Replay.module.css";
 import panel from "./Panel.module.css";
@@ -60,8 +60,6 @@ export type PanelProps = {
   /** The kinds the list is narrowed to; none means all of them. */
   filter?: ReadonlySet<LookKind>; onFilter?: (kind: LookKind) => void;
   chapterOf?: (blockId: string) => string | null; submitted?: number | null;
-  /** Whether a change without text added a new empty paragraph. */
-  isNewParagraph?: (group: ChangeGroup) => boolean;
   onCopyLink?: (from: HTMLButtonElement) => void;
   /** The button that closes the panel where it is a drawer. */
   close?: ReactNode;
@@ -78,11 +76,12 @@ export function Panel(p: PanelProps) {
   const kindTotals = useMemo(() => (p.kinds === undefined ? [] : kindCounts(p.kinds)), [p.kinds]);
   // The marks of the record itself: what came in from outside the reader's own keys, one for each group of changes.
   const marks = useMemo(() => groups.map((g) => g.first).filter((index) => MARKED.has(p.kinds?.get(index) ?? "type")), [groups, p.kinds]);
+  // Whole words, from the text of the paragraphs around each change; a word that only grew on is listed again but counted once.
   const words = useMemo(() => {
     const ranges = p.spans.length > 0 ? p.spans.map((s) => ({ session: s.number as number | null, first: s.first, last: s.last })) : [{ session: null, first: 1, last: p.changes.length }];
-    return ranges.map((r) => wordsOf(r.session, sessionPieces(p.histories, p.gaps, r.first, r.last)));
-  }, [p.spans, p.histories, p.gaps, p.changes.length]);
-  const wordCount = words.reduce((sum, s) => sum + s.total, 0);
+    return ranges.map((r) => sessionWords(r.session, r.first, r.last, p.changes, paragraphs));
+  }, [p.spans, p.changes, paragraphs]);
+  const wordCount = words.reduce((sum, s) => sum + s.count, 0);
   const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: markRows(bookmarks.items, marks, p.submitted == null || p.changes.length === 0 ? null : p.changes.length).length };
   // The labels stay whole: with long numbers the row of tabs is set a little smaller.
   const digits = Object.values(counts).join("").length;
@@ -159,7 +158,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges groups={groups} paragraphs={paragraphs} isNewParagraph={p.isNewParagraph} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} submitted={p.submitted} />
         )}
         {tab === "words" && <PanelWords sessions={words} n={current} onJump={p.onJump} />}

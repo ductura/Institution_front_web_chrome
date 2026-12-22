@@ -10,7 +10,7 @@ import type { DocumentNodeV3 } from "@/domain/document";
 
 import display from "./Display.module.css";
 import { kindMessages } from "./messages.hr";
-import { blockPieces, type Origin, type SheetPiece } from "./sheet";
+import { apartPieces, blockPieces, type Origin, type SheetPiece } from "./sheet";
 import styles from "./Replay.module.css";
 
 type Focus = "on" | "dim" | "off";
@@ -48,6 +48,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
   // A paragraph emptied by the shown change has no text left to carry what was taken out, so an empty one stands in for it.
   const texts = node.children.length === 0 && edit !== null ? NO_TEXT : node.children;
   const all = blockPieces(texts.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
+  const apart = apartPieces(all);
   const replacement = all.some((parts) => parts?.some((part) => part.kind === "removed"));
   // Offsets span all marked runs in this block. Decorations and struck
   // deletions are not part of the current document's text.
@@ -96,7 +97,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.kind === "removed" ? p.text : highlight(p.text))}</Tag>;
+        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? p.text : highlight(p.text))}</Tag>;
       })}</span>
     );
   });

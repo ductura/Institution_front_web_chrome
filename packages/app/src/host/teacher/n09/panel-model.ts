@@ -6,7 +6,7 @@
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { annotationLabel } from "@/components/replay/replay-view";
 
-import { pasted, type Histories, type SessionPiece } from "./video";
+import { pasted, type Histories } from "./video";
 import type { SessionSpan } from "./model";
 
 export type PinKind = "studio" | "type" | "paste" | "delete" | "replace" | "format";
@@ -120,30 +120,9 @@ export function brief(text: string, max: number): string {
 }
 
 export type WordKind = "studio" | "text" | "paste" | "delete";
-export type WordItem = { text: string; kind: WordKind; first: number; last: number };
-/** The words of one session (or of the whole work), a row for each paragraph the words run through. */
-export type WordRows = { session: number | null; rows: WordItem[][]; total: number };
-
-/**
- * The words of session pieces, each with the changes that wrote it: a click on a word goes to `last`. A piece's `ends` say where
- * in its text each change stopped, so a word belongs to the change that wrote its first and its last character.
- */
-export function wordsOf(session: number | null, pieces: readonly SessionPiece[]): WordRows {
-  const rows: WordItem[][] = [];
-  let row: WordItem[] | null = null;
-  let total = 0;
-  for (const piece of pieces) {
-    if (piece.kind === "gap") continue;
-    if (row === null || piece.apart) { row = []; rows.push(row); }
-    const at = (offset: number): number => piece.ends.find(([, end]) => end > offset)?.[0] ?? piece.last;
-    for (const match of piece.text.matchAll(/\S+/gu)) {
-      const start = match.index ?? 0;
-      row.push({ text: match[0], kind: piece.kind, first: at(start), last: at(start + match[0].length - 1) });
-      total++;
-    }
-  }
-  return { session, rows: rows.filter((r) => r.length > 0), total };
-}
+export type WordItem = { text: string; kind: WordKind; first: number; last: number; /** The same word as before, which only grew on: shown, not counted again. */ again?: true };
+/** The words of one session (or of the whole work), a row for each paragraph they run through: `total` are shown, `count` counted. */
+export type WordRows = { session: number | null; rows: WordItem[][]; total: number; count: number };
 
 /** Whether a word is where the replay stands: the change it was written by has been reached and not left. */
 export const wordHere = (word: WordItem, n: number): boolean => n >= word.first && n <= word.last;

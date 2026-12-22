@@ -7,9 +7,9 @@ import type { PinKind } from "./panel-model";
 import type { SessionSpan } from "./model";
 import { pasted } from "./video";
 
-export type LookKind = "type" | "replace" | "delete" | "paste" | "suggestion" | "studio" | "restore" | "format";
+export type LookKind = "type" | "replace" | "delete" | "paste" | "suggestion" | "studio" | "restore" | "paragraph" | "format";
 /** The order of the filter, of the stacked bar and of the words in a session's summary. */
-export const LOOK_KINDS: readonly LookKind[] = ["type", "replace", "delete", "paste", "suggestion", "studio", "restore", "format"];
+export const LOOK_KINDS: readonly LookKind[] = ["type", "replace", "delete", "paste", "suggestion", "studio", "restore", "paragraph", "format"];
 
 type Text = { removed: string; inserted: string };
 
@@ -24,9 +24,17 @@ export function lookKindOf(change: Pick<ReplayPlayerChange, "source" | "studio" 
   return removed !== "" ? "delete" : "format";
 }
 
-/** The kind of every change, by its number. */
-export function lookKinds(changes: readonly ReplayPlayerChange[], texts: ReadonlyMap<number, Text>): ReadonlyMap<number, LookKind> {
-  return new Map(changes.map((c) => [c.index, lookKindOf(c, texts.get(c.index))] as const));
+const NONE: ReadonlySet<number> = new Set();
+
+/**
+ * The kind of every change, by its number. A new empty paragraph (`paragraphs`) is a kind of its own: it is no formatting, and
+ * it wrote nothing, so it is not counted with what was typed either.
+ */
+export function lookKinds(changes: readonly ReplayPlayerChange[], texts: ReadonlyMap<number, Text>, paragraphs: ReadonlySet<number> = NONE): ReadonlyMap<number, LookKind> {
+  return new Map(changes.map((c) => {
+    const kind = lookKindOf(c, texts.get(c.index));
+    return [c.index, kind === "format" && paragraphs.has(c.index) ? "paragraph" : kind] as const;
+  }));
 }
 
 /** The list's own grouping kind, for a caller that has no change to read the kind from. */

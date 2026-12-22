@@ -242,9 +242,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
-  const isNewParagraph = useCallback((group: ChangeGroup) => paragraphs.has(group.first), [paragraphs]);
   const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs), [allChanges, texts, spans, paragraphs]);
-  const kinds = useMemo(() => lookKinds(allChanges, texts), [allChanges, texts]);
+  const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
   const runs = useMemo(() => kindRuns(kinds), [kinds]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
@@ -967,7 +966,6 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       session={hereSession?.number ?? null} onSeek={seek} />
   );
   const currentGroup = held || n < 1 ? undefined : groups[groupIndexAt(groups, n)];
-  const hereName = currentGroup !== undefined && isNewParagraph(currentGroup) ? km.newParagraph : null;
   const hereGroup = currentGroup === undefined ? null : { from: currentGroup.first, to: currentGroup.last };
   const sheetStyle = { "--tz": zoom, ...(paper === null ? {} : { "--rp-paper-font": paper.font, "--rp-paper-size": paper.size, "--rp-paper-line": paper.line }) } as CSSProperties;
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
@@ -1217,7 +1215,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       )}
       </div>
       </div>
-      <MobileRow buttonRef={drawerButton} annotation={annotation} name={hereName} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
+      <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
         chapter={shownId === null ? null : chapterOf?.(shownId) ?? null}
         peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
       <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
@@ -1227,7 +1225,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
           peek={peeking} onPeek={showBefore} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
           onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks}
-          texts={texts} groups={groups} kinds={kinds} isNewParagraph={isNewParagraph} filter={filter} onFilter={toggleKind} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
+          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>} />
@@ -1265,7 +1263,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         repeating={loop !== null} repeatRef={repeatRef} {...(quick || player.total === 0 ? {} : { onRepeat: () => openRepeat(repeatRef.current) })}
         {...(wholeTrack ? { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen) } : {})}
         track={wholeTrack ? <SessionBar spans={spans} runs={runs} n={n} total={player.total} held={held} session={hereSession} alone={alone}
-          kind={kinds.get(n) ?? null} name={hereName} filter={filter} bookmarks={bookmarks.items} submitted={submitted} loop={loop} onSeek={jumpFromPanel} /> : rail}
+          kind={kinds.get(n) ?? null} filter={filter} bookmarks={bookmarks.items} submitted={submitted} loop={loop} onSeek={jumpFromPanel} /> : rail}
         lanes={(
         <>
         {wholeTrack && <V5Timeline pause={() => setPlaying(false)} spans={spans} pieces={laneWords} large={bigPaste} n={n}

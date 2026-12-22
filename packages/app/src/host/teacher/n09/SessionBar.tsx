@@ -17,8 +17,6 @@ export type SessionBarProps = {
   n: number; total: number; held: boolean;
   /** The session the replay is in, and whether the track shows only that one. */
   session: SessionSpan | null; alone: boolean;
-  /** What the change is called when that says more than its kind. */
-  name?: string | null;
   kind: LookKind | null; filter: ReadonlySet<LookKind>;
   bookmarks: readonly number[]; submitted: number | null; loop: Loop | null;
   onSeek: (change: number) => void;
@@ -28,6 +26,9 @@ export type SessionBarProps = {
 const APART = 120;
 
 const share = (part: number, of: number): string => `${(100 * part) / Math.max(1, of)}%`;
+
+/** The kinds that change no text: drawn first and faint. */
+const QUIET: readonly LookKind[] = ["format", "paragraph"];
 
 /** One path for each kind over the changes `first` to `last`; a run is a filled box as wide as its changes. */
 function strips(runs: readonly KindRun[], first: number, last: number) {
@@ -39,10 +40,10 @@ function strips(runs: readonly KindRun[], first: number, last: number) {
   }
   // A step that changes no text (a new paragraph, a format) is drawn first and typing next, so a single paste among
   // thousands of keys is never covered.
-  return ["format" as const, ...LOOK_KINDS.filter((kind) => kind !== "format")].flatMap((kind) => (paths.has(kind) ? [{ kind, d: paths.get(kind)! }] : []));
+  return [...QUIET, ...LOOK_KINDS.filter((kind) => !QUIET.includes(kind))].flatMap((kind) => (paths.has(kind) ? [{ kind, d: paths.get(kind)! }] : []));
 }
 
-export function SessionBar({ spans, runs, n, total, held, session, alone, name, kind, filter, bookmarks, submitted, loop, onSeek }: SessionBarProps) {
+export function SessionBar({ spans, runs, n, total, held, session, alone, kind, filter, bookmarks, submitted, loop, onSeek }: SessionBarProps) {
   const only = alone ? session : null;
   const first = only?.first ?? 1;
   const last = only?.last ?? Math.max(1, total);
@@ -83,7 +84,7 @@ export function SessionBar({ spans, runs, n, total, held, session, alone, name, 
       </div>
       <input type="range" className={css.range} min={first} max={last} value={Math.min(last, Math.max(first, n))} disabled={total === 0}
         aria-label={only === null ? tm.slider : tm.sliderSession(only.number)}
-        aria-valuetext={tm.valueText(n, total, session === null ? null : { number: session.number, date: sessionDate(session.startedAt) }, held || kind === null ? null : name ?? kindTitle(kind))}
+        aria-valuetext={tm.valueText(n, total, session === null ? null : { number: session.number, date: sessionDate(session.startedAt) }, held || kind === null ? null : kindTitle(kind))}
         onChange={(e) => onSeek(Number(e.currentTarget.value))} />
     </div>
   );

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import type { SessionSpan } from "./model";
-import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, pinKindOf, wordHere, wordPlace, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
-import type { Histories, SessionPiece } from "./video";
+import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, pinKindOf, withBookmark, withoutBookmark } from "./panel-model";
+import type { Histories } from "./video";
 
 type C = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">;
 const change = (index: number, source: C["source"] = "editor", blockIds = ["a"]): C => ({ index, kind: "insert", source, blockIds });
@@ -87,24 +87,6 @@ describe("texts", () => {
     expect(brief("prva druga treća", 12)).toBe("prva druga …");
     expect(brief(" prva druga ", 12)).toBe("prva druga");
     expect(brief("abcdef", 3)).toBe("abc …");
-  });
-});
-
-describe("wordsOf", () => {
-  const piece = (kind: SessionPiece["kind"], t: string, ends: [number, number][], apart = false): SessionPiece =>
-    ({ kind, text: t, ends, apart, first: ends[0]?.[0] ?? 1, last: ends[ends.length - 1]?.[0] ?? 1 }) as unknown as SessionPiece;
-
-  it("cuts words with the changes that wrote them and starts a row where a paragraph is apart", () => {
-    const out = wordsOf(2, [piece("text", "ab cd", [[1, 3], [2, 5]]), piece("paste", "xy", [[3, 2]], true)]);
-    expect(out.total).toBe(3);
-    expect(out.rows).toHaveLength(2);
-    expect(out.rows[0]!.map((w) => [w.text, w.first, w.last])).toEqual([["ab", 1, 1], ["cd", 2, 2]]);
-    expect(out.rows[1]![0]).toMatchObject({ text: "xy", kind: "paste", last: 3 });
-    expect(wordHere(out.rows[0]![1]!, 2)).toBe(true);
-    expect(wordHere(out.rows[0]![1]!, 3)).toBe(false);
-    // The word a change stands in, counted over the sessions; for a change without words the last one written before it.
-    const later = wordsOf(3, [piece("text", "ef", [[7, 2]])]);
-    expect([1, 2, 3, 5, 7, 9].map((n) => wordPlace([out, later], n))).toEqual([0, 1, 2, 2, 3, 3]);
   });
 });
 

@@ -251,10 +251,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 
       const { seen } = await open(page, role, 5);
       await expect.poll(() => seen.summaries).toBeGreaterThan(0);
       await expect(page.locator('[data-key="paste-big"]')).toContainText("više od " + PASTE_THRESHOLD + " znakova");
-      // The bar names whose work it is to the teacher alone. The line is checked by its text, then taken out of both pictures.
+      // The bar names the work to both, and whose it is to the teacher alone. The line is checked by its text, then taken out of both pictures.
       const named = player(page).locator("[data-work]");
-      if (role === "teacher") await expect(named).toHaveText("Ogledni student, Seminarski rad „Ogledni rad za reprodukciju”");
-      else await expect(named).toHaveCount(0);
+      await expect(named).toHaveText(role === "teacher" ? "Ogledni student, Seminarski rad „Ogledni rad za reprodukciju”" : "Ogledni rad za reprodukciju");
       await page.addStyleTag({ content: "[data-rp-window] [data-work] { display: none !important; }" });
       for (const theme of themes) {
         await chooseTheme(page, theme);
