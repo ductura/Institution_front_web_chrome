@@ -78,7 +78,7 @@ describe("submission rules switches (NZ-4)", () => {
     expect(await applyRules(call, "a1", { ...defaultChoices, lateAllowed: false })).toEqual([]);
     expect(call).toHaveBeenCalledTimes(3);
     const failing = callOf((id) => id.includes("declaration") ? ok({ required: true, changedAt: null }) : { ok: false, status: 503, code: "unavailable" });
-    expect(await applyRules(failing, "a1", { ...defaultChoices, lateAllowed: false })).toEqual(["late"]);
+    expect(await applyRules(failing, "a1", { ...defaultChoices, lateAllowed: false })).toEqual(["lateUnconfirmed"]);
   });
 
   it("reads both switches, and either failing is unavailable", async () => {

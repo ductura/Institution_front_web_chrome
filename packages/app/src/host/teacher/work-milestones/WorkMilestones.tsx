@@ -27,6 +27,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const [editing, setEditing] = useState<MilestoneRow | null>(null);
   const [states, setStates] = useState<ReadonlyMap<string, StageEntry>>(new Map());
   const [revising, setRevising] = useState<MilestoneRow | null>(null);
+  const [approving, setApproving] = useState<MilestoneRow | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const alive = useRef(true);
@@ -47,7 +48,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
     if (result.kind === "signedOut") onSessionEnd?.();
     setRead(result);
   }, [call, documentId, onSessionEnd]);
-  useEffect(() => { setEditing(null); setRevising(null); setNotice(null); void load(); }, [load]);
+  useEffect(() => { setEditing(null); setRevising(null); setApproving(null); setNotice(null); void load(); }, [load]);
 
   // One answer of a review write: saved keeps the new entry; 409 and 404 read again; the rest is a message.
   const afterReview = (result: ReviewResult): boolean => {
@@ -69,6 +70,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
     const result = await approveStage(call, documentId, row.id);
     if (!alive.current) return;
     setReviewing(null);
+    setApproving(null);
     afterReview(result);
   };
 
@@ -94,7 +96,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
               <Stage entry={states.get(row.id.toLowerCase())} />
               {states.get(row.id.toLowerCase())?.state === "submitted" ? (
                 <>
-                  <Button aria-label={t.approveFor(row.title)} busy={reviewing === row.id} disabled={reviewing !== null} onClick={() => void approve(row)}>{reviewing === row.id ? t.approving : t.approve}</Button>
+                  <Button aria-label={t.approveFor(row.title)} disabled={reviewing !== null} onClick={() => setApproving(row)}>{t.approve}</Button>
                   <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
                 </>
               ) : null}
@@ -105,6 +107,15 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
         </ul>
       </WorkVersions>
       {notice !== null && <p role="alert">{notice}</p>}
+      {approving !== null && (
+        <Dialog open title={t.approveTitle(approving.title)} onClose={() => setApproving(null)} dismissible={reviewing === null}
+          actions={<>
+            <Button tone="quiet" onClick={() => setApproving(null)} disabled={reviewing !== null}>{t.cancel}</Button>
+            <Button onClick={() => void approve(approving)} busy={reviewing !== null}>{reviewing !== null ? t.approving : t.approve}</Button>
+          </>}>
+          <p>{t.approveExplain}</p>
+        </Dialog>
+      )}
       {revising !== null && <RevisionDialog key={revising.id} documentId={documentId} call={call} row={revising}
         onClose={() => setRevising(null)} onSessionEnd={onSessionEnd}
         onDone={(result) => { afterReview(result); setRevising(null); }} />}
