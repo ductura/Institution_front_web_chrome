@@ -1,6 +1,7 @@
 // WEB-V17-RUBRIC-MARK: the routes the marks use, through the shared client (no direct network calls).
 import type { createApi } from "@/client/api";
 
+import { sendWithKey } from "../../../shared/actions/request-key";
 import { settleWrite } from "../../../shared/actions/write-outcome";
 import type { Rubric, RubricCriterion } from "../../rubric/rubric-model";
 import type { Level, Mark } from "./rubric-marks-model";
@@ -57,15 +58,15 @@ export async function readRubricMarks(call: Call, documentId: string): Promise<M
 }
 
 /**
- * teacher.work-rubric-mark-for-submission.put for a submitted work, teacher.work-rubric-mark.put for one that was not
- * submitted. Saved only when the answer names the criterion that was sent.
+ * teacher.work-rubric-mark-for-submission.put for a submitted work, teacher.work-rubric-mark-for-draft.put for one that was
+ * not submitted; the server refuses the second once the work is submitted. Only the first takes a request key. Saved only when the answer names the criterion that was sent.
  */
 export async function saveMark(call: Call, documentId: string, criterionId: string, level: Level | null, note: string | null, expectedSubmissionId?: string): Promise<MarkSave> {
   const params = { documentId, criterionId };
-  const expected = (r: { body: { criterionId: string } }) => r.body.criterionId === criterionId;
   const sent = expectedSubmissionId === undefined
-    ? await settleWrite(() => call("teacher.work-rubric-mark.put", { params, query: undefined, body: { level, note } }), { expected })
-    : await settleWrite(() => call("teacher.work-rubric-mark-for-submission.put", { params, query: undefined, body: { level, note, expectedSubmissionId } }), { expected });
+    ? await settleWrite(() => call("teacher.work-rubric-mark-for-draft.put", { params, query: undefined, body: { level, note } }), { expected: (r) => r.body.criterionId === criterionId })
+    : await sendWithKey(`teacher.work-rubric-mark-for-submission.put:${documentId}:${criterionId}`, { level, note, expectedSubmissionId }, (requestKey) =>
+      call("teacher.work-rubric-mark-for-submission.put", { params, query: undefined, body: { level, note, expectedSubmissionId, requestKey } }), { expected: (r) => r.body.criterionId === criterionId });
   if (sent.kind === "unconfirmed") return sent;
   if (sent.kind === "done") return { kind: "saved", mark: { criterionId, level: sent.result.body.level, note: sent.result.body.note } };
   return { kind: sent.status === 401 ? "signedOut" : sent.status === 404 ? "gone" : sent.status === 409 ? "conflict" : "failed" };

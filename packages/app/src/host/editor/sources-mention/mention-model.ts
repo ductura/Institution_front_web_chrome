@@ -102,7 +102,7 @@ export function jumpTo(state: EditorState, pos: number): Transaction {
 }
 
 /** The sources of the work as entries "Autor (godina). Naslov" with whether any citation points at them (Literatura list). */
-export function listedSources(doc: Parameters<typeof documentSources>[0]): { id: string; entry: string; cited: boolean }[] {
+export function listedSources(doc: Parameters<typeof documentSources>[0]): { id: string; entry: string; cited: boolean; title?: string; byline?: string }[] {
   const cited = new Set(documentCitations(doc).map((c) => c.sourceId));
   const titles = new Map<string, string>();
   const list = doc?.attrs?.sources;
@@ -110,7 +110,10 @@ export function listedSources(doc: Parameters<typeof documentSources>[0]): { id:
     const s = raw as Record<string, unknown> | null;
     if (s && typeof s.id === "string" && typeof s.title === "string") titles.set(s.id, s.title);
   }
-  return documentSources(doc).map(({ id, label }) => ({ id, entry: `${label}. ${titles.get(id) ?? ""}`.trim(), cited: cited.has(id) }));
+  return documentSources(doc).map(({ id, label }) => {
+    const title = titles.get(id)?.trim() ?? "";
+    return { id, entry: `${label}. ${titles.get(id) ?? ""}`.trim(), cited: cited.has(id), ...(title === "" ? {} : { title, byline: label }) };
+  });
 }
 
 const PLAIN = "[izvor]";

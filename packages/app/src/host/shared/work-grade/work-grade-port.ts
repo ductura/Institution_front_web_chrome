@@ -1,7 +1,7 @@
 // NF-N-OCJENA-WEB: the routes of the working grade, through the shared client only (no direct network calls).
 import type { createApi } from "@/client/api";
 
-import { settleWrite } from "../actions/write-outcome";
+import { sendWithKey } from "../actions/request-key";
 import type { GradeEntry, PutBody } from "./work-grade-model";
 
 export type Call = ReturnType<typeof createApi>;
@@ -30,10 +30,13 @@ export async function readWorkGrade(call: Call, documentId: string): Promise<Gra
   }
 }
 
-/** The state changes only after the server confirmed (B-6): "saved" carries the server's answer. */
-/** `unconfirmed`: a lost answer or a 5xx, after which the grade may be saved. Every other kind but `saved` wrote nothing. */
+/**
+ * The state changes only after the server confirmed (B-6): "saved" carries the server's answer.
+ * `unconfirmed`: a lost answer or a 5xx, after which the grade may be saved; the same grade sent again keeps its key, so it is entered once. Every other kind but `saved` wrote nothing.
+ */
 export async function saveWorkGrade(call: Call, documentId: string, body: PutBody): Promise<GradeSave> {
-  const sent = await settleWrite(() => call("teacher.work-grade.put", { params: { documentId }, query: undefined, body }));
+  const sent = await sendWithKey(`teacher.work-grade.put:${documentId}`, body, (requestKey) =>
+    call("teacher.work-grade.put", { params: { documentId }, query: undefined, body: { ...body, requestKey } }));
   if (sent.kind === "unconfirmed") return sent;
   if (sent.kind === "refused") {
     if (sent.status === 401) return { kind: "signedOut" };

@@ -42,7 +42,6 @@ export const tableHr = {
   actionRefused: "Ta izmjena tablice nije moguća (tablica mora imati barem jedan redak i stupac i najviše ćelija koliko dokument dopušta).",
   editMenu: "Uredi tablicu…",
   editTitle: "Uredi tablicu",
-  editHint: "Novi redci i stupci dolaze na kraj. Ako smanjite tablicu, brišu se zadnji redci i stupci s njihovim tekstom.",
   editKeepOne: "Zadrži najmanje jednu ćeliju.",
   // The sample's four entries of "Uredi tablicu".
   addRow: "Dodaj redak ispod",

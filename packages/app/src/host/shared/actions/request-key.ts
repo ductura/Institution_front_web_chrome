@@ -40,6 +40,14 @@ function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
   if (known && slots.get(operation) === slot) slots.delete(operation);
 }
 
+/** `useRequestKey` for a write outside a component: the content is the one sent now. */
+export async function sendWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> {
+  const slot = take(operation, content);
+  const outcome = await settleWrite(() => write(slot.key), options);
+  settle(operation, slot, outcome);
+  return outcome;
+}
+
 /**
  * `const send = useRequestKey("institution.course-assignments.post", content)`, then
  * `await send((requestKey) => api("institution.course-assignments.post", { ..., body: { ...content, requestKey } }))`.
@@ -49,11 +57,6 @@ function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
 export function useRequestKey(operation: string, content: unknown) {
   const latest = useRef({ operation, content });
   useEffect(() => { latest.current = { operation, content }; });
-  return useCallback(async <R extends AnyAnswer>(write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> => {
-    const now = latest.current;
-    const slot = take(now.operation, now.content);
-    const outcome = await settleWrite(() => write(slot.key), options);
-    settle(now.operation, slot, outcome);
-    return outcome;
-  }, []);
+  return useCallback(<R extends AnyAnswer>(write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> =>
+    sendWithKey(latest.current.operation, latest.current.content, write, options), []);
 }

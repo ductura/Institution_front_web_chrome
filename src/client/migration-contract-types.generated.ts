@@ -113,6 +113,7 @@
 // teacher.work-grade.put and teacher.work-rubric-mark-for-submission.put (requestKey), institution.admin-actions.page.get, institution.operator-actions.get and ops.operator-actions.get (description of the answer) from Institution_server 08f0bf2f (API 1.433.0). requestKey is optional and no caller sends it yet.
 // institution.admin-actions-second.page.get, institution.operator-actions-second.get, ops.operator-actions-second.get (every kind of action the log holds, new) from Institution_server 08f0bf2f (API 1.433.0). No page reads them yet.
 // Faza 3: work.review-second.post from Institution_server 7e5e10678 (API 1.430.0).
+// ARH-C1: teacher.work-rubric-mark-for-draft.put from Institution_server 08f0bf2f (API 1.433.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6000,5 +6001,12 @@ export type MigrationOperations = {
     body: { "approve": boolean };
     success: { status: 200; body: { "id": string; "status": "approved" | "rejected"; "inForceAt": string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "unavailable";
+  };
+  "teacher.work-rubric-mark-for-draft.put": {
+    params: { "documentId": string; "criterionId": string };
+    query: undefined;
+    body: { "level": 0 | 1 | 2 | null; "note": string | null };
+    success: { status: 200; body: { "criterionId": string; "level": 0 | 1 | 2 | null; "note": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "conflict" | "invalid_input" | "unavailable" | "forbidden";
   };
 };

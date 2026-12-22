@@ -3,17 +3,19 @@
 // server's answer. On the submissions page: the state of each work and "Objavi pripremljeno" over the selection.
 // Fake API, invented people, keyboard only where it counts, axe against WCAG A and AA.
 import AxeBuilder from "@axe-core/playwright";
-import { readFileSync } from "node:fs";
 
 import { BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { fakeServer } from "./a11y/fake-server";
 import { expect, test, type Page } from "./fixtures/test";
 import { openWorkFolds } from "./fixtures/folds";
+import { submitted, submittedWork } from "./fixtures/submitted-work";
 
 const ASSIGNMENT = "a5000000-0000-4000-8000-000000000001";
 const ANA = "b6000000-0000-4000-8000-000000000001";
 const SIME = "b6000000-0000-4000-8000-000000000002";
 const DOCUMENT = "izmisljeni-rad-ana";
+const ANA_SUBMISSION = "d7000000-0000-4000-8000-000000000001";
+const SIME_SUBMISSION = "d7000000-0000-4000-8000-000000000002";
 const PUBLISHED_AT = "2026-12-13T10:00:00.000Z";
 const NOTE = "Ogledna privatna bilješka.";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -25,29 +27,19 @@ async function axeClean(page: Page) {
   expect(results.violations.filter((v) => BLOCKING.includes(v.impact ?? ""))).toEqual([]);
 }
 
-type Vector = { route: string; name: string; response?: { body?: Record<string, unknown> } };
-const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as Vector[];
-const teacherProfile = vectors.find(({ route, name }) => route === "profile.me.get" && name === "teacher-without-name")?.response?.body;
-
 test("work page: private note apart, confirmation before sending, 'Objavljeno' only from the server's answer, axe clean", async ({ page }) => {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...teacherProfile, roles: ["teacher"] } }));
-  await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
-  await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
-  await page.route("**/api/v1/teacher/works/*", (route) => route.fulfill({ json: {
-    documentId: new URL(route.request().url()).pathname.split("/").at(-1), studentId: ANA, studentName: "Ana Kovač",
-    assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
-  } }));
-  await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/rubric`, (route) => route.fulfill(json({ version: 1, criteria })));
-  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/rubric`, (route) => route.fulfill(json({
+  await submittedWork(page);
+  await page.route(`**/api/v1/teacher/assignments/${submitted.assignmentId}/rubric`, (route) => route.fulfill(json({ version: 1, criteria })));
+  await page.route(`**/api/v1/teacher/works/${submitted.documentId}/rubric`, (route) => route.fulfill(json({
     rubricVersion: 1, marks: [{ criterionId: "struktura", level: 2, note: NOTE }, { criterionId: "argument", level: 0, note: null }],
   })));
   const sent: Record<string, unknown>[] = [];
-  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/assessment-publication`, (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    sent.push(body);
+  await page.route(`**/api/v1/teacher/works/${submitted.documentId}/assessment-publication`, (route) => {
+    const { expectedSubmissionId, ...body } = route.request().postDataJSON() as Record<string, unknown>;
+    sent.push({ ...body, expectedSubmissionId });
     return route.fulfill(json({ id: "c1000000-0000-4000-8000-000000000001", replaces: null, publishedAt: PUBLISHED_AT, ...body }));
   });
-  await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}`);
+  await page.goto(`/aplikacija/nastavnik/rad/${submitted.documentId}`);
   await openWorkFolds(page);
 
   const card = page.getByRole("region", { name: "Objava studentu" });
@@ -68,23 +60,18 @@ test("work page: private note apart, confirmation before sending, 'Objavljeno' o
 
   await dialog.getByRole("button", { name: "Objavi studentu" }).click();
   await expect(card.getByTestId("objava-stanje")).toHaveText(/^Objavljeno 13\. ?12\. ?2026/);
-  expect(sent).toEqual([{ rubricVersion: 1, selectedLevels: [{ criterionId: "struktura", level: 2 }], feedback: "Struktura je jasna." }]);
+  expect(sent).toEqual([{ rubricVersion: 1, selectedLevels: [{ criterionId: "struktura", level: 2 }], feedback: "Struktura je jasna.", expectedSubmissionId: submitted.submissionId }]);
   expect(JSON.stringify(sent)).not.toContain(NOTE);
   await expect(card.getByRole("button", { name: "Objavi ispravak" })).toBeVisible();
   await axeClean(page);
 });
 
 test("work page: a server failure shows no 'Objavljeno'", async ({ page }) => {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...teacherProfile, roles: ["teacher"] } }));
-  await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
-  await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
-  await page.route("**/api/v1/teacher/works/*", (route) => route.fulfill({ json: {
-    documentId: DOCUMENT, studentId: ANA, studentName: "Ana Kovač", assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
-  } }));
-  await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/rubric`, (route) => route.fulfill(json({ version: 1, criteria })));
-  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/rubric`, (route) => route.fulfill(json({ rubricVersion: 1, marks: [{ criterionId: "argument", level: 1, note: null }] })));
-  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/assessment-publication`, (route) => route.fulfill(json({ code: "unavailable" }, 503)));
-  await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}`);
+  await submittedWork(page);
+  await page.route(`**/api/v1/teacher/assignments/${submitted.assignmentId}/rubric`, (route) => route.fulfill(json({ version: 1, criteria })));
+  await page.route(`**/api/v1/teacher/works/${submitted.documentId}/rubric`, (route) => route.fulfill(json({ rubricVersion: 1, marks: [{ criterionId: "argument", level: 1, note: null }] })));
+  await page.route(`**/api/v1/teacher/works/${submitted.documentId}/assessment-publication`, (route) => route.fulfill(json({ code: "unavailable" }, 503)));
+  await page.goto(`/aplikacija/nastavnik/rad/${submitted.documentId}`);
   await openWorkFolds(page);
   const card = page.getByRole("region", { name: "Objava studentu" });
   await card.getByRole("checkbox", { name: "Argument: Razvijena" }).check();
@@ -105,6 +92,9 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
     { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, submitted: true, requestedMinute: "2026-12-15T22:00:00.000Z", afterDeadline: false, evidenceRecord: null },
   ] })));
   await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/rubric`, (route) => route.fulfill(json({ version: 2, criteria })));
+  await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/submission-ids`, (route) => route.fulfill(json({
+    items: (route.request().postDataJSON() as { documentIds: string[] }).documentIds.map((documentId) => ({ documentId, revision: 1, submissionId: documentId === DOCUMENT ? ANA_SUBMISSION : SIME_SUBMISSION })),
+  })));
   const sent: Record<string, unknown>[] = [];
   await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/assessment-publications`, (route) => {
     const body = route.request().postDataJSON() as { rubricVersion: number; works: { documentId: string; feedback: null }[] };
@@ -129,7 +119,7 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   await axeClean(page);
   await dialog.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(dialog.getByTestId("objava-result").getByRole("listitem")).toHaveText([/^Ana Kovač: objavljeno 13\. ?12\. ?2026/]);
-  expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }] }]);
+  expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }], expectedSubmissionIds: [ANA_SUBMISSION] }]);
   await axeClean(page);
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(states.nth(1)).toHaveText(/^Objava: Objavljeno 13\. ?12\. ?2026/);

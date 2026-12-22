@@ -1,15 +1,13 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 
-import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, test } from "./fixtures/test";
 import { openWorkFolds } from "./fixtures/folds";
 import { shownSubmissionHr as shown } from "../src/host/teacher/work/shown-submission.messages.hr";
 import { workGradeHr as t } from "../src/host/teacher/work/rubric/messages.hr";
 import { studentGradeHr as st } from "../src/host/student/rubric/messages.hr";
 import { me } from "./fixtures/me";
+import { signed, submitted, submittedWork } from "./fixtures/submitted-work";
 
 // NF-N-OCJENA-WEB: the working grade of a work on a stand-in API. Invented work and people only.
 const ASSIGNMENT = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c6a";
@@ -17,35 +15,6 @@ const DOCUMENT = "dokument-izmisljenog-rada-ocjena";
 type Vector = { route: string; name: string; response?: { body?: Record<string, unknown> } };
 const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as Vector[];
 const receiptKeys = vectors.find(({ route, name }) => route === "evidence.open.post" && name === "opened")?.response?.body?.receiptKeys;
-const teacherProfile = vectors.find(({ route, name }) => route === "profile.me.get" && name === "teacher-without-name")?.response?.body;
-
-// The submitted work the teacher grades is the signed receipt's own, and its text is on screen.
-const signed = vectors.find(({ route, response }) => route === "teacher.submission-receipt.get" && response?.body?.state === "potvrdeno")!.response!.body as
-  { receipt: { payload: { documentId: string; principalId: string; assignmentId: string; submissionId: string; revision: number } } };
-const submitted = signed.receipt.payload;
-const manuscript = JSON.parse(REVISION_ZERO_JCS);
-manuscript.nodes[0].children = [{ type: "text", marks: [], text: "Ogledni odlomak o gradskim vrtovima." }];
-const snapshot = canonicalizeJcs(manuscript);
-
-async function submittedWork(page: Page, receipt: () => unknown = () => signed) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...teacherProfile, roles: ["teacher"] } }));
-  await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
-  await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
-  await page.route("**/api/v1/teacher/works/" + submitted.documentId, (route) => route.fulfill({ json: {
-    documentId: submitted.documentId, studentId: submitted.principalId, studentName: "Ivana Ogledna",
-    assignmentId: submitted.assignmentId, state: "predano", prevDocumentId: null, nextDocumentId: null,
-  } }));
-  await page.route("**/api/v1/live/" + submitted.documentId, (route) => route.fulfill({
-    contentType: "application/json", body: snapshot,
-    headers: { etag: `"${createHash("sha256").update(snapshot).digest("hex")}"`, "ductus-live-state": "submitted" },
-  }));
-  await page.route("**/api/v1/works/" + submitted.documentId + "/versions*", (route) => route.fulfill({ json: {
-    versions: [{ kind: "submission", revision: submitted.revision, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
-    nextBeforeRevision: null,
-  } }));
-  await page.route(`**/api/v1/teacher/assignments/${submitted.assignmentId}/students/${submitted.principalId}/submission`,
-    (route) => route.fulfill({ json: receipt() }));
-}
 
 const entry = (over: object) => ({ id: "11111111-1111-4111-8111-111111111111", grade: "3", previousGrade: null, reason: null, published: false, justificationId: null, authorId: "aaaaaaaa-0000-4000-8000-000000000009", recordedAt: "2026-12-01T10:00:00.000Z", ...over });
 
@@ -53,10 +22,10 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await submittedWork(page);
   let current: ReturnType<typeof entry> | null = null;
   const history: ReturnType<typeof entry>[] = [];
-  const sent: unknown[] = [];
+  const sent: { requestKey?: string }[] = [];
   await page.route("**/api/v1/teacher/works/" + submitted.documentId + "/grade", async (route) => {
     if (route.request().method() === "PUT") {
-      const body = route.request().postDataJSON() as { grade: string; reason: string | null; publish: boolean };
+      const body = route.request().postDataJSON() as { grade: string; reason: string | null; publish: boolean; requestKey?: string };
       sent.push(body);
       current = entry({ id: `22222222-2222-4222-8222-22222222222${history.length}`, grade: body.grade, previousGrade: current?.grade ?? null, reason: body.reason, published: body.publish, recordedAt: `2026-12-0${history.length + 2}T10:00:00.000Z` });
       history.push(current);
@@ -84,9 +53,11 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await expect(card.getByText(t.saved)).toBeVisible();
   await expect(card.getByText(t.savedUnseen)).toHaveCount(0);
   expect(sent).toEqual([
-    { grade: "3", reason: null, publish: false, expectedSubmissionId: submitted.submissionId },
-    { grade: "4", reason: "Dorađen zaključak.", publish: true, expectedSubmissionId: submitted.submissionId },
+    { grade: "3", reason: null, publish: false, expectedSubmissionId: submitted.submissionId, requestKey: expect.any(String) },
+    { grade: "4", reason: "Dorađen zaključak.", publish: true, expectedSubmissionId: submitted.submissionId, requestKey: expect.any(String) },
   ]);
+  // Every press is its own write: two different grades never share a key.
+  expect(new Set(sent.map(({ requestKey }) => requestKey)).size).toBe(2);
   await expect(card.getByText("Razlog: Dorađen zaključak.")).toBeVisible();
   await expect(card.locator("ul li")).toHaveCount(2);
 

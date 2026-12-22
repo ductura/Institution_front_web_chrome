@@ -82,10 +82,11 @@ export async function readTeacherExerciseRubric(call: Api, documentId: string): 
 
 type PublishResult = Failure | { kind: "published" | "conflict" | "invalid" | "unconfirmed" };
 
-export async function publishExerciseRubric(call: Api, documentId: string, input: PublicationInput): Promise<PublishResult> {
+/** `expectedSubmissionId`: the submission the teacher had on screen, null when the work was shown as not submitted (ARH-C1). */
+export async function publishExerciseRubric(call: Api, documentId: string, input: PublicationInput, expectedSubmissionId: string | null): Promise<PublishResult> {
   try {
     const result = await call("teacher.exercise-rubric-publication.put", {
-      params: { documentId }, query: undefined, body: input,
+      params: { documentId }, query: undefined, body: { ...input, expectedSubmissionId },
     });
     if (!result.ok) {
       if (result.status === 409) return { kind: "conflict" };

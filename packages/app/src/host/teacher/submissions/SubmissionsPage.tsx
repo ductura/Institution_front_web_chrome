@@ -26,7 +26,6 @@ import { useStudentNames } from "./names";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
-import type { ObjavaCall } from "./objava/contract";
 import { objavaPort } from "./objava/port";
 
 export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string }) {
