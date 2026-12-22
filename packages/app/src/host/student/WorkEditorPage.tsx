@@ -305,7 +305,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 {/* Keep Drive actions in the always available work group, inside the viewport. */}
                 <GdocsHost documentId={documentId} />
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
-                <RevisionActionsHost documentId={documentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
+                <RevisionActionsHost documentId={documentId} assignmentId={assignmentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
                 <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} onNavigate={(href) => router.push(href)} />
@@ -367,7 +367,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
               <PasteWhatHost documentId={documentId} workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
-              <WorkHistoryHost documentId={documentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")} />
+              <WorkHistoryHost documentId={documentId} assignmentId={assignmentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />

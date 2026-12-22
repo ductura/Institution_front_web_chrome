@@ -10,7 +10,7 @@ import { citationRange, insertCitation } from "../citations/citation-document";
 import { toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
-import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
+import { requestWorkCompare, requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { FOCUS_EXIT_TITLE } from "./command-glyphs";
 import { readingSettingsHr } from "../../../../packages/app/src/host/editor/reading-settings/messages.hr";
@@ -129,7 +129,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
     action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
-    ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkHistory(); }), text.compareHint)] : []),
+    ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkCompare(); }), text.compareHint)] : []),
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
     action("customise", text.customise, later(() => { requestToolbar("customise"); })),
     // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.

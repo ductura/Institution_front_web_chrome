@@ -1,5 +1,7 @@
 // WEB-2131 (par-e-traka): the Croatian text of the toolbar's behaviour (customising, tool tips, the context
 // button, the quick tools on a phone, the text size, the right-click menu). Taken from INVENTAR-editor §2.6 (toolbar2, more2).
+import { pluralHr } from "@/lib/i18n/hr";
+
 export const toolbarBehaviourHr = {
   // The sample's name of the row's "⋯" (workspace.js renderTools).
   more: "Svi alati i naredbe",
@@ -120,7 +122,23 @@ export const toolbarBehaviourHr = {
   exportEvidence: "Preuzmi svoju evidenciju",
   exportEvidenceHint: "nije predaja",
   viewToc: "Sadržaj na listu",
-  viewDiff: "Promjene od predaje mentoru",
+  viewDiff: "Izmjene od zadnje predaje",
+  diffLoading: "Učitavam zadnju predaju…",
+  diffPrevious: "Prethodna izmjena",
+  diffNext: "Sljedeća izmjena",
+  diffPlace: (label: string, n: number, of: number) => `${label}, izmjena ${n} od ${of}`,
+  diffNoHeading: "Tekst rada",
+  diffShow: "Pokaži u radu",
+  diffRemoved: "Odlomak je uklonjen.",
+  diffWasNot: "Ovog odlomka nije bilo.",
+  diffBefore: "Prije",
+  diffAfter: "Sada",
+  diffDeleted: (n: number) => `izbrisano ${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`,
+  diffAdded: (n: number) => `dodano ${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`,
+  diffSame: "Tekst odlomaka jednak je predanoj kopiji.",
+  diffScope: "Uspoređuje se tekst odlomaka prema njihovim oznakama. Oblikovanje i sam redoslijed odlomaka nisu uključeni.",
+  diffSubmit: "Predaja rada",
+  diffHistory: "Povijest rada",
   viewHistory: "Povijest rada",
   viewShortcuts: "Prečaci",
   viewFirstLines: "Prvi redovi",

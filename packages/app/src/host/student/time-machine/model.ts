@@ -108,9 +108,12 @@ export function versionText(document: string): VersionText {
   return { kind: "ready", blocks };
 }
 
-/** Newest first, one entry per revision. */
+/** Newest first, one entry per revision; a submission stays one when a point of the same revision is listed too. */
 export function orderVersions(versions: readonly Version[]): readonly Version[] {
-  const byRevision = new Map(versions.map((v) => [v.revision, v]));
+  const byRevision = new Map<number, Version>();
+  for (const v of versions) {
+    if (v.kind === "submission" || byRevision.get(v.revision)?.kind !== "submission") byRevision.set(v.revision, v);
+  }
   return [...byRevision.values()].sort((a, b) => b.revision - a.revision);
 }
 
