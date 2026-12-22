@@ -298,6 +298,66 @@ describe("MessagesView in the browser", () => {
     expect(field(t.start.message).value).toBe("Dobar dan.");
   });
 
+  it("a form whose conversation is being started cannot be cancelled, and a refusal is said in it", async () => {
+    let answer: (a: Answer) => void = () => {};
+    const api = apiOf(teacherRoutes({ "messages.conversations.post": () => new Promise<Answer>((resolve) => { answer = resolve; }) as unknown as Answer }));
+    await render(api.call);
+    await click(button(t.start.open));
+    await click(checkbox("Ana Anić"));
+    await type(field(t.start.message), "Dobar dan.");
+    await click(button(t.start.submit));
+    await press(field(t.start.message), "Escape");
+    await click(button(t.start.close));
+    await click(button(t.start.open));
+    expect((button(t.start.close) as HTMLButtonElement).disabled).toBe(true);
+    expect(field(t.start.message).value).toBe("Dobar dan.");
+    await act(async () => { answer(fail(404, "not_found")); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.start.notFound);
+    await press(field(t.start.message), "Escape");
+    expect(host.querySelector("#novi-razgovor")).toBeNull();
+  });
+
+  it("older messages or conversations that cannot be read are said, until a retry reads them", async () => {
+    const stored = range(1, 55).map(text60);
+    const serve = threadServer(stored);
+    let broken = true;
+    const older = (input: { query?: unknown }) => broken && (input.query as { before?: string }).before !== undefined;
+    const lines = range(1, 55).map((n) => ({ ...GROUP, conversationId: uid("cccc", n), title: `Razgovor ${n}` }));
+    const api = apiOf(teacherRoutes({
+      "messages.conversations.get": (_, input: { query?: unknown }) => {
+        if (older(input)) return fail(503, "unavailable");
+        const { items, nextBefore } = pageOf(lines, (c) => c.conversationId, input.query);
+        return ok({ conversations: structuredClone(items), nextBefore });
+      },
+      "messages.conversation-messages.get": (n, input: { query?: unknown }) => (older(input) ? fail(503, "unavailable") : serve(n, input)),
+    }));
+    await render(api.call, C1);
+    const alerts = () => [...host.querySelectorAll('[role="alert"]')].map((p) => p.textContent);
+    expect(alerts()).toEqual([]);
+    await click(button(t.more));
+    await click(button(t.thread.older));
+    expect(alerts()).toEqual([t.moreFailed, t.thread.olderFailed]);
+    broken = false;
+    await click(button(t.more));
+    await click(button(t.thread.older));
+    expect(alerts()).toEqual([]);
+    expect(bodies()).toHaveLength(55);
+  });
+
+  it("a group of one student proposes no title, so the pair's own conversation is used", async () => {
+    const api = apiOf(teacherRoutes({
+      "teacher.course-students.get": () => ok({ students: [STUDENTS.students[0]] }),
+      "messages.conversations.post": () => fail(404, "not_found"),
+    }));
+    await render(api.call);
+    await click(button(t.start.open));
+    await click(checkbox("Ogledni kolegij · Grupa A"));
+    expect(field(t.start.titleLabel).value).toBe("");
+    await type(field(t.start.message), "Dobar dan.");
+    await click(button(t.start.submit));
+    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan." });
+  });
+
   it("after a sent message a quiet thread is read again at once", async () => {
     const api = apiOf(teacherRoutes({ "messages.conversation-messages.post": () => ok({ message: msg(3, ME, "Može.", "2026-12-14T09:02:00.000Z") }, 201) }));
     await render(api.call, C1);
