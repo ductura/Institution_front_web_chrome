@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import { useLocale } from "../../../i18n";
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { kindOptions } from "../kind-names";
 import { operatorActionsMessages as t } from "./messages.hr";
 import { readOperatorActions, type OperatorActionEntry, type OperatorActionsState } from "./read";
@@ -93,7 +94,7 @@ function ActionsList({ entries, truncated, filter, page, onFilter, onReset, onPa
               caption={t.table} columns={columns} summaryColumn="action" rows={matching} range={{ start: view.from - 1, end: view.to }} rowKey={(row) => row.id} empty="" />
             <p role="status">{t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(view.total))}</p>
             {view.pages > 1 && (
-              <nav aria-label={t.paging}>
+              <nav className={fields.actions} aria-label={t.paging}>
                 <Button type="button" disabled={view.page === 1} onClick={() => onPage(view.page - 1)}>{t.previous}</Button>
                 <span>{t.pageOf.replace("{page}", String(view.page)).replace("{pages}", String(view.pages))}</span>
                 <Button type="button" disabled={view.page === view.pages} onClick={() => onPage(view.page + 1)}>{t.next}</Button>

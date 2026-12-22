@@ -7,6 +7,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { expectSpacedPager } from "./fixtures/pager";
 
 // The operator and the application's administrator are no roles of the institution: the session carries each as a field of its own (SRV #1865).
 const ME = (accounts: string[]) => me({
@@ -237,18 +238,7 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
     return [box(count).top - box(table).bottom, box(note).top - box(count).bottom, box(nav).top - box(note).bottom];
   });
   for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
-  // "Stranica 1 od 3" stands apart from its buttons, side by side or wrapped.
-  const wide = page.viewportSize()!;
-  for (const width of [1440, 400]) {
-    await page.setViewportSize({ width, height: wide.height });
-    const apart = await page.getByRole("navigation", { name: "Stranice dnevnika radnji" }).evaluate((nav) => {
-      const boxes = [...nav.children].map((el) => el.getBoundingClientRect());
-      return boxes.slice(1).map((box, n) => Math.max(box.left - boxes[n]!.right, box.top - boxes[n]!.bottom));
-    });
-    expect(apart).toHaveLength(2);
-    for (const gap of apart) expect(gap, `${width} px`).toBeGreaterThanOrEqual(8);
-  }
-  await page.setViewportSize(wide);
+  await expectSpacedPager(page, "Stranice dnevnika radnji");
   // Over one server page the columns do not sort, and the page says why.
   const note = page.getByText("Najnovije radnje su prve. Za razvrstavanje suzite popis filtrima.");
   await expect(note).toBeVisible();
@@ -300,6 +290,17 @@ for (const width of [400, 1440]) {
     expect(await serious(page)).toEqual([]);
   });
 }
+
+test("ARH-S9d: the pages of the operator's actions on the institution are spaced from their buttons", async ({ page }) => {
+  await fakeServer(page, ["institution_admin"]);
+  await answer(page, "/api/v1/institution/operator-actions", 200, { truncated: false, entries: Array.from({ length: 60 }, (_, n) => ({
+    entryId: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`, operatorId: "abcdef12-0000-4000-8000-000000000001", action: "app_state", outcome: "succeeded",
+    at: new Date(Date.UTC(2026, 11, 20, 9) - n * 3_600_000).toISOString(), institutionId: "00000000-0000-4000-8000-00000000000a",
+  })) });
+  await page.goto("/aplikacija/ustanova/radnje-operatera");
+  await expect(page.getByText("Stranica 1 od 3")).toBeVisible();
+  await expectSpacedPager(page, "Stranice zapisa");
+});
 
 test("OA-3, OA-7: empty, error with a retry, and no authority are each said in words", async ({ page }) => {
   await fakeServer(page, ["institution_admin"]);
