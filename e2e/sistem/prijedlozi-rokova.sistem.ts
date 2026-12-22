@@ -7,7 +7,7 @@
 // invented proposals with source and SHA-256, confirms one and rejects the other (through the dialog); axe on the card.
 import { expect, test } from '@playwright/test';
 
-import { proposalMessages as t } from '../../packages/app/src/host/admin/faculty-exam-terms/messages.hr';
+import { proposalMessages as t } from '../../packages/app/src/host/institution/faculty-exam-terms/messages.hr';
 import { axe } from '../support/axe.js';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, expectDemoSession, signInThroughPreloader } from './student';

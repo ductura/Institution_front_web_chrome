@@ -15,11 +15,13 @@ const { assignmentId, principalId: studentId, revision } = receipt.payload;
 const teacherWork = "/api/v1/teacher/works/" + V4_DOCUMENT_ID;
 const teacherReceipt = "/api/v1/teacher/assignments/" + assignmentId + "/students/" + studentId + "/submission";
 const studentReceipt = "/api/v1/student/assignments/" + assignmentId + "/submission";
+const teacherHistory = "/api/v1/teacher/assignments/" + assignmentId + "/students/" + studentId + "/submission-history";
+const studentHistory = "/api/v1/student/assignments/" + assignmentId + "/submission/history";
 const evidence = "/api/v1/evidence/replay";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it.each(["student", "teacher"] as const)("%s follows only the confirmed edition through a revision cycle", async role => {
+it.each(["student", "teacher"] as const)("%s follows only submitted editions through a revision cycle", async role => {
   const first = "Prva predaja.";
   const edited = "Dorađena predaja.";
   const record = await buildRecordV4([[typeAtV4(1, first)], [s => s.tr.insertText(edited, 1, first.length + 1)]]);
@@ -34,6 +36,7 @@ it.each(["student", "teacher"] as const)("%s follows only the confirmed edition 
   };
   let segmentCount = 1;
   let submission: Awaited<ReturnType<typeof confirmed>> | { state: "none" } | { state: "ceka"; revision: number; requestedAt: string } = await confirmed(1);
+  let unreceipted = false;
   const calls: string[] = [];
   vi.stubGlobal("location", { origin: "http://localhost" });
   vi.stubGlobal("fetch", async (input: URL | Request | string) => {
@@ -44,21 +47,32 @@ it.each(["student", "teacher"] as const)("%s follows only the confirmed edition 
       state: submission.state === "none" ? "nije_predano" : "predano", prevDocumentId: null, nextDocumentId: null,
     });
     if (path === teacherReceipt || path === studentReceipt) return Response.json(submission);
+    if (path === teacherHistory || path === studentHistory) {
+      const events = [];
+      for (const attempt of [1, 2]) {
+        const { receipt: signed } = await confirmed(attempt);
+        const { submissionId, revision: edition } = signed.payload;
+        events.push({ kind: "submission", id: submissionId, attempt, submissionId, revision: edition,
+          at: "2026-12-20T21:14:05.123Z", afterDeadline: false, receipt: attempt === 1 && unreceipted ? null : signed });
+      }
+      return Response.json(role === "teacher" ? { events } : { withdrawalAllowed: false, dueAt: "2026-12-20T22:59:00.000Z", events });
+    }
     if (path === evidence) return Response.json({
       replayFormat: REPLAY_PAGE_FORMAT, segmentCount, head: { segmentCount, segmentHash: record.hashes[segmentCount - 1] },
       from: 0, next: null, startDocument: V4_START_JCS, segments: record.segments.slice(0, segmentCount), resumeDocuments: {},
     });
     return new Response(null, { status: 404 });
   });
-  const read = async (edition: number, expected: "ok" | "unavailable", readsEvidence: boolean) => {
+  const read = async (edition: number, expected: "ok" | "unavailable", readsEvidence: boolean, total = segmentCount, readsHistory = false) => {
     calls.length = 0;
     const outcome = await readReceiptReplay(V4_DOCUMENT_ID, edition, { role, assignmentId }, () => true);
     const routes = role === "teacher" ? [teacherWork, teacherReceipt] : [studentReceipt];
+    if (readsHistory) routes.push(role === "teacher" ? teacherHistory : studentHistory);
     expect(calls).toEqual(readsEvidence ? [...routes, evidence] : routes);
     expect(outcome.kind).toBe(expected);
     if (outcome.kind !== "ok") return;
-    expect(outcome.player.total).toBe(segmentCount);
-    for (let i = 1; i <= segmentCount; i++) expect(outcome.player.documentAt(i)).toEqual(record.ends[i - 1]!.toJSON());
+    expect(outcome.player.total).toBe(total);
+    for (let i = 1; i <= total; i++) expect(outcome.player.documentAt(i)).toEqual(record.ends[i - 1]!.toJSON());
   };
 
   await read(revision, "ok", true);
@@ -70,6 +84,8 @@ it.each(["student", "teacher"] as const)("%s follows only the confirmed edition 
   submission = { state: "ceka", revision: revision + 1, requestedAt: receipt.payload.requestedAt };
   await read(revision + 1, "unavailable", false);
   submission = await confirmed(2);
-  await read(revision, "unavailable", false);
+  await read(revision, "ok", true, 1, true); // The earlier edition, only up to its own end.
+  unreceipted = true; // With no receipt in the history nothing is played in its place.
+  await read(revision, "unavailable", false, 1, true);
   await read(revision + 1, "ok", true);
 });

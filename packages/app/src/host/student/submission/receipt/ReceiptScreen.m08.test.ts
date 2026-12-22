@@ -83,3 +83,10 @@ it("M08: opened again, the receipt is the same page, drawn from the same data, w
   await render(screen({ read: late }));
   expect(heading()).toMatch(/, nakon roka$/);
 });
+
+it("ARH-G5: checking on a submission that waits for its receipt reads it again, not only its own address", async () => {
+  const onRetry = vi.fn();
+  await render(screen({ read: { kind: "ceka", revision: 3, requestedAt: "2026-11-12T20:15:00.123456Z" }, onRetry }));
+  act(() => link(t.check).click());
+  expect(onRetry).toHaveBeenCalledTimes(1);
+});

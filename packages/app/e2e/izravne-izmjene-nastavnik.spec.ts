@@ -1,6 +1,6 @@
 // PM2-R04 (M6.4): the teacher's "Izravne izmjene" card on the live work page. The setting is read from
-// work.direct-edit.get; the server has no route for the teacher's text yet (TODO(ugovor)), so the card is hidden
-// (ED-NASTAVNIK-UZIVO) until TEACHER_EDIT_WRITABLE is true, so a dead area is never shown. Every person, text and identifier is invented.
+// work.direct-edit.get and an edit is sent as a suggestion (ARH-E6, D-34), but the student's editor does not apply it
+// by itself yet, so the card is hidden (ED-NASTAVNIK-UZIVO) until TEACHER_EDIT_WRITABLE is true, so a dead area is never shown. Every person, text and identifier is invented.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
 import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
@@ -33,7 +33,7 @@ const settings: { name: string; setting: { status: number; json: unknown } }[] =
 ];
 
 for (const { name, setting } of settings) {
-  test(`PM2-R04: ${name}: while the server has no write route the card is not drawn and the setting is not asked for`, async ({ page }) => {
+  test(`PM2-R04: ${name}: while direct edits are switched off the card is not drawn and the setting is not asked for`, async ({ page }) => {
     const asked: string[] = [];
     page.on("request", (request) => { if (request.url().includes("/direct-edit")) asked.push(request.url()); });
     await teacher(page, setting);
