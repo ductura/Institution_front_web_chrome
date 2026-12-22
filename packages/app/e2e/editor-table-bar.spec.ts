@@ -65,6 +65,7 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
   await dialog.getByLabel("Naslov tablice").fill("Sintetična tablica mlinova");
+  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
   await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nSintetični mlin | 1901");
   await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
   await expect(dialog).toHaveCount(0);
