@@ -108,6 +108,7 @@
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
 // ZEL-WEB-IZVADAK-1430: work.milestones.approve.post, work.milestones.request-revision.post, teacher.exercise-rubric-publication.put, teacher.assessment-publication.post, teacher.assessment-publications.post, teacher.comments-publish.post, teacher.work-grade.put, teacher.defence.post, teacher.work-conclusion-draft.put, teacher.work-conclusion-packages.post, institution.operator-actions.get, ops.operator-actions.get from Institution_server 4bec7dca (API 1.430.0). The new request fields are optional and no caller sends them yet.
+// work.changes-since-review-structured.get (columnWidths, API 1.431.0) and teacher.work.submission-version.get (documentKind, workKind, API 1.432.0) from Institution_server 58eaf108. All three answer fields are optional and nothing shows them yet.
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -5426,7 +5427,7 @@ export type MigrationOperations = {
     params: { "documentId": string; "revision": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "revision": number; "round": number; "current": boolean; "document": string }; headers: {  } };
+    success: { status: 200; body: { "revision": number; "round": number; "current": boolean; "document": string; "documentKind"?: "text" | "slides"; "workKind"?: "text" | "slides" | "spreadsheet" }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
   };
   "work.agreements.get": {
