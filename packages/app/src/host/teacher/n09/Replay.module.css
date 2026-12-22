@@ -1290,9 +1290,12 @@
   flex-direction: column;
 }
 
+/* The space parts the text from the notes, so a sheet without notes ends with the text. */
 .sheetBody {
   margin-bottom: 2em;
 }
+
+.sheetBody:last-child { margin-bottom: 0; }
 
 .noteRef {
   font-size: 0.7em;
