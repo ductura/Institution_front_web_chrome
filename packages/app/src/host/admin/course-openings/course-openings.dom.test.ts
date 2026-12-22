@@ -170,7 +170,7 @@ describe("Otvoreni kolegiji", () => {
     await mount();
     await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
-    expect(text()).toContain("Nije potvrđeno je li odluka zabilježena");
+    expect(text()).toContain("Nije potvrđeno je li promjena spremljena");
     expect(text()).not.toContain("je zadržan.");
   });
 
@@ -186,13 +186,13 @@ describe("Otvoreni kolegiji", () => {
     expect(lists).toBe(2);
     expect(document.activeElement?.textContent).toBe("Kolegij Ogledni seminar je zadržan.");
     expect(text()).toContain("Drugi ogledni kolegij");
-    expect(text()).toContain("Popis nije osvježen");
+    expect(text()).toContain("Prikaz se nije osvježio");
     expect(button("Zadrži kolegij Ogledni seminar")).toBeUndefined();
-    await click("Pokušaj ponovno");
-    expect(text()).not.toContain("Popis nije osvježen");
+    await click("Osvježi prikaz");
+    expect(text()).not.toContain("Prikaz se nije osvježio");
     // A fresh list decides again what is on offer; this one still holds the course as pending.
     expect(button("Zadrži kolegij Ogledni seminar")).toBeDefined();
-    expect(text()).toContain("Kolegij Ogledni seminar je zadržan.");
+    expect(text()).toContain("Prikaz je osvježen.");
   });
 
   it("409, a popis se ne može ponovno učitati: poruka ostaje i ne tvrdi da je popis osvježen", async () => {
@@ -205,20 +205,31 @@ describe("Otvoreni kolegiji", () => {
     await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
     expect(document.activeElement?.textContent).toContain("odluka je već donesena");
-    expect(text()).not.toContain("Popis je osvježen");
-    expect(text()).toContain("Popis nije osvježen");
+    expect(text()).not.toContain("Prikaz je osvježen");
+    expect(text()).toContain("Prikaz se nije osvježio");
   });
 
-  it("503 pri odluci: ishod je nepoznat, a zatvaranje prozora ponovno čita popis", async () => {
+  it("503 pri odluci: ishod je nepoznat, poruka je na stranici u fokusu i popis se odmah ponovno čita", async () => {
     let lists = 0;
     stub({ list: () => { lists++; return Response.json({ courses: PENDING, truncated: false }); }, post: () => Response.json({ error: "unavailable" }, { status: 503 }) });
     await mount();
     await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
-    expect(host!.querySelector("dialog")!.textContent).toContain("Nije potvrđeno je li odluka zabilježena");
-    expect(text()).not.toContain("Odluka nije zabilježena");
-    expect(lists).toBe(1);
-    await click("Odustani");
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(document.activeElement?.textContent).toContain("Nije potvrđeno je li promjena spremljena");
+    expect(text()).not.toContain("nije upisana");
+    expect(text()).not.toContain("je zadržan.");
     expect(lists).toBe(2);
+    // Nothing was confirmed, so the refreshed row still offers the decision.
+    expect(button("Zadrži kolegij Ogledni seminar")).toBeDefined();
+  });
+
+  it("403 zbog drugog koraka ne tvrdi da administrator nema pravo", async () => {
+    stub({ list: list(PENDING), post: () => Response.json({ error: "forbidden", reason: "second_factor_required" }, { status: 403 }) });
+    await mount();
+    await click("Zadrži kolegij Ogledni seminar");
+    await click("Zadrži kolegij");
+    expect(host!.querySelector("dialog")!.textContent).toContain("Najprije potvrdite prijavu drugim korakom");
+    expect(text()).not.toContain("Poslužitelj ne dopušta ovu odluku");
   });
 });
