@@ -65,6 +65,59 @@ describe("SubmissionRulesLive (NZ-4)", () => {
     expect(client.mock.calls.filter(([id]) => id === "teacher.submission-withdrawal.get").length).toBe(2);
   });
 
+  describe("turning the declaration off (ZEL-IZJAVA-REFLEKSIJA-WEB)", () => {
+    const refused = { ok: false, status: 422, code: "invalid_input" };
+    const formState = (id: string, i: { body?: unknown }) => (id === "teacher.declaration-required.put" ? refused : state(id, i));
+    const checked = (name: string, value: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!.checked;
+    const save = async () => {
+      await act(async () => { button(l.save).click(); });
+      await act(async () => { button(l.confirm).click(); });
+    };
+    const alert = () => document.querySelector('[role="alert"]')?.textContent;
+
+    it("with the institution's form: says why, keeps it on and offers nothing to save", async () => {
+      const { client } = await mount(formState);
+      await radio("live-declaration", "off");
+      await save();
+      expect(client).toHaveBeenCalledWith("teacher.declaration-required.put", expect.objectContaining({ body: { required: false } }));
+      expect(alert()).toBe(l.declarationMandatory);
+      expect(checked("live-declaration", "on")).toBe(true);
+      expect(button(l.save).disabled).toBe(true);
+      expect(document.body.textContent).not.toContain(l.saved);
+    });
+
+    it("with the institution's form: tells whether the other changes were saved", async () => {
+      let allowed = true;
+      await mount((id, i) => {
+        if (id === "teacher.submission-withdrawal.post") return ok({ allowed: (allowed = (i.body as { allowed: boolean }).allowed), changedAt: null });
+        return id === "teacher.submission-withdrawal.get" ? ok({ allowed, changedAt: null }) : formState(id, i);
+      });
+      await radio("live-declaration", "off");
+      await radio("live-withdrawal", "off");
+      await save();
+      expect(alert()).toBe(`${l.declarationMandatory} ${l.othersSaved}`);
+      expect(checked("live-withdrawal", "off")).toBe(true);
+      expect(checked("live-declaration", "on")).toBe(true);
+    });
+
+    it("with the institution's form: a failed other change is not said to be saved", async () => {
+      await mount((id, i) => (id === "teacher.submission-withdrawal.post" ? { ok: false, status: 503, code: "unavailable" } : formState(id, i)));
+      await radio("live-declaration", "off");
+      await radio("live-withdrawal", "off");
+      await save();
+      expect(alert()).toBe(`${l.declarationMandatory} ${l.othersNotSaved}`);
+      expect(checked("live-withdrawal", "on")).toBe(true);
+    });
+
+    it("without a form: it is saved as before", async () => {
+      await mount(state);
+      await radio("live-declaration", "off");
+      await save();
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(l.saved);
+      expect(checked("live-declaration", "off")).toBe(true);
+    });
+  });
+
   it("F4-NAS-R01: shows the late rule as the server has it and saves a change only after the PUT echoes it", async () => {
     const late = (id: string, i: { body?: unknown }) => {
       if (id === "teacher.assignment-late-submission.get") return ok({ lateSubmissionAllowed: true });

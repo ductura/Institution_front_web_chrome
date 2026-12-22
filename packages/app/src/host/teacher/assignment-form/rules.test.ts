@@ -62,6 +62,16 @@ describe("submission rules switches (NZ-4)", () => {
     expect(await applyRules(failing, "a1", { ...defaultChoices, withdrawal: false, declarationRequired: false })).toEqual(["withdrawal", "declaration"]);
   });
 
+  it("names a declaration the institution's form keeps required, only for the server's own 422 to turning it off", async () => {
+    const refusing = (status: number, code: string) => callOf(() => ({ ok: false, status, code }));
+    expect(await setDeclarationRequired(refusing(422, "invalid_input"), "a1", false)).toBe("mandatory");
+    expect(await setDeclarationRequired(refusing(422, "invalid_input"), "a1", true)).toBe("failed");
+    expect(await setDeclarationRequired(refusing(422, "unexpected"), "a1", false)).toBe("failed");
+    expect(await setDeclarationRequired(refusing(404, "not_found"), "a1", false)).toBe("failed");
+    expect(await applyRules(refusing(422, "invalid_input"), "a1", { ...defaultChoices, declarationRequired: false })).toEqual(["declarationMandatory"]);
+    expect(await applyRules(refusing(422, "invalid_input"), "a1", defaultChoices)).toEqual(["declaration"]);
+  });
+
   it("sets the late rule through institution.assignment-late-submission.put only when turned off (F4-NAS-R01)", async () => {
     const echo = callOf((_id, i) => ok({ lateSubmissionAllowed: (i.body as { lateSubmissionAllowed: boolean }).lateSubmissionAllowed }));
     expect(await setLateSubmission(echo, "a1", false)).toBe("set");
