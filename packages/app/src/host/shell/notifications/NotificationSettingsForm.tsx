@@ -12,6 +12,7 @@ import {
 
 import { contractInbox, readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
 import { DigestSettings } from "./DigestSettings";
+import { QuietHoursSettings } from "./QuietHoursSettings";
 import { teacherSettings } from "./text";
 import type { PersonalStore } from "../../settings/personal/store";
 
@@ -90,6 +91,7 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
         )}
       <DigestSettings store={personal} />
       {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
+      <QuietHoursSettings store={personal} />
     </>
   );
 }
