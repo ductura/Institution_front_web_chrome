@@ -77,7 +77,7 @@ function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
               </section>
             )}
           </div>
-          {review.moderated && <AuthorResponse assignmentId={assignmentId} review={review} call={call} here={here} />}
+          {review.moderated && <AuthorResponse assignmentId={assignmentId} review={review} call={call} here={here} onReread={retry} />}
         </Card>
       ))}
     </>,

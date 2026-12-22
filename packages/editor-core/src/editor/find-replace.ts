@@ -70,10 +70,11 @@ export type SearchResult = Readonly<{
   overLimit: boolean;
 }>;
 
-export type ReplaceRefusal = "stale" | "no_match" | "unchanged" | "invalid_replacement" | "too_many";
+export type ReplaceRefusal = "stale" | "no_match" | "unchanged" | "invalid_replacement" | "too_many" | "note_or_cell";
 
 export type ReplaceOutcome =
-  | Readonly<{ ok: true; tr: Transaction; count: number }>
+  /** `kept`: matches left as they are, because their note or table cannot hold the text that would remain. */
+  | Readonly<{ ok: true; tr: Transaction; count: number; kept: number }>
   | Readonly<{ ok: false; reason: ReplaceRefusal }>;
 
 /** A stand-in for each inline node that is not text, so offsets stay positions. */
@@ -160,7 +161,8 @@ function rewrittenAtom(node: ProseMirrorNode, fields: readonly AtomField[], repl
     return out;
   };
   if (node.type.name === FOOTNOTE) {
-    const text = replace(String(node.attrs.text), null);
+    // A note never starts or ends with white space: what a word taken from its edge leaves behind goes too.
+    const text = replace(String(node.attrs.text), null).trim();
     return isAllowedTrimmedText(text, MAX_FOOTNOTE_TEXT_CODE_POINTS) ? { ...node.attrs, text } : null;
   }
   const rows = (node.attrs.rows as string[][]).map((row, r) => row.map((text, c) => replace(text, [r, c])));
@@ -177,6 +179,7 @@ function replaceMatches(state: EditorState, matches: readonly SearchMatch[], rep
   const { doc, schema } = state;
   const tr = state.tr;
   let count = 0;
+  let kept = 0;
   const reversed = [...matches].reverse();
   for (let i = 0; i < reversed.length; i += 1) {
     const { from, to, field } = reversed[i]!;
@@ -187,8 +190,9 @@ function replaceMatches(state: EditorState, matches: readonly SearchMatch[], rep
       i -= 1;
       const node = doc.nodeAt(from)!;
       const changed = fields.filter((f) => fieldText(node, f) !== replacement).length;
-      const attrs = changed === 0 ? null : rewrittenAtom(node, fields, replacement);
-      if (attrs === null) continue;
+      if (changed === 0) continue;
+      const attrs = rewrittenAtom(node, fields, replacement);
+      if (attrs === null) { kept += changed; continue; }
       tr.setNodeMarkup(from, undefined, attrs);
       count += changed;
       continue;
@@ -198,14 +202,14 @@ function replaceMatches(state: EditorState, matches: readonly SearchMatch[], rep
     else tr.replaceWith(from, to, schema.text(replacement, doc.nodeAt(from)?.marks));
     count += 1;
   }
-  if (!tr.docChanged) return { ok: false, reason: "unchanged" };
+  if (!tr.docChanged) return { ok: false, reason: kept > 0 ? "note_or_cell" : "unchanged" };
   // A rewritten atom is recorded whole, so long footnotes or tables can pass the segment limit well before
   // `MAX_REPLACE_ALL` matches (Codex, #1705): refused before it reaches the recorder.
   if (stepBytes(tr) > MAX_REPLACE_STEP_BYTES) return { ok: false, reason: "too_many" };
   // Never one undo step with the typing before it.
   closeHistory(tr);
   asFindReplace(tr);
-  return { ok: true, tr, count };
+  return { ok: true, tr, count, kept };
 }
 
 function refusal(state: EditorState, result: SearchResult, replacement: string): ReplaceRefusal | null {

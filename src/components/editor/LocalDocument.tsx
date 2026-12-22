@@ -610,7 +610,9 @@ export function LocalDocumentProvider({
       if (!readyRef.current || !typedRef.current) return;
       void flush();
       const saver = saverRef.current;
-      if (saver && deviceLacksText(saver.snapshot())) event.preventDefault();
+      if (!saver || !deviceLacksText(saver.snapshot())) return;
+      event.preventDefault();
+      event.returnValue = ""; // older browsers ask only for this
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("pagehide", flush);
@@ -813,6 +815,7 @@ export function LocalDocumentProvider({
           editsRef.current += 1;
           saver.edit();
           dirtyRef.current = true;
+          typedRef.current = true;
           flushRef.current();
         }
         // F4-V17-R01: a work whose loaded text is empty starts with the faculty template's skeleton.
@@ -821,7 +824,10 @@ export function LocalDocumentProvider({
         // A failed read leaves the sheet empty, as before; the author can always start typing.
         if (readyRef.current && startContentRef.current) {
           void startContentRef.current().catch(() => null).then((blocks) => {
-            if (!disposed && readyRef.current && !editor.isDestroyed) seedStartContent(editor, blocks);
+            if (disposed || !readyRef.current || editor.isDestroyed) return;
+            const typed = typedRef.current;
+            // The skeleton is not the author's words: a page closed before it is saved gets it again.
+            if (seedStartContent(editor, blocks)) typedRef.current = typed;
           });
         }
         // Only a signed-in person who acknowledged the notice publishes; the

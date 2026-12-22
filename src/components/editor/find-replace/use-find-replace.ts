@@ -73,7 +73,7 @@ export function useFindReplace(editor: Editor) {
     if (!result) return;
     const outcome = replaceEvery(editor.state, result, replacement);
     const kept = result.matches.some((m) => inSourceQuote(result.doc, m));
-    apply(outcome, () => `${t.replaced(outcome.ok ? outcome.count : 0)}${kept ? ` ${t.quotesKept}` : ""}`);
+    apply(outcome, () => `${t.replaced(outcome.ok ? outcome.count : 0)}${kept ? ` ${t.quotesKept}` : ""}${outcome.ok && outcome.kept > 0 ? ` ${t.notesKept}` : ""}`);
   };
 
   return {

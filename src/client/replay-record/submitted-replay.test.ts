@@ -3,7 +3,7 @@ import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import vectors from "../migration-contract-vectors.generated.json" with { type: "json" };
 import { REPLAY_PAGE_FORMAT } from "../replay";
 import type { SubmissionReceipt } from "../submission";
-import { loadSubmittedReplay, loadTeacherReceiptReplay, loadReceiptReplay } from "./submitted-replay";
+import { loadSubmittedReplay, loadSubmittedVersion, loadTeacherReceiptReplay } from "./submitted-replay";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, recordSchema, sha, startNode } from "./replay-record.fixture";
 
 beforeAll(() => { vi.stubGlobal("location", { origin: "http://localhost" }); });
@@ -47,11 +47,16 @@ describe("teacher playback of the opened submission", () => {
   });
 
   it("never fetches a live fallback for another submission, different bytes or an invalid receipt digest", async () => {
-    for (const transport of [replies({ ...payload, revision: payload.revision + 1 }),
+    for (const transport of [replies({ ...payload, revision: payload.revision - 1 }),
       replies({ ...payload, artifactSha256: sha("other") }), replies(payload, sha("other"))]) {
       expect(await loadSubmittedReplay(target, () => true, transport)).toEqual({ kind: "unavailable" });
       expect(transport).toHaveBeenCalledTimes(2);
     }
+    // For a version before the current one only its history is asked; this answer is no history.
+    const newer = replies({ ...payload, revision: payload.revision + 1 });
+    expect(await loadSubmittedReplay(target, () => true, newer)).toEqual({ kind: "unavailable" });
+    expect(newer).toHaveBeenCalledTimes(3);
+    expect(String(newer.mock.calls[2]![0])).toContain("submission-history");
   });
 
   it("rejects a changed head or a verified chain whose final document differs", async () => {
@@ -71,20 +76,22 @@ describe("teacher playback of the opened submission", () => {
 });
 
 describe("dedicated revision links", () => {
-  it("uses the current teacher receipt and refuses a superseded revision", async () => {
+  it("uses the current teacher receipt and never plays the live record for a superseded revision", async () => {
     expect((await loadTeacherReceiptReplay(target.documentId, target.revision, () => true, replies())).kind).toBe("ok");
     const newer = replies({ ...payload, revision: payload.revision + 1 });
     expect((await loadTeacherReceiptReplay(target.documentId, target.revision, () => true, newer)).kind).toBe("unavailable");
-    expect(newer).toHaveBeenCalledTimes(2);
+    expect(newer).toHaveBeenCalledTimes(3);
+    for (const [url] of newer.mock.calls) expect(String(url)).not.toContain("evidence/replay");
   });
 
   it("accepts a student's matching receipt without any teacher reads or live fallback", async () => {
     const signed = { ...receipt, payload, payloadDigestSha256: sha(canonicalizeJcs(payload)) };
+    const student = { role: "student", assignmentId: target.assignmentId } as const;
     const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(page));
-    expect((await loadReceiptReplay("other", target.revision, signed, () => true, transport)).kind).toBe("unavailable");
-    expect((await loadReceiptReplay(target.documentId, target.revision + 1, signed, () => true, transport)).kind).toBe("unavailable");
+    expect((await loadSubmittedVersion("other", target.revision, signed, student, () => true, transport)).kind).toBe("unavailable");
+    expect((await loadSubmittedVersion(target.documentId, target.revision + 1, signed, student, () => true, transport)).kind).toBe("unavailable");
     expect(transport).not.toHaveBeenCalled();
-    expect((await loadReceiptReplay(target.documentId, target.revision, signed, () => true, transport)).kind).toBe("ok");
+    expect((await loadSubmittedVersion(target.documentId, target.revision, signed, student, () => true, transport)).kind).toBe("ok");
     expect(transport).toHaveBeenCalledTimes(1);
     expect(String(transport.mock.calls[0]![0])).not.toContain("teacher");
   });

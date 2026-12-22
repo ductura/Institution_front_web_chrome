@@ -1,4 +1,4 @@
-import DeletionRequestsRoute from "../../../../src/host/admin/deletion-requests/routes";
+import DeletionRequestsRoute from "../../../../src/host/institution/deletion-requests/routes";
 
 export default function Page() {
   return <DeletionRequestsRoute />;
