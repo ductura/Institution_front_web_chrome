@@ -12,6 +12,7 @@ import { ExamTermProposals } from "../faculty-exam-terms/ExamTermProposals";
 import { FacultyExamTermForm } from "../faculty-exam-terms/FacultyExamTermForm";
 import { proposalMessages } from "../faculty-exam-terms/messages.hr";
 import { MESSAGES_HR as examTerms } from "../faculty-exam-terms/model";
+import { defaultsMessages } from "../institution-config/messages.defaults.hr";
 import { facultySettingsMessages as t } from "./messages.hr";
 import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms, type ThesisSettings } from "./thesis-read";
 import { saveThesisSettings } from "./thesis-write";
@@ -182,6 +183,7 @@ export default function FacultySettingsPage() {
       </Panel>
       <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
       <Card level={2} title={proposalMessages.title}><ExamTermProposals /></Card>
+      <p><a href={appHref(base, "/ustanova/postavke-fakulteta/zadane-vrijednosti")}>{defaultsMessages.title}<LinkArrow /></a></p>
       <p><a href={appHref(base, "/ustanova/postavke-fakulteta/asistent")}>{t.assistant.title}<LinkArrow /></a></p>
     </>
   );

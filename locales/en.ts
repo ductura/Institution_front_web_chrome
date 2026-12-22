@@ -701,7 +701,7 @@ const en = {
       empty: "Nobody is waiting for role confirmation.",
       emptyNote:
         "A person appears here after signing in through AAI@EduHr with teacher rights at this institution.",
-      revokedOn: "role revoked",
+      revokedOn: "Role revoked",
     },
     confirmed: {
       heading: "Confirmed teachers",

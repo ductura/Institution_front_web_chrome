@@ -2,17 +2,14 @@
 // No network and no React here; the sending is src/client/student-deadline-requests.ts through the port.
 import type { RequestDraft, StudentDeadlineRequest, StudentRequestKind } from "../../../../../../../src/client/student-deadline-requests";
 import { EXTENSION_REASONS, REASON_MAX } from "../../../../../../../src/client/student-deadline-requests";
+import { zagrebInstant } from "../../../../../../../src/lib/i18n/zagreb";
 import { protoDateTime } from "../../home/format";
 import { requestText as t } from "./messages.hr";
 
 export type Problem = "needDue" | "needReasonId" | "dueNotLater" | "dueNotFuture" | "needReason" | "reasonTooLong" | "reasonBad";
 
-/** The ISO instant of a typed local date and time ("2026-12-27T23:59"), or null when it is not one. */
-export function instantOf(local: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
-  const at = new Date(local);
-  return Number.isNaN(at.getTime()) ? null : at.toISOString();
-}
+/** The instant of a typed date and time ("2026-12-27T23:59") on the Zagreb clock, wherever the device is; null when it is not one. */
+export const instantOf = (local: string): string | null => zagrebInstant(local);
 
 /**
  * The draft to send, or the first problem. An extension must lie after the deadline in force, a late submission

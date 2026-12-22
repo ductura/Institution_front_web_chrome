@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type InputHTMLAttributes, type Ref } from "react";
 
+import { zagrebWall } from "../i18n/format";
 import { CalendarPopup, type CalendarLabels } from "./date-picker/CalendarPopup";
 import { formatHrDate, inRange, parseHrDate } from "./date-picker/date-logic";
 import styles from "./NativeInputs.module.css";
@@ -28,7 +29,8 @@ const HR_CALENDAR: CalendarLabels = {
 const HR_MONTHS_GENITIVE = ["siječnja", "veljače", "ožujka", "travnja", "svibnja", "lipnja", "srpnja", "kolovoza", "rujna", "listopada", "studenoga", "prosinca"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** Today in Zagreb: a chosen day means a day there, wherever the device is. */
+const zagrebToday = () => { const d = zagrebWall(Date.now()); return d === null ? "" : `${d.year}-${pad(d.month)}-${pad(d.day)}`; };
 /** The day typed so far, also when a date-time field has the date but not yet the time. */
 const typedDay = (text: string) => parseHrDate(text) ?? parseHrDate(/^\s*(\d{1,2}\.\s*\d{1,2}\.\s*\d{4}\.?)/.exec(text)?.[1] ?? "");
 
@@ -121,7 +123,7 @@ export function DateTimeInput({
 
   const toggleCalendar = () => {
     if (open) { setOpen(false); return; }
-    const today = localToday();
+    const today = zagrebToday();
     const start = typedDay(text) ?? today;
     setFocusDay(inRange(start, dayMin, dayMax) ? start : dayMin !== undefined && start < dayMin ? dayMin : dayMax ?? start);
     setOpen(true);
