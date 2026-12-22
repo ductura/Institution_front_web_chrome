@@ -19,7 +19,7 @@ Putanje obrisanih testova su pod `src/components/`, a zamjena pod `packages/app/
 | Obrisani test | Što je čuvao | Što to čuva danas |
 |---|---|---|
 | `admin/teacher-role-action.test.ts` | mrežna greška i preusmjeravanje su „nepoznato” i ne šalju se ponovno; neispravan id ne šalje ništa; samo točan 200 je uspjeh | `institution/reads.test.ts` **+** |
-| `admin/TeacherRoles.test.ts`, `admin/teacher-roles-view.test.ts`, `admin/teacher-roles-flow.test.ts`, `admin/teacher-roles-copy.test.ts` | popis nastavnika, potvrda dodjele i oduzimanja uloge, ishodi i njihovi tekstovi | `institution/UsersPanel.dialog.dom.test.ts` **+** |
+| `admin/TeacherRoles.test.ts`, `admin/teacher-roles-view.test.ts`, `admin/teacher-roles-flow.test.ts`, `admin/teacher-roles-copy.test.ts` | popis nastavnika, potvrda dodjele i oduzimanja uloge, ishodi i njihovi tekstovi; dijalog se ne zatvara tipkom Esc dok zahtjev traje | `institution/UsersPanel.dialog.dom.test.ts` **+** |
 | `admin/teacher-roles-type.test.ts` (nije se pokretao) | veličine slova u `TeacherRoles.module.css` jednake referenci u Ductusu | ništa, vidi „Čega više nema” |
 | `admin/InstitutionOverview.test.ts`, `admin/institution-access.test.ts` | pregled ustanove, pristup po ulozi, stanja bez sesije i bez podataka | `institution/OverviewPanel.dom.test.ts` **+**; naziv ustanove u ljusci `institution-loading.test.ts`, `InstitutionLoading.dom.test.ts` |
 | `admin/InstitutionCourses.test.ts`, `admin/institution-courses-view.test.ts` | popis kolegija po godini, prazna i nedostupna stanja | `institution/CoursesPanel.list.dom.test.ts` **+**, `institution/CoursesPanel.dom.test.ts`, `institution/reads.test.ts` |

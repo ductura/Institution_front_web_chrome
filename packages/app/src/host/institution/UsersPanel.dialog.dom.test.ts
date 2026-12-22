@@ -121,6 +121,31 @@ describe("the decision", () => {
     expect(reads).toBe(2);
   });
 
+  it("does not close on Escape while the request runs, and does before it is sent", async () => {
+    // What the browser does on Escape: a cancelable "cancel" event, and close() unless a listener prevented it.
+    const escape = () => act(async () => {
+      if (dialog().dispatchEvent(new Event("cancel", { cancelable: true }))) dialog().close();
+    });
+    let finish!: (response: Response) => void;
+    answer = () => new Promise<Response>((resolve) => { finish = resolve; });
+    await show();
+    await click(row("Ana Ogledna", t.confirmAction));
+    await escape();
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    expect(writes).toEqual([]);
+
+    await click(row("Ana Ogledna", t.confirmAction));
+    await click(inDialog(t.confirmAction));
+    await escape();
+    expect(dialog().open).toBe(true);
+    expect(dialog().querySelector("[role=status]")?.textContent).toBe("Potvrda uloge je u tijeku…");
+    expect(writes).toHaveLength(1);
+
+    await act(async () => { finish(Response.json({ confirmed: true })); });
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    expect(host.textContent).toContain(t.outcome.confirmed);
+  });
+
   it("sends nothing when it is cancelled", async () => {
     await show();
     await click(row("Eva Zamišljena", t.revokeAction));
