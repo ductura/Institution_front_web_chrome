@@ -67,6 +67,9 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
   const [people, setPeople] = useState<People | null>(null);
   const [starting, setStarting] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  /** A new conversation is on its way: its form stays until the answer, so a refusal has where to be said. */
+  const sending = useRef(false);
+  const [olderFailed, setOlderFailed] = useState(false);
   const alive = useRef(true);
   const lastAnswer = useRef("");
   const head = useRef<Head | null>(null);
@@ -102,10 +105,11 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
   const loadOlder = useCallback(async () => {
     if (list.kind !== "ready" || list.nextBefore === null) return;
     const before = list.nextBefore;
+    setOlderFailed(false);
     const read = await readConversations(call, before);
     if (!alive.current) return;
     if (read.kind === "signedOut") { onSignedOut(); return; }
-    if (read.kind !== "ok") return;
+    if (read.kind !== "ok") { setOlderFailed(true); return; }
     // A page of a cursor the list no longer has would leave a gap above it.
     setList((now) => (now.kind === "ready" && now.nextBefore === before ? { kind: "ready", conversations: mergeConversations(now.conversations, read.page.conversations), nextBefore: read.page.nextBefore } : now));
   }, [call, list, onSignedOut]);
@@ -134,6 +138,7 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
   const learn = useCallback((id: string) => setKnown((now) => now ?? id.toLowerCase()), []);
 
   const closeStart = () => {
+    if (sending.current) return;
     setStarting(false);
     opener.current?.focus();
   };
@@ -141,11 +146,11 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
   return (
     <PageFrame title={t.title} lede={t.lede} align="start">
       <div className="acts">
-        <Button ref={opener} tone="primary" aria-expanded={starting} aria-controls="novi-razgovor" onClick={() => setStarting((now) => !now)}>{t.start.open}</Button>
+        <Button ref={opener} tone="primary" aria-expanded={starting} aria-controls="novi-razgovor" onClick={() => { if (!sending.current) setStarting((now) => !now); }}>{t.start.open}</Button>
       </div>
       {starting ? (
         <NewConversation id="novi-razgovor" call={call} people={people} conversations={conversations} selfId={selfId} directory={directory}
-          onCancel={closeStart} onSignedOut={onSignedOut}
+          onCancel={closeStart} onSignedOut={onSignedOut} onSending={(now) => { sending.current = now; }}
           onStarted={(conversation, message) => {
             learn(message.senderId);
             setStarting(false);
@@ -183,6 +188,7 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
                     })}
                   </CalmRows>
                   {list.nextBefore !== null ? <div className="acts"><Button tone="secondary" onClick={() => void loadOlder()}>{t.more}</Button></div> : null}
+                  {list.nextBefore !== null && olderFailed ? <p className="note" role="alert">{t.moreFailed}</p> : null}
                 </>
               )}
           </CalmGroup>
@@ -234,6 +240,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const lastAnswer = useRef("");
   const head = useRef<Head | null>(null);
   const turn = useRef({ asked: 0, applied: 0 });
+  const [olderFailed, setOlderFailed] = useState(false);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const mine = ++turn.current.asked;
@@ -290,10 +297,11 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const loadOlder = async () => {
     if (state.kind !== "ready" || state.older === null) return;
     const before = state.older;
+    setOlderFailed(false);
     const read = await readMessages(call, conversationId, before);
     if (!alive.current) return;
     if (read.kind === "signedOut") { onSignedOut(); return; }
-    if (read.kind !== "ok") return;
+    if (read.kind !== "ok") { setOlderFailed(true); return; }
     // A page of a cursor the thread no longer has would leave a gap above it.
     setState((now) => (now.kind === "ready" && now.older === before ? { ...now, messages: chronological(now.messages, read.page.messages), older: read.page.nextBefore } : now));
   };
@@ -310,6 +318,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
         : (
           <>
             {state.older !== null ? <div className="acts"><Button tone="secondary" onClick={() => void loadOlder()}>{t.thread.older}</Button></div> : null}
+            {state.older !== null && olderFailed ? <p className="note" role="alert">{t.thread.olderFailed}</p> : null}
             {state.messages.length === 0 ? <p className="note">{t.thread.empty}</p> : (
               // The log announces a new message politely; the list inside keeps its list semantics (axe: listitem).
               <div role="log" aria-label={t.thread.label}><ol className={styles.messages}>
@@ -409,10 +418,11 @@ type NewConversationProps = {
   readonly selfId: string | null;
   readonly onCancel: () => void;
   readonly onSignedOut: () => void;
+  readonly onSending: (sending: boolean) => void;
   readonly onStarted: (conversation: Conversation, message: Message) => void;
 };
 
-function NewConversation({ id, call, people, conversations, directory, selfId, onCancel, onSignedOut, onStarted }: NewConversationProps) {
+function NewConversation({ id, call, people, conversations, directory, selfId, onCancel, onSignedOut, onSending, onStarted }: NewConversationProps) {
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [title, setTitle] = useState("");
@@ -435,7 +445,8 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
     for (const one of ids) if (on) next.add(one); else next.delete(one);
     setChosen(next);
     // A whole group makes a group conversation named after it, unless the person wrote a title.
-    if (on && group !== null && title === "") { setTitle(group); setGroupName(group); }
+    // Only from two recipients: with one, a title would make a group instead of the pair's conversation.
+    if (on && group !== null && title === "" && next.size >= 2) { setTitle(group); setGroupName(group); }
     // Without the group its name goes too: with a title, one recipient would get a group instead of the pair's conversation.
     if (!on && groupName !== null && (group === groupName || next.size < 2)) { setTitle(""); setGroupName(null); }
   };
@@ -456,10 +467,13 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
     if (textIssue !== null) found.text = composeProblem[textIssue];
     setProblems(found);
     if (Object.keys(found).length > 0) return;
-    // The form closes with the answer, so its texts are read-only until then: nothing typed meanwhile can be lost with it.
+    // The form closes with the answer, so its texts are read-only and it cannot be cancelled until then: nothing typed
+    // meanwhile can be lost with it.
     setBusy(true);
+    onSending(true);
     const outcome = await startConversation(call, { participantIds: [...chosen], title: groupTitle, body });
     setBusy(false);
+    onSending(false);
     if (outcome.kind === "sent") { onStarted(outcome.value.conversation, outcome.value.message); return; }
     if (outcome.kind === "signedOut") { onSignedOut(); return; }
     setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : outcome.kind === "refused" ? t.start.refused : t.start.unknown);
@@ -511,7 +525,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
             onChange={(event) => setText(event.target.value)} />
           <div className="acts">
             <Button type="submit" tone="primary" busy={busy} busyLabel={t.start.sending}>{t.start.submit}</Button>
-            <Button type="button" tone="secondary" onClick={onCancel}>{t.start.close}</Button>
+            <Button type="button" tone="secondary" disabled={busy} onClick={onCancel}>{t.start.close}</Button>
           </div>
           {alert !== "" ? <p role="alert" className="note">{alert}</p> : null}
         </form>
