@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // NF-N-OCJENA-WEB: the working grade card over a stand-in client. Invented work only.
-import { act, createElement as h } from "react";
+import { act, createElement as h, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { shownFixture } from "../shown-submission.fixture";
 import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
-import type { LiveSubmission, ShownSubmission } from "../shown-submission";
+import type { LiveSubmission, ShownSubmission, SubmissionTarget } from "../shown-submission";
 import { WorkGrade } from "./WorkGrade";
 import { workGradeHr as t } from "./messages.hr";
 import type { Call } from "./work-grade-port";
@@ -219,6 +219,70 @@ describe("WorkGrade", () => {
       const host = await open(table(() => ok(state(null))), shownFixture({ kind: "unshown" }, recheck));
       await click(button(host, n.retry)!);
       expect(recheck).toHaveBeenCalledTimes(1);
+    });
+
+    /** A card over a live submission that changes on "Provjeri ponovno", as on the page. */
+    const openLive = async (call: Call, first: SubmissionTarget, answers: SubmissionTarget[]) => {
+      const recheck = vi.fn();
+      const Live = () => {
+        const [target, setTarget] = useState(first);
+        const ask = async (): Promise<LiveSubmission> => {
+          recheck();
+          const next = answers.shift() ?? target;
+          await Promise.resolve();
+          setTarget(next);
+          return "id" in next ? live(next.id) : { kind: next.kind === "none" ? "none" : "unknown" };
+        };
+        return h(WorkGrade, { documentId: "d1", call, submission: { ...shownFixture(target), recheck: ask } });
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      act(() => root!.render(h(Live)));
+      await settle();
+      return { host, recheck };
+    };
+    const press = async (host: HTMLElement, label: string) => { button(host, label)!.focus(); await click(button(host, label)!); };
+
+    it("a work submitted meanwhile takes a grade after it is checked again, without a reload", async () => {
+      const call = table(() => ok(state(E({ grade: "4" }))));
+      const { host, recheck } = await openLive(call, { kind: "none" }, [{ kind: "none" }, { kind: "ready", id: "s1" }]);
+      await press(host, n.retry);
+      expect(host.textContent).toContain(t.draft);
+      expect(document.activeElement).toBe(button(host, n.retry));
+      await press(host, n.retry);
+      expect(recheck).toHaveBeenCalledTimes(2);
+      expect(host.textContent).not.toContain(t.draft);
+      expect(document.activeElement?.textContent).toBe(n.checked);
+      await click(radio(host, t.gradeNames["4"]!));
+      expect(host.textContent).not.toContain(n.checked);
+      await click(button(host, t.save)!);
+      expect(puts(call)).toHaveLength(1);
+      expect(puts(call)[0]![1].body).toMatchObject({ grade: "4", expectedSubmissionId: "s1" });
+    });
+
+    it("a draft whose check fails or whose submission is not on screen stays closed, with the focus on the reason", async () => {
+      const { host } = await openLive(table(() => ok(state(null))), { kind: "none" }, [{ kind: "unknown" }, { kind: "unshown" }]);
+      await press(host, n.retry);
+      expect(document.activeElement?.textContent).toContain(n.unknown);
+      await press(host, n.retry);
+      expect(document.activeElement?.textContent).toContain(n.unshown);
+      expect(link(host)).toBeDefined();
+      expect(radio(host, t.gradeNames["4"]!).matches(":disabled")).toBe(true);
+    });
+
+    it("a withdrawn submission can be checked again; the input stays and nothing is sent by itself", async () => {
+      const call = table(() => ({ ok: false, status: 409, code: "conflict" }));
+      const { host, recheck } = await openLive(call, { kind: "ready", id: "s1" }, [{ kind: "none" }, { kind: "ready", id: "s2" }]);
+      await click(radio(host, t.gradeNames["4"]!));
+      await click(button(host, t.save)!);
+      expect(host.textContent).toContain(n.withdrawn);
+      await press(host, n.retry);
+      expect(recheck).toHaveBeenCalledTimes(2);
+      expect(document.activeElement?.textContent).toContain(n.new);
+      expect(radio(host, t.gradeNames["4"]!).checked).toBe(true);
+      expect(button(host, t.save)!.disabled).toBe(true);
+      expect(button(host, n.useInput)).toBeDefined();
+      expect(puts(call)).toHaveLength(1);
     });
 
     it.each([["checking", n.checking], ["unknown", n.unknown], ["unshown", n.unshown]] as const)("takes no input while the submission is %s", async (kind, text) => {

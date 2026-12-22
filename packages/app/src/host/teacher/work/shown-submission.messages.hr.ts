@@ -18,6 +18,7 @@ export const shownSubmissionHr = {
   nowShown: "Sada je prikazano posljednje stanje rada. Pregledajte ga prije spremanja.",
   useInput: "Zadrži unos za prikazani rad",
   kept: "Unos se sada odnosi na prikazani rad. Provjerite ga pa spremite.",
+  checked: "Provjereno. Možete nastaviti s unosom.",
   unconfirmed: "Ne znamo je li spremljeno, provjerite rad.",
   unsure: { unknown: `${couldNotCheck} ${unsure}`, new: `${arrived} ${unsure}`, withdrawn: `${noLonger} ${unsure}` },
 } as const;

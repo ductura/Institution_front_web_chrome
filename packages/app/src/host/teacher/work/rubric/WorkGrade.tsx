@@ -119,9 +119,9 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
         onChange={(e) => enter({ reason: e.target.value })} />
       <Checkbox label={t.publish} hint={t.publishHint} checked={form.publish} disabled={closed}
         onChange={(e) => enter({ publish: e.target.checked })} />
-      {draft && bound === undefined && <p role="status">{t.draft}</p>}
-      {(bound !== undefined || verdict !== "ok") && <SubmissionNotice verdict={verdict} submission={submission} unsure={unsure}
-        onContinue={draft ? undefined : () => { setBound(shown); setMessage(null); }} />}
+      {/* A new notice for each input, so what it said about the last one does not stay. */}
+      <SubmissionNotice key={bound === undefined ? "before" : "input"} verdict={verdict} submission={submission} unsure={unsure}
+        draft={bound === undefined ? t.draft : undefined} onContinue={draft ? undefined : () => { setBound(shown); setMessage(null); }} />
       <Button type="button" disabled={closed || verdict !== "ok"} onClick={() => void save()}>{t.save}</Button>
       {message !== null && (message.ok ? <p role="status" aria-live="polite">{message.text}</p> : <LoadAlert body={message.text} />)}
       <h3>{t.historyHeading}</h3>

@@ -186,6 +186,19 @@ describe("RubricMarks", () => {
       expect(level(host).checked).toBe(true);
     });
 
+    it("a withdrawn submission can be checked again from the mark; the level stays and is not sent", async () => {
+      const call = client();
+      const recheck = vi.fn(other);
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await press(level(host));
+      await show(host, call, shownFixture({ kind: "none" }, recheck));
+      expect(host.textContent).toContain(n.withdrawn);
+      await press(button(host, n.retry)!);
+      expect(recheck).toHaveBeenCalledTimes(1);
+      expect(level(host).checked).toBe(true);
+      expect(puts(call)).toHaveLength(0);
+    });
+
     it("takes no level while the submission on screen is not confirmed", async () => {
       const host = await open(client(), shownFixture({ kind: "unknown" }));
       expect(host.textContent).toContain(n.unknown);
