@@ -481,6 +481,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
   useDialogRequest("pageFormat", () => setDialog("pageFormat"));
   useDialogRequest("evidence", () => setDialog("evidence"), !!documentId);
+  // The pictures of the work are read through the shared client; a work with pictures is saved as rad.zip.
+  const saveLatex = () => {
+    void downloadLatexPackage(editor, confirmedWorkSchemaVersion, latexStyle, (attachmentId) => readAttachment(createApi(), attachmentId))
+      .then((done) => toast(!done.ok ? done.reason : done.images > 0 ? stemHr.latex.donePackage(done.images) : stemHr.latex.done), () => toast(stemHr.latex.failed));
+  };
+  // From the export window the row is always there; a work that cannot be made into LaTeX gets the reason as a notice.
+  useDialogRequest("latex", saveLatex, !!editor);
   useDialogRequest("reading", () => setDialog("reading"));
   const [pageEstimate, setPageEstimate] = useState(false);
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
@@ -931,11 +938,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (id === "exportDialog") requestDialog("export");
           else if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
-          else if (id === "latex") {
-            // The pictures of the work are read through the shared client; a work with pictures is saved as rad.zip.
-            void downloadLatexPackage(editor, confirmedWorkSchemaVersion, latexStyle, (attachmentId) => readAttachment(createApi(), attachmentId))
-              .then((done) => toast(!done.ok ? done.reason : done.images > 0 ? stemHr.latex.donePackage(done.images) : stemHr.latex.done), () => toast(stemHr.latex.failed));
-          }
+          else if (id === "latex") saveLatex();
           else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");

@@ -5,6 +5,7 @@ export const oglAlatiHr = {
     docx: { title: "Word dokument", note: "DOCX, naslovi, slike, tablice i fusnote" },
     print: { title: "Ispis i PDF", note: "Odaberi spremanje PDF-a u prozoru za ispis" },
     txt: { title: "Običan tekst", note: "TXT" },
+    latex: { title: "LaTeX", note: "TEX, za odsjeke koji ga traže" },
     copy: { title: "Stavi tekst u međuspremnik", note: "Odabrani dio ili cijeli rad" },
     page: { title: "Oblik stranice", note: "Margine, prored i numeriranje" },
     evidence: { title: "Preuzmi svoju evidenciju", note: "Nije predaja" },

@@ -46,17 +46,17 @@ describe("the export window's row for the page format", () => {
   });
 });
 
-// NF-S-EVID-IZVOZ-WEB: once "Izvezi" is folded off the bar, this window is the only way to the evidence.
-describe("the export window's row for the student's evidence", () => {
-  it("closes the export and asks for the evidence window", () => {
+// NF-S-EVID-IZVOZ-WEB, WEB-V21-STEM-LATEX-IZVOZ: once "Izvezi" is folded off the bar, this window is the only way to them.
+describe.each(["evidence", "latex"] as const)("the export window's %s row", (name) => {
+  it("closes the export and asks for it", () => {
     const asked: string[] = [];
     const heard = (e: Event) => { asked.push((e as CustomEvent<string>).detail); };
-    const withdraw = offerDialog("evidence");
+    const withdraw = offerDialog(name);
     try {
       show();
       document.addEventListener("ductura:editor-dialog", heard);
-      act(() => row(oglAlatiHr.export.evidence.title)!.click());
-      expect(asked).toEqual(["evidence"]);
+      act(() => row(oglAlatiHr.export[name].title)!.click());
+      expect(asked).toEqual([name]);
       expect(document.querySelector("dialog")).toBeNull();
     } finally {
       act(() => withdraw());
@@ -64,8 +64,8 @@ describe("the export window's row for the student's evidence", () => {
     }
   });
 
-  it("is absent until the work's document is known", () => {
+  it("is absent while no host can do it", () => {
     show();
-    expect(row(oglAlatiHr.export.evidence.title)).toBeUndefined();
+    expect(row(oglAlatiHr.export[name].title)).toBeUndefined();
   });
 });
