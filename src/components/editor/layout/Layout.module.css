@@ -218,8 +218,8 @@
 /* The editing tools stay mounted while reading so open work and tool preferences survive. */
 .app.framed [data-student-tools][hidden] { display: none; }
 .app.framed .resume { background: none; border: 0; color: var(--accent); min-height: 40px; font: inherit; cursor: pointer; }
-/* The sample has no such button: where the mode tabs are in sight, Pisanje leaves the reading. */
-@media (min-width: 761px) and (min-height: 541px) { .app.framed[data-work-experience] .resume { display: none; } }
+/* The sample has no such button: the tab Pisanje, and on a phone the dock's Piši, leave the reading. A low window keeps it. */
+@media (min-height: 541px) { .app.framed[data-work-experience] .resume { display: none; } }
 .app.framed [data-above-sheet]:has([data-student-tools]) {
   background: var(--chrome); box-shadow: none; animation: none; border-bottom-color: transparent;
   min-height: 58px; padding-inline: clamp(16px, 1.85vw, 32px);

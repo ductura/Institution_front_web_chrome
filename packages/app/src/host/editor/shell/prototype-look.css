@@ -160,10 +160,18 @@
 :root[data-editor-look] [data-editor-chrome] button[data-tool="history"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/history.svg"); mask-image: url("./tool-icons/history.svg"); }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-out"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/zoom-out.svg"); mask-image: url("./tool-icons/zoom-out.svg"); }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-in"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/zoom-in.svg"); mask-image: url("./tool-icons/zoom-in.svg"); }
-:root[data-editor-look] [data-editor-chrome] button[data-tool="history"] { gap: 8px; padding-inline: 9px; }
-:root[data-editor-look] [data-editor-chrome] button[data-tool="history"]::after { content: "▾"; font-size: 9px; opacity: 0.7; }
+:root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { gap: 10px; padding-inline: 9px; }
+:root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"]::after {
+  content: ""; flex: none; inline-size: 13px; block-size: 13px; background: currentColor; -webkit-mask: url("./tool-icons/chevron-down.svg") center / 13px no-repeat; mask: url("./tool-icons/chevron-down.svg") center / 13px no-repeat;
+}
 :root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: .87rem; font-weight: 550; color: var(--ink-2); }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"][data-reading-tool]::before { content: none; }
+/* The sample's phone row (mobile.css 24-26): 36 x 38 px side by side. The 3 px of transparent border keep 44 px to touch. */
+@media (max-width: 640px) {
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool] { box-sizing: border-box; inline-size: 36px; min-inline-size: 36px; padding: 0; border-block: 3px solid transparent; background-clip: padding-box; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="zoom-reset"] { inline-size: auto; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { inline-size: auto; padding-inline: 6px; gap: 4px; }
+}
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);

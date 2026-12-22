@@ -506,7 +506,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await more.click();
       await allTools(page).list.getByRole("option", { name: /^Čitanje\b/u }).first().click();
       await expect(page.locator(".editor-surface .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
-      await expect(page.getByRole("button", { name: "Zatvori čitanje" })).toBeVisible();
+      // The way out is the dock's Piši, as in the sample; no second button takes a row of its own.
+      await expect(page.getByRole("button", { name: "Zatvori čitanje" })).toBeHidden();
+      await expect(dock.locator('[data-dock="write"]')).toBeVisible();
       await expect(dock.locator('[data-dock="write"]')).not.toHaveAttribute("aria-current", "true");
       await dock.locator('[data-dock="write"]').click();
       await expect(editor).toHaveAttribute("contenteditable", "true");
