@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -64,14 +65,7 @@ test("chapter move updates the sheet TOC and live reference without changing the
 
   await editor.locator(`[data-node-id="${id(2)}"]`).click();
   await page.keyboard.press("End");
-  const insert = page.locator('button[data-tool="insert"]');
-  if (await insert.isVisible()) await insert.click();
-  else {
-    await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
-      .getByRole("button", { name: "Više", exact: true }).click();
-    await page.getByRole("menu", { name: "Više", exact: true })
-      .getByRole("menuitem", { name: /^Umetni\b/u }).click();
-  }
+  await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true })
     .getByRole("button", { name: /^Unakrsna uputnica/u }).click();
   const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });

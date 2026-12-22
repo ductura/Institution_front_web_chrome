@@ -1,4 +1,5 @@
 import { SCREENS } from "./a11y/screens";
+import { openAllTools, pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test } from "./fixtures/test";
 import { otvori } from "./viz/otvori";
@@ -26,10 +27,8 @@ for (const width of [1440, 400]) {
       const menu = page.getByRole("dialog", { name: "Oznake", exact: true });
       const openMenu = async () => {
         if (await tool.isVisible()) return tool.click();
-        // Folded by the prototype's fit(): Više is a menu, the folded tool one of its items.
-        await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
-          .getByRole("button", { name: "Više", exact: true }).click();
-        await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Oznake\b/u }).click();
+        // Folded by the prototype's fit(): "⋯" opens Svi alati, the folded tool one of its options.
+        await pickAllTool(page, /^Oznake\b/u);
       };
 
       await openMenu();
@@ -68,14 +67,12 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       await page.keyboard.insertText(title);
 
       const paragraph = editor.locator("p").filter({ hasText: title });
-      const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
-      const more = toolbar.getByRole("button", { name: "Više", exact: true });
-      const moreMenu = page.getByRole("menu", { name: "Više", exact: true });
+      const moreMenu = page.getByRole("dialog", { name: "Svi alati", exact: true });
       const marks = page.getByRole("dialog", { name: "Oznake", exact: true });
       const openMarks = async () => {
-        await more.click();
+        await openAllTools(page, "Oznake");
         await expect(moreMenu).toBeVisible();
-        await moreMenu.getByRole("menuitem", { name: /^Oznake\b/u }).click();
+        await moreMenu.getByRole("listbox", { name: "Svi alati", exact: true }).getByRole("option", { name: /^Oznake\b/u }).first().click();
       };
 
       await openMarks();
@@ -93,7 +90,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       await expect(paragraph).toHaveAttribute("data-work-bookmark", "jump");
       await expect(editor).toBeFocused();
       const moreOpen = await moreMenu.isVisible();
-      expect.soft(moreOpen, "Više closes before the jump hands focus to the editor").toBe(false);
+      expect.soft(moreOpen, "Svi alati closes before the jump hands focus to the editor").toBe(false);
 
       await page.keyboard.insertText("@");
       const action = page.getByRole("option", { name: /Dodaj novi izvor/ });

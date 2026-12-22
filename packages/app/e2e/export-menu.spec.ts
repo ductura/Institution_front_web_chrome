@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { allTools, pickAllTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { me } from "./fixtures/me";
@@ -46,8 +47,7 @@ const item = (page: Page, name: string) => page.getByRole("menuitem", { name });
 async function openExportMenu(page: Page) {
   if (await exportMenu(page).isVisible()) return exportMenu(page).click();
   // Folded by the prototype's fit(): Više is a menu, Izvezi one of its items.
-  await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  await pickAllTool(page, /^Izvezi\b/u);
 }
 
 // ED-TRAKA-GORE: from the keyboard too, Izvezi on the bar or, folded, through Više: focus, Enter, the item, Enter.
@@ -58,7 +58,11 @@ async function openExportMenuByKeyboard(page: Page) {
   }
   await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).focus();
+  // The palette's search field has focus; typing the label highlights the first match and Enter runs it.
+  const palette = allTools(page);
+  await expect(palette.dialog).toBeVisible();
+  await palette.search.fill("Izvezi");
+  await expect(palette.list.getByRole("option", { name: "Izvezi", exact: true, selected: true })).toBeVisible();
   await page.keyboard.press("Enter");
 }
 

@@ -3,6 +3,7 @@
 // starts it again at any time. Invented assignment, invented server.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { pickAllTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -126,8 +127,7 @@ test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it"
   const help = page.getByRole("button", { name: "Pomoć", exact: true });
   if (await help.isVisible()) await help.click();
   else {
-    await page.getByRole("button", { name: "Više", exact: true }).click();
-    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć(\s*›)?$/u }).click();
+    await pickAllTool(page, /^Pomoć(\s*›)?$/u, "Pomoć");
   }
   await page.getByRole("menuitem", { name: "Vodič" }).click();
   await expect(tour(page)).toBeVisible();
