@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // WEB-V16-OBRASCI: forms and consent as a student and a mentor meet them. Invented data only.
 import { act, createElement as h } from "react";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,9 @@ import { parseConsent, parseForms, readForms, type Call, type ThesisForm } from 
 import { FormsView, say } from "./section";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no modal dialog.
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 
 const form = (state: ThesisForm["state"] = "not_submitted", code = "obrazac-a"): ThesisForm =>
   ({ code, title: "Ogledni obrazac A", state, changedAt: null, changedByPart: null });
@@ -52,6 +56,11 @@ describe("rules", () => {
     expect(await setFormState(call, "d1", "student", form("not_submitted"), "accepted")).toBe("forbidden");
     expect(await setFormState(call, "d1", "student", form("accepted"), "not_submitted")).toBe("forbidden");
     expect(call).not.toHaveBeenCalled();
+  });
+  it("only a sure refusal says 'not written'; an answer that does not tell is unknown", async () => {
+    const answers = [[{ status: 429, code: "x" }, "refused"], [{ status: 413, code: "x" }, "refused"], [{ status: 0, code: "client_rejected" }, "refused"],
+      [{ status: 0, code: "unexpected" }, "unknown"], [{ status: 503, code: "x" }, "unknown"]] as const;
+    for (const [answer, out] of answers) expect(await setFormState(fake(() => ({ ok: false, ...answer })), "d1", "mentor", form(), "accepted")).toBe(out);
   });
   it("server answers map to messages: 403, 404, 409 and a thrown call", async () => {
     for (const [status, out] of [[403, "forbidden"], [404, "notFound"], [409, "conflict"], [422, "invalid"], [500, "unknown"]] as const) {
@@ -104,6 +113,29 @@ describe("FormsView", () => {
     await act(async () => { button(host, formsHr.give)!.click(); });
     expect(host.textContent).toContain(formsHr.conflict);
     expect(call).toHaveBeenCalledWith("work.thesis-forms.get", expect.anything());
+  });
+  it("withdrawing consent asks first; cancelling sends nothing", async () => {
+    const call = fake((id) => (id === "work.thesis-forms.get" ? ok({ forms: [] }) : ok(consent("withdrawn"))));
+    const { host } = await mount("mentor", call, { forms: [], consent: consent("given") });
+    const dialog = () => host.querySelector("dialog[open]") as HTMLElement | null;
+    await act(async () => { button(host, formsHr.withdraw)!.click(); });
+    expect(dialog()?.textContent).toContain(formsHr.withdrawTitle);
+    await act(async () => { button(dialog()!, formsHr.cancel)!.click(); });
+    expect(dialog()).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+    await act(async () => { button(host, formsHr.withdraw)!.click(); });
+    await act(async () => { button(dialog()!, formsHr.withdraw)!.click(); });
+    expect(call.mock.calls.filter((c) => c[0] === "work.mentor-consent.put")).toHaveLength(1);
+    expect(dialog()).toBeNull();
+  });
+  it("when the read after a change fails, the message and the last view stay, with a way to read again", async () => {
+    const call = fake((id) => (id === "work.mentor-consent.put" ? ok(consent("given")) : fail(503)));
+    const { host, reload } = await mount("mentor", call, { forms: [form()], consent: consent("none") });
+    await act(async () => { button(host, formsHr.give)!.click(); });
+    expect(host.textContent).toContain(formsHr.saved);
+    expect(host.textContent).toContain(actionsHr.stale);
+    expect(button(host, actionsHr.reload)).toBeDefined();
+    expect(reload).not.toHaveBeenCalled();
   });
   it("the mentor gives consent; the same state twice shows 'unchanged' and sends nothing", async () => {
     const call = fake(() => ok(consent("given")));
