@@ -108,6 +108,7 @@
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
 // ZEL-WEB-IZVADAK-1430: work.milestones.approve.post, work.milestones.request-revision.post, teacher.exercise-rubric-publication.put, teacher.assessment-publication.post, teacher.assessment-publications.post, teacher.comments-publish.post, teacher.work-grade.put, teacher.defence.post, teacher.work-conclusion-draft.put, teacher.work-conclusion-packages.post, institution.operator-actions.get, ops.operator-actions.get from Institution_server 4bec7dca (API 1.430.0). The new request fields are optional and no caller sends them yet.
+// Faza 3: work.review-second.post from Institution_server 7e5e10678 (API 1.430.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -5953,5 +5954,12 @@ export type MigrationOperations = {
     body: { "audioBase64": string };
     success: { status: 200; body: { "text": string }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "not_accepting" | "too_many_attempts" | "unavailable";
+  };
+  "work.review-second.post": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "reviewedRevision": number };
+    success: { status: 200; body: { "reviewedRevision": number; "reviewedAt": string }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "conflict" | "unavailable" | "forbidden";
   };
 };

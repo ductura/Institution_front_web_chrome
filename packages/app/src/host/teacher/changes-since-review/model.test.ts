@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { fakeChangesPort, FAKE_BLOCKS } from "./fake-port";
-import { changeItems, markWorkReviewed, type ChangeBlock, type ChangesPort } from "./model";
+import { changeItems, markWorkReviewed, seenRevision, type ChangeBlock, type ChangesPort } from "./model";
 import { changesPortFor, markChangesReviewed, readChanges } from "./port";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
@@ -109,18 +109,66 @@ describe("changes since the last review (WEB-1704)", () => {
 
   it("counts a work as reviewed only when the server confirmed it", async () => {
     const seen: string[] = [];
-    expect(await markChangesReviewed(ID, serverCall(200, { reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" }, seen)))
+    expect(await markChangesReviewed(ID, 6, serverCall(200, { reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" }, seen)))
       .toEqual({ kind: "marked", reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" });
-    expect(seen).toEqual([`POST ${BASE}/api/v1/works/${ID}/review`]);
-    expect(await markChangesReviewed(ID, serverCall(409, { error: "conflict" }))).toEqual({ kind: "rejected" });
-    expect(await markChangesReviewed(ID, serverCall(401, { error: "unauthorized" }))).toEqual({ kind: "signedOut" });
-    expect(await markChangesReviewed(ID, serverCall(503, { error: "unavailable" }))).toEqual({ kind: "unknown" });
-    expect(await markChangesReviewed(ID, serverCall(200, { reviewedRevision: 6 }))).toEqual({ kind: "unknown" });
+    expect(seen).toEqual([`POST ${BASE}/api/v1/works/${ID}/review/v2`]);
+    expect(await markChangesReviewed(ID, 6, serverCall(409, { error: "conflict" }))).toEqual({ kind: "rejected" });
+    expect(await markChangesReviewed(ID, 6, serverCall(401, { error: "unauthorized" }))).toEqual({ kind: "signedOut" });
+    expect(await markChangesReviewed(ID, 6, serverCall(503, { error: "unavailable" }))).toEqual({ kind: "unknown" });
+    expect(await markChangesReviewed(ID, 6, serverCall(200, { reviewedRevision: 6 }))).toEqual({ kind: "unknown" });
 
     const throwing: ChangesPort = { read: async () => ({ kind: "unavailable" }), markReviewed: async () => { throw new Error("x"); } };
-    expect(await markWorkReviewed(throwing, ID)).toEqual({ kind: "unknown" });
+    expect(await markWorkReviewed(throwing, ID, 2)).toEqual({ kind: "unknown" });
     const bad: ChangesPort = { ...throwing, markReviewed: async () => ({ kind: "marked", reviewedRevision: 2, reviewedAt: "nije vrijeme" }) };
-    expect(await markWorkReviewed(bad, ID)).toEqual({ kind: "unknown" });
+    expect(await markWorkReviewed(bad, ID, 2)).toEqual({ kind: "unknown" });
+  });
+
+  function recordingCall(sent: { path: string; body: unknown }[], answers: (() => Response)[]) {
+    return createApi({ baseUrl: BASE, fetchImpl: async (input, init) => {
+      sent.push({ path: new URL(String(input)).pathname, body: init?.body == null ? null : JSON.parse(String(init.body)) });
+      return answers.shift()!();
+    } });
+  }
+  const seenPath = `/api/v1/works/${ID}/review/v2`;
+  const olderPath = `/api/v1/works/${ID}/review`;
+
+  it("sends the revision the teacher saw, once, and a refusal of it records nothing", async () => {
+    const refusals = [[400, "invalid_json"], [403, "forbidden"], [409, "conflict"], [422, "invalid_input"]] as const;
+    for (const [status, error] of refusals) {
+      const sent: { path: string; body: unknown }[] = [];
+      const call = recordingCall(sent, [() => Response.json({ error }, { status })]);
+      expect(await markChangesReviewed(ID, 5, call), error).toEqual({ kind: "rejected" });
+      expect(sent).toEqual([{ path: seenPath, body: { reviewedRevision: 5 } }]);
+    }
+  });
+
+  it("does not try the older route after a failure or a lost session", async () => {
+    for (const [status, kind] of [[401, "signedOut"], [503, "unknown"]] as const) {
+      const sent: { path: string; body: unknown }[] = [];
+      const call = recordingCall(sent, [() => Response.json({ error: status === 401 ? "unauthorized" : "unavailable" }, { status })]);
+      expect(await markChangesReviewed(ID, 5, call)).toEqual({ kind });
+      expect(sent.map(({ path }) => path)).toEqual([seenPath]);
+    }
+  });
+
+  it("uses the older route, without a body, only on a server that lacks the new one", async () => {
+    const missing = () => new Response("<!doctype html>", { status: 404, headers: { "content-type": "text/html" } });
+    const older = { reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" };
+    const sent: { path: string; body: unknown }[] = [];
+    // The answer names what that server marked: the current revision, not the one the teacher saw.
+    expect(await markChangesReviewed(ID, 5, recordingCall(sent, [missing, () => Response.json(older)]))).toEqual({ kind: "marked", ...older });
+    expect(sent).toEqual([{ path: seenPath, body: { reviewedRevision: 5 } }, { path: olderPath, body: null }]);
+
+    // A work the caller may not review is refused by both.
+    const refused = () => Response.json({ error: "not_found" }, { status: 404 });
+    expect(await markChangesReviewed(ID, 5, recordingCall([], [refused, refused]))).toEqual({ kind: "rejected" });
+  });
+
+  it("takes the end of the shown range as seen, not a newer live revision", () => {
+    const snapshot = { reviewedRevision: 3, currentRevision: 9, changed: true, blocks: [] };
+    expect(seenRevision({ ...snapshot, fromRevision: 3, toRevision: 5 })).toBe(5);
+    expect(seenRevision(snapshot)).toBe(9);
+    expect(seenRevision({ ...snapshot, fromRevision: null, toRevision: null })).toBeNull();
   });
 
   it("offers marking only when the contract has the review route", () => {
@@ -134,7 +182,7 @@ describe("changes since the last review (WEB-1704)", () => {
     const first = await port.read(ID);
     if (first.kind !== "ready") throw new Error("expected ready");
     expect(first.snapshot.blocks).toEqual(FAKE_BLOCKS);
-    expect((await markWorkReviewed(port, ID)).kind).toBe("marked");
+    expect((await markWorkReviewed(port, ID, 5)).kind).toBe("marked");
     const after = await port.read(ID);
     expect(after.kind === "ready" && after.snapshot.changed).toBe(false);
   });
