@@ -88,7 +88,6 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
         try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }
       },
     },
-    onReceipt: () => window.location.assign(workHref + "/predaja"),
     onVersion: readOlder,
   });
 
@@ -99,6 +98,7 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
       `<a href="${kit.esc(href)}" class="fr-navrow">${kit.I(icon, 21)}<span><b>${name}</b><small>${sub}</small></span></a>`;
     review.current = teacherReview(reviewData({ documentId, revision: receipt.version, submissionId: receipt.submissionId }), () => `<div class="fr-fine">Drugi prikazi</div>
  ${link(workHref + "?prikaz=mentorski", "MessagesSquare", "Mentorski prikaz", "Razgovori i dorade uz rad")}
+ ${link(workHref + "/predaja", "FileCheck2", "Potvrda predaje", "Datum, oznaka i podaci o radu")}
  ${link(workHref + "/reprodukcija", "CirclePlay", "Reprodukcija", "Odvojeni prikaz nastanka teksta")}
  ${link(backHref, "BookOpen", "Moji kolegiji", "Izlaz iz pregleda rada")}`);
     return review.current.parts(kit);

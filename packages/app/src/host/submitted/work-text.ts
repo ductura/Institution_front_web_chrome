@@ -14,7 +14,7 @@ export const textOf = (document: LiveTextDocument): ReadonlyMap<string, string> 
 export function workText(document: LiveTextDocument): WorkText {
   const text = textOf(document), look = new Map<string, BlockLook>();
   const headings = document.nodes.flatMap((node) => (node.type === "heading" ? [node] : []));
-  const top = Math.min(3, ...headings.map((node) => node.level));
+  const shallowest = Math.min(3, ...headings.map((node) => node.level));
   const numbers = new Map(deriveChapters({ schemaVersion: 1, nodes: headings.map(({ id, level }) => ({ type: "heading" as const, id, level, children: [] })) })
     .chapters.map(({ blockId, number }) => [blockId as string, number]));
   const chapters: { id?: string; title: string; blocks: string[] }[] = [];
@@ -29,7 +29,7 @@ export function workText(document: LiveTextDocument): WorkText {
       if (!text.has(id)) continue;
       const number = numbers.get(id), title = text.get(id)!.trim();
       // A number the author typed stays the only one.
-      if (node.level === top) chapters.push({ id, title: number && !/^\d/.test(title) ? `${number}. ${title}` : title, blocks: [] });
+      if (node.level === shallowest) chapters.push({ id, title: number && !/^\d/.test(title) ? `${number}. ${title}` : title, blocks: [] });
       else add(id, { tag: "h3" });
     } else if (node.type === "box") {
       for (const child of node.children) if (text.has(child.id)) add(child.id, { tag: "p" });
