@@ -106,6 +106,7 @@
 // ARH-E7: teacher.comment-bank.get, teacher.comment-bank.post, teacher.comment-bank-entry.put from Institution_server b31f2a008 (API 1.421.0).
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
+// DIKTAT-GOVOR-WEB-LOGIKA: work.dictation.post from Institution_server 68af6dc08 (API 1.428.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -5937,5 +5938,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "request": { "id": string; "reasonId": "justified" | "technical" | "agreement" | null; "note": string; "proposedAt": string; "state": "pending" | "approved" | "declined" | "withdrawn"; "response": string | null; "createdAt": string; "decidedAt": string | null; "kind": "extension" | "late_exception" } }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unavailable";
+  };
+  "work.dictation.post": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "audioBase64": string };
+    success: { status: 200; body: { "text": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "not_accepting" | "too_many_attempts" | "unavailable";
   };
 };

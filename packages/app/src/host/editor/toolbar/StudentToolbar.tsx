@@ -20,6 +20,7 @@ import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
+import { useDictation } from "@/components/editor/addons/dictation/useDictation";
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
 import { requestEditorGuide } from "@/components/editor/help/EditorHelpMenu";
 import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
@@ -197,14 +198,6 @@ export function evidenceMenuItem(documentId: string | undefined): { id: "evidenc
 }
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
-
-/** ED-R18: a dictated phrase typed at the caret (over the selection) with a space after it; false when the editor is not writable. */
-export function insertDictatedPhrase(editor: Editor | null, phrase: string): boolean {
-  const text = phrase.trim();
-  if (!text || !live(editor)) return false;
-  editor.chain().focus().command(({ tr }) => { tr.insertText(`${text} `); return true; }).run();
-  return true;
-}
 
 /**
  * F4-EDI-R01: whether this editor's schema holds the numbered list item (contract v4 §2.2). Only the v4
@@ -583,6 +576,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
   // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
+  // DIKTAT-GOVOR-WEB-LOGIKA: null (no item, no command) unless our server offers dictation for this work.
+  const dictation = useDictation({ editor, documentId, writable: writeOk, say: toast });
+  useToolbarActionRequest("dictate", () => dictation?.toggle(), dictation !== null && !dictation.disabled);
   useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-OGL-3b: "Izmjene od zadnje predaje" and "Stil citiranja" in Svi alati open the dialogs of the View menu.
   useToolbarActionRequest("diff", () => setDialog("diff"), Boolean(documentId));
@@ -821,6 +817,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Menu label="Uredi" tool="convert"
           items={[
           ...edit,
+          ...(dictation ? [{ id: "dictate", label: dictation.label, hint: addonsMessages.dictateHint, disabled: dictation.disabled }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
@@ -843,6 +840,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (reading.state === "paused") readingOf(editor).resume();
           else readingOf(editor).pause();
         }
+        // After the menu has given the focus back, so the cursor is the one in the text.
+        else if (id === "dictate") setTimeout(() => dictation?.toggle(), 0);
         else if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
