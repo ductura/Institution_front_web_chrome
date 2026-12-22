@@ -1,3 +1,5 @@
+import type { actionLogMessages } from "../host/operator/action-log/messages.hr";
+import type { operatorActionsMessages } from "../host/operator/operator-actions/messages.hr";
 import type { ActionsText } from "../host/shared/actions/messages.hr";
 import type { StageVersionsText } from "../host/shared/milestone-versions/messages.hr";
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
@@ -534,3 +536,47 @@ export const actionsEn: ActionsText = {
     tooMany: "The change was not applied. Too many requests in a short time. Try again a little later.",
   },
 };
+
+/** ARH-S9d: the kinds of action in the administrator's log (host/operator/action-log). */
+export const adminActionKindsEn = {
+  role_confirmed: "Role confirmed",
+  role_revoked: "Role revoked",
+  rule_published: "Rule published",
+  threshold_changed: "Threshold changed",
+  hold_placed: "Hold placed",
+  hold_released: "Hold released",
+  export_requested: "Data export requested",
+  export_approved: "Data export approved",
+  roster_import_confirmed: "Student list imported",
+  teacher_import_confirmed: "Teacher list imported",
+  tool_repair_completed: "Repair with a network tool completed",
+  mentorship_transferred: "Mentorships transferred",
+  institution_announcement_sent: "Institution announcement sent",
+  person_offboarded: "Departure of a person completed",
+  role_expiry_set: "Role end date set",
+  role_expiry_cleared: "Role end date removed",
+  thesis_stage_changed: "Thesis stage changed",
+  thesis_form_changed: "Thesis form changed",
+  problem_report_status_changed: "Problem report status changed",
+  institution_setting_changed: "Institution setting changed",
+  course_setting_changed: "Course setting changed",
+  course_group_created: "Course group created",
+  course_group_teacher_assigned: "Teacher assigned to a group",
+  mentor_substitution_ended: "Mentor substitution ended",
+  other: "Another recorded action",
+} satisfies Record<keyof typeof actionLogMessages.actions, string>;
+
+/** ARH-S9d: the kinds of the operator's action on an institution (host/operator/operator-actions). */
+export const operatorActionKindsEn = {
+  institution_onboarding: "Institution onboarding",
+  first_admin: "First administrator",
+  institution_key: "Institution key",
+  alarm: "Alarm acknowledged",
+  sign_in: "Administration code used",
+  support_access: "Problem report handled",
+  institution_exit: "Institution exit",
+  institution_branding: "Institution mark changed",
+  infrastructure_permission: "Infrastructure permission changed",
+  app_state: "Application state changed",
+  other: "Another recorded action",
+} satisfies Record<keyof typeof operatorActionsMessages.actions, string>;

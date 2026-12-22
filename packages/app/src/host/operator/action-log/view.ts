@@ -1,12 +1,13 @@
 import { matchesIgnoringDiacritics } from "@ductura/ui";
 
 import { actionLogMessages as t } from "./messages.hr";
+import { kindKey, kindName, type KindNames } from "../kind-names";
 import type { ActionLogEntry } from "./read";
 
 export type ActionRow = {
   readonly id: string;
   readonly at: string;
-  readonly actionKey: ActionLogEntry["action"];
+  readonly actionKey: string;
   readonly action: string;
   readonly actorRole: ActionLogEntry["actorRole"];
   /** The person's name with the role when the server gave a name, otherwise the role in words. */
@@ -23,7 +24,7 @@ export const PAGE_SIZE = 25;
 const nameOf = (entry: ActionLogEntry): string | null => entry.actorName?.trim() || null;
 
 /** One row per entry, newest first; a name appears only for the staff member who acted, never for a student. */
-export function rowsOf(entries: readonly ActionLogEntry[]): ActionRow[] {
+export function rowsOf(entries: readonly ActionLogEntry[], names: KindNames = t.actions): ActionRow[] {
   return [...entries]
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((entry, index) => {
@@ -32,8 +33,8 @@ export function rowsOf(entries: readonly ActionLogEntry[]): ActionRow[] {
       return {
         id: `${entry.at}#${index}`,
         at: entry.at,
-        actionKey: entry.action,
-        action: t.actions[entry.action],
+        actionKey: kindKey(names, entry.action),
+        action: kindName(names, entry.action),
         actorRole: entry.actorRole,
         actor: name === null ? role : t.actorWithRole.replace("{name}", name).replace("{role}", role),
         actorName: name,

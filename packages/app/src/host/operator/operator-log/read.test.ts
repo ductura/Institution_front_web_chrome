@@ -51,6 +51,15 @@ describe("dnevnik radnji operatera: čitanje", () => {
   });
 });
 
+describe("dnevnik radnji operatera: nepoznata vrsta (ARH-S9d)", () => {
+  it("ne ruši popis i nosi opći naziv", async () => {
+    const answer = await readOperatorLog(period, { baseUrl, fetchImpl: async () => Response.json({ entries: [entry(2, { action: "brand_new_kind" }), entry(1)], next: null }) });
+    expect(answer.kind).toBe("ready");
+    const rows = answer.kind === "ready" ? rowsOf(answer.data.entries) : [];
+    expect(rows.map((r) => [r.actionKey, r.action])).toEqual([["other", "Druga zabilježena radnja"], ["log_read", "Čitanje dnevnika"]]);
+  });
+});
+
 describe("dnevnik radnji operatera: prikaz", () => {
   const rows = rowsOf([
     entry(1, { action: "deadline_changed", subjectKind: "institution", subjectId: INST_A }),
