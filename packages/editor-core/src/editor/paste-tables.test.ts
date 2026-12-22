@@ -109,6 +109,12 @@ describe("pasting text with tables", () => {
     expect(editor.getJSON().content![2]!.attrs!.title).toBe("Popis gradova");
   });
 
+  it("keeps the words of two lines in a cell apart", () => {
+    open(4);
+    paste("<table><tr><td>Prvi<br>Drugi</td><td><p>Treći</p><p>Četv<b>rti</b></p></td></tr></table>");
+    expect(outline()).toContain("table:Prvi Drugi|Treći Četvrti");
+  });
+
   it("keeps the cells as text when the document cannot hold the table", () => {
     open(4);
     paste(`<p>Prije.</p><table><tr><td>jedan</td></tr><tr><td>stupac</td></tr></table><table><tr><td>${"x".repeat(1001)}</td><td>dugo</td></tr></table>`);
