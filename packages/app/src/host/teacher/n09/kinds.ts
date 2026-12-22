@@ -40,6 +40,12 @@ export function lookKinds(changes: readonly ReplayPlayerChange[], texts: Readonl
 /** The list's own grouping kind, for a caller that has no change to read the kind from. */
 export const lookOfPin = (kind: PinKind): LookKind => kind;
 
+/** The class that gives a kind its colour: the approved prototype's five, and ours for the kinds its sample does not have. */
+const KIND_CLASS: Record<LookKind, string> = {
+  type: "k-utip", replace: "k-izmj", delete: "k-bris", paste: "k-lijep", suggestion: "k-prij",
+  studio: "k-stud", restore: "k-vrac", paragraph: "k-odl", format: "k-obl",
+};
+export const kindClass = (kind: LookKind): string => KIND_CLASS[kind];
 export const kindTitle = (kind: LookKind): string => kindMessages.title[kind];
 export const kindDone = (kind: LookKind): string => kindMessages.done[kind];
 /** The word of the filter: what the changes of the kind did, written as a name. */

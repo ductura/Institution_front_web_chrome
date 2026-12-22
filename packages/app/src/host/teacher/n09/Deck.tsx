@@ -1,16 +1,17 @@
 "use client";
 
-// The deck of the replay (REPRODUKCIJA-IZGLED-2): one row of controls, the track under it and, when asked for, a row for each
-// session with its marks. Gold is for the play button only. The track, the lanes and the settings come in as slots.
+// The deck of the replay, copied from the approved prototype (`.dno`): the change row of a phone, one row of controls, the track
+// and, when asked for, the rows of the sessions. Gold is for the play button only. The track, the rows and the settings come
+// in as slots.
 import { useRef, type ReactNode, type Ref } from "react";
 
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { SPEEDS, parseSpeed, speedLabel, type Speed } from "./model";
 import { KindIcon } from "./KindIcon";
-import styles from "./Replay.module.css";
-import deck from "./Deck.module.css";
 
 export type DeckProps = {
+  /** The change row, shown on a phone only. */
+  row?: ReactNode;
   scope: string;
   scopePicker?: ReactNode;
   settings?: ReactNode;
@@ -30,25 +31,27 @@ export type DeckProps = {
 export function Deck(p: DeckProps) {
   const touch = useRef<{ id: number; playing: boolean } | null>(null);
   const released = useRef(-Infinity);
+  const open = p.onLanes === undefined || p.lanesOpen === true;
   return (
-    <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
-      <div className={deck.controls}>
-        <div className={deck.left}>
-          <span className={deck.chip} title={p.scope}>
+    <footer className="dno" role="group" aria-label={m.controlsLabel}>
+      {p.row}
+      <div className="kon">
+        <div className="lij">
+          <span className="q opseg" title={p.scope}>
             <KindIcon name="work" />
             <span>{p.scope}</span>
             {p.scopePicker}
           </span>
-          <span className={deck.count}><span className={deck.label}>{m.changeWord}{" "}</span><b>{p.n}</b>{" od "}{p.total}</span>
+          <span className="broj">{m.changeWord}{" "}<b>{p.n}</b>{" od "}{p.total}</span>
         </div>
-        <div className={deck.transport} role="group" aria-label={m.transportLabel}>
-          <button type="button" className={deck.step} aria-label={m.first} title={m.first} disabled={p.noSteps || p.atFirst} onClick={p.onFirst}>
+        <div className="sre" role="group" aria-label={m.transportLabel}>
+          <button type="button" className="q" aria-label={m.first} title={m.first} disabled={p.noSteps || p.atFirst} onClick={p.onFirst}>
             <KindIcon name="first" />
           </button>
-          <button type="button" className={deck.step} aria-label={m.stepBack} title={m.stepBack} disabled={!p.canStepBack} onClick={p.onBack}>
+          <button type="button" className="q" aria-label={m.stepBack} title={m.stepBack} disabled={!p.canStepBack} onClick={p.onBack}>
             <KindIcon name="back" />
           </button>
-          <button ref={p.playRef} type="button" className={styles.play} data-play aria-pressed={p.playing} aria-label={p.playing ? m.stop : m.play}
+          <button ref={p.playRef} type="button" className="igraj" data-play aria-pressed={p.playing} aria-label={p.playing ? m.stop : m.play}
             disabled={p.noSteps}
             onPointerDown={(e) => {
               if (e.pointerType !== "touch" || !e.isPrimary) return;
@@ -69,34 +72,32 @@ export function Deck(p: DeckProps) {
               // Ignore the compatibility click after touch, preserving keyboard activation.
               if (!e.detail || performance.now() - released.current >= 700) p.onToggle();
             }}>
-            <KindIcon name={p.playing ? "pause" : "play"} size={17} />
+            <KindIcon name={p.playing ? "pause" : "play"} />
           </button>
-          <button type="button" className={deck.step} aria-label={m.stepForward} title={m.stepForward} disabled={!p.canStepForward} onClick={p.onForward}>
+          <button type="button" className="q" aria-label={m.stepForward} title={m.stepForward} disabled={!p.canStepForward} onClick={p.onForward}>
             <KindIcon name="forward" />
           </button>
-          <button type="button" className={deck.step} aria-label={m.last} title={m.last} disabled={p.noSteps || p.atLast} onClick={p.onLast}>
+          <button type="button" className="q" aria-label={m.last} title={m.last} disabled={p.noSteps || p.atLast} onClick={p.onLast}>
             <KindIcon name="last" />
           </button>
         </div>
-        <div className={deck.right}>
-          {p.onLanes && <button type="button" className={`${deck.tool} ${deck.wide}`} aria-expanded={p.lanesOpen} aria-controls="rp-lanes" title={p.lanesOpen ? tm.lanesClose : tm.lanesOpen} onClick={p.onLanes}>
+        <div className="des">
+          {p.onLanes && <button type="button" className="q sesgumb" aria-expanded={open} aria-controls="rp-lanes" title={open ? tm.lanesClose : tm.lanesOpen} onClick={p.onLanes}>
             <KindIcon name="sessions" /><span>{tm.lanes}</span>
           </button>}
-          {p.onRepeat && <button ref={p.repeatRef} type="button" className={`${deck.tool} ${deck.wide}`} aria-haspopup="dialog" aria-label={tm.repeatTitle} title={tm.repeatTitle}
+          {p.onRepeat && <button ref={p.repeatRef} type="button" className="q sesgumb" aria-haspopup="dialog" aria-label={tm.repeatTitle} title={tm.repeatTitle}
             data-on={p.repeating ? "" : undefined} onClick={p.onRepeat}>
             <KindIcon name="repeat" />
           </button>}
-          <select className={deck.speed} aria-label={m.speed} title={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
+          <select className="q brz" aria-label={m.speed} title={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
             {SPEEDS.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}
           </select>
           {p.settings}
         </div>
       </div>
-      <div className={deck.timeline}>
-        {p.track}
-        {/* Kept in the page while closed, so what is chosen in it stays as the reader left it. */}
-        <div id="rp-lanes" className={deck.lanes} hidden={p.onLanes !== undefined && !p.lanesOpen}>{p.lanes}</div>
-      </div>
-    </div>
+      {p.track}
+      {/* Kept in the page while closed, so what is chosen in it stays as the reader left it. */}
+      <div id="rp-lanes" className={open ? "staze on" : "staze"} hidden={!open}>{p.lanes}</div>
+    </footer>
   );
 }

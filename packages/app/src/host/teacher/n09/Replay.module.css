@@ -1,7 +1,5 @@
 /* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet in the middle and the player
    bar under it, the mark's facts above the bar; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
-@font-face { font-family: "Replay Newsreader"; src: url("../../../../../ui/src/fonts/Newsreader-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: "Replay Newsreader"; src: url("../../../../../ui/src/fonts/Newsreader-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
 
 .video {
   --rp-paste-big: var(--rp-k-delete);
@@ -406,10 +404,6 @@
   .lanePlay::before {
     transition: background-color 150ms, transform 120ms cubic-bezier(.2, .8, .2, 1);
   }
-
-  .play {
-    transition: transform 120ms cubic-bezier(.2, .8, .2, 1), background-color 150ms;
-  }
 }
 
 .lanePlay svg {
@@ -716,42 +710,6 @@
   }
 }
 
-.play {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0 0 0 2px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #1d1c1a;
-  cursor: pointer;
-}
-
-.play[aria-pressed="true"] {
-  padding-left: 0;
-}
-
-.play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 82%, #faf9f5);
-}
-
-.play:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.play:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.play:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* The legend starts under the rail: past the play button (48 px) and the gap (18 px). */
 .legend {
   display: flex;
@@ -826,12 +784,6 @@
     aspect-ratio: auto;
   }
 
-  /* On a phone a floating card would cover the whole sheet, so it opens under the controls inside the bar. */
-  .bar {
-    display: flex;
-    flex-direction: column;
-  }
-
   .sheetCol :global(.sheet) {
     padding: 26px 20px 34px;
   }
@@ -846,11 +798,6 @@
 
   .laneText {
     font-size: 16px;
-  }
-
-  .play {
-    width: 46px;
-    height: 46px;
   }
 
   .legend {
@@ -989,9 +936,6 @@
 /* A new word right after the struck out one: a gap to see, not a character of the work. */
 .pop [data-apart] { margin-inline-start: 0.28em; }
 
-.play { touch-action: manipulation; user-select: none; }
-.play svg { pointer-events: none; }
-
 .pasted {
   background: var(--rp-paste);
   color: var(--rp-paste-ink);
@@ -1101,12 +1045,6 @@
 /* The window over the whole screen (REPRODUKCIJA-IZGLED-2): top bar, the sheet with "Tijek pisanja" beside it, the deck. The
    colours come from Palette.module.css and follow the app's theme. */
 .pop {
-  /* The surrounding student and faculty pages use different paragraph spacing.
-     Match the standalone player regardless of the page that opened it. */
-  font-size: 1rem;
-  font-weight: 400;
-  line-height: normal;
-  letter-spacing: normal;
   --rp-r: 3px;
   --rp-stage: 1320px;
   --rp-gutter: clamp(16px, 2.2vw, 32px);
@@ -1116,24 +1054,7 @@
   --rp-book: "Ductura Literata", Georgia, serif;
   --rp-paper-default: "Times New Roman", "Liberation Serif", Tinos, Times, serif;
   --rp-mono: "Ductura Mono", ui-monospace, monospace;
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  grid-template-rows: auto minmax(min(12rem, 40dvh), 1fr) auto;
-  grid-template-columns: minmax(0, 1fr);
-  height: 100dvh;
-  /* On a short window (a laptop at 200 % zoom) the head and an opened mark note can be taller than the window: the
-     sheet keeps a readable height and the window itself scrolls, so the note's end is never cut off. */
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--rp-bg);
-  color: var(--rp-ink);
-  font-family: var(--rp-ui);
 }
-
-.pop[hidden] { display: none; }
-.pop:focus { outline: 0; }
 
 /* While the window has room, the sheet's region is the only thing that scrolls; the top bar stays on top and the deck at
    the bottom. */
@@ -1183,35 +1104,6 @@
   -webkit-box-decoration-break: clone;
 }
 
-/* The deck: one line above it, full width, on the bar's own ground. */
-.pop .bar {
-  position: relative;
-  min-width: 0;
-  padding: 0 0 max(12px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rp-border);
-  background: var(--rp-bar);
-  color: var(--rp-ink);
-  font: 400 0.9375rem/1.45 var(--rp-ui);
-}
-
-/* The one gold control. */
-.pop .play {
-  width: 42px;
-  height: 42px;
-  margin: 0 8px;
-  padding: 0;
-  background: var(--rp-play1);
-  color: var(--rp-playInk);
-}
-
-.pop .play { transition: none; }
-.pop .play:hover:not(:disabled) { background: var(--rp-play-hover); }
-.pop .play:active:not(:disabled) { transform: none; }
-.pop .play:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: 2px; }
-/* The target is 44 px while the disc keeps the prototype's 42. */
-.pop .play { position: relative; }
-.pop .play::before { position: absolute; inset: -1px; border-radius: 50%; content: ""; }
-
 /* The totals and the key, under the rows of the sessions. */
 .pop .legend {
   gap: 0 22px;
@@ -1254,32 +1146,12 @@
   .pop .sheetCol :global(.sheet) { max-width: none; border-radius: 0; }
   .pop:not([data-compare]) .sheetCol :global(.sheet) { padding: 26px 22px 40px; }
   .pop .sheetCol :global(.manuscript).sheet { font-size: calc(max(16px, var(--rp-paper-size, 1rem)) * var(--tz, 1)); }
-
-  .pop .play {
-    width: 46px;
-    height: 46px;
-    margin: 0 6px;
-  }
-
-  .pop .bar { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
-  /* The change row above already has the line of the bar; with the text alone there is no row. */
-  .pop:not([data-text-only="on"]) .bar { border-top: 0; }
-}
-
-@media (max-width: 359px) {
-  .pop .play { width: 44px; height: 44px; margin: 0; }
 }
 
 /* In a short landscape window, preserve a scrollable reading area above the track. */
 @media (max-height: 500px) and (orientation: landscape) {
   .pop {
     --rp-gap: 12px;
-    grid-template-rows: auto minmax(9rem, 1fr) auto;
-  }
-
-  .pop .play {
-    width: 44px;
-    height: 44px;
   }
 
   .pop .sheetBody { margin-bottom: 0; }

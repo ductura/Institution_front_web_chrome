@@ -1,4 +1,4 @@
-/* Display tools of the replay window: the night sheet, the dialogs, the "Prati promjenu" button, the phone's change row and the
+/* Display tools of the replay window: the night sheet, the dialogs, the "Prati promjenu" button and the
    drawer for "Tijek pisanja". Colours come from the custom properties of the window; no coloured bar at any edge. */
 
 /* The night sheet ("Tamni"): the paper, its ink, and the washes of each kind, on the replay's own sheet only. */
@@ -131,9 +131,7 @@
 
 .option:focus-visible,
 .cardClose:focus-visible,
-.follow:focus-visible,
-.mobileChange:focus-visible,
-.mobileAction:focus-visible {
+.follow:focus-visible {
   outline: 2px solid var(--rp-ring);
   outline-offset: -2px;
 }
@@ -182,8 +180,7 @@
 /* "Tijek pisanja": beside the sheet on a wide window, a drawer from the bottom on a phone. */
 .aside { display: contents; }
 
-.drawerVeil,
-.mobileRow { display: none; }
+.drawerVeil { display: none; }
 
 @media (max-width: 900px) {
   .aside { display: none; }
@@ -214,78 +211,7 @@
     z-index: 55;
     display: block;
   }
-
-  /* The change row: the kind's icon and word, where, and how far the replay is. */
-  .mobileRow {
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    padding: 0 var(--rp-gutter);
-    border-top: 1px solid var(--rp-border);
-    background: var(--rp-bar);
-  }
-
-  /* The line to the controls stands between the margins, as the text of the row does. */
-  .mobileRow::after {
-    position: absolute;
-    right: var(--rp-gutter);
-    bottom: 0;
-    left: var(--rp-gutter);
-    height: 1px;
-    background: var(--rp-border);
-    content: "";
-  }
-
-  .mobileChange {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    min-height: 50px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--rp-ink);
-    font: 400 0.9375rem/1.45 var(--rp-ui);
-    text-align: left;
-    cursor: pointer;
-    transition: none;
-  }
-
-  .mobileText {
-    display: block;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .mobileText > span {
-    display: block;
-    overflow: hidden;
-    color: var(--tone, var(--rp-ink));
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mobileText > small {
-    display: block;
-    overflow: hidden;
-    color: var(--rp-dim);
-    margin: 3px 0;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* The change row stays in the one row under the sheet; "Samo tekst" gives it up with the panel. */
-  :global([data-text-only="on"]) .mobileRow { display: none; }
 }
-
-.mobileIcon { display: flex; flex: none; color: var(--tone, var(--rp-mid)); }
 
 
 @media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
@@ -293,32 +219,9 @@
     grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;
   }
-
-  .mobileChange { min-height: 44px; }
-  .mobileText > small { display: none; }
   .follow { bottom: 8px; }
   .aside[data-open] { height: min(94dvh, 500px); }
 }
-
-.mobileAction {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--rp-mid);
-  background: transparent;
-  cursor: pointer;
-  transition: none;
-}
-
-.mobileAction svg { width: 18px; height: 18px; }
-/* The arrow stands at the margin; the rest of its 44 px reaches past it. */
-.mobileOpen { margin-right: -13px; }
-.mobileAction:hover,
-.mobileAction[aria-pressed="true"] { background: var(--rp-hover); color: var(--rp-ink); }
 
 .single { display: contents; }
 

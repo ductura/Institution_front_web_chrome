@@ -117,7 +117,7 @@ describe("N09Player: the edges of the replay's window", () => {
     if (!player.ok) throw new Error(player.reason);
     const window = win(show(player, [{ ...SESSIONS[0]!, lastIndex: 0 }]));
     const go = (label: string) => act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
-    const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] button span span")!.textContent];
+    const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] button b")!.textContent];
     go(m.first);
     expect([...window.querySelectorAll("[role=document] ins")].map((el) => el.textContent)).toEqual(["Odšlomak"]);
     expect(window.querySelector("li[data-kind=type]")!.textContent).toContain("Odšlomak");

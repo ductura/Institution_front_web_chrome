@@ -19,7 +19,7 @@ import { kindRuns, lookKinds, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog } from "./PartDialogs";
 import type { PaperFormat } from "./paper-format";
-import { SessionBar, type Loop } from "./SessionBar";
+import { SessionBar, SessionRows, type Loop } from "./SessionBar";
 import { Settings } from "./Settings";
 import { Explore } from "./Explore";
 import exploreCss from "./Explore.module.css";
@@ -77,6 +77,7 @@ import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
 import { wholeWords } from "./whole-word";
 import styles from "./Replay.module.css";
+import "./uzor/stil.ograden.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
@@ -1138,7 +1139,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         }} />}
       </section>
       {/* Focusable from a click only: after a click on the paper's margin the keys of the replay still work. */}
-      <div ref={setPopEl} tabIndex={-1} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal={appearance ? undefined : "true"} aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
+      <div ref={setPopEl} tabIndex={-1} className={`rp-uzor ${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal={appearance ? undefined : "true"} aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-look={held ? undefined : kinds.get(n)}
         onKeyDown={(e) => {
           // The app's "Postavke izgleda" lies over the window: Escape closes it, and Tab may reach it.
@@ -1216,10 +1217,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       )}
       </div>
       </div>
-      <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
-        chapter={shownId === null ? null : chapterOf?.(shownId) ?? null}
-        peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
-      <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
+      <div id="tijek" className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
         <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
@@ -1233,7 +1231,11 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </div>
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
-      <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
+      <Deck row={(
+          <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
+            chapter={shownId === null ? null : chapterOf?.(shownId) ?? null}
+            peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} open={drawerOpen} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
+        )} scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         scopePicker={(
           <select aria-label={m.scopeChoice} data-rp-scope=""
             value={portion ? portion.value : onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`}
@@ -1253,7 +1255,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           </select>
         )}
         settings={(
-          <button ref={settingsRef} type="button" aria-label={m.options} title={m.options} aria-haspopup="dialog"
+          <button ref={settingsRef} type="button" className="q" aria-label={m.options} title={m.options} aria-haspopup="dialog"
             onClick={() => { setPlaying(false); setSettings(true); setLegendOpen(true); }}>
             <KindIcon name="settings" />
           </button>
@@ -1267,6 +1269,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           kind={kinds.get(n) ?? null} filter={filter} bookmarks={bookmarks.items} submitted={submitted} loop={loop} onSeek={jumpFromPanel} /> : rail}
         lanes={(
         <>
+        {wholeTrack && <SessionRows spans={spans} n={held ? 0 : n} total={player.total} session={hereSession} onPick={jumpTo} />}
         {wholeTrack && <V5Timeline pause={() => setPlaying(false)} spans={spans} pieces={laneWords} large={bigPaste} n={n}
           total={player.total} session={hereSession?.number ?? null} seek={seek}>{rail}</V5Timeline>}
         <div className={styles.legend}>
