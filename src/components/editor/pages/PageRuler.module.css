@@ -33,15 +33,33 @@
 @media (forced-colors: active) {
   .markers { stroke: CanvasText; }
 }
-.origin, .ruler small {
-  color: var(--ink-2);
-  font-size: 0.875rem;
+.ruler small {
+  color: var(--ink-3);
+  font-size: 0.805rem;
 }
-.origin { display: block; }
+/* The sample's `.ruleRow`, and the head of its first box without the box. */
+.lead { margin: 0 0 6px; line-height: 1.5; outline: none; }
+.lead b { display: block; font-weight: 600; color: var(--ink); }
+.lead small { display: block; font-size: 0.9rem; color: var(--ink-2); }
+.rows { list-style: none; margin: 0 0 18px; padding: 0; }
+.rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.rows small { display: block; margin-top: 2px; font-size: 0.805rem; color: var(--ink-3); }
+.rows .known { color: var(--green, var(--accent)); }
+.rows b { max-width: 57%; font-size: 0.91rem; font-weight: 510; text-align: right; overflow-wrap: anywhere; }
+.sources { margin: 0 0 12px; padding-inline-start: 18px; color: var(--ink-2); }
 
 .ends {
   min-inline-size: 0;
-  border-block: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
   font-size: 0.875rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -51,7 +69,8 @@
   min-block-size: 44px;
   padding-block: 12px;
   color: var(--ink);
-  font-weight: 600;
+  font-size: 0.935rem;
+  font-weight: 560;
   cursor: pointer;
 }
 .ends summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

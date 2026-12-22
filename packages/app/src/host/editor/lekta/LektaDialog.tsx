@@ -8,7 +8,7 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { coverCardState } from "@/components/editor/pages/CoverCard";
 import { CoverDialog } from "@/components/editor/pages/CoverDialog";
 import { applyCover, coverDraftOf, readCover, sheetHasCover } from "@/components/editor/pages/cover-v4";
-import { fontText, numbersText, spacingText } from "@/components/editor/pages/format-text";
+import { numbersText, spacingText, typeSize } from "@/components/editor/pages/format-text";
 import type { PageFormat } from "@/components/editor/pages/page-format";
 import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
@@ -82,7 +82,7 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
             : coverState !== "open" ? "Naslovnica je zaključana."
             : [cover?.study, cover?.place, cover?.date].filter(Boolean).join(", ") || "Uredi studij, mjesto i datum",
           () => setView("cover"), coverState !== "open")}
-          {row("format", "Oblik rada", `${fontText(format)}, prored ${spacingText(format)}, ${numbersText(format)}`, () => setView("format"))}
+          {row("format", "Oblik rada", `${format.font}, ${typeSize(format)}, prored ${spacingText(format)}, ${numbersText(format)}`, () => setView("format"))}
           {row("sources", "Izvori", sourceLine, () => setView("sources"))}
           {row("check", "Usklađenost", note, () => setView("check"))}
         </>}
