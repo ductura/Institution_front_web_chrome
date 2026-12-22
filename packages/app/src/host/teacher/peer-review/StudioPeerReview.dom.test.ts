@@ -73,7 +73,7 @@ describe("the assignment's peer review from the teacher Studio", () => {
       }
     });
     const { frame, port } = await open();
-    const hiddenOnResume: boolean[] = [];
+    const hiddenOnResume: HTMLElement["hidden"][] = [];
     port.postMessage.mockImplementation((message: { type: string }) => {
       if (message.type === "studio-resume") hiddenOnResume.push(frame.hidden);
     });
