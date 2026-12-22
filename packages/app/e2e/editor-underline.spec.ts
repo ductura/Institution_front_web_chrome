@@ -100,7 +100,8 @@ test("v4 without the header keeps bold available and does not offer underline", 
   await page.setViewportSize({ width: 390, height: 844 });
   const palette = await openAllTools(page);
   await expect(palette.list.getByRole("option", { name: /^Blok-citat/ }).first()).toBeVisible();
-  await expect(palette.folded.getByRole("option", { name: /^Podcrtano/ })).toHaveCount(0);
+  // The sample's list names it, but nothing can run it: every entry of that name is disabled.
+  await expect(palette.list.getByRole("option", { name: /^Podcrtano/, disabled: false })).toHaveCount(0);
 });
 
 test("Više applies underline on a phone and undo and redo keep the original bold text after resizing", async ({ page }) => {
@@ -108,7 +109,7 @@ test("Više applies underline on a phone and undo and redo keep the original bol
   const doc = Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [], nodes: [marked] })).toString("base64");
   const { line, bold, underline } = await openWork(page, true, doc);
   const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
-  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  const more = toolbar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
   const menu = allTools(page).dialog;
   const item = allTools(page).list.getByRole("option", { name: /^Podcrtano/ }).first();
   await expect(underline).toBeEnabled();

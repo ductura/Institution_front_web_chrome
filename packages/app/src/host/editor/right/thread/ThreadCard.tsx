@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { Icon } from "../../shell/sample-icons";
 import styles from "./thread.module.css";
 
@@ -55,17 +56,11 @@ export function ThreadCard(props: ThreadCardProps) {
 
   useEffect(() => {
     if (!open) return;
-    const away = (event: Event) => {
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        root.current?.querySelector<HTMLButtonElement>("[data-card-dots]")?.focus();
-        setOpen(false);
-      } else if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false);
-    };
+    const away = (event: Event) => { if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false); };
     document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", away);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
+    return () => document.removeEventListener("pointerdown", away);
   }, [open]);
+  useEscLayer(open, () => setOpen(false), { returnTo: () => root.current?.querySelector<HTMLElement>("[data-card-dots]") ?? null });
 
   return (
     <Tag ref={root as never} {...rootProps} className={`${styles.thread} ${active ? styles.active : ""}`} data-cid={id} data-comment-kind={kind ?? undefined}

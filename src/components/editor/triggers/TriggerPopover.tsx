@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useEscLayer } from "../esc-layers";
 import { moveItem, triggerAt, triggerItems, type Actions, type Item, type Source, type Trigger } from "./items";
 import { editorTriggersHr as t } from "./messages.hr";
 import styles from "./TriggerPopover.module.css";
@@ -42,6 +43,7 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     citeAt.current = null;
     update(null);
   };
+  useEscLayer(menu !== null, dismiss, { popover: true });
   const placeAnchor = () => {
     if (!editor || editor.isDestroyed || !anchor.current || !latest.current) return;
     const caret = editor.view.coordsAtPos(latest.current.trigger.to);

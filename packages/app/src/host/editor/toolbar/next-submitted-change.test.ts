@@ -7,7 +7,7 @@ import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../edit
 
 const baseline = vi.hoisted(() => ({ texts: [] as string[] }));
 vi.mock("@/client/time-machine", () => ({
-  readTimeMachineVersions: async () => ({ kind: "ready", versions: [{ kind: "submission", revision: 1 }] }),
+  readTimeMachineVersions: async () => ({ kind: "ready", versions: [{ kind: "submission", revision: 1, savedMinute: "2026-12-05T11:20:00.000Z" }] }),
   readTimeMachineVersion: async () => ({ kind: "ready", document: "{}" }),
 }));
 vi.mock("@/domain/document", async (original) => ({

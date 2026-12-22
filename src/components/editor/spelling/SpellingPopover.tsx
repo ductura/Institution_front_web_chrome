@@ -4,6 +4,7 @@ import { cssZoomOf, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 
+import { useEscLayer } from "../esc-layers";
 import type { SpellingController } from "./controller";
 import { editorSpellingHr as t } from "./messages.hr";
 import { hitAt, replaceHit, type SpellHit } from "./plugin";
@@ -42,6 +43,7 @@ export function SpellingPopover({ editor, controller, onMessage }: Props) {
   }, [open]);
 
   const close = () => { setOpen(null); editor?.view.focus(); };
+  useEscLayer(open !== null, close, { popover: true });
   const run = (fn: () => void) => { if (open) { fn(); } close(); };
   return <>
     <span ref={anchor} className={styles.anchor} aria-hidden="true" />

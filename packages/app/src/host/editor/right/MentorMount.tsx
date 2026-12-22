@@ -136,7 +136,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   documentId: string; submitted: boolean;
   /** ED-CIJELI D01: opens the origin page ("Podrijetlo"); absent = the toolbar has no such button. */
   onOrigin?: () => void;
-  /** The replay page, for "Usporedi s …" when fewer than two versions were sent. */
+  /** The replay page, for "Usporedi predaje" when fewer than two versions were sent. */
   replayHref?: string;
   /** The open editor; the abstract's length is counted from its text. */
   editor: HostSectionContext["editor"];
@@ -226,7 +226,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
     else if (action === "sendRevision" || action === "sendForReview") requestRevisionAction("send");
     else if (action === "rehearsal") requestRevisionAction("rehearsal");
   }, []);
-  const cmp = useMentorCompare({ documentId, replayHref });
+  const cmp = useMentorCompare({ documentId, assignmentId, replayHref });
   return (
     <>
       <SharedPlan key={documentId} documentId={documentId} role="student" readOnly={submitted} editor={editor}

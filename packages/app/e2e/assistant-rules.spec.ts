@@ -47,7 +47,7 @@ async function openRules(page: Page, notice: { status?: number; json?: unknown }
   const mobile = (page.viewportSize()?.width ?? 1280) <= 760;
   const drawer = page.getByRole("dialog", { name: "Bočni panel" });
   if (mobile) {
-    const toggle = page.getByRole("button", { name: "Bočni panel" });
+    const toggle = page.locator('[data-student-dock=""] [data-dock="sources"]');
     await toggle.focus();
     await page.keyboard.press("Enter");
     await expect(drawer).toBeVisible();

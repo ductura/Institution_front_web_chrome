@@ -324,9 +324,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
     await expect(page.getByRole('status').filter({ hasText: 'Tekst je zaključan.' }).getByRole('link', { name: 'Otvori potvrdu o predaji' })).toBeVisible();
-    // In the student footer, the full save / lock status lives under the details button.
-    const details = statusBar.getByRole('button', { name: 'Više o stanju rada' });
-    if (await details.isVisible()) await details.click();
+    // The footer says the lock itself (a read only work shows its chip in the bar; there is no details button).
     await expect(statusBar.getByText('Rad je predan, tekst je zaključan', { exact: true })).toBeVisible();
     await expect(editor.and(page.locator('[contenteditable="true"], [contenteditable="plaintext-only"]'))).toHaveCount(0);
 
