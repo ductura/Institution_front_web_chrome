@@ -10,7 +10,8 @@ export type Submission = { readonly revision: number; readonly label: string };
 export type SubmissionsRead =
   /** Oldest first. `pending`: the last submission has no signed receipt yet, so it is left out. `more`: the server holds older versions. */
   | { readonly kind: "ready"; readonly submissions: readonly Submission[]; readonly pending: boolean; readonly more: boolean }
-  | { readonly kind: "signedOut" | "unavailable" };
+  | { readonly kind: "signedOut" }
+  | { readonly kind: "unavailable" };
 
 /** The revision still waiting for its receipt; null when there is none or it cannot be told. */
 async function pendingRevision(assignmentId: string): Promise<number | null> {
