@@ -61,7 +61,7 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
       current = entry({ id: `22222222-2222-4222-8222-22222222222${history.length}`, grade: body.grade, previousGrade: current?.grade ?? null, reason: body.reason, published: body.publish, recordedAt: `2026-12-0${history.length + 2}T10:00:00.000Z` });
       history.push(current);
     }
-    await route.fulfill({ json: { official: false, current, shown: current, history } });
+    await route.fulfill({ json: { official: false, current, shown: history.findLast((e) => e.published) ?? null, history } });
   });
   await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
   await openWorkFolds(page);
@@ -72,6 +72,8 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await card.getByRole("radio", { name: t.gradeNames["3"]! }).check();
   await card.getByRole("button", { name: t.save }).click();
   await expect(card.getByText(t.saved)).toBeVisible();
+  await expect(card.getByText(t.savedUnseen)).toBeVisible();
+  await expect(card.getByText(t.none)).toHaveCount(0);
 
   await card.getByRole("radio", { name: t.gradeNames["4"]! }).check();
   await card.getByRole("button", { name: t.save }).click();
@@ -80,6 +82,7 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await card.getByLabel(t.publish).check();
   await card.getByRole("button", { name: t.save }).click();
   await expect(card.getByText(t.saved)).toBeVisible();
+  await expect(card.getByText(t.savedUnseen)).toHaveCount(0);
   expect(sent).toEqual([
     { grade: "3", reason: null, publish: false, expectedSubmissionId: submitted.submissionId },
     { grade: "4", reason: "Dorađen zaključak.", publish: true, expectedSubmissionId: submitted.submissionId },

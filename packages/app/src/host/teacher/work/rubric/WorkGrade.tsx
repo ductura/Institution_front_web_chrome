@@ -13,12 +13,20 @@ import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, ty
 
 type Ready = Extract<GradeRead, { kind: "ready" }>;
 
-const line = (e: GradeEntry): string => {
+const grade = (e: GradeEntry): string => {
   const parts = [t.gradeNames[e.grade] ?? e.grade];
   if (e.points) parts.push(t.points(e.points.value, e.points.max));
   if (e.previousGrade !== null) parts.push(t.from(t.gradeNames[e.previousGrade] ?? e.previousGrade));
-  parts.push(e.published ? t.published : t.unpublished);
   return parts.join(", ");
+};
+const line = (e: GradeEntry): string => `${grade(e)}, ${e.published ? t.published : t.unpublished}`;
+
+/** The newest grade and what the student sees: `shown` is the last published entry, so a saved one may not be it. */
+const status = ({ current, shown }: Pick<Ready, "current" | "shown">): string => {
+  if (current === null) return t.none;
+  if (current.published) return line(current);
+  const saved = `${grade(current)}. ${t.savedUnseen}`;
+  return shown === null || shown.id === current.id ? saved : `${saved} ${t.stillShown(grade(shown))}`;
 };
 
 /**
@@ -107,7 +115,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
-      <p role="status">{state.shown ? line(state.shown) : t.none}</p>
+      <p role="status">{status(state)}</p>
       <OptionGroup legend={t.gradeLegend} name={`work-grade-${documentId}`} disabled={closed}
         value={form.grade ?? ""} options={GRADE_VALUES.map((v) => ({ value: v, label: t.gradeNames[v] ?? v }))}
         onChange={(v) => { if (isGradeValue(v)) enter({ grade: v }); }} />

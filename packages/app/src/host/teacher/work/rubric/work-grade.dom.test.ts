@@ -16,7 +16,9 @@ import type { Call } from "../../../shared/work-grade/work-grade-port";
 const E = (over: object) => ({ id: "e1", grade: "3", previousGrade: null, reason: null, published: false, justificationId: null, authorId: "u1", recordedAt: "2026-12-01T10:00:00Z", ...over });
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const fail = (status: number) => ({ ok: false, status, code: "x" });
-const state = (current: object | null, history: object[] = current ? [current] : []) => ({ official: false, current, shown: current, history });
+type Entry = ReturnType<typeof E>;
+/** As the server answers: shown is the last published entry. */
+const state = (current: Entry | null, history: Entry[] = current ? [current] : []) => ({ official: false, current, shown: history.findLast((e) => e.published) ?? null, history });
 
 describe("WorkGrade", () => {
   let root: Root | undefined;
@@ -69,6 +71,28 @@ describe("WorkGrade", () => {
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
     expect(host.textContent).toContain(t.errors.reasonNeeded);
     expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+  });
+
+  describe("the state line says what the student sees", () => {
+    const status = async (current: Entry | null, history?: Entry[]) =>
+      (await mount(client({ "teacher.work-grade.get": () => ok(state(current, history)) }))).querySelector("[role=status]")!.textContent;
+
+    it("no grade", async () => { expect(await status(null)).toBe(t.none); });
+
+    it("a saved grade that is not published is not called missing", async () => {
+      expect(await status(E({}))).toBe("3 (dobar). Ocjena je spremljena na poslužitelju, student je još ne vidi.");
+    });
+
+    it("a published grade", async () => {
+      expect(await status(E({ published: true }))).toBe("3 (dobar), objavljeno studentu");
+    });
+
+    it("a newer grade that is not published, next to the published one the student still sees", async () => {
+      const first = E({ published: true });
+      const next = E({ id: "e2", grade: "4", previousGrade: "3", reason: "Dorada teksta." });
+      expect(await status(next, [first, next])).toBe(
+        "4 (vrlo dobar), prije: 3 (dobar). Ocjena je spremljena na poslužitelju, student je još ne vidi. Student vidi ranije objavljenu ocjenu: 3 (dobar).");
+    });
   });
 
   it("an unknown or foreign work reads as not found, a read error as unavailable with a retry", async () => {
