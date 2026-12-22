@@ -145,7 +145,7 @@ describe("the teacher's declaration while names are hidden", () => {
     const { body } = fourth("bound-declaration");
     const first = await read({ "/declaration-v2": { status: 200, body } }).outcome;
     expect(["confirmed", "no_use"]).toContain(first.kind);
-    for (const reflection of [undefined, null, "Izmišljeni osvrt."]) {
+    for (const reflection of [undefined, null, "Primjer osvrta."]) {
       const reply = { status: 200, body: { ...body, reflection } };
       expect(await read({ "/declaration-v2": unavailable, "/declaration-v4": reply }).outcome).toEqual(first);
     }
