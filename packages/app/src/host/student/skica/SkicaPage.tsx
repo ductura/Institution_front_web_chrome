@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { routerPath } from "../../../bases";
 import { useHost } from "../../context";
 import { skicaText as t } from "./messages.hr";
 import { SkicaEditor } from "./SkicaEditor";
@@ -27,7 +28,7 @@ export function SkicaPage({ skicaId }: { skicaId: string }) {
   const { base } = useHost();
   const router = useRouter();
   const state = useSkicaStore();
-  const open = (id: string) => router.replace(skicaHref(base, id));
+  const open = (id: string) => router.replace(routerPath(skicaHref(base, id)));
   if (state.kind === "loading") return <p role="status">{t.loading}</p>;
   if (state.kind === "unavailable") return <p role="alert">{t.unavailable}</p>;
   if (skicaId === NEW_SKICA) return <NewSkica store={state.store} onOpen={open} />;

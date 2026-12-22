@@ -164,6 +164,18 @@ describe("skica editor", () => {
     expect([...own.docs.values()].map((d) => d.title)).toEqual(["Prvi", "Drugi"]);
   });
 
+  it("opening a skica is no edit: nothing is saved until something is typed", async () => {
+    const own = memory();
+    await own.store.create(1, "Prvi");
+    const save = vi.spyOn(own.store, "save");
+    const host = await open(own.store);
+    // The editor gives its blocks ids in a later task.
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    expect(host.querySelector("[data-skica-state]")?.getAttribute("data-skica-state")).toBe("saved");
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("two tabs: coming back with nothing unsaved shows the other tab's newer text", async () => {
     const own = memory();
     await own.store.create(1, "Prvi");

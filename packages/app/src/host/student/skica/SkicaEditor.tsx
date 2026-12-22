@@ -65,17 +65,15 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
     read.current = () => ({ title: titleNow.current, text: JSON.stringify(editor.getJSON()) });
     const own = new SkicaSaver(store, id, doc.rev, () => read.current(), now, setState);
     saver.current = own;
-    let adopting = false;
-    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged && !adopting) own.changed(); });
+    // "update", not "transaction": the ids the editor gives to blocks as it opens are no edit, and must not save over another tab.
+    editor.on("update", () => own.changed());
 
     // Back in this tab with nothing unsaved: show what another tab saved meanwhile, instead of a conflict on the next key.
     const refresh = async () => {
       if (!own.clean) return;
       const newer = await store.read(id).catch(() => null);
       if (!newer || newer.rev <= own.revision || !own.clean || editor.isDestroyed) return;
-      adopting = true;
       editor.commands.setContent(contentOf(newer.text), { emitUpdate: false });
-      adopting = false;
       titleNow.current = newer.title;
       setTitle(newer.title);
       own.adopt(newer.rev);

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { routerPath } from "../../../bases";
 import { useHost } from "../../context";
 import { SkicaList } from "./SkicaList";
 import { useSkicaStore } from "./use-store";
@@ -12,5 +13,5 @@ export function SkicaHome() {
   const router = useRouter();
   const state = useSkicaStore();
   if (state.kind !== "ready") return null;
-  return <SkicaList store={state.store} base={base} onOpen={(href) => router.push(href)} />;
+  return <SkicaList store={state.store} base={base} onOpen={(href) => router.push(routerPath(href))} />;
 }
