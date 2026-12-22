@@ -1798,7 +1798,7 @@ export const hr = {
     quote: "Blok-citat",
     heading1: "Naslov rada",
     heading2: "Poglavlje",
-    heading3: "Potpoglavlje",
+    heading3: "Podnaslov",
     bold: "Podebljano",
     italic: "Kurziv",
     undo: "Poništi",

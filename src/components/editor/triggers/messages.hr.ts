@@ -17,7 +17,7 @@ export const editorTriggersHr = {
     izvor: ["Za provjeru [izvor]", "ovdje treba izvor"],
     fraza: ["Fraze", "akademske fraze"],
     poglavlje: ["Poglavlje", "naslov druge razine"],
-    potpoglavlje: ["Potpoglavlje", "naslov treće razine"],
+    potpoglavlje: ["Podnaslov", "naslov treće razine"],
     citat: ["Blok-citat", "navod duži od tri retka"],
     popis: ["Popis", "natuknice"],
     tablica: ["Tablica", "s brojem i izvorom"],

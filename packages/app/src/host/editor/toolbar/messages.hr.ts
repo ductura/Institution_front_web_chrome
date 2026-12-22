@@ -16,7 +16,7 @@ export const toolbarBehaviourHr = {
   blockStyle: "Stil odlomka",
   /** STUD-1: the plain-paragraph option of the style select on a phone (the package calls it "Tekst"). */
   blockTextPhone: "Tekst",
-  blockStyleDescription: "Odlomak, naslov rada, poglavlje ili potpoglavlje",
+  blockStyleDescription: "Odlomak, naslov rada, poglavlje ili podnaslov",
   customise: "Prilagodi alate",
   customiseIntroWrite: "Traka za pisanje.",
   customiseIntroReview: "Traka za pregled rada.",
@@ -45,7 +45,7 @@ export const toolbarBehaviourHr = {
   contextHeading: "Naslov",
   contextHeadingDescription: "Razina naslova i premještanje poglavlja",
   contextChapter: "Poglavlje",
-  contextSubchapter: "Potpoglavlje",
+  contextSubchapter: "Podnaslov",
   contextMoveUp: "Premjesti gore",
   contextMoveDown: "Premjesti dolje",
   contextXref: "Uputi na ovaj naslov",

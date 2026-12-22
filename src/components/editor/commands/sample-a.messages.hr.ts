@@ -38,7 +38,7 @@ export const sampleAHr = {
     text: "Tekst",
     chapter: "Poglavlje",
     workTitle: "Naslov rada",
-    subchapter: "Potpoglavlje",
+    subchapter: "Podnaslov",
     quote: "Blok-citat",
     marks: "Tekst",
     bold: "Podebljano",
