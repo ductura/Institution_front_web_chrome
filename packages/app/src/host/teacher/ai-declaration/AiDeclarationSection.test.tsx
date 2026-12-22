@@ -93,7 +93,7 @@ describe("the declaration while the assignment hides its students' names (ARH-S8
 
   it("shows what was declared, counts what opens later and offers nothing to open", async () => {
     const el = await show(withheld);
-    for (const line of [text.withheldUsed, "Provjera stila", "Ogledni alat, pisanje", text.withheldText, text.withheldConversations(2), text.withheldFiles(1), text.withheldTime]) {
+    for (const line of [text.withheldUsed, "Provjera stila", "Ogledni alat, pisanje", text.withheldText, text.withheldLater(2, 1)]) {
       expect(el.textContent).toContain(line);
     }
     expect(el.querySelectorAll('[data-part="withheld-declaration"] :is(a, button)')).toHaveLength(0);
@@ -101,6 +101,6 @@ describe("the declaration while the assignment hides its students' names (ARH-S8
 
   it("without tools and attachments says only that", async () => {
     const el = await show({ kind: "withheld", used: false, uses: [], conversations: 0, files: 0 });
-    expect(el.querySelector('[data-part="withheld-declaration"]')!.textContent).toBe(text.withheldNotUsed + text.withheldTime);
+    expect(el.querySelector('[data-part="withheld-declaration"]')!.textContent).toBe(text.withheldNotUsed + text.withheldLater(0, 0));
   });
 });

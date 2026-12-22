@@ -4,6 +4,7 @@
 export const exportMessages = {
   heading: "Izvoz i ispis",
   warning: "Datoteka sadrži tekst rada i ime studenta; čuvajte je prema pravilima fakulteta.",
+  warningWithheld: "Datoteka sadrži tekst rada; čuvajte je prema pravilima fakulteta.",
 
   pdf: "Izvezi PDF rada",
   interrupted: "Izvoz PDF-a prekinut je pri povratku na rad. Pokrenite ga ponovno.",

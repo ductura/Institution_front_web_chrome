@@ -21,6 +21,8 @@ export const reviewMessages = {
   workKind: "Rad",
   heading: (student: string, kind: string, title: string | null): string =>
     title === null ? `${student}, ${kind}` : `${student}, ${kind} „${title}”`,
+  headingOfWork: (kind: string, title: string): string => `${kind} „${title}”`,
+  stateWithheld: (late: boolean, due: string): string => `Predano${late ? " nakon roka" : ""}, ${due}. Vrijeme predaje vidi se kad se prikažu imena studenata.`,
   backToTask: "Natrag na zadatak",
   stateTitle: "Stanje predaje",
   backToCourses: "Natrag na kolegije",

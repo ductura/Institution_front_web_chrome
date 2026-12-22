@@ -114,7 +114,8 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   });
   await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
   const states = page.getByTestId("objava-state");
-  await expect(states).toHaveText(["Objava: Stanje objave nije dostupno na ovoj stranici", "Objava: Stanje objave nije dostupno na ovoj stranici"]);
+  await expect(states).toHaveCount(0);
+  await expect(page.getByTestId("objava-napomena")).toHaveText("Uz rad ovdje piše samo objava koju ste poslali s ove stranice.");
   await expect(page.getByRole("button", { name: "Objavi pripremljeno" })).toBeDisabled();
   await axeClean(page);
 
@@ -132,6 +133,7 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }] }]);
   await axeClean(page);
   await dialog.getByRole("button", { name: "Zatvori" }).click();
-  await expect(states.nth(1)).toHaveText(/^Objava: Objavljeno 13\. ?12\. ?2026/);
-  await expect(states.nth(0)).toHaveText("Objava: Stanje objave nije dostupno na ovoj stranici");
+  await expect(states).toHaveText([/^Objava: Objavljeno 13\. ?12\. ?2026/]);
+  await expect(page.locator("[data-submission-row]").nth(1).getByTestId("objava-state")).toHaveCount(1);
+  await expect(page.getByTestId("objava-napomena")).toHaveCount(1);
 });

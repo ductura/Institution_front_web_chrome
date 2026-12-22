@@ -82,15 +82,13 @@ function Rows({ call, assignmentId, offerEnable, onChanged, onSignedOut }: Props
 
   return (
     <section className={styles.section} aria-labelledby={titleId}>
-      <h2 id={titleId} ref={heading} tabIndex={-1}>{t.title}</h2>
-      {read.kind === "unavailable" ? <p>{t.unavailable}</p> : <p>{t.state[read.state]}</p>}
-      {read.kind === "ready" && read.state === "hidden" && (
-        <>
-          <p>{t.freeText}</p>
-          <p>{t.untilReveal}</p>
-          {read.ungradedCount > 0 && <p>{t.waiting(read.ungradedCount)}</p>}
-        </>
-      )}
+      <div className={styles.text}>
+        <h2 id={titleId} ref={heading} tabIndex={-1}>{t.title}</h2>
+        {read.kind === "unavailable" ? <p>{t.unavailable}</p> : <p>{t.state[read.state]}</p>}
+        {read.kind === "ready" && read.state === "hidden" && step === null && (
+          <p className={styles.quiet}>{[t.untilReveal, t.freeText, ...(read.ungradedCount > 0 ? [t.waiting(read.ungradedCount)] : [])].join(" ")}</p>
+        )}
+      </div>
       {step === null ? (
         offered.length > 0 && (
           <div className={styles.actions}>
@@ -101,16 +99,18 @@ function Rows({ call, assignmentId, offerEnable, onChanged, onSignedOut }: Props
         )
       ) : (
         <>
-          {t.confirm[step].map((line) => <p key={line}>{line}</p>)}
-          {step === "enable" && <><p>{t.freeText}</p><p>{t.untilReveal}</p></>}
+          <div className={styles.confirm}>
+            {t.confirm[step].map((line) => <p key={line}>{line}</p>)}
+            {step === "enable" && <><p>{t.untilReveal}</p><p>{t.freeText}</p></>}
+          </div>
           <div className={styles.actions}>
             <Button tone="secondary" busy={busy} onClick={() => void run(step)}>{t.actions[step]}</Button>
             <Button ref={cancel} tone="ghost" disabled={busy} onClick={close}>{t.actions.cancel}</Button>
           </div>
         </>
       )}
-      <p role="status">{busy ? t.saving : note?.tone === "status" ? note.text : ""}</p>
-      {note?.tone === "alert" && <p role="alert">{note.text}</p>}
+      <p role="status" className={styles.live}>{busy ? t.saving : note?.tone === "status" ? note.text : ""}</p>
+      {note?.tone === "alert" && <p role="alert" className={styles.live}>{note.text}</p>}
     </section>
   );
 }

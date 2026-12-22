@@ -112,6 +112,12 @@ function SubmissionsForAssignment(
     setPanel((current) => current === pending ? answeredPanel(current, assignmentId, row, next) : current);
   };
 
+  // Only a publication the server confirmed on this page is a row's state; for the rest the list says once why it is silent.
+  const publishedOf = (row: SubmittedRow) => stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId, region);
+  const publishBar = list?.refresh !== undefined || objava === undefined ? null
+    : <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
+      onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />;
+
   if (read !== null && read.kind !== "ready") {
     return canRetry(read)
       ? <PageState kind="error" text={failureMessage(read, "list")} retryLabel={text.retry} onRetry={() => { setList(null); setAttempt((n) => n + 1); }} />
@@ -128,15 +134,17 @@ function SubmissionsForAssignment(
             <>
             {list?.refresh === "pending" && <p role="status">{text.loading}</p>}
             {list?.refresh === "failed" && <p role="alert">{text.unavailable} <Button tone="secondary" size="small" onClick={refreshList}>{text.retry}</Button></p>}
+            <div className={styles.bars}>
             {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno}
-              onRefreshList={refreshList} listBlocked={list?.refresh !== undefined} />}
-            {list?.refresh === undefined && objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
-              onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
+              onRefreshList={refreshList} listBlocked={list?.refresh !== undefined}>{publishBar}</SkupnoBar>}
+            {skupno === undefined && publishBar}
+            </div>
+            {publishBar !== null && read.rows.some((row) => publishedOf(row) === null) && <p className="meta" data-testid="objava-napomena">{objavaMessages.stateNote}</p>}
             {list?.refresh === undefined && <FocusList key={assignmentId} items={read.rows}>{visible=>
             <div className={styles.list}><TaskCardList label={text.caption}>
               {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
-                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId, region)}
+                  state={publishedOf(row)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
@@ -166,7 +174,7 @@ function SubmissionsForAssignment(
  * student's history beside it when the screen has it.
  */
 function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select, state }: {
-  row: SubmittedRow; student: string; opening: boolean; state?: string; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
+  row: SubmittedRow; student: string; opening: boolean; state: string | null; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
@@ -176,7 +184,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
         <span>{`${text.revision} ${row.revision}`}</span>
         <span>{`${text.time}: ${submittedAt(row)}`}</span>
         {late === null ? null : <span data-tone="late">{late}</span>}
-        {state === undefined ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
+        {state === null ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}
       action={workHref === undefined && !canOpen(row) ? undefined : (

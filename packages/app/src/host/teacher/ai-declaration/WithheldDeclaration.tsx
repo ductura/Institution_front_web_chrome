@@ -1,4 +1,5 @@
 import type { TeacherDeclarationRead } from "../../../../../../src/client/declaration.ts";
+import styles from "./declaration.module.css";
 import { aiDeclarationMessages as text } from "./messages.hr";
 
 type Withheld = Extract<TeacherDeclarationRead, { kind: "withheld" }>;
@@ -10,7 +11,7 @@ type Withheld = Extract<TeacherDeclarationRead, { kind: "withheld" }>;
 export default function WithheldDeclaration({ read }: { read: Withheld }) {
   const freeText = read.uses.length > 0 || (read.answer ?? null) !== null;
   return (
-    <div data-part="withheld-declaration">
+    <div className={styles.block} data-part="withheld-declaration">
       <p>{read.used ? text.withheldUsed : text.withheldNotUsed}</p>
       {read.uses.length > 0 && (
         <ul className="list">
@@ -22,10 +23,7 @@ export default function WithheldDeclaration({ read }: { read: Withheld }) {
           ))}
         </ul>
       )}
-      {freeText && <p className="meta">{text.withheldText}</p>}
-      {read.conversations > 0 && <p className="meta">{text.withheldConversations(read.conversations)}</p>}
-      {read.files > 0 && <p className="meta">{text.withheldFiles(read.files)}</p>}
-      <p className="meta">{text.withheldTime}</p>
+      <p className="meta">{[text.withheldLater(read.conversations, read.files), ...(freeText ? [text.withheldText] : [])].join(" ")}</p>
     </div>
   );
 }

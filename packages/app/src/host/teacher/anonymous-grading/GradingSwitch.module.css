@@ -1,9 +1,20 @@
-.section {
+/* One calm strip: what holds on the left, what can be done on the right; the step opens under it. */
+.section[aria-labelledby] {
   display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  padding-block: var(--space-4);
-  border-block: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding-block: 0 var(--space-5);
+  border-block-end: 1px solid var(--rule-2);
 }
 .section h2, .section p { margin: 0; }
+.section h2 { font: 600 var(--fs-title-sm)/1.32 var(--ff-ui); }
+.text, .confirm { display: grid; gap: var(--space-1); }
+.confirm, .live { grid-column: 1 / -1; }
+.confirm + .actions { grid-column: 1 / -1; }
+.quiet { color: var(--ink-2); font-size: var(--fs-ui); }
+.live:empty { position: absolute; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 800px) {
+  .section[aria-labelledby] { grid-template-columns: minmax(0, 1fr); }
+}

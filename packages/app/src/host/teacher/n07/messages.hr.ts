@@ -17,9 +17,9 @@ export const n07Messages = {
   check: "Provjeri stanje predaje",
   // nacrt (ARH-S8c): anonimno ocjenjivanje, potvrda se otvara s imenima
   withheldTitle: "Rad je predan",
-  withheldBody: "U ovom se zadatku imena studenata ne prikazuju. Potvrda predaje, s vremenom, kodom i PDF-om, otvara se kad se prikažu imena.",
-  withheldPendingBody: "U ovom se zadatku imena studenata ne prikazuju. Potpis potvrde još se izdaje; potvrda se otvara kad se prikažu imena.",
-  withheldAttachments: "Prilozi, tehnički crteži i razgovori uz ovaj rad otvaraju se kad se prikažu imena studenata.",
+  withheldBody: "Potvrda predaje, s vremenom, kodom i PDF-om, otvara se kad se prikažu imena studenata.",
+  withheldPendingBody: "Potpis potvrde još se izdaje. Potvrda se otvara kad se prikažu imena studenata.",
+  withheldAttachments: "Tada se otvaraju i prilozi, tehnički crteži i razgovori uz ovaj rad.",
   submittedTitle: (when: string, late: boolean): string => `Predano ${when}${late ? ", nakon roka" : ""}`,
   submittedAt: "Vrijeme predaje",
   dueAt: "Rok",

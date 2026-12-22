@@ -25,6 +25,7 @@ import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { fallbackKey, isSubmittedRead, qrCells, receiptView, type ReceiptInput, type ReceiptView, type Row } from "./model";
 import { n07Messages as text } from "./messages.hr";
 import { readWorkPractice, type PracticeCall } from "./practice";
+import { workFrameMessages as missing } from "../n06/messages.hr";
 import { useTaskCrumb } from "../n06/task-context";
 import stack from "../work/card-stack.module.css";
 import { Kv, StateBlock, workPageStyles as styles } from "./WorkPage";
@@ -59,8 +60,8 @@ export function ReceiptPanel({ view, onRetry, onCopy, verifyHref, intro }: {
     return (
       <Card level={2} title={view.title}>
         <div className={stack.stack}>
-          <p className="note" role="status">{view.body}</p>
           {rows(view.rows)}
+          <p className="note" role="status">{view.body} {text.withheldAttachments}</p>
         </div>
       </Card>
     );
@@ -228,9 +229,11 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
   const summaryHref = `${workHref}/sazetak`;
   const name = input?.kind === "ready" ? input.studentName : null;
   // F4-NAS-R12: "Student, Seminarski rad „Naslov”" once read; until then, or when the work cannot be read, the name alone.
-  const crumb = useTaskCrumb(documentId) ?? name ?? undefined;
+  const read = useTaskCrumb(documentId) ?? name ?? undefined;
 
   const withheld = view.kind === "withheld";
+  // ARH-S8c: a name that is not shown is not missing, so the line names the work alone.
+  const crumb = withheld ? read?.replace(`${missing.noName}, `, "") : read;
   const full = view.kind === "pending" || view.kind === "submitted" || withheld;
   return (
     <RevisionSection documentId={documentId} current={current}
@@ -243,7 +246,6 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
       <ReceiptPanel view={view} onRetry={retry} onCopy={copy} verifyHref={(path) => appHref(base, path)} intro={full && !withheld ? text.intro : undefined} />
       {submitted && showFallback(fallbackKey(view)) && <FallbackPanel fallback={{ kind: "unavailable" }} />}
       {input?.kind === "ready" && <AiDeclarationSection submissionId={documentId} />}
-      {withheld && <p className="note">{text.withheldAttachments}</p>}
       {/* WEB-PRILOZI-ISTR: the research attachments of the work and the package fixed by the submission. */}
       {!withheld && input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
         <MentorAttachments assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}

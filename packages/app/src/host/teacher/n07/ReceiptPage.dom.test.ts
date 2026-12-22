@@ -205,10 +205,11 @@ describe("N-07 while the assignment hides its students' names (ARH-S8c)", () => 
     withheld = { kind: "zadrzano", revision: 2, evidenceRecord: "continuous" };
     const loadPdf = vi.fn(async (_id: string): Promise<ReceiptPdfRead> => ({ kind: "ok", blob: PDF, filename: "x.pdf" }));
     await show(loadPdf);
-    for (const line of [text.withheldTitle, text.withheldBody, text.versionValue(2), text.records.continuous]) expect(host!.textContent).toContain(line);
+    for (const line of [text.withheldTitle, text.withheldBody, text.withheldAttachments, text.versionValue(2), text.records.continuous]) expect(host!.textContent).toContain(line);
     expect(button(text.pdf)).toBeNull();
     expect(loadPdf).not.toHaveBeenCalled();
     expect(host!.textContent).not.toContain(SHA.slice(0, 8));
+    expect(host!.textContent).not.toContain("Ime studenta nije dostupno");
   });
 
   it("a receipt still being made says so", async () => {
