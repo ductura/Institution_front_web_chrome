@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
+import { useRequestKey } from "../../../shared/actions/request-key";
+import type { AnyAnswer } from "../../../shared/actions/write-outcome";
 import { SKUPNO_MAX, SKUPNO_REASONS, type SkupnoOp, type SkupnoOutcome } from "./contract";
 import {
   afterOutcome, allSelected, chosen, counts, EMPTY_DRAFT, failureText, planOf, requestOf, resultLines,
@@ -14,8 +16,15 @@ import type { SkupnoPort } from "./port";
 
 const OPS: readonly SkupnoOp[] = ["extend", "return", "publish"];
 
-/** A fresh key per opened dialog: a retry of the same dialog repeats the key, a new dialog does not. */
-const newKey = (): string => globalThis.crypto.randomUUID();
+const REFUSED = { conflict: 409, not_found: 404, invalid: 422 } as const;
+
+/** The outcome in the terms of the shared request key: what the server settled, refused, or left unknown. */
+function answerOf(outcome: SkupnoOutcome): AnyAnswer {
+  if (outcome.kind === "odgovor") return { ok: true };
+  if (outcome.kind === "session-expired") return { ok: false, status: 401, code: outcome.kind };
+  if (outcome.kind === "greska") return { ok: false, status: REFUSED[outcome.code], code: outcome.code };
+  return { ok: false, status: 0, code: outcome.kind };
+}
 
 /** The selection checkbox of one person, labelled with their name. */
 export function SelectOne({ subject, selection, onChange }: { subject: Subject; selection: Selection; onChange: (key: string) => void }) {
@@ -50,9 +59,10 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   const [op, setOp] = useState<SkupnoOp | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [view, setView] = useState<View>({ phase: "form" });
+  // What was sent without a known outcome: reopening it for the same people brings the same request back.
+  const unresolved = useRef<{ about: string; draft: Draft } | null>(null);
   // An earlier send of this draft had no answer that proves anything: a later refusal may not say nothing was sent.
   const [unsure, setUnsure] = useState(false);
-  const key = useRef("");
   const flying = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
 
@@ -103,8 +113,14 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   const changed = op === "return" && view.phase !== "result" && (!opened || !sameRecipients || !ids ||
     ids.some((id, i) => id !== opened.ids[i]) || conflict);
   const request = op === null || assignmentId === null || changed ? null :
-    requestOf(op, assignmentId, key.current, plan, draft, opened?.ids);
+    requestOf(op, assignmentId, "", plan, draft, opened?.ids);
   const ready = view.phase === "form" || view.phase === "failed";
+
+  // The key outlives the dialog: the same request keeps it until the server settles the outcome.
+  const write = useRequestKey(`teacher.skupno.${op ?? "none"}.${assignmentId ?? ""}`, request);
+  // For a return also the submissions the teacher was shown: a draft never comes back for a newer one.
+  const aboutOf = (of: SkupnoOp, sent: Plan, shown: readonly (string | null)[] | null | undefined) =>
+    JSON.stringify([of, assignmentId, sent.sent.map(({ id }) => id), of === "return" ? shown ?? null : null]);
 
   // Names may arrive after opening. Only a confirmed conflict permits a new
   // receipt for the same student and document when the teacher reopens.
@@ -123,8 +139,11 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
       setOpened({ assignmentId, plan: selected, ids });
     } else setOpened(null);
     forgetNewer();
-    key.current = newKey();
-    if (next !== "return" || !canRestoreDraft()) { setDraft(EMPTY_DRAFT); setUnsure(false); }
+    if (next !== "return" || !canRestoreDraft()) {
+      const kept = unresolved.current?.about === aboutOf(next, planOf(next, people), ids) ? unresolved.current.draft : null;
+      setDraft(kept ?? EMPTY_DRAFT);
+      setUnsure(kept !== null);
+    }
     setView({ phase: "form" });
     setOp(next);
   };
@@ -140,10 +159,18 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
     if (op === null || request === null || flying.current) return;
     flying.current = true;
     setView({ phase: "sending" });
-    let outcome: SkupnoOutcome;
-    try { outcome = await port.send(request); } catch { outcome = { kind: "nepoznato" }; }
+    const about = aboutOf(op, plan, opened?.ids);
+    let outcome = { kind: "nepoznato" } as SkupnoOutcome;
+    await write(async (requestKey) => {
+      outcome = await port.send({ ...request, requestKey });
+      return answerOf(outcome);
+    });
     flying.current = false;
-    if (outcome.kind === "nepoznato") setUnsure(true);
+    // A later refusal (session, input) says nothing about the earlier attempt, so only an answer or a conflict forgets it.
+    if (outcome.kind === "nepoznato") {
+      unresolved.current = { about, draft };
+      setUnsure(true);
+    } else if (outcome.kind === "odgovor" || (outcome.kind === "greska" && outcome.code === "conflict")) unresolved.current = null;
     if (outcome.kind === "odgovor") {
       onSelection(afterOutcome(selection, plan, outcome));
       setView({ phase: "result", lines: resultLines(op, plan, outcome.items), ...counts(outcome.items) });

@@ -44,10 +44,10 @@ describe("groups and extra create fields (NZ-3)", () => {
 describe("submission rules switches (NZ-4)", () => {
   it("counts a switch as set only when the answer repeats the value sent (B-6)", async () => {
     expect(await setWithdrawal(callOf((_id, i) => ok({ allowed: (i.body as { allowed: boolean }).allowed, changedAt: null })), "a1", false)).toBe("set");
-    expect(await setWithdrawal(callOf(() => ok({ allowed: true, changedAt: null })), "a1", false)).toBe("failed");
+    expect(await setWithdrawal(callOf(() => ok({ allowed: true, changedAt: null })), "a1", false)).toBe("unconfirmed");
     expect(await setWithdrawal(callOf(() => ({ ok: false, status: 401, code: "unauthorized" })), "a1", false)).toBe("signedOut");
     expect(await setDeclarationRequired(callOf(() => ok({ required: false, changedAt: null })), "a1", false)).toBe("set");
-    expect(await setDeclarationRequired(callOf(() => { throw new Error("x"); }), "a1", false)).toBe("failed");
+    expect(await setDeclarationRequired(callOf(() => { throw new Error("x"); }), "a1", false)).toBe("unconfirmed");
   });
 
   it("writes the declaration choice after creation even when the form default is unchanged", async () => {
@@ -59,7 +59,9 @@ describe("submission rules switches (NZ-4)", () => {
     expect(await applyRules(call, "a1", { ...defaultChoices, declarationRequired: false })).toEqual([]);
     expect(call).toHaveBeenLastCalledWith("teacher.declaration-required.put", expect.objectContaining({ body: { required: false } }));
     const failing = callOf(() => ({ ok: false, status: 503, code: "unavailable" }));
-    expect(await applyRules(failing, "a1", { ...defaultChoices, withdrawal: false, declarationRequired: false })).toEqual(["withdrawal", "declaration"]);
+    expect(await applyRules(failing, "a1", { ...defaultChoices, withdrawal: false, declarationRequired: false })).toEqual(["withdrawalUnconfirmed", "declarationUnconfirmed"]);
+    const refused = callOf(() => ({ ok: false, status: 429, code: "too_many_requests" }));
+    expect(await applyRules(refused, "a1", { ...defaultChoices, withdrawal: false, declarationRequired: false })).toEqual(["withdrawal", "declaration"]);
   });
 
   it("names a declaration the institution's form keeps required, only for the server's own 422 to turning it off", async () => {
@@ -76,17 +78,17 @@ describe("submission rules switches (NZ-4)", () => {
     const echo = callOf((_id, i) => ok({ lateSubmissionAllowed: (i.body as { lateSubmissionAllowed: boolean }).lateSubmissionAllowed }));
     expect(await setLateSubmission(echo, "a1", false)).toBe("set");
     expect(echo).toHaveBeenCalledWith("institution.assignment-late-submission.put", { params: { assignmentId: "a1" }, query: undefined, body: { lateSubmissionAllowed: false } });
-    expect(await setLateSubmission(callOf(() => ok({ lateSubmissionAllowed: true })), "a1", false)).toBe("failed");
+    expect(await setLateSubmission(callOf(() => ok({ lateSubmissionAllowed: true })), "a1", false)).toBe("unconfirmed");
     expect(await setLateSubmission(callOf(() => ({ ok: false, status: 401, code: "unauthorized" })), "a1", false)).toBe("signedOut");
     expect(await setLateSubmission(callOf(() => ({ ok: false, status: 404, code: "not_found" })), "a1", false)).toBe("failed");
-    expect(await setLateSubmission(callOf(() => { throw new Error("x"); }), "a1", false)).toBe("failed");
+    expect(await setLateSubmission(callOf(() => { throw new Error("x"); }), "a1", false)).toBe("unconfirmed");
     const call = callOf((id, i) => ok(id.includes("declaration") ? { required: true, changedAt: null } : { lateSubmissionAllowed: (i.body as { lateSubmissionAllowed: boolean }).lateSubmissionAllowed }));
     expect(await applyRules(call, "a1", defaultChoices)).toEqual([]);
     expect(call).toHaveBeenCalledTimes(1);
     expect(await applyRules(call, "a1", { ...defaultChoices, lateAllowed: false })).toEqual([]);
     expect(call).toHaveBeenCalledTimes(3);
     const failing = callOf((id) => id.includes("declaration") ? ok({ required: true, changedAt: null }) : { ok: false, status: 503, code: "unavailable" });
-    expect(await applyRules(failing, "a1", { ...defaultChoices, lateAllowed: false })).toEqual(["late"]);
+    expect(await applyRules(failing, "a1", { ...defaultChoices, lateAllowed: false })).toEqual(["lateUnconfirmed"]);
   });
 
   it("reads both switches, and either failing is unavailable", async () => {

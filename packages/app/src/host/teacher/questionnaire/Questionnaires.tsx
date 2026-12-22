@@ -38,7 +38,7 @@ type Mode =
 type Feedback = { error: boolean; label: string } | null;
 
 const failureText = (kind: Failure): string =>
-  kind === "signedOut" ? text.signedOut : kind === "notFound" ? text.notFound : text.unavailable;
+  kind === "signedOut" ? text.signedOut : kind === "notFound" ? text.notFound : kind === "unconfirmed" ? text.unconfirmed : text.unavailable;
 
 /** The form of one draft: title and questions, nothing is sent until "Spremi upitnik". */
 export function DraftForm({ draft, onChange, problem, busy }: {
@@ -50,7 +50,7 @@ export function DraftForm({ draft, onChange, problem, busy }: {
   const here = (p: Problem, index: number | null) => (problem?.problem === p && problem.index === index ? text.problem[p] : undefined);
   return (
     <div data-testid="questionnaire-form" className={styles.fields}>
-      <TextField label={text.fieldTitle} value={draft.title} maxLength={400} disabled={busy}
+      <TextField label={text.fieldTitle} value={draft.title} disabled={busy}
         error={here("title", null)} onChange={(e) => onChange({ ...draft, title: e.currentTarget.value })} />
       {problem?.problem === "count" && <LoadAlert body={text.problem.count} />}
       {draft.questions.map((q, index) => (
@@ -59,7 +59,7 @@ export function DraftForm({ draft, onChange, problem, busy }: {
           <Select label={text.fieldKind} value={q.kind} disabled={busy}
             options={KINDS.map((kind) => ({ value: kind, label: text.kinds[kind] }))}
             onChange={(e) => setQuestion(index, { kind: e.currentTarget.value as Kind })} />
-          <TextArea label={text.fieldText} value={q.text} rows={2} maxLength={1000} disabled={busy}
+          <TextArea label={text.fieldText} value={q.text} rows={2} disabled={busy}
             error={here("text", index)} onChange={(e) => setQuestion(index, { text: e.currentTarget.value })} />
           {(q.kind === "single" || q.kind === "multiple") && (
             <TextArea label={text.fieldOptions} hint={text.fieldOptionsHint} value={q.options} rows={4} disabled={busy}
@@ -224,7 +224,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       const result = id === null ? await port.create(courseId, checked.value) : await port.change(id, checked.value);
       if (result.kind !== "ready") {
         if (result.kind === "signedOut") onSignedOut();
-        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : text.saveUnavailable });
+        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : result.kind === "unconfirmed" ? text.unconfirmed : text.saveUnavailable });
         return;
       }
       setMode({ kind: "list" });

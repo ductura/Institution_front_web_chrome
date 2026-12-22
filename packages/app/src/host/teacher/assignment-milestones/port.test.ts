@@ -30,13 +30,13 @@ describe("writeMilestones", () => {
     expect(await writeMilestones(call, A, body)).toEqual({ kind: "saved", milestones: list.milestones });
     expect(call.mock.calls[0]).toEqual(["teacher.assignment-milestones.put", { params: { assignmentId: A }, query: undefined, body: { milestones: body } }]);
   });
-  it.each([[401, "signedOut"], [404, "gone"], [409, "conflict"], [503, "failed"], [415, "failed"]])("status %i is %s", async (status, kind) => {
+  it.each([[401, "signedOut"], [404, "gone"], [409, "conflict"], [503, "unconfirmed"], [0, "unconfirmed"], [415, "failed"], [429, "failed"]])("status %i is %s", async (status, kind) => {
     expect(await writeMilestones(client(() => bad(status)), A, body)).toEqual({ kind });
   });
   it("422 carries the server's reason", async () => {
     expect(await writeMilestones(client(() => bad(422, "invalid_input")), A, body)).toEqual({ kind: "invalid", code: "invalid_input" });
   });
-  it("a throw is failed", async () => {
-    expect(await writeMilestones(client(() => { throw new Error("net"); }), A, body)).toEqual({ kind: "failed" });
+  it("a throw leaves the outcome unconfirmed", async () => {
+    expect(await writeMilestones(client(() => { throw new Error("net"); }), A, body)).toEqual({ kind: "unconfirmed" });
   });
 });

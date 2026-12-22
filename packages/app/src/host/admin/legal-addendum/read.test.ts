@@ -34,6 +34,16 @@ describe("sending a proposal", () => {
     server(() => Promise.reject(new TypeError("network")));
     expect(await sendProposal(PROPOSAL, async () => true, port(factor({})))).toEqual({ kind: "unavailable" });
   });
+  it("an answer that broke off is not reported as refused: the proposal may be recorded", async () => {
+    const fetch = server(() => new Response('{"id":"7","ver', { status: 201, headers: { "content-type": "application/json" } }));
+    expect(await sendProposal(PROPOSAL, async () => true, port(factor({})))).toEqual({ kind: "unavailable" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("a proposal the client's own check stops is invalid and never leaves", async () => {
+    const fetch = server(() => json(201, CREATED));
+    expect(await sendProposal({ ...PROPOSAL, effectiveAt: 5 as unknown as string }, async () => true, port(factor({})))).toEqual({ kind: "invalid" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("an answer nobody can read is not reported as refused either", async () => {
     server(() => new Response("<html>", { status: 201, headers: { "content-type": "text/html" } }));
     expect(await sendProposal(PROPOSAL, async () => true, port(factor({})))).toEqual({ kind: "unavailable" });

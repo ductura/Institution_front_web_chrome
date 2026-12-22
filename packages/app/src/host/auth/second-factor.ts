@@ -94,7 +94,8 @@ type Refusal = { readonly status: number; readonly code: string };
 
 /** Reads a refusal of any of the six routes. */
 export function failureOf(result: Refusal): Failure {
-  if (result.status === 0) return "invalid";
+  // The client gives status 0 both to a request it never sent and to an answer it cannot use: only the first is about the input.
+  if (result.status === 0) return result.code === "client_rejected" ? "invalid" : "unavailable";
   if (result.status === 401) return "signedOut";
   if (result.status === 429) return "tooMany";
   if (result.status === 422) return result.code === "code_refused" ? "refused" : "invalid";

@@ -236,7 +236,7 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
     if (!live.current) return;
     setRemoving(null);
     if (out.kind === "saved") { setRead({ kind: "ready", plan: out.plan }); setNote({ tone: "status", text: t.removed }); }
-    else setNote({ tone: "alert", text: out.kind === "signedOut" ? t.signedOut : out.kind === "forbidden" ? t.forbidden : t.notRemoved });
+    else setNote({ tone: "alert", text: out.kind === "signedOut" ? t.signedOut : out.kind === "forbidden" ? t.forbidden : out.kind === "unconfirmed" ? t.removeUnconfirmed : t.notRemoved });
   }
   const done = (next: Plan, n: Note) => { setRead({ kind: "ready", plan: next }); setNote(n); if (n.tone === "status") setEditing(null); };
   const teacher = role === "teacher";
@@ -266,7 +266,7 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
         </>
       ) : null}
       {note === null ? null : <p className={own.note} role={note.tone === "alert" ? "alert" : "status"} data-testid="tjedni-plan-poruka">{note.text}</p>}
-      {note?.text === t.unconfirmed || note?.text === t.materialUnconfirmed ? <Button tone="secondary" onClick={reload}>{t.reload}</Button> : null}
+      {note?.text === t.unconfirmed || note?.text === t.materialUnconfirmed || note?.text === t.removeUnconfirmed ? <Button tone="secondary" onClick={reload}>{t.reload}</Button> : null}
       {plan === null ? null : (
         <>
           {weeks.length === 0 ? <p className={own.note}>{teacher ? t.emptyTeacher : t.empty}</p> : (

@@ -18,6 +18,7 @@ export const interviewMessages = {
   notFound: "Stranica ne postoji",
   retry: "Pokušaj ponovno",
   failed: "Radnja nije uspjela. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li promjena spremljena na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   conflict: "Radnja trenutačno nije moguća (poziv je već poslan ili rad nije predan).",
   rejected: "Poslužitelj nije prihvatio unos.",
   inviteTitle: "Poziv na razgovor",

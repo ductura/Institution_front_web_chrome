@@ -112,6 +112,19 @@ describe("questionnaire panel", () => {
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === text.retry)).toBe(false);
   });
 
+  it("keeps a title over the limit as typed, says why, and sends nothing", async () => {
+    const create = vi.fn(async () => ready(full("draft")));
+    await show(fake({ create, list: async () => ready([]) }));
+    await click(text.newQuestionnaire);
+    // The native limit would cut the text silently and count an emoji as two.
+    expect(field(text.fieldTitle).maxLength).toBe(-1);
+    await type(field(text.fieldTitle), "🌱".repeat(201));
+    await click(text.save);
+    expect(host!.textContent).toContain(text.problem.title);
+    expect(field(text.fieldTitle).value).toBe("🌱".repeat(201));
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("creates a questionnaire only with a valid draft and sends the contract body", async () => {
     const create = vi.fn(async () => ready(full("draft")));
     await show(fake({ create, list: async () => ready([]) }));
@@ -227,6 +240,15 @@ describe("questionnaire panel", () => {
     await click(text.manualSubmit);
     expect(host!.textContent).toContain(text.manualSaved);
     expect(field("2. Koliko ste zadovoljni?").value).toBe("");
+  });
+
+  it("says a sheet without an answer is not confirmed and keeps the typed answers", async () => {
+    await show(fake({ addSheet: async () => ({ kind: "unconfirmed" }), list: async () => ready([item("open")]), read: async () => ready(full("open")) }));
+    await click(text.actionFor(text.manual, item("open").title));
+    await type(field("2. Koliko ste zadovoljni?"), "3");
+    await click(text.manualSubmit);
+    expect(host!.textContent).toContain(text.unconfirmed);
+    expect(field("2. Koliko ste zadovoljni?").value).toBe("3");
   });
 
   it("refuses manual entry for a draft that was read as one", async () => {

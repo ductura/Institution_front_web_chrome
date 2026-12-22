@@ -34,7 +34,7 @@ export function invalidFields(d: Draft, step: 0 | 1 | 2 | 3): DraftField[] {
   if (step === 0) {
     if (!SLUG.test(d.slug)) bad.push("slug");
     const name = d.displayName;
-    if (name === "" || name.length > 200 || name !== name.trim()) bad.push("displayName");
+    if (name === "" || [...name].length > 200 || name !== name.trim()) bad.push("displayName");
     if (d.aaiHomeOrg.length < 3 || d.aaiHomeOrg.length > 253 || !HOME.test(d.aaiHomeOrg)) bad.push("aaiHomeOrg");
   }
   if (step === 1) {

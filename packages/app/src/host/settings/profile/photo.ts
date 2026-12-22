@@ -1,4 +1,5 @@
 import { createApi, type ApiOptions } from "@/client/api";
+import { writeOutcome } from "../../shared/actions/write-outcome";
 
 /** The limits of the contract (me.profile-photo.put): PNG or JPEG, at most 2 MiB; the server also checks the pixels. */
 export const PHOTO_MEDIA_TYPES = ["image/png", "image/jpeg"] as const;
@@ -10,8 +11,9 @@ export type PhotoRead =
   | { readonly kind: "signedOut" | "unavailable" };
 export type PhotoSave =
   | { readonly kind: "saved"; readonly photo: ProfilePhoto }
-  | { readonly kind: "signedOut" | "refused" | "failed" };
-export type PhotoRemove = { readonly kind: "removed" | "signedOut" | "failed" };
+  /** `unconfirmed`: the server gave no usable answer, so the photo may have been written. */
+  | { readonly kind: "signedOut" | "refused" | "failed" | "unconfirmed" };
+export type PhotoRemove = { readonly kind: "removed" | "signedOut" | "failed" | "unconfirmed" };
 
 export type PhotoPort = {
   readonly read: () => Promise<PhotoRead>;
@@ -64,21 +66,23 @@ export function photoPort(options?: ApiOptions): PhotoPort {
         const answer = await createApi(options)("me.profile-photo.put", { ...none, body: { imageBase64 } });
         if (answer.ok) {
           const photo = photoOf(answer.body.photo);
-          return photo === undefined || photo === null ? { kind: "failed" } : { kind: "saved", photo };
+          return photo === undefined || photo === null ? { kind: "unconfirmed" } : { kind: "saved", photo };
         }
+        if (writeOutcome(answer).kind === "unconfirmed") return { kind: "unconfirmed" };
         if (answer.status === 401) return { kind: "signedOut" };
         return answer.status === 422 || answer.status === 413 ? { kind: "refused" } : { kind: "failed" };
       } catch {
-        return { kind: "failed" };
+        return { kind: "unconfirmed" };
       }
     },
     async remove() {
       try {
         const answer = await createApi(options)("me.profile-photo.delete", { ...none, body: undefined });
         if (answer.ok) return { kind: "removed" };
+        if (writeOutcome(answer).kind === "unconfirmed") return { kind: "unconfirmed" };
         return answer.status === 401 ? { kind: "signedOut" } : { kind: "failed" };
       } catch {
-        return { kind: "failed" };
+        return { kind: "unconfirmed" };
       }
     },
   };

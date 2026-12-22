@@ -53,7 +53,7 @@ describe("MI-POSTAVKE: rows of a level", () => {
     // A teacher's own keys stand in the profile's settings; every other key that is not held stays.
     expect(shown.filter((key) => key.startsWith("teacher."))).toEqual([]);
     expect(shown).toHaveLength(all.filter((row) => !held.test(row.key) && !row.key.startsWith("teacher.")).length);
-    // The server takes the request limits from its environment, so the idle limit is the one network key shown.
+    // The request limits are applied by the server but stay hidden by decision, so the idle limit is the one network key shown.
     const network = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
     expect(network.length).toBeGreaterThan(1);
     expect(shownRows(network).map((row) => row.key)).toEqual(["network.session_idle_minutes"]);

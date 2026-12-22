@@ -30,6 +30,8 @@ export const workMilestonesMessages = {
   approve: "Odobri etapu",
   approveFor: (title: string) => `Odobri etapu: ${title}`,
   approving: "Odobravanje…",
+  approveTitle: (title: string) => `Odobriti etapu „${title}”?`,
+  approveExplain: "Student odmah vidi odobrenje.",
   askRevision: "Zatraži doradu",
   askRevisionFor: (title: string) => `Zatraži doradu: ${title}`,
   revisionTitle: (title: string) => `Dorada etape: ${title}`,
@@ -58,5 +60,6 @@ export const workMilestonesMessages = {
     gone: "Međurok više ne postoji. Učitajte međurokove ponovno.",
     signedOut: "Prijava je istekla. Prijavite se ponovno.",
     failed: "Rok nije spremljen na poslužitelju. Pokušajte ponovno.",
+    unconfirmed: "Nije potvrđeno je li rok spremljen na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   },
 } as const;

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { navFor } from "../../../src/components/shell/nav.ts";
 import { INSTITUTIONS } from "./host/operator/institutions/path";
 import type { AccountKind } from "../../../src/client/api.ts";
-import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION, barFor, NETWORK_ENGINEER_START, placesFor, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, OPERATOR_LOG, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION, LEGAL_ADDENDUM_PROPOSALS, barFor, NETWORK_ENGINEER_START, placesFor, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, OPERATOR_LOG, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -273,7 +273,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS, INFRASTRUCTURE_PERMISSION]);
   });
 });
 
@@ -390,6 +390,7 @@ describe("the pages kept by account, for every kind of account (ARH-B2)", () => 
     [APP_SWITCH]: ["operator"],
     [INFRASTRUCTURE_PERMISSION]: ["operator"],
     [EDITOR_REPAIR]: ["app_admin"],
+    [LEGAL_ADDENDUM_PROPOSALS]: ["operator", "app_admin"],
     "/operater/aktivne-sesije": ["operator", "institution_admin"],
     "/operater/stanje-sustava": ["operator", "network_engineer", "institution_admin"],
     [SYSTEM_TOPOLOGY]: ["operator", "network_engineer", "institution_admin"],
@@ -503,16 +504,16 @@ describe("barFor (Figma 7. 12.)", () => {
 
   it("lists only places the account may open, for each account that has the bar", () => {
     const listed = (kind: AccountKind) => placesFor("operator", undefined, [kind]).map((item) => item.href);
-    expect(listed("operator")).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS]);
+    expect(listed("operator")).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, LEGAL_ADDENDUM_PROPOSALS]);
     expect(listed("network_engineer")).toEqual([SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
-    expect(listed("app_admin")).toEqual([SECURITY_KEY, OPERATOR_SETTINGS, EDITOR_REPAIR]);
+    expect(listed("app_admin")).toEqual([SECURITY_KEY, OPERATOR_SETTINGS, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS]);
     for (const kind of ["operator", "network_engineer", "app_admin"] as const) {
       for (const href of listed(kind)) expect(resolve(href, null, [kind])).toMatchObject({ kind: "page", page: { path: href, current: href } });
     }
   });
 
-  it("lists exactly the operator's eleven places (MI-ALATI-WEB added the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board), none of them an /ustanova page", () => {
-    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, EDITOR_REPAIR, OPERATOR_GUIDE]);
+  it("lists exactly the operator's twelve places (MI-ALATI-WEB added the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board, ARH-D3 the legal addenda), none of them an /ustanova page", () => {
+    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, EDITOR_REPAIR, LEGAL_ADDENDUM_PROPOSALS, OPERATOR_GUIDE]);
     expect(barFor(ACTION_LOG, null, ["network_engineer"])).toBe(null);
   });
 

@@ -57,9 +57,9 @@ describe("publishAssessment", () => {
     const call = callOf(ok(SENT));
     expect(await publishAssessment(call, "d1", INPUT)).toEqual({ kind: "published", id: "p1", publishedAt: SENT.publishedAt, replaces: null });
     expect(call.mock.calls[0]![1]).toMatchObject({ params: { documentId: "d1" }, body: INPUT });
-    expect((await publishAssessment(callOf(ok({ ...SENT, feedback: "Drugi" })), "d1", INPUT)).kind).toBe("unavailable");
-    expect((await publishAssessment(callOf(ok({ ...SENT, selectedLevels: [] })), "d1", INPUT)).kind).toBe("unavailable");
-    expect((await publishAssessment(callOf(ok({ ...SENT, publishedAt: "x" })), "d1", INPUT)).kind).toBe("unavailable");
+    expect((await publishAssessment(callOf(ok({ ...SENT, feedback: "Drugi" })), "d1", INPUT)).kind).toBe("unconfirmed");
+    expect((await publishAssessment(callOf(ok({ ...SENT, selectedLevels: [] })), "d1", INPUT)).kind).toBe("unconfirmed");
+    expect((await publishAssessment(callOf(ok({ ...SENT, publishedAt: "x" })), "d1", INPUT)).kind).toBe("unconfirmed");
   });
   it("maps refusals; a foreign work reads as not found", async () => {
     const f = (status: number, code = "x") => publishAssessment(callOf({ ok: false, status, code }), "d1", INPUT).then((a) => a.kind);
@@ -68,8 +68,10 @@ describe("publishAssessment", () => {
     expect(await f(404)).toBe("notFound");
     expect(await f(409)).toBe("conflict");
     expect(await f(422)).toBe("invalid");
-    expect(await f(503)).toBe("unavailable");
+    expect(await f(503)).toBe("unconfirmed");
+    expect(await f(0, "network")).toBe("unconfirmed");
+    expect(await f(429)).toBe("unavailable");
     expect(await f(0, "client_rejected")).toBe("invalid");
-    expect((await publishAssessment((async () => { throw new Error("x"); }) as unknown as Call, "d1", INPUT)).kind).toBe("unavailable");
+    expect((await publishAssessment((async () => { throw new Error("x"); }) as unknown as Call, "d1", INPUT)).kind).toBe("unconfirmed");
   });
 });
