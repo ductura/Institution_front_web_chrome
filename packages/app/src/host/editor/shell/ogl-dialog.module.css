@@ -1,0 +1,132 @@
+/* ED-OGL-4: the inside of the sample editor's #modal, copied rule by rule from public/ogledni-rad/editor.css and mobile.css,
+   scoped under [data-editor-look]. The sample's rem is written as px at its 16 px root. The frame (header, X, 528/690 px, radius,
+   backdrop) is Dialog's `sheet`; the sample's #modal selectors become the class of the element they style.
+   The sample's colour names are mapped to the editor look's values (theme.css :root and :root[data-theme=light]). */
+:global([data-editor-look] dialog[aria-modal="true"]) {
+  --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9; --gold: #805b20; --btn: #866523;
+  --btn-text: #fff; --btn-hover: #765218; --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
+  --exercise-danger: #94452e; --exercise-ink: #282824; --paper: #fdfcf8; --etched: #bc9856;
+}
+:global([data-editor-look][data-theme="dark"] dialog[aria-modal="true"]) {
+  --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844; --gold: #e4c185; --btn: #e8c88e;
+  --btn-text: #282218; --btn-hover: #f2d6a2; --green: #89c7ac; --exercise-card: #292a29; --exercise-field: #1f201f;
+  --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: #2d2e2c; --etched: #d4b270;
+}
+
+/* ED-OGL-11 frame: #modal of editor.css 169-172 and mobile.css 40-43. The sheet itself is packages/ui Dialog (not ours to edit),
+   so its differences are overridden here with a higher specificity (a sheet is the only dialog with a header child). */
+:global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) {
+  max-height: calc(90dvh / var(--shell-zoom, 1));
+  width: min(528px, 94vw);
+}
+/* Keep the foreground opaque, including while focus enters the sheet. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root[data-editor-look]:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) dialog[aria-modal="true"][aria-labelledby]:has(> header)[open] {
+    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+    @starting-style { translate: 0 5px; }
+  }
+}
+@media (max-width: 760px) {
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) {
+    inset: 0; margin: auto 0 0; width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); border-radius: 20px 20px 0 0; bottom: var(--modalBottom, 0px);
+  }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header { padding: 11px 15px 11px 18px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header h2 { font-size: 17.6px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) button { min-height: 40px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div:not(:last-child) { padding-bottom: 8px; }
+  /* actions passed to the frame stay one wrapping row like the sample's .foot, not the stacked column of the other sheets */
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div {
+    flex-flow: row wrap; align-items: center; gap: 6px; padding: 0 17px calc(20px + env(safe-area-inset-bottom));
+  }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div > * { width: auto; font-size: 13.6px; padding-inline: 11px; }
+}
+
+/* .primary, .soft, .quiet and .icon (editor.css) */
+:global([data-editor-look]) .primary, :global([data-editor-look]) .soft, :global([data-editor-look]) .quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 8px 14px; flex-shrink: 0; cursor: pointer;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 550; line-height: 1.3;
+}
+:global([data-editor-look]) .primary { background: var(--btn); color: var(--btn-text); box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001; font-weight: 620; }
+:global([data-editor-look]) .primary:not(:disabled):hover { background: var(--btn-hover); color: var(--btn-text); }
+:global([data-editor-look]) .primary:disabled { cursor: default; opacity: 0.55; }
+:global([data-editor-look]) .soft { background: var(--exercise-card); border: 1px solid var(--line2); }
+:global([data-editor-look]) .quiet { color: var(--sub); padding-inline: 7px; font-size: 13.76px; }
+:global([data-editor-look]) .quiet svg { width: 16px; height: 16px; }
+:global([data-editor-look]) .icon { display: inline-block; flex: none; vertical-align: middle; }
+:global([data-editor-look]) .flex { display: flex; align-items: center; gap: 9px; }
+:global([data-editor-look]) .wrap { flex-wrap: wrap; }
+:global([data-editor-look]) .between { justify-content: space-between; }
+
+/* #modal h2/h3, .modalBody, text, .foot */
+/* .modalBody's own padding is the sheet body of Dialog (its frame), so only the h3 rule of .modalBody is carried here. */
+:global([data-editor-look]) .group { font-family: inherit; font-weight: 600; font-size: 16.48px; letter-spacing: normal; margin: 15px 0 8px; }
+:global([data-editor-look]) .note { display: block; line-height: 1.52; margin: 10px 0 15px; color: var(--muted); font-size: 13.68px; }
+:global([data-editor-look]) .note svg { margin-right: 7px; vertical-align: -2px; }
+:global([data-editor-look]) .excerpt {
+  padding: 12px 16px; color: var(--exercise-ink); background: var(--paper); font: 400 17.6px/1.5 var(--serif, Georgia, serif);
+  border: 1px solid color-mix(in srgb, var(--etched) 45%, transparent); border-radius: 8px; white-space: pre-wrap; margin: 8px 0 12px; max-height: 185px; overflow: auto;
+}
+:global([data-editor-look]) .foot { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 20px; flex-wrap: wrap; }
+:global([data-editor-look]) .foot > .primary { max-width: 100%; }
+
+/* .field and the controls (editor.css input rule, #modal overrides) */
+:global([data-editor-look]) .field, :global([data-editor-look]) .field > span { display: block; }
+:global([data-editor-look]) .field { margin-bottom: 14px; }
+:global([data-editor-look]) .field > span { font-size: 13.92px; font-weight: 550; margin-bottom: 7px; }
+:global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) {
+  background: var(--exercise-field); border-radius: 9px; border: 1px solid var(--line2); font-family: inherit; font-size: 15.2px; font-weight: 400; line-height: 1.45;
+  color: var(--text); padding: 10px 12px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-overflow: ellipsis;
+}
+:global([data-editor-look]) .field textarea { resize: vertical; min-height: 85px; }
+:global([data-editor-look]) .field select { appearance: auto; min-height: revert; }
+:global([data-editor-look]) .field :is(input, textarea, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+:global([data-editor-look]) .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+:global([data-editor-look]) .grid2 > * { min-width: 0; }
+:global([data-editor-look]) .check, :global([data-editor-look]) .structRow { display: flex; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; }
+:global([data-editor-look]) .check input[type="checkbox"], :global([data-editor-look]) .structRow input[type="checkbox"] { width: 17px; height: 17px; flex: none; margin: revert; accent-color: var(--gold); }
+:global([data-editor-look]) .structRow { border-bottom: 1px solid var(--line); width: 100%; }
+:global([data-editor-look]) .structRow small { display: block; font-size: 12.88px; margin-top: 2px; }
+:global([data-editor-look]) .structRow .icon { color: var(--green); margin-left: auto; }
+
+/* .infoBox, .error, .empty, .palette */
+:global([data-editor-look]) .infoBox { padding: 15px 16px; background: var(--exercise-card); border: 1px solid var(--line2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; margin: 10px 0 14px; }
+:global([data-editor-look]) .infoBox p { font-size: 14.4px; line-height: 1.5; color: var(--sub); margin: 4px 0; white-space: pre-wrap; }
+:global([data-editor-look]) .error:not(:empty) { color: var(--exercise-danger); margin: 10px 0; }
+:global([data-editor-look]) .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+:global([data-editor-look]) .palette { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px; }
+
+/* .entry and .commands */
+:global([data-editor-look]) .entry {
+  width: 100%; max-width: 100%; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px; cursor: pointer;
+  background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; line-height: 1.38; color: var(--sub); font: inherit;
+}
+:global([data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+:global([data-editor-look]) .entry b { color: var(--text); font-size: 15.04px; font-weight: 540; }
+:global([data-editor-look]) .entry:hover:enabled b, :global([data-editor-look]) .entry:hover:enabled svg { color: var(--gold); }
+:global([data-editor-look]) .entry small { font-weight: 400; line-height: 1.35; }
+:global([data-editor-look]) .entry:disabled { cursor: default; opacity: 0.62; }
+:global([data-editor-look]) .entry:focus-visible, :global([data-editor-look]) .soft:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+:global([data-editor-look]) .flex > .entry { flex: 1; }
+/* An entry that goes somewhere is a link; `.entry.on` (the open work) is `aria-current`. */
+:global([data-editor-look]) a.entry { box-sizing: border-box; text-decoration: none; }
+:global([data-editor-look]) a.entry:hover :is(b, svg), :global([data-editor-look]) .entry[aria-current] :is(b, svg) { color: var(--gold); }
+:global([data-editor-look]) .stack { display: grid; gap: 8px; margin-bottom: 6px; }
+:global([data-editor-look]) .stack > .primary { justify-self: start; text-decoration: none; }
+:global([data-editor-look]) .commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr)); gap: 8px; margin: 12px 0 22px; }
+:global([data-editor-look]) .commands .entry { border: 1px solid var(--line); padding: 13px; border-radius: 8px; height: 100%; }
+:global([data-editor-look]) .commands .entry svg:last-child { display: none; }
+:global([data-editor-look]) .commands .entry span { font-size: 14.4px; }
+:global([data-editor-look]) .search { margin-bottom: 4px; }
+
+/* mobile.css: the sheet at 760 px and below (the frame itself belongs to Dialog), 382 px and the short landscape case */
+@media (max-width: 760px) {
+  :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
+  :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 40px; }
+  :global([data-editor-look]) .foot { gap: 6px; }
+  :global([data-editor-look]) .foot :is(.primary, .soft) { font-size: 13.6px; padding-inline: 11px; }
+  :global([data-editor-look]) .grid2 { gap: 9px; }
+}
+@media (max-width: 382px) {
+  :global([data-editor-look]) .grid2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

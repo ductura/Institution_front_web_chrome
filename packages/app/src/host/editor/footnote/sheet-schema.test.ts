@@ -111,16 +111,18 @@ async function askForFootnote(editor: Editor) {
     editor.commands.setContent("<p>Ogledni odlomak rada.</p>", { emitUpdate: false });
     editor.commands.setTextSelection(10);
   });
-  await click("Umetni ▾");
-  const item = button("Fusnota");
-  expect(item, "Umetni > Fusnota").toBeTruthy();
-  await act(async () => { item!.click(); });
-  return document.querySelector("dialog") !== null;
+  // ED-OGL-4: Umetni opens the sample's palette; a pick reaches the host on the next tick.
+  const insert = document.querySelector<HTMLElement>("[data-tool=insert]");
+  expect(insert, "Umetni").toBeTruthy();
+  await act(async () => { insert!.click(); });
+  const item = document.querySelector<HTMLButtonElement>('[data-insert="footnote"]');
+  if (item && !item.disabled) await act(async () => { item.click(); await new Promise((done) => setTimeout(done, 0)); });
+  return document.querySelector("dialog textarea") !== null;
 }
 
 describe("the student's page mounts the sheet's schema by the confirmed version", () => {
   it("uses the editor core's own reading of the version", () => {
-    expect([3, 1, 2, 4, 5, undefined, "3", "4", 3.5].map(sheetSchemaVersion)).toEqual([3, 1, 1, 4, 1, 1, 1, 1, 1]);
+    expect([3, 1, 2, 4, 5, undefined, "3", "4", 3.5].map(sheetSchemaVersion)).toEqual([3, 1, 1, 4, 5, 1, 1, 1, 1]);
   });
 
   it("a work confirmed as 3 gets the v3 sheet, and Umetni > Fusnota inserts a footnote node", async () => {
@@ -135,7 +137,8 @@ describe("the student's page mounts the sheet's schema by the confirmed version"
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Ogledna bilješka.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click("Umetni");
+    // The dialog's own Umetni, not the toolbar's (which now reads "Umetni" too).
+    await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent?.trim() === "Umetni")!.click(); });
     expect(footnotesOf(editor)).toEqual(["Ogledna bilješka."]);
     expect(document.querySelector("dialog")).toBeNull();
   });
@@ -154,12 +157,23 @@ describe("the student's page mounts the sheet's schema by the confirmed version"
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Ogledna bilješka.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click("Umetni");
+    // The dialog's own Umetni, not the toolbar's (which now reads "Umetni" too).
+    await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent?.trim() === "Umetni")!.click(); });
     expect(footnotesOf(editor)).toEqual(["Ogledna bilješka."]);
     expect(document.querySelector("dialog")).toBeNull();
   });
 
-  it.each([["1", 1], ["2", 2], ["5", 5], ["missing", undefined]] as const)(
+  // ED-OGL-POPISI: a work confirmed as 5 gets the v5 sheet, which keeps the v3 atoms.
+  it("a work confirmed as 5 gets the v5 sheet, and Umetni > Fusnota opens the footnote dialog", async () => {
+    opened.set("zadatak-v5", 5);
+    await render("zadatak-v5");
+    const editor = sheet();
+    expect(editor.schema.nodes.footnote).toBeDefined();
+    expect(editor.schema.nodes.crossReference).toBeDefined();
+    expect(await askForFootnote(editor)).toBe(true);
+  });
+
+  it.each([["1", 1], ["2", 2], ["missing", undefined]] as const)(
     "a work confirmed as %s keeps the v1 sheet: no footnote node and no dialog", async (_, version) => {
       opened.set("zadatak-v1", version);
       await render("zadatak-v1");

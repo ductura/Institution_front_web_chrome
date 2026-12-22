@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-14 (NF2-P7, P2-10a): "Brzi izvor" looks a DOI or an ISBN up over the server, `sources.lookup.post`.
 // Invented assignment, invented server: only the identifier leaves the browser, the form is filled and the
 // student checks it before saving; not found, a refused identifier, an unavailable lookup and no network each
@@ -7,6 +8,7 @@ import { REVISION_ZERO_V3_JCS, REVISION_ZERO_V3_SHA256 } from "../../editor-core
 
 import { generatedDefaults } from "./fixtures/contract-api";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c14";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d14";
@@ -15,7 +17,7 @@ const DOI = "10.1234/izmisljeno.2026.7";
 const openWork = JSON.parse(generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!.body!);
 
 const notice = {
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Ogledni esej o čitanju naglas",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni esej o čitanju naglas",
   instructions: "Opišite ogledno čitanje.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "not_allowed", aiPurposes: [], evidenceProfile: "basic",
   wordMin: 500, wordMax: 1500, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
@@ -32,7 +34,7 @@ type Reply = { status: number; json: unknown; wait?: Promise<void> };
 async function server(page: Page, replies: Reply[]) {
   const bodies: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-0014" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

@@ -34,16 +34,35 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
-import { changeOf, type AiTransferBinding, type EvidenceRecorder } from "./capture";
+import { pasteClaimOf, type PasteClaim } from "./paste-claim";
+import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
 
 /*
- * ORIG-REGISTAR-WEB: the three marks below are kept by the transaction's identity, like `isStoredLoad`, not
+ * ORIG-REGISTAR-WEB: the marks below are kept by the transaction's identity, like `isStoredLoad`, not
  * as a `setMeta` key. A meta is a plain string any code holding the view can set (`tr.setMeta("findReplace$",
  * true)`), so it could pass typed or pasted text off as an editor change or an assistant's text. Only the
  * code that builds the transaction can put it in a registry.
  */
 const citationForms = new WeakSet<Transaction>();
 const findReplaces = new WeakSet<Transaction>();
+const studioImports = new WeakMap<Transaction, StudioImportBinding>();
+
+// The user-confirmed transaction carries the receipt into the canonical v4
+// event. Do not copy any package bytes, block history or mutable references.
+export function asStudioImport<T extends Transaction>(tr: T, binding: StudioImportBinding): T {
+  const { importId, importManifestSha256 } = binding;
+  studioImports.set(tr, Object.freeze({ importId, importManifestSha256 }));
+  return tr;
+}
+
+function studioImportOf(transactions: readonly Transaction[]): StudioImportBinding | undefined {
+  for (const tr of transactions) {
+    const binding = studioImports.get(tr);
+    if (binding) return binding;
+  }
+  return undefined;
+}
+
 const aiTransfers = new WeakMap<Transaction, AiTransferBinding | null>();
 
 /**
@@ -124,6 +143,8 @@ export type StandaloneSource = (typeof STANDALONE_SOURCES)[number];
 
 /** What the observer saw in the current task. Never a key, text or time. */
 export type SourceObservation = Readonly<{
+  /** PASTE-IZVOR: the source claimed by the clipboard of a trusted paste of this task. */
+  readonly pasted?: PasteClaim;
   /** A trusted keydown of a key the keymap edits with (Enter, Backspace, Delete, Ctrl+B, Ctrl+I). */
   keymapKey: boolean;
   /** A trusted `insertText` whose data was the key of a trusted keydown of the same task. */
@@ -204,6 +225,59 @@ function typesWithSpaces(transactions: readonly Transaction[], data: string): bo
   const text = plainSpaces(found.text);
   const removed = plainSpaces(found.removed);
   return text === plainSpaces(data) || text === removed + data || text === data + removed;
+}
+
+/**
+ * Whether the change leaves its block as if `data` had been put in at one
+ * place, read with either kind of space (ED-KEYLESS-FRAZA-WEB). Dictation puts
+ * a whole phrase in at once and Chromium lands its last space as a no-break
+ * space before the caret, so the next phrase reads to ProseMirror's DOM diff
+ * as " phrase" before that space instead of "phrase " after it: the same
+ * result, shifted. So the change is one replace inside one textblock, and the
+ * block after it is the block before it with `data` added at one place and
+ * nothing else changed but the kind of a space. Anything else is false.
+ */
+function insertsAtOnePlace(transactions: readonly Transaction[], data: string): boolean {
+  if (data === "") return false;
+  let found: { tr: Transaction; step: number; from: number; to: number } | null = null;
+  for (const tr of transactions) {
+    for (const [j, step] of tr.steps.entries()) {
+      if (found !== null || !(step instanceof ReplaceStep)) return false;
+      found = { tr, step: j, from: step.from, to: step.from + step.slice.size };
+    }
+  }
+  // One step in the whole change, so the document of its transaction is the document after the change.
+  if (found === null) return false;
+  const before = found.tr.docs[found.step]!;
+  const step = found.tr.steps[found.step] as ReplaceStep;
+  if (step.to > before.content.size) return false;
+  const $old = before.resolve(step.from);
+  if (!$old.parent.isTextblock || !$old.sameParent(before.resolve(step.to))) return false;
+  const after = found.tr.doc;
+  if (found.to > after.content.size) return false;
+  const $new = after.resolve(found.from);
+  if (!$new.parent.isTextblock || !$new.sameParent(after.resolve(found.to))) return false;
+  // Every child of both blocks must be text, so the text offsets are the positions.
+  const textOnly = (block: typeof $old.parent) => {
+    let ok = true;
+    block.forEach((child) => { if (!child.isText) ok = false; });
+    return ok;
+  };
+  if (!textOnly($old.parent) || !textOnly($new.parent)) return false;
+  const old = plainSpaces($old.parent.textContent);
+  const now = plainSpaces($new.parent.textContent);
+  const typed = plainSpaces(data);
+  if (now.length !== old.length + typed.length) return false;
+  let prefix = 0;
+  while (prefix < old.length && old[prefix] === now[prefix]) prefix += 1;
+  let suffix = 0;
+  while (suffix < old.length - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix += 1;
+  if (prefix + suffix !== old.length) return false;
+  // `data` went in at some k between where the blocks stop agreeing from each end.
+  for (let k = old.length - suffix; k <= prefix; k += 1) {
+    if (now.startsWith(typed, k)) return true;
+  }
+  return false;
 }
 
 /**
@@ -340,6 +414,8 @@ export class SourceObserver {
     const seen = this.seen;
     const text = insertedText(transactions);
     const sameText = this.inputData !== null && (text === this.inputData || typesWithSpaces(transactions, this.inputData));
+    // Input without a key may also land shifted (a dictated phrase, ED-KEYLESS-FRAZA-WEB); a typed key may not.
+    const keylessText = sameText || (this.inputData !== null && insertsAtOnePlace(transactions, this.inputData));
     const partOf = (whole: string | null) => whole !== null && text !== "" && completes(transactions, whole);
     const replaced = partOf(this.replacementText);
     const composed = this.compositionText && partOf(this.composedText);
@@ -349,7 +425,7 @@ export class SourceObserver {
       ...seen,
       keyedInput: seen.keyedInput && sameText,
       keymapKey: seen.keymapKey && text === "",
-      keylessInput: seen.keylessInput && (sameText || composed),
+      keylessInput: seen.keylessInput && (keylessText || composed),
       composing: seen.composing && composing,
       replacement: seen.replacement && replaced,
     };
@@ -376,7 +452,12 @@ export class SourceObserver {
 
   private clipboard(kind: StandaloneSource, event: Event): false {
     this.touch();
-    if (event.isTrusted) this.seen.clipboard = kind;
+    if (!event.isTrusted) return false;
+    this.seen.clipboard = kind;
+    // Only a paste has a source; a cut or a drop after it in the same task drops the claim.
+    const claim = kind === "paste" ? pasteClaimOf((event as ClipboardEvent).clipboardData) : undefined;
+    if (claim) this.seen.pasted = claim;
+    else delete this.seen.pasted;
     return false;
   }
 
@@ -400,7 +481,7 @@ export function sourceOfChange(
   // 1. Undo and Redo, by key, toolbar or command (P3).
   if (transactions.some((tr) => isHistoryTransaction(tr))) return "unattributed";
   // 1b. Find and replace: a program change, even with a key in the same task.
-  if (isFindReplace(transactions)) return "unattributed";
+  if (isFindReplace(transactions) || studioImportOf(transactions)) return "unattributed";
   // 1c. An assistant's text: a program change; the recorder writes `ai-transfer` from the binding alone.
   if (aiTransferOf(transactions) !== undefined) return "unattributed";
   const uiEvent = transactions.map((tr) => tr.getMeta("uiEvent") as unknown).find(isStandalone);
@@ -433,10 +514,12 @@ export function recordWithSource(
   const source = sourceOfChange(transactions, observation);
   // The form's text and a find and replace are never one event with typing before or after them.
   const aiTransfer = aiTransferOf(transactions);
-  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || aiTransfer !== undefined;
+  const studioImport = studioImportOf(transactions);
+  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || studioImport !== undefined || aiTransfer !== undefined;
   if (standalone) recorder.close();
   const change = changeOf(transactions, source, at);
-  recorder.record(aiTransfer ? { ...change, aiTransfer } : change);
+  const paste = source === "paste" ? observation.pasted : undefined;
+  recorder.record(studioImport ? { ...change, studioImport } : aiTransfer ? { ...change, aiTransfer } : paste ? { ...change, paste } : change);
   if (standalone) recorder.close();
   return source;
 }

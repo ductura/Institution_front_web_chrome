@@ -59,8 +59,8 @@ export const editorPanelLayoutsHr = {
   descriptions: {
     left: {
       a: "Sva poglavlja i potpoglavlja u jednom popisu; opcije poglavlja na ⋯.",
-      b: "Struktura, Prikazi, Odloženo i Napredak kao kartice; opcije ispod aktivnog poglavlja.",
-      c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
+      b: "Ispod poglavlja Struktura, Bilješke i Povijest kao kartice.",
+      c: "Ispod poglavlja Struktura, Bilješke i Povijest; svaki otvara svoju stranicu.",
     },
     right: {
       a: "Kartice u jednom redu: Mentor, Izvori, Pregled, Rad, Pomoćnik.",
@@ -72,17 +72,9 @@ export const editorPanelLayoutsHr = {
     requirements: "Zahtjevi", figures: "Prikazi i fusnote", stash: "Odloženo",
     progress: "Napredak", deadlines: "Rokovi", thread: "Nit rada", history: "Povijest dokumenta",
   },
-  /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
   stashCount: (n: number) => `${n} odloženo`,
-  leftTabShort: { figures: "Prikazi", thread: "Nit" },
   structureHeading: "Sadržaj rada",
-  allChapters: "‹ Sva poglavlja",
-  /** Prototype rail.js `railC` drill. */
-  cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,
-  addSubchapter: "+ Dodaj podnaslov",
-  moreActions: "Više radnji ⋯",
   subchapters: "Potpoglavlja",
-  noSubchapters: "Poglavlje nema potpoglavlja.",
   collapseAll: "Sklopi sve",
   expandAll: "Rasklopi sve",
   /** ED-PROTO-JEDNAKO (L3): the prototype's ≡ and ⧉ in the head of "Struktura" (rail.js `headBar`). */
@@ -1252,7 +1244,7 @@ export const hr = {
       note: "Zadnja prijava preko AAI@EduHr dala im je pravo nastavnika. Uloga počinje tek kad je potvrdite.",
       empty: "Nitko ne čeka potvrdu uloge.",
       emptyNote: "Osoba se pojavi ovdje nakon prijave preko AAI@EduHr koja joj da pravo nastavnika na ovoj ustanovi.",
-      revokedOn: "uloga opozvana",
+      revokedOn: "Uloga opozvana",
     },
     confirmed: {
       heading: "Potvrđeni nastavnici",
@@ -1510,6 +1502,7 @@ export const hr = {
     structure: "Struktura",
     structureLabel: "Struktura rada",
     structureEmpty: "Rad još nema naslova.",
+    readerEmpty: "Rad nema označenih poglavlja. Ovdje se prikazuju naslovi i podnaslovi iz teksta.",
     startWizard: "Započni rad u tri koraka",
     tables: "Popis tablica",
     tablesEmpty: "Nema tablica.",
@@ -1561,8 +1554,8 @@ export const hr = {
       list: {
         search: "Traži među izvorima ({n})",
         searchHint: "Traži izvore",
-        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom + Izvor.",
-        none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
+        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom Novi izvor.",
+        none: "U radu još nema izvora. Dodajte ga gumbom Novi izvor ili ga uvezite.",
         here: "U ovom poglavlju ({n})",
         elsewhere: "Ostali izvori ({n})",
         hereNone: "U ovom poglavlju još nema navoda. Upišite @ u tekstu ili odaberite Citiraj uz izvor.",
@@ -1574,6 +1567,11 @@ export const hr = {
         summary: "{total} u popisu, citirano {cited}, nije citirano {uncited}",
         origin: "Obvezna literatura kolegija: {mandatory}, preporučeno: {recommended}",
         tags: { mandatory: "obvezna literatura", recommended: "preporučeno" },
+        // ED-OGL-5 (sample `sourcesPane`): the card of a source.
+        kindFallback: "Izvor",
+        insertCite: "Umetni navod",
+        details: "Detalji",
+        uses: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "navod" : "navoda"}`,
       },
     },
     instructionsEmpty: "Upute zadatka prikazuju se ovdje.",
@@ -1712,7 +1710,8 @@ export const hr = {
       conflict: "Sukob: tekst ostaje na uređaju.",
       offline: "Izvan mreže. Tekst se sprema na uređaju.",
     },
-    waiting: "čeka slanje: {n}",
+    waiting: "čeka vezu: {n}",
+    awaitingReply: "Spremljeno na uređaju. Čekamo potvrdu poslužitelja.",
     reconnectSending: "Šalje se {n}.",
     reconnectSendingText: "Šalje se tekst s ovog uređaja.",
     offlineWaiting: "Čeka slanje: {n}.",
@@ -1761,6 +1760,12 @@ export const hr = {
       loading: "Učitavam verziju s poslužitelja…",
       unavailable: "Verzija s poslužitelja trenutačno nije dostupna. Tekst ostaje na uređaju. Pokušajte ponovno.",
       retry: "Pokušaj ponovno",
+      details: {
+        title: "Razlike u oblikovanju i sadržaju", block: "Blok na uređaju", device: "Uređaj", server: "Poslužitelj",
+        align: "Poravnanje", indent: "Uvlaka", width: "Širina slike", alt: "Alternativni tekst", spacing: "Razmaci",
+        left: "Lijevo", right: "Desno", center: "Po sredini", justify: "Obostrano", empty: "Nije uneseno",
+        key: "· razmak, ⍽ nedjeljivi razmak, ⇥ tabulator, ↵ novi red",
+      },
       diffHeading: "Razlika: uklonjeno je ono što postoji samo na ovom uređaju, dodano je ono što postoji samo na poslužitelju.",
       takeServer: "Uzmi verziju s poslužitelja",
       takeServerHelp: "Lokalne promjene se odbacuju iz rada. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.",
@@ -2232,8 +2237,10 @@ export const hr = {
       purpose: "Prikaz uživo i reprodukcija služit će praćenju nastanka rada i komentarima, nikad ocjeni ni rangiranju.",
       history: "Povijest verzija i sažetak procesa, isti kao što ga vidite Vi.",
       // DAN-235 (D-130, PRODUCT §5 rules 5 and 17): the mentor's working records by kind.
-      // Rubric, report draft and grade publication are conditional (D-135, D-136): stated as unavailable, never promised.
-      workingNotes: `Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala ${APP_NAME}. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Rubrika i nacrt izvješća također bi bili radni zapisi, ali se u Ducturi zasad ne vode. Ni objava ocjene u Ducturi zasad nije dostupna.`,
+      // Private working records stay separate from the published assessment and working grade.
+      workingNotes: `Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala ${APP_NAME}. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Nacrt izvješća u Ducturi se zasad ne vodi.`,
+      rubric: "Ako nastavnik postavi rubriku, u aplikaciji vidite kriterije i opise razina. Odabrane razine za Vaš rad i obrazloženje vidite tek kada ih nastavnik objavi. Privatne bilješke uz kriterije ne objavljuju se.",
+      workingGrade: "Za predani rad koji se ocjenjuje nastavnik može objaviti radnu ocjenu. Vidite posljednju objavljenu radnu ocjenu; nova neobjavljena izmjena ne mijenja taj prikaz. Radna ocjena nije konačna. Službena ocjena vodi se u ISVU-u.",
       noVerdict: `${APP_NAME} ne procjenjuje autorstvo ni korištenje AI-ja.`,
     },
     // D-05, PRODUCT §6 "Profili evidencije": only for the extended profile.
@@ -2247,7 +2254,7 @@ export const hr = {
     confirmed: "Potvrđeno {time}. Zapis počinje s prvom izmjenom.",
     openEditor: "Otvori editor",
     errors: {
-      stale: "Nastavnik je u međuvremenu objavio novu verziju zadatka. Ponovno učitajte stranicu i pročitajte je.",
+      stale: "Obavijest se u međuvremenu promijenila. Ponovno učitajte stranicu i pročitajte je.",
       unauthorized: "Prijava nije valjana. Prijavite se ponovno.",
       forbidden: "Ovaj račun ne može potvrditi obavijest za ovaj zadatak.",
       invalid: "Potvrda nije prihvaćena. Ponovno učitajte stranicu.",
@@ -3125,7 +3132,7 @@ export const hr = {
   },
 } as const;
 
-type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
+type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : T[K] extends (...args: never[]) => unknown ? T[K] : Widen<T[K]> };
 
 /** The shape every language table has to fill. */
 export type Messages = Widen<typeof hr>;

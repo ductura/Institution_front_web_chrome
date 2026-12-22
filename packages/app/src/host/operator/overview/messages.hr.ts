@@ -11,6 +11,9 @@ export const overviewMessages = {
     draining: "Poslužitelj se gasi.",
     problems: "Usluge koje nisu u redu: {count}.",
     detail: "Usluge koje nisu u redu",
+    unchecked: "Nije provjereno: {count}.",
+    uncheckedDetail: "Nije provjereno: {count}",
+    stateUnchecked: "Nije provjereno",
     stateOk: "U redu",
     stateProblems: "Poremećaj",
     stateNotReady: "Poslužitelj nije spreman",
@@ -42,6 +45,6 @@ export const overviewMessages = {
     open: "Otvori infrastrukturu",
   },
   /** The label the operator home's navigation has had since NF-O-STRANICE-PRAVA. */
-  links: "Druge stranice mrežnog inženjera",
+  links: "Druge stranice operatera",
   securityKey: "Sigurnosni ključ",
 } as const;

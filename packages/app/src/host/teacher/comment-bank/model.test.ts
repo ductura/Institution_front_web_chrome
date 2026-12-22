@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { fakeCommentBankPort, fakeDraftCommentsPort, FAKE_BANK } from "./fake-port";
 import {
-  draftsAfterPublish, insertIntoComment, normalizeBankInput, publishDraftGroup, saveDraftComment, searchBank, visibleToStudent, type DraftCommentsPort,
+  BANK_CATEGORIES, draftsAfterPublish, insertIntoComment, isBankCategory, normalizeBankInput, publishDraftGroup, saveBankEntry, saveDraftComment,
+  searchBank, updateBankEntry, visibleToStudent, type BankCategory, type BankEntry, type DraftCommentsPort,
 } from "./model";
+import { commentBankMessages } from "./messages.hr";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 
@@ -85,8 +87,8 @@ describe("drafts after a publication (409 reload)", () => {
 
 describe("bank input and insertion (WEB-V17-BANK-INSERT)", () => {
   it("normalizes the label (empty = none) and refuses what the server refuses", () => {
-    expect(normalizeBankInput("Tekst", "q", "  ")).toEqual({ ok: true, input: { text: "Tekst", kind: "q", label: null } });
-    expect(normalizeBankInput("Tekst", "q", " Izvor ")).toEqual({ ok: true, input: { text: "Tekst", kind: "q", label: "Izvor" } });
+    expect(normalizeBankInput("Tekst", "q", "  ")).toEqual({ ok: true, input: { text: "Tekst", kind: "q", label: null, category: null } });
+    expect(normalizeBankInput("Tekst", "q", " Izvor ")).toEqual({ ok: true, input: { text: "Tekst", kind: "q", label: "Izvor", category: null } });
     expect(normalizeBankInput(" \n ", "q", "")).toEqual({ ok: false, error: "emptyText" });
     expect(normalizeBankInput("a".repeat(2001), "q", "")).toEqual({ ok: false, error: "textTooLong" });
     expect(normalizeBankInput("😀".repeat(2000), "q", "").ok).toBe(true);
@@ -99,5 +101,50 @@ describe("bank input and insertion (WEB-V17-BANK-INSERT)", () => {
     expect(insertIntoComment("  ", "Banka", 2000)).toBe("Banka");
     expect(insertIntoComment("Moj tekst. ", "Banka", 2000)).toBe("Moj tekst.\n\nBanka");
     expect(insertIntoComment("a".repeat(1999), "bcd", 2000)).toBe(`${"a".repeat(1999)}\n`);
+  });
+});
+
+describe("comment bank categories (NTE-BAN-1)", () => {
+  const entry = (id: string, category: BankCategory | null, body = "Tekst."): BankEntry =>
+    ({ id, kind: "sugg", title: "Prijedlog", label: null, category, body });
+  const BANK = [entry("s", "structure"), entry("c", "citation"), entry("l", "language"), entry("t", "content", "Tvrdnja bez dokaza."), entry("n", null)];
+
+  it("knows exactly the four categories of the contract", () => {
+    expect(BANK_CATEGORIES).toEqual(["structure", "citation", "language", "content"]);
+    for (const category of BANK_CATEGORIES) expect(isBankCategory(category)).toBe(true);
+    for (const other of ["", "Structure", "label", null, undefined, 1, "none"]) expect(isBankCategory(other)).toBe(false);
+    expect(Object.keys(commentBankMessages.categories).sort()).toEqual([...BANK_CATEGORIES].sort());
+  });
+
+  it("filters by one category, by entries without one, or not at all", () => {
+    expect(searchBank(BANK, "", null, "citation").map((e) => e.id)).toEqual(["c"]);
+    expect(searchBank(BANK, "", null, "none").map((e) => e.id)).toEqual(["n"]);
+    expect(searchBank(BANK, "", null, null).map((e) => e.id)).toEqual(["s", "c", "l", "t", "n"]);
+    expect(searchBank(BANK, "", "must", "citation")).toEqual([]);
+    expect(searchBank(BANK, "dokaza", null, "language")).toEqual([]);
+  });
+
+  it("finds an entry by its category name, ignoring case and accents", () => {
+    expect(searchBank(BANK, "SADRZAJ").map((e) => e.id)).toEqual(["t"]);
+    expect(searchBank(BANK, "citiranje").map((e) => e.id)).toEqual(["c"]);
+    expect(searchBank(BANK, "bez kategorije")).toEqual([]);
+  });
+
+  it("sends the chosen category, none by default, and refuses a value outside the four", () => {
+    expect(normalizeBankInput("Tekst", "q", "", "language")).toEqual({ ok: true, input: { text: "Tekst", kind: "q", label: null, category: "language" } });
+    expect(normalizeBankInput("Tekst", "q", "Izvor")).toEqual({ ok: true, input: { text: "Tekst", kind: "q", label: "Izvor", category: null } });
+    expect(normalizeBankInput("Tekst", "q", "", "style" as BankCategory)).toEqual({ ok: false, error: "categoryInvalid" });
+  });
+
+  it("saves and changes an entry with its category, and sends nothing for an unknown one", async () => {
+    const port = fakeCommentBankPort([entry("e1", "citation")]);
+    expect(await saveBankEntry(port, { text: "Novi.", kind: "must", label: null, category: "structure" }))
+      .toMatchObject({ kind: "saved", entry: { category: "structure" } });
+    expect(await updateBankEntry(port, "e1", { text: "Izmjena.", kind: "sugg", label: null, category: "citation" }))
+      .toMatchObject({ kind: "updated", entry: { category: "citation", body: "Izmjena." } });
+    expect(await updateBankEntry(port, "e1", { text: "Izmjena.", kind: "sugg", label: null, category: "x" as BankCategory }))
+      .toEqual({ kind: "rejected" });
+    const read = await port.read();
+    expect(read.kind === "ready" && read.entries.map((e) => e.category)).toEqual(["citation", "structure"]);
   });
 });

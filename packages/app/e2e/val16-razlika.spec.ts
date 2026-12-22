@@ -209,7 +209,8 @@ async function adminPage(page: Page, w: World, width = 1250) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/ustanova/zavrsni-radovi");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(to.title);
-  await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
+  await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+  await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
   await expect(page.getByRole("table", { name: to.caption })).toBeVisible();
 }
 
@@ -217,6 +218,7 @@ async function mentorPanel(page: Page, w: World, width = 1250) {
   w.role = "teacher";
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   // Both mentored works read at once; the second one answers 404 and drops out, so wait until one card is left.
   await expect(page.getByRole("region", { name: tf.title })).toHaveCount(1);
   await expect(page.getByRole("region", { name: tf.title })).toBeVisible();
@@ -349,7 +351,7 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-stage")).map((s) => s.body)).toEqual([{ stage: "defense_scheduled", defenseAt: DEFENSE_ISO }]);
   await studentPanel(page, w);
   const sStage = card(page, tg.title);
-  await expect(sStage.getByTestId("defense-at")).toContainText("15. prosinca 2026.");
+  await expect(sStage.getByTestId("defense-at")).toContainText("15.12.2026.");
   await expect(sStage.getByRole("button", { name: tg.save })).toHaveCount(0);
   await expect(sStage.getByText(tg.studentNote)).toBeVisible();
 

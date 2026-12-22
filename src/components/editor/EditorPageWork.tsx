@@ -48,11 +48,12 @@ import StatusBarLive from "./StatusBarLive";
 import CommentPanel from "./CommentPanel";
 import RevisionPanel from "./RevisionPanel";
 import { EditorPanelLayout } from "./SidePanels";
+import { WorkHead } from "./work-head/WorkHead";
 import { SubmissionRehearsal, type SubmissionRehearsalProps } from "./submission-rehearsal/SubmissionRehearsal";
 import { BelowBar } from "./layout-prefs/below-bar";
 import { SheetChapterAction, type LeftSections } from "./layout-prefs/LeftPanel";
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
-import { PRINT_PREVIEW_EVENT } from "./print-export/print-event";
+import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "./print-export/print-event";
 import { TriggerPopover } from "./triggers/TriggerPopover";
 import { CoverCardMount } from "./pages/cover-card-mount";
 
@@ -321,22 +322,26 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const supplements = useRows();
   const [printOpen, setPrintOpen] = useState(false);
   const [reading, setReading] = useState(false);
+  const locked = reading;
   // A temporary ProseMirror veto leaves the provider in charge of the lock, session and submission.
   // Removing the veto never enables a sheet the provider has made read-only.
   useEffect(() => {
-    if (!reading || !editor || editor.isDestroyed) return;
+    if (!locked || !editor || editor.isDestroyed) return;
     const key = new PluginKey("studentReading");
     editor.commands.blur();
     editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
     const leave = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], [role=dialog], [role=menu]")) setReading(false);
+      // ED-OGL-15: one step per Esc, focus mode before reading (sample app.js:212), whichever listener runs first.
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('dialog[open], [role=dialog], [role=menu], [data-focus="true"]')) {
+        setReading(false);
+      }
     };
     document.addEventListener("keydown", leave);
     return () => {
       document.removeEventListener("keydown", leave);
       if (!editor.isDestroyed) editor.unregisterPlugin(key);
     };
-  }, [editor, reading]);
+  }, [editor, locked]);
   const signedOut = useLocalSignedOut();
   const submitted = useLocalSubmitted();
   // ED-06: "Izvezi ▾ → Pregled ispisa" opens this page's print preview.
@@ -344,7 +349,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     if (signedOut) return;
     const asked = (event: Event) => { event.preventDefault(); setPrintOpen(true); };
     document.addEventListener(PRINT_PREVIEW_EVENT, asked);
-    return () => document.removeEventListener(PRINT_PREVIEW_EVENT, asked);
+    const withdraw = offerPrintPreview();
+    return () => { withdraw(); document.removeEventListener(PRINT_PREVIEW_EVENT, asked); };
   }, [signedOut]);
   const ctx: HostSectionContext = { editor, assignmentId, documentId, session, submitted, signedOut, scope };
   const { phase, state, receiptVerified } = useLocalSaveRead();
@@ -369,7 +375,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   }
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
-    <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />
+    <EditorHelpMenu onSelect={setView} />
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
@@ -385,7 +391,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       </>}
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
         {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
-        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={reading}>
+        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={locked}>
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, underlineAvailable, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
@@ -403,6 +409,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
         footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
       renderWork={(closeDrawer) => phase === "loading" ? <SheetNote>{t.workspace.openLoading}</SheetNote> : <>
+        <WorkHead assignmentId={assignmentId} title={title} readOnly={submitted || signedOut} />
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
           sessionTag={session.tag} session={session} onJumpToDocument={closeDrawer}
           supplements={supplements} onPrintPreview={() => setPrintOpen(true)} />}
@@ -417,7 +424,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {hostSections?.sheetBottom?.(ctx)}
-      {!submitted && !signedOut && !reading && <SheetChapterAction />}
+      {!submitted && !signedOut && !locked && <SheetChapterAction />}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
         fresh={phase === "ready" && editor?.isEmpty}
@@ -441,3 +448,5 @@ function useReconnected(online: boolean, pending: number | null, settled: boolea
   }, [online, pending, settled, shown]);
   return shown;
 }
+
+

@@ -20,7 +20,7 @@ Element.prototype.getClientRects = rects as never;
 
 const ASSIGNMENT = "11111111-1111-4111-8111-111111111111";
 const ATT = "33333333-3333-4333-8333-333333333333";
-const BYTES = Uint8Array.from([137, 80, 78, 71, 1, 2, 3]);
+const BYTES = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2]);
 const empty = { type: "doc", content: [{ type: "paragraph" }] } as JSONContent;
 
 let editor: Editor | null = null;
@@ -60,7 +60,13 @@ async function render(version: 3 | 4, api: ImageApi, assignmentId: string | null
 const pick = async (file: File) => {
   const input = document.querySelector<HTMLInputElement>("[data-image-picker]")!;
   Object.defineProperty(input, "files", { value: [file], configurable: true });
-  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(message()?.textContent).not.toBe(imageHostHr.uploading);
+  });
 };
 const png = () => new File([BYTES], "a.png", { type: "image/png" });
 const message = () => document.querySelector("[data-image-message]")!;
@@ -78,11 +84,11 @@ describe("useImageHost", () => {
     expect((await render(4, api, null)).api().availability).toEqual({ enabled: false, reason: imageHostHr.disabledNoWork });
   });
 
-  it("opens a keyboard-reachable file picker that accepts png and jpeg", async () => {
+  it("opens a keyboard-reachable file picker that accepts png, jpeg and webp", async () => {
     const { api } = fakeApi({});
     const view = await render(4, api);
     const input = document.querySelector<HTMLInputElement>("[data-image-picker]")!;
-    expect(input.accept).toBe("image/png,image/jpeg");
+    expect(input.accept).toBe("image/png,image/jpeg,image/webp");
     expect(input.getAttribute("aria-label")).toBe(imageHostHr.pickerLabel);
     const click = vi.spyOn(input, "click");
     expect(view.api().open()).toBe(true);
@@ -108,7 +114,7 @@ describe("useImageHost", () => {
     expect(message().textContent).toBe("Slika je veća od 5 MB.");
     expect(message().getAttribute("role")).toBe("alert");
     await pick(new File([BYTES], "a.gif", { type: "image/gif" }));
-    expect(message().textContent).toBe("Slika mora biti PNG ili JPEG.");
+    expect(message().textContent).toBe("Odaberi PNG, JPEG ili WebP sliku do 12 MB.");
     expect(big.calls).toHaveLength(1);
   });
 
@@ -133,7 +139,7 @@ describe("useImageHost", () => {
     expect(ok.calls.map((c) => c.id)).toEqual(["work.attachments.get"]);
     expect(ok.calls[0]!.input.params.attachmentId).toBe(ATT);
     const img = view.element.querySelector("figure[data-image] canvas")!;
-    expect(draws).toHaveLength(1);
+    await vi.waitFor(() => expect(draws).toHaveLength(1));
     expect(img.hasAttribute("hidden")).toBe(false);
     expect([img.getAttribute("role"), img.getAttribute("aria-label")]).toEqual(["img", "Kompostište"]);
     expect(view.element.querySelector("figcaption")!.textContent).toBe("Slika: Kompostište");
@@ -156,6 +162,27 @@ describe("useImageHost", () => {
     expect(handle().hidden).toBe(false);
   });
 
+  it("adjusts the image with the keyboard and respects read-only mode", async () => {
+    const content = { type: "doc", content: [{ type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 50, align: "center", landscape: false, title: "" } }, { type: "paragraph" }] };
+    const view = await render(4, fakeApi({}).api, ASSIGNMENT, content);
+    const handle = view.element.querySelector<HTMLElement>("[data-image-resize]")!;
+    const press = (key: string, shiftKey = false) => act(() => {
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+    });
+    expect(handle.getAttribute("role")).toBe("slider");
+    press("ArrowRight");
+    expect(imageNodes()[0]!.attrs!.widthPercent).toBe(51);
+    press("ArrowLeft", true);
+    expect(handle.getAttribute("aria-valuenow")).toBe("41");
+    press("Home");
+    expect(imageNodes()[0]!.attrs!.widthPercent).toBe(20);
+    press("End");
+    expect(imageNodes()[0]!.attrs!.widthPercent).toBe(100);
+    act(() => { editor!.setEditable(false, false); });
+    press("ArrowLeft");
+    expect(imageNodes()[0]!.attrs!.widthPercent).toBe(100);
+  });
+
   it("stores the width it shows when the editor is zoomed (ED-TECNA-LJESTVICA)", async () => {
     const content = { type: "doc", content: [{ type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 30, align: "center", landscape: false, title: "" } }, { type: "paragraph" }] } as JSONContent;
     const view = await render(4, fakeApi({}).api, ASSIGNMENT, content);
@@ -166,10 +193,92 @@ describe("useImageHost", () => {
     Object.defineProperty(figure, "clientWidth", { configurable: true, value: 1000 });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600 } as DOMRect);
     const fire = (type: string, clientX: number) => act(() => { handle.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, button: 0 })); });
+    for (const cancel of ["pointercancel", "lostpointercapture"]) {
+      fire("pointerdown", 500);
+      fire("pointermove", 600);
+      expect(handle.parentElement!.style.width).toBe("40%");
+      fire(cancel, 600);
+      expect(handle.parentElement!.style.width).toBe("30%");
+      expect(imageNodes()[0]!.attrs!.widthPercent).toBe(30);
+    }
+    // A release can arrive either before or after the resize event.
+    for (const resizeFirst of [true, false]) {
+      fire("pointerdown", 500);
+      fire("pointermove", 600);
+      Object.defineProperty(figure, "clientWidth", { configurable: true, value: 500 });
+      if (resizeFirst) window.dispatchEvent(new Event("resize"));
+      fire("pointerup", 600);
+      expect(handle.parentElement!.style.width).toBe("30%");
+      expect(imageNodes()[0]!.attrs!.widthPercent).toBe(30);
+      Object.defineProperty(figure, "clientWidth", { configurable: true, value: 1000 });
+    }
     fire("pointerdown", 500);
     fire("pointermove", 600);
     fire("pointerup", 600);
     // A centred picture grows on both sides: (300 + 2 * 50) / 1000 = 40 %, not the 80 % the unzoomed sums would give.
     expect(editor!.getJSON().content![0]!.attrs!.widthPercent).toBe(40);
+  });
+});
+
+describe("ImagePlacement", () => {
+  const press = async (label: string) => {
+    const button = [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    await act(async () => { button.click(); });
+  };
+  async function openPlacement() {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    await render(4, fakeApi({}).api, ASSIGNMENT, { type: "doc", content: [
+      { type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 45, align: "center", landscape: false, title: "Plan" } },
+      { type: "paragraph", content: [{ type: "text", text: "Opis plana" }] },
+    ] });
+    act(() => { editor!.commands.setTextSelection(2); });
+    const canvas = editor!.view.dom.querySelector("canvas")!;
+    const touch = () => Object.assign(new Event("pointerdown", { cancelable: true }), { pointerType: "touch", isPrimary: true });
+    act(() => {
+      expect(canvas.dispatchEvent(touch())).toBe(false);
+      canvas.dispatchEvent(new Event("pointercancel"));
+      canvas.click();
+    });
+    expect(editor!.state.selection.from).toBe(2);
+    act(() => { canvas.dispatchEvent(touch()); canvas.click(); });
+    expect(editor!.state.selection.from).toBe(0);
+    await press(imageHostHr.placement);
+    await press(imageHostHr.right);
+  }
+
+  it("keeps wrapping local and applies the supported attributes in one undoable edit", async () => {
+    await openPlacement();
+    const before = imageNodes()[0]!.attrs;
+    act(() => { document.querySelector<HTMLInputElement>('dialog input[type="checkbox"]')!.click(); });
+    expect(document.querySelector('dialog [data-wrap]')).not.toBeNull();
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+    await press(imageHostHr.apply);
+    expect(imageNodes()[0]!.attrs).toEqual({ ...before, align: "right" });
+    act(() => { editor!.commands.undo(); });
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+  });
+
+  it("explains temporary wrapping when switching sides and keeps the original on cancel", async () => {
+    await openPlacement();
+    const before = editor!.state.doc;
+    act(() => { document.querySelector<HTMLInputElement>('dialog input[type="checkbox"]')!.click(); });
+    const status = () => document.querySelector('dialog [role="status"]')?.textContent;
+    expect(status()).toBe(imageHostHr.previewOnly);
+    await press(imageHostHr.center);
+    expect(status()).toBe(imageHostHr.wrapHint);
+    expect(document.querySelector('dialog [data-wrap]')).toBeNull();
+    await press(imageHostHr.left);
+    expect(status()).toBe(imageHostHr.previewOnly);
+    await press(imageHostHr.cancelPlacement);
+    expect(editor!.state.doc).toBe(before);
+  });
+
+  it("rejects a stale edit even if the image remains in the same position", async () => {
+    await openPlacement();
+    act(() => { editor!.commands.setTextSelection(2); });
+    await press(imageHostHr.apply);
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.changed);
+    expect(imageNodes()[0]!.attrs!.align).toBe("center");
   });
 });

@@ -108,8 +108,12 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
-  it("opens separated sheets by default and respects explicit A4 and continuous choices", () => {
+  it("opens the sample by default and respects explicit A4 and continuous choices", () => {
     window.localStorage.removeItem("ductura:editor:paged");
+    expect(readPageView()).toBe("paper");
+    window.localStorage.setItem("ductura:editor:paged", "paper");
+    expect(readPageView()).toBe("paper");
+    keepPageView("paper");
     expect(readPageView()).toBe("paper");
     window.localStorage.setItem("ductura:editor:paged", "1");
     expect(readPageView()).toBe("a4");

@@ -63,7 +63,7 @@ export function CommentsWalk({ comments, walk, busy, onJump, onResolve, onSkip, 
           ? <p className={styles.quote}>„{comment.place.quote}”</p>
           : <button type="button" className={`${styles.quote} ${styles.jump}`} onClick={() => onJump(comment.place)}>„{comment.place.quote}”</button>}
         <p className={styles.body}>{comment.text}</p>
-        {comment.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
+        {comment.replies.map((r) => <p key={r.id} className={styles.reply} data-role={r.role}>{r.text}</p>)}
       </div>
       <label className={styles.label}>{t.walk.fixLabel}
         <textarea className={styles.field} rows={3} value={fix} placeholder={t.walk.fixPlaceholder} maxLength={2000}

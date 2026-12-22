@@ -56,5 +56,3 @@ export function useDeclarationConfirm(assignmentId: string, declarationGate: Gat
 
   return { ports, step, confirm, gate, reload, read, view, ready, confirmable, line, again, send, signIn };
 }
-
-export type DeclarationConfirm = ReturnType<typeof useDeclarationConfirm>;

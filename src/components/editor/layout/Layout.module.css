@@ -44,7 +44,8 @@
   grid-template:
     "top top top" auto
     "note note note" auto
-    "rail tools panel" auto
+    /* WebKit can retain the previous wrapped row after the tools collapse. */
+    "rail tools panel" min-content
     "rail stage panel" minmax(0, 1fr)
     "rail status panel" auto / auto minmax(0, 1fr) auto;
 }
@@ -63,6 +64,9 @@
 /* STUD-1: on a phone the student package's bottom dock (mobile.css `#dock`) is a row of its own under the status bar. */
 @media (max-width: 760px) {
   .app.framed {
+    /* WebKit can resolve 100dvh to 843.984375px for an 844px screen.
+       Snap the phone frame to the viewport pixel so the dock meets its edge. */
+    height: round(nearest, calc(100dvh / var(--editor-scale, 1)), 1px);
     grid-template:
       "top top top" auto
       "note note note" auto
@@ -241,11 +245,10 @@
   .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 45px; }
 }
 
-/* The package uses the dark canvas behind the tools. Keep light mode on its contrast-tested bar. */
-@media (max-width: 760px) {
-  :global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
-    background: var(--ground) !important;
-  }
+/* The package uses the dark canvas behind the tools at every width (ED-TRAKA-OGLEDNI: the sample's `#tools`
+   sits inside `#stage`, on the manuscript's ground). Keep light mode on its contrast-tested bar. */
+:global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
+  background: var(--ground) !important;
 }
 
 /* Shared continuous-work geometry; saved side widths still come from --rail-w
@@ -259,8 +262,20 @@
   min-height: var(--work-status-height);
   padding-inline: var(--work-stage-padding);
 }
+/* Sample editor.css `#stage`: the tools, the sheet's scroller and `#bottom` are one surface on the stage's ground,
+   with no rule above the bottom row, no bar of its own and no drawn scrollbar (`#scroller{scrollbar-width:none}`). */
+.app.framed[data-work-experience] > .status { background: transparent; border-top: 0; }
+.app.framed[data-work-experience] > .status::before { content: none; }
+.app.framed[data-work-experience] > .body > .stage { scrollbar-width: none; }
+.app.framed[data-work-experience] > .body > .stage::-webkit-scrollbar { display: none; }
 @media (max-width: 760px) {
   .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
+}
+/* ED-TRAKA-OGLEDNI: the sample's `.paper` starts right under `#tools` (no gap above it) with 7 px corners. */
+@media (min-width: 761px) {
+  .app.framed[data-work-experience] > .body > .stage { padding-top: 0; }
+  /* Paged A4 sheets stay Word's pages (2 px), the agreed exception to the sample. */
+  .app.framed[data-work-experience] > .body > .stage > [class*="sheet"]:not([data-paged]) { border-radius: 7px; }
 }
 
 @media screen and (any-pointer: coarse) and (max-width: 920px) {
@@ -271,4 +286,26 @@
   }
   .app.framed[data-writing-viewport="short"] > .top,
   .app.framed[data-writing-viewport="short"] > .status { display: none; }
+}
+
+/* Keep the manuscript reachable while a touch user picks both ends of a range. */
+.tools [data-table-range] { display: none; }
+@media (any-pointer: coarse) and (max-width: 920px) {
+  .tools [data-table-bar] > [role="toolbar"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block: 2px;
+  }
+  .tools [data-table-bar] > [role="toolbar"] > * { flex: none; white-space: nowrap; }
+  .tools [data-table-bar] button { min-height: 44px; }
+  .tools [data-table-range] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
+  }
+  .app [data-atom="table"] [data-range-cell] { box-shadow: inset 0 0 0 2px #916d2c; }
+  .tools [data-table-range] button { flex: none; }
+  .tools [data-table-bar] :is([data-table-keys], [data-table-bar-cell]) { display: none; }
+  .tools [data-table-announce]:empty { margin: 0; }
 }

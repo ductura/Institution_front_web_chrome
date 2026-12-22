@@ -56,11 +56,6 @@
  "src/components/how-it-works/access.ts": [
   "API URL"
  ],
- "src/components/shell/ShellLogout.tsx": [
-  "API URL",
-  "form submit",
-  "navigation"
- ],
  "src/components/status/StatusBoard.tsx": [
   "API URL",
   "global alias"
@@ -140,6 +135,10 @@
  "packages/app/src/host/editor/code-run/runner-frame.ts": [
   "image or src"
  ],
+ "packages/app/src/host/editor/pm-devtools/PmDevToolsHost.tsx": [
+  "code from URL",
+  "import prosemirror-dev-tools"
+ ],
  "packages/app/src/rewrites.ts": [
   "API URL"
  ],
@@ -148,7 +147,7 @@
   "import );\n  const to = position(own.to, ",
   "import );\n  }\n  if (\n    (kind === ",
   "import );\n  const parsed = ",
-  "import );\n  }\n  if (version === 4) {\n    const parsedMark = markV4(own.mark, "
+  "import );\n  }\n  if (version >= 4) {\n    const parsedMark = markV4(own.mark, "
  ],
  "packages/editor-core/src/document/forensics/golden-vectors/load.ts": [
   "import node:crypto",
@@ -195,7 +194,7 @@
   "import @ductura/lekta/spell"
  ],
  "src/components/editor/sources/proofs/pdf-pages.ts": [
-  "import pdfjs-dist",
-  "import pdfjs-dist/build/pdf.worker.mjs"
+  "import pdfjs-dist/legacy/build/pdf.mjs",
+  "import pdfjs-dist/legacy/build/pdf.worker.mjs"
  ]
 }

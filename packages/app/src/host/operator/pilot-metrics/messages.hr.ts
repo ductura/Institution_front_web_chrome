@@ -3,7 +3,8 @@ export const pilotMetricsMessages = {
   lead: "Zbirni pokazatelji pilota na razini ustanove. Nema imena ni podataka po osobi.",
   overview: "Pilot do danas",
   loading: "Učitavanje mjerila pilota…",
-  denied: "Za pregled mjerila potreban je pristup mrežnog inženjera.",
+  denied: "Za pregled mjerila potreban je pristup operatera i potvrda sigurnosnim ključem.",
+  keyLink: "Otvori sigurnosni ključ",
   unavailable: "Mjerila pilota trenutačno nisu dostupna.",
   retry: "Pokušajte ponovno",
   emptyTitle: "Još nema mjerila",
@@ -29,7 +30,7 @@ export const pilotMetricsMessages = {
   p95: "Vrijeme do potvrde (95. percentil)",
   milliseconds: "{value} ms",
   /** The operator has no side navigation, so its home leads to its other pages (only its own: NF-O-STRANICE-PRAVA). */
-  more: "Druge stranice mrežnog inženjera",
+  more: "Druge stranice operatera",
   systemHealth: "Stanje sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",

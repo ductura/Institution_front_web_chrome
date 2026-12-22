@@ -3,9 +3,12 @@ import { Button, SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
+import { InlineChoice } from "./InlineChoice";
 import css from "./Grouped.module.css";
 
 type Bucket<T> = { label: string; items: T[] };
+/** How the list is drawn: by the primary key, by the alternative one, or as one flat list. */
+export type GroupMode = "primary" | "secondary" | "flat";
 type Props<T> = {
   items: readonly T[];
   scope: string;
@@ -17,8 +20,9 @@ type Props<T> = {
   initialQuery?: string;
   queryTrigger?: object;
   search?: (item: T) => string | readonly string[];
+  summary?: (items: readonly T[]) => ReactNode;
   count?: (items: readonly T[]) => number;
-  children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
+  children: (items: readonly T[], expanded?: boolean, term?: string, mode?: GroupMode) => ReactNode;
 };
 
 export function Grouped<T>({
@@ -33,6 +37,7 @@ export function Grouped<T>({
   queryTrigger,
   search,
   count,
+  summary,
   children,
 }: Props<T>) {
   const focus = useAppearance().look === "Focus";
@@ -134,11 +139,13 @@ export function Grouped<T>({
       )}
       {filters}
       <div className={css.controls}>
-        <select
-          aria-label="Grupiranje"
-          value={mode}
-          onChange={(event) => {
-            const next = event.target.value;
+        <InlineChoice<string> label="Grupiranje" value={mode}
+          options={[
+            { value: "primary", label },
+            ...(alternative ? [{ value: "secondary", label: alternative.label }] : []),
+            { value: "flat", label: "Bez grupiranja" },
+          ]}
+          onChange={next => {
             transition(next === "flat");
             select(next);
             resetPosition(0);
@@ -148,16 +155,12 @@ export function Grouped<T>({
               /* optional */
             }
           }}
-        >
-          <option value="primary">{label}</option>
-          {alternative && <option value="secondary">{alternative.label}</option>}
-          <option value="flat">Bez grupiranja</option>
-        </select>
-        {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => setOpen(entries.map(([key]) => key), !all)}>
-            {all ? "Sažmi sve" : "Proširi sve"}
-          </button>
-        )}
+          after={!focus && !flat && entries.length > 0 && (
+            <button type="button" data-expand-all="" className={css.expand} onClick={() => setOpen(entries.map(([key]) => key), !all)}>
+              {all ? "Sažmi sve" : "Proširi sve"}
+            </button>
+          )}
+        />
       </div>
       {visible.length === 0 ? (
         <div className={css.empty}>
@@ -169,10 +172,10 @@ export function Grouped<T>({
         </div>
       ) : focus ? (
         <FocusList key={mode + query} items={sequence} pager={pager}>
-          {subset => children(subset, true, term)}
+          {subset => children(subset, true, term, flat ? "flat" : (mode as GroupMode))}
         </FocusList>
       ) : flat ? (
-        <div className={animate ? css.reveal : undefined}>{children(visible, true, term)}</div>
+        <div className={animate ? css.reveal : undefined}>{children(visible, true, term, "flat")}</div>
       ) : (
         entries.map(([id, group]) => {
           const open = isOpen(id);
@@ -188,9 +191,9 @@ export function Grouped<T>({
                   <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
                 <strong>{group.label}</strong>
-                <span>{count ? count(group.items) : group.items.length}</span>
+                {summary ? summary(group.items) : <span>{count ? count(group.items) : group.items.length}</span>}
               </button>
-              <div hidden={!open}>{children(group.items, open, term)}</div>
+              <div hidden={!open}>{children(group.items, open, term, mode as GroupMode)}</div>
             </section>
           );
         })

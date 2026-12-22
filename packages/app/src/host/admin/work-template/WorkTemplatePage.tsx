@@ -16,23 +16,25 @@ import {
   type Draft, type DraftErrors, type DraftSection, type TemplateVersion, type WorkType,
 } from "./model";
 import { readTemplate, saveTemplate, type TemplateRead } from "./read";
+import { useRegion } from "../../settings/region/use-region";
+import type { Stamp } from "../../settings/region/region";
 
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "long", timeZone: "Europe/Zagreb" });
-const versionLine = (v: TemplateVersion) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date.format(new Date(v.effectiveFrom)));
+const versionLine = (v: TemplateVersion, date: Stamp["date"]) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date(v.effectiveFrom));
 
-const historyColumns: DataTableColumn<TemplateVersion>[] = [
+const historyColumns = (date: Stamp["date"]): DataTableColumn<TemplateVersion>[] => [
   { id: "version", header: t.colVersion, cell: (v) => v.version, numeric: true, rowHeader: true },
-  { id: "from", header: t.colFrom, cell: (v) => date.format(new Date(v.effectiveFrom)) },
+  { id: "from", header: t.colFrom, cell: (v) => date(v.effectiveFrom) },
   { id: "title", header: t.colTitlePage, cell: (v) => v.titlePage.map((f) => t.titleFields[f]).join(", ") },
   { id: "count", header: t.colSections, cell: (v) => v.sections.length, numeric: true },
 ];
 
 function Current({ version }: { version: TemplateVersion | null }) {
+  const { date } = useRegion("hr");
   if (version === null) return <Card level={2} title={t.currentHeading}><p className={fields.message}>{t.noVersion}</p></Card>;
   return (
     <Card level={2} title={t.currentHeading}>
       <div className={fields.fields}>
-        <p className={fields.message}>{versionLine(version)}</p>
+        <p className={fields.message}>{versionLine(version, date)}</p>
         <h3>{t.titlePageHeading}</h3>
         {version.titlePage.length === 0 ? <p>{t.titlePageNone}</p> : <ul>{version.titlePage.map((f) => <li key={f}>{t.titleFields[f]}</li>)}</ul>}
         <h3>{t.sectionsHeading}</h3>
@@ -138,6 +140,7 @@ function TemplateForm({ workType, current, onSaved, onStale, onRefused }: {
 }
 /** The template of one type of work: reads and saves over institution.work-template.get/.put; a 409 reloads the version in force. */
 function TypeEditor({ workType }: { workType: WorkType }) {
+  const { date } = useRegion("hr");
   const { base } = useHost();
   const [read, setRead] = useState<TemplateRead | { kind: "loading" }>({ kind: "loading" });
   const [notice, setNotice] = useState<string | null>(null);
@@ -177,7 +180,7 @@ function TypeEditor({ workType }: { workType: WorkType }) {
       {read.versions.length > 0 && (
         <Card level={2} title={t.historyHeading}>
           <DataTable
-            caption={t.historyCaption} columns={historyColumns}
+            caption={t.historyCaption} columns={historyColumns(date)}
             rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
           />
         </Card>

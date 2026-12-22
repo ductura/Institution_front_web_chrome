@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommentsPanel } from "./CommentsPanel";
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import { commentsHr as t } from "./messages.hr";
+import { pressMore } from "./more-window.test-utils";
 import type { Place } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,7 +72,7 @@ describe("previous / next comment", () => {
     await act(async () => {
       root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(), selection: sel, docSize: () => 100, onJump: () => {} }));
     });
-    await press(t.newTitle);
+    await pressMore(t.newTitle);
     const field = document.querySelector("textarea") as HTMLTextAreaElement;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;

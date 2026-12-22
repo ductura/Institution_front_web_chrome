@@ -3,8 +3,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { problemReportsMessages as t } from "../src/host/operator/problem-reports/messages.hr";
+import { me } from "./fixtures/me";
 
-const ME = { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: ["institution_admin"], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const report = (n: number, category: string, routedTo: string, status = "received") => ({
   reference: `PR-00000000A${n}`, category, routedTo, courseId: null, description: `Ogledni opis ${n}`, route: null, appVersion: "1.2.3",
   browser: { family: "chromium", major: 130 }, syncState: null, createdAt: `2026-12-0${n}T09:00:00.000Z`, status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
@@ -31,10 +32,12 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   const posts: { path: string; body: unknown }[] = [];
   await fakeServer(page, posts);
   await page.goto("/aplikacija/ustanova/prijave-problema");
-  const grouping = page.getByLabel("Grupiranje", { exact: true });
-  await expect(grouping).toHaveValue("primary");
+  const grouping = page.getByRole("button", { name: /^Grupiranje:/ });
+  await expect(grouping).toBeVisible();
+  await expect(page.locator('button[value="primary"][aria-pressed="true"]')).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Proširi sve" })).toBeVisible();
-  await grouping.selectOption("flat");
+  await grouping.click();
+  await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
   const table = page.getByRole("table", { name: t.table });
   await expect(table.getByRole("row")).toHaveCount(4);
   await page.getByLabel(t.filterCategory).selectOption("technical");

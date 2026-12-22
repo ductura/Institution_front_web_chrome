@@ -16,7 +16,7 @@ import {
 import { EvidenceSession, type EvidenceSnapshot, type SheetDocument } from "./evidence-session";
 
 /** A snapshot of either saver; only the evidence session ever sets `closedBy`. */
-export type DocumentSnapshot = SaverSnapshot & Partial<Pick<EvidenceSnapshot, "closedBy" | "receiptVerified" | "refused" | "submitted" | "stopped" | "unconfirmed">>;
+export type DocumentSnapshot = SaverSnapshot & Partial<Pick<EvidenceSnapshot, "closedBy" | "awaitingReply" | "receiptVerified" | "refused" | "submitted" | "stopped" | "unconfirmed">>;
 
 /**
  * Whether the sheet may hold changes the server has not confirmed (DAN-314).
@@ -129,9 +129,9 @@ export function createDocumentSaver(input: {
   /**
    * PIL-K-SPREMANJE-V3: 3 only for a sheet built with the v3 schema, which
    * the page does only for a work the server confirmed as v3, and only with
-   * an assignment; anything else is the v1 saver as before.
+   * an assignment; anything else is the v1 saver as before. 4 and 5 (ED-OGL-POPISI) the same way.
    */
-  schemaVersion?: 3 | 4;
+  schemaVersion?: 3 | 4 | 5;
 }): { saver: DocumentSaver; evidence: EvidenceSession | null } {
   const { journal, documentId, assignmentId, current } = input;
   if (!assignmentId) return { saver: new LocalDocumentSaver(journal, documentId), evidence: null };
@@ -139,7 +139,7 @@ export function createDocumentSaver(input: {
     journal, documentId, assignmentId, current,
     ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     ...(input.source ? { source: input.source } : {}),
-    ...(input.schemaVersion === 3 || input.schemaVersion === 4 ? { schemaVersion: input.schemaVersion } : {}),
+    ...(input.schemaVersion === 3 || input.schemaVersion === 4 || input.schemaVersion === 5 ? { schemaVersion: input.schemaVersion } : {}),
   }));
   return { saver: evidence, evidence };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { OptionGroup } from "@ductura/ui";
+import { Select } from "@ductura/ui";
 
 import { documentKindHr as k } from "./messages.hr";
 
@@ -26,15 +26,12 @@ export function withDocumentKind<T extends object>(body: T, draft: { documentKin
   return (kind === "spreadsheet" ? { ...rest, workKind: "spreadsheet" } : { ...rest, documentKind: kind }) as never;
 }
 
-/** The "Vrsta dokumenta" choice of the form: "Tekst" (default) or "Slajdovi". */
 export function DocumentKindField({ value, onChange }: { value: DocumentKind; onChange: (value: DocumentKind) => void }) {
   return (
-    <>
-      <OptionGroup legend={k.legend} name="document-kind" value={value}
-        options={DOCUMENT_KINDS.map((kind) => ({ value: kind, label: k.options[kind] }))}
-        onChange={(picked) => onChange(kindOf(picked))} />
-      <p className="meta">{value === "slides" ? k.slidesHint : value === "spreadsheet" ? k.spreadsheetHint : k.textHint}</p>
-    </>
+    <Select label={k.legend} name="document-kind" value={value}
+      options={DOCUMENT_KINDS.map(kind => ({ value: kind, label: k.options[kind] }))}
+      hint={value === "slides" ? k.slidesHint : value === "spreadsheet" ? k.spreadsheetHint : k.textHint}
+      onChange={event => onChange(kindOf(event.currentTarget.value))} />
   );
 }
 

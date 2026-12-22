@@ -35,6 +35,10 @@ import type { ReplayTarget } from "./entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { comparePages, comparisonBeat } from "./comparison";
+import { QuickReview, ReviewStatus } from "./QuickReview";
+import { useQuickClock } from "./quick-clock";
+import { readingBeat, schedule } from "./quick-timing";
+import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
 import { chaptersOf, type Portion } from "./portions";
 import { n09Messages as m } from "./messages.hr";
@@ -114,9 +118,12 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const [start] = useState(() => replayStart(target, allChanges, spans));
   const [n, setN] = useState(start?.index ?? player.total);
   const [portion, setPortion] = useState<Portion | null>(null);
-  const setScoped = (id: string | null) => { setPortion(null); setParagraphScope(id); };
+  const [quick, setQuick] = useState(0);
+  const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
+  const setScoped = (id: string | null) => { setQuick(0); setPortion(null); setParagraphScope(id); };
   const [scoped, setParagraphScope] = useState<string | null>(start?.paragraph ?? null);
   const [playing, setPlaying] = useState(false);
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const [mode, setMode] = useState<PlaybackMode>("smart");
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [pauseAtMarks, setPauseAtMarks] = useState(false);
@@ -127,7 +134,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
-  const saved = useReplayPosition(positionKey, player.total, popOpen, n, positionSession);
+  const saved = useReplayPosition(positionKey, player.total, popOpen && !quick, n, positionSession);
   const openRef = useRef<HTMLButtonElement>(null);
   const jumpOrigin = useRef<{ button: HTMLElement; anchorY: number } | null>(null);
   const fromRef = useRef<HTMLElement | null>(null);
@@ -317,7 +324,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     }));
   }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
-  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
+  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: histories.get(id) ?? player.paragraphHistory(id) })), [histories, player, change]);
   const [compare, setCompare] = useState(false);
   const [pinned, setPinned] = useState<{
     label: string; document: typeof priorDocument; blocks: typeof priorNodes;
@@ -342,21 +349,35 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     sessionStops?.forEach(index => indices.add(index));
     return indices;
   }, [gaps, pauseAtMarks, mode, markAt, sessionStops]);
+  const review = useMemo(() => {
+    if (!quick) return null;
+    const required = new Set(gaps.map(g => g.beforeIndex));
+    sessionStops?.forEach(index => required.add(index));
+    if (pauseAtMarks) markAt.forEach(index => required.add(index));
+    return schedule(player.total, quick, quickEvents(allChanges, histories), spans.map(s => s.last), required);
+  }, [quick, gaps, sessionStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
+  const clock = useQuickClock(review, n, quickSpeed, playing, pauseAtMarks ? markAt : null, sessionStops,
+    setN, setPlaying, setStoppedAt);
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || review) return;
     // A session that ran out lets go of its bound, so "Nastavi" and the large button play on through the whole work.
     if (playNext === null) { setPlaying(false); setOnly(null); return; }
     // Batch changes faster than a frame, stopping at the first required mark or repeat boundary. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
-    const beat = compare ? comparisonBeat(touchedHistories.reduce((size, { history }) => {
+    const size = compare || (popOpen && mode === "smart") ? touchedHistories.reduce((size, { history }) => {
       const row = history.find(e => e.entry === "change" && e.index === n);
       return row?.entry === "change" ? Math.max(size, row.inserted.length, row.removed.length) : size;
-    }, 0)) / comparisonSpeed : stepDelay(speed);
+    }, 0) : 0;
+    const beat = compare ? comparisonBeat(size) / comparisonSpeed : stepDelay(speed);
     const delay = popOpen ? beat / (mode === "brief" ? 6 : 1) : 320;
     // Before the first step of what plays (the empty sheet, or the work as the session found it) the replay holds a beat.
     const hold = playFrom(playSteps, n) < 0;
     const frame = Math.max(16, delay);
-    const tick = hold ? (popOpen ? 900 : 200) : mode === "smart" && !pauseAtMarks && markAt.has(n) ? Math.max(frame, 420) : frame;
+    // A reader who explicitly paused at this mark already had time to read it.
+    const emphasis = popOpen && !compare && mode === "smart" && !(pauseAtMarks && markAt.has(n))
+      ? readingBeat(size, !!(change?.studio === "insert" || change?.suggestion || change?.restore), speed) : 0;
+    const tick = hold ? (popOpen ? 900 : 200) : Math.max(frame, emphasis,
+      mode === "smart" && !pauseAtMarks && markAt.has(n) ? 420 : 0);
     const timer = setTimeout(() => {
       const candidate = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(frame / delay), boundaries)]!;
       const to = repeatEnd !== null && repeatEnd >= n ? Math.min(candidate, repeatEnd) : candidate;
@@ -366,7 +387,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       else if (sessionStops?.has(to)) setPlaying(false);
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, popOpen, playNext, mode, speed, compare, comparisonSpeed, touchedHistories, playSteps, n, pauseAtMarks, markAt, repeatEnd, sessionStops, boundaries]);
+  }, [review, change, playing, popOpen, playNext, mode, speed, compare, comparisonSpeed, touchedHistories, playSteps, n, pauseAtMarks, markAt, repeatEnd, sessionStops, boundaries]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   useEffect(() => {
     if (!playing || popOpen) return;
@@ -374,7 +395,6 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     document.addEventListener("visibilitychange", pause);
     return () => document.removeEventListener("visibilitychange", pause);
   }, [playing, popOpen]);
-  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
   // The card goes with the mark once playback moves on, so "Nastavi" hands the focus to the play button and the keys keep working.
   const playRef = useRef<HTMLButtonElement>(null);
@@ -548,7 +568,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
     // A grouped deletion (several keys in one paragraph) spans a range and plays that whole range, as typing does.
-    if (g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
+    if (g.kind === "studio" || g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
       setPeekAt(g.first);
       setTimeout(() => setPeekAt((at) => (at === g.first ? null : at)), 1450);
       return;
@@ -568,7 +588,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
   const annotation = change === null || held ? null : annotationLabel(change);
-  const tag = change === null || held ? null : annotation ?? sourceTag(change.source).text;
+  const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {
@@ -591,6 +611,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const openHelp = () => { setPlaying(false); setDialog("help"); };
   const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
   const seek = (to: number | null) => {
+    clock.current = null;
     setPeekAt(null);
     setPlaying(false);
     setRepeatEnd(null);
@@ -654,7 +675,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setRepeatEnd(null);
     setOnly(null);
     // From the end the work plays again from the empty sheet, before the first change.
-    if (next === null && steps[0] !== undefined) setN(!portion && scoped === null ? 0 : steps[0]);
+    if (next === null && steps[0] !== undefined) setN(quick ? 1 : !portion && scoped === null ? 0 : steps[0]);
     setPlaying(true);
   };
   const prev = precedingStep(steps, n);
@@ -664,7 +685,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setStoppedAt(null);
     setRepeatEnd(null);
     setOnly(null);
-    setN(!portion && scoped === null ? 0 : steps[0] ?? 0);
+    clock.current = null;
+    setN(quick ? 1 : !portion && scoped === null ? 0 : steps[0] ?? 0);
     setPlaying(steps.length > 0);
   };
   // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
@@ -756,6 +778,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   };
   // Closing gives focus back to the button that opened the window; a session's button may be gone by then.
   const closePop = () => {
+    setQuick(0);
     setCompare(false);
     setPinned(null);
     setPortion(null);
@@ -791,6 +814,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     const baseline = first === undefined || gaps.some(g => g.gap === "resumed" && g.beforeIndex === first) ? null : first - 1;
     seek(null);
     setOnly(null);
+    setQuick(0);
     setParagraphScope(null);
     setPortion({ value, label, baseline, steps: baseline === null ? indices : [baseline, ...indices] });
     setN(baseline ?? first ?? player.total);
@@ -898,7 +922,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
                       : p.kind === "paste" ? (big ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
                     const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
                     return (
-                      <span key={`${p.kind}${p.first}`} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
+                      <span key={index} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
                         {c.now !== "" && <Tag data-new="" className={cls(styles.pieceNow)}>{c.now}</Tag>}
                         {c.ahead !== "" && <Tag hidden className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
@@ -964,6 +988,16 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           }}>
           {m.popOpen}
         </button>
+        {player.total > 0 && <QuickReview start={(seconds, from) => {
+          showPop(from);
+          setScoped(null);
+          setOnly(null);
+          seek(null);
+          setQuickSpeed(1);
+          setQuick(seconds);
+          setN(1);
+          setPlaying(true);
+        }} />}
       </section>
       <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-frame={frame} data-palette={palette}
@@ -983,7 +1017,14 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
-        <TopBar compare={compare} onCompare={() => {
+        <TopBar review={review && <ReviewStatus seconds={quick} count={review.length} total={player.total}
+          onFull={() => {
+            setQuick(0);
+            setStoppedAt(null);
+            setPeekAt(null);
+            setPlaying(n < player.total);
+            playRef.current?.focus({ preventScroll: true });
+          }} />} compare={compare} onCompare={() => {
           setCompare(!compare);
           setPinned(null);
           setPeekAt(null);
@@ -1077,7 +1118,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
         )}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
-        onRestart={restart} mode={mode} onMode={setMode} speed={compare ? comparisonSpeed : speed} onSpeed={compare ? setComparisonSpeed : setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
+        onRestart={restart} mode={mode} onMode={setMode} quick={!!quick}
+        speed={quick ? quickSpeed : compare ? comparisonSpeed : speed} onSpeed={quick ? setQuickSpeed : compare ? setComparisonSpeed : setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
         rail={<V5Timeline pause={() => setPlaying(false)} spans={!portion && scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
           total={player.total} session={hereSession?.number ?? null} seek={seek}>
           <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}

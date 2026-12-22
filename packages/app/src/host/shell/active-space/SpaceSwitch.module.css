@@ -1,0 +1,14 @@
+/* ARH-B3: the active space row of the account menu, drawn as the "Okvir" row: its name on the left, the glass switch on the right. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1h) 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1h) var(--space-2h);
+}
+
+.label { color: var(--ink-3); font: 500 13px / 1.2 var(--ff-ui); }

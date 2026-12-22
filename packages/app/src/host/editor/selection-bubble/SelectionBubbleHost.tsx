@@ -7,13 +7,14 @@
 // Both run the actions in selection-actions.ts; the bubble itself never changes the document on its own.
 // Pressing a button keeps the selection (mousedown does not take the focus from the text).
 import type { Editor } from "@tiptap/core";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
 import { StudentReplayLink } from "../StudentReplayLink";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { claimSourceHr } from "../claim-source/messages.hr";
 
 import { cssZoomOf } from "@ductura/ui";
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
@@ -145,19 +146,21 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     <div ref={box} className={styles.bubble} role="toolbar" aria-label={t.label} data-selection-bubble=""
       onMouseDown={(event) => event.preventDefault()}>
       {shown.actions.map((a) => (
-        <button key={a} type="button" data-act={a} onClick={() => { setShown(null); run(a); }}>{t.actions[a]}</button>
+        <Fragment key={a}>
+          <button type="button" data-act={a} onClick={() => { setShown(null); run(a === "clipboard" ? "copy" : a); }}>{t.actions[a]}</button>
+          {a === "italic" && canMark && (
+            <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
+          )}
+          {a === "italic" && canMark && markerOpen && (
+            <div className={styles.markerPop} data-marker-pop="">
+              <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
+                onPick={(value) => mark(value)} onRemove={() => mark(null)} />
+            </div>
+          )}
+        </Fragment>
       ))}
       {replayHref && typeof paragraph === "string" && (
         <StudentReplayLink href={replayHref} paragraph={paragraph} />
-      )}
-      {canMark && (
-        <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
-      )}
-      {canMark && markerOpen && (
-        <div className={styles.markerPop} data-marker-pop="">
-          <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
-            onPick={(value) => mark(value)} onRemove={() => mark(null)} />
-        </div>
       )}
       <button type="button" data-act="menu-more" aria-label={t.moreLabel} title={t.moreLabel} aria-haspopup="true"
         aria-expanded={moreOpen} onClick={() => { setMarkerOpen(false); setMoreOpen((o) => !o); }}>{t.more}</button>
@@ -170,6 +173,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
                 onClick={() => { setMoreOpen(false); selectUnit(editor, unit); }}>{t.units[unit]}</button>
             );
           })}
+          <button type="button" data-act="findSource" onClick={() => { setMoreOpen(false); setShown(null); run("findSource"); }}>{claimSourceHr.action}</button>
         </div>
       )}
     </div>,

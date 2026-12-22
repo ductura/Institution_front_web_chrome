@@ -1,63 +1,66 @@
 /*
- * N-01 "Moji kolegiji" (VIZ-N1), the prototype's `.course`, `.task`, `.sub-row` and `.code-once`
- * (docs/prototip/Ductura_nastavnik.html, "N-01 kolegiji"). The card, `.acts`, `.meta`, `.note`
- * and the buttons are the shared classes of the prototype (packages/ui prototype.css).
+ * The page of one teacher's course (Daniel 18. 12.): drawn as the student's course page. Its facts use
+ * coursePage.module.css `.facts`, its entries and buttons the quiet row look of TasksDesk.module.css `.open`.
+ * Everything sits on the left edge; nothing is centred and nothing is boxed.
  */
-/* Daniel 8. 12.: the course is a group head (TaskGroupHead) with its facts and entries under it, then the cards. */
 .course {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-.kv {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2) var(--space-4);
-}
-
-.kv > div {
-  display: grid;
-  gap: 0;
-  align-content: start;
-  justify-items: center;
-  text-align: center;
-}
-
-/* Daniel 8. 12.: the course block is compact and centred; its entries sit in one row. */
-.course > :global(.acts) {
-  justify-content: center;
-}
-
-/* Daniel 9. 12.: the rarer entries of the course (codes, extension, export, settings) under one centred disclosure. */
-.more {
-  display: grid;
+/* The facts of an opened task on one wrapping line instead of three stacked paragraphs. */
+.factsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
   min-width: 0;
-}
-
-.more > summary {
-  justify-self: center;
-  cursor: pointer;
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
 
+.factsRow > p {
+  margin: 0;
+}
+
+/* The rarer entries of the course under one disclosure, on the left like the student's "Upute". */
+.more {
+  display: grid;
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule-2);
+}
+
+.more > summary {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--ff-ui);
+}
+
+.more > summary:hover { color: var(--ink); background: var(--hover); }
+.more > summary:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+
 .more[open] {
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-.more > :global(.acts) {
-  justify-content: center;
-}
-
-.label {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
+/* Daniel 18. 12.: the task's own rhythm setting folds like the rows around it, not inside a box. */
+details.fold.fold { border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
+details.fold.fold > summary { justify-self: start; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); }
+details.fold.fold[open] > summary { border-bottom: 0; }
+details.fold.fold > summary:hover { color: var(--ink); background: var(--hover); }
+details.fold.fold > div { padding: 0 0 var(--space-1); }
 
 .code {
   margin: 0;
-  justify-self: center;
+  justify-self: start;
   border: 1px dashed var(--accent);
   border-radius: 6px;
   padding: var(--space-2h) 14px;
@@ -66,17 +69,14 @@
   letter-spacing: 0.08em;
 }
 
+/* One student of an opened task: a quiet line under a hairline, as the rows of the student's lists. */
 .subRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-1h) var(--space-1h) var(--space-1h) var(--space-3);
-  border: 1px solid var(--rule-2);
-  border-radius: 6px;
-  /* An inset of the ground in the glass card (25 Nov 2026): the card's blur shows through. */
-  background: color-mix(in srgb, var(--ground) 55%, transparent);
+  gap: 2px 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule-2);
 }
 
 .who {
@@ -87,6 +87,20 @@
   flex: 1 1 260px;
   min-width: 0;
   color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+/* The facts and the ways into an opened task, each a quiet line on the left. */
+.taskLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* On a phone the student row pushes its one link to the right; a line of links stays on the left. */
+.taskLinks > :is(a, button),
+:global(html[data-face]) .taskLinks > :is(a, button) {
+  margin-inline: 0;
 }
 
 .selectedTask { overflow-wrap: anywhere; }
@@ -105,49 +119,23 @@
   margin: 0;
 }
 
-/*
- * The course's further entries (rules, copy, teaching team, questionnaires) join one centred row;
- * an open disclosure takes the whole width with its panel under its button, so the reading order holds.
- */
+/* The course's further parts (rhythm, rules, copy, teaching team, questionnaires, plan) one under another. */
 .extras {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.extras > :global(.acts) {
-  display: contents;
-}
-
-.extras > :not(:global(.acts)) {
-  flex: 1 1 100%;
+.extras > * {
   min-width: 0;
-}
-
-.extras > [data-rhythm-level] {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-}
-
-.extras > :has(> [aria-expanded]) {
-  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .extras > :has(> [aria-expanded="true"]) {
-  flex: 1 1 100%;
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
+  justify-self: stretch;
 }
-
-.extras > :has(> [aria-expanded="true"]) > [id] {
-  width: 100%;
-}
-
+/* Daniel 18. 12.: "Moji kolegiji" drawn as the student's "Moji zadaci"; the rows, the switch and their colours come from TasksDesk.module.css. */
 @media (max-width: 640px) {
   :global(.acts) > :is(a, button) {
     flex: 1 1 auto;
@@ -164,7 +152,356 @@
   }
 }
 
-.taskToggle { min-height: 44px; align-content: center; color: var(--ink-2); cursor: pointer; font: 550 var(--fs-ui)/1.4 var(--ff-ui); }
-.taskLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-top: 1px solid var(--rule-2); }
-.taskLine > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-.taskLine small { display: block; color: var(--ink-2); }
+/* Single course view. Keep the four facts aligned, even with multi-line values. */
+.course[aria-label] {
+  --detail-accent: #dec18a;
+  --detail-line: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+  grid-template-columns: minmax(0, 1fr);
+  container: course-detail / inline-size;
+  gap: 18px;
+}
+:global(html[data-theme="light"]) .course[aria-label] { --detail-accent: #76551e; }
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(270px, 1fr);
+  gap: clamp(24px, 4cqi, 60px);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.columns > section { min-width: 0; }
+.assignments { container: course-tasks / inline-size; }
+.settings { min-width: 0; }
+.settings > [data-rhythm-level] {
+  display: grid;
+  gap: 8px;
+  padding-block: 18px;
+  border-top: var(--detail-line);
+}
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 44px;
+  padding-bottom: 12px;
+}
+.columns .between h2 {
+  margin: 0;
+  font: 480 1.75rem/1.15 var(--ff-display);
+  letter-spacing: -.025em;
+}
+.between h2 span { color: var(--detail-accent); }
+.columns a.add, .columns a.entry {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font: 550 var(--fs-ui)/1.45 var(--ff-ui);
+  text-decoration: none;
+  color: var(--ink);
+  outline-offset: -2px;
+}
+.columns a.add { color: var(--detail-accent); }
+.columns a.add::before { content: "+"; font-size: 1.3em; }
+.columns a.entry {
+  padding-block: 17px;
+  border-top: var(--detail-line);
+}
+.columns a.entry::after { content: "→"; color: var(--detail-accent); }
+.columns a.entry small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: 400 var(--fs-sm)/1.45 var(--ff-ui);
+}
+.columns a.entry:is(:hover, :focus-visible) { color: var(--detail-accent); }
+.columns a.add:is(:hover, :focus-visible) { color: var(--ink); }
+.detailMeta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: var(--detail-line);
+  padding-block: 15px;
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.detailMeta .label { font-weight: 400; color: var(--ink-2); text-align: start; }
+.assignments > ul { border-top: var(--detail-line); }
+@container course-detail (max-width: 750px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .settings { padding-inline-start: 0; border-inline-start: 0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns a.entry::after { transition: transform 230ms ease; }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns a.entry:is(:hover,:focus-visible)::after { transform: translateX(3px); }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns :is(a.entry,a.add) { transition: color 230ms ease; }
+}
+/* Keep task actions with their deadline bar when the rail leaves a narrow column. */
+.course[aria-label] .assignments > ul > li[data-slot] {
+  --col-act: 176px;
+  padding-inline: 4px;
+  translate: none;
+  scale: none;
+}
+.course[aria-label] .assignments > ul > li > span:has(> a[data-tone]) {
+  inline-size: 100%;
+  justify-items: stretch;
+  min-width: 0;
+}
+.course[aria-label] .assignments > ul > li > span > a[data-tone] {
+  min-height: 44px;
+  box-sizing: border-box;
+  line-height: 1.35;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.course[aria-label] :is(li[data-slot], .subRow, .extras > section, .extras li[data-week]) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.course[aria-label] :is(li[data-slot], .extras > section, .extras li[data-week])::before,
+.course[aria-label] :is(li[data-slot], .extras > section, .extras li[data-week])::after {
+  content: none;
+}
+.course[aria-label] :is(.subRow, li[data-slot], .extras li[data-week]) + :is(.subRow, li[data-slot], li[data-week]) {
+  border-top: var(--detail-line);
+}
+.course[aria-label] .subRow { padding: 12px 0; }
+.course[aria-label] .more {
+  border-top: var(--detail-line);
+  grid-template-columns: minmax(0,1fr);
+}
+.course[aria-label] .more > summary {
+  display: flex;
+  list-style: none;
+  align-items: center;
+  justify-self: stretch;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  margin-top: 6px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  color: var(--detail-accent);
+  font: 550 var(--fs-ui)/1.3 var(--ff-ui);
+}
+.course[aria-label] .more > summary::-webkit-details-marker { display:none; }
+.course[aria-label] .more > summary::after,
+.course[aria-label] .extras > div > button[aria-expanded]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.course[aria-label] .more[open] > summary::after,
+.course[aria-label] .extras > div > button[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.course[aria-label] .more > :global(.acts) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px),1fr));
+  gap: 8px;
+}
+.course[aria-label] .more > :global(.acts):empty { display: none; }
+.course[aria-label] .extras {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  justify-items: stretch;
+  gap: 0;
+}
+.course[aria-label] .extras > [data-rhythm-level] {
+  justify-items: start;
+  text-align: start;
+  padding-block: 14px;
+  gap: 8px;
+}
+.course[aria-label] .more > :global(.acts) > button,
+.course[aria-label] .extras > div > :is(a, button[aria-expanded]) {
+  min-height: 44px;
+  text-wrap: balance;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  min-width: 0;
+}
+.course[aria-label] .extras > div > :is(a, button[aria-expanded]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  border: 0;
+  border-radius: 8px;
+}
+.course[aria-label] .extras > div > a::after {
+  content: "→";
+  color: var(--detail-accent);
+}
+.course[aria-label] .extras > section {
+  border-top: var(--detail-line);
+  padding: 18px 0;
+  margin-top: 12px;
+}
+.course[aria-label] .extras li[data-week] { padding: 12px 0; }
+.course[aria-label] .more > summary:is(:hover, :focus-visible),
+.course[aria-label] .extras > div > :is(a, button[aria-expanded]):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--detail-accent);
+}
+.course[aria-label] .more :is(a, button, summary):hover {
+  transform: none;
+  translate: none;
+  scale: none;
+}
+@container course-tasks (max-width: 570px) {
+  .course[aria-label] .assignments > ul > li[data-slot] { grid-template-columns: var(--col-leaf) minmax(0,1fr) var(--col-tools); }
+  .course[aria-label] .assignments > ul > li > span:has(> a[data-tone]) { grid-column: 1 / -1; margin-block-start: 10px; }
+  .course[aria-label] .assignments > ul > li > [role="region"] { padding-inline: 0; }
+}
+@container course-detail (max-width: 520px) {
+  .course[aria-label] .more > :global(.acts) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .course[aria-label] .switcher, .columns :is(.add, .entry), .management a { scroll-margin-block: 72px 16px; }
+  .course[aria-label] .more :is(input,select,textarea) { font-size: max(16px,var(--fs-ui)); max-width: 100%; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .more :is(summary, a, button) {
+    transition: color 250ms ease, background-color 250ms ease;
+  }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .more :is(summary, button[aria-expanded])::after {
+    transition: transform 320ms ease;
+  }
+}
+
+/* Weekly materials keep names, metadata and actions in distinct tracks. */
+.course[aria-label] .extras > section > ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.course[aria-label] .extras li[data-week] > ul:has(> li > button) {
+  padding: 0;
+  list-style: none;
+}
+.course[aria-label] .extras li[data-week] > ul > li:has(> button) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.course[aria-label] .extras li[data-week] > ul > li:has(> button) > span { grid-area: 2 / 1; }
+.course[aria-label] .extras li[data-week] > ul > li > :is(a,button) {
+  grid-row: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+@container course-detail (max-width: 520px) {
+  .course[aria-label] .extras li[data-week] > ul > li:has(> button) {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+  .course[aria-label] .extras li[data-week] > ul > li:has(> button) > :is(b,span) { grid-column: 1/-1; }
+  .course[aria-label] .extras li[data-week] > ul > li > :is(a,button) { grid-row: 3; }
+}
+
+.switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: start;
+  width: min(100%, 25rem);
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border: var(--detail-line);
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 10px;
+}
+.switcher button {
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  font: 500 0.875rem/1.3 var(--ff-ui);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.switcher button[aria-pressed="true"] { color: #141412; background: #e7e7e5; }
+:global(html[data-theme="light"]) .switcher button[aria-pressed="true"] { color: #fff; background: #252523; }
+.switcher button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.course[aria-label] .more > summary[hidden], .columns > section[hidden] { display: none; }
+.emptyGroup { border-top: var(--detail-line); padding-block: 16px; margin: 0; }
+.emptyGroup small { display: block; color: var(--ink-2); }
+@container course-detail (min-width: 751px) {
+  .columns:has(.assignments:not([hidden])) > section:nth-child(2) { grid-area: 1 / 2; }
+  .assignments { grid-row: 1 / 3; }
+  .columns:has(.assignments:not([hidden])) { grid-template-rows: auto 1fr; row-gap: 0; }
+  .columns:has(.assignments:not([hidden])) > .access { grid-area: 2 / 2; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  /* Keep selected text readable during the switch. Move the incoming heading only. */
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns > section:not([hidden]) > .between,
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .more[open] > :global(.acts) {
+    animation: revealSection 360ms cubic-bezier(.22,1,.36,1);
+  }
+  @keyframes revealSection { from { transform: translateY(5px); } }
+}
+.course[aria-label] .more > .extras[hidden] { display: none; }
+.picker {
+  justify-self:start;
+  width:min(100%, 22rem);
+  min-width:0;
+  min-height:44px;
+  padding:8px 12px;
+  font:500 1rem/1.35 var(--ff-ui);
+  background:color-mix(in srgb,var(--ink) 7%,var(--ground));
+  color:var(--ink);
+  border:1px solid var(--rule-2);
+  border-radius:10px;
+}
+.groupLine {display:flex;flex-wrap:wrap;min-width:0;flex:1;align-items:center;justify-content:space-between;gap:12px}
+.columns .entry .groupLine small {margin-top:0;color:var(--detail-accent);max-width:100%;margin-inline-start:auto}
+.course[aria-label] .extras > div > button[aria-expanded] {scroll-margin-top:72px}
+.course[aria-label] .extras > div > button[aria-expanded]:has(svg)::after {content:none}
+
+.management {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%, 12rem),1fr));
+  gap:8px;
+  min-width:0;
+  padding-block:8px;
+}
+.management a:global(.btn) {
+  min-height:44px;
+  justify-content:center;
+  text-align:center;
+  margin:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+}
+@container course-tasks (min-width:310px) and (max-width:600px) {
+  .management {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

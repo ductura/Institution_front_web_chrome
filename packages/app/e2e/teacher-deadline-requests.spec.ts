@@ -1,11 +1,12 @@
 // NF-S-PRODULJ-NAST-WEB: the teacher's inbox of students' requests on "Produljenje roka". An approval is made through
-// teacher.deadline-request-decision.post and shows at once in the list "Produljeni rokovi"; a decline changes no
+// teacher.extension-request-decision.post (ARH-E1; read from teacher.extension-requests.get) and shows at once in the list "Produljeni rokovi"; a decline changes no
 // deadline; the open count is on the task card of "Moji kolegiji"; no figure per student. axe at 390 and 1280 px in
 // both themes, and the keyboard. The server is faked per test and keeps the state a decision changes; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
 import { settle, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "6d1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6d1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -26,8 +27,8 @@ const student = (studentId: string, givenName: string) => ({
 });
 type Req = { id: string; studentId: string; proposedAt: string; state: string } & Record<string, unknown>;
 const request = (id: string, studentId: string, proposedAt: string, over: Record<string, unknown> = {}): Req => ({
-  id, studentId, kind: "extension", proposedAt, reason: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
-  decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
+  id, studentId, reasonId: null, proposedAt, note: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
+  decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, extensionId: null, ...over,
 });
 
 /** The faked server: a decision turns the request into approved/declined and an approval adds the extension. */
@@ -37,9 +38,9 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
     extensions: [],
     decisions: [],
   };
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json({ role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/submissions`, (route) => route.fulfill(json({ submissions: [] })));
@@ -51,8 +52,12 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
   await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => route.request().method() === "GET"
     ? route.fulfill(json({ extensions: state.extensions })) : route.fallback());
   await page.route(`**/api/v1/teacher/assignments/${A1}/late-exceptions`, (route) => route.fulfill(json({ exceptions: [] })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests/*/decision`, async (route) => {
+  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests`, (route) => route.fulfill(json({ requests: state.requests })));
+  // The old list names the same extension requests (one table on the server); the inbox keeps only late submissions.
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
+    id: r.id, studentId: r.studentId, kind: "extension", proposedAt: r.proposedAt, reason: r.note, state: r.state, response: r.response,
+    decidedBy: r.decidedBy, createdAt: r.createdAt, decidedAt: r.decidedAt, recordId: r.extensionId })) })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests/*/decision`, async (route) => {
     const id = route.request().url().split("/").at(-2)!;
     const body = route.request().postDataJSON() as { decision: "approve" | "decline" };
     state.decisions.push({ id, ...body });
@@ -60,7 +65,7 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
     if (found === undefined || found.state !== "pending") return route.fulfill(json({ error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409, requestId: R1 }, 409));
     if (body.decision === "approve" && opts.refuseApproval) return route.fulfill(json({ error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid", status: 422, requestId: R1 }, 422));
     const decided = { ...found, state: body.decision === "approve" ? "approved" : "declined", decidedBy: TEACHER, decidedAt: "2026-12-10T10:00:00.000Z",
-      recordId: body.decision === "approve" ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41" : null };
+      extensionId: body.decision === "approve" ? "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41" : null };
     state.requests = state.requests.map((r) => (r.id === id ? decided : r));
     if (body.decision === "approve") {
       state.extensions.push({ id: "6d4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", scope: "one", studentId: found.studentId, previousDueAt: DUE,
@@ -90,6 +95,7 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   await expect(rows(page).first()).toContainText("Ogledni razlog zahtjeva 51.");
 
   const first = rows(page).first();
+  await first.getByRole("button", { name: "Pregledaj" }).click();
   await first.getByLabel("Razlog odobrenja").selectOption("justified");
   await first.getByLabel("Odgovor studentu (neobavezno)").fill("Dogovoreno.");
   await first.getByRole("button", { name: "Odobri" }).click();
@@ -107,6 +113,7 @@ test("decline: nothing is added to the extensions and the response goes with the
   const state = await server(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const second = rows(page).nth(1);
+  await second.getByRole("button", { name: "Pregledaj" }).click();
   await second.getByLabel("Odgovor studentu (neobavezno)").fill("Rok ostaje.");
   await second.getByRole("button", { name: "Odbij" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odbijen.");
@@ -119,6 +126,7 @@ test("a refused approval keeps the request open and says why; approving needs a 
   const state = await server(page, { refuseApproval: true });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const first = rows(page).first();
+  await first.getByRole("button", { name: "Pregledaj" }).click();
   await first.getByRole("button", { name: "Odobri" }).click();
   await expect(first.getByRole("alert")).toHaveText("Za odobrenje odaberite razlog.");
   expect(state.decisions).toEqual([]);
@@ -141,7 +149,9 @@ test("the task card of 'Moji kolegiji' says the open count of the task, and no f
 test("by keyboard: the reason, the response and both buttons are reached in order", async ({ page }) => {
   await server(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
-  await rows(page).first().getByLabel("Razlog odobrenja").focus();
+  await rows(page).first().getByRole("button", { name: "Pregledaj" }).press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(rows(page).first().getByLabel("Razlog odobrenja")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(rows(page).first().getByLabel("Odgovor studentu (neobavezno)")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -158,6 +168,11 @@ for (const width of [390, 1280]) {
       await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await expect(rows(page)).toHaveCount(2);
+      expect(await axe(page)).toEqual([]);
+      const first = rows(page).first();
+      await expect(first.getByRole("button", { name: "Odobri" })).toBeHidden();
+      await first.getByRole("button", { name: "Pregledaj" }).click();
+      await expect(first.getByRole("button", { name: "Odobri" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       expect(await hiddenFocus(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

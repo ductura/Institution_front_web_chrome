@@ -79,6 +79,8 @@ async function studentSlots(page: Page, width: number) {
   const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await page.keyboard.press("Enter");
+  // ED-RAD-POPIS: the Rad tab lists the consultation parts as rows; "Konzultacije" opens the slots in its window.
+  await page.locator("[data-consult-panel]").getByRole("button", { name: /^Konzultacije/ }).click();
   const slots = page.locator("section[aria-labelledby='konzultacije-termini']");
   await expect(slots.getByRole("heading", { name: "Termini konzultacija (3)" })).toBeVisible();
   return slots;

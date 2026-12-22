@@ -6,6 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { overviewText as o } from "../src/host/teacher/mentorships/messages.hr";
 import { keyDatesMessages as k } from "../src/host/teacher/key-dates/messages.hr";
+import { me } from "./fixtures/me";
 
 const TODAY = "2026-12-01T12:00:00+01:00";
 const M1 = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2a01";
@@ -29,7 +30,7 @@ const DATES = { dates: [
 async function session(page: Page, role: "student" | "teacher") {
   await page.clock.setFixedTime(new Date(TODAY));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
+    json: me({ roles: [role], institution: { displayName: "Ogledni fakultet" } }),
   }));
 }
 
@@ -66,6 +67,7 @@ test("the mentor sees 'čeka Vas' first, then the student's turn, then submitted
   await card.getByLabel(o.filter).selectOption("doctoral_thesis");
   await expect(card.getByText(o.emptyFilter)).toBeVisible();
   // MK-13: the mentor's timeline of each mentorship, split at today.
+  await page.getByText("Rokovi i termini", { exact: true }).click();
   const line = page.getByTestId("key-dates").first();
   await expect(line.getByRole("heading", { name: k.past })).toBeVisible();
   await expect(line.getByText("Danas je 1. 12. 2026.")).toBeVisible();

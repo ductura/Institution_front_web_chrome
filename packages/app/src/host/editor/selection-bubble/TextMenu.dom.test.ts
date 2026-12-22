@@ -66,6 +66,16 @@ describe("TextMenu", () => {
     expect(quotes).toEqual(["rečenica"]);
   });
 
+  it("moves the selection into a footnote from the right-click menu, now that the bubble no longer offers it (ED-OGL-3)", async () => {
+    await mount();
+    select(12, 20);
+    await rightClick();
+    await act(async () => { item("U fusnotu")!.click(); });
+    const notes: string[] = [];
+    editor!.state.doc.descendants((n) => { if (n.type.name === "footnote") notes.push(n.attrs.text as string); });
+    expect(notes).toEqual(["rečenica"]);
+  });
+
   it("puts a mark to come back to at the caret", async () => {
     await mount();
     select(12, 12);
@@ -93,6 +103,19 @@ describe("TextMenu", () => {
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
     expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+  });
+
+  it("changes the case of the selection and reports a paragraph at the document edge (ED-OGL-3)", async () => {
+    await mount();
+    select(1, 11);
+    await act(async () => { requestSelectionAction("caseUp"); });
+    expect(editor!.state.doc.textContent).toBe("SINTETIČNA rečenica o vrtu.");
+    select(1, 11);
+    await act(async () => { requestSelectionAction("caseLow"); });
+    expect(editor!.state.doc.textContent).toBe("sintetična rečenica o vrtu.");
+    const before = editor!.state.doc.toJSON();
+    await act(async () => { requestSelectionAction("moveParagraphUp"); });
+    expect(editor!.state.doc.toJSON()).toEqual(before);
   });
 
   it("offers both chart types when opening the menu with a V4 table selected", async () => {

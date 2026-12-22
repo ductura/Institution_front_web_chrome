@@ -116,6 +116,36 @@ describe("buildTex", () => {
     expect(tex).toContain("\\begin{teorem}\\label{box:" + id(8) + "}\nTvrdnja.\n\\end{teorem}");
     expect(tex).toContain("\\begin{itemize}\n\\item prva\n\\item druga\n\\end{itemize}");
   });
+  it("KOD-JEZICI-WEB: writes C++, MATLAB, Verilog and VHDL with the listings language names", () => {
+    const code = (language: "cpp" | "matlab" | "verilog" | "vhdl", n: number, text: string) =>
+      ({ type: "codeBlock" as const, id: id(n), language, children: [t(text)] });
+    const out = buildTex({ ...doc, nodes: [code("cpp", 11, "int x;"), code("matlab", 12, "y = x.^2;"), code("verilog", 13, "module m; endmodule"), code("vhdl", 14, "entity e is end;")] }, { title: "", citations });
+    expect(out).toContain("\\begin{lstlisting}[label={lst:" + id(11) + "},language=C++]\nint x;\n\\end{lstlisting}");
+    expect(out).toContain("[label={lst:" + id(12) + "},language=Matlab]\ny = x.^2;\n");
+    expect(out).toContain("[label={lst:" + id(13) + "},language=Verilog]\nmodule m; endmodule\n");
+    expect(out).toContain("[label={lst:" + id(14) + "},language=VHDL]\nentity e is end;\n");
+    // A block without a language has no language key.
+    const none = buildTex({ ...doc, nodes: [{ type: "codeBlock", id: id(15), children: [t("x")] }] }, { title: "", citations });
+    expect(none).toContain("\\begin{lstlisting}[label={lst:" + id(15) + "}]\nx\n\\end{lstlisting}");
+  });
+  it("KOD-JEZICI-WEB: keeps the edge characters of code as they are and never ends a listing early", () => {
+    const edge = "a = { } \\ ~ % $ # _ ^ & and";
+    const out = buildTex({ ...doc, nodes: [{ type: "codeBlock", id: id(16), language: "matlab", children: [t(edge)] }] }, { title: "", citations });
+    expect(out).toContain(`]\n${edge}\n\\end{lstlisting}`);
+    expect(out).not.toContain("escapechar");
+    // Code that holds the end of a listing writes that backslash through an escape character the code does not use.
+    const tricky = "% \\end{lstlisting} `x`\ndisp(1)";
+    const at = buildTex({ ...doc, nodes: [{ type: "codeBlock", id: id(17), children: [t(tricky)] }] }, { title: "", citations });
+    expect(at).toContain(",escapechar=@]\n% @\\textbackslash{}@end{lstlisting} `x`\ndisp(1)\n\\end{lstlisting}");
+    expect(at.split("\\end{lstlisting}").length - 1).toBe(1);
+  });
+  it("KOD-JEZICI-WEB: writes Croatian letters of a listing as accents, only for a work that has them", () => {
+    expect(tex).not.toContain("literate=");
+    const out = buildTex({ ...doc, nodes: [{ type: "codeBlock", id: id(18), language: "cpp", children: [t("int x; // čćšžđ ČĆŠŽĐ")] }] }, { title: "", citations });
+    expect(out).toContain("literate={č}{{\\v{c}}}1 {ć}{{\\'c}}1 {š}{{\\v{s}}}1 {ž}{{\\v{z}}}1 {đ}{{\\dj}}1");
+    expect(out.indexOf("literate=")).toBeLessThan(out.indexOf("\\begin{document}"));
+    expect(out).toContain("int x; // čćšžđ ČĆŠŽĐ");
+  });
   it("cites from the institution's style and lists the cited source", () => {
     expect(tex).toContain("(Ilić, 2001: 12)");
     expect(tex).toMatch(/\\section\*\{Literatura\}[\s\S]*Uvod u ogledno/);

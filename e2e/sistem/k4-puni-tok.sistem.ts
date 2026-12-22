@@ -33,6 +33,8 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       const { assignmentId, code } = await createFreshAssignment(teacher, { courseName, title: assignmentTitle });
 
       await teacher.reload();
+      // N-01 keeps the course groups under 'Upravljanje kolegijima'.
+      await teacher.getByText('Upravljanje kolegijima', { exact: true }).click();
       const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
       await expect(group).toHaveAttribute('aria-expanded', 'false');
       await group.click();

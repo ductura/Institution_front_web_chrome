@@ -41,12 +41,13 @@ export class OriginReporter {
 
   /**
    * One editor change with the source the evidence session gave it (null: none named); `composed`: it inserts the
-   * text of a trusted IME composition (SourceObserver `composing`).
+   * text of a trusted IME composition (SourceObserver `composing`); `paced`: its key completed a run of the key pace
+   * watch (ED-NEMOGUC-UNOS-WEB).
    */
-  note(transactions: readonly Transaction[], source: string | null, composed = false): void {
+  note(transactions: readonly Transaction[], source: string | null, composed = false, paced = false): void {
     if (!transactions.some((tr) => tr.docChanged)) return;
     this.changed = true;
-    this.tracker.apply(transactions, originOfChange(transactions, source, composed));
+    this.tracker.apply(transactions, originOfChange(transactions, source, composed, paced));
   }
 
   /**

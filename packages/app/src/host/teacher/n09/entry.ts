@@ -2,11 +2,12 @@ import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work/review/tabs";
 
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.
-export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "teacherView" | "history" | "mentor" | "submission" | "receipt" | "submitted";
+export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "history" | "mentor" | "submission" | "receipt" | "submitted";
 export type ReplayTarget =
   | { kind: "session"; at: string }
   | { kind: "place"; at: string }
   | { kind: "step"; index: number }
+  | { kind: "revision"; revision: number }
   | { kind: "paragraph"; id: string };
 
 export type ReplayEntry = { from: ReplayOrigin; target: ReplayTarget | null; backHref: string };
@@ -17,11 +18,16 @@ function single(params: URLSearchParams, key: string): string | null {
 }
 
 function readTarget(params: URLSearchParams): ReplayTarget | null {
-  const keys = ["sesija", "mjesto", "promjena", "odlomak"].filter((key) => params.has(key));
+  const keys = ["sesija", "mjesto", "promjena", "odlomak", "verzija"].filter((key) => params.has(key));
   const key = keys[0];
   if (!key || keys.length !== 1) return null;
   const value = single(params, key);
   if (!value) return null;
+  if (key === "verzija") {
+    const revision = Number(value);
+    return single(params, "iz") === "history" && /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(revision)
+      ? { kind: "revision", revision } : null;
+  }
   if (key === "odlomak") return /^[a-zA-Z0-9_:.-]{1,160}$/.test(value) ? { kind: "paragraph", id: value } : null;
   if (key === "promjena") return /^(0|[1-9]\d{0,8})$/.test(value) ? { kind: "step", index: Number(value) } : null;
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(value) || !Number.isFinite(Date.parse(value))
@@ -36,10 +42,18 @@ export function replayLink(replayHref: string, from: ReplayOrigin, target?: Repl
   if (target?.kind === "session") params.set("sesija", target.at);
   if (target?.kind === "place") params.set("mjesto", target.at);
   if (target?.kind === "step") params.set("promjena", String(target.index));
+  if (target?.kind === "revision") params.set("verzija", String(target.revision));
   if (target?.kind === "paragraph") params.set("odlomak", target.id);
   if (target && !readTarget(params)) return replayLink(replayHref, from, undefined, reviewTab);
   const query = params.toString();
   return query ? `${replayHref}?${query}` : replayHref;
+}
+
+/** WorkHistoryHost receives a local path, optionally carrying the history return
+ * hint. Never strip a submission pin or turn another target into a live read. */
+export function historyReplayLink(replayHref: string, revision: number): string | null {
+  if (!Number.isSafeInteger(revision) || revision < 1 || !/^\/(?!\/)[^?#\\]+(?:\?iz=history)?$/.test(replayHref)) return null;
+  return replayLink(replayHref.split("?")[0]!, "history", { kind: "revision", revision });
 }
 
 /** A thread is only a return hint. The host still checks current placement and document.
@@ -72,7 +86,8 @@ export function comparisonFrom(search: string): number | null {
 
 export function replayEntry(search: string, workHref: string, role: "student" | "teacher"): ReplayEntry {
   const params = new URLSearchParams(search);
-  const target = readTarget(params);
+  const requested = readTarget(params);
+  const target = requested?.kind === "revision" && role !== "student" ? null : requested;
   const from = single(params, "iz");
   const session = target?.kind === "session" ? `?sesija=${encodeURIComponent(target.at)}#odabrana-sesija` : "";
   if (role === "teacher") {
@@ -96,7 +111,6 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
       return { from, target, backHref: `${workHref}?studio=1${anchor}` };
     }
   } else {
-    if (from === "teacherView") return { from, target, backHref: `${workHref}/kako-vidi-nastavnik${session}` };
     if (from === "receipt") return { from, target, backHref: `${workHref}/predaja/potvrda${session}` };
     if (from === "submission") return { from, target, backHref: `${workHref}/predaja/pregled` };
     if (from === "history") return { from, target, backHref: `${workHref}?povijest=1` };

@@ -42,6 +42,12 @@ function writesOf(page: Page) {
   const writes: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
+    // This batch lookup is read-only. Count any other payload or method as a write.
+    if (path === "/api/v1/teacher/assignment-submissions" && request.method() === "POST") {
+      const query = request.postDataJSON();
+      if (query && Object.keys(query).length === 1 && Array.isArray(query.assignmentIds) &&
+          query.assignmentIds.length > 0 && query.assignmentIds.every((id: unknown) => typeof id === "string")) return;
+    }
     if (path.startsWith("/api/v1/") && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method())) {
       writes.push(request.method() + " " + path);
     }
@@ -185,6 +191,7 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
     });
     const recoveryPath = listPath + "?" + recoveryQuery + "#staro";
     await page.goto(recoveryPath);
+    await page.getByText("Upravljanje kolegijima", { exact: true }).click();
     await page.getByRole("button", { name: "Proširi sve" }).click();
     // The home lists compact course cards (Daniel 9. 12.): the task shows as its course's next deadline.
     await expect(page.getByText("Sljedeći rok: " + assignment.title, { exact: true })).toBeVisible();
@@ -276,6 +283,7 @@ test("reload during settings keeps the confirmed assignment without replaying wr
   });
 
   await fillForm(page);
+  await page.locator("#zs-5").click();
   await page.getByRole("radio", { name: form.submitRules.lateDenied, exact: true }).check();
   try {
     await publish(page);
@@ -331,6 +339,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
     if (delayVerification && sessionReads > 1) await heldProfile;
     return profile;
   });
+  await page.locator("#zs-5").click();
   await page.getByRole("radio", { name: form.submitRules.lateDenied, exact: true }).check();
 
   const confirmed = page.getByText(facts.checkedPublished, { exact: true });

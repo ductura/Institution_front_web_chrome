@@ -110,6 +110,11 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
     expect(none.textContent).toContain(t.noRanges);
     expect(none.querySelector("table")).toBeNull();
     act(() => root?.unmount());
+    const other = await mount(async () => ({ kind: "notSubmitted" }));
+    expect(other.textContent).toContain(t.notSubmitted);
+    expect(other.textContent).not.toContain(t.noRanges);
+    expect(other.querySelector("table")).toBeNull();
+    act(() => root?.unmount());
     document.body.innerHTML = "";
 
     let release: (value: TextRead) => void = () => {};

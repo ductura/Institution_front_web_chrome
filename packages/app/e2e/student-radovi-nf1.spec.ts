@@ -3,6 +3,7 @@
 // identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d31";
@@ -24,7 +25,7 @@ async function student(page: Page, work: Record<string, unknown>[], history: { s
   const asked: string[] = [];
   submissionCalls = 0;
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij medija", academicYear: "2026/2027", assignments: [
@@ -84,7 +85,23 @@ for (const width of [390, 1280]) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
 
       // P-5: the state filter narrows and a closed value only.
+      const filters = page.getByRole("button", { name: /Filtri i prikaz/ });
+      const order = page.getByRole("group", { name: "Prikaz popisa" });
+      await expect(page.getByRole("search").getByRole("searchbox")).toBeVisible();
+      if (width === 390) {
+        await expect(page.getByLabel("Stanje")).toBeHidden();
+        await expect(order).toBeHidden();
+        await filters.click();
+      } else {
+        await expect(filters).toBeHidden();
+      }
+      await expect(order).toBeVisible();
       await page.getByLabel("Stanje").selectOption("predano");
+      if (width === 390) {
+        await filters.click();
+        await expect(order).toBeHidden();
+        await expect(filters).toContainText("Predano");
+      }
       await page.getByRole("button", { name: "Prikaži" }).click();
       await expect(page).toHaveURL(/stanje=predano/);
       await expect(rows).toHaveCount(1);

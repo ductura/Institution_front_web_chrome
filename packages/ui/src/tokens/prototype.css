@@ -27,6 +27,11 @@
  */
 
 :root {
+  --motion-press: 180ms;
+  --motion-feedback: 280ms;
+  --motion-enter: 360ms;
+  --motion-ease: cubic-bezier(.22, 1, .36, 1);
+
   /* Origin colours of editor v0.27 (mentor3): marks only, never text. */
   --p-typed: #9bbf9a;
   --p-ai: #d9a26a;
@@ -121,6 +126,16 @@
   --glass-raised: color-mix(in srgb, var(--raised) 88%, transparent);
   --glass-card: color-mix(in srgb, var(--card) 76%, transparent);
   --radius-glass: 14px;
+  /*
+   * The modal dialog (Daniel 21 Dec 2026, variant B): a near-black glass of its own, clearly darker than
+   * the grey popovers, with a brighter top edge. In the light theme it stays the paper glass.
+   * 82 % keeps --ink-3 at 4.5:1 even over the white sheet (floating-glass.test.ts).
+   */
+  --dialog-ground: #151514;
+  --dialog-base: color-mix(in srgb, var(--dialog-ground) 82%, transparent);
+  --dialog-fill: linear-gradient(165deg, #ffffff14, #ffffff03 38%, #ffffff00);
+  --dialog-rim: #ffffff24;
+  --dialog-sheen: inset 0 1px 0 #ffffff3d, inset 0 0 40px #ffffff08;
   /* The light fields behind everything, in the logo's gold and blue. */
   --ambient:
     radial-gradient(48vw 48vw at 8% -6%, #c8aa6e38, transparent 70%),
@@ -140,6 +155,11 @@
   --glass-rim: #2424221c;
   --glass-sheen: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a;
   --glass-float: 0 40px 80px -40px #24242247;
+  --dialog-ground: var(--raised);
+  --dialog-base: var(--glass-raised);
+  --dialog-fill: var(--glass-fill);
+  --dialog-rim: var(--glass-rim);
+  --dialog-sheen: var(--glass-sheen);
   --ambient:
     radial-gradient(48vw 48vw at 8% -6%, #c8aa6e24, transparent 70%),
     radial-gradient(42vw 42vw at 100% 30%, #8fb0e01f, transparent 70%),
@@ -161,6 +181,8 @@
     --glass-panel: var(--chrome);
     --glass-raised: var(--raised);
     --glass-card: var(--card);
+    --dialog-base: var(--dialog-ground);
+    --dialog-fill: linear-gradient(transparent, transparent);
     --ambient: linear-gradient(transparent, transparent);
   }
 }
@@ -187,6 +209,8 @@
   --glass-panel: var(--chrome);
   --glass-raised: var(--raised);
   --glass-card: var(--card);
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
   --ambient: linear-gradient(transparent, transparent);
 }
 
@@ -337,6 +361,20 @@ input[type="radio"] {
   box-shadow: var(--glass-sheen);
 }
 
+/* On a page a bare group has no panel either (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): its title above, the fields
+   below. Glass and dialogs keep the panel. */
+html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]):not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:not([class]):not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+}
+
 /* A group inside a group stays plain, so panels do not stack. */
 :where(fieldset:not([class]) fieldset:not([class])) {
   padding: 0;
@@ -371,25 +409,25 @@ input[type="radio"] {
   scroll-behavior: auto !important;
 }
 
-/* Daniel 9. 12.: a <details> unfolds downward in 240 ms instead of snapping open, and folds back in 160.
+/* Daniel 9. 12.: a <details> unfolds downward with a shorter closing transition.
    Its own rules, since an unknown ::details-content would void a shared selector list where it is not
    supported; there the details just snap as before. Not in the editor's look. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-editor-look]) details {
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) details {
     interpolate-size: allow-keywords;
   }
 
-  :root:not([data-editor-look]) details::details-content {
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) details::details-content {
     block-size: 0;
     overflow: clip;
     overflow-clip-margin: 6px;
-    transition: block-size 0.16s cubic-bezier(0.4, 0, 1, 1), content-visibility 0.16s allow-discrete;
+    transition: block-size var(--motion-press) cubic-bezier(0.4, 0, 1, 1), content-visibility var(--motion-press) allow-discrete;
   }
 
-  :root:not([data-editor-look]) details[open]::details-content {
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) details[open]::details-content {
     block-size: auto;
-    transition-duration: 0.24s;
-    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: var(--motion-ease);
   }
 }
 
@@ -397,24 +435,26 @@ input[type="radio"] {
    the first eight, lift 2 px under the pointer and sink a little while their link or button is pressed,
    as the task cards do (Daniel 9. 12.). The fill is backwards, so no transform stays behind at rest. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-editor-look]) .list-plain > .card {
-    animation: d-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card {
+    animation: d-rise var(--motion-enter) var(--motion-ease) backwards;
+    transition: translate var(--motion-feedback) var(--motion-ease), scale var(--motion-press) var(--motion-ease);
   }
 
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(2) { animation-delay: 35ms; }
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(3) { animation-delay: 70ms; }
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(4) { animation-delay: 105ms; }
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(5) { animation-delay: 140ms; }
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(6) { animation-delay: 175ms; }
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(7) { animation-delay: 210ms; }
-  :root:not([data-editor-look]) .list-plain > .card:nth-child(n + 8) { animation-delay: 245ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(2) { animation-delay: 35ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(3) { animation-delay: 70ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(4) { animation-delay: 105ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(5) { animation-delay: 140ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(6) { animation-delay: 175ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(7) { animation-delay: 210ms; }
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:nth-child(n + 8) { animation-delay: 245ms; }
 
-  :root:not([data-editor-look]) .list-plain > .card:hover:not(:has(details[open])) {
-    translate: 0 -2px;
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:hover:not(:has(details[open])) {
+      translate: 0 -2px;
+    }
   }
 
-  :root:not([data-editor-look]) .list-plain > .card:has(a:active, .btn:active) {
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .list-plain > .card:has(a:active, .btn:active) {
     scale: 0.99;
   }
 }
@@ -444,32 +484,32 @@ input[type="radio"] {
   text-decoration: none;
 }
 
-/* A press sinks the button to 0.97 for 100 ms, so the click is felt (Daniel 9. 12.); never in the editor's look. */
+/* A press sinks the button to 0.97, so the click is felt (Daniel 9. 12.); never in the editor's look. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-editor-look]) .btn {
-    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1), translate 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
-      background-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .btn {
+    transition: scale var(--motion-press) var(--motion-ease), translate var(--motion-press) var(--motion-ease),
+      background-color var(--motion-press) var(--motion-ease), border-color var(--motion-press) var(--motion-ease);
   }
 
-  :root:not([data-editor-look]) .btn:active:not(:disabled, [aria-disabled="true"]) {
+  :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .btn:active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.97;
   }
 
   /* Daniel 17. 12.: a light lift under the pointer, at most 2 px and only where hover exists (01_POKRET). */
   @media (hover: hover) {
-    :root:not([data-editor-look]) .btn:hover:not(:active, :disabled, [aria-disabled="true"]) {
+    :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) .btn:hover:not(:active, :disabled, [aria-disabled="true"]) {
       translate: 0 -1px;
     }
   }
 
   /* Daniel 17. 12.: every other button in the app also sinks a little on press. Zero specificity,
      so a component's own press (0.99 for a large card, none) always wins. */
-  :where(:root:not([data-editor-look]) :is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):active) {
+  :where(:root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) :is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):active) {
     scale: 0.97;
   }
 
-  :where(:root:not([data-editor-look]) :is(button, [role="button"])) {
-    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1);
+  :where(:root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) :is(button, [role="button"])) {
+    transition: scale var(--motion-press) var(--motion-ease);
   }
 }
 
@@ -824,9 +864,26 @@ html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-sur
   font-weight: 600;
 }
 
+/* A group of choices on a page has no frame either (DIZAJN-PRAVILA §5/3, Daniel 18. 12., teacher pages):
+   its legend reads as the field's title. Glass and dialogs keep the frame. */
+html:not([data-look="Glass"]) [data-page="true"] .card fieldset:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:not([data-look="Glass"]) [data-page="true"] .card legend:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+}
+
 /* A choice that reads like the fields beside it: its title above, as a field's label, and no frame for it to sit on. */
-.card fieldset.plain {
+fieldset.plain {
+  display: grid;
   gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -844,7 +901,7 @@ html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-sur
   color: var(--ink-3);
 }
 
-.card fieldset.plain > legend {
+fieldset.plain > legend {
   float: left;
   inline-size: 100%;
   padding: 0;

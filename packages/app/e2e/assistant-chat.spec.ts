@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card asks, records and shows the conversation.
 // Invented assignment, invented server: the request route answers as the contract says and the
 // conversation route returns what was recorded.
@@ -5,17 +6,18 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c60";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d50";
 const CONV = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0010";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const ANSWER = "Ogledni odgovor: rečenica je jasna, zarez nakon uvoda nije potreban.";
 
 const noticeBody = (over: Record<string, unknown> = {}) => ({
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Ogledni esej o gradskim vrtovima",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni esej o gradskim vrtovima",
   instructions: "Opišite ogledni vrt.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["formatting", "proofreading", "transcription"], evidenceProfile: "basic",
@@ -36,7 +38,7 @@ async function server(page: Page, notice: unknown, replies: Reply[]): Promise<Se
   const state: Server = { requests: [], replies };
   const recorded: { seq: number; role: string; content: string }[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -85,12 +87,19 @@ async function selectAssistant(page: Page) {
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
+// ED-OGL-5 (sample `assistPane`): the Pomoćnik panel keeps one row, "Pitaj asistenta"; the chat opens in its window.
+async function openEntry(page: Page) {
+  await page.locator('[data-entry="assistant-chat"]').click();
+  await expect(page.getByRole("dialog", { name: "Pitaj asistenta" })).toBeVisible();
+}
+
 async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = [], pick: string | null = "formatting") {
   const state = await server(page, notice, replies);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await selectAssistant(page);
+  await openEntry(page);
   const chat = page.locator("[data-assistant-chat]");
   await expect(chat).toBeVisible({ timeout: 15_000 });
   // ED-D-SVRHE-PREKIDACI: nothing is picked for the student; the tests pick a purpose on the grid.
@@ -236,7 +245,9 @@ test.describe("ED-10 Asistent", () => {
     await expect(chat.getByRole("alert")).toContainText("Asistent trenutačno ne odgovara.");
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-assistant-chat]")).toHaveCount(0);
-    await selectAssistant(page);
+    // Escape closes only the chat window; the side drawer stays under it, with the Pomoćnik tab selected.
+    if (!(await page.locator('[data-entry="assistant-chat"]').isVisible())) await selectAssistant(page);
+    await openEntry(page);
     const again = page.locator("[data-assistant-chat]");
     await expect(again.getByLabel("Upit Asistentu")).toHaveValue("Drugo ogledno pitanje koje ne stigne");
     await again.getByRole("button", { name: "Pošalji Asistentu" }).click();
@@ -305,6 +316,8 @@ test.describe("ED-10 Asistent", () => {
   for (const width of [390, 1280]) {
     for (const theme of ["dark", "light"] as const) {
       test(`axe ${width} ${theme}`, async ({ page }) => {
+        // The window's scan alone takes about 10 s; the full run's parallel workers slow it, so it gets twice the default.
+        test.setTimeout(60_000);
         await page.setViewportSize({ width, height: 900 });
         const { chat } = await openChat(page, noticeBody(), [settled("provider_failed", CONV)]);
         await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje");

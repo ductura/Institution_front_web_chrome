@@ -29,7 +29,10 @@ describe("RubricCard", () => {
     const titles = [...host.querySelectorAll("[data-testid=rubric-criterion] > strong")].map((e) => e.textContent);
     expect(titles).toEqual(["Struktura", "Tema"]); // order of the answer, not sorted
     expect(host.querySelectorAll("[data-testid=rubric-criterion] li")).toHaveLength(6);
-    expect(host.textContent).toContain(t.noDescriptor);
+    // A level without a description shows its label alone, with no placeholder text.
+    const bare = [...host.querySelectorAll("[data-testid=rubric-criterion] li")].filter((li) => li.querySelectorAll("span").length === 1);
+    expect(bare.length).toBeGreaterThan(0);
+    expect(host.textContent).not.toContain("Bez opisa");
     expect(host.querySelector("[data-testid=rubric-criteria]")?.textContent).not.toMatch(/bod|%|zbroj/i);
   });
   it("loading, unavailable (with a retry that reads again), empty and not found are different states", async () => {
@@ -54,5 +57,21 @@ describe("RubricCard", () => {
     api.mockResolvedValue({ ok: false, status: 401, code: "unauthorized" });
     await mount();
     expect(signIn).toHaveBeenCalledWith("/student/radni-prostor/x");
+  });
+  it("translates the built-in keys of version 0 and keeps the teacher's own criteria as sent", async () => {
+    const keyed = ["assignmentRubric.levelLow", "assignmentRubric.levelMid", "assignmentRubric.levelHigh"].map((label) => ({ label, descriptor: "" }));
+    api.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 0, criteria: [{ id: "topic", title: "workingCriteria.topic", levels: keyed }] } });
+    await mount();
+    expect(host.textContent).not.toContain("workingCriteria.");
+    expect(host.textContent).not.toContain("assignmentRubric.");
+    expect(host.querySelector("[data-testid=rubric-criterion] > strong")?.textContent).toBe("Tema, cilj i istraživačko pitanje");
+    expect(host.textContent).toContain("treba doraditi");
+    expect(host.textContent).toContain("vrlo dobro");
+    act(() => root.unmount());
+    root = createRoot(host);
+    api.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 2, criteria: [{ id: "topic", title: "Moja tema", levels: LEVELS }] } });
+    await mount();
+    expect(host.querySelector("[data-testid=rubric-criterion] > strong")?.textContent).toBe("Moja tema");
+    expect(host.textContent).toContain("Odlično");
   });
 });

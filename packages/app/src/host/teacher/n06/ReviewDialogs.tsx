@@ -1,9 +1,10 @@
 "use client";
 
-import { saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Dialog, saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
+import { createContext, useContext, useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { OglEmpty, OglEntry, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { REVISION_TEXT_MAX } from "@/domain/collaboration/revision-input";
@@ -11,8 +12,10 @@ import { commentBankMessages } from "../comment-bank/messages.hr";
 import { CommentChange } from "../comments/CommentChange";
 import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
+import { bindVisualViewport } from "../../editor/shell/visual-viewport";
 import { SharedPlan, type Plan } from "../../shared/revision-plan/SharedPlan";
 import { Icon } from "./StudioIcons";
+import plan from "./plan-ogl.module.css";
 import s from "./review-dialogs.module.css";
 
 export function ReviewDialog({ title, children, close, search, wide }: {
@@ -20,11 +23,15 @@ export function ReviewDialog({ title, children, close, search, wide }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const label = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
+    const stopViewport = bindVisualViewport(dialog);
     dialog.showModal();
     if (search) dialog.querySelector("input")?.focus();
-    return () => dialog.close();
+    return () => {
+      stopViewport();
+      dialog.close();
+    };
   }, [search]);
   return createPortal(<dialog ref={ref} aria-labelledby={label} className={s.dialog} data-wide={wide}
     onCancel={close} onClick={(event) => {
@@ -39,28 +46,29 @@ export function ReviewDialog({ title, children, close, search, wide }: {
   </dialog>, document.body);
 }
 
-function Choices({ label, names, current, choose }: {
-  label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
+function Choices({ label, names, current, choose, silver }: {
+  silver?: boolean; label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
 }) {
-  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options}>
+  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options} data-silver={silver}>
     {(["dark", "light"] as const).map((theme, i) => <button key={theme} aria-pressed={current === theme} onClick={() => choose(theme)}>
       {current === theme && <Icon name="check" size={15} />}{names[i]}
     </button>)}
   </div></>;
 }
 
-export function AppearanceDialog({ close, zoom, reading, toggle }: {
-  close: () => void; zoom: ReactNode; reading: boolean; toggle: () => void;
+export function AppearanceDialog({ close, zoom, reading, toggle, typography }: {
+  close: () => void; typography: ReactNode; zoom: ReactNode; reading: boolean; toggle: () => void;
 }) {
   const [theme, setTheme] = useState(() => themeOf(document.documentElement.dataset.theme ?? null));
   const paper = useSheetTheme();
   return <ReviewDialog title="Prikaz rada" close={close}>
-    <Choices label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
+    <Choices silver label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
       document.documentElement.dataset.theme = next;
       setTheme(next);
       try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }
     }} />
     <Choices label="List" names={["Tamni", "Svijetli"]} current={paper} choose={setSheetTheme} />
+    {typography}
     <div className={s.row}><b>Veličina teksta</b><div className={s.zoom}>{zoom}</div></div>
     <footer><button onClick={toggle}><Icon name={reading ? "shrink" : "focus"} />
       {reading ? "Izađi iz čitanja" : "Čitaj bez ometanja"}</button>
@@ -145,61 +153,69 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   const instruction = [note.trim(), ...rows.map((r, i) => (i + 1) + ". " + r.text.trim())].filter(Boolean).join("\n\n");
   const tooLong = [...instruction.normalize("NFC")].length > REVISION_TEXT_MAX;
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
-  return <ReviewDialog wide title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} close={close}>
-    {!preview && <p>Izdvoji komentare knjižnom oznakom i složi redoslijed dorade. Uređivanje plana ne mijenja komentare.</p>}
-    {documentId && !preview && <SharedPlan submittedRevision={submitted ? revision : null} contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
-    {preview && <p>Broj stavki u nacrtu ({rows.length})
-      {due && <>, rok <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></>}</p>}
-    {preview ? note && <div className={s.note}>{note}</div> :
-      <label>Poruka uz plan<textarea rows={2} maxLength={1600} value={note} onChange={(e) => setNote(e.target.value)} /></label>}
-    {!rows.length && <div className={s.empty}><Icon name="plan" size={26} /><h3>Odaberi komentare za plan</h3>
-      <p>U plan možeš uključiti otvorene komentare.</p></div>}
-    {rows.map((row, i) => <div key={row.id} className={s.task} data-kind={row.category}>
-      <div className={s.row}><strong><b>{row.number}</b>{row.category ? commentBankMessages.kinds[row.category] : "Komentar"}</strong>
-        {preview ? <small>{row.awaiting ? "Čeka pregled" : "Za doradu"}</small> : <div className={s.arrows}>
-          <button aria-label="Pomakni stavku gore" disabled={!i} onClick={() => move(i, -1)}><Icon name="up" /></button>
-          <button aria-label="Pomakni stavku dolje" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon name="down" /></button>
-          <button aria-label="Ukloni iz nacrta" onClick={() => toggle(row.number)}><Icon name="close" /></button>
+  return createPortal(<div data-editor-look="" data-revision-plan="" className={plan.planScope}>
+    <Dialog open sheet title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} onClose={close}>
+      <OglScope />
+      <OglInfoBox title={preview ? "Pregled za studenta" : "Tvoj odabir za studenta"}>
+        Broj stavki u nacrtu ({rows.length})
+        {preview && due && <>, rok <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></>}
+      </OglInfoBox>
+      {documentId && !preview && <SharedPlan submittedRevision={submitted ? revision : null} contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
+      {preview && note && <OglInfoBox title="Poruka uz plan">{note}</OglInfoBox>}
+      {!rows.length && <OglEmpty>Nema odabranih zadataka.</OglEmpty>}
+      {!preview && rows.length > 0 && <h3 className={plan.draftHeading}>Nacrt uputa za studenta</h3>}
+      {rows.map((row, i) => <div key={row.id} className={plan.task} data-kind={row.category}>
+        <OglIcon name="CircleDashed" />
+        <div className={plan.body}>
+          <b>{row.number}. {row.category ? commentBankMessages.kinds[row.category] : "Komentar"}</b>
+          {preview ? <><span>{row.text}</span><small>{row.awaiting ? "Čeka pregled" : "Za doradu"}</small></> :
+            <div className={ogl.field}>
+              <textarea rows={2} maxLength={2200} aria-label={"Uputa " + (i + 1)} value={row.text}
+                onChange={(e) => setTasks({ ...tasks, [row.id]: e.target.value })} />
+            </div>}
+          <button type="button" className={plan.link} onClick={() => follow(row.number)} title={row.anchor?.quote}>
+            <OglIcon name="FileText" size={15} /><span>{row.revision !== null && <>V{row.revision}, </>}{row.location}</span>
+          </button>
+          {!preview && row.awaiting && <OglInfoBox title="Odgovor studenta">{row.comments.at(-1)?.body}</OglInfoBox>}
+          {!preview && <CommentChange thread={row} />}
+          {row.awaiting && <button type="button" className={plan.link} onClick={() => follow(row.number)}>
+            <OglIcon name="ListChecks" size={15} />Čeka pregled</button>}
+        </div>
+        {!preview && <div className={plan.acts}>
+          <button type="button" className={plan.ib} aria-label="Pomakni stavku gore" disabled={!i} onClick={() => move(i, -1)}><OglIcon name="ArrowUp" /></button>
+          <button type="button" className={plan.ib} aria-label="Pomakni stavku dolje" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><OglIcon name="ArrowDown" /></button>
+          <button type="button" className={plan.ib} aria-label="Ukloni iz nacrta" onClick={() => toggle(row.number)}><OglIcon name="X" /></button>
         </div>}
-      </div>
-      {preview ? <div className={s.note}>{row.text}</div> :
-        <textarea rows={2} maxLength={2200} aria-label={"Uputa " + (i + 1)} value={row.text}
-          onChange={(e) => setTasks({ ...tasks, [row.id]: e.target.value })} />}
-      <div className={s.location}>
-        <button className={s.follow} onClick={() => follow(row.number)} title={row.anchor?.quote}>
-          <Icon name="file" size={15} /><span>{row.revision !== null && <>V{row.revision}, </>}{row.location}</span>
+      </div>)}
+      {!preview && remaining.length > 0 && <details className={plan.more}>
+        <summary>Dodaj iz razgovora</summary>
+        {remaining.map(({ thread }) => <OglEntry key={thread.id} icon="Plus" onClick={() => toggle(thread.number)}
+          title={thread.comments[0]?.body || "Komentar " + thread.number} />)}
+      </details>}
+      {!preview && <label className={ogl.field}><span>Poruka uz plan</span>
+        <textarea rows={2} maxLength={1600} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>}
+      {!preview && <label className={ogl.field}><span>Rok za doradu</span><input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>}
+      <OglNote>{prepare ? "Nacrt je privatan do objave. U zahtjevu provjeri upute i rok prije slanja." :
+        "Nacrt je privatan do objave. Zahtjev za doradu dostupan je nakon predaje rada."}</OglNote>
+      {preview && documentId && revision && !incomplete && <SharedPlan onPublished={published} key={documentId + ":" + revision} documentId={documentId} role="teacher"
+        draft={{ revision, items: rows.map(row => ({
+          text: row.text.trim().normalize("NFC"), nodeId: row.anchor?.nodeId ?? null,
+          ...(row.comments[0]?.role === "teacher" && (row.revision === null || row.revision <= revision)
+            ? { threadId: row.id } : {}),
+        })) }} />}
+      {tooLong && <p className={ogl.error} role="status">Za zahtjev skrati upute na najviše {REVISION_TEXT_MAX} znakova.</p>}
+      <div className={ogl.foot}>
+        {!preview && <button type="button" className={ogl.quiet} onClick={facts}>{submitted ? "Predaja i dorada" : "Podaci o radu"}</button>}
+        <button type="button" className={prepare ? ogl.soft : ogl.primary} disabled={!preview && incomplete} onClick={() => setPreview(!preview)}>
+          {preview ? "Uredi" : <><OglIcon name="Eye" size={17} />Pregled za studenta</>}
         </button>
+        {prepare && <button type="button" className={ogl.primary} disabled={incomplete || tooLong} onClick={() => {
+          prepare({ instruction, due }); close();
+        }}><OglIcon name="Check" size={17} />Pripremi zahtjev</button>}
       </div>
-      {!preview && row.awaiting && <div className={s.note}><strong>Odgovor studenta</strong>{"\n"}{row.comments.at(-1)?.body}</div>}
-      {!preview && <CommentChange thread={row} />}
-      {row.awaiting && <div className={s.awaiting}><button className={s.follow} onClick={() => follow(row.number)}>
-        <Icon name="plan" size={15} />Čeka pregled</button></div>}
-    </div>)}
-    {!preview && remaining.length > 0 && <details><summary>Dodaj iz otvorenih komentara ({remaining.length})</summary>
-      {remaining.map(({ thread }) => <button key={thread.id} className={s.jump} onClick={() => toggle(thread.number)}>
-        <Icon name="plus" size={17} />{thread.comments[0]?.body?.slice(0, 70) || "Komentar " + thread.number}</button>)}</details>}
-    {!preview && <label>Rok za doradu<input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>}
-    <p className={s.hint}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-      <circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7v.25" /></svg>{prepare ? "Nacrt je privatan do objave. U zahtjevu provjeri upute i rok prije slanja." :
-      "Nacrt je privatan do objave. Zahtjev za doradu dostupan je nakon predaje rada."}</p>
-    {preview && documentId && revision && !incomplete && <SharedPlan onPublished={published} key={documentId + ":" + revision} documentId={documentId} role="teacher"
-      draft={{ revision, items: rows.map(row => ({
-        text: row.text.trim().normalize("NFC"), nodeId: row.anchor?.nodeId ?? null,
-        ...(row.comments[0]?.role === "teacher" && (row.revision === null || row.revision <= revision)
-          ? { threadId: row.id } : {}),
-      })) }} />}
-    {tooLong && <p role="status">Za zahtjev skrati upute na najviše {REVISION_TEXT_MAX} znakova.</p>}
-    <footer>
-      {!preview && <button onClick={facts}>{submitted ? "Predaja i dorada" : "Podaci o radu"}</button>}
-      <button disabled={!preview && incomplete} onClick={() => setPreview(!preview)}>
-        {preview ? "Uredi" : <><Icon name="eye" size={17} />Pregled za studenta</>}
-      </button>
-      {prepare && <button className={s.primary} disabled={incomplete || tooLong} onClick={() => {
-        prepare({ instruction, due }); close();
-      }}><Icon name="check" size={17} />Pripremi zahtjev</button>}
-    </footer>
-  </ReviewDialog>;
+    </Dialog>
+  </div>, document.body);
 }
 
 function PlanComment({ expand, linked, candidates, instruction, follow }: {
@@ -218,7 +234,7 @@ function PlanComment({ expand, linked, candidates, instruction, follow }: {
       </select>
     </label>}
     {thread && <>
-      <button type="button" onClick={() => follow(thread.number)}>
+      <button type="button" className={plan.sourceLink} onClick={() => follow(thread.number)}>
         <span>{linked ? "Izvorni komentar" : "Odabrani komentar"} {thread.number}{thread.revision !== null && ", V" + thread.revision}</span>
         <Icon name="file" size={16} />
       </button>

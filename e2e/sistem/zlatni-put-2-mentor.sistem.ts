@@ -108,6 +108,8 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       // N-01 of packages/app lists the teacher's courses without a per-assignment link to "Brz put"
       // (AssignmentFacts links /nastavnik/brz-put without ?zadatak=; open finding in INT-10), so
       // the course is checked on the home page and "Brz put" is opened by its address.
+      // N-01 keeps the course groups under 'Upravljanje kolegijima'.
+      await teacherPage.getByText('Upravljanje kolegijima', { exact: true }).click();
       const group = teacherPage.getByRole('main').getByRole('button').filter({ hasText: course });
       await expect(group).toHaveAttribute('aria-expanded', 'false');
       await group.click();
@@ -231,6 +233,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       const panel = commentsPanel(teacherPage);
       const form = panel.getByRole('form', { name: commentText.newTitle, exact: true });
       await expect(form).toBeVisible();
+      await form.locator('summary').filter({ hasText: commentText.extras }).click();
       await form.getByRole('textbox', { name: commentText.suggestion.label }).fill(proposal);
       // A valid proposal on a submitted revision must conflict without writing a thread.
       const before = await postFromBrowser(teacherPage, '/api/v1/comments/list', { documentId });
@@ -303,6 +306,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
     await test.step('Drugi nastavnik iz iste ustanove ne vidi predaju ni kroz popis ni izravnim otvaranjem', async () => {
       const otherPage = await other.newPage();
       await signInTeacher(otherPage, false);
+      await otherPage.getByText('Upravljanje kolegijima', { exact: true }).click();
       await otherPage.getByRole('button', { name: 'Proširi sve', exact: true }).click();
       await expect(otherPage.getByRole('heading', { name: otherCourse, exact: true })).toBeVisible();
       await expect(otherPage.getByText(title, { exact: true })).toHaveCount(0);
@@ -321,7 +325,8 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
         otherPage.goto(workPath),
       ]);
       expect(denied.status()).toBe(404);
-      await expect(otherPage.getByRole('document', { name: t.liveView.documentLabel })).toHaveText(t.liveView.connection.notFound);
+      await expect(otherPage.getByText(t.liveView.connection.notFound, { exact: true })).toBeVisible();
+      await expect(otherPage.getByRole('document', { name: t.liveView.documentLabel })).toHaveCount(0);
       const summary = await postFromBrowser(otherPage, '/api/v1/process-summary', { documentId });
       expect(summary.status).toBe(404);
       const comments = await postFromBrowser(otherPage, '/api/v1/comments/list', { documentId });

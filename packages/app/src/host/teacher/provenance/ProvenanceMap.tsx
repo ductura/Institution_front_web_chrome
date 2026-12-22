@@ -5,6 +5,8 @@ import { Button } from "@ductura/ui";
 
 import { WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
 
+import ReportExclusions from "../report-exclusions/ReportExclusions";
+import type { ExclusionsPort } from "../report-exclusions/port";
 import AssistantMatchSection from "./AssistantMatchSection";
 import type { MatchCall } from "./contract";
 import MarkedText from "./MarkedText";
@@ -21,8 +23,8 @@ import { readMarkedText, type TextCall, type TextState } from "./text-read";
  * match with an answer of the assistant (P-1 rule 13) is a section of this map (PIL-P1-PODUDARANJE-KARTA); it
  * exists only while the server has a finding or a share of it.
  */
-export default function ProvenanceMap({ documentId, call = readProvenance, matchCall, textCall = readMarkedText }: {
-  documentId: string; call?: ProvenanceCall; matchCall?: MatchCall; textCall?: TextCall;
+export default function ProvenanceMap({ documentId, call = readProvenance, matchCall, textCall = readMarkedText, exclusionsPort }: {
+  documentId: string; call?: ProvenanceCall; matchCall?: MatchCall; textCall?: TextCall; exclusionsPort?: ExclusionsPort;
 }) {
   const [state, setState] = useState<ProvenanceState>({ kind: "loading" });
   const [text, setText] = useState<TextState>({ kind: "loading" });
@@ -47,6 +49,7 @@ export default function ProvenanceMap({ documentId, call = readProvenance, match
     <ProvenanceMapView state={state} switches={switches} onSwitches={setSwitches} onRetry={() => setAttempt((n) => n + 1)}
       text={text} onTextRetry={() => setTextAttempt((n) => n + 1)}>
       <AssistantMatchSection documentId={documentId} call={matchCall} />
+      <ReportExclusions documentId={documentId} port={exclusionsPort} canEdit />
     </ProvenanceMapView>
   );
 }

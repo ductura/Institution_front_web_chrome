@@ -16,6 +16,7 @@ import {
   type CanonicalDocument,
   type CanonicalDocumentV3,
   type CanonicalDocumentV4,
+  type CanonicalDocumentV4Plus,
   type DocumentNode,
   type DocumentNodeV3,
   type DocumentNodeV4,
@@ -87,7 +88,7 @@ export function storableDocumentV3(doc: CanonicalDocumentV3): CanonicalDocumentV
  * itself when nothing changed; otherwise a `normalizeDocumentV4` copy (a run
  * that held only NUL is dropped). Node ids, the sources and the cover are kept.
  */
-export function storableDocumentV4(doc: CanonicalDocumentV4): CanonicalDocumentV4 {
+export function storableDocumentV4<D extends CanonicalDocumentV4Plus = CanonicalDocumentV4>(doc: D): D {
   let changed = false;
   const children = (inline: readonly InlineNodeV4[]): InlineNodeV4[] =>
     inline.map((child): InlineNodeV4 => {
@@ -110,6 +111,7 @@ export function storableDocumentV4(doc: CanonicalDocumentV4): CanonicalDocumentV
         return { ...node, children: children(node.children as readonly InlineNodeV4[]) } as DocumentNodeV4;
     }
   };
-  const nodes = doc.nodes.map(block);
-  return changed ? normalizeDocumentV4({ ...doc, nodes }) : doc;
+  const nodes = (doc.nodes as readonly DocumentNodeV4[]).map(block);
+  // v5 (ED-OGL-POPISI) shares the v4 node types; its own fields ride along in the spread.
+  return changed ? normalizeDocumentV4<D>({ ...doc, nodes } as unknown as D) : doc;
 }

@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { emptyDocument } from "../../packages/editor-core/src/document/document";
-import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { MAX_EVIDENCE_SEGMENT_BYTES } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import type { EvidenceReceiptPayloadV2, SignedEvidenceReceiptV2 } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -544,6 +544,34 @@ describe("F-8 3c: the open route", () => {
     expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(4);
   });
 
+  // ED-OGL-POPISI: the gate for v5 is the gate for v4, with the v5 revision zero. The open answer's contract
+  // (generated from the server) now states workSchemaVersion 5, so a confirmed v5 work opens; nothing else with 5 does.
+  it("reads a confirmed v5 work: workSchemaVersion 5, no schemaVersion, the v5 revision zero hash, a text work", () => {
+    for (const kind of [{}, { workKind: "text" }, { documentKind: "text" }]) {
+      const work = openedWorkFrom(openBody({ workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, ...kind }));
+      expect(work?.schemaVersion).toBe(5);
+      expect(work?.revisionZeroHash).toBe(REVISION_ZERO_V5_SHA256);
+      expect(work).not.toHaveProperty("documentKind");
+    }
+  });
+
+  it("refuses every other answer with 5, and the v5 hash beside any other version", () => {
+    for (const over of [
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V4_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: "b".repeat(64) },
+      { workSchemaVersion: 5 },
+      { workSchemaVersion: 5, schemaVersion: 3, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, workKind: "slides" },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, workKind: "spreadsheet", sheetSchemaVersion: 1 },
+      { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+    ]) expect(openedWorkFrom(openBody(over))).toBeNull();
+    for (const over of [
+      { workSchemaVersion: "5", revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { schemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+    ]) expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(5);
+  });
+
   it("refuses an answer whose 4 is not confirmed, or whose two versions disagree", () => {
     expect(openedWorkFrom(openBody({ workSchemaVersion: 4, revisionZeroHash: "b".repeat(64) }))).toBeNull();
     expect(openedWorkFrom(openBody({ workSchemaVersion: 4 }))).toBeNull();
@@ -762,5 +790,41 @@ describe("WEB-ER: unreadable commit responses through the drain runner", () => {
     expect((await journal.read(DOC)).pending).toMatchObject([{ tx: { clientTransactionId: INPUT.clientTransactionId } }]);
     expect(await runner.step(DOC)).toEqual({ kind: "needs_retry", state: "ERROR" });
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("PASTE-IZVOR: a segment that names the source of a paste goes to the paste commit", () => {
+  const segmentOf = (event: Record<string, unknown>) =>
+    new TextEncoder().encode(JSON.stringify({ evidenceSchema: "ductus-evidence-segment-v4", events: [event] }));
+  const external = { ...INPUT, segment: segmentOf({ source: "paste", pasteExternal: "web" }) };
+  const state = { currentRevision: 4, documentHash: "b".repeat(64), headSegmentHash: null, lastSequenceTo: 3 };
+
+  it("chooses the route by what the events name", () => {
+    expect(commitRouteFor(external.segment)).toBe("evidence.commit-paste.post");
+    expect(commitRouteFor(segmentOf({ source: "paste", pasteOrigin: { kind: "ductura-document" } }))).toBe("evidence.commit-paste.post");
+    expect(commitRouteFor(segmentOf({ source: "ai-transfer" }))).toBe("evidence.commit-four.post");
+    expect(commitRouteFor(segmentOf({ source: "paste", pasteOrigin: { kind: "ai-response" } }))).toBe("evidence.commit-four.post");
+  });
+
+  it("sends the protocol header and reads the receipt as the commit does", async () => {
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(external, fetchImpl)).toMatchObject({ status: "committed", revision: BASE.revision });
+    const [{ url, init }] = calls as [{ url: string; init: RequestInit }];
+    expect(url).toBe(`${ORIGIN}/api/v1/evidence/commit/paste`);
+    expect(init.headers).toEqual({ "content-type": "application/json", "ductus-protocol": "2" });
+  });
+
+  it("reads a conflict from the declared error body, and nothing from one with an unknown field", async () => {
+    const conflict = scripted(json(409, { status: "stale_base", ...state }));
+    expect(await commitEvidence(external, conflict.fetchImpl)).toEqual({ status: "stale_base", currentRevision: 4 });
+    const extra = scripted(json(409, { status: "stale_base", ...state, izmisljeno: true }));
+    expect(await commitEvidence(external, extra.fetchImpl)).toEqual({ status: "invalid" });
+  });
+
+  it("goes once more under 1 to the same route after a 426", async () => {
+    const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(external, fetchImpl)).toMatchObject({ status: "committed" });
+    expect(calls.map((c) => c.url)).toEqual(Array(2).fill(`${ORIGIN}/api/v1/evidence/commit/paste`));
+    expect(protocolsOf(calls)).toEqual(["2", "1"]);
   });
 });

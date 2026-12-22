@@ -81,10 +81,33 @@ export function writtenSteps(doc: PmNode, json: Json): Json[] {
   const $to = doc.resolve(to);
   return (
     enterAtStart($from, to, slice) ??
-    wholeBlocksFromStart(doc, from, $to, slice) ??
+    wholeBlocks($from, $to, slice) ??
     fromBlockStart($from, $to, slice) ??
-    blocksAtBlockStart($from, $to, slice) ?? [withSliceIds(json, $from, $to, slice)]
+    blocksAtBlockStart($from, $to, slice) ??
+    closedBlocksAfterBlock($from, to, slice) ?? [withSliceIds(json, $from, $to, slice)]
   );
+}
+
+/**
+ * EVID-DROP-NOVI-BLOK: closed text blocks put in between two blocks or after the last one (text dropped or
+ * pasted below a heading lands as a paragraph of its own). The format writes no closed block after a block, so
+ * the change was refused and evidence stopped. Written, as `insertBefore` does, as a split at the end of the
+ * block before whose open end is the last new block; the block before keeps its markup and id, every new block
+ * is new. Only text blocks: any other block keeps the plain form, refused as before.
+ */
+function closedBlocksAfterBlock($from: ResolvedPos, to: number, slice: SliceJson | undefined): Json[] | null {
+  const before = $from.nodeBefore;
+  if (
+    to !== $from.pos || $from.parent.isTextblock || !before?.isTextblock ||
+    !isBlockSlice(slice, $from) || slice.openStart || slice.openEnd ||
+    !slice.content.every((item) => $from.doc.type.schema.nodes[item.type]?.isTextblock === true)
+  ) {
+    return null;
+  }
+  const blocks = slice.content.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
+  const written: SliceJson = { content: [markup(before, before.attrs.nodeId), ...blocks], openStart: 1, openEnd: 1 };
+  const at = $from.pos - 1;
+  return [{ stepType: "replace", from: at, to: at, slice: written, ...(isSplit(written) ? { structure: true } : {}) }];
 }
 
 /** `replaceAround` keeps the block it wraps, id included: the wrapper carries that id. */
@@ -168,19 +191,29 @@ function blocksAtBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJs
 }
 
 /**
- * Whole blocks from the start of the document replaced by closed blocks (a
- * selection of everything, then Backspace, typing or pasting): the new blocks
+ * Whole blocks replaced by closed blocks (including pasting into an empty
+ * paragraph after another text block and undoing that paste): the new blocks
  * go in front, then the old ones are removed. None of them keeps an id.
  */
-function wholeBlocksFromStart(doc: PmNode, from: number, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
-  if (from !== 0 || $to.depth !== 0 || $to.pos === 0 || !isBlockSlice(slice, $to) || slice.openStart || slice.openEnd) {
+function wholeBlocks($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
+  const { doc, pos: from } = $from;
+  if ($to.depth !== 0 || $to.pos <= from || !isBlockSlice(slice, $to) || slice.openStart || slice.openEnd) {
     return null;
+  }
+  if (from > 0) {
+    // At a later boundary insertBefore needs a preceding text block to split.
+    // Limit this rewrite to the empty paragraph replacement and its inverse.
+    if ($from.depth !== 0 || !$from.nodeBefore?.isTextblock || !$from.nodeAfter?.isTextblock ||
+      !slice.content.every((item) => doc.type.schema.nodes[item.type]?.isTextblock)) return null;
+    const emptyBefore = $to.pos === from + 2 && $from.nodeAfter.type.name === "paragraph";
+    const emptyAfter = slice.content.length === 1 && slice.content[0]!.type === "paragraph" && !slice.content[0]!.content;
+    if (!emptyBefore && !emptyAfter) return null;
   }
   const blocks = slice.content.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
   const size = blocks.reduce((sum, item) => sum + doc.type.schema.nodeFromJSON(item).nodeSize, 0);
   return [
-    { stepType: "replace", from: 0, to: 0, slice: { content: blocks } },
-    { stepType: "replace", from: size, to: size + $to.pos },
+    from === 0 ? { stepType: "replace", from: 0, to: 0, slice: { content: blocks } } : insertBefore(doc.resolve(from + 1), blocks),
+    { stepType: "replace", from: from + size, to: size + $to.pos },
   ];
 }
 

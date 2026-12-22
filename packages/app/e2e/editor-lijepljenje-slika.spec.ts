@@ -169,7 +169,7 @@ test("Umetni, Slika uploads the picture and puts an image into the text", async 
   await editor.locator("p").first().click();
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("menuitem", { name: /^Slika\b/u }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Slika\b/u }).click();
   await (await chooser).setFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: PNG });
 
   await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");

@@ -5,7 +5,7 @@ import { createElement, act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
 
 import { pagesMessages as t } from "@/components/editor/pages/messages.hr";
 import * as port from "../format-check/format-rules-port";

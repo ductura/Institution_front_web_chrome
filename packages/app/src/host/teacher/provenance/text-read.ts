@@ -4,6 +4,12 @@
 //   work.version.get         { documentId, revision }  -> 200 { revision, document } (the revision of those ranges)
 // The ranges are read first, so the text shown is always the revision they belong to. The student and every reader
 // of the work get the same answer (origin-segments-v1); nothing is written.
+// PODRIJETLO-TEKST-KOLEGIJ: work.version.get lets only the owner and the mentor read; a course teacher gets 404
+// there. Then the text comes from the teacher route, which reads only the submitted revision:
+//   teacher.work.submitted-version.get { documentId, revision } -> 200 { revision, document }, 404 for any other
+// The marks are placed only when the submitted revision is the revision of the ranges; when they differ the ranges
+// describe a draft the teacher may not read, so no text is drawn with them and the reader says why ("notSubmitted":
+// the recorded marks are not for the submitted version).
 import { createApi, type ApiOptions } from "@/client/api";
 
 import { placeRanges, textBlocksOfDocument, type MarkedText, type OriginRange } from "./marked-text";
@@ -20,6 +26,7 @@ export function markKindOf(range: Omit<OriginRange, "kind"> & { readonly kind: O
 export type TextRead =
   | { readonly kind: "text"; readonly text: MarkedText }
   | { readonly kind: "noRanges" }
+  | { readonly kind: "notSubmitted" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" };
@@ -40,10 +47,20 @@ export function markedTextReader(options?: ApiOptions): TextCall {
       if (!ranges.ok) return failed(ranges.status);
       const { revision, segments } = ranges.body;
       if (revision === null || revision < 1 || segments.length === 0) return { kind: "noRanges" };
-      const version = await call("work.version.get", { params: { documentId, revision: String(revision) }, query: {}, body: undefined });
-      if (!version.ok) return failed(version.status);
-      if (!("document" in version.body) || version.body.revision !== revision) return { kind: "unavailable" };
-      const blocks = textBlocksOfDocument(JSON.parse(version.body.document));
+      const params = { documentId, revision: String(revision) };
+      const version = await call("work.version.get", { params, query: {}, body: undefined });
+      let document: string;
+      if (version.ok) {
+        if (!("document" in version.body) || version.body.revision !== revision) return { kind: "unavailable" };
+        document = version.body.document;
+      } else {
+        if (version.status !== 404) return failed(version.status);
+        const submitted = await call("teacher.work.submitted-version.get", { params, query: undefined, body: undefined });
+        if (!submitted.ok) return submitted.status === 404 ? { kind: "notSubmitted" } : failed(submitted.status);
+        if (submitted.body.revision !== revision) return { kind: "notSubmitted" };
+        document = submitted.body.document;
+      }
+      const blocks = textBlocksOfDocument(JSON.parse(document));
       if (blocks === null) return { kind: "unavailable" };
       return { kind: "text", text: placeRanges(revision, blocks, segments.map(markKindOf)) };
     } catch {

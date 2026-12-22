@@ -3,6 +3,7 @@
 // withdrawal and a new entry). The checks mirror the contract so a bad day or an inverted range never leaves the page;
 // the server still answers 422 for any it would refuse, and that is shown as a refusal, not as a saved period.
 import type { Lang } from "../../editor/left/faculty-exam-terms";
+import type { ApiCall } from "../../shared/api-call";
 
 export type Kind = "regular" | "preterm" | "extraordinary";
 export const KINDS: readonly Kind[] = ["regular", "preterm", "extraordinary"];
@@ -36,16 +37,17 @@ export function validateDraft(draft: TermDraft): { ok: true; body: TermBody } | 
   return { ok: true, body: { name, startsOn: draft.startsOn, endsOn: draft.endsOn, kind: draft.kind as Kind, sourceUrl: url, granularity: "period", ...(scope === "" ? {} : { scopeNote: scope }) } };
 }
 
-type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
-type Call = (id: string, input: { params?: unknown; query?: undefined; body?: unknown }) => Promise<Answer>;
-export type TermsCall = Call;
+export type TermsCall = ApiCall<
+  | "institution.faculty-exam-terms.second.get" | "institution.faculty-exam-terms.second.post" | "institution.faculty-exam-terms.delete"
+  | "institution.faculty-exam-term-proposals.get" | "institution.faculty-exam-term-proposals.confirm.post" | "institution.faculty-exam-term-proposals.reject.post"
+>;
 
 export type AdminTerm = { termId: string; parentTermId: string | null; name: string; startsOn: string; endsOn: string | null; kind: Kind | null; granularity: "period" | "written_window"; sourceUrl: string; scopeNote: string | null };
 export type AdminList = { kind: "ready"; terms: AdminTerm[] } | { kind: "denied" | "signedOut" | "unavailable" };
 
 export async function readAdminTerms(call: TermsCall): Promise<AdminList> {
   try {
-    const r = await call("institution.faculty-exam-terms.second.get", {});
+    const r = await call("institution.faculty-exam-terms.second.get", { params: undefined, query: {}, body: undefined });
     if (!r.ok) return { kind: r.status === 401 ? "signedOut" : r.status === 403 ? "denied" : "unavailable" };
     const terms = (r.body as { terms?: unknown }).terms;
     return r.status === 200 && Array.isArray(terms) ? { kind: "ready", terms: terms as AdminTerm[] } : { kind: "unavailable" };
@@ -59,7 +61,7 @@ export type Saved = { kind: "saved" } | { kind: "refused"; status: number } | { 
 /** 201 is saved (also when the same period was already there); 409 and 422 are refusals the page names; nothing else counts as saved. */
 export async function saveTerm(call: TermsCall, body: TermBody): Promise<Saved> {
   try {
-    const r = await call("institution.faculty-exam-terms.second.post", { body });
+    const r = await call("institution.faculty-exam-terms.second.post", { params: undefined, query: undefined, body });
     if (r.ok && r.status === 201) return { kind: "saved" };
     return !r.ok && (r.status === 409 || r.status === 422 || r.status === 403 || r.status === 401) ? { kind: "refused", status: r.status } : { kind: "unavailable" };
   } catch {
@@ -69,7 +71,7 @@ export async function saveTerm(call: TermsCall, body: TermBody): Promise<Saved> 
 
 export async function withdrawTerm(call: TermsCall, termId: string): Promise<boolean> {
   try {
-    const r = await call("institution.faculty-exam-terms.delete", { params: { termId } });
+    const r = await call("institution.faculty-exam-terms.delete", { params: { termId }, query: undefined, body: undefined });
     return r.ok && r.status === 204;
   } catch {
     return false;
@@ -86,7 +88,7 @@ export const MESSAGES_HR = {
   lead: "Ispitno razdoblje fakulteta s krajem i vrstom. Nije rok predaje rada. Zapis se ne mijenja: ispravak je povlačenje i novi unos.",
   name: "Naziv", startsOn: "Početak", endsOn: "Završetak (uključen)", kind: "Vrsta", kindPlaceholder: "Odaberite vrstu…",
   sourceUrl: "Izvor (https)", scopeNote: "Napomena o primjeni (nije automatsko pravo na ispit)",
-  add: "Dodaj ispitni rok", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
+  add: "Dodaj ispitni rok", cancel: "Odustani", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
   unknownEnd: "završetak nije evidentiran",
   problems: {
     name: "Upišite naziv do 120 znakova.", startsOn: "Upišite postojeći datum početka.", endsOn: "Upišite postojeći datum završetka.",

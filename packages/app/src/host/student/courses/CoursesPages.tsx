@@ -21,6 +21,9 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { PinButton } from "../../shell/pins/PinButton";
+import { homeText } from "../home/messages.hr";
+import { rowRoute, type ReturnedWork } from "../home/model";
+import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
 import { courseSlot } from "../home/desk";
 import { protoDateTime } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
@@ -51,10 +54,10 @@ function useCoursesRead(withStates: boolean): [CoursesRead | null, () => void] {
     let live = true;
     setRead(null);
     void (async () => {
-      const r = await readCourses(createApi() as unknown as CoursesCall, withStates);
+      const r = await readCourses(createApi(), withStates);
       // WEB-STUDENT-KOLEGIJI: add the enrolled courses without a task; a failed read leaves the task-only list.
       const merged: CoursesRead = r.kind === "ready"
-        ? { ...r, courses: mergeEnrollments(r.courses, await readEnrollments(() => createApi() as unknown as EnrollmentsCall)) }
+        ? { ...r, courses: mergeEnrollments(r.courses, await readEnrollments(() => createApi())) }
         : r;
       if (live) setRead(merged);
     })();
@@ -116,21 +119,23 @@ export function State({ read, retry, here, base, signedOut = t.signedOut }: { re
  * reader hears the state and the deadline with the button (E-2h). NF-1 P-6/P-7: the submission time where the
  * server gave one, and the history of an extended deadline where the history read answered.
  */
-export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, showWork, foot }: {
+export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, revision, showWork, foot, returnRow }: {
   a: Assignment; course: ReactNode | null; slot?: number; kind: RowKind; now: Date; line?: ReactNode;
-  extension?: ExtensionNote | null; submitted?: Submitted | null;
+  extension?: ExtensionNote | null; submitted?: Submitted | null; revision?: Pick<ReturnedWork, "dueAt"> | undefined;
   /** STU-R14: E-3 only, the work kind and the mentor from the server's answer. */
   showWork?: boolean;
   /** DIZ-POPIS-RADOVI: what stays open under the card (the work's figures and stages on "Moji radovi"). */
   foot?: ReactNode;
+  /** Only the works list restores the row after navigating away. */
+  returnRow?: boolean;
 }) {
   const { base } = useHost();
-  const due = effectiveDue(a.dueAt, a.extendedDueAt);
+  const due = revision ? revision.dueAt ?? "" : effectiveDue(a.dueAt, a.extendedDueAt);
   const near = kind === "submitted" ? null : nearTag(due, now);
-  const deadline = deadlineTagOf({ submitted: kind === "submitted", dueAt: due, extended: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "", originalDueAt: a.dueAt }, now.getTime());
-  const action = ROW_ACTION[kind];
+  const deadline = deadlineTagOf({ submitted: kind === "submitted", dueAt: due, extended: !revision && typeof a.extendedDueAt === "string" && a.extendedDueAt !== "", originalDueAt: a.dueAt }, now.getTime());
+  const action = revision ? { label: homeText.next.revise, primary: true } : ROW_ACTION[kind];
   const route = kind === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.id)}/predaja/potvrda` : kind === "notice" ? `/student/zadatak/${encodeURIComponent(a.id)}` : `/student/radni-prostor/${encodeURIComponent(a.id)}`;
-  const extended = typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" && kind !== "submitted";
+  const extended = !revision && typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" && kind !== "submitted";
   const work = showWork === true ? workMeta(a) : null;
   const whenId = `kad-${a.id}`;
   const late = deadline?.kind === "late";
@@ -138,11 +143,17 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
   // the title, one line (the course, the state, the deadline and its tags, an extension's history), the pin beside
   // the link and the time left under it. The facts and the link's name and description are the same as before.
   return (
-    <TaskCard as="li" marks={{ "data-row-kind": kind, "data-id": a.id }} slot={slot}leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
+    <TaskCard as="li" marks={{ "data-row-kind": kind, "data-id": a.id, ...(returnRow ? { "data-return-row": a.id } : {}) }}
+      slot={slot} leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
       meta={<>
         {course}
         {work === null ? null : <span data-work-meta>{work}</span>}
-        {line ?? (kind === "submitted" ? <span>{submittedLine(submitted, whenHr)}</span> : whenHr(due) === "" ? null : <span>{t.dueLabel.replace("{time}", whenHr(due))}</span>)}
+        {revision ? <>
+          <span>{homeText.revisionState}</span>
+          {whenHr(due) && <span>{homeText.revisionDue.replace("{due}", whenHr(due))}</span>}
+          {submitted && <a className={own.previousReceipt} href={appHref(base, rowRoute({ id: a.id, kind: "predano" }))}
+            aria-label={t.openNamed.replace("{action}", homeText.previousReceipt).replace("{title}", a.title)}>{homeText.previousReceipt}</a>}
+        </> : line ?? (kind === "submitted" ? <span>{submittedLine(submitted, whenHr)}</span> : whenHr(due) === "" ? null : <span>{t.dueLabel.replace("{time}", whenHr(due))}</span>)}
         {line === undefined && near !== null ? <Tag tone="warn">{near}</Tag> : null}
         {deadline === null ? null : <Tag tone={late ? "warn" : "neutral"}>{deadline.text}</Tag>}
         {line === undefined && kind === "notice" ? <span className={own.noticePill}>{t.noticeFirst}</span> : null}
@@ -177,14 +188,16 @@ export function EnrollLink({ base }: { base: Base }) {
 /** One course of "Moji kolegiji"; its name is an h3 under a semester heading and an h2 in the flat list. */
 // Daniel 8. 12. (DIZ-KARTICE-KOLEGIJI): each course is the "Moji zadaci" card in its course hue: the next deadline's
 // leaf, the name, one line (year, ECTS, groups, the next task and the progress), "Otvori kolegij" and the time left.
-function MyCourseCard({ c, states, now, heading }: { c: Course; states: Parameters<typeof CourseSummary>[0]["states"]; now: Date; heading: 2 | 3 }) {
+function MyCourseCard({ c, states, now, heading, revisions, submitted }: {
+  revisions: ReadonlyMap<string, ReturnedWork>; submitted: ReadonlyMap<string, Submitted> | undefined;
+  c: Course; states: Parameters<typeof CourseSummary>[0]["states"]; now: Date; heading: 2 | 3 }) {
   const { base } = useHost();
   const id = `kolegij-${c.id}`;
   const [open, onChange] = useReturnState("courses:card:" + c.id, false);
   const next = nextDeadline(c, states, now);
   const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
-    <li><section aria-labelledby={id}>
+    <li className={own.courseRow} data-return-row={`course:${c.id}`}><section aria-labelledby={id}>
       <TaskCard
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}
@@ -194,7 +207,7 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
         detailsId={`zadaci-${c.id}`}
         details={c.assignments.length ? (
           <TaskCardList label={c.name}>
-            {c.assignments.map(a => <TaskItem key={a.id} a={a} course={null}
+            {c.assignments.map(a => <TaskItem key={a.id} a={a} course={null} returnRow revision={revisions.get(a.id)} submitted={submitted?.get(a.id) ?? null}
               kind={rowKind(a.noticeFirst, states?.get(a.id) ?? null)} now={now} />)}
           </TaskCardList>
         ) : undefined}
@@ -218,11 +231,13 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
 
 export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }) {
   const { base } = useHost();
-  const [read, retry] = useCoursesRead(true);
+  const [source, retry] = useCoursesRead(true);
+  const { revisions, settled } = useCourseRevisionState(source);
+  const read = source?.kind === "ready" ? { ...source, ...revisionView(source.courses, source.states, revisions) } : source;
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
   const focus = useAppearance().look === "Focus";
-  useReturnScroll(shown);
+  useReturnScroll(shown && settled);
   const [target, setTarget] = useReturnState("courses:target", "");
   const groups = shown && !focus ? bySemester(read.courses) : null;
   return (
@@ -239,7 +254,7 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
           Math.max(0, read.courses.findIndex(c => c.id === target)),
           index => setTarget(read.courses[index]!.id),
         ]}>
-          {courses => <TaskCardList label={home.courses}>{courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />)}</TaskCardList>}
+          {courses => <TaskCardList label={home.courses}>{courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} revisions={revisions} submitted={read.submitted} now={now} heading={2} />)}</TaskCardList>}
         </FocusList>
       ) : null}
       {shown && groups !== null ? groups.map((g) => {
@@ -251,7 +266,7 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
               <span className={own.semesterMeta}>{groupSummary(g.courses)}</span>
             </div>
             <TaskCardList label={g.semester === null ? t.semesterOther : coursePageText.semester[g.semester]}>
-              {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={3} />)}
+              {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} revisions={revisions} submitted={read.submitted} now={now} heading={3} />)}
             </TaskCardList>
           </section>
         );

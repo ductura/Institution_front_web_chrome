@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, LinkArrow, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useRef, useState, type FormEvent } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../../context";
 import pageStyles from "../../operator-page.module.css";
+import { SECURITY_KEY } from "../../paths";
 import { consumptionMessages as t } from "./messages.hr";
 import { BACK_TO_MEASURES } from "./path";
 import { readUsage, type UsageData, type UsageRead } from "./read";
@@ -43,10 +44,10 @@ const columns: DataTableColumn<UsageRow>[] = [
 ];
 
 /**
- * NF-O-POTROSNJA-WEB: "Potrošnja po ustanovi" for the operator (and the faculty's administrator, for their own
- * institution: the server answers 403/404 for another). A table by institution and month from
- * ops.institution-usage.get, through the shared client, with a warning at 80 % of the seats or at the
- * assistant's limit. Aggregates only: no person, no content of a work, no share of AI, no judgment (PRODUCT §5).
+ * NF-O-POTROSNJA-WEB: "Potrošnja po ustanovi" for the operator with a confirmed security key (the server
+ * answers 403 to every other account). A table by institution and month from ops.institution-usage.get, through
+ * the shared client, with a warning at 80 % of the seats or at the assistant's limit. Aggregates only: no person,
+ * no content of a work, no share of AI, no judgment (PRODUCT §5).
  */
 export function ConsumptionPage() {
   const { base, role } = useHost();
@@ -100,7 +101,12 @@ export function ConsumptionPage() {
           </form>
         </Card>
         {view === null && <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />}
-        {view !== null && allRefused && <Card title={t.table} level={2} error={t.deniedAll} />}
+        {view !== null && allRefused && (
+          <>
+            <Card title={t.table} level={2} error={t.deniedAll} />
+            <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
+          </>
+        )}
         {view !== null && allDown && (
           <>
             <Card title={t.table} level={2} error={t.unavailableAll} />

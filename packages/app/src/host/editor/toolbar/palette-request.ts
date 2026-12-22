@@ -1,8 +1,10 @@
-// ED-CIJELI (toolbar2.js CMD): the palette's "Sadržaj na listu" and "Diktiraj" act on state the toolbar owns (the per-work
+// ED-CIJELI (toolbar2.js CMD): the palette's "Sadržaj na listu" and others act on state the toolbar owns (the per-work
 // sheet-toc key, the speech control), so the palette asks through this event and the toolbar answers while it can.
 import { useEffect, useRef } from "react";
 
-export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "prevChange" | "characters";
+export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "prevChange" | "characters" | "diff" | "citation"
+  // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries answered by the toolbar's own hosts (sample-c-answers.tsx).
+  | "link" | "formula" | "inlineFormula" | "chem" | "codeBlock" | "pageBreak" | "workParts" | "cover" | "marker" | "caseMenu" | "editTable";
 
 const EVENT = "ductura:toolbar-palette-request";
 const offers = new Map<ToolbarPaletteRequest, number>();

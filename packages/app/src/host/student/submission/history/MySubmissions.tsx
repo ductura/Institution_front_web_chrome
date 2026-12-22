@@ -4,9 +4,10 @@ import Rounds from "../../../shared/rounds/Rounds";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the one in force with its receipt, a withdrawn one with its signed confirmation of withdrawal.
-import { Button, Card, LinkArrow } from "@ductura/ui";
+import { Button, LinkArrow } from "@ductura/ui";
 
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
+import ReceiptSection from "./ReceiptSection";
 import StepLink from "../steps/StepLink";
 import type { SignedWithdrawalReceipt, WithdrawalReceipt } from "../withdraw/contract";
 import { receiptFile } from "../withdraw/model";
@@ -15,7 +16,7 @@ import { historyText as t } from "./messages.hr";
 import { historyRows } from "./model";
 import styles from "./history.module.css";
 
-/** The signed withdrawal from the history, saved as the withdrawal card saves it; no request is made. */
+/** The signed withdrawal from the history, saved as the withdrawal section saves it; no request is made. */
 function save(receipt: SignedWithdrawalReceipt): void {
   const { withdrawalId, assignmentId, withdrawnAt } = receipt.payload;
   const summary: WithdrawalReceipt = { withdrawalId, assignmentId, revision: null, withdrawnAt, signature: receipt.signature.signatureBase64Url, envelope: receipt };
@@ -28,17 +29,17 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
   if (read.kind === "session-expired") return null;
   if (read.kind === "nepoznato") {
     return (
-      <Card level={2} title={t.title}>
+      <ReceiptSection title={t.title}>
         <p role="alert">{t.unavailable}</p>
         <p><Button tone="quiet" onClick={onRetry}>{t.retry}</Button></p>
-      </Card>
+      </ReceiptSection>
     );
   }
   const rows = historyRows(read.history.events);
   if (rows.length === 0) return <p>{t.empty}</p>;
   return (
-    <Card level={2} title={t.title}>
-      <Rounds events={read.history.events} />
+    <ReceiptSection title={t.title}>
+      <div className={styles.rounds}><Rounds events={read.history.events} /></div>
       <ul className={styles.timeline} data-testid="my-submissions" role="list">
         {rows.map((row) => (
           <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
@@ -69,6 +70,6 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
           </li>
         ))}
       </ul>
-    </Card>
+    </ReceiptSection>
   );
 }

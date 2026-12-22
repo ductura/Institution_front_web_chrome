@@ -12,7 +12,8 @@ export const leftHr = {
     subheading: "Podnaslov",
     position: "Položaj",
     end: "Na kraju rada",
-    before: (heading: string) => `Prije · ${heading}`,
+    before: (heading: string) => `Prije: ${heading}`,
+    endOfWork: "Kraj rada",
     add: "Dodaj",
     cancel: "Odustani",
     required: "Upišite naslov.",
@@ -105,12 +106,15 @@ export const leftHr = {
     addInRail: "+ Teza ili istraživačko pitanje",
     railTitle: "Jedna rečenica: što rad tvrdi ili pita?",
     edit: "Uredi tezu",
+    save: "Spremi",
+    cancel: "Odustani",
     hint: "Vidite samo Vi; ne ulazi u tekst ni izvoz.",
     empty: "Pitanje rada nije zapisano.",
   },
   title: { none: "Rad još nema naslova." },
   requirements: {
     heading: "Opseg poglavlja",
+    close: "Zatvori",
     met: "u opsegu",
     below: (min: number) => `još najmanje ${min}`,
     above: (max: number) => `iznad ${max}`,
@@ -136,7 +140,7 @@ export const leftHr = {
   stash: {
     stashSelection: "Odloži označeni tekst",
     selectFirst: "Označite tekst u poglavlju da ga odložite.",
-    empty: "Označite tekst i odaberite „Odloži” u izborniku Više.",
+    empty: "Označite tekst i odaberite „Odloži” uz odabrani tekst ili u prozoru Svi alati.",
     restore: "Vrati u tekst",
     remove: "Obriši",
     stashed: "Tekst je odložen.",
@@ -174,6 +178,8 @@ export const leftHr = {
     view: "Prikaz",
     /** The work's start, from the "Sadržaj rada" head (the work's name stands in the title). */
     toTop: (title: string) => (title === "" ? "Na početak rada" : `Na početak rada: ${title}`),
+    /** ED-RASPORED (layout c): the row over a group's page that leads back to the chapters. */
+    back: "Sadržaj rada",
   },
   /** STUD-2 (package `.leftRows`): the three rows under the chapters that hold every lower part of the column. */
   groups: {
@@ -181,8 +187,14 @@ export const leftHr = {
     notes: "Moje bilješke",
     history: "Povijest rada",
   },
-  /** STUD-2: the faculty card; it opens the student's works. */
-  faculty: (title: string) => `${title}, moji radovi`,
+  /** ED-RASPORED (layout b, sample `.filters`): the same three groups as tabs on one line. */
+  groupTabs: {
+    structure: "Struktura",
+    notes: "Bilješke",
+    history: "Povijest",
+  },
+  /** STUD-2: the faculty card opens the student's works or the teacher's courses. */
+  faculty: (title: string, destination = "moji radovi") => `${title}, ${destination}`,
   /** STUD-2 (coordinator 13. 12., no dots): the card's second line, "<kind>, <course>", or whichever of the two is known. */
   facultySub: (kind?: string, program?: string) => [kind, program].filter(Boolean).join(", "),
   deadlines: {
@@ -228,4 +240,10 @@ export const leftHr = {
     wholeWork: "Cjelina rada",
     wholeWorkHint: "Zapažanja o radu kao cjelini dolaze s pregledom.",
   },
+  /** ED-OGL-5 (sample `entry resume`): the first row of the Rad panel. */
+  resumeEntry: {
+    title: "Nastavi gdje si stao/la",
+    hint: (number: string, title: string) => `Poglavlje ${number} ${title}`.trim(),
+  },
 } as const;
+

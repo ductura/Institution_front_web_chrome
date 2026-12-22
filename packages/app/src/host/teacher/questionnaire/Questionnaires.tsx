@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Checkbox, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField, formatDate } from "@ductura/ui";
+import { Button, Checkbox, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { courseSlot } from "../../student/home/desk";
 import { leafOf } from "../../student/home/taskCard";
 import { LoadAlert } from "../../states/States";
@@ -17,13 +18,17 @@ import {
 } from "./model";
 import { questionnaireMessages as text } from "./messages.hr";
 import styles from "./questionnaire.module.css";
+import desk from "../../student/home/TasksDesk.module.css";
 
-/** "12. studenoga 2026." for an ISO day; anything else is shown as it came. */
-export function longDay(iso: string): string {
+/**
+ * "12. studenoga 2026." for an ISO day; anything else is shown as it came. A calendar day is read at UTC midnight,
+ * which is the same day in every zone the region allows (none is west of UTC), so only the date shape follows the stamp.
+ */
+export function longDay(iso: string, stamp: Stamp = DEFAULT_STAMP): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (m === null) return iso;
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return date.getUTCMonth() !== Number(m[2]) - 1 || date.getUTCDate() !== Number(m[3]) ? iso : formatDate(date, "hr");
+  return date.getUTCMonth() !== Number(m[2]) - 1 || date.getUTCDate() !== Number(m[3]) ? iso : stamp.date(date);
 }
 
 type Mode =
@@ -350,8 +355,8 @@ export function CourseQuestionnaires({ courseId, courseName }: { courseId: strin
   const port = useMemo(() => questionnairePort(createApi()), []);
   return (
     <div>
-      <Button type="button" tone="quiet" aria-label={`${text.title}, ${courseName}`} aria-expanded={open} aria-controls={panelId}
-        onClick={() => setOpen(!open)}>{text.title}</Button>
+      <button type="button" className={desk.more} aria-label={`${text.title}, ${courseName}`} aria-expanded={open} aria-controls={panelId}
+        onClick={() => setOpen(!open)}>{text.title}<svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
       <div id={panelId} hidden={!open}>
         {open && <QuestionnairePanel courseId={courseId} courseName={courseName} port={port}
           onSignedOut={() => goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"))} exportHref={(id) => appHref(base, exportPath(id))} />}

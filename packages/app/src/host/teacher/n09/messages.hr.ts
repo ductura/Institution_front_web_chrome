@@ -1,3 +1,4 @@
+import type { ChangeKind } from "./display";
 // N-09 "Reprodukcija rada" (WEB-2159, PARITET N-09): interface text as in the prototype and INVENTAR-nastavnik 3.10.
 import { pluralHr } from "@/lib/i18n/hr";
 
@@ -16,7 +17,6 @@ export const n09Messages = {
     summary: "Natrag na sažetak procesa",
     comparison: "Natrag na usporedbu",
     studio: "Natrag u Studio",
-    teacherView: "Natrag na nastavnički prikaz",
     receipt: "Natrag na predani rad",
     submitted: "Natrag na predani rad",
     submission: "Natrag na pregled prije predaje",
@@ -63,6 +63,12 @@ export const n09Messages = {
   sourceLead: "izvor ove promjene:",
   sourceTyped: "utipkano",
   sourcePasted: "zalijepljeno",
+  // PASTE-IZVOR: an observation of the editor about the clipboard, with the note that it proves no authorship.
+  sourcePastedFrom: {
+    word: "zalijepljeno, editor opazio: uređivač teksta (nije dokaz autorstva)",
+    web: "zalijepljeno, editor opazio: web (nije dokaz autorstva)",
+    other: "zalijepljeno, editor opazio: običan tekst (nije dokaz autorstva)",
+  },
   sourceGap: "praznina u zapisu",
   footNotesLabel: "Bilješke",
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
@@ -151,3 +157,176 @@ export const n09Messages = {
   popKeyNote: "Podignuti broj u tekstu",
   popKeyNoteNote: "Bilješka. Njezin tekst stoji na dnu lista.",
 } as const;
+
+// Strings of the replay's display tools (REP-5): "Aa", "Samo tekst", "Prati promjenu", "Prati promjene" and the phone's change row.
+
+export const displayMessages = {
+  showOrigin: "Pokaži nastanak",
+  sentenceTitle: "Nastanak rečenice",
+  sentenceChoose: "Odaberite rečenicu iz prikazanog odlomka",
+  sentenceBefore: "Prije",
+  sentenceAfter: "Poslije",
+  sentenceSlider: "Promjene odabrane rečenice",
+  sentenceJump: (n: number) => `Prikaži promjenu ${n} u radu`,
+  sentencePartial: "Raniji oblik ove rečenice nije moguće pouzdano povezati s prikazanim tekstom.",
+  sentenceEmpty: "Do ovog koraka nema izdvojenih promjena za ovu rečenicu.",
+  tint: "Istakni tipkanje zelenom bojom",
+  lookTitle: "Izgled prikaza",
+  lookPalette: "Tema",
+  palette: { graphite: "Grafit i zlato", studio: "Studio I", "studio-ii": "Studio II", plum: "Šljiva i bakar", ice: "Tinta i led", linen: "Lan i maslina" },
+  lookFrame: "Okvir",
+  lookFrameDark: "Grafit",
+  lookFrameLight: "Svijetli",
+  lookSheet: "List",
+  lookSheetLight: "Papir",
+  lookSheetDark: "Tamni",
+  lookSize: "Veličina teksta",
+  lookPercent: (zoom: number): string => `${Math.round(zoom * 100)} %`,
+  lookNote: "Izgled mijenja samo ovaj prikaz. Tekst rada ostaje isti.",
+  dialogClose: "Zatvori",
+  textOnlyOff: "Prikaži tijek pisanja",
+  follow: "Prati promjenu",
+  paragraphTitle: (ordinal: number | null): string => (ordinal === null ? "Prati promjene, obrisani odlomak" : `Prati promjene, odlomak ${ordinal}`),
+  paragraphHint: "Odaberite za pregled nastanka ovog dijela.",
+  paragraphOnly: "Reproduciraj samo ovaj odlomak",
+  paragraphOnlyNote: "Samo promjene ovog odlomka",
+  paragraphWhole: "Natrag na cijeli rad",
+  paragraphWholeNote: "Sve promjene redom",
+  paragraphChanges: "Promjene ovog odlomka",
+  paragraphNone: "Ovaj odlomak nema promjena u zapisu.",
+  paragraphChange: (n: number): string => `Promjena ${n}`,
+  kind: { replace: "Zamjena teksta", insert: "Umetanje teksta", paste: "Lijepljenje teksta", remove: "Brisanje teksta" } satisfies Record<ChangeKind, string>,
+  rowLabel: "Trenutačna promjena",
+  rowStart: "Početak",
+  rowStartNote: "Otvori tijek pisanja",
+  rowParagraph: (kind: string, ordinal: number | null): string => (ordinal === null ? kind : `${kind}, odlomak ${ordinal}`),
+  drawerOpen: "Otvori tijek pisanja",
+  drawerClose: "Zatvori tijek pisanja",
+} as const;
+
+// The right panel "Tijek pisanja" of the replay (REP-3): tabs, change list, words, sessions, bookmarks. No separator dots.
+
+export const panelMessages = {
+  tabsLabel: "Prikaz tijeka pisanja",
+  tabChanges: "Promjene",
+  tabWords: "Riječi",
+  tabSessions: "Sesije",
+  tabBookmarks: "Oznake",
+  tabCount: (label: string, count: number): string => `${label}, ${count}`,
+
+  // Changes
+  listLabel: "Zapis promjena po skupinama",
+  noChanges: "Nema promjena za prikaz.",
+  kindStudio: "Iz Studija",
+  kindType: "Utipkavanje",
+  kindPaste: "Lijepljenje",
+  kindDelete: "Brisanje",
+  kindReplace: "Zamjena teksta",
+  kindFormat: "Oblikovanje",
+  paragraph: (ordinal: number | null): string => (ordinal === null ? "Obrisani odlomak" : `Odlomak ${ordinal}`),
+  session: (n: number): string => `Sesija ${n}`,
+  /** "Lijepljenje, Odlomak 2, promjena 235": the name of a change entry for a screen reader. */
+  entryName: (title: string, where: string, first: number, last: number): string =>
+    `${title}, ${where}, ${first === last ? `promjena ${first}` : `promjene ${first} do ${last}`}`,
+  range: (first: number, last: number): string => (first === last ? `${first}` : `${first}–${last}`),
+  removedMark: "−",
+  insertedMark: "+",
+  before: "Prije",
+  after: "Poslije",
+  beforeLabel: "Prikaži stanje prije ove promjene",
+  afterLabel: "Prikaži stanje poslije ove promjene",
+  repeat: "Ponovi",
+  repeatLabel: "Ponovi ovu promjenu",
+  showEarlier: "Prikaži ranije promjene",
+
+  // Words
+  wordsLead: "Odaberite riječ za skok na njezinu promjenu. Precrtane riječi vode na brisanje, podcrtane su zalijepljene.",
+  wordsEmpty: "U ovom radu nema riječi za prikaz.",
+  wordKindText: "Dodano",
+  wordKindPaste: "Zalijepljeno",
+  wordKindDelete: "Uklonjeno",
+  wordLabel: (kind: string, word: string, change: number): string => `${kind}: ${word}, promjena ${change}`,
+  moreWords: "Prikaži još riječi",
+  wholeWork: "Cijeli rad",
+
+  // Sessions
+  sessionsEmpty: "Ovaj zapis ne nosi sesije.",
+  sessionsLead: "Odaberite naziv za skok na početak sesije, a gumb uz njega za reprodukciju samo te sesije.",
+  sessionJump: (n: number, date: string): string => `Sesija ${n}, ${date}`,
+
+  // Bookmarks
+  addBookmark: "Dodaj oznaku",
+  removeBookmark: "Ukloni oznaku",
+  addBookmarkTitle: "Dodaj oznaku (B)",
+  bookmarksEmptyTitle: "Označite promjenu",
+  bookmarksEmpty: "Vratite se na odabrano mjesto tijekom razgovora o radu. Oznake ostaju samo dok je ova stranica otvorena.",
+  bookmarksLead: "Oznake ostaju dostupne samo dok je ova stranica otvorena.",
+  bookmarkRow: (n: number, where: string): string => `Promjena ${n}, ${where}`,
+  removeBookmarkN: (n: number): string => `Ukloni oznaku ${n}`,
+  bookmarkCount: (n: number): string => `${n} ${pluralHr(n, "oznaka", "oznake", "oznaka")}`,
+} as const;
+
+// Strings of the replay rail (REP-2): the session labels, the three kinds of mark, the packs, the preview and the legend.
+
+export const railMessages = {
+  /** The label of a session over the track, and its short form where the segment is narrower than 56 px. */
+  sessionLabel: (n: number): string => `Sesija ${n}`,
+  sessionShort: (n: number): string => `S${n}`,
+  jumpToSession: (n: number): string => `Skoči na sesiju ${n}`,
+  markReplace: (n: number, chars: string): string => `Zamjena, promjena ${n}, ${chars}`,
+  pack: (count: number, from: number, to: number): string => `${count} bliske promjene, od ${from} do ${to}`,
+  packPicker: "Bliske promjene",
+  legendLabel: "Vrste oznaka",
+  legendPaste: "Lijepljenje",
+  legendDelete: "Brisanje",
+  legendReplace: "Zamjena",
+  legendRestore: "Vraćanje verzije",
+  legendStudio: "Iz Studija",
+  legendSuggestion: "Prihvaćen prijedlog",
+  legendEmpty: "Nema takvih oznaka u ovom radu.",
+  note: "Ritam pisanja ne govori ništa o autorstvu ni o trudu.",
+  previewStart: "Stanje prije prve promjene",
+  previewChange: (n: number): string => `Promjena ${n}`,
+  previewNear: (count: number): string => `Bliske promjene, ${count}`,
+  kindPaste: "Lijepljenje",
+  kindDelete: "Brisanje",
+  kindReplace: "Zamjena",
+  chars: n09Messages.chars,
+} as const;
+
+// REP-4: the words of the search dialog, the help dialog and the shortcuts, as in the prototype's own dialogs.
+export const searchMessages = {
+  searchTitle: "Pretraži zapis",
+  searchLabel: "Traži riječi u zapisu",
+  searchPlaceholder: "Riječ ili dio rečenice",
+  searchHint: "Pretražite i izraze koji su poslije obrisani. Rezultati idu do predaje rada.",
+  noResults: "Nema rezultata za ovaj izraz.",
+  resultsCount: (total: number, shown: number): string => (shown < total ? `Broj rezultata: ${total}, prikazano prvih ${shown}` : `Broj rezultata: ${total}`),
+  added: "Dodano",
+  removed: "Uklonjeno",
+  /** "Odlomak 2, promjena 235, uklonjeno": the paragraph, the change and what the change did to the words, no separator sign. */
+  hitWhere: (ordinal: number | null, index: number, removed: boolean): string =>
+    `${ordinal === null ? "Obrisani odlomak" : `Odlomak ${ordinal}`}, promjena ${index}, ${removed ? "uklonjeno" : "dodano"}`,
+  close: "Zatvori",
+  helpTitle: "Pomoć i prečaci",
+  helpKeys: "Tipkovnica",
+  helpButtonNote: "Kad je odabran gumb, razmaknica aktivira taj gumb.",
+  helpNote: "Prečaci ne rade dok pišete u polju za unos.",
+} as const;
+
+type Shortcut = { label: string; keys: readonly string[] };
+
+/** The shortcuts in the order the help lists them; the same keys `keyAction` (model.ts) takes. */
+export const SHORTCUTS: readonly Shortcut[] = [
+  { label: "Pokreni ili pauziraj", keys: ["Razmak"] },
+  { label: "Korak unatrag ili naprijed", keys: ["←", "→"] },
+  { label: "Prethodna ili sljedeća oznaka", keys: ["Shift", "←", "→"] },
+  { label: "Početak ili kraj", keys: ["Home", "End"] },
+  { label: "Reproduciraj od početka", keys: ["R"] },
+  { label: "Pretraži zapis", keys: ["/"] },
+  { label: "Dodaj ili ukloni oznaku", keys: ["B"] },
+  { label: "Samo tekst", keys: ["F"] },
+  { label: "Pomoć i prečaci", keys: ["?"] },
+  { label: "Prati promjene odlomka", keys: ["Enter"] },
+  { label: "Zatvori prikaz", keys: ["Esc"] },
+];

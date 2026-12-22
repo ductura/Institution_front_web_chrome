@@ -121,8 +121,10 @@ describe("text size on the screen", () => {
       { id: "textSmaller", label: t.textSmaller, disabled: false },
       { id: "textLarger", label: `${t.textLarger} (100 %)`, disabled: false },
     ]);
-    expect(textSizeItems(0.9)[0]!.disabled).toBe(true);
-    expect(textSizeItems(1.5)[1]!.disabled).toBe(true);
+    expect(textSizeItems(0.85)[0]!.disabled).toBe(true);
+    expect(textSizeItems(0.9)[0]!.disabled).toBe(false);
+    expect(textSizeItems(1.7)[1]!.disabled).toBe(true);
+    expect(textSizeItems(1.5)[1]!.disabled).toBe(false);
   });
 
   it("puts the size on <html> and leaves no trace at 100 %", () => {

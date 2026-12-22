@@ -5,7 +5,7 @@ on:
       device:
         description: Uređaj za ručnu provjeru
         type: choice
-        options: [both, iphone, samsung, iphone-replay, iphone-editor, samsung-editor]
+        options: [both, iphone, samsung, iphone-replay, iphone-editor, samsung-editor, iphone-notifications, iphone-teacher]
         default: both
       replay_pr:
         description: Broj otvorenog PR-a za iphone-replay (prazno za main)
@@ -85,6 +85,10 @@ jobs:
           cd packages/app
           if [[ "${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}" == true ]]; then
             node e2e/browserstack/build.mjs editor
+          elif [[ "${{ inputs.device == 'iphone-teacher' }}" == true ]]; then
+            node e2e/browserstack/build.mjs teacher
+          elif [[ "${{ inputs.device == 'iphone-notifications' }}" == true ]]; then
+            node e2e/browserstack/build.mjs notifications
           else
             node e2e/browserstack/build.mjs
           fi
@@ -108,7 +112,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        phone: ${{ fromJSON((inputs.device == 'iphone' || inputs.device == 'iphone-replay' || inputs.device == 'iphone-editor') && '["iphone"]' || (inputs.device == 'samsung' || inputs.device == 'samsung-editor') && '["samsung"]' || '["iphone","samsung"]') }}
+        phone: ${{ fromJSON((inputs.device == 'iphone' || inputs.device == 'iphone-teacher' || inputs.device == 'iphone-notifications' || inputs.device == 'iphone-replay' || inputs.device == 'iphone-editor') && '["iphone"]' || (inputs.device == 'samsung' || inputs.device == 'samsung-editor') && '["samsung"]' || '["iphone","samsung"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,9 +125,11 @@ jobs:
           path: packages/app/test-results/browserstack
       - name: Test on a physical device
         env:
+          TEACHER_ONLY: ${{ inputs.device == 'iphone-teacher' }}
+          NOTIFICATIONS_ONLY: ${{ inputs.device == 'iphone-notifications' }}
           EDITOR_ONLY: ${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}
           REPLAY_ONLY: ${{ inputs.device == 'iphone-replay' }}
-          STAGING_URL: ${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}
+          STAGING_URL: ${{ inputs.device != 'iphone-teacher' && inputs.device != 'iphone-notifications' && inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
         run: node scripts/ci/browserstack.mjs ${{ matrix.phone }}

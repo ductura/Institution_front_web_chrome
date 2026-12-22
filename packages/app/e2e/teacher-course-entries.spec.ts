@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { settle, BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -25,9 +26,9 @@ const person = (studentId: string, givenName: string) => ({ studentId, givenName
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 async function teacher(page: Page, { students = true } = {}) {
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json({
     role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [],
@@ -73,20 +74,54 @@ async function axe(page: Page) {
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
+for (const width of [320, 390]) {
+  test(`Course picker keeps the course until explicit confirmation at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await teacher(page);
+    const second = { ...COURSE, id: "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e12",
+      name: "Metode istraživanja i primijenjena statistika u društvenim znanostima", assignments: [] };
+    await page.route("**/api/v1/teacher/courses", route => route.fulfill(json({ courses: [COURSE, second] })));
+    await page.route(`**/api/v1/courses/${second.id}/team/view`, route => route.fulfill(json({
+      role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [],
+    })));
+    await openCourse(page);
+    const select = page.getByRole("combobox", { name: "Odaberi kolegij" });
+    const open = page.getByRole("button", { name: "Otvori kolegij", exact: true });
+    await expect(select).toHaveValue(K1);
+    await expect(open).toBeDisabled();
+    await select.focus();
+    await select.selectOption(second.id);
+    await expect(select).toBeFocused();
+    await expect(open).toBeEnabled();
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
+    await expect(page.getByRole("heading", { name: COURSE.name, level: 1 })).toBeVisible();
+    await expect(open).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(open).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${second.id}`);
+    await expect(page.getByRole("heading", { name: second.name, level: 1 })).toBeVisible();
+    await expect(select).toHaveValue(second.id);
+    await expect(open).toBeDisabled();
+  });
+}
+
 test("NZ-1: every assignment of the card leads to its own screens", async ({ page }) => {
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");
-  await page.getByRole("button", { name: "Proširi sve" }).click();
-  // Daniel 9. 12.: home has one compact card per course; "Otvori kolegij" leads to the course page with the tasks.
-  await page.getByRole("link", { name: "Otvori kolegij: Ogledni kolegij ulaza" }).click();
+  const direct = page.getByRole("main").getByRole("link", { name: /^Ogledni kolegij ulaza/ });
+  await expect(direct).toHaveAttribute("href", `/aplikacija/nastavnik/moji-kolegiji/${K1}`);
+  await direct.click();
   await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // Daniel 8. 12.: "Brz put kroz radove" is the card's one link; the other entries are behind its chevron.
   await expect(page.getByRole("link", { name: "Brz put kroz radove: Ogledni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
   await page.getByRole("button", { name: "Pojedinosti zadatka: Ogledni esej" }).click();
   const entries = page.getByRole("group", { name: "Radnje zadatka: Ogledni esej" });
-  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Produljenje", "Izvoz"]);
+  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Međurokovi", "Produljenje", "Izvoz"]);
   await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
-  await expect(page.getByRole("link", { name: "Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
+  await expect(entries.getByRole("link", { name: /Međurokovi/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?medurokovi=1`);
+  await expect(page.getByRole("link", { name: "Sve predaje, Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
 });
 
 test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has passed", async ({ page }) => {
@@ -176,9 +211,19 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
 test("NZ-10: the roster says time, version and the extended deadline", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
-  const ana = page.getByTestId("n04-student").filter({ hasText: "Ana Oglednić" });
-  await expect(ana).toContainText("Predano 5. 11. 2026. u 21:14, prije roka, verzija 3, zapis je cjelovit");
-  await expect(page.getByTestId("n04-student").filter({ hasText: "Iva Oglednić" })).toContainText("Rok produljen do 20. 12. 2099. u 23:59.");
+  for (const [name, detail] of [
+    ["Ana Oglednić", "Predano 5. 11. 2026. u 21:14, prije roka, verzija 3, zapis je cjelovit"],
+    ["Iva Oglednić", "Rok produljen do 20. 12. 2099. u 23:59."],
+  ] as const) {
+    const row = page.getByTestId("n04-student").filter({ hasText: name });
+    const toggle = row.getByRole("button", { name: `Upis studenta: ${name}` });
+    const work = row.getByTestId("n04-work").filter({ hasText: detail });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(work).toBeVisible();
+    await expect(work).toContainText(detail);
+  }
 });
 
 test("NZ-1: an empty roster's „Izdaj novi kod” opens dk-h on the course card", async ({ page }) => {
@@ -258,4 +303,104 @@ for (const width of [390, 1280]) {
       expect(scroll).toBeLessThanOrEqual(0);
     });
   }
+}
+
+test("Course progress on the dashboard and submissions honours suppression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await teacher(page);
+  await page.route("**/api/v1/institution/assignments/*", route => {
+    const a = COURSE.assignments.find(item => route.request().url().endsWith(item.id))!;
+    return route.fulfill(json({
+      assignmentId: a.id, courseId: K1, title: a.title, versionNo: 1, instructions: "Upute za zadatak.",
+      workType: "seminar_paper", opensAt: a.opensAt, dueAt: a.dueAt, aiPolicy: "partially_allowed",
+      aiPurposes: ["proofreading"], evidenceProfile: "basic", importAllowed: false,
+      wordMin: 1500, wordMax: 2500, isPractice: false,
+    }));
+  });
+  let small = false;
+  await page.route(`**/api/v1/courses/${K1}/aggregate`, route => route.fulfill(json({
+    status: "available", started: 14, submitted: 8, stages: { submitted: 8, inProgress: 6, notStarted: small ? 3 : 6 },
+  })));
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+  const row = page.getByRole("main").getByRole("link", { name: /^Ogledni kolegij ulaza/ });
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toContainText("8 od 20 predano");
+  await row.click();
+  const heading = page.getByRole("heading", { name: "Predaje", exact: true });
+  await expect(heading).toBeVisible();
+  const bar = page.locator("main i[role=img]");
+  await expect(bar).toHaveAccessibleName(/Predano.*40/);
+  await expect(page.getByRole("link", { name: "Stanje kolegija" })).toHaveAttribute("href", `/aplikacija/nastavnik/moji-kolegiji/${K1}/zbirni-pregled`);
+  small = true;
+  const read = page.waitForResponse(r => r.url().endsWith("/aggregate"));
+  await page.reload();
+  await read;
+  await expect(heading).toBeVisible();
+  await expect(bar).toHaveCount(0);
+});
+
+// WEB-ANALITIKA-ZBIRNO-E2E: the aggregate page as the teacher reaches it, by the real link and back. What each
+// answer shows in detail is in CourseAggregatePage.dom.test.ts; here the built page must fit a phone in every state.
+for (const width of [320, 400]) {
+  test(`Stanje kolegija opens the aggregate and leads back, in every state, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await teacher(page);
+    const stages = (notStarted: number, inProgress: number, submitted: number) => json({
+      status: "available", started: inProgress + submitted, submitted, stages: { notStarted, inProgress, submitted },
+    });
+    let answer = stages(5, 5, 10);
+    await page.route(`**/api/v1/courses/${K1}/aggregate`, (route) => route.fulfill(answer));
+    const fits = () => expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const aggregateUrl = `/aplikacija/nastavnik/moji-kolegiji/${K1}/zbirni-pregled`;
+
+    await openCourse(page);
+    await page.getByRole("link", { name: "Stanje kolegija" }).click();
+    await expect(page).toHaveURL(aggregateUrl);
+    await expect(page.getByRole("heading", { name: `${COURSE.name}: zbirni pregled`, level: 1 })).toBeVisible();
+    const view = page.getByRole("region", { name: "Zbirni pregled kolegija", exact: true });
+    const measures = view.getByRole("list", { name: "Udjeli po stanju rada" }).getByRole("listitem");
+    // Exactly five students in a group is enough to show it.
+    await expect(measures).toHaveCount(3);
+    await expect(measures.nth(0)).toContainText("10 od 20");
+    await expect(measures.nth(1)).toContainText("5 od 20");
+    await expect(measures.nth(2)).toContainText("5 od 20");
+    await fits();
+
+    await page.goBack();
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
+    await expect(page.getByRole("heading", { name: COURSE.name, level: 1 })).toBeVisible();
+
+    // One group of four: no number and no share of any group, so the four cannot be worked out.
+    answer = stages(4, 6, 10);
+    await page.getByRole("link", { name: "Stanje kolegija" }).click();
+    await expect(measures).toHaveCount(3);
+    await expect(view.getByText("Nije prikazano", { exact: true })).toHaveCount(3);
+    await expect(view).not.toContainText(/\d/);
+    await expect(view.getByRole("progressbar")).toHaveCount(0);
+    await fits();
+
+    // The whole course below the threshold: said in words, never as zero or a percentage.
+    answer = json({ status: "suppressed" });
+    await page.reload();
+    await expect(view.getByRole("heading", { name: "Premalo studenata za prikaz" })).toBeVisible();
+    await expect(view).not.toContainText(/\d|%/);
+    await expect(view.getByRole("progressbar")).toHaveCount(0);
+    await fits();
+
+    // A failed read is a failure with a retry, not an empty course.
+    answer = json({ code: "unavailable" }, 503);
+    await page.reload();
+    await expect(view.getByRole("alert")).toHaveText("Zbirni pregled trenutačno nije dostupan.");
+    await expect(view).not.toContainText("još nema podataka");
+    await expect(view).not.toContainText(/\d|%/);
+    await fits();
+    answer = stages(5, 5, 10);
+    await view.getByRole("button", { name: "Pokušaj ponovno" }).click();
+    await expect(measures).toHaveCount(3);
+
+    await page.getByRole("main").getByRole("link", { name: "Popis studenata" }).click();
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
+    await expect(page.getByTestId("n04-student").first()).toBeVisible();
+  });
 }

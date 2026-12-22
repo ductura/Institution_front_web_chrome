@@ -3,23 +3,25 @@
 import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
 import { useReturnScroll, useReturnState } from "../shared/return-state";
-import { SearchField, searchMatcher, SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { SearchField, searchMatcher, SegmentedControl, Button, CalmRow, CalmRows, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { goToSignIn } from "@/client/api";
 import { appHref } from "@/components/index";
-import { zagrebParts } from "@/components/summary/zagreb-time";
 import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
 import { coverageMessages } from "../lekta/coverage/messages.hr";
+import { teacherImportMessages } from "../admin/isvu/teacher-import/messages.hr";
+import { announcementMessages } from "./announcements/messages.hr";
 import { usageMessages } from "./usage-metrics/messages.hr";
 import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
 import { thesisReportMessages } from "../admin/thesis-overview/report/messages.hr";
+import { MESSAGES_HR as examTermsMessages } from "../admin/faculty-exam-terms/model";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
 import { newYearMessages } from "../admin/new-year/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
@@ -28,12 +30,16 @@ import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessag
 import { courseSlot } from "../student/home/desk";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
+import { PlainFailed, PlainSection } from "./Plain";
+import { RowAction } from "./RowAction";
+import { TransferPanel } from "./mentor-transfer/TransferPanel";
+import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
   type FailedKind, type InstitutionCourse, type Read, type RoleAction, type RoleOutcome, type TeacherRoles,
 } from "./reads";
-import { chosenYear, displayName, overviewCounts, yearLabel } from "./views";
+import { chosenYear, dateOf, displayName, overviewCounts, yearLabel } from "./views";
 
 type State<T> = { kind: "loading" } | Read<T>;
 
@@ -101,10 +107,13 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
     { path: "/ustanova/nova-godina", label: newYearMessages.title },
     { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
+    { path: "/ustanova/obavijesti", label: announcementMessages.title },
     { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
     { path: "/ustanova/trag-pristupa", label: workAccessMessages.title },
     { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },
+    { path: "/ustanova/uvoz-nastavnika", label: teacherImportMessages.title },
     { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
+    { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>
@@ -161,7 +170,6 @@ const outcomeLine = (action: RoleAction, kind: RoleOutcome["kind"]): string => {
   }
 };
 
-const dateOf = (iso: string) => zagrebParts(iso)?.date ?? "";
 
 /** The two lists of "Korisnici i uloge" and the dialog that confirms or revokes a teacher role. */
 export function UsersPanel() {
@@ -173,6 +181,8 @@ export function UsersPanel() {
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
+  // The teachers last read: the transfer keeps its choice while the lists are read again after the revocation.
+  const lastConfirmed = useRef<TeacherRoles["confirmed"]>([]);
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -205,17 +215,27 @@ export function UsersPanel() {
   }, [step]);
   const feedback = line !== null && step.kind === "done" ? (
     <div ref={result} tabIndex={-1} className={styles.roleResult}>
-      {success ? <Notice><strong>{step.name}</strong> <span>{line}</span></Notice> : (
+      {success ? <p role="status"><strong>{step.name}</strong> <span>{line}</span></p> : (
         <p role="alert">{state.kind === "ok" ? line : "Radnja nije provedena."}</p>
       )}
       {transferLine !== null && <p role="note">{transferLine}</p>}
     </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}<Waiting title={h.loading} /></div>;
+  // NF-A-MENTOR-PRIJENOS-WEB: what the revoked person still holds, with the choice of who takes it over.
+  if (state.kind === "ok") lastConfirmed.current = state.value.confirmed;
+  const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
+  const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
+  const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
+    <div className={styles.transfer}>
+      <TransferPanel key={revoked.personId} fromId={revoked.personId} fromName={revoked.name} initial={openTransfer}
+        candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
+    </div>
+  ) : null;
+  if (state.kind === "loading") return <div>{feedback}{transferPanel}<PlainSection title={h.loading} busy /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
-      <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />
+      <PlainFailed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />
     </div>
   );
 
@@ -229,8 +249,9 @@ export function UsersPanel() {
   };
 
   return (
-    <div>
+    <div className={styles.groups}>
       {feedback}
+      {transferPanel}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
@@ -242,46 +263,43 @@ export function UsersPanel() {
         by={row => row.status}
         count={rows => rows.filter(row => row.person !== null).length}
         search={row => row.person ? displayName(row.person.name, t.unnamed) : ""}>
-        {rows => {
+        {(rows, _expanded, _term, mode) => {
           const names = rows.map(row => row.status);
           const people = new Set(rows.map(row => row.person));
+          // Under a group's own heading the list needs no second one.
+          const list = (heading: string, content: ReactNode) => !names.includes(heading) ? null
+            : mode === "flat" || mode === undefined ? <PlainSection title={heading}>{content}</PlainSection>
+              : <div className={styles.people}>{content}</div>;
           return <>
-      {names.includes(t.pending.heading)&&<Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
-        {pending.length === 0 ? undefined : (
-          <>
-            <p>{t.pending.note}</p>
-            <TaskCardList label={t.pending.heading}>
-              {pending.filter(p => people.has(p)).map((p) => {
-                const name = displayName(p.name, t.unnamed);
-                return (
-                  <TaskCard key={p.personId} as="li" title={name}
-                    meta={p.revokedAt ? <span>{t.pending.revokedOn} {dateOf(p.revokedAt)}</span> : undefined}
-                    action={<Button size="small" disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</Button>} />
-                );
-              })}
-            </TaskCardList>
-          </>
-        )}
-      </Card>}
-
-      {names.includes(t.confirmed.heading)&&<Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
-        {confirmed.length === 0 ? undefined : (
-          <TaskCardList label={t.confirmed.heading}>
-            {confirmed.filter(c => people.has(c)).map((c) => {
-              const name = displayName(c.name, t.unnamed);
-              return (
-                <TaskCard key={c.personId} as="li" title={name}
-                  meta={<>
-                    <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>
-                    {c.forReview ? <Tag>{t.review.mark}</Tag> : null}
-                    {c.forReview ? <span>{t.review.note}</span> : null}
-                  </>}
-                  action={<Button tone="secondary" size="small" disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</Button>} />
-              );
-            })}
-          </TaskCardList>
-        )}
-      </Card>}
+            {list(t.pending.heading, pending.length === 0 ? <p>{t.pending.empty}</p> : <>
+              <p>{t.pending.note}</p>
+              <CalmRows dense label={t.pending.heading}>
+                {pending.filter(p => people.has(p)).map((p) => {
+                  const name = displayName(p.name, t.unnamed);
+                  return (
+                    <CalmRow key={p.personId} className={styles.person} title={name}
+                      meta={p.revokedAt ? `${t.pending.revokedOn} ${dateOf(p.revokedAt)}` : undefined}
+                      actions={<RowAction opens disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</RowAction>} />
+                  );
+                })}
+              </CalmRows>
+            </>)}
+            {list(t.confirmed.heading, confirmed.length === 0 ? <p>{t.confirmed.empty}</p> : (
+              <CalmRows dense label={t.confirmed.heading}>
+                {confirmed.filter(c => people.has(c)).map((c) => {
+                  const name = displayName(c.name, t.unnamed);
+                  return (
+                    <CalmRow key={c.personId} className={styles.person} title={name}
+                      meta={<>
+                        <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>
+                        {c.forReview ? <span>{t.review.note}</span> : null}
+                      </>}
+                      trail={c.forReview ? t.review.mark : undefined}
+                      actions={<RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>} />
+                  );
+                })}
+              </CalmRows>
+            ))}
           </>;
         }}
       </Grouped>
@@ -295,14 +313,14 @@ export function UsersPanel() {
         actions={unknown ? (
           <>
             <Button onClick={check}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={leave}>{t.close}</Button>
+            <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
           </>
         ) : (
           <>
             <Button busy={working} onClick={() => void send()}>
               {revoking ? t.revokeAction : t.confirmAction}
             </Button>
-            <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
+            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
           </>
         )}
       >

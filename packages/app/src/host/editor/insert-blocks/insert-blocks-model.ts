@@ -2,6 +2,7 @@
 // Everything here is a command over the v4 schema (a v3 sheet has none of these nodes); nothing is stored by itself,
 // the work's ordinary save path writes the document.
 import type { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection } from "@tiptap/pm/state";
 
 import { asCarry } from "@/components/editor/origin/origin-tracker";
@@ -13,7 +14,7 @@ export type BlocksAvailability = { enabled: true } | { enabled: false; reason: s
 /** The blocks exist only in a v4 work whose schema holds them. */
 export function supportsBlocks(editor: Editor, schemaVersion: number | undefined): boolean {
   const n = editor.schema.nodes;
-  return schemaVersion === 4 && !!n.table && !!n.pageBreak;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!n.table && !!n.pageBreak;
 }
 export function blocksAvailability(editor: Editor | null, schemaVersion: number | undefined): BlocksAvailability {
   if (!editor || editor.isDestroyed || !supportsBlocks(editor, schemaVersion)) return { enabled: false, reason: t.disabledSchema };
@@ -21,7 +22,7 @@ export function blocksAvailability(editor: Editor | null, schemaVersion: number 
   return { enabled: true };
 }
 export function markerAvailable(editor: Editor | null, schemaVersion: number | undefined): boolean {
-  return !!editor && !editor.isDestroyed && schemaVersion === 4 && editor.schema.marks["highlight"] !== undefined && editor.isEditable;
+  return !!editor && !editor.isDestroyed && (schemaVersion === 4 || schemaVersion === 5) && editor.schema.marks["highlight"] !== undefined && editor.isEditable;
 }
 
 /** The position after the top level block the caret is in (the prototype puts new blocks there). */
@@ -31,8 +32,7 @@ function afterBlock(editor: Editor): number {
 }
 
 /** Puts an empty paragraph after the caret's block and the caret in it, so the next insert replaces it. */
-function emptySlot(editor: Editor) {
-  const at = afterBlock(editor);
+function emptySlot(editor: Editor, at = afterBlock(editor)) {
   return editor.chain().focus().insertContentAt(at, { type: "paragraph" }).setTextSelection(at + 1);
 }
 
@@ -44,8 +44,44 @@ export const DEFAULT_TABLE: TableDraft = { rows: [["", ""], ["", ""]], header: t
 export function insertTable(editor: Editor, table: TableDraft = structuredClone(DEFAULT_TABLE)): boolean {
   return emptySlot(editor).insertTable(table).run();
 }
-export function insertPageBreakAfter(editor: Editor): boolean {
-  return emptySlot(editor).insertPageBreak().run();
+export function insertPageBreakAfter(editor: Editor, target?: ManualBreak): boolean {
+  if (editor.isDestroyed || !editor.isEditable || !editor.schema.nodes.pageBreak) return false;
+  if (target) {
+    if (editor.state.doc !== target.doc) return false;
+    const node = target.doc.nodeAt(target.at);
+    if (node?.type.name !== "pageBreak") return false;
+    return emptySlot(editor, target.at + node.nodeSize).command(({ tr }) => {
+      closeHistory(tr);
+      return true;
+    }).insertPageBreak().run();
+  }
+  const selection = editor.state.selection;
+  return emptySlot(editor, selection instanceof NodeSelection && selection.$from.depth === 0
+    ? selection.to : afterBlock(editor)).insertPageBreak().run();
+}
+
+export type ManualBreak = { doc: Editor["state"]["doc"]; at: number };
+
+/** A selected break, a break immediately after the current block, or the break
+ * before the caret at the start of the next paragraph. Automatic gaps are decorations. */
+export function nearbyBreak(editor: Editor): ManualBreak | null {
+  const { doc, selection } = editor.state;
+  const { $from } = selection;
+  if (selection instanceof NodeSelection && selection.node.type.name === "pageBreak") return { doc, at: selection.from };
+  if ($from.depth !== 1 || !selection.empty) return null;
+  const after = $from.after(1);
+  if (doc.nodeAt(after)?.type.name === "pageBreak") return { doc, at: after };
+  const before = $from.before(1);
+  return $from.parentOffset === 0 && before > 0 && doc.nodeAt(before - 1)?.type.name === "pageBreak"
+    ? { doc, at: before - 1 } : null;
+}
+
+/** Never delete by an old index after a refresh, a remote edit or a change of work. */
+export function removeManualBreak(editor: Editor, target: ManualBreak): boolean {
+  if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== target.doc) return false;
+  const node = target.doc.nodeAt(target.at);
+  if (node?.type.name !== "pageBreak" || target.doc.childCount === 1) return false;
+  return editor.commands.deleteRange({ from: target.at, to: target.at + node.nodeSize });
 }
 
 /** The table the selection holds, as the dialog edits it; null when the selection is not a table. */

@@ -8,7 +8,7 @@ import { mentorshipRequestText as t } from "./messages.hr";
 export type Note = { readonly tone: "status" | "alert"; readonly text: string };
 
 /** Whether the list is read again after the action (the server decided something the page did not know). */
-export type Followup = { readonly note: Note; readonly refresh: boolean };
+export type Followup = { readonly note: Note; readonly refresh: boolean; readonly verify?: true };
 
 export function submitNote(outcome: SubmitOutcome): Followup | null {
   switch (outcome.kind) {
@@ -16,7 +16,7 @@ export function submitNote(outcome: SubmitOutcome): Followup | null {
     case "vec-postoji": return { note: { tone: "alert", text: t.alreadyOpen }, refresh: true };
     case "greska": return { note: { tone: "alert", text: t.invalid }, refresh: false };
     case "nepoznat-nastavnik": return { note: { tone: "alert", text: t.teacherGone }, refresh: true };
-    case "nepoznato": return { note: { tone: "alert", text: t.unknown }, refresh: false };
+    case "nepoznato": return { note: { tone: "alert", text: t.unknown }, refresh: false, verify: true };
     default: return null;
   }
 }
@@ -26,7 +26,7 @@ export function withdrawNote(outcome: WithdrawOutcome): Followup | null {
     case "povuceno": return { note: { tone: "status", text: t.withdrawn }, refresh: true };
     case "vec-odluceno": return { note: { tone: "alert", text: t.alreadyDecided }, refresh: true };
     case "greska": return { note: { tone: "alert", text: outcome.code === "not_found" ? t.notFound : t.invalid }, refresh: outcome.code === "not_found" };
-    case "nepoznato": return { note: { tone: "alert", text: t.unknown }, refresh: false };
+    case "nepoznato": return { note: { tone: "alert", text: t.unknown }, refresh: false, verify: true };
     default: return null;
   }
 }

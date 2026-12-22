@@ -3,14 +3,34 @@
 import type { ReactNode } from "react";
 
 import { blockRuns } from "@/components/shell/manuscript-blocks";
-import { buildElements, type Block, type Elements, type Piece } from "./model";
+import type { TextRange } from "@/components/teacher/comment-place";
+import commentStyles from "@/components/teacher/LiveWorkView.module.css";
+import type { Block, Elements, Piece } from "./model";
 import { textElementsMessages as text } from "./messages.hr";
 import styles from "./TextElements.module.css";
 
-function piece(p: Piece, i: number): ReactNode {
+// Comment offsets count UTF-16 text only. Each label keeps its link and consumes no offsets.
+// Ranges are sorted by start. Clip overlaps so that each character appears exactly once.
+function highlighted(value: string, offset: number, marks: readonly TextRange[]): ReactNode {
+  if (!marks.length) return value;
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const mark of marks) {
+    const start = Math.max(cursor, mark.start - offset);
+    const end = Math.min(value.length, mark.end - offset);
+    if (start >= end) continue;
+    if (cursor < start) parts.push(value.slice(cursor, start));
+    parts.push(<mark key={start} className={commentStyles.mark}>{value.slice(start, end)}</mark>);
+    cursor = end;
+  }
+  if (cursor < value.length) parts.push(value.slice(cursor));
+  return parts;
+}
+
+function piece(p: Piece, i: number, offset: number, marks: readonly TextRange[]): ReactNode {
   switch (p.kind) {
     case "text": {
-      let content: ReactNode = p.text;
+      let content = highlighted(p.text, offset, marks);
       if (p.marks.includes("italic")) content = <em>{content}</em>;
       if (p.marks.includes("bold")) content = <strong>{content}</strong>;
       return <span key={i}>{content}</span>;
@@ -22,8 +42,13 @@ function piece(p: Piece, i: number): ReactNode {
   }
 }
 
-function block(b: Block): ReactNode {
-  const kids = b.pieces.map(piece);
+function block(b: Block, marks: readonly TextRange[]): ReactNode {
+  let offset = 0;
+  const kids = b.pieces.map((p, i) => {
+    const child = piece(p, i, offset, marks);
+    if (p.kind === "text") offset += p.text.length;
+    return child;
+  });
   if (b.type === "heading") {
     const H = b.level === 1 ? "h2" : b.level === 2 ? "h3" : "h4";
     return <H key={b.id} data-node-id={b.id}>{kids}</H>;
@@ -33,10 +58,17 @@ function block(b: Block): ReactNode {
 }
 
 /** The text of a work with citation, open source place and footnotes drawn; read-only. */
-export function TextElementsView({ elements }: { elements: Elements }) {
+export function TextElementsView({ elements, marks = [] }: { elements: Elements; marks?: readonly TextRange[] }) {
+  const ranges = new Map<string, TextRange[]>();
+  for (const mark of marks) {
+    const group = ranges.get(mark.nodeId);
+    if (group) group.push(mark);
+    else ranges.set(mark.nodeId, [mark]);
+  }
+  for (const group of ranges.values()) group.sort((a, b) => a.start - b.start);
   const runs = blockRuns(elements.blocks.map((b) => ({ ...b, children: [] })) as never);
   const byId = new Map(elements.blocks.map((b) => [b.id, b]));
-  const draw = (id: string) => block(byId.get(id)!);
+  const draw = (id: string) => block(byId.get(id)!, ranges.get(id) ?? []);
   return (
     <>
       {runs.map((run) =>
@@ -54,5 +86,3 @@ export function TextElementsView({ elements }: { elements: Elements }) {
     </>
   );
 }
-
-export { buildElements };

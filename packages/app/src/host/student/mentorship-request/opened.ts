@@ -1,13 +1,11 @@
 // F4-MEN-R01 (odluka 4: mentorstvo otvara nastavnik): the student's notifications that a teacher opened a
 // mentorship for them (notifications.mentorship-opened.list.get), newest first. The first page only (at most
 // 50, as the server gives it); a failed read is "unavailable", never "none" (B-6).
+import type { ApiCall } from "../../shared/api-call";
 import type { MentorshipWorkType, PersonName } from "../../../../../../src/client/mentorship";
 import { WORK_TYPES } from "../../../../../../src/client/mentorship";
 
-export type OpenedCall = (
-  id: "notifications.mentorship-opened.list.get",
-  input: { params: undefined; query: undefined; body: undefined },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type OpenedCall = ApiCall<"notifications.mentorship-opened.list.get">;
 
 export type OpenedMentorship = {
   readonly id: string;
@@ -46,7 +44,7 @@ function parse(item: unknown): OpenedMentorship | null {
 
 export async function readOpened(call: OpenedCall): Promise<OpenedRead> {
   try {
-    const result = await call("notifications.mentorship-opened.list.get", { params: undefined, query: undefined, body: undefined });
+    const result = await call("notifications.mentorship-opened.list.get", { params: undefined, query: {}, body: undefined });
     if (!result.ok) return result.status === 401 ? { kind: "signedOut" } : { kind: "unavailable" };
     if (result.status !== 200 || !isRecord(result.body) || !Array.isArray(result.body.notifications)) return { kind: "unavailable" };
     const opened = result.body.notifications.map(parse);

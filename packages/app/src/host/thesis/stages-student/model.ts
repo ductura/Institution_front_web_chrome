@@ -1,5 +1,5 @@
 // WEB-V16-ETAPE-STUDENT: the pure rules of the student's "Etape" section.
-import { formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 import type { StudentMilestone } from "../../../../../../src/client/milestone-submit";
 import type { SectionRead, ThesisRole } from "../model";
@@ -22,9 +22,9 @@ export function stagesRead(
 }
 
 /** A deadline for the screen in Zagreb time, with the time of day; null when missing or not a date. */
-export function showDate(iso: string | null): string | null {
+export function showDate(iso: string | null, stamp: Stamp = DEFAULT_STAMP, deadline = false): string | null {
   if (iso === null) return null;
   const time = Date.parse(iso);
-  // "10. studenoga 2026. u 23:59": the full month, never "10. stu 2026. 23:59" (A3).
-  return Number.isNaN(time) ? null : formatDateTime(time, "hr");
+  // A deadline (`deadline`) also names the institution's clock when the person's zone differs, so a zone never moves its day.
+  return Number.isNaN(time) ? null : deadline ? stamp.deadline(time) : stamp.dateTime(time);
 }

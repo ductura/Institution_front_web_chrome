@@ -1,4 +1,6 @@
+import { NOTICE_TEMPLATE_VERSION, noticeFingerprint } from "../../../src/components/student/obavijest/notice-fingerprint";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 const PATH = `/student/zadatak/${ID}`;
@@ -6,7 +8,7 @@ const API = `**/api/v1/student/assignments/${ID}/notice`;
 const TITLE = "Ogledni seminar o kompostiranju";
 const TIME = "2026-11-03T09:20:00.000Z";
 const notice = {
-  assignmentId: ID, versionNo: 2, templateVersion: 1, title: TITLE,
+  assignmentId: ID, versionNo: 2, templateVersion: NOTICE_TEMPLATE_VERSION, title: TITLE,
   instructions: "Opišite ogledni pokus kompostiranja.",
   workType: "seminar_paper", opensAt: "2025-11-02T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading"], evidenceProfile: "basic",
@@ -15,7 +17,7 @@ const notice = {
 
 async function studentSession(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }),
   }));
 }
 
@@ -32,6 +34,8 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   let writes = 0;
   let opens = 0;
   const ackResponse = pauseResponse();
+  const fingerprint = await noticeFingerprint(notice);
+  expect(fingerprint).not.toBe(await noticeFingerprint({ ...notice, templateVersion: 1 }));
 
   await page.route(API, (route) => route.fulfill({ json: { ...notice, readAt, acknowledgedAt } }));
   // P-9 (a): opening the notice sends nothing; a request to the "read" route would be a regression.
@@ -42,7 +46,7 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   await page.route(`**/api/v1/institution/assignments/${ID}/acknowledgment`, async (route) => {
     expect(route.request().method()).toBe("POST");
     expect(route.request().postDataJSON()).toEqual({
-      versionNo: notice.versionNo, fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+      versionNo: notice.versionNo, fingerprint,
     });
     writes++;
     await ackResponse.wait;
@@ -52,6 +56,10 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
 
   await page.goto(`/aplikacija${PATH}`);
   await expect(page.getByRole("heading", { name: TITLE })).toBeVisible();
+  await expect(page.getByText(/Ako nastavnik postavi rubriku/)).toContainText("tek kada ih nastavnik objavi");
+  await expect(page.getByText(/Za predani rad koji se ocjenjuje/)).toContainText("posljednju objavljenu radnu ocjenu");
+  await expect(page.getByText(/Za predani rad koji se ocjenjuje/)).toContainText("Službena ocjena vodi se u ISVU-u");
+  await expect(page.getByText("Ni objava ocjene u Ducturi zasad nije dostupna", { exact: false })).toHaveCount(0);
   // E-6 BACK (R-22): the back link now leads to the courses screen (E-3), not the assignments list.
   await expect(page.getByRole("link", { name: "Moji kolegiji i zadaci" })).toHaveAttribute("href", "/aplikacija/student/moji-kolegiji");
   // P-8 + ASIST-S1: six lines (the Assistant line is new), with the line that a confirmation is not a consent.
@@ -97,6 +105,23 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   expect(writes).toBe(1);
 });
 
+for (const templateVersion of [1, NOTICE_TEMPLATE_VERSION + 1]) {
+  test(`template ${templateVersion} cannot display or acknowledge the template-2 notice`, async ({ page }) => {
+    await studentSession(page);
+    let writes = 0;
+    await page.route(API, (route) => route.fulfill({ json: { ...notice, templateVersion } }));
+    await page.route(`**/api/v1/institution/assignments/${ID}/acknowledgment`, (route) => {
+      writes++;
+      return route.fulfill({ json: { acknowledgedAt: TIME } });
+    });
+    await page.goto(`/aplikacija${PATH}`);
+    await expect(page.getByText("Zadatak trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /Pročitao/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Potvrdi i otvori editor" })).toHaveCount(0);
+    expect(writes).toBe(0);
+  });
+}
+
 async function ackWith(page: Page, status: number, code: string) {
   await studentSession(page);
   await page.route(API, (route) => route.fulfill({ json: { ...notice, readAt: null, acknowledgedAt: null } }));
@@ -110,12 +135,12 @@ test("a 409 on the acknowledgment names the version and reloads the notice", asy
   let version = 2;
   await ackWith(page, 409, "conflict");
   await page.route(API, (route) => route.fulfill({ json: { ...notice, versionNo: version, title: `${TITLE} (nova)`, readAt: null, acknowledgedAt: null } }));
-  await expect(page.getByText("Nova verzija uputa (prikazana je v2), još nije potvrđena")).toBeVisible();
-  await expect(page.getByText("Nastavnik je u međuvremenu objavio novu verziju")).toBeVisible();
+  await expect(page.getByText("Obavijest nije potvrđena. Prikazana verzija zadatka: v2.")).toBeVisible();
+  await expect(page.getByText("Obavijest se u međuvremenu promijenila")).toBeVisible();
   version = 3;
   await page.getByRole("button", { name: "Ponovno učitaj" }).click();
   await expect(page.getByRole("heading", { name: `${TITLE} (nova)` })).toBeVisible();
-  await expect(page.getByText("Nova verzija uputa")).toHaveCount(0);
+  await expect(page.getByText("Obavijest nije potvrđena.", { exact: false })).toHaveCount(0);
 });
 
 test("a 403 on the acknowledgment links back to the courses and stays on the notice", async ({ page }) => {

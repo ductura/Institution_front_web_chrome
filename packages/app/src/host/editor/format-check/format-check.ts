@@ -17,12 +17,13 @@ export type ItemId = "words" | "sources" | "sections" | "citations" | "font" | "
 /** `none`: the rule is not set; `rule`: a rule only the export can apply; `unavailable`: the rule has not arrived. */
 export type ItemStatus = "ok" | "deviation" | "none" | "rule" | "unavailable";
 export type FormatItem = { readonly id: ItemId; readonly status: ItemStatus; readonly values: Readonly<Record<string, string | number>> };
-export type FormatResult = { readonly items: readonly FormatItem[]; readonly deviations: number };
+export type FormatResult = { readonly items: readonly FormatItem[]; readonly deviations: number; readonly firstCitation?: { node: number; offset: number; text: string } };
 
 /** The heading that starts the list of sources; the words and the sections check leave it out of the body. */
 const LITERATURE = /^(?:\d+(?:\.\d+)*\.?\s*)?(?:literatura|popis literature|bibliografija|izvori|popis izvora|reference)\s*$/iu;
 const textOf = (node: TextNode) => node.children.map((child) => child.text).join("");
 const normal = (title: string) => title.trim().replace(/^\d+(?:\.\d+)*\.?\s*/u, "").replace(/\s+/gu, " ").toLocaleLowerCase("hr-HR");
+export const sectionKey = (title: string) => LITERATURE.test(title.trim()) ? "literatura" : normal(title);
 export const wordsOf = (text: string) => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 /** FPZG in-text citation, as src/domain/citation writes it: `(Becker, 2007: 9)`, `(Becker i Strauss, 2007a)`. */
@@ -37,7 +38,8 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
   let sources = 0;
   const headings = new Set<string>();
   const badCitations: string[] = [];
-  for (const node of nodes) {
+  let firstCitation: FormatResult["firstCitation"];
+  for (const [index, node] of nodes.entries()) {
     const text = textOf(node);
     if (node.type === "heading") {
       inLiterature = LITERATURE.test(text.trim());
@@ -52,7 +54,10 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
     body += wordsOf(text);
     for (const match of text.matchAll(CITATION_LIKE)) {
       if (PLACE_MARK.test(match[0])) continue;
-      if (!FPZG_CITATION.test(match[0])) badCitations.push(match[0]);
+      if (!FPZG_CITATION.test(match[0])) {
+        firstCitation ??= { node: index, offset: match.index, text: match[0] };
+        badCitations.push(match[0]);
+      }
     }
   }
 
@@ -65,7 +70,7 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
   items.push(rules.minSources === 0 ? { id: "sources", status: "none", values: { n: sources } }
     : sources < rules.minSources ? { id: "sources", status: "deviation", values: { n: sources, min: rules.minSources } }
     : { id: "sources", status: "ok", values: { n: sources } });
-  const missing = rules.requiredSections.filter((title) => !headings.has(LITERATURE.test(title.trim()) ? "literatura" : normal(title)));
+  const missing = rules.requiredSections.filter((title) => !headings.has(sectionKey(title)));
   items.push(rules.requiredSections.length === 0 ? { id: "sections", status: "none", values: {} }
     : missing.length > 0 ? { id: "sections", status: "deviation", values: { names: missing.join(", ") } }
     : { id: "sections", status: "ok", values: {} });
@@ -77,5 +82,5 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
   const lekta = (id: ItemId, value: string | number | null, unit = ""): FormatItem =>
     value === null ? { id, status: "unavailable", values: {} } : { id, status: "rule", values: { value: `${value}${unit}` } };
   items.push(lekta("font", rules.font), lekta("size", rules.size, " pt"), lekta("spacing", rules.spacing));
-  return { items, deviations: items.filter((item) => item.status === "deviation").length };
+  return { items, ...(firstCitation ? { firstCitation } : {}), deviations: items.filter((item) => item.status === "deviation").length };
 }

@@ -28,7 +28,7 @@
  *   (`commitRouteFor`); every other segment goes where it always went.
  */
 
-import { REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -77,7 +77,7 @@ export type OpenedWork = {
    * when the server did not state it. 4 only for a text work the server
    * confirmed as v4 with the v4 revision zero hash (KR-V4-WEB, `workSchemaVersion`).
    */
-  schemaVersion?: 1 | 2 | 3 | 4;
+  schemaVersion?: 1 | 2 | 3 | 4 | 5;
   /** The server's hash of the work's revision zero; a v3 work at a later revision is verified with it (PIL-K-SPREMANJE-V3). */
   revisionZeroHash?: string;
   /** WEB-V13-DNEVNIK-SINKRONIZACIJA: "slides" when the work is a slides work by `workKind ?? documentKind ?? "text"`; absent otherwise. */
@@ -233,7 +233,12 @@ async function enterProtocol(protocol: CommitProtocol): Promise<(() => void) | n
  */
 type Answer = { readonly http: number; readonly body: unknown } | "lost" | "not_sent";
 
-type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post";
+type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post" | "evidence.commit-paste.post";
+
+/** PASTE-IZVOR: whether an event names the source of a paste, which only the paste route takes. */
+const namesPasteSource = (event: unknown): boolean =>
+  isObject(event) && (Object.hasOwn(event, "pasteExternal") ||
+    (isObject(event.pasteOrigin) && event.pasteOrigin.kind === "ductura-document"));
 
 /**
  * ED-D-VEZA: the route a segment goes to. Only `evidence.commit-four.post`
@@ -246,12 +251,50 @@ type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post";
 export function commitRouteFor(segment: Uint8Array): CommitRoute {
   try {
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(segment));
-    return isObject(parsed) && parsed.evidenceSchema === EVIDENCE_SEGMENT_SCHEMA_V4
-      ? "evidence.commit-four.post"
-      : "evidence.commit.post";
+    if (!isObject(parsed) || parsed.evidenceSchema !== EVIDENCE_SEGMENT_SCHEMA_V4) return "evidence.commit.post";
+    return Array.isArray(parsed.events) && parsed.events.some(namesPasteSource)
+      ? "evidence.commit-paste.post"
+      : "evidence.commit-four.post";
   } catch {
     return "evidence.commit.post";
   }
+}
+
+/**
+ * PASTE-IZVOR: `evidence.commit-paste.post` answers as `evidence.commit.post`
+ * ("the same body, guards, protocols and answers"). createApi does not yet list
+ * it among its protocol routes, so the header is added to its transport here
+ * and an error body is kept only when it is exactly one the commit declares for
+ * the status, as createApi does for the v4 route.
+ */
+async function sendPasteCommit(
+  body: { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string },
+  fetchImpl: FetchLike | undefined,
+  protocol: ProtocolVersion,
+): Promise<Answer> {
+  let errorText: string | undefined;
+  const api = createApi({
+    fetchImpl: async (url, init) => {
+      const headers = { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
+      const response = await (fetchImpl ?? browserTransport)(url instanceof Request ? url.url : String(url), { ...init, headers });
+      if (response.status >= 400 && response.headers.get("content-type")?.startsWith("application/json")) {
+        errorText = await response.clone().text();
+      }
+      return response;
+    },
+  });
+  const result = await api("evidence.commit-paste.post", { params: undefined, query: undefined, body });
+  if (result.ok) return { http: result.status, body: result.body };
+  if (result.status === 0) return result.code === "client_rejected" ? "not_sent" : { http: 0, body: undefined };
+  const schema = RESPONSES.get("evidence.commit.post")?.[String(result.status)]?.content?.["application/json"]?.schema;
+  let kept: unknown;
+  try {
+    const parsed: unknown = errorText === undefined ? undefined : JSON.parse(errorText);
+    if (schema !== undefined && matchesSchema(schema, parsed)) kept = parsed;
+  } catch {
+    // Not JSON: no body to vouch for.
+  }
+  return { http: result.status, body: kept };
 }
 
 async function send(
@@ -266,6 +309,9 @@ async function send(
     protocol,
   };
   try {
+    if (id === "evidence.commit-paste.post") {
+      return await sendPasteCommit(body as Parameters<typeof sendPasteCommit>[0], fetchImpl, protocol);
+    }
     const api = createApi(options);
     const commitBody = body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string };
     const result = id === "evidence.open.post"
@@ -325,11 +371,16 @@ function kindOfOpened(value: { workKind?: unknown; documentKind?: unknown }): un
  * `schemaVersion` (which never says 4) and the v4 revision zero hash; any
  * other answer with 4 is refused, as every answer with 4 was before.
  */
-function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | undefined | "refused" {
+function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | 5 | undefined | "refused" {
   const { schemaVersion, workSchemaVersion } = value;
   if (workSchemaVersion === 4) {
     return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V4_SHA256 &&
       kindOfOpened(value) === "text" ? 4 : "refused";
+  }
+  // ED-OGL-POPISI: 5 in the same way, only with the v5 revision zero; the server issues no v5 work yet.
+  if (workSchemaVersion === 5) {
+    return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V5_SHA256 &&
+      kindOfOpened(value) === "text" ? 5 : "refused";
   }
   if (workSchemaVersion !== undefined && workSchemaVersion !== schemaVersion) return "refused";
   return schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? schemaVersion : undefined;
@@ -394,7 +445,7 @@ export async function openWork(
   if (answer.http === 200) {
     const work = openedWorkFrom(answer.body);
     if (!work) return { status: "unavailable" };
-    return underline && work.schemaVersion === 4 && !work.submitted
+    return underline && (work.schemaVersion === 4 || work.schemaVersion === 5) && !work.submitted
       ? { status: "opened", work, underlineAvailable: true }
       : { status: "opened", work };
   }

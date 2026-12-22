@@ -5,22 +5,27 @@ export const READING_PREFS_KEY = "ductura.reading.v1";
 
 export const READING_FONTS = ["standard", "dyslexia"] as const;
 export const READING_WIDTHS = ["narrow", "standard", "wide"] as const;
-export const READING_LINE_HEIGHTS = ["standard", "relaxed", "loose"] as const;
+export const READING_LINE_HEIGHTS = ["standard", "1", "1.15", "1.5", "relaxed", "2", "loose"] as const;
 export const READING_LETTER_SPACINGS = ["standard", "wide", "wider"] as const;
-export const READING_PARAGRAPH_GAPS = ["standard", "wide", "wider"] as const;
+export const READING_PARAGRAPH_GAPS = ["standard", "0", "3", "6", "9", "12", "wide", "18", "wider", "24"] as const;
+/** Panel density ("Gustoća panela" in the sample): roomy by default, compact tightens the lists in the side panels. */
+export const READING_DENSITIES = ["full", "compact"] as const;
 
 export type ReadingFont = (typeof READING_FONTS)[number];
 export type ReadingWidth = (typeof READING_WIDTHS)[number];
 export type ReadingLineHeight = (typeof READING_LINE_HEIGHTS)[number];
 export type ReadingLetterSpacing = (typeof READING_LETTER_SPACINGS)[number];
 export type ReadingParagraphGap = (typeof READING_PARAGRAPH_GAPS)[number];
+export type ReadingDensity = (typeof READING_DENSITIES)[number];
 
 export interface ReadingPrefs {
   font: ReadingFont;
   width: ReadingWidth;
   lineHeight: ReadingLineHeight;
   letterSpacing: ReadingLetterSpacing;
+  paragraphBefore: ReadingParagraphGap;
   paragraphGap: ReadingParagraphGap;
+  density: ReadingDensity;
 }
 
 export type ReadingPrefKey = keyof ReadingPrefs;
@@ -30,7 +35,9 @@ export const DEFAULT_READING_PREFS: Readonly<ReadingPrefs> = Object.freeze({
   width: "standard",
   lineHeight: "standard",
   letterSpacing: "standard",
+  paragraphBefore: "standard",
   paragraphGap: "standard",
+  density: "full",
 });
 
 export const READING_STEPS: { readonly [K in ReadingPrefKey]: readonly ReadingPrefs[K][] } = {
@@ -38,7 +45,9 @@ export const READING_STEPS: { readonly [K in ReadingPrefKey]: readonly ReadingPr
   width: READING_WIDTHS,
   lineHeight: READING_LINE_HEIGHTS,
   letterSpacing: READING_LETTER_SPACINGS,
+  paragraphBefore: READING_PARAGRAPH_GAPS,
   paragraphGap: READING_PARAGRAPH_GAPS,
+  density: READING_DENSITIES,
 };
 
 export const READING_KEYS = Object.keys(READING_STEPS) as ReadingPrefKey[];

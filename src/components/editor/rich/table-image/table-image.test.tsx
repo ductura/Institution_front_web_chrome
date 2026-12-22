@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { validateTable } from "@/domain/document/validate-table-v4";
 import { validateImage } from "@/domain/document/validate-image-cover-v4";
@@ -7,11 +7,12 @@ import type { ValidationError } from "@/domain/document/validate";
 
 import { uploadImage, checkFile } from "./attachment";
 import { CropDialog } from "./CropDialog";
+import type { ImageIO } from "./image-downscale";
 import { ImageBar } from "./ImageBar";
 import { clampWidth, clearCrop, cropInset, normalizeCrop, setCrop, stepWidth, type ImageState } from "./image-ops";
 import { TableBar } from "./TableBar";
 import {
-  addColumnAfter, addRowAfter, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText,
+  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText,
   setHeader, setHeaderFill, tidyCell, unmergeCell, type TableState,
 } from "./table-ops";
 
@@ -39,6 +40,21 @@ it("keeps the table valid through row and column edits", () => {
   expect(valid(t).errors).toEqual([]);
   t = deleteColumn(t, 1);
   expect(valid(t).errors).toEqual([]);
+});
+
+it("inserts before the first row and column while moving merged content and fills", () => {
+  const input = mergeCells(setCellFill(base(), { row: 1, column: 0 }, "#abcdef"), { row: 1, column: 0, rowSpan: 2, columnSpan: 1 });
+  const result = addColumnBefore(addRowBefore(input, 0), 0);
+  expect(result.rows).toEqual([["", "", ""], ["", "Naziv", "Broj"], ["", "a b", "1"], ["", "", "2"]]);
+  expect(result.merges).toEqual([{ row: 2, column: 1, rowSpan: 2, columnSpan: 1 }]);
+  expect(result.cellFills).toEqual([{ row: 2, column: 1, color: "#abcdef" }]);
+  expect(valid(result).errors).toEqual([]);
+});
+
+it("respects the cell limit for insertions before the active cell", () => {
+  const full = { ...base(), rows: Array.from({ length: 100 }, () => Array<string>(30).fill("")) };
+  expect(addRowBefore(full, 0)).toBe(full);
+  expect(addColumnBefore(full, 0)).toBe(full);
 });
 
 it("inserting inside a merge widens it", () => {
@@ -122,7 +138,31 @@ it("uploads through the injected post and hashes the bytes", async () => {
   expect(await uploadImage(file, async () => { throw new Error("offline"); })).toEqual({ ok: false, reason: "send" });
   expect(checkFile({ type: "image/gif", size: 5 })).toBe("type");
   expect(checkFile({ type: "image/png", size: 0 })).toBe("empty");
-  expect(checkFile({ type: "image/png", size: 9 * 1024 * 1024 })).toBe("size");
+  expect(checkFile({ type: "image/webp", size: 5 })).toBeNull();
+  expect(checkFile({ type: "image/png", size: 12 * 1024 * 1024 })).toBeNull();
+});
+
+it("rejects a picked file over 12 MB without reading it", async () => {
+  const over = new Blob([new Uint8Array(12 * 1024 * 1024 + 1)], { type: "image/jpeg" });
+  expect(checkFile(over)).toBe("tooLarge");
+  const post = vi.fn();
+  expect(await uploadImage(over, post)).toEqual({ ok: false, reason: "tooLarge" });
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("downscales a large but allowed file and sends png or jpeg", async () => {
+  const file = new Blob([new Uint8Array(9 * 1024 * 1024)], { type: "image/webp" });
+  const out = new Blob([new Uint8Array([9, 9, 9])], { type: "image/jpeg" });
+  const sizes: number[][] = [];
+  const io: ImageIO = { decode: async () => ({ width: 4000, height: 3000, close() {}, render: (w, h) => { sizes.push([w, h]); return { hasAlpha: () => false, encode: async () => out }; } }) };
+  const sent: { type: string; length: number }[] = [];
+  const result = await uploadImage(file, async (u) => { sent.push({ type: u.type, length: u.bytes.length }); return { attachmentId: "33333333-3333-4333-8333-333333333333" }; }, io);
+  expect(result.ok).toBe(true);
+  expect(sizes).toEqual([[2000, 1500]]);
+  expect(sent).toEqual([{ type: "image/jpeg", length: 3 }]);
+  // The browser cannot read a WebP of that size: refused with its own message, nothing is sent.
+  const unreadable: ImageIO = { decode: async () => null };
+  expect(await uploadImage(file, async () => ({ attachmentId: "x" }), unreadable)).toEqual({ ok: false, reason: "decode" });
 });
 
 it("renders the bars in Croatian without forbidden wording", () => {

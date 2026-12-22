@@ -12,14 +12,16 @@ import { ExamTermProposals } from "../faculty-exam-terms/ExamTermProposals";
 import { FacultyExamTermForm } from "../faculty-exam-terms/FacultyExamTermForm";
 import { proposalMessages } from "../faculty-exam-terms/messages.hr";
 import { MESSAGES_HR as examTerms } from "../faculty-exam-terms/model";
+import { defaultsMessages } from "../institution-config/messages.defaults.hr";
 import { facultySettingsMessages as t } from "./messages.hr";
 import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms, type ThesisSettings } from "./thesis-read";
 import { saveThesisSettings } from "./thesis-write";
 import {
   readRetentionPart, readRulesPart, readThresholdsPart, summariseRetention, summariseRules, summariseThresholds, type Part,
 } from "./read";
+import { useRegion } from "../../settings/region/use-region";
+import type { Stamp } from "../../settings/region/region";
 
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
 const origins = messagesHr.facultyRuleVersions.origins;
 const examTermsTitle = examTerms.title;
 const refusal = { signedOut: t.signedOut, denied: t.denied, unavailable: t.unavailable } as const;
@@ -58,6 +60,7 @@ function Panel<T>({ title, read, link, children }: {
 
 /** The one writable setting: the switch is changed only after the dialog's confirmation, and the outcome is said either way. */
 function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
+  const { date } = useRegion("hr");
   const { base } = useHost();
   const [current, setCurrent] = useState(initial);
   const [asking, setAsking] = useState(false);
@@ -103,7 +106,7 @@ function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
   return (
     <>
       <p>{current.mentorConsentRequired ? t.thesisSettings.consentOn : t.thesisSettings.consentOff}</p>
-      <p>{current.changedAt === null ? t.thesisSettings.neverChanged : t.thesisSettings.changed(date.format(new Date(current.changedAt)))}</p>
+      <p>{current.changedAt === null ? t.thesisSettings.neverChanged : t.thesisSettings.changed(date(current.changedAt))}</p>
       <p>{t.thesisSettings.note}</p>
       {done !== null && <Notice tone="info"><span role="status">{done}</span></Notice>}
       <ActionRow><Button tone="secondary" onClick={() => { setDone(null); setProblem(undefined); setAsking(true); }}>{t.thesisSettings.change}</Button></ActionRow>
@@ -121,6 +124,7 @@ function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
 
 /** NF-7 OA-2: the administrator's one place for the faculty's settings; four cards read, only the thesis switch is saved. */
 export default function FacultySettingsPage() {
+  const { date } = useRegion("hr");
   const { base } = useHost();
   return (
     <>
@@ -131,7 +135,7 @@ export default function FacultySettingsPage() {
           return (
             <>
               <p>{sum.latest === null ? t.rules.none : t.rules.count(sum.published, sum.total)}</p>
-              {sum.latest !== null && <p>{t.rules.changed(date.format(new Date(sum.latest.publishedAt)), origins[sum.latest.origin])}</p>}
+              {sum.latest !== null && <p>{t.rules.changed(date(sum.latest.publishedAt), origins[sum.latest.origin])}</p>}
             </>
           );
         }}
@@ -163,7 +167,7 @@ export default function FacultySettingsPage() {
                 <ul>
                   {rows.map((row) => (
                     <li key={row.code}>
-                      {row.title} ({row.code}): {t.forms.version(row.version)}, {row.active ? t.forms.active : t.forms.withdrawn}, {t.forms.published(date.format(new Date(row.publishedAt)))}
+                      {row.title} ({row.code}): {t.forms.version(row.version)}, {row.active ? t.forms.active : t.forms.withdrawn}, {t.forms.published(date(row.publishedAt))}
                       {" "}{t.forms.forTypes}: {row.workTypes.map((w) => t.forms.workTypes[w]).join(", ")}.
                     </li>
                   ))}
@@ -179,6 +183,7 @@ export default function FacultySettingsPage() {
       </Panel>
       <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
       <Card level={2} title={proposalMessages.title}><ExamTermProposals /></Card>
+      <p><a href={appHref(base, "/ustanova/postavke-fakulteta/zadane-vrijednosti")}>{defaultsMessages.title}<LinkArrow /></a></p>
       <p><a href={appHref(base, "/ustanova/postavke-fakulteta/asistent")}>{t.assistant.title}<LinkArrow /></a></p>
     </>
   );

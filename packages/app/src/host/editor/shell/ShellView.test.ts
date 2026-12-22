@@ -13,9 +13,13 @@ const draw = (props: ShellViewProps = {}) => renderToStaticMarkup(createElement(
 const html = draw();
 
 describe("ShellView (first draw)", () => {
-  it("shows the teacher's view as unavailable, with the reason, while it has no route", () => {
-    expect(html).toMatch(/<button[^>]*aria-label="Kako vidi nastavnik"[^>]*disabled[^>]*>|<button[^>]*disabled[^>]*aria-label="Kako vidi nastavnik"/);
-    expect(html).toContain("Pogled nastavnika još nije spojen na poslužitelj ustanove.");
+  // ED-MENTOR-POGLED (Daniel 18. 12.): no switch to a separate teacher page; the mentor's view is the top bar's
+  // "Mentor" on the same page (WorkspaceTopBar.mentor.dom.test).
+  it("has no switch to a separate teacher page", () => {
+    expect(html).not.toContain("Kako vidi nastavnik");
+    expect(html).not.toContain("Pogled nastavnika");
+    expect(html).not.toMatch(/<a[^>]*href=/);
+    expect(html).toContain('data-shell-mode="write"');
   });
   // "Samo naslovi" is the ≡ in the rail's head (LeftPanel.dom.test) and the widths are chosen in "Prilagodi panel"
   // (prilagodi-panel.spec); the shell only draws their effect.
@@ -28,11 +32,6 @@ describe("ShellView (first draw)", () => {
     expect(html).not.toMatch(/<style/);
     expect(html).not.toMatch(/\sstyle=/);
     expect(html).not.toContain(">Uska<");
-  });
-  it("offers the teacher's view when it has a route", () => {
-    const live = draw({ teacherHref: "/x" });
-    expect(live).not.toContain("Pogled nastavnika još nije spojen");
-    expect(live).toMatch(/<a[^>]*href="\/x"[^>]*>/);
   });
   it("has the prototype's Povijest and Prečaci buttons in the bar (nf2.js header()), before the sheet colour", () => {
     // ED-DIZ (gornja traka): icon buttons whose name is still the word, the only text inside the button.

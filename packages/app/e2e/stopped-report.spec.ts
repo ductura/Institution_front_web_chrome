@@ -5,17 +5,18 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c50";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d40";
 const SCOPE = "c".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0007";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const SENTENCE = "Ogledna rečenica sedam.";
 
 async function server(page: Page, reports: unknown[], status = 201) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -46,12 +47,12 @@ async function openStopped(page: Page, reports: unknown[], status = 201) {
   await expect.poll(() => page.evaluate(stopJournal), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.reload();
   await expect(page.getByText("Slanje na poslužitelj je zaustavljeno.", { exact: false })).toBeVisible({ timeout: 20_000 });
-  // After the reload nothing has the focus, so the "Prvi koraci" guide opens by itself on a timer and lies over the
-  // bar; close it so it cannot take the click meant for "Javi problem" (the guide has its own spec, first-steps).
-  const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+  // After the reload nothing has the focus, so the "Vodič" tour opens by itself on a timer and lies over the
+  // bar; close it so it cannot take the click meant for "Javi problem" (the tour has its own spec, editor-vodic).
+  const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
   await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
   if (await guide.isVisible()) {
-    await guide.getByRole("heading").first().press("Escape");
+    await page.keyboard.press("Escape");
     await expect(guide).toBeHidden();
   }
 }

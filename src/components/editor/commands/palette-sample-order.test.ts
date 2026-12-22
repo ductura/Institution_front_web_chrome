@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+// ED-OGL-3: "Svi alati" for a student writing a work lists every group as the sample's palette does: its names, in its
+// order, ours without a sample place after them; entries the page cannot run stay listed, disabled with a reason.
+import { Editor } from "@tiptap/core";
+import { describe, expect, it, vi } from "vitest";
+
+import { createEditorExtensionsV2 } from "@/editor";
+import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
+import { OPEN_PANEL_EVENT } from "../layout-prefs/open-panel";
+import { REVEAL_SECTION_EVENT } from "../layout-prefs/reveal-section";
+import { IMPORT_SOURCES_REQUEST } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
+import { panelSettingsOffered, requestPanelSettings } from "../layout-prefs/panel-settings-request";
+
+import { toolSections } from "./all-tools-logic";
+import { commandGlyph, sampleTitle } from "./command-glyphs";
+import { offerDialog } from "./dialog-request";
+import { paletteActions } from "./palette";
+import { PALETTE_GROUPS } from "./palette-groups";
+import { SAMPLE_COMMANDS } from "./sample-commands";
+
+function writable() {
+  return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: true, content: {
+    type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2" }, content: [{ type: "text", text: "Probni tekst." }] }] } });
+}
+
+function sections() {
+  const actions = paletteActions(writable(), () => {}).map((a) => ({ ...a, label: sampleTitle(a.id, a.label) }));
+  return { actions, sections: toolSections(actions, "", [], "Nedavno") };
+}
+
+const labelsOf = (group: string) => sections().sections.find((s) => s.title === group)?.items.map((c) => c.label) ?? [];
+
+describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
+  it("lists Rad in the sample's order, our extras after", () => {
+    const rad = labelsOf("Rad");
+    expect(rad.slice(0, 11)).toEqual(["Novi rad", "Moji radovi", "Lekta", "Podaci o radu", "Zahtjevi fakulteta i nastavnika", "Povijest rada",
+      "Usporedi predaje", "Izvoz rada", "Predaja rada", "Proba predaje", "Što vidi mentor?"]);
+    expect(rad.length).toBeGreaterThan(11);
+  });
+
+  it("lists Pisanje in the sample's order, our headings after", () => {
+    expect(labelsOf("Pisanje").slice(0, 8)).toEqual(["Stil i poravnanje", "Struktura", "Novo poglavlje", "Naslov i profil", "Redoslijed poglavlja",
+      "Označi mjesto", "Spremi isječak", "Varijante odlomka"]);
+  });
+
+  it("opens every other group with the sample's entries, in its order and with its names", () => {
+    // ED-OGL-3C: "Velika i mala slova" is the sample's own entry again, opening its case menu (CaseDialog).
+    for (const group of PALETTE_GROUPS) {
+      const expected = SAMPLE_COMMANDS.filter((entry) => entry.group === group).map((entry) => entry.name);
+      expect(labelsOf(group).slice(0, expected.length), group).toEqual(expected);
+    }
+  });
+
+  it("never fakes an entry: what cannot run is disabled with a reason, and each sample entry has its own glyph", () => {
+    const { actions } = sections();
+    const samples = actions.filter((a) => a.id.startsWith("sample:"));
+    expect(samples.length).toBeGreaterThan(0);
+    for (const a of samples) {
+      if (a.disabled || !a.run) expect(a.hint, a.id).toBeTruthy();
+      expect(commandGlyph(a.id), a.id).not.toBe(commandGlyph("unknown-id"));
+      expect(`${a.label} ${a.hint ?? ""}`).not.toMatch(new RegExp(["·|izmi", "šljen"].join(""), "i"));
+    }
+    expect(actions.find((a) => a.id === "sample:bookmark")?.disabled).toBe(false);
+    expect(actions.find((a) => a.id === "sample:duplicate")?.disabled).toBe(true);
+    expect(actions.find((a) => a.id === "sample:variant")?.disabled).toBe(false);
+  });
+
+  it("keeps the sample entries out of a read-only work", () => {
+    const locked = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: false });
+    expect(paletteActions(locked, () => {}).some((a) => a.id.startsWith("sample:"))).toBe(false);
+  });
+
+  it("opens the overviews of the open work once their dialog is on the page (ED-OGL-3b)", () => {
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    expect(find("outline")?.disabled).toBe(true);
+    const off = offerDialog("oglViews");
+    try {
+      for (const id of ["outline", "seams", "terms", "holes"]) {
+        expect(find(id)?.disabled, id).toBeFalsy();
+        expect(find(id)?.run, id).toBeTypeOf("function");
+      }
+    } finally { off(); }
+  });
+
+  it("wires the plan, consultation records, goal and stash to the panels that already hold them (ED-OGL-3b)", () => {
+    vi.useFakeTimers();
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    const heard: string[] = [];
+    const panel = (e: Event) => heard.push(`panel:${String((e as CustomEvent<unknown>).detail)}`);
+    const section = (e: Event) => heard.push(`section:${(e as CustomEvent<{ id: string }>).detail.id}`);
+    document.addEventListener(OPEN_PANEL_EVENT, panel);
+    document.addEventListener(REVEAL_SECTION_EVENT, section);
+    try {
+      for (const id of ["plan", "minutes", "planner", "library"]) {
+        expect(find(id)?.disabled, id).toBeFalsy();
+        find(id)?.run?.();
+      }
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+      document.removeEventListener(OPEN_PANEL_EVENT, panel);
+      document.removeEventListener(REVEAL_SECTION_EVENT, section);
+    }
+    expect(heard).toEqual(["panel:work", "panel:work", "section:progress", "section:stash"]);
+  });
+
+  it("opens the toolbar dialogs for changes since the last submission and the citation style only while the toolbar is there", () => {
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    expect(find("changes")?.disabled).toBe(true);
+    expect(find("citationStyle")?.disabled).toBe(true);
+    const offDiff = offerToolbarAction("diff");
+    const offCite = offerToolbarAction("citation");
+    try {
+      expect(find("changes")?.disabled).toBeFalsy();
+      expect(find("citationStyle")?.disabled).toBeFalsy();
+    } finally { offDiff(); offCite(); }
+  });
+  it("opens the literature import and check through the Literatura panel and its list (ED-OGL-3b)", () => {
+    vi.useFakeTimers();
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    const heard: string[] = [];
+    const panel = (e: Event) => heard.push(`panel:${String((e as CustomEvent<unknown>).detail)}`);
+    const imp = (e: Event) => { e.preventDefault(); heard.push("import"); };
+    document.addEventListener(OPEN_PANEL_EVENT, panel);
+    document.addEventListener(IMPORT_SOURCES_REQUEST, imp);
+    try {
+      expect(find("importBib")?.disabled).toBeFalsy();
+      expect(find("bibliography")?.disabled).toBeFalsy();
+      find("importBib")?.run?.();
+      find("bibliography")?.run?.();
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+      document.removeEventListener(OPEN_PANEL_EVENT, panel);
+      document.removeEventListener(IMPORT_SOURCES_REQUEST, imp);
+    }
+    expect(heard).toEqual(["import", "panel:sources"]);
+  });
+
+  it("offers Sadržaj i komentari only while the left panel settings are on the page", () => {
+    const find = () => paletteActions(writable(), () => {}).find((a) => a.id === "sample:rowParts");
+    expect(panelSettingsOffered("left")).toBe(false);
+    expect(find()?.disabled).toBe(true);
+    expect(requestPanelSettings("left")).toBe(false);
+  });
+});

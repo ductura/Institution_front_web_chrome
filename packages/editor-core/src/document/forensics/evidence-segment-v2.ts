@@ -1,4 +1,4 @@
-import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4, parseEditSteps } from "../document/edit-step";
+import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5, parseEditSteps } from "../document/edit-step";
 import { SLIDE_STEP_FORMAT_V1, parseSlideSteps } from "../../slides/steps";
 import { SHEET_STEP_FORMAT_V1, parseSheetSteps } from "../../sheet/steps";
 import { sha256WebCrypto } from "./crypto";
@@ -86,6 +86,7 @@ export type EvidenceStepFormat =
   | typeof EDIT_STEP_FORMAT_V2
   | typeof EDIT_STEP_FORMAT_V3
   | typeof EDIT_STEP_FORMAT_V4
+  | typeof EDIT_STEP_FORMAT_V5
   /**
    * WEB-V13-DNEVNIK-SINKRONIZACIJA: the step format of a slides work, mirror of
    * `EVIDENCE_SLIDE_TRANSACTION_FORMAT_V1` of the server
@@ -144,6 +145,9 @@ export type EvidenceSegmentV3 = Omit<EvidenceSegmentV2, "evidenceSchema" | "even
  *   id and hash of the transfer record the server created;
  * - an optional `pasteOrigin` on `paste` only (D-58): the claimed origin, an
  *   AI response or a source notebook item, and the hash of the pasted text.
+ *   PASTE-IZVOR (Institution_server docs/contracts/paste-source-v1.md) adds the
+ *   kind `ductura-document` and, never beside a `pasteOrigin`, an optional
+ *   `pasteExternal`: the class of the clipboard of a paste from outside.
  *
  * Each added key appears only with its source and is required with it. A v4
  * segment carries at least one of the three, so every content has exactly one
@@ -158,7 +162,12 @@ export const EVIDENCE_SOURCES_V4 = [...EVIDENCE_SOURCES_V3, "import", "ai-transf
 export type EvidenceSourceV4 = (typeof EVIDENCE_SOURCES_V4)[number];
 
 /** What a `pasteOrigin` may name. The set is closed, like the sources. */
-export const EVIDENCE_PASTE_ORIGIN_KINDS_V4 = ["ai-response", "source-notebook"] as const;
+export const EVIDENCE_PASTE_ORIGIN_KINDS_V4 = ["ai-response", "source-notebook", "ductura-document"] as const;
+
+/** The class of an outside clipboard; closed, nothing else about the source. */
+export const EVIDENCE_PASTE_EXTERNAL_KINDS_V4 = ["word", "web", "other"] as const;
+
+export type EvidencePasteExternalV4 = (typeof EVIDENCE_PASTE_EXTERNAL_KINDS_V4)[number];
 
 /** No text, title or author of the origin (D9): an id and a hash only. */
 export type EvidencePasteOriginV4 = {
@@ -171,7 +180,7 @@ type EvidenceEventBaseV4 = Omit<EvidenceEventV2, "source">;
 
 export type EvidenceEventV4 =
   | (EvidenceEventBaseV4 & { source: Exclude<EvidenceSourceV3, "paste"> })
-  | (EvidenceEventBaseV4 & { source: "paste"; pasteOrigin?: EvidencePasteOriginV4 })
+  | (EvidenceEventBaseV4 & { source: "paste"; pasteOrigin?: EvidencePasteOriginV4; pasteExternal?: EvidencePasteExternalV4 })
   | (EvidenceEventBaseV4 & { source: "import"; importId: string; importManifestSha256: string })
   | (EvidenceEventBaseV4 & { source: "ai-transfer"; aiTransferId: string; aiTransferSha256: string });
 
@@ -193,7 +202,8 @@ function isV4Event(event: { source: unknown }): boolean {
   return (
     event.source === "import" ||
     event.source === "ai-transfer" ||
-    Object.hasOwn(event, "pasteOrigin")
+    Object.hasOwn(event, "pasteOrigin") ||
+    Object.hasOwn(event, "pasteExternal")
   );
 }
 
@@ -204,7 +214,7 @@ function isV4Event(event: { source: unknown }): boolean {
  * bytes.
  */
 export function evidenceSchemaForEvents(
-  events: readonly { source: EvidenceSourceV4; pasteOrigin?: EvidencePasteOriginV4 }[],
+  events: readonly { source: EvidenceSourceV4; pasteOrigin?: EvidencePasteOriginV4; pasteExternal?: EvidencePasteExternalV4 }[],
 ): EvidenceSegmentSchema {
   if (events.some(isV4Event)) return EVIDENCE_SEGMENT_SCHEMA_V4;
   return events.some((event) => event.source === "citation-form")
@@ -314,6 +324,7 @@ const BINDING_KEYS_V4: ReadonlyMap<unknown, readonly string[]> = new Map([
 ]);
 const PASTE_ORIGIN_KEYS = new Set(["kind", "refId", "textSha256"]);
 const PASTE_ORIGIN_KINDS: ReadonlySet<unknown> = new Set(EVIDENCE_PASTE_ORIGIN_KINDS_V4);
+const PASTE_EXTERNAL_KINDS: ReadonlySet<unknown> = new Set(EVIDENCE_PASTE_EXTERNAL_KINDS_V4);
 // Canonical lower-case UUID v4: the nil UUID and every other version are refused.
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -413,7 +424,7 @@ function hasEventKeys(value: Record<string, unknown>, version: SegmentVersion): 
   return Object.keys(value).every(
     (key) =>
       EVENT_KEYS.has(key) ||
-      (version.v4 && key === "pasteOrigin" && value.source === "paste") ||
+      (version.v4 && (key === "pasteOrigin" || key === "pasteExternal") && value.source === "paste") ||
       own?.includes(key) === true,
   );
 }
@@ -425,6 +436,9 @@ function hasV4Fields(value: Record<string, unknown>): boolean {
   }
   if (value.source === "ai-transfer") {
     return isUuidV4(value.aiTransferId) && isSha256(value.aiTransferSha256);
+  }
+  if (Object.hasOwn(value, "pasteExternal")) {
+    return !Object.hasOwn(value, "pasteOrigin") && PASTE_EXTERNAL_KINDS.has(value.pasteExternal);
   }
   return !Object.hasOwn(value, "pasteOrigin") || isPasteOrigin(value.pasteOrigin);
 }

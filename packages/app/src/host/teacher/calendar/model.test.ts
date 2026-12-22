@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addDays, applyFilters, courseOptions, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, rangeOf, stepAnchor, timeText, weekdayText, weekStart,
+  calendarDay, addDays, busyWeeks, applyFilters, courseOptions, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, rangeOf, stepAnchor, timeText, weekdayText, weekStart,
   type CalendarItem,
 } from "./model";
 
@@ -14,6 +14,12 @@ const item = (over: Partial<CalendarItem>): CalendarItem => ({
 });
 
 describe("weeks and ranges", () => {
+  it("accepts only a single real calendar date from a course link", () => {
+    expect(calendarDay("2028-02-29")).toBe("2028-02-29");
+    for (const invalid of ["2026-02-29", "2026-11-31", "2026-2-3", ["2026-11-01"], undefined]) {
+      expect(calendarDay(invalid)).toBe("");
+    }
+  });
   it("starts the week on Monday", () => {
     expect(weekStart("2026-12-10")).toBe("2026-12-07");
     expect(weekStart("2026-12-07")).toBe("2026-12-07");
@@ -31,8 +37,8 @@ describe("weeks and ranges", () => {
     expect(addDays("2026-02-27", 2)).toBe("2026-03-01");
   });
   it("names the weekday and the time in Zagreb", () => {
-    expect(weekdayText("2026-12-10")).toBe("četvrtak");
-    expect(weekdayText("2026-12-13")).toBe("nedjelja");
+    expect(weekdayText("2026-12-10")).toBe("Četvrtak");
+    expect(weekdayText("2026-12-13")).toBe("Nedjelja");
     expect(timeText("2026-12-10T22:59:00.000Z")).toBe("23:59");
     expect(timeText("2026-07-10T21:59:00.000Z")).toBe("23:59");
     expect(timeText("not a time")).toBe("not a time");
@@ -91,5 +97,23 @@ describe("links and lines", () => {
     expect(metaText(item({}))).toBe("Rok zadatka, Ogledni kolegij");
     expect(metaText(item({ kind: "extension", state: "requested", label: "Ogledna oznaka" }))).toBe("Produljenje roka, Ogledni kolegij, Zatraženo, Ogledna oznaka");
     expect(metaText(item({ kind: "mentorship_due", courseName: null }))).toBe("Rok mentoriranog rada");
+  });
+});
+
+describe("weeks with deadlines of several courses", () => {
+  const other = { courseId: C2, courseName: "Drugi kolegij", assignmentId: "00000000-0000-4000-8000-0000000000a2" };
+  it("reports a week only when two different courses have a deadline in it", () => {
+    const weeks = busyWeeks([item({}), item({ ...other, day: "2026-12-12" }), item({ day: "2026-12-16" })]);
+    expect(weeks).toEqual([{ from: "2026-12-07", to: "2026-12-13", courses: ["Drugi kolegij", "Ogledni kolegij"] }]);
+  });
+  it("ignores one course twice, other weeks, items without a course and non-deadline kinds", () => {
+    expect(busyWeeks([item({}), item({ day: "2026-12-11" })])).toEqual([]);
+    expect(busyWeeks([item({}), item({ ...other, day: "2026-12-14" })])).toEqual([]);
+    expect(busyWeeks([item({}), item({ courseId: null, courseName: null })])).toEqual([]);
+    expect(busyWeeks([item({}), item({ ...other, kind: "consultation" }), item({ ...other, kind: "extension" })])).toEqual([]);
+  });
+  it("counts a milestone deadline and splits Sunday from the next Monday", () => {
+    expect(busyWeeks([item({ day: "2026-12-13" }), item({ ...other, kind: "milestone_due", day: "2026-12-07" })])).toHaveLength(1);
+    expect(busyWeeks([item({ day: "2026-12-13" }), item({ ...other, day: "2026-12-14" })])).toEqual([]);
   });
 });

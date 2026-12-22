@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import styles from "./Host.module.css";
 
 /** The id of the page's `<main>` in the shell (AppShell, SideShell) and in the public pages. */
 const MAIN_ID = "sadrzaj";
@@ -30,6 +31,12 @@ function take(target: HTMLElement): void {
 export function focusAfterNavigation(doc: Document = document, waitMs: number = WAIT_MS): () => void {
   const start = doc.activeElement;
   let done = false;
+  let arrived: HTMLElement | null = null;
+  const clearArrival = () => {
+    arrived?.classList.remove(styles.arrival!);
+    arrived?.removeEventListener("blur", clearArrival);
+    arrived = null;
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watch = new MutationObserver(() => attempt(false));
 
@@ -55,6 +62,13 @@ export function focusAfterNavigation(doc: Document = document, waitMs: number = 
     const heading = mainHeading(main);
     if (heading !== null) {
       take(heading);
+      // TeachingDesk already animates its own header. Keep the cue tied to
+      // the initial focus handoff, never to clicking the heading again.
+      if (doc.activeElement === heading && !heading.closest("[data-teaching]")) {
+        arrived = heading;
+        arrived.classList.add(styles.arrival!);
+        arrived.addEventListener("blur", clearArrival);
+      }
       finish();
     } else if (last) {
       take(main);
@@ -67,7 +81,7 @@ export function focusAfterNavigation(doc: Document = document, waitMs: number = 
     watch.observe(doc.body, { childList: true, subtree: true });
     timer = setTimeout(() => attempt(true), waitMs);
   }
-  return finish;
+  return () => { finish(); clearArrival(); };
 }
 
 /**

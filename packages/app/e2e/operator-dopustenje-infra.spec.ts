@@ -3,8 +3,14 @@
 // in a dialog; the list is read again after every answer, so the page shows what the server keeps.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+// The platform operator is no role of the institution: the session carries it as a field of its own (SRV #1865).
+const ME = (accounts: string[]) => me({
+  roles: accounts.filter((account) => account !== "operator"),
+  ...(accounts.includes("operator") ? { operator: true } : {}),
+  displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },
+});
 const OPERATOR = "0a000000-0000-4000-8000-000000000071";
 const USER = "0a000000-0000-4000-8000-0000000000e1";
 const INSTITUTION = "0a000000-0000-4000-8000-000000000001";
@@ -25,7 +31,7 @@ async function fakeServer(page: Page, roles: string[]) {
       return route.fulfill({ json: { permission: "infrastructure", permissionId: GRANT.permissionId, userId: USER, institutionId: INSTITUTION, revokedAt: "2026-12-10T10:00:00.000Z", changed: true } });
     }
     if (url.pathname.endsWith("/api/v1/ops/infrastructure-permissions")) {
-      if (!roles.includes("network_engineer")) return route.fulfill({ status: 403, json: { error: "forbidden", code: "forbidden" } });
+      if (!roles.includes("operator")) return route.fulfill({ status: 403, json: { error: "forbidden", code: "forbidden" } });
       if (route.request().method() === "POST") {
         posts.push({ path: "grants", body: route.request().postDataJSON() });
         granted = true;
@@ -43,7 +49,7 @@ const serious = async (page: Page) =>
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
 test("OPER-INFRA-DODJELA: the operator grants and then revokes the permission, each after the confirmation", async ({ page }) => {
-  const posts = await fakeServer(page, ["network_engineer"]);
+  const posts = await fakeServer(page, ["operator"]);
   await page.goto("/aplikacija/operater/dopustenje-infrastruktura");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dopuštenje „infrastruktura”");
   await expect(page.getByText("Dopuštenje još nije dodijeljeno nijednom računu.")).toBeVisible();
@@ -72,9 +78,11 @@ test("OPER-INFRA-DODJELA: the operator grants and then revokes the permission, e
   await expect(page.getByRole("table", { name: /Dodjele i oduzimanja/ })).toContainText("Oduzeto");
 });
 
-test("OPER-INFRA-DODJELA: the faculty's administrator does not open the page", async ({ page }) => {
-  const posts = await fakeServer(page, ["institution_admin"]);
-  await page.goto("/aplikacija/operater/dopustenje-infrastruktura");
-  await expect(page).toHaveURL(/nema-ovlasti/);
-  expect(posts).toEqual([]);
-});
+for (const role of ["institution_admin", "network_engineer"]) {
+  test(`OPER-INFRA-DODJELA: the account ${role} does not open the page`, async ({ page }) => {
+    const posts = await fakeServer(page, [role]);
+    await page.goto("/aplikacija/operater/dopustenje-infrastruktura");
+    await expect(page).toHaveURL(/nema-ovlasti/);
+    expect(posts).toEqual([]);
+  });
+}

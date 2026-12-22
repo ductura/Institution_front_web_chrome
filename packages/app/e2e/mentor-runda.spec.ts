@@ -6,6 +6,7 @@ import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { me } from "./fixtures/me";
 
 const RETURN = {
   id: "00000000-0000-4000-8000-0000000000e1", targetId: "00000000-0000-4000-8000-0000000000e2", documentId: "",
@@ -156,7 +157,7 @@ for (const width of [390, 1280]) {
         const req = route.request();
         const path = new URL(req.url()).pathname;
         if (path.endsWith("/me")) {
-          return route.fulfill({ json: { role: "teacher", roles: ["teacher"], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" } });
+          return route.fulfill({ json: me({ roles: ["teacher"], institution: { displayName: "Ogledni fakultet" } }) });
         }
         if (path.endsWith("/teacher/mentorships")) return route.fulfill({ json: { works: [WORK] } });
         if (path.endsWith("/changes-since-review")) {
@@ -171,6 +172,7 @@ for (const width of [390, 1280]) {
         return route.fulfill({ status: 503, json: { code: "unavailable" } });
       });
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+      await page.getByText("Pregled runde", { exact: true }).click();
       await setTheme(page, theme);
       const round = page.locator("[data-round-review]");
       await expect(round.getByRole("heading", { name: "Pregled runde: Iva Ogledna" })).toBeVisible();

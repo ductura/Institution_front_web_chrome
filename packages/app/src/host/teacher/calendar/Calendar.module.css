@@ -1,0 +1,172 @@
+.calendar {
+  --gold: #dec18a;
+  container: calendar / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:global(html[data-theme="light"]) .calendar { --gold: #76551e; }
+.calendar h2 { font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); margin: 0; text-wrap: balance; }
+.controls, .filters { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.controls .mode, .controls .period { min-width: 0; box-sizing: border-box; }
+.controls :is(.mode,.period) button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 3px;
+  justify-content: center;
+  white-space: normal;
+}
+.controls [data-slide] > span {
+  background: linear-gradient(165deg, rgb(255 255 255 / 12%), transparent), rgb(231 231 229 / 13%);
+  box-shadow: inset 0 0 0 1px rgb(231 231 229 / 28%);
+}
+.controls [data-slide] button[aria-pressed="true"] { color: #e7e7e5; }
+:global(html[data-theme="light"]) .controls [data-slide] > span { background: #e7e7e5; box-shadow: inset 0 0 0 1px rgb(32 32 32 / 18%); }
+:global(html[data-theme="light"]) .controls [data-slide] button[aria-pressed="true"] { color: #242422; }
+.suffix { display: none; }
+.filters > * { min-width: 0; }
+.filters select { min-width: 0; max-width: 100%; min-height: 44px; text-overflow: ellipsis; font-size: 16px; }
+.calendar .count { margin: 0 0 8px; color: var(--gold); font: 550 var(--fs-ui)/1.45 var(--ff-ui); }
+.agenda section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 20px;
+  padding-block: 16px;
+  border-top: 1px solid var(--rule-2);
+}
+.agenda h3 { margin: 0; font: 600 1rem/1.45 var(--ff-ui); }
+.agenda time { font-variant-numeric: tabular-nums; }
+.agenda h3 time { color: var(--ink-2); white-space: nowrap; font-size: var(--fs-ui); font-weight: 400; }
+.agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.agenda li {
+  position: relative;
+  display: grid;
+  gap: 3px 12px;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  align-content: center;
+  min-height: 44px;
+  font: 550 0.9375rem/1.45 var(--ff-ui);
+}
+.agenda li time { grid-column: 1; grid-row: 1; color: var(--gold); }
+.agenda li a { grid-column: 2; color: var(--ink); text-decoration: none; }
+.agenda li a::after { content: ""; position: absolute; inset: 0; }
+.agenda li a:is(:hover, :focus-visible) { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+.agenda li p { grid-column: 2; color: var(--ink-2); font: 400 var(--fs-ui)/1.45 var(--ff-ui); margin: 0; }
+@container calendar (min-width: 480px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .controls { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+@container calendar (min-width: 570px) {
+  .agenda section { grid-template-columns: 155px minmax(0, 1fr); }
+  .agenda h3 time { display: block; }
+}
+@container calendar (min-width: 740px) { .suffix { display: inline; } }
+@container calendar (max-width: 300px) { .controls .period button { font-size: 12px; } }
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) :is(.agenda, .week .empty) { animation: reveal 300ms ease-out; }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .agenda li a { transition: color 220ms ease; }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(3px); } }
+
+.week {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--rule-2);
+  margin-top: 6px;
+  padding-top: 18px;
+}
+.week .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 44px;
+}
+.week .head h2 {
+  font: 480 clamp(1.5rem, 3cqi, 1.875rem)/1.15 var(--ff-display);
+  letter-spacing: -.025em;
+}
+.week button {
+  appearance: none;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  color: var(--ink);
+  font: 500 1rem/1.35 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  min-height: 44px;
+  min-width: 0;
+}
+.week button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.head button { color: var(--gold); font-size: var(--fs-ui); }
+.head button:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+.dates {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: clamp(2px, .7cqi, 8px);
+  margin: 10px 0 20px;
+}
+.dates button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  font-size: 1.15rem;
+  padding-block: 9px;
+  border-radius: 10px;
+  gap: 4px;
+}
+.dates button span { font-size: .725rem; text-transform: uppercase; }
+.dates button small { font-size: .75rem; color: var(--gold); }
+.dates button[aria-current] {
+  box-shadow: inset 0 0 0 1px var(--gold);
+  color: var(--gold);
+}
+.dates button:hover { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+.dates button[aria-pressed="true"] { color: #181913; background: #dec18a; }
+.dates button[aria-pressed="true"] small { color: inherit; }
+.week .agenda section { grid-template-columns: minmax(0,1fr); gap: 12px; }
+.week .agenda h3 time { display: inline; margin-inline-start: 6px; }
+.empty { color: var(--ink-2); margin: 12px 0; }
+.summary { display: none; }
+@container calendar (min-width: 670px) {
+  .week {
+    grid-template-columns: minmax(0, 1.8fr) minmax(215px, 1fr);
+    gap: clamp(24px, 5cqi, 56px);
+    padding-top: 24px;
+  }
+  .summary {
+    display: block;
+    padding-inline-start: clamp(24px, 4cqi, 46px);
+    border-inline-start: 1px solid var(--rule-2);
+  }
+  .summary .head { margin-bottom: 10px; }
+  .summary button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding-block: 16px;
+    border-top: 1px solid var(--rule-2);
+    font-size: .95rem;
+  }
+  .summary button span { color: var(--gold); }
+  .summary button[aria-pressed="true"], .summary button:hover { color: var(--gold); }
+  .summary button[aria-pressed="true"] { box-shadow: inset 0 -1px var(--gold); }
+  .dates button small { display: none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) .week button {
+    transition: color 220ms ease, background-color 280ms ease;
+  }
+}
+
+.calendar .busy { margin: 0 0 12px; color: var(--ink); font: 400 var(--fs-ui)/1.45 var(--ff-ui); }
+.calendar .busy h2 { margin: 0 0 4px; font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
+.calendar .busy ul { margin: 0; padding-left: 18px; }

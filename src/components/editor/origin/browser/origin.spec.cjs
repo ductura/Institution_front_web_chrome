@@ -28,7 +28,7 @@ const compose = async (cdp, steps, commit = steps[steps.length - 1]) => {
 
 test('keys typed on the keyboard are typed', async ({ page }) => {
   await open(page);
-  await page.keyboard.type('Rad o gradu');
+  await page.keyboard.type('Rad o gradu', { delay: 40 });
   await expect.poll(() => origin(page)).toEqual({ text: 'Rad o gradu', runs: [['Rad o gradu', 'typed']] });
 });
 
@@ -65,4 +65,27 @@ test("a page script's composition and insert are never typed", async ({ page }) 
   await page.keyboard.type('Ab');
   await page.evaluate(() => window.__programInsert(' umetnuto'));
   await expect.poll(() => origin(page)).toEqual({ text: 'Ab umetnuto', runs: [['Ab', 'typed'], [' umetnuto', 'unknown_input']] });
+});
+
+/** Character keys sent as trusted key events, each pressed at `start + i * gap` ms and released `hold` ms later. */
+const keysAt = async (cdp, text, gap, hold) => {
+  const start = Date.now() / 1000;
+  for (const [i, key] of [...text].entries()) {
+    const at = start + (i * gap) / 1000;
+    const code = key === ' ' ? 'Space' : `Key${key.toUpperCase()}`;
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, timestamp: at });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, timestamp: at + hold / 1000 });
+  }
+};
+
+test('ED-NEMOGUC-UNOS-WEB: keys at an ordinary pace are typed', async ({ page }) => {
+  const cdp = await open(page);
+  await keysAt(cdp, 'ogledna recenica za probu', 150, 80);
+  await expect.poll(() => origin(page)).toEqual({ text: 'ogledna recenica za probu', runs: [['ogledna recenica za probu', 'typed']] });
+});
+
+test('ED-NEMOGUC-UNOS-WEB: a long run of keys pressed and released at once is not typed', async ({ page }) => {
+  const cdp = await open(page);
+  await keysAt(cdp, 'ogledna recenica za probu', 1, 0);
+  await expect.poll(async () => (await origin(page)).runs.map(([, kind]) => kind)).toEqual(['typed', 'unknown_input']);
 });

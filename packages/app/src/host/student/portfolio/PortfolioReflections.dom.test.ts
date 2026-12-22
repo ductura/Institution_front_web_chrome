@@ -99,6 +99,23 @@ describe("portfolio exchange", () => {
     expect(link()).toBeNull();
   });
 
+  it.each(["America/New_York", "Europe/London"])("dates a new reflection by the day in Zagreb on a device in %s", async (zone) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      vi.setSystemTime(new Date("2027-07-01T22:30:00Z")); // 00:30 on 2 July in Zagreb
+      await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+      await click("Portfelj napretka");
+      await click("Novi osvrt");
+      await fill("Moj osvrt.");
+      await click("Spremi osvrt");
+      expect(write.mock.calls[0]?.[1]).toMatchObject({ op: "create", period: expect.stringMatching(/^0?2\. 0?7\. 2027\.$/) });
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
   it("reuses another work by title and requires fresh consent for the new selection", async () => {
     rows = [example];
     await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
@@ -114,7 +131,7 @@ describe("portfolio exchange", () => {
     expect(host.textContent).toContain("Unesi naslov rada.");
     await fillTitle("Izborni sustavi");
     await click("Spremi osvrt");
-    expect(host.textContent).toContain("Radova · 2");
+    expect(host.textContent).toContain("Radova: 2");
     expect(write).toHaveBeenCalledTimes(1);
     expect(write.mock.calls[0]?.[1]).toEqual({
       lane: "private", op: "create", skill: "argument", period: expect.any(String),
@@ -124,7 +141,7 @@ describe("portfolio exchange", () => {
     await changeWork("#Izborni sustavi");
     await fill("Moj osvrt.");
     await act(async () => { consent().click(); });
-    expect(host.textContent).toContain("Naslov uz osvrt · Izborni sustavi");
+    expect(host.textContent).toContain("Naslov uz osvrt: Izborni sustavi");
     await click("Spremi osvrt");
     expect(write).toHaveBeenCalledTimes(2);
     expect(write.mock.calls[1]?.[1]).toEqual({
@@ -152,15 +169,15 @@ describe("portfolio exchange", () => {
     const text = "Drugi rad · Izborni sustavi\n\nMoja bilješka.";
     rows = [example, { ...example, id: "ref2", text }, { ...example, id: "ref3", text, skill: "data" }];
     await tick();
-    expect(host.textContent).toContain("Radova · 2");
+    expect(host.textContent).toContain("Radova: 2");
     await click("Tumačenje podataka1");
-    expect(host.textContent).toContain("Radova · 2");
+    expect(host.textContent).toContain("Radova: 2");
     expect([...host.querySelectorAll("h4")].map(el => el.textContent)).toEqual([
       "Rad", "Drugi rad · Izborni sustavi", "Drugi rad · Izborni sustavi",
     ]);
     rows = [example];
     await tick();
-    expect(host.textContent).toContain("Radova · 1");
+    expect(host.textContent).toContain("Radova: 1");
     expect(host.textContent).not.toContain("Izborni sustavi");
   });
 

@@ -22,6 +22,7 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
 
 test("Back restores the teacher's filtered list and expanded course", async ({ page }) => {
   await otvori(page, SCREENS.find(screen => screen.path === "/nastavnik/moji-kolegiji")!, "puno");
+  await page.getByText("Upravljanje kolegijima", { exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Pretraži popis" });
   const first = page.locator("section[data-appearance-card] > button[aria-expanded]").first();
   await search.fill("Kolegij A");
@@ -186,7 +187,7 @@ test("global search stays inside the visible area above the phone keyboard", asy
 
 test("the operator can reach every role filter without panning on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
-  await otvori(page, { name: "Aktivne sesije", path: "/operater/aktivne-sesije", role: "network_engineer" }, "puno");
+  await otvori(page, { name: "Aktivne sesije", path: "/operater/aktivne-sesije", role: "operator" }, "puno");
   const roles = page.getByRole("group", { name: "Uloga", exact: true });
   const students = roles.getByRole("button", { name: "Studenti" });
   await expect(students).toBeVisible();

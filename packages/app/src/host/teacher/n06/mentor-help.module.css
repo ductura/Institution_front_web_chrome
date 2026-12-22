@@ -1,0 +1,21 @@
+.content { overflow-wrap: anywhere; min-width: 0; }
+.content strong { font-weight: 600; }
+.instructions { white-space: pre-wrap; margin: 8px 0 0; }
+.rows, .shortcutRows { margin: 0; }
+.rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.rows dt { flex: 0 0 38%; color: var(--sub); }
+.rows dd { margin: 0; text-align: end; }
+.shortcutRows { min-width: 0; overflow-wrap: anywhere; }
+.shortcutRows > div {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline; gap: 13px; padding: 13px 6px; border-bottom: 1px solid var(--line); line-height: 1.38;
+}
+.shortcutRows dt { color: var(--gold); font-size: .94rem; font-weight: 540; }
+.shortcutRows dd { margin: 0; color: var(--sub); font-size: .9rem; line-height: 1.35; }
+.content a.link { min-height: 44px; margin-top: 14px; max-width: 100%; box-sizing: border-box; text-align: center; white-space: normal; text-decoration: none; }
+.link:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 400px) {
+  .rows > div { flex-direction: column; gap: 4px; }
+  .rows dd { text-align: start; }
+  .shortcutRows > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

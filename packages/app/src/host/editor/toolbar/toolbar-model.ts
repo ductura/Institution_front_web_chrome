@@ -4,8 +4,10 @@
 // @ductura/ui toolbar draws, the outline and the progress against the range.
 import { bodyWordCount, editorToolbarHr as t, type EditorToolbarGroup, type OutlineEntry, type ProgressBlock, type WordRange } from "@ductura/ui";
 
+import { createElement, Fragment } from "react";
+
 import { toolbarBehaviourHr } from "./messages.hr";
-import { ariaKeyShortcuts } from "../shortcuts/shortcut-definitions";
+import { toolbarAriaShortcut } from "./tool-tip";
 
 export type BlockStyle = "paragraph" | "heading1" | "heading2" | "heading3";
 
@@ -18,6 +20,11 @@ export type ToolbarState = {
   bold: boolean;
   italic: boolean;
   underline?: boolean;
+  /** ED-OGL-17: the marks of Precrtano, Indeks and Eksponent, and which of the four tools cannot run here. */
+  strike?: boolean;
+  sub?: boolean;
+  sup?: boolean;
+  formatOff?: Partial<Record<"strike" | "sub" | "sup" | "clean", boolean>>;
   bulletList: boolean;
   numberedList: boolean;
   quote: boolean;
@@ -33,16 +40,37 @@ export type ToolbarCommands = {
   toggleBold(): void;
   toggleItalic(): void;
   toggleUnderline?(): void;
+  /** ED-OGL-17: given only where the work's schema has the mark (strike v5; sub and sup v4 and v5). */
+  toggleStrike?(): void;
+  toggleSub?(): void;
+  toggleSup?(): void;
+  clearFormatting?(): void;
   toggleBulletList(): void;
   toggleNumberedList(): void;
   toggleQuote(): void;
+  /** ED-OGL-12: opens the sample's "Stil odlomka" dialog; with it the style control is a button, not a select. */
+  openStyle?(): void;
 };
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
-// WEB-1908: the keys come from the one shortcut definition the list is drawn from.
-const keysOf = (id: string) => ariaKeyShortcuts(id, IS_MAC);
+const BLOCK_OPTIONS: readonly { value: BlockStyle; label: string }[] = [
+  { value: "paragraph", label: t.paragraph }, { value: "heading1", label: t.heading1 },
+  { value: "heading2", label: t.heading2 }, { value: "heading3", label: t.heading3 },
+];
 
-export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): EditorToolbarGroup[] {
+/** The name the style button shows: the current style, or "Stil odlomka" where the selection has none. */
+export function blockLabel(block: BlockStyle | null): string {
+  return BLOCK_OPTIONS.find((o) => o.value === block)?.label ?? t.blockStyle;
+}
+
+// The sample's ChevronDown at 13 px (public/ogledni-rad/vendor/icons.js, Lucide, see vendor/lucide-LICENSE.txt).
+const chevronDown = createElement("svg", { width: 13, height: 13, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, createElement("path", { d: "m6 9 6 6 6-6" }));
+/** The style button's face: the style's name and the sample's arrow, as its "Tekst" button. */
+export const styleButtonVisual = (name: string) => createElement(Fragment, null, name, chevronDown);
+
+export function toolbarGroups(state: ToolbarState, run: ToolbarCommands, mac = false): EditorToolbarGroup[] {
+  // WEB-1908: the keys come from the one shortcut definition the list is drawn from.
+  const keysOf = (id: string) => toolbarAriaShortcut(id, mac);
   const off = !state.editable;
   return [
     { id: "history", label: t.history, actions: [
@@ -52,20 +80,26 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
     // The paragraph style is one select (the prototype's #blockStyle). Inside a list item or a quote the selection has
     // no style (block is null): the select then shows a disabled "—" and nothing is claimed. The keyboard shortcuts
     // (paragraph, heading1..3) are the editor's own keymap and do not depend on this control.
-    { id: "block", label: t.blockStyle, actions: [], choice: {
-      value: state.block, disabled: off, onChange: (value) => run.setBlock(value as BlockStyle),
-      options: [
-        { value: "paragraph", label: t.paragraph }, { value: "heading1", label: t.heading1 },
-        { value: "heading2", label: t.heading2 }, { value: "heading3", label: t.heading3 },
-      ],
-    } },
+    // ED-OGL-12: where the shell has the sample's "Stil odlomka" dialog (openStyle), the control is the sample's button
+    // instead: the current style's name and a small arrow, opening the dialog (workspace.js btn('style', ...)).
+    run.openStyle
+      ? { id: "block", label: t.blockStyle, actions: [{
+        id: "block", label: blockLabel(state.block), icon: "paragraph" as const, visual: styleButtonVisual(blockLabel(state.block)),
+        popup: "dialog" as const, disabled: off, onSelect: run.openStyle,
+      }] }
+      : { id: "block", label: t.blockStyle, actions: [], choice: {
+        value: state.block, disabled: off, onChange: (value) => run.setBlock(value as BlockStyle),
+        options: BLOCK_OPTIONS,
+      } },
     { id: "text", label: t.text, actions: [
       { id: "bold", label: t.bold, icon: "bold", pressed: state.bold, disabled: off, shortcut: keysOf("bold"), onSelect: run.toggleBold },
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },
       ...(run.toggleUnderline ? [{
         id: "underline", label: toolbarBehaviourHr.underline, icon: "paragraph" as const, pressed: !!state.underline,
-        disabled: off, shortcut: IS_MAC ? "Meta+U" : "Control+U", onSelect: run.toggleUnderline,
+        disabled: off, shortcut: keysOf("underline"), onSelect: run.toggleUnderline,
       }] : []),
+      // ED-OGL-17: the sample's toolsMap order (strike, sub, sup; clean after them). No shortcut: workspace.js has none.
+      ...formatActions(state, run, off),
     ] },
     { id: "blocks", label: t.blocks, actions: [
       { id: "bulletList", label: t.bulletList, icon: "bulletList", pressed: state.bulletList, disabled: off, shortcut: keysOf("bulletList"), onSelect: run.toggleBulletList },
@@ -73,6 +107,21 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
       { id: "quote", label: t.quote, icon: "quote", pressed: state.quote, disabled: off, onSelect: run.toggleQuote },
     ] },
   ];
+}
+
+/** Precrtano, Indeks, Eksponent and Ukloni oblikovanje, each only when the shell gives its command. */
+function formatActions(state: ToolbarState, run: ToolbarCommands, off: boolean) {
+  const tools = [
+    { id: "strike", label: toolbarBehaviourHr.strike, onSelect: run.toggleStrike, pressed: state.strike },
+    { id: "sub", label: toolbarBehaviourHr.sub, onSelect: run.toggleSub, pressed: state.sub },
+    { id: "sup", label: toolbarBehaviourHr.sup, onSelect: run.toggleSup, pressed: state.sup },
+    { id: "clean", label: toolbarBehaviourHr.clean, onSelect: run.clearFormatting, pressed: undefined },
+  ] as const;
+  return tools.flatMap(({ id, label, onSelect, pressed }) => (onSelect ? [{
+    id, label, icon: "paragraph" as const, disabled: off || !!state.formatOff?.[id], onSelect,
+    // The sample's updateTools sets aria-pressed for sub and sup; strike is a mark too, so it says when it is on.
+    ...(id === "clean" ? {} : { pressed: !!pressed }),
+  }] : []));
 }
 
 /** A heading of the document as the editor lists it. */

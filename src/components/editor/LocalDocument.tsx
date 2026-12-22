@@ -44,7 +44,7 @@ import {
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
-import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4 } from "@/domain/document";
+import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV4Plus } from "@/domain/document";
 import {
   browserMarkStore, currentSession, endAfterLogout, hasEnded, SESSION_END_CHANNEL, type SessionMark,
 } from "@/client/session-marks";
@@ -55,6 +55,7 @@ import {
   createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
+  createEditorExtensionsV5, tiptapToCanonicalV5, coreExtensionsFor,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -82,6 +83,7 @@ import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type Confli
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
+import { KeyPaceWatch } from "./origin/key-pace-watch";
 import { OriginReporter } from "./origin/origin-reporter";
 import { appChange } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
@@ -280,8 +282,9 @@ function sameIds(editor: { state: Pick<Editor["state"], "doc"> }, doc: SheetDocu
  * way with the v4 interop.
  */
 export function sheetCandidate(editor: Pick<Editor, "getJSON"> & { state: Pick<Editor["state"], "doc"> }, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
-  if (sheet === 4) {
-    const candidate = tiptapToCanonicalV4(editor.getJSON());
+  if (sheet === 4 || sheet === 5) {
+    // ED-OGL-POPISI: a v5 sheet projects with the v5 interop, everything else as v4.
+    const candidate = sheet === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
     return { doc: candidate.doc, words: documentWordCountV4(candidate.doc) };
   }
@@ -299,9 +302,9 @@ export function sheetCandidate(editor: Pick<Editor, "getJSON"> & { state: Pick<E
 
 /** Loads the stored document into the sheet; false when it is refused, never repaired. */
 export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchemaVersion): boolean {
-  if (sheet === 4) {
-    const v4 = doc as CanonicalDocumentV4;
-    return v4.schemaVersion === 4 && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
+  if (sheet === 4 || sheet === 5) {
+    const v4 = doc as CanonicalDocumentV4Plus;
+    return v4.schemaVersion === sheet && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
   }
   if (sheet === 3) {
     const v3 = doc as CanonicalDocumentV3;
@@ -332,7 +335,7 @@ export function sameSnapshot<T extends object>(a: T | null, b: T | null): boolea
 }
 
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
-  if (sheet === 4) return documentWordCountV4(doc as CanonicalDocumentV4);
+  if (sheet === 4 || sheet === 5) return documentWordCountV4(doc as CanonicalDocumentV4Plus);
   return sheet === 3 ? documentWordCount(doc as CanonicalDocumentV3) : countWords(doc as CanonicalDocument);
 }
 
@@ -432,6 +435,8 @@ export function LocalDocumentProvider({
   const [observer] = useState(() => new SourceObserver());
   // WEB-PODRIJETLO-UNOSA: keeps a trusted IME composition open across its tasks, so its completed text is typed.
   const [composition] = useState(() => new CompositionWatch());
+  // ED-NEMOGUC-UNOS-WEB: keys whose timing completed a run of the watch are not typed.
+  const [pace] = useState(() => new KeyPaceWatch());
   const editorRef = useRef<Editor | null>(null);
   const readyRef = useRef(false);
   // A renewed writer (including "Ostani" after quiesce) cannot inherit an old remote decision.
@@ -497,7 +502,7 @@ export function LocalDocumentProvider({
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.
-  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
+  const extensions = useMemo(() => [...(sheet === 5 ? createEditorExtensionsV5(t.editor.placeholder) : sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension, pace.extension], [sheet, observer, composition, pace]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -508,6 +513,7 @@ export function LocalDocumentProvider({
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
     extensions,
+    enableCoreExtensions: coreExtensionsFor(extensions),
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -531,7 +537,14 @@ export function LocalDocumentProvider({
       saverRef.current?.edit();
       dirtyRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      timerRef.current = timer;
+      // The final keyboard update can arrive after visibilitychange. A phone
+      // may suspend the 400 ms timer. Finish the transaction first, then
+      // propose only the latest update, unless pagehide or cleanup already did.
+      if (document.visibilityState === "hidden") {
+        queueMicrotask(() => { if (timerRef.current === timer) void flushRef.current(); });
+      }
     },
   }, [sheet]);
   // Set after each commit, before any timer, listener or effect of it can flush.
@@ -614,11 +627,11 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source, composition.composed(seen));
+      originsRef.current?.note(all, source, composition.composed(seen), pace.impossible);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
-  }, [editor, observer, composition]);
+  }, [editor, observer, composition, pace]);
 
   useEffect(() => {
     const flush = () => flushRef.current();
@@ -731,7 +744,7 @@ export function LocalDocumentProvider({
       // Only the tab holding the lock opens the work (3d-2c2 §4, one writer).
       // No evidence request leaves a tab whose sign-in has ended (F-154).
       const { saver, evidence } = createDocumentSaver({
-        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
+        journal, documentId, assignmentId, current: () => !ended(), ...(sheet !== 1 ? { schemaVersion: sheet } : {}),
       });
       let publisher: LivePublisher | null = null;
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
@@ -1247,12 +1260,16 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
   // INT-11: the saver's own result of the receipt check, not a guess from the state.
-  return { phase: value.phase, state, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  const sendError = state === "ERROR" && value.phase === "ready" && failureOf(value) === null;
+  const awaitingReply = sendError && value.snapshot?.awaitingReply === true;
+  // ERROR also masks local failures and a stopped recorder that may still be writing.
+  const localOnError = sendError && (value.snapshot?.state === "ERROR" || stoppedSaved(value.snapshot));
+  return { phase: value.phase, state, awaitingReply, localOnError, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**
@@ -1426,3 +1443,4 @@ export function LocalLogout({
     </>
   );
 }
+

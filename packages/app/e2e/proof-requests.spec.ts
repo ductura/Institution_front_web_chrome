@@ -1,16 +1,18 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-15 (NF2-P8, P2-10b): the proofs the mentor asked for, at the top of the Izvori card, read from
 // student.source-proof-requests.get. Invented assignment, invented server: loading, an error with
 // "Pokušaj ponovno", none asked, all attached and open requests with their deadline.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c15";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d15";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 const notice = {
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Ogledni esej o starim kartama",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni esej o starim kartama",
   instructions: "Opišite oglednu kartu.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "not_allowed", aiPurposes: [], evidenceProfile: "basic",
   wordMin: 500, wordMax: 1500, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
@@ -28,7 +30,7 @@ type Answer = { now: Reply };
 async function server(page: Page, answer: Answer) {
   const asked: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "f".repeat(64), sessionTag: "izmisljena-oznaka-0015" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "f".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

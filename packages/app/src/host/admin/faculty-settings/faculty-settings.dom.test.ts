@@ -11,6 +11,14 @@ import { myRightsMessages } from "../../public/my-rights/messages.hr";
 import FacultySettingsRoute from "./routes";
 import { facultySettingsMessages as t } from "./messages.hr";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
@@ -61,7 +69,7 @@ describe("Postavke fakulteta (OA-2)", () => {
   it("pokazuje tri kartice s poveznicama, rok koji čeka odluku i obrasce kao nedostupne; samo čita (GET)", async () => {
     const urls = stub({
       "/institution/faculty-rules": () => Response.json(rules),
-      "/institution/origin-thresholds": () => Response.json(thresholds),
+      "/institution/origin-thresholds-v2": () => Response.json(thresholds),
       "/institution/retention": () => Response.json(retention),
       "/institution/thesis-forms": () => Response.json(thesisForms),
       "/institution/thesis-settings": () => Response.json(thesisSettings),
@@ -87,7 +95,7 @@ describe("Postavke fakulteta (OA-2)", () => {
   it("U-04: kartica „Čuvanje podataka” ne ponavlja naslov ispod sebe", async () => {
     stub({
       "/institution/faculty-rules": () => Response.json(rules),
-      "/institution/origin-thresholds": () => Response.json(thresholds),
+      "/institution/origin-thresholds-v2": () => Response.json(thresholds),
       "/institution/retention": () => Response.json(retention),
       "/institution/thesis-forms": () => Response.json(thesisForms),
       "/institution/thesis-settings": () => Response.json(thesisSettings),
@@ -99,7 +107,7 @@ describe("Postavke fakulteta (OA-2)", () => {
   it("obrasci i postavka završnih radova: prazan popis i isključen prekidač se razlikuju od greške, krivi oblik je nedostupan", async () => {
     stub({
       "/institution/faculty-rules": () => Response.json(rules),
-      "/institution/origin-thresholds": () => Response.json(thresholds),
+      "/institution/origin-thresholds-v2": () => Response.json(thresholds),
       "/institution/retention": () => Response.json(retention),
       "/institution/thesis-forms": () => Response.json({ forms: [{ code: "x", title: 1 }] }),
       "/institution/thesis-settings": () => Response.json({ mentorConsentRequired: false, changedAt: null }),
@@ -113,7 +121,7 @@ describe("Postavke fakulteta (OA-2)", () => {
   it("403 na postavci završnih radova pokazuje poruku o pravu, ne isključen prekidač", async () => {
     stub({
       "/institution/faculty-rules": () => Response.json(rules),
-      "/institution/origin-thresholds": () => Response.json(thresholds),
+      "/institution/origin-thresholds-v2": () => Response.json(thresholds),
       "/institution/retention": () => Response.json(retention),
       "/institution/thesis-forms": () => Response.json({ forms: [] }),
       "/institution/thesis-settings": () => Response.json({ error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 }, { status: 403 }),
@@ -126,7 +134,7 @@ describe("Postavke fakulteta (OA-2)", () => {
   it("kad jedna kartica ne uspije, ostale se vide, a ona nudi ponovni pokušaj", async () => {
     stub({
       "/institution/faculty-rules": () => Response.json(rules),
-      "/institution/origin-thresholds": () => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 }),
+      "/institution/origin-thresholds-v2": () => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 }),
       "/institution/retention": () => Response.json(retention),
       "/institution/thesis-forms": () => Response.json({ forms: [] }),
       "/institution/thesis-settings": () => Response.json(thesisSettings),
@@ -141,7 +149,7 @@ describe("Postavke fakulteta (OA-2)", () => {
 describe("Postavka završnih radova: spremanje (OA-2)", () => {
   const base = {
     "/institution/faculty-rules": () => Response.json(rules),
-    "/institution/origin-thresholds": () => Response.json(thresholds),
+    "/institution/origin-thresholds-v2": () => Response.json(thresholds),
     "/institution/retention": () => Response.json(retention),
     "/institution/thesis-forms": () => Response.json({ forms: [] }),
   };

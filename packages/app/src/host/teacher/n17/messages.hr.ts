@@ -1,7 +1,11 @@
 // N-17 "Zbirni pregled" (WEB-2149, PARITET N-17): interface text as in the prototype and INVENTAR-nastavnik 3.6.
 export const n17Messages = {
   title: "Zbirni pregled",
-  lead: "Činjenice o predaji po zadatku, redom po prezimenu. Bez poretka po brojevima i bez ocjene.",
+  lead: "Broj predaja po kolegiju. Otvorite redak za pojedine zadatke i studente.",
+  other: "Ostalo bez predaje",
+  missing: "Podaci nisu potpuni",
+  noneInGroup: "Nema studenata",
+  ratio: (submitted: number, total: number) => `Predano ${submitted} od ${total}`,
   loading: "Učitavanje zbirnog pregleda…",
   unavailable: "Zbirni pregled trenutačno nije dostupan. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",

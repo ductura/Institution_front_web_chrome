@@ -14,10 +14,10 @@ const TEST_ENDPOINT = 'https://example.test/analytics-event';
 const BANNER_ID = 'lekta-tool-consent-banner';
 
 async function loadFresh() {
-  // Ductura: analitika ide samo kroz postavljeni prijenos (zadano nijedan). Ovdje se prijenos veze na
-  // globalni fetch koji testovi zamjenjuju, pa sve tvrdnje ostaju Lektine.
-  const { postaviPrijenos } = await import('../src/integration/ductura-adapteri');
-  postaviPrijenos('analitika-alata', (url, init) => globalThis.fetch(url, init as RequestInit) as any);
+  // Ductura: zamjena config/network.ts nema zadani mrezni poziv, pa test postavlja prijenos koji prosljeduje na
+  // (lazni) globalni fetch; tako scenariji ispod ispituju isto sto i Lektin test uz njezino zadano stanje.
+  const { setNetworkTransport } = await import('../src/config/network');
+  setNetworkTransport('tool-analytics', (url, init) => globalThis.fetch(url, init));
   return import('../src/tools/tool-analytics');
 }
 

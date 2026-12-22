@@ -2,7 +2,7 @@ DICTIONARY-LICENSE.txt: hrvatski rječnik hr_HR.aff / hr_HR.dic (hr-dict)
 
 Datoteke hr_HR.aff i hr_HR.dic u ovoj mapi su NEPROMIJENJENE (bajt za bajt jednake
 rječniku isporučenom uz Ducturu u packages/app/public/dictionaries/hr/); SHA-256
-sažeci su u hr-dict.test.ts. Vlastite dopune nisu u njima nego u hr-dopune.txt.
+sažeci su u hr-dict.test.ts. Vlastite dopune nisu u njima nego u hr-dopune.ts (izvori u hr-dopune-izvori.tsv).
 
 Izvorni opis rječnika, doslovno:
 ----------------------------------------------------------------------------
@@ -18,7 +18,7 @@ Izvor: OpenOffice hrvatski rječnik (hr HR), Denis Lackovic, 2003.
 Licenca: LGPL/SISSL (dvojna: GNU Lesser General Public License ili Sun Industry
 Standards Source License). Datoteka u izvoru ne navodi verziju LGPL-a; niže je
 tekst GNU LGPL verzije 2.1, uz rječnik se prilaže kao tekst licence. Rječnik se
-ne mijenja; svaka izmjena ili dopuna ide u zasebnu datoteku (hr-dopune.txt).
+ne mijenja; svaka izmjena ili dopuna ide u zasebnu datoteku (hr-dopune.ts).
 
 Rječnik se samo čita u pregledniku (Hunspell u WebAssemblyju) i ne šalje se nikamo.
 

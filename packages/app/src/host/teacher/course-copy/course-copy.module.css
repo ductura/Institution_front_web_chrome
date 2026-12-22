@@ -1,7 +1,43 @@
-/* The deadline preview under its heading; the column above already keeps the cards narrow. */
-.heading { margin-block: 16px 8px; font-size: var(--fs-md, 16px); }
-.cards { inline-size: 100%; margin-block-end: 12px; }
-
-/* The one action centred under the preview, the way back below it. */
-.acts { justify-content: center; }
-.back { text-align: center; margin-block-start: 12px; }
+.transfer { min-width: 0; overflow-wrap: anywhere; container-type: inline-size; }
+.transfer h2 { margin: 0; }
+.transfer h2 span { color: var(--ink-2); font: 500 16px var(--ff-ui); }
+.courses, .source { display: grid; gap: 8px; min-width: 0; }
+.courses { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.source strong { padding-block: 10px; }
+.source span, .dates small, .hint, .acts p { color: var(--ink-2); font-size: var(--fs-sm); }
+.heading, .acts, .rows li, .copies a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--rule-2);
+}
+.heading { margin-top: 16px; }
+.heading > div { max-width: 100%; }
+.transfer :is(input, select) { font-size: 16px; min-height: 44px; }
+.rows, .copies { padding: 0; margin: 0; list-style: none; }
+.rows strong, .acts p { flex: 1 1 160px; min-width: 0; }
+.dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 365px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+}
+.dates small { display: block; margin-bottom: 4px; }
+.dates span:last-child { font-weight: 600; color: #dec18a; }
+:global(:root[data-theme="light"]) .dates span:last-child { color: #76551e; }
+.acts p { margin: 0; }
+.copies { margin-bottom: 20px; }
+.back a { display: inline-flex; align-items: center; min-height: 44px; }
+@container (max-width: 540px) {
+  .courses { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .source strong { padding: 0; }
+  .heading > div, .acts button { width: 100%; }
+  .dates { gap: 8px; }
+  .rows strong, .acts p { flex-basis: 100%; }
+}

@@ -64,3 +64,31 @@ it("stops scheduling additional roster reads once the palette closes", async () 
   await readPeople("teacher", { commands, routes: new Map() }, () => open);
   expect(api).toHaveBeenCalledTimes(3);
 });
+
+it("opens a specific work or Brz put from the same authorized course and roster reads", async () => {
+  const task = { id: "x", title: "Skica", dueAt: "2026-12-10T12:00:00Z" };
+  api.mockResolvedValueOnce(ok({ courses: [
+    { id: "c", name: "Dizajn", academicYear: "2026/2027", assignments: [task, { ...task, id: "b" }] },
+    { id: "d", name: "Crtež", academicYear: "2026/2027", assignments: [{ ...task, id: "z" }] },
+  ] }));
+  const base = await readRoleItems("teacher");
+  expect(base.routes.get("fast:x")).toBe("/nastavnik/brz-put?zadatak=x");
+  const work = { assignmentId: "x", workState: "submitted", documentId: "ogledni-1" };
+  const person = { studentId: "s", givenName: "Una", familyName: "Šarić" };
+  api.mockResolvedValueOnce(ok({ students: [
+    { ...person, assignments: [work, { ...work, assignmentId: "b", workState: "in_progress", documentId: "ogledni-2" },
+      { ...work, assignmentId: "z" }] },
+    { ...person, studentId: "v", assignments: [{ ...work, documentId: "../nedostupno" }] },
+    { ...person, studentId: "w", assignments: [{ ...work, workState: "not_started" }] },
+    { ...person, studentId: "u", givenName: null, familyName: null, assignments: [work] },
+  ] })).mockResolvedValueOnce({ ok: false, status: 403 });
+  const result = await readPeople("teacher", base);
+  expect(api).toHaveBeenCalledTimes(3);
+  expect(result.commands.filter(item => item.group === "Radovi")).toEqual([
+    expect.objectContaining({ label: "Skica", hint: expect.stringMatching(/Una Šarić, Dizajn, .*Predano/), searchOnly: true }),
+    expect.objectContaining({ label: "Skica", hint: expect.stringContaining("U pisanju"), searchOnly: true }),
+  ]);
+  expect(result.routes.get("work:c:x:s")).toBe("/nastavnik/rad/ogledni-1");
+  expect(result.routes.get("work:c:b:s")).toBe("/nastavnik/rad/ogledni-2");
+  expect(base.routes.has("work:c:x:s")).toBe(false);
+});

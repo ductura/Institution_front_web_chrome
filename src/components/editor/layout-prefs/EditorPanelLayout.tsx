@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -22,9 +22,10 @@ import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
-import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
+import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
-import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
+import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
+import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
@@ -57,9 +58,11 @@ export type EditorPanelLayoutProps = {
   leftSections?: LeftSections;
   rightSections?: RightSections;
   renderWork?: (closeDrawer: () => void) => ReactNode;
+  /** Only these right tabs may show, whatever the person keeps (the teacher's live view has no Pomoćnik). */
+  rightGroups?: readonly PanelGroup[];
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed = RIGHT_GROUPS }: EditorPanelLayoutProps) {
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   const panelQuery = student ? workPanelQuery : genericPanelQuery;
@@ -69,7 +72,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
   const docked = useSyncExternalStore(dockQuery.subscribe, dockQuery.snapshot, serverSnapshot);
-  const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
+  const [stored, setPrefs] = useState(DEFAULT_PREFERENCES);
+  // ED-OGL-7: the "Prilagodi panele" choice overrides what the side panels show and the order.
+  const [panelsTick, setPanelsTick] = useState(0);
+  const prefs = useMemo(() => applyPanelsChoice(stored, readPanelsChoice(phone)), [stored, phone, panelsTick]);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
   // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
@@ -86,10 +92,14 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) =>
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
   // Undefined follows the layout's default. Null means the icon strip was explicitly closed.
-  const [pickedGroup, setSelection] = useState<PanelGroup | null | undefined>(undefined);
+  const [picked, setSelection] = useState<PanelGroup | null | undefined>(undefined);
   // Explicitly opened hidden groups stay mounted for this visit, including unsent replies.
   const [revealedGroups, setRevealedGroups] = useState<PanelGroup[]>([]);
-  const [contextView, setContextView] = useState<PanelGroup | null>(null);
+  const [context, setContextView] = useState<PanelGroup | null>(null);
+  // A role or document change can withdraw a panel while the drawer stays open.
+  // Keep the user's choices, but use the same available selection for tabs, modes and docks.
+  const pickedGroup = picked && !allowed.includes(picked) ? undefined : picked;
+  const contextView = context && !allowed.includes(context) ? null : context;
   const [focus, setFocus] = useState(false);
   const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
   const enter = useRef<HTMLButtonElement>(null);
@@ -103,7 +113,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setSizes(loadSettings());
     setSides(readVisibility());
     // ED-39: a width chosen in the shell's "Raspored" menu shows at once, and in the dialog.
-    return onSettingsChange(setSizes);
+    const onPanels = () => setPanelsTick((n) => n + 1);
+    window.addEventListener(PANELS_CHANGED, onPanels);
+    const stopSizes = onSettingsChange(setSizes);
+    return () => { window.removeEventListener(PANELS_CHANGED, onPanels); stopSizes(); };
   }, []);
 
   useEffect(() => {
@@ -112,8 +125,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
 
   useEffect(() => {
     if (moveFocus.current) {
-      if (focus) exit.current?.focus();
-      else if (toolFocusReturn.current?.getClientRects().length) toolFocusReturn.current.focus();
+      // ED-OGL-15: the tool row's focus button can be drawn anew when its label turns into "Izađi iz fokusa",
+      // so the live button is looked up again when the one remembered is gone.
+      const seen = (el: HTMLElement | null | undefined) => (el?.isConnected && el.getClientRects().length ? el : null);
+      const tool = seen(toolFocusReturn.current) ?? seen(document.querySelector<HTMLElement>('[data-student-tools] [data-tool="focus"]'));
+      if (focus) (seen(exit.current) ?? tool)?.focus();
+      else if (tool) tool.focus();
       else (enter.current ?? document.querySelector<HTMLElement>('[data-student-tools] [data-toolbar-action="more"]'))?.focus();
     }
     if (!focus) toolFocusReturn.current = null;
@@ -128,16 +145,21 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const onKey = (event: KeyboardEvent) => {
       if (!togglesFocus(event, focus, document.querySelector("dialog:modal") !== null)) return;
       event.preventDefault();
-      moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current;
+      // Esc on the tool row's focus button (ED-OGL-15) keeps the focus on that button, as on the exit button.
+      const onTool = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]') ?? null;
+      if (onTool) toolFocusReturn.current = onTool;
+      moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current || onTool !== null;
       setFocus(!focus);
     };
-    const onRequest = () => {
+    const onRequest = (event: Event) => {
+      const next = requestedFocus(event, focus);
+      if (next === focus) return;
       const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]');
-      if (active) {
+      if (next && active) {
         toolFocusReturn.current = active;
         moveFocus.current = true;
       }
-      setFocus(true);
+      setFocus(next);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener(FOCUS_MODE_EVENT, onRequest);
@@ -192,7 +214,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   useEffect(() => {
     const onRequest = (event: Event) => {
       const group = requestedPanel(event);
-      if (!group) return;
+      if (!group || !allowed.includes(group)) return;
       setFocus(false);
       setSelection(group);
       setContextView(group);
@@ -200,7 +222,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     };
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
-  }, [panelQuery]);
+  }, [panelQuery, allowed]);
 
   // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
   // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.
@@ -225,7 +247,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   }, [revealAfterShow]);
 
   const setSide = (side: Side, value: LayoutPreferences[Side]) => {
-    const next = { ...prefs, [side]: value };
+    const next = { ...stored, [side]: value };
     writePreferences(next);
     setPrefs(next);
     if (side === "right") {
@@ -262,12 +284,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // close the open dialog, the open tab and the comments with it.
   const withDensity = (side: Side, node: ReactNode) => <div className={styles.density} data-density={prefs[side].dense ? "dense" : "airy"}>{node}</div>;
   const left = withDensity("left", <LeftPanel layout={leftLayout} sections={leftSections} onJump={close} row={rowShows(prefs.left)} parts={prefs.left}
+    onLayout={(layout) => setSide("left", { ...prefs.left, layout })}
     settings={<PanelSettings side="left" value={prefs.left} onChange={(value) => setSide("left", value)}
       width={sizes.rail} onWidth={pickWidth("rail")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
   const sheetOrder = WORK_PANEL_ORDER;
-  const shownGroups = visibleGroups(prefs.right);
+  const shownGroups = visibleGroups(prefs.right).filter(group => allowed.includes(group));
   // Mentor is the first student tab on desktop and in the phone sheet. Direct panel requests take priority.
   const studentTabs = student && (rightLayout === "a" || (docked && narrowPanel));
   const initialGroup = studentTabs ? writingPanel(shownGroups) ?? shownGroups[0] ?? null
@@ -281,12 +304,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (requestedGroup === null || visibleGroups(prefs.right).includes(requestedGroup)) return;
     setRevealedGroups((groups) => groups.includes(requestedGroup) ? groups : [...groups, requestedGroup]);
   }, [requestedGroup, prefs.right]);
-  const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => !shownGroups.includes(group))];
+  const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => allowed.includes(group) && !shownGroups.includes(group))];
   const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null);
   const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
-  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
+  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups} allowed={allowed}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
-    settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
+    settings={<PanelSettings side="right" allowed={allowed} teacher={sections?.mentorTab === false} value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
   // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
@@ -316,7 +339,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setContextView(group);
     setDrawer("right");
   };
-  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} /> : null;
+  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} /> : null;
 
   // ED-PANEL-PREKIDAC: a mirrored pair, one per side, always there. On a wide window it shows or hides the column, on a
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
@@ -329,7 +352,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
     <SideIcon side="left" open={leftOpen} />
-    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg>
   </Button>;
   const rightToggle = <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
     aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
@@ -348,7 +371,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
-  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><FocusModeState.Provider value={focus}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
@@ -362,20 +385,24 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
       aria-label={w.panelTabs} hidden={!panelVisible}>{right}</aside>}
     controls={<>
-    {focus && <div className={styles.focusControls}>
+    {/* ED-OGL-15: the work layout keeps its tool row in focus mode, and the row's own button leaves it (sample
+        workspace.js:99, Minimize "Izađi iz fokusa"); the separate exit is only for the layouts that hide the row. */}
+    {focus && !student && <div className={styles.focusControls}>
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
-    <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+    <div className={manuscript.sampleToast}>
+      <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+    </div>
     {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
       <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
         {left}
-        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} inSheet />}
       </Drawer>
     </div>}
     {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
       <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>
         {right}
-        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} inSheet />}
       </Drawer>
     </div>}
     </>}>
@@ -389,7 +416,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}
     </article>
-  </EditorShellFrame></BelowBarTarget.Provider>;
+  </EditorShellFrame></FocusModeState.Provider></BelowBarTarget.Provider>;
 }
 
 /**
@@ -397,10 +424,11 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
  * prototype shell (the /rad route); the prototype look masks the same drawing from tool-icons/panel-*.svg.
  */
 function SideIcon({ side, open }: { side: Side; open: boolean }) {
-  const x = side === "left" ? 7.25 : 10.75;
-  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-    {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
-    <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
-    <path d={`M${x} 3.25v11.5`} />
+  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    {open && <rect x={side === "left" ? 3 : 15} y="3" width="6" height="18" fill="currentColor" fillOpacity="0.4" stroke="none" />}
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d={side === "left" ? "M9 3v18" : "M15 3v18"} />
   </svg>;
 }
+
+

@@ -5,6 +5,8 @@ import { expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../../scripts/forbidden-terms/terms.ts";
 import { actionLogMessages } from "./action-log/messages.hr";
 import { problemReportsMessages } from "./problem-reports/messages.hr";
+import { operatorActionsMessages } from "./operator-actions/messages.hr";
+import { institutionsMessages } from "./institutions/messages.hr";
 import { alarmsMessages } from "./alarms/messages.hr";
 import { eventsMessages } from "./events/messages.hr";
 import { healthMessages } from "./health/messages.hr";
@@ -15,7 +17,7 @@ import { operatorSettingsMessages } from "./settings/messages.hr";
 import { operatorLogMessages } from "./operator-log/messages.hr";
 import { overviewMessages } from "./overview/messages.hr";
 
-const DIRS = ["action-log", "problem-reports", "health", "events", "operator-log", "webauthn", "sessions-live", "tools", "settings"].map((dir) => join(import.meta.dirname, dir));
+const DIRS = ["action-log", "problem-reports", "health", "events", "operator-log", "operator-actions", "webauthn", "sessions-live", "tools", "settings"].map((dir) => join(import.meta.dirname, dir));
 
 it("NF-7 OA-3, OA-7: the pages reach the server only through the shared client, in read.ts, and send no form of their own", () => {
   for (const dir of DIRS) {
@@ -32,7 +34,7 @@ it("NF-7 OA-3, OA-7: the pages reach the server only through the shared client, 
 });
 
 it("NF-7 OA-3, OA-7: the interface text holds no forbidden term and names no provider", () => {
-  const text = JSON.stringify([actionLogMessages, problemReportsMessages, healthMessages, eventsMessages, operatorLogMessages, securityKeyMessages, liveSessionsMessages, toolsMessages, overviewMessages, operatorSettingsMessages, alarmsMessages]);
+  const text = JSON.stringify([actionLogMessages, problemReportsMessages, healthMessages, eventsMessages, operatorLogMessages, operatorActionsMessages, securityKeyMessages, liveSessionsMessages, toolsMessages, overviewMessages, operatorSettingsMessages, alarmsMessages, institutionsMessages]);
   expect(findForbiddenTerms(text, "hr")).toEqual([]);
   expect(text).not.toMatch(/\bAI\b|model|OpenAI|Anthropic|Claude|GPT/i);
 });

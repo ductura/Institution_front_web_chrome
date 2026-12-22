@@ -1,9 +1,11 @@
 /* ED-CIJELI: "Literatura" and the notes on the sheet (prototype editor.css #bib, #bib .note, .fnl), under the text. */
+.bib, .fnl { overflow-wrap: anywhere; }
+
 .bib {
   margin-top: 2.4em;
   padding-top: 1.2em;
   border-top: 1px solid var(--rule);
-  font-family: var(--ff-display);
+  font-family: var(--ff-manuscript);
   font-size: 15.5px;
   line-height: 1.6;
 }
@@ -30,11 +32,52 @@
   margin: 0 0 0.55em;
 }
 
+/* ED-STUD-LITERATURA-PISMO: on the screen "Literatura" is part of the work, as in the sample, where it is an ordinary
+   chapter: the entries take the face, size and leading of a paragraph and the title those of a chapter. The sizes are
+   the ones of StudentManuscript.module.css (continuous sheet) and prototype-look.css (paged sheet). Print keeps its own. */
+@media screen {
+  :global(.sheet:not([data-paged])) .bib {
+    font-family: var(--writing, var(--ff-manuscript));
+    font-size: calc(clamp(1.09rem, 2.77cqw, 1.32rem) * var(--tz, 1));
+    line-height: var(--leading, 1.67);
+    letter-spacing: -.003em;
+  }
+  :global(.sheet:not([data-paged])) .bib h2 {
+    font-family: var(--ff-manuscript);
+    font-size: 1.54em;
+    font-weight: 520;
+    line-height: 1.25;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"]) .sheet:not([data-paged])) .bib h2 { letter-spacing: -.025em; }
+  /* The reading preferences of the text (reading-mode.module.css, StudentManuscript.module.css). */
+  :global(html[data-reading-letter-spacing="wide"] .sheet:not([data-paged])) .bib { letter-spacing: .04em; word-spacing: .12em; }
+  :global(html[data-reading-letter-spacing="wider"] .sheet:not([data-paged])) .bib { letter-spacing: .08em; word-spacing: .24em; }
+  :global(html[data-reading-line-height="1"] .sheet:not([data-paged])) .bib { line-height: 1; }
+  :global(html[data-reading-line-height="1.15"] .sheet:not([data-paged])) .bib { line-height: 1.15; }
+  :global(html[data-reading-line-height="1.5"] .sheet:not([data-paged])) .bib { line-height: 1.5; }
+  :global(html[data-reading-line-height="relaxed"] .sheet:not([data-paged])) .bib { line-height: 1.9; }
+  :global(html[data-reading-line-height="2"] .sheet:not([data-paged])) .bib { line-height: 2; }
+  :global(html[data-reading-line-height="loose"] .sheet:not([data-paged])) .bib { line-height: 2.25; }
+  :global(html[data-reading-font="dyslexia"] .sheet:not([data-paged])) .bib,
+  :global(html[data-reading-font="dyslexia"] .sheet:not([data-paged])) .bib h2 { font-family: var(--ff-reading); }
+  :global(.sheet[data-paged]) .bib { font-size: var(--pg-fs); line-height: var(--pg-lh); }
+  :global(.sheet[data-paged]) .bib h2 {
+    font-family: var(--pg-font);
+    font-size: calc(var(--pg-fs) * 1.17);
+    font-weight: 700;
+    line-height: 1.25;
+  }
+}
+@media screen and (max-width: 760px) {
+  :global(.sheet:not([data-paged])) .bib { font-size: calc(clamp(1.1rem, 4.58cqw, 1.22rem) * var(--tz, 1)); }
+  :global(.sheet:not([data-paged])) .bib h2 { font-size: 1.43em; }
+}
+
 .fnl {
   margin-top: 2em;
   padding-top: 0.8em;
   border-top: 1px solid var(--rule);
-  font-family: var(--ff-display);
+  font-family: var(--ff-manuscript);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -45,4 +88,24 @@
 
 .fnl sup {
   color: var(--ink-3);
+}
+
+.returnNote {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+.returnNote sup { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.returnNote:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .returnNote { min-inline-size: 44px; min-block-size: 44px; }
+}
+@media print {
+  .returnNote { min-inline-size: 0; min-block-size: 0; }
+  .returnNote sup { text-decoration: none; }
 }

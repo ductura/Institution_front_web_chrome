@@ -22,7 +22,7 @@
  *   step 3d-1b, DAN-282; contract #476 `issuecomment-6383232090`).
  */
 
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { Step } from "@tiptap/pm/transform";
 
@@ -47,11 +47,14 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 
 import { writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
-import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
-import { noPause, type MainThreadPause } from "./main-thread-pause";
+import type { PasteClaim } from "./paste-claim";
+import { computeInThread, replayerFor, type DocumentDigest, type EvidenceCompute } from "./evidence-compute";
+import { browserIdle, IDLE_TIMEOUT_MS, noPause, type IdleDeadlineLike, type IdleScheduler, type MainThreadPause } from "./main-thread-pause";
 
 /** Quiet time that closes an event, the same as the local save debounce. */
 export const EVENT_QUIET_MS = 400;
+/** PERF-11B: idle work starts another change only while this much of the idle period is left. */
+const IDLE_WORK_MIN_MS = 4;
 /** Most events in one segment (the validator's limit). */
 export const MAX_SEGMENT_EVENTS = 5000;
 /** Every segment, from its first change to its last, spans less than this (D-24: at most 30 s). */
@@ -72,7 +75,13 @@ export type CapturedChange = {
    * the work. Only a v4 recorder writes it, as an `ai-transfer` event of its own (evidence segment v4).
    */
   aiTransfer?: AiTransferBinding;
+  /** PASTE-IZVOR: what the editor read from the clipboard of this paste; written on a `paste` event only. */
+  paste?: PasteClaim;
+  /** A verified Studio receipt. Only the binding is written, never private Studio history. */
+  studioImport?: StudioImportBinding;
 };
+
+export type StudioImportBinding = { readonly importId: string; readonly importManifestSha256: string };
 
 /** The id and hash of one transfer record (`work.ai-transfer.post`); never its text. */
 export type AiTransferBinding = { readonly aiTransferId: string; readonly aiTransferSha256: string };
@@ -134,7 +143,13 @@ export function changeOf(
   return { steps, docs, after: transactions[transactions.length - 1]!.doc, source, at };
 }
 
-type RawEvent = { source: EvidenceSource; changes: CapturedChange[]; aiTransfer?: AiTransferBinding };
+type RawEvent = {
+  source: EvidenceSource;
+  changes: CapturedChange[];
+  aiTransfer?: AiTransferBinding;
+  studioImport?: StudioImportBinding;
+  paste?: PasteClaim;
+};
 
 const MINUTE_MS = 60_000;
 const encoder = new TextEncoder();
@@ -236,7 +251,7 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
   for (const step of change.steps) {
     if (nodeIdFixesOf(step) !== null) continue;
     const json = step.toJSON() as Record<string, unknown>;
-    if (version === 4 && json.stepType === "docAttr" && json.attr === "cover") {
+    if (version >= 4 && json.stepType === "docAttr" && json.attr === "cover") {
       const written = await coverStep(doc.attrs.cover, json.value);
       if (written !== null) steps.push(written);
       const next = step.apply(doc).doc;
@@ -260,7 +275,7 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
     for (const json of written) {
       const { stepType, from, to, structure } = json;
       if (stepType === "replace" && typeof from === "number" && typeof to === "number" && from < to && structure !== true) {
-        if ((version === 4 ? removesContentV4 : removesContent)(doc, from, to)) json.removedSha256 = await removedSliceSha256(doc, from, to);
+        if ((version >= 4 ? removesContentV4 : removesContent)(doc, from, to)) json.removedSha256 = await removedSliceSha256(doc, from, to);
         else json.structure = true;
       }
       apply(json);
@@ -286,7 +301,7 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
       pos += block.nodeSize;
     }
   };
-  collect(change.after, doc, 0, version === 4);
+  collect(change.after, doc, 0, version >= 4);
   for (const { pos, id, held } of fixes) {
     if (held === id) continue;
     if (held !== null || typeof id !== "string") throw new CaptureError("unsupported_step");
@@ -299,7 +314,7 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
 /** Hash of the canonical form of a document; a block without its own id is refused, never given one. */
 async function documentDigest(
   document: PmNode, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
-): Promise<{ canonical: string; sha256: string }> {
+): Promise<DocumentDigest> {
   await pause();
   // PERF-6: only `toJSON` needs the node; the projection and the hash may run in the worker.
   const digest = await compute.digest(document.toJSON(), version);
@@ -307,9 +322,31 @@ async function documentDigest(
   return digest;
 }
 
+/** What a build reads of the recorder: the steps of a change and the digest of a document, each made once. */
+type BuildWork = {
+  steps(change: CapturedChange): Promise<JcsJsonValue[]>;
+  digest(document: PmNode): Promise<DocumentDigest>;
+};
+
+/** The promise made once for `key`; its failure is kept for the build that asks, never reported unhandled. */
+function once<K extends object, V>(made: WeakMap<K, Promise<V>>, key: K, make: () => Promise<V>): Promise<V> {
+  let owed = made.get(key);
+  if (owed === undefined) {
+    owed = make();
+    owed.catch(() => undefined);
+    made.set(key, owed);
+  }
+  return owed;
+}
+
 /**
  * Collects changes into events and builds segments from the closed ones.
  * Not safe to call `takeSegment` twice at once; the caller serialises it.
+ *
+ * PERF-11B: the steps of every recorded change (`changeSteps`) are made in idle callbacks while the author
+ * writes, and the steps of a change and the digest (canonical form and hash) of a document are made once per
+ * recorder. Both are pure functions of an immutable change or node, so a build reads the same bytes it would
+ * make; a failure made early is the same failure, thrown where the build would have thrown it.
  */
 export class EvidenceRecorder {
   private closed: RawEvent[] = [];
@@ -318,6 +355,15 @@ export class EvidenceRecorder {
   private open: RawEvent | null = null;
   private last: CapturedChange | null = null;
   private failure: CaptureFailure | null = null;
+  private readonly madeSteps = new WeakMap<CapturedChange, Promise<JcsJsonValue[]>>();
+  private readonly madeDigests = new WeakMap<PmNode, Promise<DocumentDigest>>();
+  /** Recorded changes whose steps the idle work has not made yet, oldest first. */
+  private unprepared: CapturedChange[] = [];
+  private idleAsked = false;
+  private readonly work: BuildWork = {
+    steps: (change) => once(this.madeSteps, change, () => changeSteps(change, this.version)),
+    digest: (document) => once(this.madeDigests, document, () => documentDigest(document, this.version, this.pause, this.compute)),
+  };
 
   /** `pause` runs between the steps of a build (PERF-2); it never changes a byte. */
   constructor(
@@ -326,7 +372,30 @@ export class EvidenceRecorder {
     private readonly pause: MainThreadPause = noPause,
     /** PERF-6: where the projection and the hashes run; the bytes are the same on either side. */
     private readonly compute: EvidenceCompute = computeInThread(replayerFor(undefined), pause),
+    /** PERF-11B: where the steps of recorded changes are made ahead of a build; null makes them in the build. */
+    private readonly idle: IdleScheduler | null = browserIdle(),
   ) {}
+
+  /** Asks for one idle period if changes wait for their steps and none is asked for yet. */
+  private askIdle(): void {
+    if (this.idleAsked || this.idle === null || this.unprepared.length === 0) return;
+    this.idleAsked = true;
+    this.idle((deadline) => this.prepare(deadline), IDLE_TIMEOUT_MS);
+  }
+
+  /** Starts the steps of waiting changes while the idle period lasts, at least one per period. */
+  private prepare(deadline: IdleDeadlineLike): void {
+    this.idleAsked = false;
+    let started = 0;
+    while (this.failure === null && this.unprepared.length > 0 && (started === 0 || deadline.timeRemaining() > IDLE_WORK_MIN_MS)) {
+      const change = this.unprepared.shift()!;
+      if (this.madeSteps.has(change)) continue;
+      void this.work.steps(change);
+      started += 1;
+    }
+    if (this.failure !== null) this.unprepared = [];
+    this.askIdle();
+  }
 
   /**
    * False once a gap was seen or an event could not be built: nothing after
@@ -345,6 +414,8 @@ export class EvidenceRecorder {
     this.failure ??= code;
     this.closed = this.closed.slice(0, keep);
     this.open = null;
+    // The events kept still build; their steps are made then, never for a change that went.
+    this.unprepared = [];
   }
 
   /**
@@ -361,9 +432,9 @@ export class EvidenceRecorder {
       throw new CaptureError("gap");
     }
     const at = this.last === null ? change.at : Math.max(change.at, this.last.at);
-    // Only v4 has `ai-transfer`: an older recorder keeps the change and drops the binding, never the chain.
-    const { aiTransfer: _dropped, ...unbound } = change;
-    const kept: CapturedChange = change.aiTransfer !== undefined && this.version !== 4 ? unbound : change;
+    // Older document formats keep the underlying change, without a v4 binding.
+    const { aiTransfer, studioImport, ...unbound } = change;
+    const kept: CapturedChange = this.version < 4 && (aiTransfer || studioImport) ? unbound : change;
     const timed = at === kept.at ? kept : { ...kept, at };
     this.last = timed;
     // The change left the document as it was: nothing to write. Its steps
@@ -379,13 +450,26 @@ export class EvidenceRecorder {
         // One transfer record binds to one event, and that event holds nothing else.
         this.open.aiTransfer !== undefined ||
         timed.aiTransfer !== undefined ||
+        this.open.studioImport !== undefined ||
+        this.open.paste !== undefined ||
+        timed.paste !== undefined ||
+        timed.studioImport !== undefined ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)
     ) {
       this.close();
     }
     if (this.open) this.open.changes.push(timed);
-    else this.open = { source: change.source, changes: [timed], ...(timed.aiTransfer === undefined ? {} : { aiTransfer: timed.aiTransfer }) };
+    else this.open = {
+      source: change.source, changes: [timed],
+      ...(timed.aiTransfer && { aiTransfer: timed.aiTransfer }),
+      ...(timed.studioImport && { studioImport: timed.studioImport }),
+      ...(timed.paste && { paste: timed.paste }),
+    };
+    if (this.idle !== null) {
+      this.unprepared.push(timed);
+      this.askIdle();
+    }
   }
 
   /** Closes the open event, e.g. when the drain is about to send. */
@@ -435,7 +519,7 @@ export class EvidenceRecorder {
     for (;;) {
       let built: BuiltSegment;
       try {
-        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause, this.compute);
+        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause, this.work);
       } catch (error) {
         const failed = error instanceof EventFailure ? error : new EventFailure(0, "unsupported_step");
         this.stop(failed.code, failed.index);
@@ -463,7 +547,37 @@ class EventFailure extends Error {
   }
 }
 
-async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
+/**
+ * The text of an event as the v4 contract names it ("Tekst događaja"): every
+ * inserted slice of the steps the segment carries, in step order, blocks joined
+ * by a line break, nothing normalised. Read from the written steps, not the
+ * editor's: `writtenSteps` rewrites some pastes, and the server has only these.
+ */
+function eventText(schema: Schema, steps: readonly unknown[]): string {
+  // Marks carry no text, and their written form is not the editor's.
+  const unmarked = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(unmarked);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "marks").map(([key, item]) => [key, unmarked(item)]));
+  };
+  let text = "";
+  for (const step of steps as readonly { slice?: unknown }[]) {
+    if (step.slice === undefined) continue;
+    const { content } = Slice.fromJSON(schema, mapStepAtoms(schema, unmarked(step.slice), true));
+    text += content.textBetween(0, content.size, "\n");
+  }
+  return text;
+}
+
+/** The source keys of a `paste` event; a Ductura claim about no text says nothing and is left out. */
+async function pasteFields(paste: PasteClaim, schema: Schema, steps: readonly unknown[]) {
+  if (paste.kind === "external") return { pasteExternal: paste.external };
+  const text = eventText(schema, steps);
+  if (text === "") return {};
+  return { pasteOrigin: { kind: "ductura-document" as const, refId: paste.refId, textSha256: await sha256WebCrypto(text) } };
+}
+
+async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause, work: BuildWork,
 ): Promise<BuiltSegment> {
   const format = version === 1 ? EDIT_STEP_FORMAT_V1 : academicStepFormat[version];
   const startedMs = Math.floor(raw[0]!.changes[0]!.at / MINUTE_MS) * MINUTE_MS;
@@ -481,15 +595,16 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
         // A change holds its own documents and ProseMirror nodes never change:
         // typing during a pause touches nothing built here.
         await pause();
-        for (const json of await changeSteps(change, version)) {
+        for (const json of await work.steps(change)) {
           steps.push(json);
           offsets.push(change.at - startedMs);
         }
       }
       const parsed = parseEditSteps(format, steps);
       if (!parsed.ok) throw new CaptureError(parsed.code === "too_large" ? "too_large" : "unsupported_step");
-      const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version, pause, compute));
-      const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version, pause, compute);
+      // The first document of a segment is the last of the one before: its digest was made for that segment.
+      const before = previousAfter ?? (await work.digest(event.changes[0]!.docs[0]!));
+      const after = await work.digest(event.changes[event.changes.length - 1]!.after);
       initial ??= before.sha256;
       const base = {
         sequence,
@@ -497,11 +612,18 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
         beforeDocumentHash: before.sha256,
         afterDocumentHash: after.sha256,
       };
-      events.push(
-        event.aiTransfer === undefined
-          ? { ...base, source: event.source }
-          : { ...base, source: "ai-transfer", aiTransferId: event.aiTransfer.aiTransferId, aiTransferSha256: event.aiTransfer.aiTransferSha256 },
-      );
+      if (event.studioImport) {
+        if (event.aiTransfer) throw new CaptureError("unsupported_step");
+        const { importId, importManifestSha256 } = event.studioImport;
+        events.push({ ...base, source: "import", importId, importManifestSha256 });
+      } else if (event.aiTransfer) {
+        const { aiTransferId, aiTransferSha256 } = event.aiTransfer;
+        events.push({ ...base, source: "ai-transfer", aiTransferId, aiTransferSha256 });
+      } else if (event.source === "paste" && event.paste) {
+        events.push({ ...base, source: "paste", ...(await pasteFields(event.paste, event.changes[0]!.docs[0]!.type.schema, parsed.steps)) });
+      } else {
+        events.push({ ...base, source: event.source });
+      }
       timing.push({ sequence, stepOffsetsMs: offsets });
       previousAfter = after;
     } catch (error) {

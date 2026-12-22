@@ -1,6 +1,6 @@
 // Pure rules of "Pregled rada" (WEB-NUZ-PG; NF-5 PG-1, PG-4, PG-10). No network call here.
 // A fact the server does not give is left out or said as unavailable, never invented (B-6).
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import { kindLabel } from "../../provenance/origin-model";
 import type { MatchCounts, MatchRead } from "../../provenance/match-model";
 import { shareOfBasis } from "../../provenance/origin-model";
@@ -8,7 +8,7 @@ import { isSubmitted, stateLine, type Facts } from "../../n06/model";
 import { measuredLine, type ThresholdRow } from "../../n10/model";
 import { reviewMessages as t } from "./messages.hr";
 
-export { TAB_IDS, type TabId, DEFAULT_TAB, TAB_PARAM, tabOf, reviewPath } from "./tabs";
+export {  type TabId, DEFAULT_TAB,  tabOf, reviewPath } from "./tabs";
 
 export const WORK_TYPES = {
   short_paper: "Kratki rad",
@@ -47,10 +47,10 @@ export function headingOf(h: Header): string {
 }
 
 /** The N-06 state line, with the deadline of the assignment when the receipt does not already name it. */
-export function stateOf(h: Header): string {
-  const line = stateLine(h.facts);
+export function stateOf(h: Header, stamp: Stamp = DEFAULT_STAMP): string {
+  const line = stateLine(h.facts, stamp);
   if (h.facts.receipt !== null && isSubmitted(h.facts)) return line;
-  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(formatDateTimeHr(h.context.dueAt))}`;
+  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(stamp.deadline(h.context.dueAt))}`;
 }
 
 /** PG-10: the grade stays in Merlin and Studomat; a practice assignment is not graded or exported. */

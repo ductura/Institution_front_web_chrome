@@ -20,7 +20,7 @@ const documentId = workBody.documentId;
 const profileBody = { ...vector<object>("profile.me.get", "teacher-without-name"), roles: ["teacher"] };
 const listed = vector<{ requests: Record<string, unknown>[] }>("collaboration.revision-requests.post", "listed");
 const REQUEST_ID = "8b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c01";
-const INSTRUCTION = "Izmišljena uputa za doradu.";
+const INSTRUCTION = "Uputa za doradu.";
 const openRow = listed.requests.find((r) => r.request_id === REQUEST_ID)!;
 const withdrawnRow = {
   ...openRow, request_state: "withdrawn", request_row_seq: 2,
@@ -66,6 +66,12 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await fakeServer(page);
     await page.goto(work);
+    const summary = banner(page).locator(":scope > summary");
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText(t.stateTitle(t.states.open));
+    await expect(banner(page).getByText(t.studentSees, { exact: false })).toBeHidden();
+    await summary.click();
+    await expect(banner(page).getByText(t.studentSees, { exact: false })).toBeVisible();
     await expect(banner(page)).toContainText(`${t.studentSees} „${INSTRUCTION}”`);
     await expect(banner(page).getByRole("link", { name: t.compare })).toHaveAttribute("href", `${work}/usporedba`);
     await expect(banner(page).getByRole("button", { name: t.withdraw })).toBeVisible();
@@ -87,6 +93,9 @@ test("Povuci zahtjev by keyboard: asks, sends {requestId, expectedSeq}, confirms
   await page.setViewportSize({ width: 1280, height: 900 });
   const { withdraws } = await fakeServer(page);
   await page.goto(work);
+  const summary = banner(page).locator(":scope > summary");
+  await summary.focus();
+  await page.keyboard.press("Enter");
   const withdraw = banner(page).getByRole("button", { name: t.withdraw });
   await expect(withdraw).toBeVisible();
 
@@ -117,6 +126,7 @@ test("Povuci zahtjev by keyboard: asks, sends {requestId, expectedSeq}, confirms
 test("a refused withdraw keeps the request and names the refusal", async ({ page }) => {
   const { withdraws } = await fakeServer(page, 409);
   await page.goto(work);
+  await banner(page).locator(":scope > summary").click();
   await banner(page).getByRole("button", { name: t.withdraw }).click();
   await page.getByRole("dialog", { name: t.withdrawTitle }).getByRole("button", { name: t.withdrawConfirm }).click();
   await expect(page.locator("p[role=alert]").filter({ hasText: t.errors.conflict })).toBeVisible();

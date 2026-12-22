@@ -21,6 +21,13 @@ const DAY = 86_400_000;
 const parse = (day: string): number => Date.parse(`${day}T00:00:00.000Z`);
 const format = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
+/** An optional calendar deep link must name a real date, including across year boundaries. */
+export function calendarDay(value: unknown): string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+  const ms = parse(value);
+  return Number.isFinite(ms) && format(ms) === value && value >= "0001-01-01" && value <= "9998-12-31" ? value : "";
+}
+
 /** The Monday of the week of `day` (YYYY-MM-DD). */
 export function weekStart(day: string): string {
   const ms = parse(day);
@@ -48,7 +55,7 @@ export function dayText(day: string): string {
   return `${d}. ${m}. ${y}.`;
 }
 
-const WEEKDAYS = ["ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "subota", "nedjelja"] as const;
+const WEEKDAYS = ["Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota", "Nedjelja"] as const;
 export function weekdayText(day: string): string {
   return WEEKDAYS[(new Date(parse(day)).getUTCDay() + 6) % 7]!;
 }
@@ -121,4 +128,28 @@ export function metaText(item: CalendarItem): string {
   if (item.state !== null) parts.push(t.states[item.state]);
   if (item.label !== null) parts.push(item.label);
   return parts.join(", ");
+}
+
+/** Kinds that are a deadline of a course; consultations, extensions and exceptions are not. */
+const DEADLINE_KINDS: readonly ItemKind[] = ["assignment_due", "milestone_due"];
+
+export type BusyWeek = { readonly from: string; readonly to: string; readonly courses: readonly string[] };
+
+/**
+ * Weeks (Monday to Sunday) in which deadlines of two or more different courses fall. Only deadlines of named
+ * courses count; the courses are listed alphabetically. A plain notice, never ranked or coloured (PRODUCT §5.2, §6.4).
+ */
+export function busyWeeks(items: readonly CalendarItem[]): readonly BusyWeek[] {
+  const weeks = new Map<string, Map<string, string>>();
+  for (const item of items) {
+    if (!DEADLINE_KINDS.includes(item.kind) || item.courseId === null) continue;
+    const start = weekStart(item.day);
+    const courses = weeks.get(start) ?? new Map<string, string>();
+    courses.set(item.courseId, item.courseName ?? item.courseId);
+    weeks.set(start, courses);
+  }
+  return [...weeks]
+    .filter(([, courses]) => courses.size >= 2)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([from, courses]) => ({ from, to: addDays(from, 6), courses: [...courses.values()].sort((a, b) => a.localeCompare(b, "hr")) }));
 }

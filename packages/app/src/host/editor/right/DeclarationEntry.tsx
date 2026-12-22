@@ -4,12 +4,12 @@
 // is a dialog of the editor, not only a step of the submission. It reads and confirms the same declaration-v1
 // through the existing step ports (DeclarationDialog); nothing is saved by this file. The entry button and the
 // palette ask through requestRevisionAction("declaration"), the host listens on window.
-import { Button } from "@ductura/ui";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import { requestRevisionAction, requestedRevisionAction, REVISION_ACTION_EVENT } from "../../../../../../src/components/editor/review/revision-action";
+import { WorkRow } from "../work/review/WorkRow";
 import { declarationEntryHr as t } from "./messages.hr";
 
 // Loaded when first opened: the submission step's ports are not needed to type.
@@ -25,11 +25,10 @@ export function DeclarationHost({ assignmentId, base, readOnly = false }: { assi
     return () => window.removeEventListener(REVISION_ACTION_EVENT, listen);
   }, [readOnly]);
   return <>
-    <section aria-label={t.title} data-declaration-entry="">
-      <h3>{t.title}</h3>
-      <p className="meta">{readOnly ? t.submitted : t.hint}</p>
-      {!readOnly && <Button tone="secondary" onClick={() => requestRevisionAction("declaration")}>{t.open}</Button>}
-    </section>
+    <div role="group" aria-label={t.title} data-declaration-entry="">
+      <WorkRow icon="FileCheck2" title={t.title} meta={readOnly ? t.submitted : t.hint} disabled={readOnly}
+        onClick={() => requestRevisionAction("declaration")} />
+    </div>
     {open && <Suspense fallback={null}><DeclarationDialog assignmentId={assignmentId} open={open} onClose={() => setOpen(false)}
       onSignIn={() => goToSignIn(appHref(base, `/student/radni-prostor/${assignmentId}`))} /></Suspense>}
   </>;
