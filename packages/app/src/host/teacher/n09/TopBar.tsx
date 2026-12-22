@@ -11,7 +11,8 @@ import styles from "./TopBar.module.css";
 
 const svg = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false } as const;
 
-export function TopBar({ compare, onCompare, note, onSearch, onLook, onHelp, onTextOnly, textOnly = false, theme, closeRef, onClose }: {
+export function TopBar({ review, compare, onCompare, note, onSearch, onLook, onHelp, onTextOnly, textOnly = false, theme, closeRef, onClose }: {
+  review?: ReactNode;
   compare?: boolean; onCompare?: () => void;
   note?: string | null;
   onSearch?: () => void; onLook?: () => void; onHelp?: () => void; onTextOnly?: () => void; textOnly?: boolean;
@@ -59,6 +60,7 @@ export function TopBar({ compare, onCompare, note, onSearch, onLook, onHelp, onT
           </button>
         </div>
       </div>
+      {review}
       {note && <p className={styles.note} role="note">{note}</p>}
     </header>
   );

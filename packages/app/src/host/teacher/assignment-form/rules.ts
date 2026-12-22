@@ -62,7 +62,9 @@ export function groupsMissing(groups: GroupsRead | null, choices: RuleChoices): 
 }
 
 export type SwitchOutcome = "set" | "failed" | "signedOut";
-export type RuleName = "withdrawal" | "declaration" | "late";
+/** `mandatory`: the institution has a published form, so the declaration stays required and cannot be turned off. */
+export type DeclarationOutcome = SwitchOutcome | "mandatory";
+export type RuleName = "withdrawal" | "declaration" | "declarationMandatory" | "late";
 
 /** teacher.submission-withdrawal.post: set only when the answer repeats the value sent. */
 export async function setWithdrawal(call: Call, assignmentId: string, allowed: boolean): Promise<SwitchOutcome> {
@@ -75,10 +77,15 @@ export async function setWithdrawal(call: Call, assignmentId: string, allowed: b
   }
 }
 
-/** teacher.declaration-required.put: set only when the answer repeats the value sent. */
-export async function setDeclarationRequired(call: Call, assignmentId: string, required: boolean): Promise<SwitchOutcome> {
+/**
+ * teacher.declaration-required.put: set only when the answer repeats the value sent. No teacher route says whether the
+ * institution has a published form, so turning the declaration off is asked of the server: with a form it answers 422
+ * invalid_input to `false` and keeps the declaration required (SRV #1795); without one it answers as before.
+ */
+export async function setDeclarationRequired(call: Call, assignmentId: string, required: boolean): Promise<DeclarationOutcome> {
   try {
     const result = await call("teacher.declaration-required.put", { params: { assignmentId }, query: undefined, body: { required } });
+    if (!result.ok && !required && result.status === 422 && result.code === "invalid_input") return "mandatory";
     if (!result.ok) return result.status === 401 ? "signedOut" : "failed";
     return result.body.required === required ? "set" : "failed";
   } catch {
@@ -103,7 +110,8 @@ export async function applyRules(call: Call, assignmentId: string, choices: Rule
   if (choices.lateAllowed !== defaultChoices.lateAllowed && (await setLateSubmission(call, assignmentId, choices.lateAllowed)) !== "set") failed.push("late");
   if (choices.withdrawal !== defaultChoices.withdrawal && (await setWithdrawal(call, assignmentId, choices.withdrawal)) !== "set") failed.push("withdrawal");
   // The form defaults to required, but the server defaults to optional. Persist either choice.
-  if ((await setDeclarationRequired(call, assignmentId, choices.declarationRequired)) !== "set") failed.push("declaration");
+  const declaration = await setDeclarationRequired(call, assignmentId, choices.declarationRequired);
+  if (declaration !== "set") failed.push(declaration === "mandatory" ? "declarationMandatory" : "declaration");
   return failed;
 }
 
