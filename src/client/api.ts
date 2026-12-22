@@ -97,6 +97,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
   // The canonical server accepts optional task details and the existing team document mode.
   "work.consultation-tasks.post", "institution.assignment-team-setting.put",
+  // ARH-S9b: the package's bodies name no `requestKey`; the extract's routes take it. A write without one still goes by the package.
+  "work.event-disputes.post", "work.studio-exchange.post",
   // WEB-V13-VRSTA-ZADATKA: the package's body names no `documentKind`; the extract's route takes it (SRV-V13-UGOVOR-VRSTA, WEB#828).
   "institution.course-assignments.post", "institution.assignment-versions.post",
   // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,

@@ -95,8 +95,9 @@ function expectAnswer(vector: FakeVector, result: { ok: boolean; status: number;
   if (named !== undefined) expect(result.code).toBe(named);
 }
 
-// Operations of the contract @ductura/test-fakes has no vectors for (none since 5.0.0).
-const NO_VECTORS_YET: readonly string[] = [];
+// Operations of the contract @ductura/test-fakes has no vectors for. teacher.work-teams-second.post (ARH-S9b) is written ahead of the
+// server's extract; its vectors come with that extract, and the check below then asks for this line to go.
+const NO_VECTORS_YET: readonly string[] = ["teacher.work-teams-second.post"];
 
 // test-fakes 5.0.0 is ahead of contracts 3.0.0 on this operation: it has routes and vectors, the package has neither.
 // Since the extract of 3e70cb35 the server's extract has its route, so src/client/api sends it by that route alone.

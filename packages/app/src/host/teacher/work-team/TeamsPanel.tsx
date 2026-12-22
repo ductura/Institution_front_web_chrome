@@ -97,7 +97,7 @@ export function TeamsPanel({ assignmentId, call, setting, version, onSignedOut }
         {off && <p data-testid="teams-off">{t.teams.disabled}</p>}
         <p>
           <Button disabled={busy !== null || off} busy={busy === "create"}
-            onClick={() => void run("create", () => createTeam(call(), assignmentId), t.teams.created)}>
+            onClick={() => void run("create", () => createTeam(call(), assignmentId, teams.map((team) => team.teamId)), t.teams.created)}>
             {busy === "create" ? t.teams.creating : t.teams.create}
           </Button>
         </p>

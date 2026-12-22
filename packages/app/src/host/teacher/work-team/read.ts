@@ -1,9 +1,10 @@
 // WEB-V19-GRUPA: the teacher's reads and writes of the teams of one assignment, through the contract only
-// (institution.assignment-team-setting.*, teacher.work-teams.*, teacher.work-team-member.post,
+// (institution.assignment-team-setting.*, teacher.work-teams.get, teacher.work-teams-second.post, teacher.work-team-member.post,
 // teacher.work-team-contribution.get). A refusal is never an empty answer: "not found" (another course's,
 // unknown and malformed ids read the same), "signed out" and "unavailable" are states of their own, and a
 // write whose answer was lost is "unknown", never "saved".
 import type { ApiResult, createApi, Input } from "@/client/api";
+import { sendWithKey } from "../../shared/actions/request-key";
 import { attempt, isNotFound, isSignedOut } from "../../student/work-team/read";
 
 export { readContribution as readTeamContribution } from "./contribution";
@@ -59,10 +60,15 @@ export async function readTeams(call: Api, assignmentId: string): Promise<Read<T
   return r.ok ? { kind: "ok", value: r.body } : failedRead(r);
 }
 
-export async function createTeam(call: Api, assignmentId: string): Promise<Write<{ readonly teamId: string }>> {
-  const r = await attempt(() => call("teacher.work-teams.post", { params: { assignmentId }, query: undefined, body: undefined }));
-  if (r === null) return { kind: "unknown" };
-  return r.ok ? { kind: "done", value: { teamId: r.body.teamId } } : failedWrite(r);
+/**
+ * A new empty team. A repeat after a lost answer carries the same key, so it makes no second team. `shownTeamIds` are
+ * the teams on the screen: once the list shows the new team, the next press means another one and gets its own key.
+ */
+export async function createTeam(call: Api, assignmentId: string, shownTeamIds: readonly string[]): Promise<Write<{ readonly teamId: string }>> {
+  const outcome = await sendWithKey(`teacher.work-teams-second.post:${assignmentId}`, shownTeamIds,
+    (requestKey) => call("teacher.work-teams-second.post", { params: { assignmentId }, query: undefined, body: { requestKey } }));
+  if (outcome.kind === "done") return { kind: "done", value: { teamId: outcome.result.body.teamId } };
+  return outcome.kind === "refused" ? failedWrite(outcome) : { kind: "unknown" };
 }
 
 export type MemberAction = Input<"teacher.work-team-member.post">["body"];

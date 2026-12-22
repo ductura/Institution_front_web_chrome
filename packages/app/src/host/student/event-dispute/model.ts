@@ -8,6 +8,7 @@ import {
   type EventDispute,
   type EventDisputesPort,
 } from "../../../../../../src/client/event-disputes";
+import { answerWithKey } from "../../shared/actions/request-key";
 import { eventDisputeText as text } from "./messages.hr";
 
 export const eventDisputeLabels: EventDisputeLabels = {
@@ -50,9 +51,10 @@ export function loadOf(outcome: DisputeListOutcome): DisputeLoad {
   return { kind: outcome.kind === "signedOut" ? "signedOut" : "error" };
 }
 
-/** One send: the port decides; the screen keeps what it returns. */
+/** One send: the port decides; the screen keeps what it returns. The same text repeated after a lost answer keeps its key. */
 export async function sendDispute(
   port: EventDisputesPort, documentId: string, eventId: string, kind: DisputeKind, body: string,
 ): Promise<DisputeSubmitOutcome> {
-  return port.send(documentId, { eventId, kind, text: body });
+  const input = { eventId, kind, text: body };
+  return port.send(documentId, input, (write) => answerWithKey(`work.event-disputes.post:${documentId}`, input, write));
 }
