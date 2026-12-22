@@ -117,7 +117,8 @@ describe("skica home", () => {
     const value = { base: "/aplikacija", role: "student", institution: null } as unknown as HostValue;
     const host = await mount(h(HostContext.Provider, { value }, h(SkicaHome)));
     await vi.waitFor(() => expect(host.querySelector("[data-skica-list]")).not.toBeNull());
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // The person's region (how times are written) may be read; the session may not.
+    expect(fetchSpy.mock.calls.map(([url]) => new URL(String(url)).pathname)).not.toContain("/api/v1/me");
     notePagePerson(null);
   });
 });

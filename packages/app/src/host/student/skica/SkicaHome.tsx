@@ -6,6 +6,7 @@ import { pagePerson } from "../../../../../../src/client/page-person.ts";
 import { readJournalScope } from "../../../../../../src/components/editor/EditorPage.scope.ts";
 import { routerPath } from "../../../bases";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { SkicaList } from "./SkicaList";
 import { useSkicaStore } from "./use-store";
 
@@ -19,7 +20,8 @@ const homePerson = async () => {
 export function SkicaHome() {
   const { base } = useHost();
   const router = useRouter();
+  const region = useRegion("hr");
   const state = useSkicaStore(homePerson);
   if (state.kind !== "ready") return null;
-  return <SkicaList store={state.store} base={base} onOpen={(href) => router.push(routerPath(href))} />;
+  return <SkicaList store={state.store} base={base} stamp={region} onOpen={(href) => router.push(routerPath(href))} />;
 }
