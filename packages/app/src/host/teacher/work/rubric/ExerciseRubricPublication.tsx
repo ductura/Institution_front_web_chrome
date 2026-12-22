@@ -5,6 +5,7 @@ import { Button, Dialog, OptionGroup, TextArea } from "@ductura/ui";
 import type { createApi } from "@/client/api";
 
 import { useLocale, type AppMessages } from "../../../../i18n";
+import { useFocusAfterWrite } from "../../../shared/actions/focus-after-write";
 import { LoadAlert } from "../../../states/States";
 import {
   FEEDBACK_MAX, defaultExerciseCriteria, feedbackOf, publishExerciseRubric, readTeacherExerciseRubric,
@@ -35,6 +36,7 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const focus = useFocusAfterWrite<HTMLDivElement>(answer);
   const safe = useRef<HTMLButtonElement>(null);
   const sending = useRef(false);
   const generation = useRef(0);
@@ -86,6 +88,7 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
     setBusy(false);
     setConfirming(false);
     setAnswer(outcome.kind);
+    focus.answered();
   };
   const select = (id: string, value: string) => {
     if (answer !== "conflict") setAnswer(null);
@@ -122,9 +125,10 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
     <Button type="button" disabled={!canSend} onClick={() => setConfirming(true)}>{t.publish}</Button>
     {busy && <p role="status">{t.working}</p>}
     {normalized === undefined && <LoadAlert body={t.invalid} />}
-    {answer === "published" && <p role="status">{t.published}</p>}
-    {answer !== null && answer !== "published" && <LoadAlert body={messageOf(t, answer)}
-      retry={answer === "conflict" ? { label: t.retry, onRetry: reload } : undefined} />}
+    {answer !== null && <div ref={focus.ref} tabIndex={-1}>
+      {answer === "published" ? <p role="status">{t.published}</p> : <LoadAlert body={messageOf(t, answer)}
+        retry={answer === "conflict" ? { label: t.retry, onRetry: reload } : undefined} />}
+    </div>}
     <Dialog open={confirming} title={t.confirmTitle} initialFocus={safe} dismissible={!busy} onClose={() => { if (!busy) setConfirming(false); }}
       actions={<>
         <Button ref={safe} tone="secondary" disabled={busy} onClick={() => setConfirming(false)}>{t.cancel}</Button>

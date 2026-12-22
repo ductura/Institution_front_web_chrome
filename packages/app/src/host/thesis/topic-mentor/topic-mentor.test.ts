@@ -147,6 +147,12 @@ describe("view", () => {
     expect(el.textContent).toContain(topicMentorHr.states.returned);
     expect(el.querySelector("[data-testid=topic-controls]")).toBeNull();
   });
+  it("the focus goes to the answer when the decision removes its button", async () => {
+    const el = mount("mentor", topic(), fake(() => ok(wire("approved"))));
+    button(el, topicMentorHr.approve)!.focus();
+    await decideWith(el, topicMentorHr.approve, topicMentorHr.approveConfirm);
+    expect(document.activeElement?.textContent).toBe(topicMentorHr.saved);
+  });
   it("approving and returning send nothing before the question is confirmed, and nothing when it is cancelled", async () => {
     const call = fake(() => ok(wire("proposed")));
     const el = mount("mentor", topic(), call);

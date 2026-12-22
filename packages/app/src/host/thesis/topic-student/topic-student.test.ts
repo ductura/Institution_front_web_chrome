@@ -168,6 +168,20 @@ describe("TopicStudentView", () => {
     expect(host.querySelector("[data-testid=topic-approved]")).not.toBeNull();
     expect(host.querySelector("input")).toBeNull();
   });
+  it("a 409 that leaves the form open keeps what the student has written", async () => {
+    const host = await mount(topic("proposed"), fake((id) => (id === "work.thesis-topic.get" ? ok(topic("returned")) : fail(409))));
+    await type(host.querySelector("input")!, "Druga tema");
+    await act(async () => { button(host, topicStudentHr.submitNew)!.click(); });
+    expect(host.textContent).toContain(topicStudentHr.conflict);
+    expect(host.querySelector("input")!.value).toBe("Druga tema");
+  });
+  it("the focus goes to the answer when the form is gone after it", async () => {
+    const host = await mount(topic("proposed"), fake((id) => (id === "work.thesis-topic.get" ? ok(topic("approved")) : fail(409))));
+    await type(host.querySelector("input")!, "Druga tema");
+    button(host, topicStudentHr.submitNew)!.focus();
+    await act(async () => { button(host, topicStudentHr.submitNew)!.click(); });
+    expect(document.activeElement?.textContent).toBe(topicStudentHr.conflict);
+  });
   it("lists the history of versions", async () => {
     const t2: Topic = { ...topic("proposed"), current: v(2, "Druga"), history: [v(1, "Prva"), v(2, "Druga")] };
     const host = await mount(t2, fake(() => ok({})));

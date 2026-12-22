@@ -128,6 +128,13 @@ describe("FormsView", () => {
     expect(call.mock.calls.filter((c) => c[0] === "work.mentor-consent.put")).toHaveLength(1);
     expect(dialog()).toBeNull();
   });
+  it("the focus goes to the answer when consent is withdrawn and its button cannot be used any more", async () => {
+    const { host } = await mount("mentor", fake((id) => (id === "work.thesis-forms.get" ? ok({ forms: [] }) : ok(consent("withdrawn")))), { forms: [], consent: consent("given") });
+    button(host, formsHr.withdraw)!.focus();
+    await act(async () => { button(host, formsHr.withdraw)!.click(); });
+    await act(async () => { button(host.querySelector("dialog[open]") as HTMLElement, formsHr.withdraw)!.click(); });
+    expect(document.activeElement?.textContent).toBe(formsHr.saved);
+  });
   it("when the read after a change fails, the message and the last view stay, with a way to read again", async () => {
     const call = fake((id) => (id === "work.mentor-consent.put" ? ok(consent("given")) : fail(503)));
     const { host, reload } = await mount("mentor", call, { forms: [form()], consent: consent("none") });

@@ -9,6 +9,7 @@ import { ActionRow, Button, Dialog, Notice, Select, Tag, TextArea } from "@ductu
 import { useRegion } from "../../settings/region/use-region";
 import { createApi } from "../../../../../../src/client/api";
 import type { SectionViewProps, ThesisRole, ThesisSectionDef } from "../model";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { StaleNote, useSectionValue } from "../section-value";
 import { allowedStates, COMMENT_MAX, setConsent, setFormState, type Outcome } from "./actions";
 import { formsHr as t } from "./messages.hr";
@@ -97,8 +98,10 @@ export function FormsView({ documentId, role, value: first, reload, call = creat
   const section = useSectionValue(first, () => readForms(call, documentId), reload);
   const { value } = section;
   const [message, setMessage] = useState<string | null>(null);
+  const focus = useFocusAfterWrite<HTMLDivElement>(value);
   const done = (o: Outcome, source: Source) => {
     setMessage(say(o, source));
+    focus.answered();
     // After a write the truth is the server's: read again here, so the view stays mounted and keeps its message,
     // also when that read fails.
     if (o === "saved" || o === "conflict" || o === "unknown") void section.refresh();
@@ -111,7 +114,7 @@ export function FormsView({ documentId, role, value: first, reload, call = creat
       )}
       <p><small>{t.stateNote}</small></p>
       <Consent value={value.consent} role={role} documentId={documentId} call={call} onDone={done} />
-      {message !== null && <Notice tone={message === t.saved || message === t.unchanged || message === t.consentUnchanged ? "info" : "warn"}>{message}</Notice>}
+      {message !== null && <div ref={focus.ref} tabIndex={-1}><Notice tone={message === t.saved || message === t.unchanged || message === t.consentUnchanged ? "info" : "warn"}>{message}</Notice></div>}
       <StaleNote section={section} />
     </div>
   );

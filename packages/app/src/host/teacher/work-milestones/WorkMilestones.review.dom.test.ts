@@ -90,6 +90,22 @@ describe("WorkMilestones review", () => {
     expect(byLabel("Odobri etapu: Nacrt rada")).toBeNull();
   });
 
+  it("the focus goes to the stage when the review removes its buttons", async () => {
+    await mount(server(SUBMITTED, { "work.milestones.approve.post": ({ params }) => ok(entry(params!.milestoneId!, "approved", { approvedAt: "2026-12-06T09:00:00.000Z" })) }));
+    byLabel("Odobri etapu: Nacrt rada")!.focus();
+    await approve();
+    expect(document.activeElement?.tagName).toBe("H3");
+    expect(document.activeElement?.textContent).toBe("Nacrt rada");
+  });
+
+  it("the focus goes to the stage also when an unknown outcome reads the whole list again", async () => {
+    let now = SUBMITTED();
+    await mount(server(() => now, { "work.milestones.approve.post": () => { now = [entry(ID1, "approved"), entry(ID2, "not_submitted")]; throw new Error("network"); } }));
+    byLabel("Odobri etapu: Nacrt rada")!.focus();
+    await approve();
+    expect(document.activeElement?.textContent).toBe("Nacrt rada");
+  });
+
   it("asks before it approves; giving up sends nothing", async () => {
     const call = server(SUBMITTED);
     await mount(call);

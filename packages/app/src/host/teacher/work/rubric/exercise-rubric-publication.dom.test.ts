@@ -53,6 +53,15 @@ describe("ExerciseRubricPublication", () => {
     expect(button(t.publish).disabled).toBe(false);
   });
 
+  it("the focus goes to the answer when the button cannot be used after the publication", async () => {
+    await mount((body) => ({ ok: true, status: 200, body: { ...body, publishedAt: "2026-10-28T11:00:00.000Z" } }));
+    await click(document.querySelector<HTMLElement>('input[type=radio][value="1"]')!);
+    button(t.publish).focus();
+    await click(button(t.publish));
+    await click(button(t.confirmSend));
+    expect(document.activeElement?.textContent).toBe(t.published);
+  });
+
   it("a server failure is not called unpublished, a refusal is", async () => {
     let status = 429;
     await mount(() => ({ ok: false, status, code: "x" }));

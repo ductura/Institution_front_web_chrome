@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Dialog, Select, Tag, TextField } from "@ductura/ui";
 
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { substitutionText as t } from "./messages.hr";
 import {
   asMentor, asSubstitute, canEnd, endSubstitution, fullName, periodBody, periodText, proposeSubstitution, readSubstitutions,
@@ -38,6 +39,7 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
   /** The confirmed substitution whose end waits for the mentor's confirmation. */
   const [ending, setEnding] = useState<Substitution | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const focus = useFocusAfterWrite<HTMLParagraphElement>(read);
   const [field, setField] = useState<Partial<Record<"mentorship" | "substitute" | "period", string>>>({});
 
   useEffect(() => {
@@ -92,6 +94,7 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
     if (outcome.kind === "signedOut") { onSignedOut?.(); return; }
     setNote(outcome.kind === "ended" ? { tone: "status", text: t.mine.ended }
       : { tone: "alert", text: outcome.kind === "over" ? t.mine.endOver : outcome.kind === "notFound" ? t.mine.endNotFound : t.mine.endUnknown });
+    focus.answered();
     setAttempt((n) => n + 1);
   }
 
@@ -175,7 +178,7 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
           </Button></p>
         </div>
       )}
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
+      {note !== null && (note.tone === "alert" ? <p ref={focus.ref} tabIndex={-1} role="alert">{note.text}</p> : <p ref={focus.ref} tabIndex={-1} role="status">{note.text}</p>)}
     </Card>
   );
 }

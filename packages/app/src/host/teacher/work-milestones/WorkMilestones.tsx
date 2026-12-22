@@ -4,6 +4,7 @@ import { Button, DatePicker, Dialog, parseHrDate, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { notifyWorkMilestonesChanged } from "../../../../../../src/client/work-milestones-changed";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { LoadAlert } from "../../states/States";
 import { workMilestonesMessages as t } from "./messages.hr";
 import { buildDue, dueText, rowsOf, todayZagreb, withDue, type Milestone, type MilestoneRow } from "./model";
@@ -30,6 +31,9 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const [approving, setApproving] = useState<MilestoneRow | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The stage a review write was about: its heading takes the focus when the row's buttons are gone. */
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const focus = useFocusAfterWrite<HTMLHeadingElement>(read);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -51,7 +55,9 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   useEffect(() => { setEditing(null); setRevising(null); setApproving(null); setNotice(null); void load(); }, [load]);
 
   // One answer of a review write: saved keeps the new entry; 409 and 404 read again; the rest is a message.
-  const afterReview = (result: ReviewResult): boolean => {
+  const afterReview = (id: string, result: ReviewResult): boolean => {
+    setReviewed(id);
+    focus.answered();
     if (result.kind === "saved") {
       setStates((all) => new Map(all).set(result.entry.id.toLowerCase(), result.entry));
       setNotice(null);
@@ -71,7 +77,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
     if (!alive.current) return;
     setReviewing(null);
     setApproving(null);
-    afterReview(result);
+    afterReview(row.id, result);
   };
 
   if (read === null) return <p role="status">{t.loading}</p>;
@@ -85,12 +91,12 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
 
   return (
     <section aria-label={t.heading}>
-      <h2>{t.heading}</h2>
+      <h2 ref={rows.some((row) => row.id === reviewed) ? undefined : focus.ref} tabIndex={-1}>{t.heading}</h2>
       <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
         <ul>
           {rows.map((row) => (
             <li key={row.id}>
-              <h3>{row.title}</h3>
+              <h3 ref={row.id === reviewed ? focus.ref : undefined} tabIndex={-1}>{row.title}</h3>
               {row.description !== "" && <p>{row.description}</p>}
               <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
               <Stage entry={states.get(row.id.toLowerCase())} />
@@ -118,7 +124,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
       )}
       {revising !== null && <RevisionDialog key={revising.id} documentId={documentId} call={call} row={revising}
         onClose={() => setRevising(null)} onSessionEnd={onSessionEnd}
-        onDone={(result) => { afterReview(result); setRevising(null); }} />}
+        onDone={(result) => { afterReview(revising.id, result); setRevising(null); }} />}
       {editing !== null && <DueDialog key={editing.id} documentId={documentId} call={call} row={editing}
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
         onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}

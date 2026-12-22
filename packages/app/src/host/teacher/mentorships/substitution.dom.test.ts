@@ -196,6 +196,19 @@ describe("the mentor's card", () => {
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.mine.ended);
   });
 
+  it("the focus goes to the answer when the ended row loses its button", async () => {
+    let status = "active";
+    const s = server(() => listOf(row(1, { status })), [{ ok: true, status: 200, body: { substitutionId: row(1).substitutionId, status: "ended" } }]);
+    const host = await mount(card(s.call));
+    await settle();
+    button(host, t.mine.end).focus();
+    await act(async () => { button(host, t.mine.end).click(); });
+    status = "ended";
+    await act(async () => { [...host.querySelectorAll("dialog button")].find((b) => b.textContent === t.mine.end)!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await settle();
+    expect(document.activeElement?.textContent).toBe(t.mine.ended);
+  });
+
   it("a confirmed substitution stays when the mentor gives up in the dialog", async () => {
     const s = server(listOf(row(1, { status: "scheduled" })));
     const host = await mount(card(s.call));

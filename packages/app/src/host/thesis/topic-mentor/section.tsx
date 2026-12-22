@@ -9,6 +9,7 @@ import { ActionRow, Button, Dialog, Notice, Tag, TextArea } from "@ductura/ui";
 import { useRegion } from "../../settings/region/use-region";
 import { createApi } from "../../../../../../src/client/api";
 import type { SectionViewProps, ThesisSectionDef } from "../model";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { StaleNote, useSectionValue } from "../section-value";
 import { allowedDecisions, COMMENT_MAX, decide, type Decision, type Outcome } from "./actions";
 import { topicMentorHr as t } from "./messages.hr";
@@ -22,6 +23,7 @@ export function TopicMentorView({ documentId, role, value: first, reload, call =
   const { value } = section;
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const focus = useFocusAfterWrite<HTMLDivElement>(value);
   const [message, setMessage] = useState<Outcome | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [asking, setAsking] = useState<Decision | null>(null);
@@ -32,6 +34,7 @@ export function TopicMentorView({ documentId, role, value: first, reload, call =
     const o = await decide(call, documentId, role, value, decision, comment);
     setAsking(null);
     setMessage(o);
+    focus.answered();
     // A 404 means the work is gone for this reader: the frame must read again and hide the section.
     if (o === "notFound") reload();
     if (o === "saved") { setComment(""); setAttempted(false); }
@@ -88,7 +91,7 @@ export function TopicMentorView({ documentId, role, value: first, reload, call =
       {value.history.length === 0 ? <p>{t.noHistory}</p> : (
         <ul>{value.history.map((h) => <li key={h.version}>{t.versionLabel} {h.version}, {region.date(h.proposedAt)}: {h.title}</li>)}</ul>
       )}
-      {message !== null && <Notice tone={message === "saved" ? "info" : "warn"}>{say(message)}</Notice>}
+      {message !== null && <div ref={focus.ref} tabIndex={-1}><Notice tone={message === "saved" ? "info" : "warn"}>{say(message)}</Notice></div>}
       <StaleNote section={section} />
     </div>
   );
