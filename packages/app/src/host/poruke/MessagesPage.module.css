@@ -28,7 +28,7 @@
 
   .thread {
     padding-inline-start: var(--space-5);
-    border-inline-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    border-inline-start: 1px solid var(--rule-2);
   }
 
   .backLink {
