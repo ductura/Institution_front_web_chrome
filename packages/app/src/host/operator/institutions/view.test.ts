@@ -25,12 +25,19 @@ describe("provjera unosa čarobnjaka", () => {
   it("ispravni podaci prolaze sve korake", () => {
     for (const step of [0, 1, 2, 3] as const) expect(invalidFields(ok, step)).toEqual([]);
   });
-  it("loša oznaka, naziv i domena", () => {
+  it("loša oznaka i naziv", () => {
     expect(invalidFields({ ...ok, slug: "A" }, 0)).toEqual(["slug"]);
     expect(invalidFields({ ...ok, slug: "x".repeat(33) }, 0)).toEqual(["slug"]);
     expect(invalidFields({ ...ok, slug: "Velika Slova" }, 0)).toEqual(["slug"]);
     expect(invalidFields({ ...ok, displayName: " razmak" }, 0)).toEqual(["displayName"]);
     expect(invalidFields({ ...ok, displayName: "" }, 0)).toEqual(["displayName"]);
+    expect(invalidFields({ ...ok, displayName: "x".repeat(201) }, 0)).toEqual(["displayName"]);
+  });
+  it("naziv se broji u znakovima, pa je emoji jedan znak", () => {
+    expect(invalidFields({ ...ok, displayName: "🏛".repeat(200) }, 0)).toEqual([]);
+    expect(invalidFields({ ...ok, displayName: "🏛".repeat(201) }, 0)).toEqual(["displayName"]);
+  });
+  it("loša domena", () => {
     expect(invalidFields({ ...ok, aaiHomeOrg: "bezTocke" }, 0)).toEqual(["aaiHomeOrg"]);
     expect(invalidFields({ ...ok, aaiHomeOrg: "a..hr" }, 0)).toEqual(["aaiHomeOrg"]);
   });
