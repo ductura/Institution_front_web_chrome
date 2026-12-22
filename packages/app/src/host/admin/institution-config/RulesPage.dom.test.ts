@@ -22,7 +22,7 @@ const version = (versionNo: number, evidenceProfile = "basic") => ({
 const rules = (...versions: unknown[]) => Response.json({ rules: [{ workType: "seminar_paper", versions }] });
 const refusal = (status: number, code: string) => Response.json({ error: code, code, messageKey: `errors.${code}`, status }, { status });
 
-function stub(get: (nth: number) => Response, post: () => Response | Promise<Response>) {
+function stub(get: (nth: number) => Response | Promise<Response>, post: () => Response | Promise<Response>) {
   const based: number[] = [];
   let gets = 0;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -159,5 +159,19 @@ describe("Pravila fakulteta: ishod objave", () => {
     await settle();
     expect(open()).toHaveLength(before);
     expect(importBox().checked).toBe(true);
+  });
+
+  it("nakon objave obrazac ostaje zaključan dok se popis ponovno ne pročita", async () => {
+    let answer!: (response: Response) => void;
+    const reread = new Promise<Response>((done) => { answer = done; });
+    stub((n) => (n === 1 ? rules(version(1)) : reread), () => Response.json({ versionNo: 2, publishedAt: "2026-11-21T09:00:00.000Z" }, { status: 201 }));
+    await mount();
+    await enter();
+    await publish();
+    expect(importBox().matches(":disabled")).toBe(true);
+    expect(profile().matches(":disabled, fieldset:disabled *")).toBe(true);
+    await act(async () => { answer(rules(version(1), { ...version(2), importAllowed: true })); });
+    await settle();
+    expect(importBox().matches(":disabled")).toBe(false);
   });
 });

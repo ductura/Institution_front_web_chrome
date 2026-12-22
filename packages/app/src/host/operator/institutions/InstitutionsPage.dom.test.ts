@@ -240,6 +240,80 @@ describe("Ustanove: čarobnjak", () => {
     expect(calls.filter((c) => c.key !== "GET /institutions")).toHaveLength(1);
   });
 
+  const appointed = () => Response.json({ slug: "nova-ustanova", userId: "00000000-0000-4000-8000-000000000001", appointed: true, appointedAt: "2026-12-03T08:00:01.000Z" });
+  const branded = () => Response.json({ shortLabel: "NOV", universityNameHr: null, universityNameEn: null, logo: null, sourceUrl: null, permissionNote: null, updatedAt: "2026-12-03T08:00:02.000Z" });
+  const created = (slug = "nova-ustanova") => Response.json({ slug, created: true, createdAt: "2026-12-03T08:00:00.000Z" });
+  const refOf = (call: { body: unknown }) => (call.body as { requestRef: string }).requestRef;
+
+  it("dok prvo slanje traje nema povratka na unos, a nastavak ide ustanovi iz poslanog zahtjeva", async () => {
+    let answer!: (response: Response) => void;
+    let appoint = 503;
+    const calls = stub({
+      "GET /institutions": list([]),
+      "POST /institutions": () => new Promise<Response>((done) => { answer = done; }),
+      "POST /institutions/nova-ustanova/administrators": () => (appoint === 200 ? appointed() : Response.json({ error: "x" }, { status: appoint })),
+      "PUT /institutions/nova-ustanova/branding": branded,
+    });
+    await mount();
+    await fillAll();
+    // A click that was already on its way when the first request left.
+    const back = button(t.wizard.back);
+    await click(button(t.wizard.submit));
+    expect(button(t.wizard.back)).toBeUndefined();
+    await click(back);
+    expect(host!.querySelectorAll("input")).toHaveLength(0);
+    await act(async () => { answer(created()); });
+    await settle();
+    expect(button(t.wizard.back)).toBeUndefined();
+    appoint = 200;
+    await click(button(t.progress.retry));
+    expect(calls.filter((c) => c.key !== "GET /institutions").map((c) => c.key)).toEqual([
+      "POST /institutions", "POST /institutions/nova-ustanova/administrators", "POST /institutions/nova-ustanova/administrators", "PUT /institutions/nova-ustanova/branding",
+    ]);
+    expect(host!.textContent).toContain(t.progress.allDone);
+  });
+
+  it.each([[409, t.status.conflict], [422, t.status.invalid]] as const)("prvi korak odbijen (%i): unos se ispravlja i šalje kao nov zahtjev", async (status, message) => {
+    let first = true;
+    const calls = stub({
+      "GET /institutions": list([]),
+      "POST /institutions": () => { if (first) { first = false; return Response.json({ error: "x" }, { status }); } return created("druga-ustanova"); },
+      "POST /institutions/druga-ustanova/administrators": () => Response.json({ slug: "druga-ustanova", userId: "00000000-0000-4000-8000-000000000001", appointed: true, appointedAt: "2026-12-03T08:00:01.000Z" }),
+      "PUT /institutions/druga-ustanova/branding": branded,
+    });
+    await mount();
+    await fillAll();
+    await click(button(t.wizard.submit));
+    expect(host!.textContent).toContain(message);
+    for (let i = 0; i < 4; i += 1) await click(button(t.wizard.back));
+    expect(field(t.wizard.data.slug).disabled).toBe(false);
+    expect(field(t.wizard.data.slug).value).toBe("nova-ustanova");
+    await audit();
+    await type(t.wizard.data.slug, "druga-ustanova");
+    for (let i = 0; i < 4; i += 1) await click(button(t.wizard.next));
+    await click(button(t.progress.retry));
+    const sent = calls.filter((c) => c.key === "POST /institutions");
+    expect(sent.map((c) => (c.body as { slug: string }).slug)).toEqual(["nova-ustanova", "druga-ustanova"]);
+    expect(refOf(sent[1]!)).not.toBe(refOf(sent[0]!));
+    expect(host!.textContent).toContain(t.progress.allDone);
+  });
+
+  it("nepotvrđen prvi korak ostaje zaključan i kad je ponovno slanje odbijeno", async () => {
+    let status = 503;
+    const calls = stub({ "GET /institutions": list([]), "POST /institutions": () => Response.json({ error: "x" }, { status }) });
+    await mount();
+    await fillAll();
+    await click(button(t.wizard.submit));
+    expect(button(t.wizard.back)).toBeUndefined();
+    status = 403;
+    await click(button(t.progress.retry));
+    await click(button(t.progress.retry));
+    expect(button(t.wizard.back)).toBeUndefined();
+    const refs = calls.filter((c) => c.key === "POST /institutions").map(refOf);
+    expect(refs).toHaveLength(3);
+    expect(new Set(refs).size).toBe(1);
+  });
+
   it("odustajanje zatvara čarobnjak bez ijednog zapisa", async () => {
     const calls = stub({ "GET /institutions": list([]) });
     await mount();

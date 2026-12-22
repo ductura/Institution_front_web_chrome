@@ -71,6 +71,10 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
   const [logoError, setLogoError] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The entry the running or stopped writes belong to; while it stands, the fields and the way back are closed. */
+  const [sent, setSent] = useState<{ draft: Draft; chosen: Chosen | null } | null>(null);
+  /** The server may have saved an unconfirmed first step, so no later refusal of it reopens the entry. */
+  const doubted = useRef(false);
   const refs = useRef({ created: newRef("created"), admin: newRef("admin"), branding: newRef("branding") });
   const outcome = useRef<HTMLParagraphElement>(null);
   // Each run sets a new progress object, so a repeated refusal is announced again.
@@ -79,7 +83,7 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
   const set = (field: DraftField) => (event: { target: { value: string } }) => setDraft((d) => ({ ...d, [field]: event.target.value }));
   const err = (field: DraftField) => (touched.includes(field) && invalidFields(draft, stepOf[field]).includes(field) ? { error: ERROR_FOR[field] } : {});
   const stepOf: Record<DraftField, 0 | 1 | 2 | 3> = { slug: 0, displayName: 0, aaiHomeOrg: 0, studentSeats: 1, teacherSeats: 1, networkEngineerSeats: 1, institutionAdminSeats: 1, adminId: 2, shortLabel: 3 };
-  const locked = progress !== null;
+  const locked = sent !== null;
 
   const next = (event: FormEvent) => {
     event.preventDefault();
@@ -98,23 +102,33 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
 
   /** The three writes go one after another; a step that the server confirmed is not repeated, and a refusal stops the run. */
   async function submit() {
+    // A retry repeats the entry that was sent, not what the fields hold by then.
+    const entry = sent ?? { draft, chosen };
+    const { draft: d, chosen: logo } = entry;
+    setSent(entry);
     setBusy(true);
     const p: Progress = { ...(progress ?? FRESH), failure: null };
     const stop = (key: "created" | "admin" | "branding", result: Exclude<WriteResult, { kind: "done" }>) => { p[key] = result.kind === "failed" ? "unconfirmed" : "failed"; p.failure = result.kind; };
     if (p.created !== "done") {
-      const r = await createInstitution({ slug: draft.slug, displayName: draft.displayName, aaiHomeOrg: draft.aaiHomeOrg, studentSeats: Number(draft.studentSeats), teacherSeats: Number(draft.teacherSeats), networkEngineerSeats: Number(draft.networkEngineerSeats), institutionAdminSeats: Number(draft.institutionAdminSeats), requestRef: refs.current.created });
+      const r = await createInstitution({ slug: d.slug, displayName: d.displayName, aaiHomeOrg: d.aaiHomeOrg, studentSeats: Number(d.studentSeats), teacherSeats: Number(d.teacherSeats), networkEngineerSeats: Number(d.networkEngineerSeats), institutionAdminSeats: Number(d.institutionAdminSeats), requestRef: refs.current.created });
       if (r.kind === "done") { p.created = "done"; p.existing = r.created === false; } else stop("created", r);
     }
     if (p.failure === null && p.admin !== "done") {
-      const r = await appointAdministrator(draft.slug, { hrEduPersonUniqueId: draft.adminId, requestRef: refs.current.admin });
+      const r = await appointAdministrator(d.slug, { hrEduPersonUniqueId: d.adminId, requestRef: refs.current.admin });
       if (r.kind === "done") p.admin = "done"; else stop("admin", r);
     }
     if (p.failure === null && p.branding !== "done" && p.branding !== "skipped") {
-      if (draft.shortLabel === "") p.branding = "skipped";
+      if (d.shortLabel === "") p.branding = "skipped";
       else {
-        const r = await setBranding(draft.slug, { shortLabel: draft.shortLabel, logoMediaType: chosen?.mediaType ?? null, logoBase64: chosen === null ? null : toBase64(chosen.bytes), requestRef: refs.current.branding });
+        const r = await setBranding(d.slug, { shortLabel: d.shortLabel, logoMediaType: logo?.mediaType ?? null, logoBase64: logo === null ? null : toBase64(logo.bytes), requestRef: refs.current.branding });
         if (r.kind === "done") p.branding = "done"; else stop("branding", r);
       }
+    }
+    if (p.created === "unconfirmed") doubted.current = true;
+    if (p.created === "failed" && !doubted.current) {
+      // Nothing was saved: the entry can be corrected and goes out as a new request.
+      refs.current.created = newRef("created");
+      setSent(null);
     }
     setProgress(p);
     setBusy(false);
@@ -163,7 +177,7 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
               <li>{draft.displayName} ({draft.slug}), {draft.aaiHomeOrg}</li>
               <li>{t.seats.summary(Number(draft.studentSeats), Number(draft.teacherSeats), Number(draft.networkEngineerSeats), Number(draft.institutionAdminSeats))}</li>
               <li>{t.wizard.review.adminLine(draft.adminId)}</li>
-              <li>{draft.shortLabel === "" ? t.wizard.review.brandNone : t.wizard.review.brandLine(draft.shortLabel, chosen !== null)}</li>
+              <li>{draft.shortLabel === "" ? t.wizard.review.brandNone : t.wizard.review.brandLine(draft.shortLabel, (sent ?? { chosen }).chosen !== null)}</li>
             </ul>
           </div>
         )}

@@ -70,6 +70,11 @@ describe("zapisi", () => {
     expect(seen[0]?.body).toEqual({ incidentId: INC, state: "resolved", note: "n", publicMessage: "Riješeno." });
   });
 
+  it.each([["drugi incident", { incidentId: ID, state: "resolved" }], ["drugo stanje", { state: "monitoring" }]])("odgovor koji nosi %s ne potvrđuje izmjenu incidenta", async (_, over) => {
+    const { options } = stub({ "POST /api/v1/ops/incidents/updates": () => Response.json({ ...incident, ...over }) });
+    expect((await updateIncident({ incidentId: INC, state: "resolved", note: "n", publicMessage: "" }, options)).kind).toBe("unconfirmed");
+  });
+
   it("403, 422, 404, 503 i prekid nikad nisu „done”", async () => {
     const reply = (status: number) => stub({ "POST /api/v1/ops/alarms/acknowledgments": () => Response.json({ error: "x" }, { status }) }).options;
     expect(await acknowledgeAlarm(ID, reply(403))).toMatchObject({ kind: "refused", status: 403 });
