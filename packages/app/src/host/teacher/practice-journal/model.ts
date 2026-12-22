@@ -4,6 +4,7 @@
 // again; these only spare a round trip.
 import { isIsoDate } from "../../student/practice-journal/model";
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
+import { personLabels } from "../../shared/person-labels";
 import { byFamilyName, studentName } from "../../../../../../src/components/teacher/mentored-works-view";
 import type { Entry, Placement, Signoff } from "../../student/practice-journal/read";
 
@@ -80,8 +81,10 @@ export type StudentIndex = ReadonlyMap<string, { readonly name: string; readonly
  */
 export function studentIndex(works: readonly MentoredWork[]): StudentIndex {
   const index = new Map<string, { name: string; rank: number }>();
+  // Two students of the same name are told apart by the title of the work.
+  const labels = personLabels(works.map((work) => ({ key: work.mentorshipId, name: studentName(work), detail: work.title })));
   for (const work of byFamilyName(works)) {
-    if (!index.has(work.mentorshipId)) index.set(work.mentorshipId, { name: studentName(work), rank: index.size });
+    if (!index.has(work.mentorshipId)) index.set(work.mentorshipId, { name: labels.get(work.mentorshipId)!, rank: index.size });
   }
   return index;
 }

@@ -64,7 +64,7 @@ test("mobile teacher checks a lost final response without accepting the resubmis
   }
   await historyButton.tap();
   const decision = page.getByRole("region", { name: "Odluka o radu" });
-  await expect(decision).toContainText("Predaja 2 · V9");
+  await expect(decision).toContainText("Predaja 2, V9");
   await page.getByText("Usporedi predaje", { exact: true }).click();
   await page.getByRole("button", { name: "Usporedi tekst" }).click();
   const diff = page.locator("details").filter({ hasText: "Usporedi predaje" });

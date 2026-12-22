@@ -2,7 +2,10 @@ import { profileHr } from "../../i18n/messages.hr";
 
 const { region, views, teaching, shortcuts, display } = profileHr;
 
-/** One name for one thing: what a person reads on "Postavke profila" is what an administrator reads too. */
+/**
+ * One name for one thing: what a person reads on "Postavke profila" is what an administrator reads too. A key the
+ * profile does not offer (`view.page_size`, `teacher.review_start`, `teacher.submission_notify`) has its words here.
+ */
 export const GROUP_NAMES: Readonly<Record<string, string>> = {
   notifications: "Obavijesti",
   display: display.heading,
@@ -52,7 +55,7 @@ export const KEY_NAMES: Readonly<Record<string, string>> = {
   "a11y.announce": "Najave čitaču zaslona",
   "a11y.font": "Slova sučelja",
   "view.start_page": views.startPage,
-  "view.page_size": views.pageSize,
+  "view.page_size": "Redaka po stranici popisa",
   "view.works_sort": views.worksSort,
   "view.calendar": views.calendar,
   "view.show_completed": views.showCompleted,
@@ -88,8 +91,8 @@ export const KEY_NAMES: Readonly<Record<string, string>> = {
   "teacher.default_deadline_days": `${teaching.deadlineDays} (${teaching.days})`,
   "teacher.default_deadline_hour": teaching.deadlineHour,
   "teacher.default_late": teaching.late,
-  "teacher.review_start": teaching.reviewStart,
-  "teacher.submission_notify": teaching.submissionNotify,
+  "teacher.review_start": "Pregled radova počinje",
+  "teacher.submission_notify": "Obavijest o predajama",
   "network.session_idle_minutes": "Istek neaktivne sesije (minute)",
   "network.rate_limit_login_per_ip": "Najviše zahtjeva za prijavu u minuti po IP adresi",
   "network.rate_limit_enroll_per_ip": "Najviše zahtjeva za upis u minuti po IP adresi",
@@ -149,7 +152,7 @@ export const VALUE_NAMES: Readonly<Record<string, Readonly<Record<string, string
   "messages.allow_from": { institution: "Svi na fakultetu", courses_and_mentors: "Kolegiji i mentori", staff: "Samo osoblje" },
   "messages.notify": NOTIFY,
   "teacher.default_late": teaching.lates,
-  "teacher.review_start": teaching.reviewStarts,
-  "teacher.submission_notify": teaching.submissionNotifies,
+  "teacher.review_start": { prvi_neprocitani: "Prvim nepročitanim radom", popis: "Popisom radova" },
+  "teacher.submission_notify": { svaka: "Za svaku predaju", sazetak: "Sažetak predaja" },
   "citation.style": { fpzg: "FPZG", apa: "APA", chicago: "Chicago", ieee: "IEEE", vancouver: "Vancouver", fusnote: "Fusnote" },
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, CalmRow, CalmRows, Dialog, PageState, SearchField, Select, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -8,6 +8,7 @@ import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { decideDeadlineRequest, readDeadlineRequests, type DeadlineRequest, type DecisionDraft, type DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { zagrebInstant } from "../../../../../../src/lib/i18n/zagreb";
 import { useHost } from "../../context";
+import { NO_GROUP, personLabels } from "../../shared/person-labels";
 import { leafDate } from "../../student/home/format";
 import { readLateExceptions, type LateExceptionRecord } from "../assignment-facts/late-exception";
 import { whenHr } from "../assignment-facts/model";
@@ -115,7 +116,14 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   }, [port, readLateList, readRequests, assignmentId, attempt, base]);
 
   const data = read?.kind === "ready" ? read.data : null;
-  const students = data?.students ?? null;
+  const roster = data?.students ?? null;
+  // One name per student everywhere on the page: the choice, the confirmation, the requests and the note.
+  const students = useMemo(() => {
+    if (roster === null) return null;
+    const labels = personLabels(roster.flatMap(({ studentId: key, name, groupName }) =>
+      name === null ? [] : [{ key, name, detail: groupName ?? NO_GROUP }]));
+    return roster.map((student) => ({ ...student, name: labels.get(student.studentId) ?? null }));
+  }, [roster]);
   const canPickOne = students !== null && students.length > 0;
   const effective = canPickOne ? scope : "all";
   // A refresh can restore the student list without firing a scope change.

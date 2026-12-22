@@ -47,7 +47,6 @@ export const profileEn: ProfileMessages = {
     hint: "The page after sign-in and the lists open in these views. The settings are kept on your account. A link from a notification or a bookmark always opens its own page.",
     startPage: "Page after sign-in",
     startPages: { pocetna: "Home", radovi: "Works", obavijesti: "Notifications", kalendar: "Calendar", poruke: "Messages" },
-    pageSize: "Rows per list page",
     worksSort: "Order of works",
     worksSorts: { rok: "By deadline", izmjena: "By last change", naziv: "By title" },
     calendar: "Calendar view",
@@ -63,10 +62,6 @@ export const profileEn: ProfileMessages = {
     deadlineHour: "Deadline hour",
     late: "Late submissions",
     lates: { ne_prima: "Not accepted", prima_s_oznakom: "Accepted, marked as late" },
-    reviewStart: "Review of works starts with",
-    reviewStarts: { prvi_neprocitani: "The first unread work", popis: "The list of works" },
-    submissionNotify: "Notice about submissions",
-    submissionNotifies: { svaka: "For every submission", sazetak: "Summary of submissions" },
   },
   shortcuts: {
     heading: "Shortcuts",

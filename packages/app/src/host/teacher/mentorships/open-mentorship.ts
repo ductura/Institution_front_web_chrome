@@ -4,6 +4,7 @@
 // mentorship; only a 201 with the mentorship's id counts as opened (B-6), every other answer says what
 // the server said, and a broken connection says the outcome is not known.
 import type { MentorshipWorkType } from "../../../../../../src/client/mentorship";
+import { personLabels } from "../../shared/person-labels";
 
 export type OpenCall = (
   id: "teacher.courses.get" | "teacher.course-students.get" | "mentorship.open.post",
@@ -47,17 +48,23 @@ export async function readPickable(call: OpenCall): Promise<PickableRead> {
     if (ids.some((id) => id === null)) return { kind: "unavailable" };
     const rosters = await Promise.all((ids as string[]).map((courseId) =>
       call("teacher.course-students.get", { params: { courseId }, ...none, body: undefined })));
-    const byId = new Map<string, Pickable>();
-    for (const roster of rosters) {
+    const byId = new Map<string, { name: string; places: Set<string> }>();
+    for (const [index, roster] of rosters.entries()) {
+      const course = courses.body.courses[index] as Record<string, unknown>;
       if (!roster.ok) return roster.status === 401 ? { kind: "signedOut" } : { kind: "unavailable" };
       if (!isRecord(roster.body) || !Array.isArray(roster.body.students)) return { kind: "unavailable" };
       for (const s of roster.body.students as unknown[]) {
         if (!isRecord(s) || typeof s.studentId !== "string" || !UUID.test(s.studentId)
           || typeof s.givenName !== "string" || typeof s.familyName !== "string") return { kind: "unavailable" };
-        byId.set(s.studentId, { studentId: s.studentId, name: `${s.givenName} ${s.familyName}` });
+        const known = byId.get(s.studentId) ?? { name: `${s.givenName} ${s.familyName}`, places: new Set<string>() };
+        const place = [course.name, s.groupName].filter((part) => typeof part === "string" && part !== "").join(", ");
+        if (place !== "") known.places.add(place);
+        byId.set(s.studentId, known);
       }
     }
-    const students = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "hr"));
+    // Two students of the same name are told apart by the course and the group.
+    const labels = personLabels([...byId].map(([key, { name, places }]) => ({ key, name, detail: [...places].join("; ") })));
+    const students = [...labels].map(([studentId, name]): Pickable => ({ studentId, name })).sort((a, b) => a.name.localeCompare(b.name, "hr"));
     return { kind: "ready", students };
   } catch {
     return { kind: "unavailable" };

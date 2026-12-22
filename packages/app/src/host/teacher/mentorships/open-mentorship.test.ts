@@ -40,6 +40,21 @@ describe("readPickable", () => {
       { studentId: S1, name: "Ana Oglednić" }, { studentId: S2, name: "Zora Ogledna" },
     ] });
   });
+  it("tells two students of the same name apart by the course and the group", async () => {
+    const S3 = "6c2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c23";
+    const rosters: Record<string, unknown[]> = {
+      [K1]: [{ ...student(S1, "Ana", "Oglednić"), groupName: "S1" }, student(S2, "Zora", "Ogledna")],
+      [K2]: [student(S3, "Ana", "Oglednić")],
+    };
+    const call: OpenCall = async (id, input) => id === "teacher.courses.get"
+      ? ok({ courses: [{ id: K1, name: "Metode" }, { id: K2, name: "Statistika" }] })
+      : ok({ students: rosters[input.params!.courseId] });
+    expect(await readPickable(call)).toEqual({ kind: "ready", students: [
+      { studentId: S1, name: "Ana Oglednić (Metode, S1)" },
+      { studentId: S3, name: "Ana Oglednić (Statistika)" },
+      { studentId: S2, name: "Zora Ogledna" },
+    ] });
+  });
   it("one failed roster is unavailable, never a shorter list; 401 is signed out", async () => {
     expect(await readPickable(server(fail(500), { [K1]: ok({ students: [] }), [K2]: fail(503) }).call)).toEqual({ kind: "unavailable" });
     expect(await readPickable(server(fail(500), { [K1]: fail(401) }).call)).toEqual({ kind: "signedOut" });
