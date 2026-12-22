@@ -274,7 +274,7 @@ test.describe("A student's question on a phone", () => {
       await expect(thread).toContainText(quote);
       await thread.getByRole("button", { name: teacherText.reply, exact: true }).click();
       await thread.getByRole("textbox", { name: teacherText.replyLabel, exact: true }).fill(mentorAnswer);
-      await thread.getByRole("button", { name: teacherText.reply, exact: true }).click();
+      await thread.getByRole("button", { name: teacherText.sendReply, exact: true }).click();
 
       await student.bringToFront();
       await student.setViewportSize({ width: 390, height: 844 });
