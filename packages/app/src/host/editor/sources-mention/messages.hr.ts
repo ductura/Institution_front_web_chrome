@@ -30,7 +30,7 @@ export const sourcesMentionHr = {
   linked: "Navod je povezan s izvorom.",
   noSources: "U popisu još nema izvora.",
   /** The sample's empty() of the sources pane. */
-  listEmpty: "Još nema spremljenih izvora.",
+  listEmpty: "Još nema izvora.",
   placeChanged: "Mjesto se u međuvremenu promijenilo. Pokušajte ponovno.",
   edit: "Uredi",
   editTitle: "Uredi izvor",
