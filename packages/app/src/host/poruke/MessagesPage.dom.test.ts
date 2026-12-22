@@ -214,6 +214,10 @@ describe("MessagesView in the browser", () => {
     return ok({ conversationId: C1, messages: structuredClone(items), nextBefore });
   };
   const bodies = () => [...host.querySelectorAll('[role="log"] p')].map((p) => p.textContent);
+  const checkbox = (label: string) => {
+    const found = [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label));
+    return host.querySelector(`#${CSS.escape(found?.htmlFor ?? "")}`)!;
+  };
   const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const show = async (visible: boolean) => {
     Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
@@ -244,20 +248,98 @@ describe("MessagesView in the browser", () => {
   it("a message the person sends above 60 unread ones does not hide them", async () => {
     const stored: ReturnType<typeof text60>[] = range(1, 3).map(text60);
     const sent = { ...text60(64), senderId: ME, body: "Moj odgovor." };
+    const shownAtMark: number[] = [];
     const api = apiOf(teacherRoutes({
       "messages.conversation-messages.get": threadServer(stored),
       "messages.conversation-messages.post": () => { stored.push(...range(4, 63).map(text60), sent); return ok({ message: sent }, 201); },
+      "messages.read.post": () => { shownAtMark.push(bodies().length); return ok(undefined, 204); },
     }));
     await render(api.call, C1);
     const area = field(t.compose.label) as HTMLTextAreaElement;
     await type(area, "Moj odgovor.");
     await press(area, "Enter");
-    expect(bodies()).toEqual(["Poruka 1.", "Poruka 2.", "Poruka 3.", "Moj odgovor."]);
-    // The messages between are not on the page yet, so nothing is marked for them.
-    expect(api.calls.filter((c) => c.id === "messages.read.post")).toHaveLength(1);
-    await show(true);
+    await wait();
     expect(bodies()).toEqual([...range(1, 63).map((n) => `Poruka ${n}.`), "Moj odgovor."]);
-    expect(api.calls.filter((c) => c.id === "messages.read.post")).toHaveLength(2);
+    // The own message alone marks nothing: only the read that brought the ones below it does.
+    expect(shownAtMark).toEqual([3, 64]);
+  });
+
+  it("the field takes no text while a message is being sent, so none is cleared with it", async () => {
+    let answer: (a: Answer) => void = () => {};
+    const api = apiOf(teacherRoutes({ "messages.conversation-messages.post": () => new Promise<Answer>((resolve) => { answer = resolve; }) as unknown as Answer }));
+    await render(api.call, C1);
+    const area = field(t.compose.label) as HTMLTextAreaElement;
+    await type(area, "Prva.");
+    await press(area, "Enter");
+    expect(area.readOnly).toBe(true);
+    expect(area.value).toBe("Prva.");
+    await act(async () => { answer(ok({ message: msg(3, ME, "Prva.", "2026-12-14T09:02:00.000Z") }, 201)); });
+    expect(area.value).toBe("");
+    expect(area.readOnly).toBe(false);
+    await type(area, "Druga.");
+    expect(area.value).toBe("Druga.");
+  });
+
+  it("the first message and the title of a new conversation take no text while it is being started", async () => {
+    let answer: (a: Answer) => void = () => {};
+    const api = apiOf(teacherRoutes({ "messages.conversations.post": () => new Promise<Answer>((resolve) => { answer = resolve; }) as unknown as Answer }));
+    await render(api.call);
+    await click(button(t.start.open));
+    await click(checkbox("Ana Anić"));
+    await type(field(t.start.message), "Dobar dan.");
+    await click(button(t.start.submit));
+    expect([field(t.start.message).readOnly, field(t.start.titleLabel).readOnly]).toEqual([true, true]);
+    await act(async () => { answer(fail(503, "unavailable")); });
+    expect([field(t.start.message).readOnly, field(t.start.titleLabel).readOnly]).toEqual([false, false]);
+    expect(field(t.start.message).value).toBe("Dobar dan.");
+  });
+
+  it("after a sent message a quiet thread is read again at once", async () => {
+    const api = apiOf(teacherRoutes({ "messages.conversation-messages.post": () => ok({ message: msg(3, ME, "Može.", "2026-12-14T09:02:00.000Z") }, 201) }));
+    await render(api.call, C1);
+    const reads = () => api.calls.filter((c) => c.id === "messages.conversation-messages.get").length;
+    const before = reads();
+    const area = field(t.compose.label) as HTMLTextAreaElement;
+    await type(area, "Može.");
+    await press(area, "Enter");
+    await wait();
+    expect(reads()).toBe(before + 1);
+  });
+
+  it("each absent member has one line, whatever the number of their notices", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const away = (n: number, userId: string, day: number) => ({ messageId: uid("eeee", n), userId, note: "Odsutnost.", endsAt: `2099-01-${day}T09:00:00.000Z`, createdAt: at(n) });
+    const api = apiOf(teacherRoutes({ "messages.conversation-messages.get": () => ok({ ...THREAD, awayNotices: [away(1, ANA, 10), away(1, BORNA, 11), away(2, ANA, 12)] }) }));
+    await render(api.call, C1);
+    const lines = [...host.querySelectorAll("p.note")].map((p) => p.textContent ?? "").filter((line) => line.includes("2099"));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Ana Anić");
+    expect(lines[0]).toMatch(/12\. 0?1\. 2099\./);
+    expect(lines[1]).toContain("Borna Borić");
+    expect(errors.mock.calls.filter((c) => String(c[0]).includes("same key"))).toEqual([]);
+    errors.mockRestore();
+  });
+
+  it("a group's name leaves the title with the group, but a title the person wrote stays", async () => {
+    const api = apiOf(teacherRoutes({ "messages.conversations.post": () => fail(404, "not_found") }));
+    await render(api.call);
+    await click(button(t.start.open));
+    const title = () => field(t.start.titleLabel).value;
+    await click(checkbox("Ogledni kolegij · Grupa A"));
+    expect(title()).toBe("Ogledni kolegij · Grupa A");
+    await click(checkbox("Ogledni kolegij · Grupa A"));
+    expect(title()).toBe("");
+    // The same with one member taken out: one recipient is the pair's own conversation, without a title.
+    await click(checkbox("Ogledni kolegij · Grupa A"));
+    await click(checkbox("Borna Borić"));
+    expect(title()).toBe("");
+    await type(field(t.start.message), "Dobar dan.");
+    await click(button(t.start.submit));
+    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan." });
+    await type(field(t.start.titleLabel), "Konzultacije");
+    await click(checkbox("Ogledni kolegij · Grupa A"));
+    await click(checkbox("Ogledni kolegij · Grupa A"));
+    expect(title()).toBe("Konzultacije");
   });
 
   it("when the pages between cannot be read, the thread starts again from the newest and 'older' fills the rest", async () => {

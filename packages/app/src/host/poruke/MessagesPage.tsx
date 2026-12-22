@@ -17,12 +17,12 @@ import {
 import { appHref } from "../../../../../src/components/index.ts";
 import { routerPath, type Base } from "../../bases";
 import { routeOf } from "../../routes";
-import { visiblePoll } from "../shared/visible-poll";
+import { visiblePoll, type VisiblePoll } from "../shared/visible-poll";
 import { useHost } from "../context";
 import { porukeMessages as t } from "./messages.hr";
 import {
-  chronological, conversationHead, conversationName, EMPTY_DIRECTORY, matches, mergeConversations, messageHead, nameOf, pickablePeople,
-  readToHead, selfIdOf, stampOf, type CourseGroup, type Directory, type Head,
+  awayNow, chronological, conversationHead, conversationName, EMPTY_DIRECTORY, matches, mergeConversations, messageHead, nameOf,
+  pickablePeople, readToHead, selfIdOf, stampOf, type CourseGroup, type Directory, type Head,
 } from "./model";
 import { conversationPath, MESSAGES_PATH } from "./path";
 import { readPeople, type People } from "./people";
@@ -221,6 +221,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const [state, setState] = useState<ThreadState>({ kind: "loading" });
   const alive = useRef(true);
   const marked = useRef<string | null>(null);
+  const poll = useRef<VisiblePoll | null>(null);
   const lastAnswer = useRef("");
   const head = useRef<Head | null>(null);
   const turn = useRef({ asked: 0, applied: 0 });
@@ -260,8 +261,9 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   useEffect(() => {
     alive.current = true;
     void refresh();
-    const poll = visiblePoll({ read: refresh, baseMs: THREAD_POLL_MS, maxMs: POLL_MAX_MS });
-    return () => { alive.current = false; poll.stop(); };
+    const reads = visiblePoll({ read: refresh, baseMs: THREAD_POLL_MS, maxMs: POLL_MAX_MS });
+    poll.current = reads;
+    return () => { alive.current = false; poll.current = null; reads.stop(); };
   }, [refresh]);
 
   // Reading the conversation marks it read up to its newest message (and its notifications in the bell), once per newest message.
@@ -313,13 +315,15 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
                 ))}
               </ol></div>
             )}
-            {state.away.filter((a) => Date.parse(a.endsAt) > now && a.userId.toLowerCase() !== selfId).map((a) => (
-              <p key={a.messageId} className="note">{t.thread.away(nameOf(a.userId, directory, selfId), stampOf(a.endsAt))}</p>
+            {awayNow(state.away, now, selfId).map((a) => (
+              <p key={a.userId} className="note">{t.thread.away(nameOf(a.userId, directory, selfId), stampOf(a.endsAt))}</p>
             ))}
             <Compose call={call} conversationId={conversationId} onSignedOut={onSignedOut}
               onSent={(message) => {
                 onLearnSelf(message.senderId);
                 setState((s) => (s.kind === "ready" ? { ...s, messages: chronological(s.messages, [message]) } : s));
+                // An answer may follow soon: a thread that has been quiet reads at its shortest gap again.
+                poll.current?.refresh();
                 onChanged();
               }} />
           </>
@@ -346,6 +350,7 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
     setAlert("");
     if (local !== null) { setProblem(composeProblem[local]); field.current?.focus(); return; }
     setProblem(undefined);
+    // The field is read-only until the answer: a sent text is cleared, and nothing typed meanwhile may go with it.
     setBusy(true);
     const outcome = await sendMessage(call, conversationId, body);
     setBusy(false);
@@ -374,7 +379,7 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
 
   return (
     <form onSubmit={onSubmit} noValidate className={styles.stack}>
-      <TextArea ref={field} label={t.compose.label} hint={problem === undefined ? t.compose.hint : undefined} error={problem} value={text} rows={3}
+      <TextArea ref={field} label={t.compose.label} hint={problem === undefined ? t.compose.hint : undefined} error={problem} value={text} rows={3} busy={busy}
         onChange={(event) => { setText(event.target.value); if (problem !== undefined) setProblem(undefined); }} onKeyDown={onKey} />
       <div className="acts">
         <Button type="submit" tone="primary" busy={busy} busyLabel={t.compose.sending}>{t.compose.send}</Button>
@@ -402,6 +407,8 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [title, setTitle] = useState("");
+  /** The title a chosen group gave, while the person has not written their own. */
+  const [groupName, setGroupName] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<{ readonly people?: string; readonly title?: string; readonly text?: string }>({});
@@ -414,11 +421,15 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
   const shown = everyone.filter((p) => matches(p, query));
   const groups: readonly CourseGroup[] = people?.kind === "ready" ? people.groups : [];
 
-  const toggle = (ids: readonly string[], on: boolean) => setChosen((now) => {
-    const next = new Set(now);
+  const toggle = (ids: readonly string[], on: boolean, group: string | null = null) => {
+    const next = new Set(chosen);
     for (const one of ids) if (on) next.add(one); else next.delete(one);
-    return next;
-  });
+    setChosen(next);
+    // A whole group makes a group conversation named after it, unless the person wrote a title.
+    if (on && group !== null && title === "") { setTitle(group); setGroupName(group); }
+    // Without the group its name goes too: with a title, one recipient would get a group instead of the pair's conversation.
+    if (!on && groupName !== null && (group === groupName || next.size < 2)) { setTitle(""); setGroupName(null); }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -476,11 +487,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
                 {groups.map((g) => (
                   <li key={g.key}>
                     <Checkbox label={g.label} hint={t.start.groupMembers(g.memberIds.length)} checked={g.memberIds.every((m) => chosen.has(m))}
-                      onChange={(event) => {
-                        toggle(g.memberIds, event.target.checked);
-                        // A whole group makes a group conversation named after it, unless the person wrote a title.
-                        if (event.target.checked && title === "") setTitle(g.label);
-                      }} />
+                      onChange={(event) => toggle(g.memberIds, event.target.checked, g.label)} />
                   </li>
                 ))}
               </ul>
@@ -488,9 +495,9 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
           ) : null}
           <p className="note" role="status">{t.start.chosen(chosen.size)}</p>
           {problems.people !== undefined ? <p id={`${id}-people`} className="note" role="alert">{problems.people}</p> : null}
-          <TextField label={t.start.titleLabel} hint={problems.title === undefined ? t.start.titleHint : undefined} error={problems.title} value={title} maxLength={240}
-            onChange={(event) => setTitle(event.target.value)} />
-          <TextArea label={t.start.message} hint={problems.text === undefined ? t.start.messageHint : undefined} error={problems.text} value={text} rows={4}
+          <TextField label={t.start.titleLabel} hint={problems.title === undefined ? t.start.titleHint : undefined} error={problems.title} value={title} maxLength={240} busy={busy}
+            onChange={(event) => { setTitle(event.target.value); setGroupName(null); }} />
+          <TextArea label={t.start.message} hint={problems.text === undefined ? t.start.messageHint : undefined} error={problems.text} value={text} rows={4} busy={busy}
             onChange={(event) => setText(event.target.value)} />
           <div className="acts">
             <Button type="submit" tone="primary" busy={busy} busyLabel={t.start.sending}>{t.start.submit}</Button>

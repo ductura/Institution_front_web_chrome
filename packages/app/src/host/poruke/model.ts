@@ -1,7 +1,7 @@
 // PORUKE-WEB: the pure part of the conversations page. The contract returns identifiers only (memberIds,
 // senderId) and the session read (profile.me.get) names no account id, so names come from what the person's role may already read
 // (the teacher's course students, the student's mentor candidates) and the caller's own id is learnt, never guessed.
-import type { Conversation, Message } from "@/client/messages";
+import type { Conversation, Message, MessagePage } from "@/client/messages";
 
 import { porukeMessages as t } from "./messages.hr";
 
@@ -99,6 +99,20 @@ export async function readToHead<T>(first: NewestFirst<T>, known: Head | null, h
     nextBefore = page.nextBefore;
   }
   return { items, nextBefore, joined: true };
+}
+
+type AwayNotice = NonNullable<MessagePage["awayNotices"]>[number];
+
+/** The members away now, one line each (the latest end): the contract gives a notice per message and member. The caller has none. */
+export function awayNow(notices: readonly AwayNotice[], now: number, selfId: string | null): AwayNotice[] {
+  const byUser = new Map<string, AwayNotice>();
+  for (const notice of notices) {
+    const id = notice.userId.toLowerCase();
+    const known = byUser.get(id);
+    if (id === selfId || Date.parse(notice.endsAt) <= now || (known !== undefined && known.endsAt >= notice.endsAt)) continue;
+    byUser.set(id, notice);
+  }
+  return [...byUser.values()];
 }
 
 /** The teacher's course groups: one per named group of a course, and the whole course. A course without students has none. */

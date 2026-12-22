@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Conversation, Message } from "@/client/messages";
 
-import { chronological, conversationName, courseGroupsOf, matches, MAX_JOIN_PAGES, mergeConversations, nameOf, pickablePeople, readToHead, selfIdOf, stampOf, type Directory } from "./model";
+import { awayNow, chronological, conversationName, courseGroupsOf, matches, MAX_JOIN_PAGES, mergeConversations, nameOf, pickablePeople, readToHead, selfIdOf, stampOf, type Directory } from "./model";
 
 // Invented ids and names only.
 const ME = "00000000-0000-4000-8000-0000000000a1";
@@ -116,5 +116,13 @@ describe("readToHead", () => {
     expect(far.joined).toBe(false);
     expect(far.items).toHaveLength(2 * MAX_JOIN_PAGES);
     expect(far.nextBefore).toBe(far.items.at(-1)?.id);
+  });
+});
+
+describe("awayNow", () => {
+  const notice = (userId: string, endsAt: string) => ({ messageId: message("1", endsAt).messageId, userId, note: "Odsutnost.", endsAt, createdAt: "2026-12-14T09:00:00.000Z" });
+  it("keeps the latest end of each member, without the caller and without what has ended", () => {
+    const notices = [notice(ANA, "2026-12-20T09:00:00.000Z"), notice(ANA, "2026-12-22T09:00:00.000Z"), notice(ANA, "2026-12-21T09:00:00.000Z"), notice(ME, "2026-12-22T09:00:00.000Z"), notice(BORNA, "2026-12-15T09:00:00.000Z")];
+    expect(awayNow(notices, Date.parse("2026-12-16T09:00:00.000Z"), ME).map((n) => [n.userId, n.endsAt])).toEqual([[ANA, "2026-12-22T09:00:00.000Z"]]);
   });
 });
