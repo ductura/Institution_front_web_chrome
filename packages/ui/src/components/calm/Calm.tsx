@@ -77,10 +77,11 @@ export type CalmGroupProps = {
 /** A group of rows under a head that runs on as a hairline; it folds by default. */
 export function CalmGroup({ heading, count, countText, note, foldable = true, open = true, onOpenChange, headingLevel = 3, children }: CalmGroupProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  const headingId = useId();
   const head = (
     <>
       {foldable ? <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg> : null}
-      <Heading className={styles.heading}>
+      <Heading id={headingId} className={styles.heading}>
         {heading}
         {count === undefined ? null : <>
           <span className={styles.count} aria-hidden="true">{count}</span>
@@ -97,7 +98,7 @@ export function CalmGroup({ heading, count, countText, note, foldable = true, op
       {children}
     </details>
   ) : (
-    <section className={styles.group}>
+    <section className={styles.group} aria-labelledby={headingId}>
       <div className={styles.head}>{head}</div>
       {children}
     </section>

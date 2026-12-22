@@ -51,6 +51,10 @@ describe("process summary extras (F4-PRE-R04)", () => {
     const read = await readProvenance("d1", call({ "work.origin-composition.get": ok({ parts }), "work.origin-segments.get": ok({ revision: 4, segments }) }));
     expect(read.kind === "ready" && read.value.shares[0]).toBe("Tipkano: 80 %");
     expect(read.kind === "ready" && read.value.marks).toEqual(["Zalijepljeno, izvor nepoznat: 1"]);
+    // Dictated text (input without a key) is not named a paste.
+    const dictated = [{ ...segments[0]!, unknownInput: true }];
+    const own = await readProvenance("d1", call({ "work.origin-composition.get": ok({ parts }), "work.origin-segments.get": ok({ revision: 4, segments: dictated }) }));
+    expect(own.kind === "ready" && own.value.marks).toEqual(["Uneseno bez tipkanja: 1"]);
     expect(await readProvenance("d1", call({ "work.origin-composition.get": ok({ parts }) }))).toEqual({ kind: "unavailable" });
   });
 

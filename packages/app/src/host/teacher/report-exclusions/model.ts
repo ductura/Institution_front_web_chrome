@@ -81,13 +81,19 @@ export function exclusionRows(exclusions: readonly Exclusion[], labels: Readonly
   }));
 }
 
-const markLabel = (kind: string): string => (kind === "unknown_input" || kind === "pasted_unknown" ? originText.kindPastedUnknown : kindLabel(kind as OriginKind));
+/**
+ * Input without a key (dictation, an on-screen keyboard) comes as `pasted_unknown` with `unknownInput: true` and is
+ * named apart, as in the marked text (`markKindOf`), never as a paste.
+ */
+const markLabel = ({ kind, unknownInput }: RangeIn): string =>
+  kind === "unknown_input" || (kind === "pasted_unknown" && unknownInput === true) ? originText.kindUnknownInput
+    : kind === "pasted_unknown" ? originText.kindPastedUnknown : kindLabel(kind as OriginKind);
 
 function fallbackLabel(target: ExclusionTarget): string {
   return target.kind === "origin_segment" ? t.targetRangeEarlier(target.start + 1, target.end) : t.targetMatchGone;
 }
 
-type RangeIn = { readonly blockId: string; readonly start: number; readonly end: number; readonly kind: string };
+type RangeIn = { readonly blockId: string; readonly start: number; readonly end: number; readonly kind: string; readonly unknownInput?: boolean };
 type FindingIn = { readonly segmentRef: string; readonly messageId: string };
 
 /**
@@ -103,7 +109,7 @@ export function candidatesOf(revision: number | null, ranges: readonly RangeIn[]
       if (!blocks.has(r.blockId)) blocks.set(r.blockId, blocks.size + 1);
       if (r.kind === "typed") continue;
       const target: ExclusionTarget = { kind: "origin_segment", revision, blockId: r.blockId, start: r.start, end: r.end };
-      out.push({ key: targetKey(target), target, label: t.targetRange(markLabel(r.kind), blocks.get(r.blockId) ?? 1, r.start + 1, r.end) });
+      out.push({ key: targetKey(target), target, label: t.targetRange(markLabel(r), blocks.get(r.blockId) ?? 1, r.start + 1, r.end) });
     }
   }
   findings.forEach((f, index) => {

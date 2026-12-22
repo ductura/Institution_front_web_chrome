@@ -29,9 +29,9 @@ test("a fresh copy: the last copy and the restore test are shown, no warning; ax
   await fakeServer(page, { status: 200, body: copy(new Date(Date.now() - 3_600_000).toISOString()) });
   await page.goto(PAGE);
   await expect(page.getByRole("heading", { level: 2, name: "Sigurnosne kopije" })).toBeVisible();
-  const table = page.getByRole("table", { name: "Stanje sigurnosnih kopija" });
-  await expect(table.getByRole("row", { name: /Zadnja kopija/ })).toContainText("2 baza");
-  await expect(table.getByRole("row", { name: /Zadnja proba povrata/ })).toContainText("Uspjela");
+  const rows = page.getByRole("list", { name: "Stanje sigurnosnih kopija" }).getByRole("listitem");
+  await expect(rows.filter({ hasText: "Zadnja kopija" })).toContainText("2 baza");
+  await expect(rows.filter({ hasText: "Zadnja proba povrata" })).toContainText("Uspjela");
   await expect(page.getByText("starija je od", { exact: false })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
 });
@@ -42,9 +42,9 @@ test("a stale copy is warned about in words", async ({ page }) => {
   await expect(page.getByText("Zadnja kopija starija je od", { exact: false })).toBeVisible();
 });
 
-test("a refusal is shown as a refusal, not as an empty table", async ({ page }) => {
+test("a refusal is shown as a refusal, not as an empty list", async ({ page }) => {
   await fakeServer(page, { status: 403, body: { error: { code: "forbidden" } } });
   await page.goto(PAGE);
   await expect(page.getByText("Ovaj račun ne smije vidjeti stanje sigurnosnih kopija.")).toBeVisible();
-  await expect(page.getByRole("table", { name: "Stanje sigurnosnih kopija" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Stanje sigurnosnih kopija" })).toHaveCount(0);
 });
