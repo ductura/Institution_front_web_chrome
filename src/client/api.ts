@@ -374,6 +374,10 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
+  // The answer to a repeated announcement can say that the number of e-mails is not known (server API 1.435.0).
+  if (id === "notifications.institution-announcements.post") {
+    return { ...schema, properties: { emailCountUnknown: { type: "boolean", const: true }, ...schema.properties } };
+  }
   if (id !== "profile.me.get") return schema;
   const { roles } = schema.properties as Record<string, Schema>;
   return {
