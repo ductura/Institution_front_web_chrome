@@ -3,9 +3,8 @@
 // read only. The teacher sees the question and the answer in the declaration card of „Pregled rada”, and
 // the assignment form takes the question (teacher.declaration-question.put). axe at 390 and 1280 px in both
 // themes. The server is faked per test over the contract's vectors; every person, text and id is invented.
-import { readFileSync } from "node:fs";
 
-import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
+import { assignmentId, documentId, profileBody, receiptPath, revision, signed, studentId } from "./fixtures/confirmed-review";
 
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
@@ -92,31 +91,24 @@ test("PR-20: without a question the step has no question block", async ({ page }
 // ---------------------------------------------------------------------------
 // The teacher: PG-6 in „Pregled rada”, NZ-15 in the assignment form.
 
-const documentId = "rad-izmisljeni-pitanje";
-const assignmentId = "00000000-0000-4000-8000-0000000000a1";
-const studentId = "00000000-0000-4000-8000-0000000000e2";
 const BOUND = {
   state: "bound", declarationSha256: "b".repeat(64), question: QUESTION, questionAnswer: ANSWER, payload: {
     declarationSchema: "ductura-declaration-v1", declarationId: "d1000000-0000-4000-8000-000000000001", declarationVersion: 1,
-    principalId: studentId, assignmentId, assignmentVersion: 1, documentId, revision: 3,
+    principalId: studentId, assignmentId, assignmentVersion: 1, documentId, revision,
     form: FORM, ownWork: { confirmed: true }, humanHelp: { received: false, entries: [] },
     ai: { use: "not_used", declaredTools: [], recorded: [], attachments: [] },
     confirmedAt: "2026-11-20T10:00:00.000000Z",
   },
 };
 
-const vectors = JSON.parse(readFileSync(
-  new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
-)) as typeof ContractVectors;
-const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
-
 async function teacher(page: Page, declaration: unknown) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     switch (path) {
-      case "/api/v1/me": return route.fulfill({ json: { ...profile, roles: ["teacher"] } });
+      case "/api/v1/me": return route.fulfill({ json: profileBody });
       case "/api/v1/teacher/access": return route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } });
       case "/api/v1/profile/interface-locale": return route.fulfill({ json: { locale: null } });
+      case receiptPath: return route.fulfill({ json: signed });
       case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: {
         documentId, studentId, studentName: "Student A", assignmentId, state: "predano", prevDocumentId: null, nextDocumentId: null,
       } });
