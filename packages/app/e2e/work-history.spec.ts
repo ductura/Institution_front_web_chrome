@@ -116,6 +116,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await dialog.getByRole("button", { name: "Tekst verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Verzija 3, samo za čitanje" })).toBeVisible();
       await expect(dialog.getByText("Ogledni odlomak verzije 3.")).toBeVisible();
+      await expect(dialog.getByRole("link", { name: "Otvori verziju u reprodukciji" })).toHaveAttribute("href", /[?]iz=history&verzija=3$/);
       await axe(page, info, `work-history-version-${width}-${theme}`);
       await press(page, "Natrag na popis");
       await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();

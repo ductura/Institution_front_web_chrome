@@ -48,11 +48,13 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 import { writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
 import type { PasteClaim } from "./paste-claim";
-import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
-import { noPause, type MainThreadPause } from "./main-thread-pause";
+import { computeInThread, replayerFor, type DocumentDigest, type EvidenceCompute } from "./evidence-compute";
+import { browserIdle, IDLE_TIMEOUT_MS, noPause, type IdleDeadlineLike, type IdleScheduler, type MainThreadPause } from "./main-thread-pause";
 
 /** Quiet time that closes an event, the same as the local save debounce. */
 export const EVENT_QUIET_MS = 400;
+/** PERF-11B: idle work starts another change only while this much of the idle period is left. */
+const IDLE_WORK_MIN_MS = 4;
 /** Most events in one segment (the validator's limit). */
 export const MAX_SEGMENT_EVENTS = 5000;
 /** Every segment, from its first change to its last, spans less than this (D-24: at most 30 s). */
@@ -312,7 +314,7 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
 /** Hash of the canonical form of a document; a block without its own id is refused, never given one. */
 async function documentDigest(
   document: PmNode, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
-): Promise<{ canonical: string; sha256: string }> {
+): Promise<DocumentDigest> {
   await pause();
   // PERF-6: only `toJSON` needs the node; the projection and the hash may run in the worker.
   const digest = await compute.digest(document.toJSON(), version);
@@ -320,9 +322,31 @@ async function documentDigest(
   return digest;
 }
 
+/** What a build reads of the recorder: the steps of a change and the digest of a document, each made once. */
+type BuildWork = {
+  steps(change: CapturedChange): Promise<JcsJsonValue[]>;
+  digest(document: PmNode): Promise<DocumentDigest>;
+};
+
+/** The promise made once for `key`; its failure is kept for the build that asks, never reported unhandled. */
+function once<K extends object, V>(made: WeakMap<K, Promise<V>>, key: K, make: () => Promise<V>): Promise<V> {
+  let owed = made.get(key);
+  if (owed === undefined) {
+    owed = make();
+    owed.catch(() => undefined);
+    made.set(key, owed);
+  }
+  return owed;
+}
+
 /**
  * Collects changes into events and builds segments from the closed ones.
  * Not safe to call `takeSegment` twice at once; the caller serialises it.
+ *
+ * PERF-11B: the steps of every recorded change (`changeSteps`) are made in idle callbacks while the author
+ * writes, and the steps of a change and the digest (canonical form and hash) of a document are made once per
+ * recorder. Both are pure functions of an immutable change or node, so a build reads the same bytes it would
+ * make; a failure made early is the same failure, thrown where the build would have thrown it.
  */
 export class EvidenceRecorder {
   private closed: RawEvent[] = [];
@@ -331,6 +355,15 @@ export class EvidenceRecorder {
   private open: RawEvent | null = null;
   private last: CapturedChange | null = null;
   private failure: CaptureFailure | null = null;
+  private readonly madeSteps = new WeakMap<CapturedChange, Promise<JcsJsonValue[]>>();
+  private readonly madeDigests = new WeakMap<PmNode, Promise<DocumentDigest>>();
+  /** Recorded changes whose steps the idle work has not made yet, oldest first. */
+  private unprepared: CapturedChange[] = [];
+  private idleAsked = false;
+  private readonly work: BuildWork = {
+    steps: (change) => once(this.madeSteps, change, () => changeSteps(change, this.version)),
+    digest: (document) => once(this.madeDigests, document, () => documentDigest(document, this.version, this.pause, this.compute)),
+  };
 
   /** `pause` runs between the steps of a build (PERF-2); it never changes a byte. */
   constructor(
@@ -339,7 +372,30 @@ export class EvidenceRecorder {
     private readonly pause: MainThreadPause = noPause,
     /** PERF-6: where the projection and the hashes run; the bytes are the same on either side. */
     private readonly compute: EvidenceCompute = computeInThread(replayerFor(undefined), pause),
+    /** PERF-11B: where the steps of recorded changes are made ahead of a build; null makes them in the build. */
+    private readonly idle: IdleScheduler | null = browserIdle(),
   ) {}
+
+  /** Asks for one idle period if changes wait for their steps and none is asked for yet. */
+  private askIdle(): void {
+    if (this.idleAsked || this.idle === null || this.unprepared.length === 0) return;
+    this.idleAsked = true;
+    this.idle((deadline) => this.prepare(deadline), IDLE_TIMEOUT_MS);
+  }
+
+  /** Starts the steps of waiting changes while the idle period lasts, at least one per period. */
+  private prepare(deadline: IdleDeadlineLike): void {
+    this.idleAsked = false;
+    let started = 0;
+    while (this.failure === null && this.unprepared.length > 0 && (started === 0 || deadline.timeRemaining() > IDLE_WORK_MIN_MS)) {
+      const change = this.unprepared.shift()!;
+      if (this.madeSteps.has(change)) continue;
+      void this.work.steps(change);
+      started += 1;
+    }
+    if (this.failure !== null) this.unprepared = [];
+    this.askIdle();
+  }
 
   /**
    * False once a gap was seen or an event could not be built: nothing after
@@ -358,6 +414,8 @@ export class EvidenceRecorder {
     this.failure ??= code;
     this.closed = this.closed.slice(0, keep);
     this.open = null;
+    // The events kept still build; their steps are made then, never for a change that went.
+    this.unprepared = [];
   }
 
   /**
@@ -408,6 +466,10 @@ export class EvidenceRecorder {
       ...(timed.studioImport && { studioImport: timed.studioImport }),
       ...(timed.paste && { paste: timed.paste }),
     };
+    if (this.idle !== null) {
+      this.unprepared.push(timed);
+      this.askIdle();
+    }
   }
 
   /** Closes the open event, e.g. when the drain is about to send. */
@@ -457,7 +519,7 @@ export class EvidenceRecorder {
     for (;;) {
       let built: BuiltSegment;
       try {
-        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause, this.compute);
+        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause, this.work);
       } catch (error) {
         const failed = error instanceof EventFailure ? error : new EventFailure(0, "unsupported_step");
         this.stop(failed.code, failed.index);
@@ -515,7 +577,7 @@ async function pasteFields(paste: PasteClaim, schema: Schema, steps: readonly un
   return { pasteOrigin: { kind: "ductura-document" as const, refId: paste.refId, textSha256: await sha256WebCrypto(text) } };
 }
 
-async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
+async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause, work: BuildWork,
 ): Promise<BuiltSegment> {
   const format = version === 1 ? EDIT_STEP_FORMAT_V1 : academicStepFormat[version];
   const startedMs = Math.floor(raw[0]!.changes[0]!.at / MINUTE_MS) * MINUTE_MS;
@@ -533,15 +595,16 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
         // A change holds its own documents and ProseMirror nodes never change:
         // typing during a pause touches nothing built here.
         await pause();
-        for (const json of await changeSteps(change, version)) {
+        for (const json of await work.steps(change)) {
           steps.push(json);
           offsets.push(change.at - startedMs);
         }
       }
       const parsed = parseEditSteps(format, steps);
       if (!parsed.ok) throw new CaptureError(parsed.code === "too_large" ? "too_large" : "unsupported_step");
-      const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version, pause, compute));
-      const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version, pause, compute);
+      // The first document of a segment is the last of the one before: its digest was made for that segment.
+      const before = previousAfter ?? (await work.digest(event.changes[0]!.docs[0]!));
+      const after = await work.digest(event.changes[event.changes.length - 1]!.after);
       initial ??= before.sha256;
       const base = {
         sequence,
