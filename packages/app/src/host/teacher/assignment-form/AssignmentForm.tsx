@@ -253,8 +253,10 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       setTemplateOutcome(templateDone);
       setQuestionOutcome(questionDone);
       const settled = (o: string) => o === "saved" || o === "none";
-      const allSet = rules.length === 0 && settled(rubricDone) && settled(templateDone) && settled(questionDone);
-      if (id !== null && allSet) forgetPublishAttempt(session, course.id, recovery.id);
+      const restSet = settled(rubricDone) && settled(templateDone) && settled(questionDone);
+      const allSet = rules.length === 0 && restSet;
+      // A declaration the institution's form keeps required is final, so nothing is left to finish; it is only said here.
+      if (id !== null && restSet && rules.every((name) => name === "declarationMandatory")) forgetPublishAttempt(session, course.id, recovery.id);
       // Back to the courses, whose toast region says it; without session storage the confirmation stays here.
       if (confirmed && allSet && handOverPublished()) { navigate(doneHref); return; }
       setPhase("published");

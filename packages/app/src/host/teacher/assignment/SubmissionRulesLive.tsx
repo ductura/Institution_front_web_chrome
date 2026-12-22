@@ -48,17 +48,25 @@ export default function SubmissionRulesLive({ assignmentId, client }: { assignme
     setBusy(true);
     setNote(null);
     // Only the switch that changed is sent; each one counts as set by the server's own answer.
-    const outcomes = await Promise.all([
+    const [withdrawal, declaration, late] = await Promise.all([
       edit.withdrawal !== saved.withdrawal ? setWithdrawal(call, assignmentId, edit.withdrawal) : Promise.resolve("set" as const),
       edit.declarationRequired !== saved.declarationRequired ? setDeclarationRequired(call, assignmentId, edit.declarationRequired) : Promise.resolve("set" as const),
       edit.lateAllowed !== undefined && edit.lateAllowed !== saved.lateAllowed ? setLateSubmission(call, assignmentId, edit.lateAllowed) : Promise.resolve("set" as const),
     ]);
     setBusy(false);
     setAsking(false);
-    if (outcomes.includes("signedOut")) return goToSignIn(appHref(base, here));
-    if (outcomes.every((outcome) => outcome === "set")) { setSaved(edit); setNote({ tone: "status", text: l.saved }); return; }
+    const others = [withdrawal, late];
+    if ([...others, declaration].includes("signedOut")) return goToSignIn(appHref(base, here));
+    const othersSet = others.every((outcome) => outcome === "set");
+    if (othersSet && declaration === "set") { setSaved(edit); setNote({ tone: "status", text: l.saved }); return; }
+    if (declaration === "mandatory") {
+      // The institution's published form keeps the declaration required: back to on, with the reason and the fate of the rest.
+      const othersChanged = edit.withdrawal !== saved.withdrawal || edit.lateAllowed !== saved.lateAllowed;
+      const rest = !othersSet ? ` ${l.othersNotSaved}` : othersChanged ? ` ${l.othersSaved}` : "";
+      setEdit({ ...edit, declarationRequired: true });
+      setNote({ tone: "alert", text: `${l.declarationMandatory}${rest}` });
+    } else setNote({ tone: "alert", text: l.notSaved });
     // Read again: one switch may have been saved while the other was not.
-    setNote({ tone: "alert", text: l.notSaved });
     setAttempt((n) => n + 1);
   }
 
