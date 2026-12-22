@@ -74,7 +74,6 @@ export const SAMPLE_COMMANDS: readonly SampleCommand[] = [
   { group: "Pisanje", id: "stash", name: "Spremi isječak", icon: "BookmarkPlus", ours: "stash" },
   // Answered through addParagraphVariant (palette.ts), the toolbar's Umetni item.
   { group: "Pisanje", id: "variant", name: "Varijante odlomka", icon: "CopyPlus", ours: null, reason: "kroz inačicu odlomka" },
-  { group: "Pisanje", id: "dictate", name: "Diktiranje", icon: "Mic", ours: "dictate" },
   { group: "Umetanje", id: "chapter", name: "Novo poglavlje", icon: "Plus", ours: "chapter" },
   { group: "Umetanje", id: "cite", name: "Navod", icon: "AtSign", ours: "cite" },
   { group: "Umetanje", id: "source", name: "Novi izvor", icon: "BookOpen", ours: "newSource" },

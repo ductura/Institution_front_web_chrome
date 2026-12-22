@@ -2,9 +2,10 @@
 // and PD-3. Read from the server (declaration-v2 and the assistant's list), never from this browser.
 // When either read fails the count is unknown (null), which the steps say rather than claiming "none attached".
 import { createApi } from "../../../../../../../src/client/api.ts";
-import { readConversations, readSecond, type SecondCall } from "../../../../../../../src/client/declaration-attachments.ts";
+import { readConversations, readSecond } from "../../../../../../../src/client/declaration-attachments.ts";
 import { submitText } from "../submit/messages.hr";
 import { checksText } from "../summary/messages.hr";
+import { secondCall } from "./second-call";
 
 export type AttachedCount = { readonly total: number; readonly attached: number };
 
@@ -14,7 +15,7 @@ export type AttachedCountRead = (assignmentId: string) => Promise<AttachedCount 
 export function attachedCountReader(call: ReturnType<typeof createApi> = createApi()): AttachedCountRead {
   return async (assignmentId) => {
     const [second, list] = await Promise.all([
-      readSecond(call as unknown as SecondCall, assignmentId), readConversations(call, assignmentId),
+      readSecond(secondCall(call), assignmentId), readConversations(call, assignmentId),
     ]);
     if (second.kind !== "ready" || list.kind !== "ready") return null;
     return { total: list.conversations.length, attached: second.count };

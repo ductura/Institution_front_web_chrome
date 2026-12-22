@@ -277,7 +277,29 @@ export type ApiResult<Id extends ApiOperationId> =
   | (ApiOperations[Id]["success"] & { ok: true })
   | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected" }
   | Rejected
-  | SessionExpired;
+  | SessionExpired
+  | (Id extends BankWriteId ? { ok: false; status: 422; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason: typeof COURSE_NOT_TAUGHT } : never);
+
+/** The reads of the teacher's comment bank that can also list the entries colleagues shared with a course (ARH-E7; ApiOptions.sharedBankEntries). */
+const BANK_READS: ReadonlySet<string> = new Set(["teacher.comment-bank.get", "teacher.comment-bank-usage.get"] satisfies ApiOperationId[]);
+/** The writes of the bank that can name a course; the server gives its reason only when it refuses that course. */
+type BankWriteId = "teacher.comment-bank.post" | "teacher.comment-bank-entry.put";
+const BANK_WRITES: ReadonlySet<string> = new Set(["teacher.comment-bank.post", "teacher.comment-bank-entry.put"] satisfies BankWriteId[]);
+const COURSE_NOT_TAUGHT = "course_not_taught";
+
+/** Without this preference the server answers in the old shape, with the teacher's own entries only. */
+const askingForShared = (transport: typeof fetch): typeof fetch => (url, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("prefer", "include-shared-entries");
+  return transport(url, { ...init, headers });
+};
+
+/** A 422 without this exact reason (a full bank, an invalid input) stays the plain 422 it was. */
+async function refusesCourse(response: Response): Promise<boolean> {
+  if (response.status !== 422 || !response.headers.get("content-type")?.startsWith("application/json")) return false;
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null && "reason" in body && body.reason === COURSE_NOT_TAUGHT;
+}
 
 /** A plain copy of one part: getters run once, toJSON and prototypes do not travel. */
 function snapshot(value: unknown): unknown {
@@ -322,14 +344,19 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
 
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
+// SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
+// one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
+  const { roles } = schema.properties as Record<string, Schema>;
   return {
     ...schema,
     properties: {
       mentorshipEligible: { type: "boolean" },
+      operator: { type: "boolean" },
+      appAdmin: { type: "boolean" },
       unit: { anyOf: [
         { type: "null" },
         {
@@ -341,6 +368,7 @@ function currentResponseSchema(id: string, schema: Schema): Schema {
         },
       ] },
       ...schema.properties,
+      ...(typeof roles === "object" ? { roles: { ...roles, minItems: 0 } } : {}),
     },
   };
 }
@@ -380,7 +408,7 @@ export type ProtocolVersion = "1" | "2";
  * (`errorBody`): the extract declares no error schema, so the caller checks its shape
  * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
  */
-export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "evidence.commit-four.post"]);
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "evidence.commit-four.post"]);
 
 /**
  * ED-D-VEZA: migration routes whose answers are, by the extract's summary, those of a package route (SRV #1314:
@@ -418,6 +446,13 @@ export type ApiOptions = {
    * carries the work's state. Without it nothing changes.
    */
   readonly protocol?: ProtocolVersion;
+  /**
+   * Whether the reads of the teacher's comment bank (BANK_READS) also ask for the
+   * entries colleagues shared with a course; ignored for any other route. Only a
+   * caller that shows whose entry it is asks: without it the answer keeps its old
+   * shape, with the teacher's own entries alone.
+   */
+  readonly sharedBankEntries?: boolean;
 };
 
 /** The body an error of a protocol route kept (ApiOptions.protocol); undefined for anything else. */
@@ -513,13 +548,13 @@ export const browserTransport: typeof fetch = (input, init) => fetch(input, init
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */
 export function shownVersionsApi(
-  hash: string, submitted: boolean, receive: (value: string | null) => void, options: ApiOptions = {},
+  hash: string, submitted: boolean, receive: (value: string | null, capability: string | null) => void, options: ApiOptions = {},
 ) {
   const fetchImpl: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set("ductus-shown-state", (submitted ? "submitted:" : "live:") + hash);
     const response = await (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
-    receive(response.headers.get("ductus-shown-revision"));
+    receive(response.headers.get("ductus-shown-revision"), response.headers.get("ductus-comment-state"));
     return response;
   };
   return createApi({ ...options, fetchImpl });
@@ -527,8 +562,20 @@ export function shownVersionsApi(
 
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
-  const transport: typeof fetch = options.fetchImpl ?? browserTransport;
+  const outer: typeof fetch = options.fetchImpl ?? browserTransport;
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    if (BANK_READS.has(id)) return call(id, input, options.sharedBankEntries === true ? askingForShared(outer) : outer);
+    if (!BANK_WRITES.has(id)) return call(id, input, outer);
+    let refused = false;
+    const result = await call(id, input, async (url, init) => {
+      const response = await outer(url, init);
+      refused = await refusesCourse(response.clone());
+      return response;
+    });
+    return (refused && !result.ok && result.status === 422 ? { ...result, reason: COURSE_NOT_TAUGHT } : result) as ApiResult<Id>;
+  };
+
+  async function call<Id extends ApiOperationId>(id: Id, input: Input<Id>, transport: typeof fetch): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
     let wire: WireInput;
     try {
@@ -605,13 +652,13 @@ export function createApi(options: ApiOptions = {}) {
     const body = read instanceof Blob ? undefined : read;
     if (!responseMatches(id, status, body, bodyBytes)) return { ok: false, status, code: "unexpected" };
     return (body === read ? result : { ...result, body }) as unknown as ApiResult<Id>;
-  };
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Session of the institution front (contract #2028 c.6993786629 §3.3).
-// The existing shell uses this reader for the older session shapes. New callers
-// can use createApi("profile.me.get") for the closed migration contract.
+// readSession is the shell's reading of createApi("profile.me.get"): the answer
+// is checked against the closed contract before the shell sees it.
 
 /** The session route of the institution server (same origin). */
 export const SESSION_PATH = "/api/v1/me";
@@ -619,6 +666,11 @@ export const SESSION_PATH = "/api/v1/me";
 /** Account kinds that sign in at an institution (Institution_server server/roles/account-kinds.ts). */
 export const SESSION_ROLES = ["student", "teacher", "institution_admin", "network_engineer"] as const;
 export type SessionRole = (typeof SESSION_ROLES)[number];
+/**
+ * ARH-B2: whom the server admits to a page. The platform's operator and the application administrator are no role at
+ * an institution: the server keeps them on lists of its own and says so in `operator` and `appAdmin` of the session.
+ */
+export type AccountKind = SessionRole | "operator" | "app_admin";
 
 export type Session = {
   /** The role the shell shows: institution_admin, then teacher, then student, then any other; null without one. */
@@ -628,7 +680,16 @@ export type Session = {
   /** The institution's display name, shown in the shell. */
   readonly institution: string | null;
   readonly institutionSlug: string | null;
+  /** On the server's operator list, with or without the second factor confirmed; absent = not. */
+  readonly operator?: true;
+  /** On the server's list of application administrators; absent = not. */
+  readonly appAdmin?: true;
 };
+
+/** Every kind the account is, for the pages kept by account (`accounts` of the route table). */
+export function accountsOf(session: Pick<Session, "roles" | "operator" | "appAdmin">): readonly AccountKind[] {
+  return [...session.roles, ...(session.operator === true ? ["operator" as const] : []), ...(session.appAdmin === true ? ["app_admin" as const] : [])];
+}
 
 export type SessionRead =
   | { readonly kind: "signedIn"; readonly session: Session }
@@ -675,42 +736,47 @@ export function parseSession(body: unknown): Session | null {
     displayName: text(own(body, "displayName")),
     institution: institutionName ?? text(own(body, "institutionName")),
     institutionSlug: typeof slug === "string" && /^[a-z0-9-]{2,32}$/.test(slug) ? slug : null,
+    ...(own(body, "operator") === true ? { operator: true as const } : {}),
+    ...(own(body, "appAdmin") === true ? { appAdmin: true as const } : {}),
   };
 }
 
 /**
- * One read of the session: 200 with a JSON object is signed in, 401 signed
- * out, anything else (a broken connection included) unavailable; 403 is
- * unavailable too, marked `noRole` (signed in through AAI@EduHr, no role: E-1
- * "bezuloge"). Same origin, with the session cookie.
+ * One read of the session: a 200 that matches the contract is signed in (with
+ * no role too: `roles: []`), 401 signed out, anything else (a broken connection
+ * included) unavailable; 403 is unavailable too, marked `noRole` (signed in
+ * through AAI@EduHr, no role: E-1 "bezuloge"). Same origin, with the session
+ * cookie. 401 and 403 are read from the wire status, so a sign-out counts even
+ * when its body cannot be read.
  */
 export async function readSession(options: ApiOptions = {}): Promise<SessionRead> {
-  const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const transport: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  try {
-    const res = await transport(new URL(SESSION_PATH, baseUrl), {
-      method: "GET",
-      credentials: "include",
-      redirect: "manual",
-      headers: { accept: "application/json" },
-    });
-    if (res.status === 401) {
-      notePagePerson(null);
-      return { kind: "signedOut" };
-    }
-    if (res.status === 403) {
-      notePagePerson(null);
-      return { kind: "unavailable", noRole: true };
-    }
-    if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
-    const body: unknown = await res.json();
-    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
-    notePagePerson(typeof body === "object" && body !== null && Object.hasOwn(body, "journalScope") ? (body as { journalScope?: unknown }).journalScope : null);
-    const session = parseSession(body);
-    return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
-  } catch {
-    return { kind: "unavailable" };
+  const wire = { status: 0, json: false };
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const res = await transport(input, { ...init, credentials: "include", headers: { accept: "application/json" } });
+    wire.status = res.status;
+    wire.json = res.headers.get("content-type")?.startsWith("application/json") === true;
+    return res;
+  };
+  const result = await createApi({ ...options, fetchImpl })("profile.me.get", { params: undefined, query: undefined, body: undefined })
+    .catch(() => null);
+  if (wire.status === 401) {
+    notePagePerson(null);
+    return { kind: "signedOut" };
   }
+  if (wire.status === 403) {
+    notePagePerson(null);
+    return { kind: "unavailable", noRole: true };
+  }
+  if (result?.ok) {
+    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
+    notePagePerson(result.body.journalScope);
+    const session = parseSession(result.body);
+    return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
+  }
+  // A readable 200 outside the contract names nobody; no answer, or one that cannot be read, keeps the person.
+  if (result?.status === 200 && wire.json) notePagePerson(null);
+  return { kind: "unavailable" };
 }
 
 /**

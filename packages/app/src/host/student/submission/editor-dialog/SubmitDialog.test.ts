@@ -60,7 +60,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[] } = {}) {
+async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -70,7 +70,8 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing | n
       assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
       timing: options.timing === undefined ? OPEN : options.timing, open: true, onClose, declarationGate: s.gate, ports: s.ports,
       attachedConversations: async () => null, sessionMark: async () => null,
-      checks: { places: options.places ?? [], advice: [] },
+      checks: { places: options.places ?? [], advice: [], lengthPos: { low: 42, high: 7 } }, onGoToPos: options.onGoToPos,
+      readRequirements: async () => ({ kind: "ready" as const, wordRange: options.range ?? null }),
     }));
   });
   await settle();
@@ -79,6 +80,7 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing | n
 
 const dialog = () => document.querySelector("dialog")!;
 const title = () => dialog().querySelector("h2")?.textContent;
+const heading = title;
 const button = (text: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
 const click = async (el: HTMLElement | undefined | null) => { await act(async () => { el?.click(); }); await settle(); };
 
@@ -129,6 +131,26 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     await click(button(t.confirmSubmit));
     expect(title()).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("too few or too many words are a warning with the way to the text, said again in the confirmation (IDE-F3-WEB-PREDAJA-BLOK)", async () => {
+    for (const [range, title, pos] of [[{ min: 100, max: 200 }, "Premalo riječi", 42], [{ min: null, max: 1 }, "Previše riječi", 7]] as const) {
+      const onGoToPos = vi.fn();
+      const view = await show(server(CONFIRMED), { range, onGoToPos });
+      expect(dialog().textContent).toContain(t.canWithWarnings);
+      const row = [...dialog().querySelectorAll<HTMLButtonElement>('button[data-severity="warn"]')].find((b) => b.textContent?.includes(title));
+      expect(row?.textContent).toContain("To ne zaustavlja predaju.");
+      await click(button(t.confirmSubmit));
+      expect(heading()).toBe(st.dialogTitle);
+      expect(dialog().querySelector("[data-word-range]")?.textContent).toContain(title);
+      expect(description(button(st.submit))).toContain(title);
+      await click(button(t.back));
+      await click([...dialog().querySelectorAll<HTMLButtonElement>('button[data-severity="warn"]')].find((b) => b.textContent?.includes(title)));
+      expect(onGoToPos).toHaveBeenCalledWith(pos);
+      expect(view.onClose).toHaveBeenCalled();
+      act(() => root?.unmount());
+      root = null;
+    }
   });
 
   it("places left for later are a warning and do not hold the submission (PRODUCT §5 rule 11)", async () => {

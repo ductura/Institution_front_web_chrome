@@ -3,7 +3,7 @@
 import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Dialog, TextArea } from "@ductura/ui";
+import { Button, Dialog, TextArea, ZAGREB } from "@ductura/ui";
 import { OglEmpty, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
 import { StudentReplayLink } from "../../editor/StudentReplayLink";
@@ -19,7 +19,7 @@ type Access = { documentId: string; current: () => boolean; onSessionEnd?: () =>
 type Reflection = Pick<PortfolioItem, "period" | "skill" | "text">;
 type Command = ExchangeCommand & { lane: "portfolio" | "private" };
 type Cards = { shared: PortfolioItem[]; personal: PrivateItem[] };
-const initial = () => ({ period: new Date().toLocaleDateString("hr-HR"), skill: "argument", text: "" });
+const initial = () => ({ period: new Date().toLocaleDateString("hr-HR", { timeZone: ZAGREB }), skill: "argument", text: "" });
 // Only a title typed or deliberately selected by the student goes into the
 // readable reflection. It is not a document ID or permission to read that work.
 const titlePrefix = "Drugi rad · ";

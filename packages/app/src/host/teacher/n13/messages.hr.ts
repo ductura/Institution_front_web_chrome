@@ -89,7 +89,9 @@ export const n13Messages = {
   // NF-S-PRODULJ-NAST-WEB: the inbox of the students' requests (no count per student, no order by any figure).
   requests: {
     title: "Zahtjevi studenata",
-    until: "Do",
+    rowExtension: "Produljenje roka",
+    rowLate: "Predaja nakon roka",
+    until: "do",
     privacy: "Razlog i odgovor vidite samo Vi i taj student.",
     loading: "Učitavanje zahtjeva…",
     unavailable: "Zahtjevi studenata trenutačno nisu dostupni. Pokušajte ponovno.",
@@ -99,6 +101,7 @@ export const n13Messages = {
     kindLate: "predaja nakon roka",
     proposed: "Predloženi datum",
     proposedHint: "Odobrenjem se bilježi baš taj datum. Za drugi datum odbijte zahtjev uz odgovor i zabilježite produljenje putem gumba „Novo produljenje”.",
+    proposedHintLate: "Odobrenjem se bilježi baš taj datum, samo za tog studenta. Za drugi datum odbijte zahtjev i u odgovoru navedite datum koji biste prihvatili.",
     askedAt: "zatraženo",
     reasonOf: "Razlog studenta",
     approveReason: "Razlog odobrenja",
@@ -119,7 +122,7 @@ export const n13Messages = {
     alreadyDecided: "Zahtjev je u međuvremenu riješen.",
     alreadyDecidedRest: "Popis je osvježen.",
     refused: "Odluka nije zabilježena.",
-    refusedRest: "Predloženi datum više nije kasniji od roka koji sada vrijedi ili odgovor nije ispravan. Zahtjev je i dalje otvoren.",
+    refusedRest: "Predloženi datum je prošao ili više nije kasniji od roka koji sada vrijedi, ili odgovor nije ispravan. Zahtjev je i dalje otvoren.",
     notFound: "Zadatak ili zahtjev više nisu dostupni.",
     unknown: "Nije poznato je li odluka zabilježena. Osvježite stranicu prije novog pokušaja.",
     decideRow: (who: string): string => `Odluka o zahtjevu: ${who}`,

@@ -12,7 +12,7 @@ type Status = { readonly tone: "status" | "alert"; readonly text: string } | nul
 type Draft = { enabled?: boolean; start?: string; end?: string; weekend?: boolean };
 
 /** The choice of quiet hours: saved as personal settings, shown as saved only once the server kept it. */
-export function QuietHoursSettings({ store = personalStore() }: { store?: PersonalStore }) {
+export function QuietHoursSettings({ store = personalStore() }: { store?: PersonalStore | undefined }) {
   const headingId = useId();
   const { quiet, active, origin } = useQuietHours(store);
   const [asked, setAsked] = useState(false);

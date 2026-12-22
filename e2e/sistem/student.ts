@@ -1,11 +1,20 @@
+import { randomUUID } from 'node:crypto';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { confirmSecondFactor } from './drugi-faktor';
 import { app, appBase, demoInstitutionSlug, demoStudentHome, oidcOrigin, webOrigin } from './stog';
 
 /** Accounts of the fake AAI@EduHr that have a button on its page (Institution_server seed). */
-export type SeedAccount = 'demo-student' | 'demo-student-12' | 'demo-teacher' | 'demo-teacher-2'
+export type SeedAccount = 'demo-student' | 'demo-teacher' | 'demo-teacher-2'
   | 'sim:nastavnik:demo-admin@demo.ductus.test';
+
+/**
+ * A student nobody has enrolled yet: an invented account of the demo institution, made on the
+ * simulator's form. Every run gets its own, because an enrolment is not undone and the tests share
+ * one database, so a fixed account would be unenrolled only for the first test that uses it.
+ */
+export type FreshStudent = { readonly user: string };
 
 /**
  * The Preloader moves on to `/aplikacija/prijava` by itself after 1.5 s (P-0.3), so on a cold
@@ -31,9 +40,13 @@ async function reachSignInScreen(page: Page) {
  * Sign-in as a user enters (INT-10, DAN-887): the Preloader's first screen on
  * `/ulaz` (D-318), its link to the app's sign-in screen `/aplikacija/prijava`, which offers the link to
  * `/api/v1/auth/login?returnTo=/aplikacija/`, the fake AAI@EduHr, and back on the shipped app under /aplikacija/, which leads
- * to the role's home page. `pick` chooses the account on the simulator's page.
+ * to the role's home page. `pick` chooses the account on the simulator's page. An account without
+ * a role stays on /aplikacija, on the screen for the course code (O5); the caller says which of the
+ * two it expects, and the other one fails.
  */
-export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((page: Page) => Promise<void>)) {
+export async function signInThroughPreloader(
+  page: Page, pick: SeedAccount | ((page: Page) => Promise<void>), landing: 'role-home' | 'code-screen' = 'role-home',
+) {
   // The first-visit guide (Daniel 5. 12.) dims the student's home and would take the flows' clicks;
   // it is marked as seen, and its own behaviour is covered by Guide.dom.test.ts.
   await page.addInitScript(() => {
@@ -53,15 +66,41 @@ export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((p
   else await page.locator(`button[name="account"][value="${pick}"]`).click();
   // The first sign-in of a run is the first request the shipped app answers, and on a
   // cold local stack that can take longer than the default 5 s (INT-20, F3b 24. 11.).
-  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname.startsWith(`${appBase}/`), { timeout: 30_000 });
+  await expect(page).toHaveURL((url) => url.origin === webOrigin
+    && (landing === 'code-screen' ? url.pathname === appBase : url.pathname.startsWith(`${appBase}/`)), { timeout: 30_000 });
   // The administrator's routes need a confirmed second factor in the session (IDE-2FA-SRV-PROVEDBA).
   if (pick === 'sim:nastavnik:demo-admin@demo.ductus.test') await confirmSecondFactor(page);
 }
 
-export async function signInDemoStudent(page: Page, account: 'demo-student' | 'demo-student-12' = 'demo-student') {
-  await signInThroughPreloader(page, account);
+const pickFresh = ({ user }: FreshStudent) => async (oidc: Page) => {
+  await oidc.getByLabel('Domena ustanove').fill('demo.ductus.test');
+  await oidc.getByLabel('Uloga').selectOption('student');
+  await oidc.getByLabel('Korisničko ime (neobavezno)').fill(user);
+  await oidc.getByRole('button', { name: 'Prijavi se', exact: true }).click();
+};
+
+/** Sign-in of a student who is enrolled in a course: the student's home, with the role `student`. */
+export async function signInDemoStudent(page: Page, account: 'demo-student' | FreshStudent = 'demo-student') {
+  await signInThroughPreloader(page, account === 'demo-student' ? account : pickFresh(account));
   await expect(page).toHaveURL(`${webOrigin}${demoStudentHome}`);
   await expectDemoSession(page, 'student');
+}
+
+/**
+ * Sign-in of a student who is in no course yet (O5): the screen for the course code, and a session
+ * without any role. Returns the account, which `signInDemoStudent` takes once it is enrolled.
+ */
+export async function signInUnenrolledStudent(page: Page): Promise<FreshStudent> {
+  const account = { user: `ogledni-student-${randomUUID().slice(0, 8)}` };
+  await signInThroughPreloader(page, pickFresh(account), 'code-screen');
+  await expect(page.getByRole('heading', { name: 'Uloga još nije potvrđena', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Kod kolegija')).toBeVisible();
+  const me = await page.request.get('/api/v1/me');
+  await expect(me).toBeOK();
+  const session = await me.json();
+  expect(session).toMatchObject({ institution: { slug: demoInstitutionSlug } });
+  expect(session.roles, 'neupisani student nema nijednu ulogu').toEqual([]);
+  return account;
 }
 
 export async function expectDemoSession(page: Page, role: 'student' | 'teacher' | 'institution_admin') {

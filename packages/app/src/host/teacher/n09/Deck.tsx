@@ -11,6 +11,7 @@ import styles from "./Replay.module.css";
 import deck from "./Deck.module.css";
 
 export type DeckProps = {
+  quick?: boolean;
   scope: string;
   scopePicker?: ReactNode;
   settings?: ReactNode;
@@ -86,10 +87,10 @@ export function Deck(p: DeckProps) {
             <Glyph path={RESTART_PATH} />
           </button>
           <span className={deck.pace}>
-          <select className={deck.mode} aria-label={m.mode} title={m.timing} value={p.mode}
+          {!p.quick && <select className={deck.mode} aria-label={m.mode} title={m.timing} value={p.mode}
             onChange={(e) => p.onMode(MODES.find((v) => v === e.currentTarget.value) ?? "smart")}>
             {MODES.map((v) => <option key={v} value={v}>{m.modes[v]}</option>)}
-          </select>
+          </select>}
           <select className={styles.speed} aria-label={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
             {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
           </select>

@@ -5,12 +5,12 @@ import { Suspense, useMemo, useCallback, useEffect, useRef, useState, type React
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
-import { appHref, HOW_IT_WORKS_HREF, homeHref, navFor } from "../../../../src/components/shell/nav.ts";
+import { appHref, HOW_IT_WORKS_HREF, homeHref } from "../../../../src/components/shell/nav.ts";
 import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
-import { goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
+import { accountsOf, goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
-import { barFor, browserRoute, parentOf, publicPage, resolve, signedInHome, type Page } from "../routes";
+import { barFor, browserRoute, parentOf, placesFor, publicPage, resolve, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
 import { isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
@@ -91,15 +91,16 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const pinsStore = person === null ? null : pinsKey(person);
   // The same opaque person keeps the bell's archive apart on a shared computer.
   const owner = person === null ? undefined : personKey(person);
+  const accounts = signedIn === null ? [] : accountsOf(signedIn);
   // ARH-B3: the active space (one of the person's roles) leads the navigation and the menu; ROLE_ORDER only picks the default.
-  const { space: role, spaces, choose } = useActiveSpace(owner, signedIn?.roles ?? null, route, institutionSlug);
+  const { space: role, spaces, choose } = useActiveSpace(owner, signedIn?.roles ?? null, route, institutionSlug, accounts);
   const mutes = useMemo(() => role === "student" ? muteQueue() : null, [owner, role]);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
-  const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles, institutionSlug);
+  const resolved = signedIn === null ? null : resolve(route, role, accounts, institutionSlug);
   // Figma 7. 12.: the operator's pages, and the two it shares with the faculty, carry the operator's bar.
-  const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
+  const bar = barFor(screenRoute, role, accounts);
 
   // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
   const frameRole = role === "student" || role === "teacher" ? role : null;
@@ -158,7 +159,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     // The teacher's work view owns Ctrl/Cmd+K for "Pronađi u radu".
     const ownsSearch = here?.path === "/nastavnik/rad/[id]";
     const shellText = shellMessagesFor(t, role);
-    const places = navFor(bar, shellText);
+    const places = placesFor(bar, shellText, accounts);
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
@@ -198,7 +199,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           ]}
           help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
             onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
+          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
@@ -235,14 +236,14 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
-        <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
+        <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>
     );
   }
   return (
     <ReturnContext value={visits}>
       <PinsProvider storeKey={pinsStore}>
-        {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+        {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
       </PinsProvider>
     </ReturnContext>
   );

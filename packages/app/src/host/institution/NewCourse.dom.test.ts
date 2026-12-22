@@ -164,9 +164,16 @@ describe("ustanova bez akademske godine", () => {
 });
 
 describe("Kolegij za sljedeću godinu", () => {
+  // The action sits with the tools of the course, under its chevron, not in the closed row.
+  const openNextYear = async () => {
+    expect(buttons(t.nextYear.action)).toHaveLength(0);
+    await click(document.querySelector<HTMLButtonElement>('button[aria-label="Tim i grupe, Ogledni seminar"]')!);
+    await click(buttons(t.nextYear.action)[0]!);
+  };
+
   it("fills the form from the course, one year on, and creates it with one confirmation", async () => {
     await show();
-    await click(buttons(t.nextYear.action)[0]!);
+    await openNextYear();
     expect(dialog().hasAttribute("open")).toBe(true);
     expect(field<HTMLInputElement>("input", t.name, dialog()).value).toBe("Ogledni seminar");
     expect(field<HTMLSelectElement>("select", t.academicYear, dialog()).value).toBe("2027/2028");
@@ -187,7 +194,7 @@ describe("Kolegij za sljedeću godinu", () => {
   it("keeps the dialog open and says so on a 409, and closes it without a request on Odustani", async () => {
     post = () => refusal(409, "conflict");
     await show();
-    await click(buttons(t.nextYear.action)[0]!);
+    await openNextYear();
     await click([...dialog().querySelectorAll("button")].find((b) => b.textContent === t.submit)!);
     expect(dialog().textContent).toContain(t.outcome.conflict);
     await click([...dialog().querySelectorAll("button")].find((b) => b.textContent === t.nextYear.cancel)!);

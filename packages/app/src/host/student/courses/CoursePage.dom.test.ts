@@ -269,6 +269,15 @@ describe("Stranica kolegija", () => {
     expect(host.querySelectorAll('[data-testid="produljenje-panel"]')).toHaveLength(1);
   });
 
+  it("asks for a late submission, not an extension, once the deadline has passed (ARH-E1)", async () => {
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Ogledni esej", "in_progress", "2020-03-02T10:00:00.000Z")], passingRules: null }));
+    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Ogledni esej"]')).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Zahtjev za kasnu predaju: Ogledni esej"]')!.click());
+    const panel = host.querySelector('[data-testid="produljenje-panel"]');
+    expect(panel).not.toBeNull();
+    expect(panel?.textContent).not.toContain("Zatraži produljenje");
+  });
+
   it("draws the header, the tasks, the rules and the links of a full answer", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Ogledni esej", "in_progress"), task(T2, "Ogledni sažetak", "submitted"), task(T3, "Ogledni prikaz", "not_started", "2020-03-02T10:00:00.000Z")], passingRules: rules }));
     expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });

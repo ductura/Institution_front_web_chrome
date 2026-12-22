@@ -9,10 +9,11 @@ import { useHost } from "../../context";
 import { alarmsMessages } from "../alarms/messages.hr";
 import { appSwitchMessages } from "../app-switch/messages.hr";
 import { ALARMS, APP_SWITCH } from "../paths";
-import { APP_SWITCH_ACCOUNTS } from "../../../routes";
+import { APP_SWITCH_ACCOUNTS, OPERATOR_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsBar, versionTile, type BoardTile } from "./board";
 import BackupsCard from "./BackupsCard";
+import ReleaseCard from "./ReleaseCard";
 import { healthMessages as t } from "./messages.hr";
 import { readSystemHealth, type HealthState, type SystemHealth } from "./read";
 import styles from "./HealthPage.module.css";
@@ -117,7 +118,7 @@ export default function HealthPage() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="health">
       <PageFrame title={t.title} lede={t.lead}>
-        <p className={styles.line}><a href={appHref(base, ALARMS)} data-e2="health-alarms-link">{alarmsMessages.fromHealth}</a></p>
+        {OPERATOR_ACCOUNTS.some((kind) => accounts.includes(kind)) && <p className={styles.line}><a href={appHref(base, ALARMS)} data-e2="health-alarms-link">{alarmsMessages.fromHealth}</a></p>}
         {view.kind === "loading" && <Card title={t.serviceTitle} level={2} busy />}
         {view.kind === "unavailable" && (
           <>
@@ -128,6 +129,7 @@ export default function HealthPage() {
         {view.kind === "ready" && (
           <>
             <Board data={view.data} />
+            <ReleaseCard ownRetry={false} />
             <BackupsCard ownRetry={false} />
             <div className={styles.actions}>
               <Button tone="secondary" onClick={retry}>{t.board.recheck}</Button>

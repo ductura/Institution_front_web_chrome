@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e61";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d62";
@@ -28,7 +29,7 @@ async function slidesWork(page: Page) {
   const seen: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/")) seen.push(new URL(request.url()).pathname); });
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-v13" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

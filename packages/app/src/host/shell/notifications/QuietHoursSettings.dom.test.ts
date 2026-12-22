@@ -8,8 +8,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { PersonalChange, PersonalSave, PersonalSetting, PersonalSettingsPort } from "@/client/personal-settings";
 import { createPersonalStore } from "../../settings/personal/store";
+import { NotificationSettingsForm } from "./NotificationSettingsForm";
 import { quietText as t } from "./quiet-hours";
 import { QuietHoursSettings } from "./QuietHoursSettings";
+import { digestSettingsText } from "./text";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -131,4 +133,18 @@ it("every control is labelled, in keyboard order, and axe finds nothing", async 
     .toEqual([t.enabled, t.start, t.end, t.weekend, t.save]);
   const result = await axe.run(document.body, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
   expect(result.violations.map((v) => v.id)).toEqual([]);
+});
+
+it("sits in the notification settings beside the summary, over the same personal store", async () => {
+  const { port, sent } = fakePort();
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const personal = createPersonalStore(port, noStorage, noEvents);
+  await act(async () => root!.render(h(NotificationSettingsForm, { personal })));
+  expect([...document.querySelectorAll("h3")].map((heading) => heading.textContent))
+    .toEqual([digestSettingsText.heading, t.heading]);
+  await click(field(t.enabled));
+  await submit();
+  expect(sent).toEqual([{ key: "notifications.quiet.enabled", value: true }]);
 });

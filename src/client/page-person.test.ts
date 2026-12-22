@@ -12,6 +12,8 @@ const ANA = "a".repeat(64);
 const TAG = "izmisljena-sesija-ana-01";
 const BASE = "https://ductura.example";
 
+const ME = { displayName: null, institution: { slug: "test", displayName: null }, roles: ["student"], journalScope: ANA, sessionTag: "b".repeat(64) };
+
 const answer = (status: number, body?: object): typeof fetch => async () =>
   body === undefined ? new Response(null, { status }) : new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const unreachable: typeof fetch = async () => { throw new TypeError("Failed to fetch"); };
@@ -33,22 +35,26 @@ describe("page person", () => {
 
 describe("readSession notes the person of the page", () => {
   it("a signed-in answer with a scope sets it", async () => {
-    await readSession({ baseUrl: BASE, fetchImpl: answer(200, { journalScope: ANA }) });
+    await readSession({ baseUrl: BASE, fetchImpl: answer(200, ME) });
     expect(pagePerson()).toBe(ANA);
   });
 
   it("a sign-out, a missing role and an answer without a scope forget it", async () => {
-    for (const fetchImpl of [answer(401), answer(403), answer(200, { name: "Ogledna Osoba" }), answer(200, { journalScope: "nije-scope" })]) {
+    for (const fetchImpl of [answer(401), answer(403), answer(200, { name: "Ogledna Osoba" }), answer(200, { ...ME, journalScope: "nije-scope" }), answer(200, { ...ME, extra: 1 })]) {
       notePagePerson(ANA);
       await readSession({ baseUrl: BASE, fetchImpl });
       expect(pagePerson()).toBeNull();
     }
   });
 
-  it("no answer at all keeps the person this page already confirmed", async () => {
+  it("no answer at all, a 503 or an unreadable 200 keeps the person this page already confirmed", async () => {
+    const html: typeof fetch = async () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } });
+    const cut: typeof fetch = async () => new Response("{", { status: 200, headers: { "content-type": "application/json" } });
     notePagePerson(ANA);
-    await readSession({ baseUrl: BASE, fetchImpl: unreachable });
-    expect(pagePerson()).toBe(ANA);
+    for (const fetchImpl of [unreachable, answer(503, { error: "unavailable" }), html, cut]) {
+      await readSession({ baseUrl: BASE, fetchImpl });
+      expect(pagePerson()).toBe(ANA);
+    }
   });
 });
 

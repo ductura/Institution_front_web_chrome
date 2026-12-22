@@ -1,0 +1,28 @@
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  text-align: end;
+  cursor: pointer;
+}
+.action:is(:hover, :focus-visible):not(:disabled) { color: var(--ink); }
+.action:is(:hover, :focus-visible):not(:disabled) > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.action:disabled { opacity: 0.6; cursor: default; }
+.arrow { display: inline-flex; color: var(--accent); }
+.arrow.arrow > svg { margin: 0; }
+/* Beside the gold button of a dialog; on a phone the two stand one under the other. */
+dialog .action { padding-inline: 12px; }
+@media (max-width: 640px) {
+  dialog .action { justify-content: center; }
+}

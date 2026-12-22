@@ -121,14 +121,15 @@ describe("navFor", () => {
     expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student"), ...navFor("operator")].some((item) => old.includes(item.href))).toBe(false);
   });
 
-  // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has the operator's places too, in Ostalo; a teacher and a student none.
+  // QA-ADMIN-VIDI-OPERATER (10. 12.), narrowed by ARH-B2 (Daniel 21. 12.): the unfiltered bar lists the operator's places in Ostalo,
+  // the app then keeps those the account may open (packages/app/src/routes.test.ts); a teacher and a student have none.
   it("gives the administrator the operator's places in Ostalo, and no teacher or student", () => {
     expect(navFor("admin").filter((item) => item.href.startsWith("/operater/"))).toEqual(navFor("operator").map((item) => ({ ...item, group: "more" })));
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/operater"))).toBe(false);
   });
 
   // Figma 7. 12.: the operator has a bar of its own; the faculty's pages are not on it. MI-ALATI-WEB adds the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board of the servers' load.
-  it("gives the operator its own flat bar of ten places, none of them a faculty page", () => {
+  it("gives the operator its own flat bar of eleven places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
@@ -139,6 +140,7 @@ describe("navFor", () => {
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije" },
       { href: "/operater/alati", label: "Alati" },
       { href: "/operater/postavke", label: "Postavke" },
+      { href: "/operater/lektin-popravak", label: "Lektin popravak" },
       { href: "/operater/upute", label: "Upute" },
     ]);
     expect(navFor("operator").some((item) => item.group !== undefined || item.href.startsWith("/ustanova/"))).toBe(false);
@@ -149,7 +151,7 @@ describe("navFor", () => {
   });
 
   // Figma 7. 12.: the administrator's bar is flat, the faculty's places are plain items; only the log, the reports and the mark
-  // (and, QA-ADMIN-VIDI-OPERATER, the operator's places) stay in Ostalo.
+  // (and the operator's places the account may open, ARH-B2) stay in Ostalo.
   it("gives an administrator a flat bar: the overview, users, courses, rules and the faculty's places", () => {
     expect(navFor("admin")).toEqual([
       { href: "/ustanova/pregled", label: "Pregled ustanove" },
@@ -177,6 +179,7 @@ describe("navFor", () => {
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije", group: "more" },
       { href: "/operater/alati", label: "Alati", group: "more" },
       { href: "/operater/postavke", label: "Postavke", group: "more" },
+      { href: "/operater/lektin-popravak", label: "Lektin popravak", group: "more" },
       { href: "/operater/upute", label: "Upute", group: "more" },
     ]);
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/ustanova/"))).toBe(false);

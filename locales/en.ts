@@ -88,6 +88,7 @@ const en = {
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Tools",
       operatorSettings: "Settings",
+      editorRepair: "Lekta editor repair",
       operatorGuide: "Guide",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },
@@ -700,7 +701,7 @@ const en = {
       empty: "Nobody is waiting for role confirmation.",
       emptyNote:
         "A person appears here after signing in through AAI@EduHr with teacher rights at this institution.",
-      revokedOn: "role revoked",
+      revokedOn: "Role revoked",
     },
     confirmed: {
       heading: "Confirmed teachers",

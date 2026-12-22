@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+import { readingBeat, schedule } from "./quick-timing";
+
+it("keeps required checkpoints and explicit stops even in a dense review", () => {
+  const stops = new Set([11, 12, 13, 14, 15, 21, 22, 23]);
+  const frames = schedule(10000, 30, [], [], stops);
+  expect(frames.map(f => f.index)).toEqual(expect.arrayContaining([...stops, 1, 10000]));
+  expect(frames.reduce((sum, f) => sum + f.ms, 0)).toBeCloseTo(30000);
+});
+
+it("does not stretch short records to three minutes", () => {
+  expect(schedule(1, 180, [], [], new Set())).toEqual([{ index: 1, ms: 1200 }]);
+  expect(schedule(0, 60, [], [], new Set())).toEqual([]);
+});
+
+it("leaves typing alone but adds reading time for larger edits and revisions", () => {
+  expect(readingBeat(1, false, 2)).toBe(0);
+  expect(readingBeat(1, true, 2)).toBe(1100);
+  expect(readingBeat(100, false, 2)).toBeGreaterThan(readingBeat(20, false, 2));
+  expect(readingBeat(100, false, 4)).toBeLessThan(readingBeat(100, false, 2));
+  expect(readingBeat(50000, false, 0.5)).toBeLessThanOrEqual(2800);
+});

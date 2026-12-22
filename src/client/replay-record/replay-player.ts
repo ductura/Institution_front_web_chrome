@@ -1,6 +1,6 @@
 import type { RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
-import type { EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
+import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
 
 import {
@@ -47,6 +47,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
   index: number;
   kind: ReplayChangeKind;
   source: EvidenceSourceV2;
+  /** PASTE-IZVOR: as the timeline's change. */
+  pasteExternal?: EvidencePasteExternalV4;
   evidenceKind: "observed";
   blockIds: readonly string[];
   /** The index of the segment of the record that holds this change (REPRO-SESIJE-WEB: where a session begins). */
@@ -159,12 +161,13 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, studio, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, blockIds, segment, studio, restore, suggestion }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
       kind,
       source,
+      ...(pasteExternal && { pasteExternal }),
       evidenceKind: "observed" as const,
       blockIds: [...blockIds],
       segment,

@@ -55,7 +55,7 @@ import {
   createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
-  createEditorExtensionsV5, tiptapToCanonicalV5,
+  createEditorExtensionsV5, tiptapToCanonicalV5, coreExtensionsFor,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -513,6 +513,7 @@ export function LocalDocumentProvider({
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
     extensions,
+    enableCoreExtensions: coreExtensionsFor(extensions),
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -1259,13 +1260,16 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
   // INT-11: the saver's own result of the receipt check, not a guess from the state.
-  const awaitingReply = state === "ERROR" && value.phase === "ready" && failureOf(value) === null && value.snapshot?.awaitingReply === true;
-  return { phase: value.phase, state, awaitingReply, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  const sendError = state === "ERROR" && value.phase === "ready" && failureOf(value) === null;
+  const awaitingReply = sendError && value.snapshot?.awaitingReply === true;
+  // ERROR also masks local failures and a stopped recorder that may still be writing.
+  const localOnError = sendError && (value.snapshot?.state === "ERROR" || stoppedSaved(value.snapshot));
+  return { phase: value.phase, state, awaitingReply, localOnError, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**

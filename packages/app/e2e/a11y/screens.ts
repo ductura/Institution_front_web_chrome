@@ -38,6 +38,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "student: moji zadaci", path: "/student/moji-zadaci", role: "student" },
   { name: "student: moji kolegiji", path: "/student/moji-kolegiji", role: "student" },
   { name: "student: moji radovi", path: "/student/moji-radovi", role: "student" },
+  { name: "student: brisanje radova", path: "/student/moji-radovi/brisanje", role: "student" },
   { name: "student: radni prostor", path: "/student/nastavi-pisati", role: "student" },
   { name: "student: zahtjev za mentorstvo", path: "/student/zahtjev-za-mentorstvo", role: "student" },
   { name: "student: dnevnik prakse", path: "/student/dnevnik-prakse", role: "student" },
@@ -67,7 +68,7 @@ export const SCREENS: readonly Screen[] = [
   // NAZ-ULOGE-ADRESE: the teacher's own address of the same page.
   { name: "nastavnik: statistička analiza", path: "/nastavnik/statisticka-analiza", role: "teacher" },
   // Operator (WEB-NUZ-OPERATER): its own page in the host, no longer public.
-  { name: "operater: mjerila pilota", path: "/operater/mjerila-pilota", role: "network_engineer" },
+  { name: "operater: mjerila pilota", path: "/operater/mjerila-pilota", role: "operator" },
   // Teacher.
   { name: "nastavnik: kolegiji", path: "/nastavnik/moji-kolegiji", role: "teacher" },
   { name: "nastavnik: kolegiji i kodovi za upis", path: "/nastavnik/kolegiji-i-kodovi", role: "teacher" },
@@ -101,9 +102,10 @@ export const SCREENS: readonly Screen[] = [
   { name: "administrator: pragovi po vrsti podrijetla", path: "/ustanova/pragovi-podrijetla", role: "institution_admin" },
   { name: "administrator: postavke fakulteta", path: "/ustanova/postavke-fakulteta", role: "institution_admin" },
   { name: "administrator: asistent na fakultetu", path: "/ustanova/postavke-fakulteta/asistent", role: "institution_admin" },
+  { name: "administrator: zadane postavke fakulteta", path: "/ustanova/postavke-fakulteta/zadane-vrijednosti", role: "institution_admin" },
   { name: "student: moja prava", path: "/moja-prava", role: "student" },
   { name: "administrator: korištenje sustava", path: "/ustanova/koristenje-sustava", role: "institution_admin" },
-  { name: "operater: potrošnja po ustanovi", path: "/operater/potrosnja", role: "network_engineer" },
+  { name: "operater: potrošnja po ustanovi", path: "/operater/potrosnja", role: "operator" },
   { name: "administrator: čuvanje podataka", path: "/ustanova/cuvanje-podataka", role: "institution_admin" },
   { name: "administrator: izvoz podataka studenta", path: "/ustanova/izvoz-podataka", role: "institution_admin" },
   { name: "administrator: dnevnik radnji", path: "/ustanova/dnevnik-radnji", role: "institution_admin" },

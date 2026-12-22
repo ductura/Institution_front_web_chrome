@@ -40,3 +40,17 @@ it("never labels an unavailable or pending rule as passed", () => {
     expect(check.used).toBe(1);
   }
 });
+
+it("locates the reported example in the body after an inline citation, skipping identical text elsewhere", () => {
+  const line = (type: string, text: string) => ({ type, content: [{ type: "text", text }] });
+  const doc = schema.nodeFromJSON({ type: "doc", content: [
+    line("heading", "Literatura"), line("paragraph", "[1]"), line("heading", "Uvod"),
+    { type: "paragraph", content: [cite, { type: "text", text: " Primjer [1] i [1]" }] },
+  ] });
+  const target = lektaCheck(doc, rules("fpzg")).citation;
+  const from = doc.content.size - doc.lastChild!.nodeSize + 2 + " Primjer ".length;
+  expect(target).toEqual({ from, to: from + 3 });
+  expect(doc.textBetween(target!.from, target!.to)).toBe("[1]");
+  expect(lektaCheck(doc, rules("apa")).citation).toBeNull();
+  expect(lektaCheck(doc, null).citation).toBeNull();
+});

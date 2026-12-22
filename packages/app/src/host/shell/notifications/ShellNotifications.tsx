@@ -11,7 +11,7 @@ import { NotificationBell, type NotificationArchive, type NotificationEntry, typ
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, readDigestInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
@@ -64,12 +64,12 @@ const HISTORY_LIMIT = 5;
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications(props: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+export default function ShellNotifications(props: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall; role?: "student" | "teacher" | "admin" | null }) {
   // Drop both pending reads and displayed data when the signed-in person changes.
   return <OwnerNotifications key={props.owner} {...props} />;
 }
 
-function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
+function OwnerNotifications({ base, transport, owner, historyCall, role }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const region = useRegion("hr");
   const alive = useRef(true);
@@ -118,16 +118,16 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
     active.current = { ticket: start.ticket, started };
-    const [read, questionnaires, mentorship, muted, work, announcements, retention] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox), readRetentionInbox(inbox),
+    const [read, questionnaires, mentorship, muted, work, announcements, retention, digest] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox), readRetentionInbox(inbox), readDigestInbox(inbox),
     ]);
     if (active.current?.ticket === start.ticket) active.current = null;
     if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
-    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention]);
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention, digest]);
     const changed = answer !== lastAnswer.current;
     lastAnswer.current = answer;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention));
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention, digest));
     return changed;
   }, [inbox, update]);
 
@@ -274,7 +274,8 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn, region)}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, role === "teacher" || role === "admin")), deadlines, withdrawn, region,
+        role === "student" || role === "teacher" ? role : undefined, (route) => appHref(base, route))}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}

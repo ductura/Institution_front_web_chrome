@@ -52,3 +52,23 @@ export async function readBackups(options?: ApiOptions): Promise<Exclude<Backups
     return { kind: "unavailable" };
   }
 }
+
+const STATUS = "ops.status.get";
+export type ReleaseData = Extract<ApiResult<typeof STATUS>, { ok: true }>["body"];
+export type ReleaseState =
+  | { kind: "loading" }
+  | { kind: "ready"; data: ReleaseData }
+  | { kind: "denied" }
+  | { kind: "unavailable" };
+
+/** OPR-VER-1: one read of the build the server runs. 401/403 is "denied", anything else that fails is "unavailable". */
+export async function readRelease(options?: ApiOptions): Promise<Exclude<ReleaseState, { kind: "loading" }>> {
+  try {
+    const call = createApi(options);
+    const result = await call(STATUS, { params: undefined, query: undefined, body: undefined });
+    if (result.ok) return { kind: "ready", data: result.body };
+    return result.status === 401 || result.status === 403 ? { kind: "denied" } : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}

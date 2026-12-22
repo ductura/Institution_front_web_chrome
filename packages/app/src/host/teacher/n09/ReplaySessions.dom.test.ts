@@ -189,6 +189,20 @@ describe("N09Player entry points", () => {
     expect(shown(host)).toBe(m.sliderValue(3, 3));
   });
 
+  it("opens paused at the final verified change of the saved revision", async () => {
+    const r = await buildRecordV3([[append(" Prva."), append(" Druga.")], [append(" Treća.")]]);
+    const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+    if (!player.ok) throw new Error(player.reason);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(N09Player, { player, target: { kind: "revision", revision: 1 } })));
+    expect(pop(host).hidden).toBe(false);
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(pop(host).querySelector("[data-play]")?.getAttribute("aria-pressed")).toBe("false");
+    expect(pop(host).querySelector('[role="document"]')?.textContent).toContain("Druga.");
+    expect(pop(host).querySelector('[role="document"]')?.textContent).not.toContain("Treća.");
+  });
+
   it("displays the selected step and gives focus back to the phone's change row after a jump", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 2 });
     expect(shown(host)).toBe(m.sliderValue(2, 3));
@@ -216,7 +230,7 @@ describe("N09Player entry points", () => {
   });
 
   it("uses only changes naming the linked paragraph, including one since removed", () => {
-    const changes = [{ index: 1, blockIds: ["a"] }, { index: 2, blockIds: ["a", "removed"] }];
+    const changes = [{ index: 1, segment: 0, blockIds: ["a"] }, { index: 2, segment: 1, blockIds: ["a", "removed"] }];
     expect(replayStart({ kind: "paragraph", id: "removed" }, changes, [])).toEqual({ index: 2, paragraph: "removed" });
     expect(replayStart({ kind: "paragraph", id: "unknown" }, changes, [])).toBeNull();
     expect(replayStart({ kind: "step", index: 0 }, [], [])).toBeNull();

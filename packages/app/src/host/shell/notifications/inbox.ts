@@ -20,7 +20,16 @@ export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 export const COURSE_ANNOUNCEMENT_KIND = "course_announcement" as const;
 /** The kind of notifications.retention-warnings.list.get (NF-S-ROK-BRISANJA-SRV): 30 days before the student's own work is deleted under its retention period. The line leads to "Moja arhiva". */
 export const RETENTION_WARNING_KIND = "retention_warning" as const;
-export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND;
+/** The kind of notifications.digest.list.get (POST-SRV-SAZETAK): a daily or weekly count of the unread, by group. It names no target. */
+export const DIGEST_KIND = "notification_digest" as const;
+export const DIGEST_GROUPS = ["rokovi", "komentari", "predaje", "poruke", "mentorstvo", "ustanova", "sustav"] as const;
+export type DigestGroup = (typeof DIGEST_GROUPS)[number];
+export type Digest = {
+  readonly frequency: "daily" | "weekly";
+  readonly periodStart: string;
+  readonly unread: Readonly<Record<DigestGroup, number>>;
+};
+export type AnyInboxKind = typeof DIGEST_KIND | InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND;
 
 export type InboxItem = {
   readonly id: string;
@@ -43,6 +52,8 @@ export type InboxItem = {
   readonly courseId: string | null;
   /** retention_warning lines only: when the work is deleted, as the server reckoned it; absent or null elsewhere. */
   readonly deletesAt?: string | null;
+  /** notification_digest lines only: what the summary counts. */
+  readonly digest?: Digest;
 };
 
 export type InboxRead =
@@ -66,6 +77,8 @@ export type InboxTransport = {
   listAnnouncements?: (before?: string) => Promise<InboxAnswer>;
   /** The student's retention warnings (notifications.retention-warnings.list.get); a stand-in may leave it out. */
   listRetention?: (before?: string) => Promise<InboxAnswer>;
+  /** The summaries (notifications.digest.list.get); a stand-in may leave it out. */
+  listDigest?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
   /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
   archive?: (id: string) => Promise<InboxAnswer>;
@@ -99,11 +112,26 @@ export function inboxItem(raw: unknown, kinds: readonly string[] = INBOX_KINDS):
   if (r.kind === COURSE_ANNOUNCEMENT_KIND && courseId === null) return null;
   // A warning without its day would say nothing: skipped like any item of another shape.
   if (r.kind === RETENTION_WARNING_KIND && !isInstant(r.deletesAt)) return null;
+  const digest = r.kind === DIGEST_KIND ? digestOf(r) : undefined;
+  // A summary with a count that cannot be read would tell the person something wrong: skipped like any item of another shape.
+  if (digest === null) return null;
   return {
+    ...(digest === undefined ? {} : { digest }),
     ...(r.kind === RETENTION_WARNING_KIND ? { deletesAt: r.deletesAt as string } : {}),
     courseId, studentId, studentName: name !== "" && name.length <= 200 ? name : null,
     id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt,
     archivedAt: typeof r.archivedAt === "string" ? r.archivedAt : null, snoozedUntil: typeof r.snoozedUntil === "string" ? r.snoozedUntil : null, archivable,
+  };
+}
+
+function digestOf(r: Record<string, unknown>): Digest | null {
+  if ((r.frequency !== "daily" && r.frequency !== "weekly") || !isInstant(r.periodStart)) return null;
+  if (typeof r.unread !== "object" || r.unread === null) return null;
+  const counts = r.unread as Record<string, unknown>;
+  if (!DIGEST_GROUPS.every((group) => Number.isSafeInteger(counts[group]) && (counts[group] as number) >= 0)) return null;
+  return {
+    frequency: r.frequency, periodStart: r.periodStart,
+    unread: Object.fromEntries(DIGEST_GROUPS.map((group) => [group, counts[group] as number])) as Record<DigestGroup, number>,
   };
 }
 
@@ -146,11 +174,18 @@ export async function readRetentionInbox(transport: InboxTransport, before?: str
   return readPage(await settle(() => list(before)), [RETENTION_WARNING_KIND]);
 }
 
+/** One page of the summaries; a transport without that route reads as an empty page. A summary has no target, so its own id stands for it. Never throws. */
+export async function readDigestInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listDigest;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), [DIGEST_KIND], (raw) => ({ ...raw, targetId: raw.id }));
+}
+
 /** One page of the mentorship notifications; a transport without that route reads as an empty page. Never throws. */
 export async function readMentorshipInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
   const list = transport.listMentorship;
   if (list === undefined) return { kind: "available", items: [], nextBefore: null };
-  return readPage(await settle(() => list(before)), [MENTORSHIP_KIND], MENTORSHIP_KIND);
+  return readPage(await settle(() => list(before)), [MENTORSHIP_KIND], (raw) => ({ ...raw, kind: MENTORSHIP_KIND }));
 }
 
 async function settle(ask: () => Promise<InboxAnswer>): Promise<InboxAnswer | null> {
@@ -161,7 +196,7 @@ async function settle(ask: () => Promise<InboxAnswer>): Promise<InboxAnswer | nu
   }
 }
 
-function readPage(answer: InboxAnswer | null, kinds: readonly string[], stamp?: string): InboxRead {
+function readPage(answer: InboxAnswer | null, kinds: readonly string[], stamp?: (raw: Record<string, unknown>) => Record<string, unknown>): InboxRead {
   try {
     if (answer === null) return { kind: "unavailable" };
     if (!answer.ok) return { kind: answer.status === 401 ? "signedOut" : "unavailable" };
@@ -171,7 +206,7 @@ function readPage(answer: InboxAnswer | null, kinds: readonly string[], stamp?: 
     }
     const next = body.nextBefore;
     if (!(next === null || next === undefined || (typeof next === "string" && UUID.test(next)))) return { kind: "unavailable" };
-    const items = body.notifications.map((raw) => inboxItem(stamp !== undefined && typeof raw === "object" && raw !== null && !Array.isArray(raw) ? { ...raw, kind: stamp } : raw, kinds)).filter((item): item is InboxItem => item !== null);
+    const items = body.notifications.map((raw) => inboxItem(stamp !== undefined && typeof raw === "object" && raw !== null && !Array.isArray(raw) ? stamp(raw as Record<string, unknown>) : raw, kinds)).filter((item): item is InboxItem => item !== null);
     return { kind: "available", items, nextBefore: typeof next === "string" ? next.toLowerCase() : null };
   } catch {
     return { kind: "unavailable" };
@@ -202,7 +237,7 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
   await Promise.all([
     walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
     walk((before) => readWorkEventInbox(transport, before)), walk((before) => readAnnouncementInbox(transport, before)),
-    walk((before) => readRetentionInbox(transport, before)),
+    walk((before) => readRetentionInbox(transport, before)), walk((before) => readDigestInbox(transport, before)),
   ]);
   return [...ids];
 }
@@ -278,6 +313,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     listWorkEvents: (before) => readOp("notifications.work-events.list.get", before),
     listAnnouncements: (before) => readOp("notifications.course-announcements.list.get", before),
     listRetention: (before) => readOp("notifications.retention-warnings.list.get", before),
+    listDigest: (before) => readOp("notifications.digest.list.get", before),
     archive: (id) => step("notifications.archive.post", id),
     restore: (id) => step("notifications.restore.post", id),
     snooze: async (id, until) => {
@@ -305,7 +341,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
   }
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get" | "notifications.digest.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -323,10 +359,13 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
   }
 }
 
-/** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, or the questionnaires. */
-export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null }): string {
+/** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, or the questionnaires. A handover reaches the teachers too. */
+export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null }, staff = false): string {
   const id = encodeURIComponent(item.targetId);
   switch (item.kind) {
+    // A summary leads to no single thing; the bell links its groups (digestLinks) and uses the profile when it has none.
+    case "notification_digest":
+      return "/profil#postavke-obavijesti";
     case "assignment_version":
     case "deadline_reminder":
       return `/student/zadatak/${id}`;
@@ -335,7 +374,7 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
     case "submission_recorded":
       return `/student/radni-prostor/${id}/predaja/potvrda`;
     case "course_handover":
-      return "/student/moji-kolegiji";
+      return staff ? "/nastavnik/moji-kolegiji" : "/student/moji-kolegiji";
     case "course_announcement":
       return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}#objava-${id}`;
     case "questionnaire_opened":
