@@ -14,9 +14,8 @@ export const readAloudHr = {
     speed: "Brzina",
     whole: "Čitaj cijeli rad",
     stopShort: "Zaustavi",
-    standard: "Zadani glas preglednika",
-    noVoices: "Ovaj preglednik ne nudi glasove za čitanje. Možeš koristiti i čitač zaslona svojeg uređaja.",
-    note: "Hrvatski glasovi navedeni su prvi kad ih uređaj ima. Novi glas vrijedi od sljedećeg čitanja.",
+    standard: "Zadani hrvatski glas",
+    note: "Nude se samo hrvatski glasovi koji rade na ovom uređaju, pa tekst rada ne odlazi pružatelju glasa. Novi glas vrijedi od sljedećeg čitanja.",
     done: "Gotovo",
   },
   status: {
@@ -28,6 +27,6 @@ export const readAloudHr = {
     noText: "Nema teksta za čitanje.",
     noSelection: "Najprije označite tekst koji želite čuti.",
     unsupported: "Ovaj preglednik ne podržava čitanje naglas.",
-    voiceFallback: "Hrvatski glas nije dostupan, koristi se zadani glas preglednika.",
+    noVoice: "Za čitanje na ovom uređaju potreban je instaliran lokalni hrvatski glas. Možeš koristiti i čitač zaslona svojeg uređaja.",
   },
 } as const;

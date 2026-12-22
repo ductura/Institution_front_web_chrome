@@ -2,7 +2,8 @@ import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
 import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
-import { displayKeys, SHORTCUTS } from "./shortcut-definitions";
+import { displayKeys, SHORTCUTS, shortcutHint } from "./shortcut-definitions";
+import { currentShortcutSettings } from "./shortcut-settings";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
@@ -77,6 +78,9 @@ const MENTOR = new Set(["tab:comments", "nextComment", "prevComment", "history",
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
+  // A switched-off shortcut is not promised beside its command.
+  const shortcuts = currentShortcutSettings();
+  const keyHint = (id: string) => shortcutHint(id, shortcuts);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
     id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
     group: !state.editable && id === "outline" ? "Pregled" : groupOf(id, text.palette),
@@ -91,8 +95,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const selected = !editor.state.selection.empty;
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   const commands = [
-    action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
-    action("find", text.findAndReplace, openFind, "Ctrl+F"),
+    action("shortcuts", text.shortcuts, showShortcuts, keyHint("shortcuts")),
+    action("find", text.findAndReplace, openFind, keyHint("find")),
     ...(dialogOffered("findReplace") ? [action("findList", text.findList, later(() => { requestDialog("findReplace"); }))] : []),
     ...(dialogOffered("chapter") ? [action("chapter", leftHr.addChapter.title, later(edit(() => { requestDialog("chapter"); })))] : []),
     // ED-16 (NF2-P14): the one history dialog, offered only where a host knows the document.
@@ -116,7 +120,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("moveParagraphUp", text.moveParagraphUp, later(edit(() => { requestSelectionAction("moveParagraphUp"); })), undefined, !state.editable),
     action("moveParagraphDown", text.moveParagraphDown, later(edit(() => { requestSelectionAction("moveParagraphDown"); })), undefined, !state.editable),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
-    action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
+    action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
     action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
@@ -164,8 +168,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
-    action("focus", text.focus, () => toggleFocusMode(), "Ctrl+."),
-    action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
+    action("focus", text.focus, () => toggleFocusMode(), keyHint("focus")),
+    action("outline", text.outline, () => requestStructureRail(), keyHint("outline")),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
     // ED-60: the file import, the same item as in Umetni, also where the toolbar is folded on a phone.

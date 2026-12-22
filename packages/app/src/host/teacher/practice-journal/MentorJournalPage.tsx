@@ -11,7 +11,7 @@ import { readMentoredWorks, type MentoredWork, type MentoredWorksCall } from "..
 import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
-import { countText, groupByDate, correctedIds, placementState, signoffsNewestFirst, signedThroughOf, todayOf } from "../../student/practice-journal/model";
+import { countText, groupByDate, correctedIds, placementState, signoffsNewestFirst, signedThroughOf, todayOf } from "../../shared/practice-journal/model";
 import { DeniedState, LoadAlert } from "../../states/States";
 import { mentorJournalText as t } from "./messages.hr";
 import { bulkPreview, checkSign, MAX_LISTED_MISSING, missingDays, placementRows, studentIndex, suggestedThrough, waitingFor, type SignError } from "./model";

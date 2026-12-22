@@ -146,6 +146,20 @@ export interface CommentBankPort {
   update(entryId: string, input: BankInput): Promise<BankUpdate>;
   /** The courses the teacher teaches; asked for only when sharing is offered. */
   courses?(): Promise<ShareCoursesRead>;
+  /** Counts one use of the entry. It never fails: a use that was not counted is not the teacher's problem. */
+  used?(entryId: string): Promise<void>;
+}
+
+/**
+ * Called once, right after a bank text was put into a comment. Nothing waits for it and no failure
+ * comes back, so the insertion stands whatever the server says. It is not retried: every call counts.
+ */
+export function recordUse(bank: CommentBankPort, entryId: string): void {
+  try {
+    void bank.used?.(entryId).catch(() => {});
+  } catch {
+    // The text is already in the comment.
+  }
 }
 
 /** The only comments a student is ever shown: drafts are filtered out here and nowhere else. */
