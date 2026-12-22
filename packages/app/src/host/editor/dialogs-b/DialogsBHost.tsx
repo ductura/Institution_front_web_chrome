@@ -9,6 +9,7 @@ import { requestFocusMode } from "../../../../../../src/components/editor/layout
 import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { useScopeNote, useSelectionWords } from "../../../../../../src/components/editor/stats-note.ts";
 import { withSelfNote } from "../assist";
+import { selectedLabel } from "../status/status-model";
 import { docParts } from "../ogl-alati/doc-parts";
 import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
@@ -46,7 +47,7 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
         <strong>{t.stats.headline(nf.format(words))}</strong>
         <span>{t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}</span>
         {scope === null ? null : <span>{scope}</span>}
-        {selected > 0 ? <span>{t.stats.selected(nf.format(selected), selected)}</span> : null}
+        {selectedLabel(selected) === null ? null : <span>{selectedLabel(selected)}</span>}
       </div>
       <p className={styles.note}><Glyph d={INFO} />{t.stats.note}</p>
       <ul className={styles.list}>

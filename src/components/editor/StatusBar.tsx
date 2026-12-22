@@ -246,7 +246,7 @@ export default function StatusBar({
       : activeChip(save);
     return (
       <PackageBar readOnly={readOnly} words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
-        scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
+        scope={length?.range ? scope : null} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
     );
   }
   return (

@@ -404,17 +404,14 @@
 .menuBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .menuBtn svg { width: 18px; height: 18px; stroke-width: 1.75; }
 @media (min-width: 761px) and (max-width: 1200px) and (min-height: 541px) {
-  .bar.one:has(> .center:empty) {
+  .bar.one:not([data-teacher-live]):has(> .center:empty) {
     padding-inline-start: 17px;
     grid-template-columns: calc(var(--work-rail-width) + 13px - 17px - 20px) max-content minmax(0, 1fr) max-content;
   }
 }
 @media (min-width: 761px) and (max-width: 1090px) and (min-height: 541px) {
-  .bar.one:has(> .center:empty) {
+  .bar.one:not([data-teacher-live]):has(> .center:empty) {
     padding-inline-start: 9px;
     grid-template-columns: calc(var(--work-rail-width) + 13px - 9px - 20px) max-content minmax(0, 1fr) max-content;
   }
-}
-@media (min-width: 641px) and (max-width: 760px) {
-  .bar.one:has(> .center:empty) { padding-inline-start: 9px; }
 }
