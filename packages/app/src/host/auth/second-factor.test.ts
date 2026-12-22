@@ -63,6 +63,7 @@ describe("failureOf", () => {
     expect(failureOf({ status: 403, code: "origin_mismatch" })).toBe("unavailable");
     expect(failureOf({ status: 503, code: "unavailable" })).toBe("unavailable");
     expect(failureOf({ status: 0, code: "client_rejected" })).toBe("invalid");
+    expect(failureOf({ status: 0, code: "unexpected" })).toBe("unavailable");
   });
 });
 
