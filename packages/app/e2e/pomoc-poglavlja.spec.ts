@@ -52,6 +52,20 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(help).toBeVisible();
     await expect(help.getByLabel("Uloga poglavlja")).toHaveValue("uvod");
     await expect(help.getByText("Što ovdje ide")).toBeVisible();
+    // ED-POGLAVLJE-BEZ-OKVIRA: plain text in the rail, no frame and no ground of its own.
+    const guide = help.locator(":scope > details").first();
+    await expect(guide).toHaveCSS("border-left-width", "0px");
+    await expect(guide).toHaveCSS("border-right-width", "0px");
+    await expect(guide).toHaveCSS("border-bottom-width", "0px");
+    await expect(guide).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // The review button is a quiet text button (no browser box); the mentor label sits on its own line above its text.
+    const reviewBtn = help.locator("[data-chapter-review]");
+    await expect(reviewBtn).toHaveCSS("border-top-width", "0px");
+    await expect(reviewBtn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const mentor = help.locator("[data-chapter-mentor]");
+    const labelBox = await mentor.locator("> b").boundingBox();
+    const textBox = await mentor.locator("> span").boundingBox();
+    expect(textBox!.y).toBeGreaterThanOrEqual(labelBox!.y + labelBox!.height);
 
     // Opening the section moved the focus to its summary; back into the typed chapter's heading.
     await editor.locator("h2", { hasText: "Uvod" }).last().click();
