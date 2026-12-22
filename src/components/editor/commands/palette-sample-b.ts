@@ -33,6 +33,8 @@ export function sampleDoorsB(later: Later): Record<string, Door | undefined> {
   if (dialogOffered("shape")) doors.shape = { run: later(() => { requestDialog("shape"); }) };
   // "Spremi isječak": the sample's window with the text to keep. Our own "Odloži", which takes the text out, stays beside it.
   if (dialogOffered("stash")) doors.stash = { run: later(() => { requestDialog("stash"); }) };
+  // "Varijante odlomka": the second wording of the paragraph at the cursor; without the window the paragraph is doubled (palette.ts).
+  if (dialogOffered("variant")) doors.variant = { run: later(() => { requestDialog("variant"); }) };
   // "Čitaj naglas" opens the sample's window (voice, speed, what to read); the reading itself starts from there.
   if (dialogOffered("readAloud")) doors.readAloud = { run: later(() => { requestDialog("readAloud"); }) };
   // "Izvoz rada": the export window; the toolbar's menu (palette.ts) answers on a page without it.

@@ -3,7 +3,7 @@
 // (work-history-event.ts). The host that mounts the dialog answers; the menu entry needs no props.
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-export const EDITOR_DIALOGS = ["import", "rules", "lekta", "marks", "stats", "timer", "notes", "reading", "palette", "shortcuts", "pageFormat", "chapter", "export", "shape", "findReplace", "oglViews", "panels", "stash", "readAloud", "plan"] as const;
+export const EDITOR_DIALOGS = ["import", "rules", "lekta", "marks", "stats", "timer", "notes", "reading", "palette", "shortcuts", "pageFormat", "chapter", "export", "shape", "findReplace", "oglViews", "panels", "stash", "readAloud", "plan", "variant"] as const;
 export type EditorDialog = (typeof EDITOR_DIALOGS)[number];
 
 const EVENT = "ductura:editor-dialog";
