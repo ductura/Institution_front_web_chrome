@@ -95,6 +95,27 @@ it("does not leak notes when the document or signed-in person changes", async ()
   expect(document.querySelector("textarea")!.value).toBe("");
 });
 
+it("keeps closed drafts out of the DOM and forgets both when the teacher changes", async () => {
+  notePagePerson("a".repeat(64));
+  await show("notes");
+  await fill("textarea", "Privatni podsjetnik");
+  await show("templates");
+  await fill("textarea", "Nedovršeni predložak");
+  await show(null);
+  expect(document.querySelector("dialog, textarea")).toBeNull();
+  expect(document.body.textContent).not.toContain("Privatni podsjetnik");
+  await show("templates");
+  expect(document.querySelector("textarea")!.value).toBe("Nedovršeni predložak");
+  await show(null);
+  notePagePerson("b".repeat(64));
+  await show("notes");
+  expect(document.querySelector("textarea")!.value).toBe("");
+  await show("templates");
+  expect(document.querySelector("textarea")!.value).toBe("");
+  expect(notes.appendNote).not.toHaveBeenCalled();
+  expect(bank.save).not.toHaveBeenCalled();
+});
+
 it("shows the sample templates alongside personal entries and filters before insertion", async () => {
   bank.read.mockResolvedValueOnce({ kind: "unavailable" });
   await show("templates");
@@ -121,4 +142,19 @@ it("adds a personal template only after confirmation and preserves the private d
   expect(document.body.textContent).toContain(entry.body);
   await show("notes");
   expect(document.querySelector("textarea")!.value).toBe("Samo za mene");
+});
+
+it("searches the built-in templates even when the personal bank is empty", async () => {
+  bank.read.mockResolvedValueOnce({ kind: "ready", entries: [] });
+  await show("templates");
+  expect(document.body.textContent).toContain("Pojasni pojam");
+  expect(document.querySelector('input[type="search"]')).not.toBeNull();
+  await fill('input[type="search"]', "nepostojeci predlozak");
+  expect(document.body.textContent).toContain("Nema pronađenih predložaka.");
+  await fill('input[type="search"]', "oznaci stranicu");
+  expect(document.body.textContent).not.toContain("Pojasni pojam");
+  expect(document.body.textContent).toContain("Navedi izvor");
+  await click("Umetni u komentar");
+  expect(onInsert).toHaveBeenCalledExactlyOnceWith("Navedi izvor za ovu tvrdnju i označi stranicu.");
+  expect(bank.save).not.toHaveBeenCalled();
 });

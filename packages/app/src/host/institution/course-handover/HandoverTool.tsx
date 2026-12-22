@@ -93,7 +93,7 @@ export function HandoverTool({ course, year, unnamed, onSettled, onEnded }: Prop
         </div>
       )}
       {stepUp.dialog}
-      <Dialog open={phase !== null} title={t.title} dismissible={!working} onClose={leave} initialFocus={safe}
+      <Dialog roomy open={phase !== null} title={t.title} dismissible={!working} onClose={leave} initialFocus={safe}
         error={unknown ? t.failed.unknown : undefined}
         actions={unknown ? (
           <>

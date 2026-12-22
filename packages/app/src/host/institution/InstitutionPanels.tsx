@@ -8,7 +8,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { goToSignIn } from "@/client/api";
 import { appHref } from "@/components/index";
-import { zagrebParts } from "@/components/summary/zagreb-time";
 import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -41,7 +40,7 @@ import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
   type FailedKind, type InstitutionCourse, type Read, type RoleAction, type RoleOutcome, type TeacherRoles,
 } from "./reads";
-import { chosenYear, displayName, overviewCounts, yearLabel } from "./views";
+import { chosenYear, dateOf, displayName, overviewCounts, yearLabel } from "./views";
 
 type State<T> = { kind: "loading" } | Read<T>;
 
@@ -172,7 +171,6 @@ const outcomeLine = (action: RoleAction, kind: RoleOutcome["kind"]): string => {
   }
 };
 
-const dateOf = (iso: string) => zagrebParts(iso)?.date ?? "";
 
 /** The two lists of "Korisnici i uloge" and the dialog that confirms or revokes a teacher role. */
 export function UsersPanel() {
@@ -218,7 +216,7 @@ export function UsersPanel() {
   }, [step]);
   const feedback = line !== null && step.kind === "done" ? (
     <div ref={result} tabIndex={-1} className={styles.roleResult}>
-      {success ? <Notice><strong>{step.name}</strong> <span>{line}</span></Notice> : (
+      {success ? <p role="status"><strong>{step.name}</strong> <span>{line}</span></p> : (
         <p role="alert">{state.kind === "ok" ? line : "Radnja nije provedena."}</p>
       )}
       {transferLine !== null && <p role="note">{transferLine}</p>}
@@ -229,14 +227,16 @@ export function UsersPanel() {
   const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
   const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
   const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
-    <TransferPanel key={revoked.personId} fromId={revoked.personId} fromName={revoked.name} initial={openTransfer}
-      candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
+    <div className={styles.transfer}>
+      <TransferPanel key={revoked.personId} fromId={revoked.personId} fromName={revoked.name} initial={openTransfer}
+        candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
+    </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}{transferPanel}<Waiting title={h.loading} /></div>;
+  if (state.kind === "loading") return <div>{feedback}{transferPanel}<PlainSection title={h.loading} busy /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
-      <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />
+      <PlainFailed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />
     </div>
   );
 
@@ -250,7 +250,7 @@ export function UsersPanel() {
   };
 
   return (
-    <div>
+    <div className={styles.groups}>
       {feedback}
       {transferPanel}
       <Grouped scope="admin-roles" label="Po statusu"
@@ -264,46 +264,43 @@ export function UsersPanel() {
         by={row => row.status}
         count={rows => rows.filter(row => row.person !== null).length}
         search={row => row.person ? displayName(row.person.name, t.unnamed) : ""}>
-        {rows => {
+        {(rows, _expanded, _term, mode) => {
           const names = rows.map(row => row.status);
           const people = new Set(rows.map(row => row.person));
+          // Under a group's own heading the list needs no second one.
+          const list = (heading: string, content: ReactNode) => !names.includes(heading) ? null
+            : mode === "flat" || mode === undefined ? <PlainSection title={heading}>{content}</PlainSection>
+              : <div className={styles.people}>{content}</div>;
           return <>
-      {names.includes(t.pending.heading)&&<Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
-        {pending.length === 0 ? undefined : (
-          <>
-            <p>{t.pending.note}</p>
-            <TaskCardList label={t.pending.heading}>
-              {pending.filter(p => people.has(p)).map((p) => {
-                const name = displayName(p.name, t.unnamed);
-                return (
-                  <TaskCard key={p.personId} as="li" title={name}
-                    meta={p.revokedAt ? <span>{t.pending.revokedOn} {dateOf(p.revokedAt)}</span> : undefined}
-                    action={<Button size="small" disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</Button>} />
-                );
-              })}
-            </TaskCardList>
-          </>
-        )}
-      </Card>}
-
-      {names.includes(t.confirmed.heading)&&<Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
-        {confirmed.length === 0 ? undefined : (
-          <TaskCardList label={t.confirmed.heading}>
-            {confirmed.filter(c => people.has(c)).map((c) => {
-              const name = displayName(c.name, t.unnamed);
-              return (
-                <TaskCard key={c.personId} as="li" title={name}
-                  meta={<>
-                    <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>
-                    {c.forReview ? <Tag>{t.review.mark}</Tag> : null}
-                    {c.forReview ? <span>{t.review.note}</span> : null}
-                  </>}
-                  action={<Button tone="secondary" size="small" disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</Button>} />
-              );
-            })}
-          </TaskCardList>
-        )}
-      </Card>}
+            {list(t.pending.heading, pending.length === 0 ? <p>{t.pending.empty}</p> : <>
+              <p>{t.pending.note}</p>
+              <CalmRows dense label={t.pending.heading}>
+                {pending.filter(p => people.has(p)).map((p) => {
+                  const name = displayName(p.name, t.unnamed);
+                  return (
+                    <CalmRow key={p.personId} className={styles.person} title={name}
+                      meta={p.revokedAt ? `${t.pending.revokedOn} ${dateOf(p.revokedAt)}` : undefined}
+                      actions={<RowAction opens disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</RowAction>} />
+                  );
+                })}
+              </CalmRows>
+            </>)}
+            {list(t.confirmed.heading, confirmed.length === 0 ? <p>{t.confirmed.empty}</p> : (
+              <CalmRows dense label={t.confirmed.heading}>
+                {confirmed.filter(c => people.has(c)).map((c) => {
+                  const name = displayName(c.name, t.unnamed);
+                  return (
+                    <CalmRow key={c.personId} className={styles.person} title={name}
+                      meta={<>
+                        <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>
+                        {c.forReview ? <span>{t.review.note}</span> : null}
+                      </>}
+                      trail={c.forReview ? t.review.mark : undefined}
+                      actions={<RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>} />
+                  );
+                })}
+              </CalmRows>
+            ))}
           </>;
         }}
       </Grouped>

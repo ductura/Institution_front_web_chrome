@@ -63,6 +63,12 @@ export const n09Messages = {
   sourceLead: "izvor ove promjene:",
   sourceTyped: "utipkano",
   sourcePasted: "zalijepljeno",
+  // PASTE-IZVOR: an observation of the editor about the clipboard, with the note that it proves no authorship.
+  sourcePastedFrom: {
+    word: "zalijepljeno, editor opazio: uređivač teksta (nije dokaz autorstva)",
+    web: "zalijepljeno, editor opazio: web (nije dokaz autorstva)",
+    other: "zalijepljeno, editor opazio: običan tekst (nije dokaz autorstva)",
+  },
   sourceGap: "praznina u zapisu",
   footNotesLabel: "Bilješke",
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */

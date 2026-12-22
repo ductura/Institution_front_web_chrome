@@ -1,7 +1,7 @@
 // Exercise the real student workspace against synthetic institution data. In particular,
 // the overflow menu and the save dialog must not bypass the submitted-work boundary.
 import { expect, test, type Page } from "./fixtures/test";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { clickBarTool, pickAllTool } from "./fixtures/bar-tool";
 import { openDraft, studentPath as path } from "./fixtures/editor-draft";
 
 async function view(page: Page, name: RegExp) {
@@ -77,8 +77,7 @@ for (const width of [1440, 390, 320]) {
         const tools = page.locator("[data-student-tools]");
         const button = tools.locator(`button[data-toolbar-action="${id}"]`);
         if (await button.isVisible()) return button.click();
-        await tools.getByRole("button", { name: "Više", exact: true }).click();
-        await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: label }).click();
+        await pickAllTool(page, label);
       };
       const bold = editor.locator("strong, b").filter({ hasText: text });
       const italic = editor.locator("em, i").filter({ hasText: text });

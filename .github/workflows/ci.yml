@@ -1,7 +1,11 @@
 name: CI
 on:
   push: { branches: [main, "migracija/kopija-ductus-front"] }
+  # CI-NACRT-BRZO: a draft runs only the quick checks (job `changes`), so the full
+  # run needs `ready_for_review`. `converted_to_draft` runs too: otherwise a pull
+  # request put back to draft would keep the green ci-ok of its last full run.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   # Full e2e matrix once a day (a pull request runs chromium, firefox and webkit). The
   # schedule runs on the default branch main only. Every job also by hand
   # (ZEL-CI-RED).
@@ -62,6 +66,7 @@ jobs:
       test: ${{ steps.green.outputs.test }}
       client: ${{ steps.green.outputs.client }}
       ui: ${{ steps.green.outputs.ui }}
+      preglednik: ${{ steps.green.outputs.preglednik }}
       app: ${{ steps.green.outputs.app }}
       app-build: ${{ steps.green.outputs.app-build }}
       baselines: ${{ steps.green.outputs.baselines }}
@@ -81,11 +86,24 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_REF: ${{ github.head_ref }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           # changes:begin
           set -uo pipefail
+          # `preglednik` (the browser tests of the catalogue) follows `ui`. On a draft
+          # pull request (CI-NACRT-BRZO) only `ui` and `client` keep their value:
+          # typecheck, lints and unit tests. ci-ok fails on every draft, so what is
+          # off here can never pass as checked.
           # `build` is the job of its own that builds the host: on when app or sistem is.
-          emit() { bld=false; if [ "$4" = true ] || [ "$6" = true ]; then bld=true; fi; printf 'test=%s\nclient=%s\nui=%s\napp=%s\napp-build=%s\nbaselines=%s\nsistem=%s\nbuild=%s\n' "$1" "$2" "$3" "$4" "$4" "$5" "$6" "$bld" | tee -a "$GITHUB_OUTPUT"; }
+          emit() {
+            local t="$1" c="$2" u="$3" a="$4" b="$5" s="$6" p="$3" bld=false
+            if [ "$EVENT" = "pull_request" ] && [ "${DRAFT:-}" = "true" ]; then
+              echo "changes: draft pull request, only the quick checks run"
+              t=false a=false b=false s=false p=false
+            fi
+            if [ "$a" = true ] || [ "$s" = true ]; then bld=true; fi
+            printf 'test=%s\nclient=%s\nui=%s\npreglednik=%s\napp=%s\napp-build=%s\nbaselines=%s\nsistem=%s\nbuild=%s\n' "$t" "$c" "$u" "$p" "$a" "$a" "$b" "$s" "$bld" | tee -a "$GITHUB_OUTPUT"
+          }
           all() { b=true; [ "$EVENT" != "pull_request" ] || b=false; echo "changes: running every job ($1)"; emit true true true true "$b" true; exit 0; }
           [ "$EVENT" = "pull_request" ] || all "not a pull request"
           [ -n "$BASE" ] || all "no base sha"
@@ -313,8 +331,8 @@ jobs:
   # widths are unchanged; only where they run changes. ci-ok needs `ui`, whose
   # result is success only when every part succeeded. The checks are two parts
   # (ZEL-CI-WEB): `checks` (typecheck and the coverage check of the parts) and
-  # `unit` (the unit tests of every workspace package); only the browser parts
-  # (`browser: true`) install a browser.
+  # `unit` (the unit tests of every workspace package). The browser parts are
+  # the job `preglednik` below (CI-NACRT-BRZO); no part here installs a browser.
   #
   # The unit tests run in two legs (CI-BRZINA, 25. 11.): pnpm -r ran the eleven
   # packages on one four-core runner in about 3 minutes, CPU-bound. Leg 1 runs
@@ -339,17 +357,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-    # The behaviour tests run in three legs: one job of them took 8 of the 9
-    # minutes of a PR's ci-ok. Ten "every state" tests of states.spec.ts take
-    # about 2.5 minutes each and sit next to each other, so a Playwright shard
-    # would get nine of them; the legs split them by width instead (4, 4 and
-    # the 360 px pair with every other behaviour test). CI-WEB-BEHAV-RAVNOTEZA:
-    # leg 3 then ran 103 tests, about 1500 worker-seconds (list reporter,
-    # web#1487) against about 600 for legs 1 and 2, and took 3.5 to 6.8 minutes
-    # against their 2 to 3. The light shell block of catalog.spec.ts (31 tests,
-    # about 300 s) now runs in leg 1 and the dark shell block (31 tests, about
-    # 300 s) in leg 2, so each leg holds about 900 worker-seconds. The coverage
-    # check below proves each behaviour test runs in exactly one leg.
     strategy:
       fail-fast: false
       matrix:
@@ -375,12 +382,9 @@ jobs:
           - { part: unit, leg: 1, of: 3 }
           - { part: unit, leg: 2, of: 3 }
           - { part: unit, leg: 3, of: 3 }
-          - { part: behaviour, leg: 1, of: 3, browser: true }
-          - { part: behaviour, leg: 2, of: 3, browser: true }
-          - { part: behaviour, leg: 3, of: 3, browser: true }
-          - { part: axe, browser: true }
-    # One place for the filters: the parts below and the coverage check use them.
-    env:
+    # One place for the filters: the coverage check here and the parts of the
+    # job `preglednik` use them.
+    env: &catalog_filters
       BASELINES: "matches its baselines"
       AXE_ANY: "WCAG 2.2 AA violations"
       AXE_DARK: "dark shell has no WCAG 2.2 AA violations"
@@ -516,15 +520,59 @@ jobs:
             echo "::error::the behaviour legs do not cover every behaviour test exactly once"
             exit 1
           fi
+
+  # The browser tests of the catalogue (behaviour and axe), the other half of
+  # `ui`. A job of its own (CI-NACRT-BRZO) so that a draft pull request can run
+  # `ui` without it; `changes` turns both on for the same paths. The coverage
+  # check in `ui (checks)` proves that these parts run every catalogue test.
+  preglednik:
+    needs: changes
+    if: ${{ needs.changes.outputs.preglednik == 'true' }}
+    name: preglednik (${{ matrix.part }}${{ matrix.leg && format(' {0}/{1}', matrix.leg, matrix.of) || '' }})
+    # Keep browser dependencies on the explicit LTS image.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    # The behaviour tests run in three legs: one job of them took 8 of the 9
+    # minutes of a PR's ci-ok. Ten "every state" tests of states.spec.ts take
+    # about 2.5 minutes each and sit next to each other, so a Playwright shard
+    # would get nine of them; the legs split them by width instead (4, 4 and
+    # the 360 px pair with every other behaviour test). CI-WEB-BEHAV-RAVNOTEZA:
+    # leg 3 then ran 103 tests, about 1500 worker-seconds (list reporter,
+    # web#1487) against about 600 for legs 1 and 2, and took 3.5 to 6.8 minutes
+    # against their 2 to 3. The light shell block of catalog.spec.ts (31 tests,
+    # about 300 s) now runs in leg 1 and the dark shell block (31 tests, about
+    # 300 s) in leg 2, so each leg holds about 900 worker-seconds. The coverage
+    # check in `ui (checks)` proves each behaviour test runs in exactly one leg.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: behaviour, leg: 1, of: 3 }
+          - { part: behaviour, leg: 2, of: 3 }
+          - { part: behaviour, leg: 3, of: 3 }
+          - { part: axe }
+    env: *catalog_filters
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # packages/app imports src/client, its own package and lockfile; the
+      # tarballs are public GitHub Releases, so no token.
+      - name: Install src/client
+        working-directory: src/client
+        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
       - name: Playwright version
         id: pw
-        if: matrix.browser
         run: |
           echo "version=$(grep -m1 -oP "^  '@playwright/test@\K[0-9.]+(?=':)" pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
           echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Browser cache
-        if: matrix.browser
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -536,7 +584,6 @@ jobs:
       # apt only installs them. apt-get update still runs and a package that
       # changed is still fetched, so the installed packages are the same.
       - name: System package cache
-        if: matrix.browser
         id: apt-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -544,7 +591,6 @@ jobs:
           key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
           restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.os }}-
       - name: System packages from the cache
-        if: matrix.browser
         run: |
           set -euo pipefail
           echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
@@ -553,20 +599,19 @@ jobs:
           if [ "$n" -gt 0 ]; then sudo cp ~/.cache/apt-debs/*.deb /var/cache/apt/archives/; fi
           echo "apt cache: $n package file(s)"
       - name: Browser
-        if: matrix.browser && steps.pw-cache.outputs.cache-hit != 'true'
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         run: bash scripts/ci/pw-install-deps.sh @ductura/catalog install --with-deps chromium
       - name: Browser system dependencies (browser cached)
-        if: matrix.browser && steps.pw-cache.outputs.cache-hit == 'true'
+        if: steps.pw-cache.outputs.cache-hit == 'true'
         run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
       - name: Keep the fetched system packages
         id: apt-keep
-        if: matrix.browser
         run: |
           set -euo pipefail
           find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
           echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
       - name: Save the system package cache
-        if: matrix.browser && steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
+        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/apt-debs
@@ -709,7 +754,8 @@ jobs:
     needs: [changes, build]
     if: ${{ needs.changes.outputs.app == 'true' }}
     name: app (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    # Playwright's dependency install must not follow the latest-image rollover.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -833,7 +879,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, build, test, ui, app, sistem]
+    needs: [changes, build, test, ui, preglednik, app, sistem]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -842,9 +888,17 @@ jobs:
         shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           # ci-ok:begin
           set -euo pipefail
+          # A draft ran only the quick checks (CI-NACRT-BRZO), so it is never green,
+          # whatever the jobs say. Anything but a literal "false" counts as a draft.
+          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" != "false" ]; then
+            echo "::error::nacrt: puni CI nije pokrenut (pokreće se kad PR izađe iz nacrta)"
+            exit 1
+          fi
           if ! jq -e 'type == "object" and length > 0' >/dev/null 2>&1 <<< "$NEEDS"; then
             echo "::error::needs must be a non-empty JSON object"
             exit 1

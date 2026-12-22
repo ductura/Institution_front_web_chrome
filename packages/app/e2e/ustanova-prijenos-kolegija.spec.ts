@@ -2,6 +2,7 @@
 // teacher of the institution after a confirmation that says who loses and who gains access. Invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
 import { setTheme, settle } from "./a11y/check";
+import { me } from "./fixtures/me";
 import { expect, test, type Page } from "./fixtures/test";
 
 const COURSE = "a4d40000-0000-4000-8000-000000000001";
@@ -14,7 +15,7 @@ const ivo = { personId: IVO, name: { givenName: "Ivo", familyName: "Primjer" } }
 type Fake = { holder: typeof ana; confirmed: boolean; status?: number; lists?: number; meanwhile?: typeof ana; posts: unknown[] };
 
 async function open(page: Page, fake: Fake) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Eva Zamišljena", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["institution_admin"], displayName: "Eva Zamišljena", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }) }));
   await page.route("**/api/v1/institution/admin/academic-years", (route) => route.fulfill({ json: { years: ["2026/2027"] } }));
   await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: { pending: [], confirmed: [ana, ivo].map((p) => ({ ...p, confirmedAt: AT, forReview: false })) } }));
   await page.route("**/api/v1/institution/access-list", (route) => {

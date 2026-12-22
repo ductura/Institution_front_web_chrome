@@ -74,6 +74,8 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
 
   const run = (command: Command | undefined) => {
     if (!command || command.disabled) return;
+    setQuery("");
+    setChosen(null);
     saveRecent(pushRecent(recent, command.id));
     onClose();
     onRun(command.id);

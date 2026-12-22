@@ -95,6 +95,7 @@ export const hr = {
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Alati",
       operatorSettings: "Postavke",
+      editorRepair: "Lektin popravak",
       operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
@@ -697,7 +698,7 @@ export const hr = {
       empty: "Nitko ne čeka potvrdu uloge.",
       emptyNote:
         "Osoba se pojavi ovdje nakon prijave preko AAI@EduHr koja joj da pravo nastavnika na ovoj ustanovi.",
-      revokedOn: "uloga opozvana",
+      revokedOn: "Uloga opozvana",
     },
     confirmed: {
       heading: "Potvrđeni nastavnici",

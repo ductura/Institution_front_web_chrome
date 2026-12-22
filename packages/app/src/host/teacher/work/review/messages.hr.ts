@@ -49,7 +49,7 @@ export const reviewMessages = {
   replayOpen: "Otvori reprodukciju",
   compareNote: "Usporedba pokazuje što je dodano i uklonjeno između dviju poslanih verzija.",
   compareOpen: "Otvori usporedbu verzija",
-  compareNotSubmitted: "Rad još nije predan, pa usporedbe predanih verzija nema.",
+  awaitingReceipt: "Pregled rada dostupan je nakon potvrđene predaje.",
 
   // PG-4: the process summary, its pilot parts and "nije dostupno" apart from an error.
   summaryIntro: "Isti sažetak vide student i nastavnik. Vremena su po zagrebačkom vremenu, zaokružena na minutu.",

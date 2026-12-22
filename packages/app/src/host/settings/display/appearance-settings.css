@@ -519,6 +519,8 @@ html[data-surface="off"] [data-page="true"] {
   --glass-panel: var(--chrome);
   --glass-card: var(--card);
   --glass-raised: var(--raised);
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
   --glass-fill: linear-gradient(transparent, transparent);
 }
 
