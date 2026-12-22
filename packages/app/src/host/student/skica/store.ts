@@ -45,14 +45,15 @@ export class SkicaStore {
   }
 
   /** One transaction; resolves only after it is committed, so "saved" is never said too early. */
-  private async run<T>(mode: IDBTransactionMode, work: (records: IDBObjectStore, done: (value: T) => void) => void): Promise<T> {
+  private async run<T>(mode: IDBTransactionMode, work: (records: IDBObjectStore, done: (value: T) => void, fail: (error: unknown) => void) => void): Promise<T> {
     const db = await this.database();
     return new Promise<T>((resolve, reject) => {
       const tx = db.transaction(RECORDS, mode);
       let value: T;
+      let refused: unknown = null;
       tx.oncomplete = () => resolve(value);
-      tx.onabort = () => reject(tx.error);
-      work(tx.objectStore(RECORDS), (result) => { value = result; });
+      tx.onabort = () => reject(refused ?? tx.error);
+      work(tx.objectStore(RECORDS), (result) => { value = result; }, (error) => { refused = error; tx.abort(); });
     });
   }
 
@@ -86,13 +87,14 @@ export class SkicaStore {
   /** Saves only over the revision the text was typed on: reading and writing are one transaction across all tabs. */
   async save(id: string, content: { title: string; text: string }, rev: number, now: number): Promise<SaveResult> {
     try {
-      return await this.run<SaveResult>("readwrite", (records, done) => {
+      return await this.run<SaveResult>("readwrite", (records, done, fail) => {
         const request = records.get(id) as IDBRequest<SkicaDoc | undefined>;
         request.onsuccess = () => {
           const found = request.result;
           if (!found) return done({ kind: "gone" });
           if (found.rev !== rev) return done({ kind: "conflict" });
-          records.put({ id, ...content, updatedAt: now, rev: rev + 1 } satisfies SkicaDoc);
+          // A write can also be refused on the spot; the transaction alone would then only say that it was aborted.
+          try { records.put({ id, ...content, updatedAt: now, rev: rev + 1 } satisfies SkicaDoc); } catch (error) { return fail(error); }
           done({ kind: "saved", rev: rev + 1 });
         };
       });
@@ -104,5 +106,4 @@ export class SkicaStore {
   remove(id: string): Promise<void> {
     return this.run<void>("readwrite", (records) => { records.delete(id); });
   }
-
 }
