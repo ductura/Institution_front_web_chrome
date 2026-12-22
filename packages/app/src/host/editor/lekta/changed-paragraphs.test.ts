@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { byChangedParagraph } from "../lekta-core/advice";
 import { grammarLint } from "../lekta-core/lekta-advice.mjs";
-import { byChangedParagraph } from "./changed-paragraphs";
 
 // Invented sentences that trip several of Lekta's rules, one clean one and an empty paragraph.
 const PARAGRAPHS = [
