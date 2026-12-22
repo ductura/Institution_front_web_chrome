@@ -6,7 +6,7 @@
 // (the contract of PORUKE-SRV); who may read and write is the server's (C-23), so a refusal is shown as it is.
 import { Button, CalmGroup, CalmRow, CalmRows, Checkbox, PageFrame, PageState, Tag, TextArea, TextField } from "@ductura/ui";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 
 import { createApi, goToSignIn, signInHref } from "@/client/api";
 import {
@@ -250,8 +250,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const head = useRef<Head | null>(null);
   const turn = useRef({ asked: 0, applied: 0 });
   const [olderFailed, setOlderFailed] = useState(false);
-  const self = useRef(selfId);
-  useEffect(() => { self.current = selfId; }, [selfId]);
+  const settled = useRef<Settled | null>(null);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const mine = ++turn.current.asked;
@@ -272,8 +271,6 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
     // An answer that a later refresh has overtaken says nothing new.
     if (!alive.current || mine < turn.current.applied) return false;
     turn.current.applied = mine;
-    // A lost message that this answer shows is settled: the same text written again is a new message.
-    if (self.current !== null) noteShown(conversationId, run.items, self.current);
     const newest = run.items[0];
     head.current = newest === undefined ? null : messageHead(newest);
     const seen = { kind: "ready", newest: newest?.messageId ?? null, watched: !document.hidden, away: read.page.awayNotices ?? [] } as const;
@@ -294,6 +291,13 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
     poll.current = reads;
     return () => { alive.current = false; poll.current = null; reads.stop(); };
   }, [refresh]);
+
+  // A lost message that the thread now shows is settled: the field no longer offers it, and the same text written again is a new message.
+  useEffect(() => {
+    if (state.kind !== "ready" || selfId === null) return;
+    const bodies = noteShown(conversationId, state.messages, selfId);
+    if (bodies.length > 0) settled.current?.(bodies);
+  }, [state, conversationId, selfId]);
 
   // Reading the conversation marks it read up to its newest message (and its notifications in the bell), once per newest message.
   // The server marks everything up to its own newest, so only an answer that came to a visible tab counts: a thread opened in a
@@ -351,6 +355,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
             ))}
             <Compose base={base} call={call} conversationId={conversationId} onHold={onHold} onSignedOut={onSignedOut}
               shown={new Set(state.messages.map((m) => m.messageId))}
+              settled={settled}
               onUnclear={() => poll.current?.refresh()}
               onSent={(message) => {
                 onLearnSelf(message.senderId);
@@ -375,6 +380,9 @@ function SignInAgain({ base, onHold }: { base: Base; onHold: Hold }) {
   return <p className="note"><a href={signInHref(appHref(base, routeOf(window.location.pathname, base)))} target="_blank" rel="noopener">{t.compose.signInNewTab}</a></p>;
 }
 
+/** Told the texts whose lost answer the thread has made up for: they are written. */
+type Settled = (bodies: readonly string[]) => void;
+
 type ComposeProps = {
   readonly base: Base;
   readonly call: Api;
@@ -384,11 +392,12 @@ type ComposeProps = {
   readonly onSent: (message: Message) => void;
   /** It is not known whether the message arrived: the thread reads again and shows it if it did. */
   readonly onUnclear: () => void;
+  readonly settled: RefObject<Settled | null>;
   readonly onHold: Hold;
   readonly onSignedOut: () => void;
 };
 
-function Compose({ base, call, conversationId, shown, onSent, onUnclear, onHold, onSignedOut }: ComposeProps) {
+function Compose({ base, call, conversationId, shown, onSent, onUnclear, settled, onHold, onSignedOut }: ComposeProps) {
   const [signInAgain, setSignInAgain] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -396,9 +405,26 @@ function Compose({ base, call, conversationId, shown, onSent, onUnclear, onHold,
   const [said, setSaid] = useState("");
   const [alert, setAlert] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  /** The text the warning is about: sent, and it is not known whether it arrived. */
+  const lost = useRef<string | null>(null);
+
+  // The lost message is on the page: say so, and take it out of the field, or the next press would write it again. A text changed since stays.
+  useEffect(() => {
+    settled.current = (bodies) => {
+      if (lost.current !== null && bodies.includes(lost.current)) {
+        lost.current = null;
+        setAlert("");
+        setSignInAgain(false);
+        setSaid(t.compose.sent);
+      }
+      setText((now) => (bodies.includes(normalizeText(now)) ? "" : now));
+    };
+    return () => { settled.current = null; };
+  }, [settled]);
 
   const send = async () => {
     if (busy) return;
+    lost.current = null;
     const body = normalizeText(text);
     const local = textProblem(body);
     setSaid("");
@@ -409,6 +435,7 @@ function Compose({ base, call, conversationId, shown, onSent, onUnclear, onHold,
     const outcome = await sendMessage(call, conversationId, body, shown);
     setBusy(false);
     setSignInAgain(outcome.kind === "signedOut" && outcome.unconfirmed === true);
+    if (outcome.kind === "unknown" || ("unconfirmed" in outcome && outcome.unconfirmed)) lost.current = body;
     if (outcome.kind === "sent") {
       // The person may write on while the message is on its way: only the text that was sent is cleared.
       setText((now) => (now === text ? "" : now));

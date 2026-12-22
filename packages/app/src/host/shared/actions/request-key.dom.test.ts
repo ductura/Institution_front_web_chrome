@@ -335,13 +335,20 @@ describe("a write whose screen lists what was written", () => {
     return { keys, outcome };
   };
 
-  it("an answer about a record already on screen is an earlier write: this press is sent once more, with a new key", async () => {
-    const lost = await press([no(503)], []);
+  it("an answer about a record on screen before the key was first used is an earlier write: this press is sent once more, with a new key", async () => {
+    const lost = await press([no(503)], ["m1"]);
     const again = await press([written("m1"), written("m2")], ["m1"]);
     expect(again.keys).toHaveLength(2);
     expect(again.keys[0]).toBe(lost.keys[0]);
     expect(again.keys[1]).not.toBe(lost.keys[0]);
     expect(again.outcome).toEqual({ kind: "done", result: written("m2") });
+  });
+
+  it("an answer about a record that came on screen after the lost attempt is that attempt: it is not written twice", async () => {
+    const lost = await press([no(503)], []);
+    const again = await press([written("m1"), written("m2")], ["m1"]);
+    expect(again.keys).toEqual(lost.keys);
+    expect(again.outcome).toEqual({ kind: "done", result: written("m1") });
   });
 
   it("an answer about a record that is not on screen is a success at once", async () => {
@@ -363,7 +370,8 @@ describe("a write whose screen lists what was written", () => {
     releaseShown(operation, [{ id: "m2", content: { body: "Hvala." } }]);
     releaseShown(`${operation}:other`, [{ id: "m2", content: { body: "Da" } }]);
     expect((await press([no(503)], ["m1", "m2"])).keys[0]).toBe(first);
-    releaseShown(operation, [{ id: "m1", content: { body: "Da" } }, { id: "m3", content: { body: "Da" } }]);
+    expect(releaseShown(operation, [{ id: "m1", content: { body: "Da" } }, { id: "m3", content: { body: "Da" } }])).toEqual([{ body: "Da" }]);
+    expect(releaseShown(operation, [{ id: "m3", content: { body: "Da" } }])).toEqual([]);
     expect((await press([written("m4")], ["m1", "m2", "m3"])).keys[0]).not.toBe(first);
   });
 

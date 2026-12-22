@@ -87,9 +87,9 @@ export async function readThread(call: ConversationsCall, conversationId: string
 const messageWrite = (conversationId: string) => `messages.conversation-messages.post:${conversationId.toLowerCase()}`;
 const NONE: ReadonlySet<string> = new Set();
 
-/** After a refresh of a conversation: the student's own messages in it, so that a message whose answer was lost and which is now on screen counts as sent. */
-export function noteShown(conversationId: string, messages: readonly Message[], selfId: string): void {
-  releaseShown(messageWrite(conversationId), messages.filter((m) => m.senderId === selfId).map((m) => ({ id: m.messageId, content: { body: m.body } })));
+/** After a refresh of a conversation: the student's own messages in it, so that a message whose answer was lost and which is now on screen counts as sent. Gives back the texts settled this way. */
+export function noteShown(conversationId: string, messages: readonly Message[], selfId: string): string[] {
+  return releaseShown(messageWrite(conversationId), messages.filter((m) => m.senderId === selfId).map((m) => ({ id: m.messageId, content: { body: m.body } }))).map((settled) => settled.body);
 }
 
 /**

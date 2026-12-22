@@ -538,10 +538,10 @@ describe("MessagesView in the browser", () => {
   const conversation = () => {
     const stored: ReturnType<typeof msg>[] = [];
     const byKey = new Map<string, ReturnType<typeof msg>>();
-    const state = { lose: null as "after" | "before" | null, read: null as null | (() => Answer | Promise<Answer>) };
+    const state = { lose: null as "after" | "before" | null, read: null as null | ((answer: () => Answer) => Answer | Promise<Answer>) };
     const serve = threadServer(stored);
     const routes = teacherRoutes({
-      "messages.conversation-messages.get": (n, input) => (state.read ? state.read() as Answer : serve(n, input)),
+      "messages.conversation-messages.get": (n, input) => (state.read ? state.read(() => serve(n, input) as Answer) as Answer : serve(n, input)),
       "messages.conversation-messages.post": (_, input) => {
         const { body, requestKey } = input.body as { body: string; requestKey: string };
         const lost = state.lose;
@@ -571,6 +571,71 @@ describe("MessagesView in the browser", () => {
     await c.send("Da");
     expect(c.texts()).toEqual(["Da", "Vidimo se u utorak.", "Hvala.", "Da"]);
     expect(bodies()).toHaveLength(4);
+  });
+
+  it("once the thread shows the message whose answer was lost, the field is empty and it is said to be sent; a second press writes nothing", async () => {
+    const c = conversation();
+    await render(c.call, C1);
+    await c.send("Dobar dan.");
+    c.state.lose = "after";
+    await c.send("Da");
+    expect(bodies()).toEqual(["Dobar dan.", "Da"]);
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).toContain(t.compose.sent);
+    await click(button(t.compose.send));
+    await wait();
+    expect(c.texts()).toEqual(["Dobar dan.", "Da"]);
+  });
+
+  it("while the page does not know which messages are the person's own, a second press repeats the lost message and does not write it again", async () => {
+    const c = conversation();
+    await render(c.call, C1);
+    c.state.lose = "after";
+    await c.send("Da");
+    expect(bodies()).toEqual(["Da"]);
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("Da");
+    await click(button(t.compose.send));
+    await wait();
+    expect(c.texts()).toEqual(["Da"]);
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("");
+    expect(host.textContent).toContain(t.compose.sent);
+    await c.send("Da");
+    expect(c.texts()).toEqual(["Da", "Da"]);
+  });
+
+  it("a text changed before the thread shows the lost message stays, and is sent as a message of its own", async () => {
+    const c = conversation();
+    await render(c.call, C1);
+    await c.send("Dobar dan.");
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    c.state.lose = "after";
+    c.state.read = async (answer) => { await held; return answer(); };
+    await type(field(t.compose.label) as HTMLTextAreaElement, "Da");
+    await click(button(t.compose.send));
+    await type(field(t.compose.label) as HTMLTextAreaElement, "Da, dolazim.");
+    c.state.read = null;
+    await act(async () => { release(); });
+    await wait();
+    expect(bodies()).toEqual(["Dobar dan.", "Da"]);
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("Da, dolazim.");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    await click(button(t.compose.send));
+    await wait();
+    expect(c.texts()).toEqual(["Dobar dan.", "Da", "Da, dolazim."]);
+  });
+
+  it("the same message as an earlier one, with its answer lost, is written once more and only once", async () => {
+    const c = conversation();
+    await render(c.call, C1);
+    await c.send("Da");
+    c.state.lose = "after";
+    await c.send("Da");
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("");
+    await click(button(t.compose.send));
+    await wait();
+    expect(c.texts()).toEqual(["Da", "Da"]);
   });
 
   it.each([
