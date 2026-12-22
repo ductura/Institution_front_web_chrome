@@ -332,8 +332,8 @@
   .one .acts .pri { padding: 8px 11px; font-size: .86rem; }
 }
 @media (max-width: 640px) {
-  /* Keep the tap area at 44px around the package's 38px gold button. */
-  .one .acts .pri { min-height: 44px; padding-block: 6px; border-block: 3px solid transparent; background-clip: padding-box; box-shadow: none; }
+  /* Keep the tap area at 44px around the sample's 37px gold button (mobile.css 22). */
+  .one .acts .pri { min-height: 44px; padding-block: 6px; border-block: 3.5px solid transparent; border-radius: 8px / 11.5px; background-clip: padding-box; box-shadow: none; }
 }
 
 @media screen and (max-width: 920px) and (max-height: 540px) {
@@ -362,8 +362,8 @@
 .chipBtn { margin: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; min-block-size: 39px; }
 /* The sample's `.saved .icon { color: var(--green) }` and its gold `--btn` on "Predaj rad" (theme.css, both themes). */
 :root[data-editor-look] .one .savedChip:not([data-save="err"]) svg, :root[data-editor-look] .one .savedChip:not([data-save="err"]) svg * { stroke: var(--ogl-green); }
-:root[data-editor-look] .one .acts .pri { background: var(--ogl-btn); }
-:root[data-editor-look] .one .acts .pri:hover { background: var(--ogl-btn-hover); }
+:root[data-editor-look] .one .acts .pri { background-color: var(--ogl-btn); }
+:root[data-editor-look] .one .acts .pri:hover { background-color: var(--ogl-btn-hover); }
 .chipBtn:hover { color: var(--ink, inherit); }
 .chipBtn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
 /* ED-OGL-1: the sample's mobile.css head: brand 1.55rem from 1090 px, 1.32rem from 382 px; the role button keeps its eye only from 920 px (.role span). */
