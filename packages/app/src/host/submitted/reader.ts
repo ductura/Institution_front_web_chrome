@@ -1,7 +1,7 @@
 // The script of the submitted work's prototype (ductura/.github, prototipovi/editor-nastavnik-predano/dist/predaja/reader.js;
 // commit 35b3386b2b6656383099b9cffdf5d4da3e7bc539; the untouched original is in docs/uzori/predani-rad). The functions keep their names and order, so the two can be read
 // side by side. Only the joints differ: the data comes from the caller instead of a sample, the text of a paragraph from
-// our engine, and what belongs to one role only (review, private notes, letter) from `parts`, as student.js does it.
+// our engine, and what belongs to one role only (review, private notes, letter) is given in `parts`, as student.js does it.
 // Every value from the server goes through esc() or textContent, and nothing is kept in globals or in localStorage.
 import { GLYPHS, type Glyph } from "./glyphs";
 import { changed, counted, esc, quoted, shortDate, timeOf, wordDiff, words, type Anchor, type ReaderComment, type ReaderData } from "./reader-model";
@@ -207,8 +207,8 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   }
   function syncChapter() {
     if (mode === "receipt") return;
-    let n = 0; const top = flow.getBoundingClientRect().top, sections = all("[data-ch]");
-    sections.forEach((x) => { if (x.getBoundingClientRect().top <= top + Math.min(160, flow.clientHeight * .33)) n = Number(x.dataset.ch); });
+    let n = 0; const edge = flow.getBoundingClientRect().top, sections = all("[data-ch]");
+    sections.forEach((x) => { if (x.getBoundingClientRect().top <= edge + Math.min(160, flow.clientHeight * .33)) n = Number(x.dataset.ch); });
     if (flow.scrollTop > 0 && flow.scrollTop + flow.clientHeight >= flow.scrollHeight - 4) n = Number(sections.at(-1)?.dataset.ch ?? 0);
     if (n !== active) { active = n; positionSide(); }
   }
@@ -317,10 +317,10 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     if (placed && mode !== "receipt") { placed = false; ports.onReceiptShown?.(null); }
     if (mode === "read") manuscript(); else if (mode === "diff") difference(); else receipt();
   }
-  function view(m: Mode, top = true) {
+  function view(m: Mode, toStart = true) {
     if (popup.open) popup.close(); hideAside(); float.hidden = true; mode = m; el("return-spot").replaceChildren();
     mast(); bar(); draw();
-    if (top) flow.scrollTop = 0; syncChapter(); if (panel === "info") panel = "contents"; renderSide();
+    if (toStart) flow.scrollTop = 0; syncChapter(); if (panel === "info") panel = "contents"; renderSide();
   }
   /** `title`, `html` and `foot` are markup. */
   function dlg(title: string, html: string, foot = "", kind = "") {
@@ -391,8 +391,8 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     const rect = range.getBoundingClientRect();
     float.innerHTML = tools;
     float.hidden = false;
-    const top = rect.top - float.offsetHeight - 9;
-    float.style.top = (top < 58 ? Math.min(rect.bottom + 8, innerHeight - float.offsetHeight - 12) : top) + "px";
+    const above = rect.top - float.offsetHeight - 9;
+    float.style.top = (above < 58 ? Math.min(rect.bottom + 8, innerHeight - float.offsetHeight - 12) : above) + "px";
     float.style.left = Math.max(6, Math.min(innerWidth - float.offsetWidth - 6, (rect.left + rect.right - float.offsetWidth) / 2)) + "px";
   }
   /** The prototype redraws a part with innerHTML; the control that did it must keep the keyboard focus. */
@@ -508,11 +508,11 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     /** New data in the same reading: the place, the open panel and an open dialog stay. */
     update(next: ReaderData) {
       if (next === data) return;
-      const top = flow.scrollTop;
+      const kept = flow.scrollTop;
       data = next;
       if (!versionOf(from) || from >= data.revision) from = earlier().at(-1)?.revision ?? 0;
       mast(); bar(); draw(); renderSide();
-      flow.scrollTop = top; syncChapter();
+      flow.scrollTop = kept; syncChapter();
     },
     destroy() {
       off.abort();
@@ -539,7 +539,7 @@ export type ReaderKit = {
   readonly esc: typeof esc; readonly I: typeof I; readonly B: typeof B; readonly IB: typeof IB; readonly H: typeof H; readonly btn: typeof btn; readonly option: typeof option;
   readonly dlg: (title: string, html: string, foot?: string, kind?: string) => void;
   readonly message: (text: string, sticky?: boolean) => void;
-  readonly view: (mode: Mode, top?: boolean) => void;
+  readonly view: (mode: Mode, toStart?: boolean) => void;
   readonly showPanel: (id: string) => void;
   readonly hideAside: () => void;
   readonly renderSide: () => void;

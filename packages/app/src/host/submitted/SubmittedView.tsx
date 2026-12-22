@@ -38,7 +38,7 @@ export default function SubmittedView({ ref, data, ports, parts }: SubmittedView
     reader.current = made;
     return () => { reader.current = null; made.destroy(); };
   }, []);
-  useEffect(() => { start.current.data = data; reader.current?.update(data); }, [data]);
+  useEffect(() => { start.current = { ...start.current, data }; reader.current?.update(data); }, [data]);
   useImperativeHandle(ref, () => ({ show: (id) => reader.current?.show(id), hide: () => reader.current?.hide() }), []);
 
   return <div ref={root} data-predani-rad=""><div ref={body} data-predani-tijelo="" /></div>;
