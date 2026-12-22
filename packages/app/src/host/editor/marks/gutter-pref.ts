@@ -1,10 +1,10 @@
 // Prototype toolbar2.js 124 `t2Gut` ("Rub lista s oznakama"): the margin gutter of marks and page estimates can be
-// turned off. On unless the person chose otherwise; kept in this browser as the page estimate is.
+// turned on. Off unless the person chose otherwise (Daniel 19. 12.: the marks in the text are enough); kept in this browser.
 const KEY = "ductura:editor:gutter";
 const EVENT = "ductura:gutter";
 
 export function readGutter(): boolean {
-  try { return window.localStorage.getItem(KEY) !== "0"; } catch { return true; }
+  try { return window.localStorage.getItem(KEY) === "1"; } catch { return false; }
 }
 
 export function keepGutter(on: boolean): void {

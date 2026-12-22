@@ -21,7 +21,8 @@
   ],
   "adu-montaza-diplomski": [
     "justify",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "adu-produkcija-diplomski": [
     "font",
@@ -136,7 +137,8 @@
   ],
   "alu-konzerviranje-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "alu-konzerviranje-seminarski": [
     "toc",
@@ -166,7 +168,8 @@
     "paper-size"
   ],
   "apuri-zavrsni": [
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "arca-ikmp-seminarski": [
     "paper-size"
@@ -195,7 +198,8 @@
   ],
   "aspira-diplomski": [
     "margins",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "aspira-diplomski-en": [
     "margins",
@@ -203,7 +207,8 @@
   ],
   "aspira-zavrsni": [
     "margins",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "aspira-zavrsni-en": [
     "margins",
@@ -219,7 +224,8 @@
   ],
   "biolos-diplomski": [
     "justify",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "biolos-zavrsni": [
     "justify",
@@ -293,7 +299,8 @@
   ],
   "efos-seminarski": [
     "justify",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "efos-specijalisticki": [
     "justify",
@@ -307,7 +314,8 @@
   ],
   "efri-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "efri-doktorski": [
     "font",
@@ -323,11 +331,13 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "efri-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "efst-diplomski": [
     "paper-size",
@@ -364,7 +374,8 @@
   "efzg-seminarski": [
     "font",
     "justify",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "efzg-specijalisticki": [
     "page-numbers"
@@ -455,7 +466,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fer-zavrsni": [
     "font",
@@ -516,33 +528,39 @@
   "ffos-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-germanistika-diplomski": [
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-germanistika-zavrsni": [
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-informatologija-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-informatologija-seminarski": [
     "margins",
-    "paper-size"
+    "paper-size",
+    "required-sections"
   ],
   "ffos-informatologija-zavrsni": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-jezikoslovlje-doktorski": [
     "paper-size",
@@ -560,26 +578,31 @@
   "ffos-povijest-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-povijest-zavrsni": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-psihologija-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-psihologija-zavrsni": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffos-zavrsni": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffpu-diplomski": [
     "justify",
@@ -591,7 +614,8 @@
   ],
   "ffri-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffri-doktorski": [
     "font",
@@ -601,17 +625,20 @@
   ],
   "ffri-germanistika-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffri-germanistika-seminarski": [
     "toc"
   ],
   "ffri-germanistika-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffri-kroatistika-zavrsni": [
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "ffri-kulturalni-diplomski": [
     "toc",
@@ -642,7 +669,8 @@
     "page-numbers"
   ],
   "ffri-zavrsni": [
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "ffrz-bakalaureatski": [
     "justify"
@@ -657,16 +685,19 @@
   ],
   "ffst-diplomski": [
     "margins",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "ffst-zavrsni": [
     "margins",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "ffzg-arheologija-graduate": [
     "justify",
     "paper-size",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ffzg-arheologija-seminarski": [
     "justify",
@@ -700,17 +731,20 @@
     "paper-size"
   ],
   "ffzg-kroatistika-graduate": [
-    "paper-size"
+    "paper-size",
+    "required-sections"
   ],
   "ffzg-lingvistika-diplomski": [
     "paper-size",
     "toc"
   ],
   "ffzg-pedagogija-graduate": [
-    "paper-size"
+    "paper-size",
+    "required-sections"
   ],
   "ffzg-povijest-umjetnosti-diplomski": [
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "ffzg-psihologija-diplomski": [
     "justify",
@@ -725,7 +759,8 @@
   ],
   "ffzg-sociologija-diplomski": [
     "paper-size",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "ffzg-svedski-zavrsni": [
     "justify",
@@ -785,7 +820,8 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fizri-doktorski": [
     "font",
@@ -798,14 +834,16 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fkit-diplomski": [
     "font",
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fkit-doktorski": [
     "font",
@@ -817,7 +855,8 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fmtu-diplomski": [
     "toc",
@@ -858,7 +897,8 @@
   ],
   "foozos-vuoou-specijalisticki": [
     "margins",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "foozpu-diplomski": [
     "justify",
@@ -956,7 +996,8 @@
   "fpzpu-zavrsni": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fsb-diplomski": [
     "font",
@@ -981,7 +1022,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fsb-polimeri-seminarski": [
     "font",
@@ -994,7 +1036,8 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fsb-zavrsni": [
     "font",
@@ -1022,11 +1065,13 @@
   ],
   "fzsri-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "fzsri-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "geof-diplomski": [
     "font",
@@ -1136,7 +1181,8 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "inf-doktorski": [
     "font",
@@ -1151,7 +1197,8 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "iv-diplomski": [
     "justify",
@@ -1177,7 +1224,8 @@
   "kbfdj-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "kbfst-diplomski": [
     "margins",
@@ -1247,7 +1295,8 @@
   "libertas-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "libertas-diplomski-en": [
     "justify",
@@ -1259,13 +1308,15 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "libertas-zavrsni": [
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "libertas-zavrsni-en": [
     "margins",
@@ -1276,7 +1327,8 @@
   "logri-diplomski": [
     "font",
     "paper-size",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "logri-seminarski": [
     "font",
@@ -1329,7 +1381,8 @@
   ],
   "medri-doktorski": [
     "justify",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "medri-farmacija-diplomski": [
     "font",
@@ -1397,7 +1450,8 @@
     "line-spacing",
     "margins",
     "justify",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "mev-diplomski": [
     "toc",
@@ -1479,7 +1533,8 @@
     "margins",
     "justify",
     "paper-size",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "par-diplomski": [
     "font",
@@ -1529,7 +1584,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "pfri-zavrsni": [
     "paper-size",
@@ -1687,7 +1743,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "pravos-zavrsni": [
     "justify",
@@ -1722,15 +1779,18 @@
   ],
   "ptfos-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "pvzg-specijalisticki": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "pvzg-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "radno-socijalno-pravo": [
     "font",
@@ -1784,7 +1844,8 @@
   "securus-zavrsni": [
     "line-spacing",
     "justify",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "sfzg-diplomski": [
     "paper-size"
@@ -1795,6 +1856,7 @@
     "toc"
   ],
   "simet-zavrsni": [
+    "line-spacing",
     "margins",
     "justify",
     "toc"
@@ -1806,23 +1868,28 @@
   ],
   "sois-ft-vojno-inzenjerstvo-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "sois-ft-vojno-inzenjerstvo-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "sois-ft-vojno-pomorstvo-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "sois-ft-vojno-vodjenje-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "sois-ft-vojno-vodjenje-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "sumfak-diplomski": [
     "paper-size"
@@ -1907,7 +1974,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "ufzg-diplomski": [],
   "ufzg-doktorski": [
@@ -1962,7 +2030,8 @@
     "line-spacing",
     "margins",
     "justify",
-    "paper-size"
+    "paper-size",
+    "required-sections"
   ],
   "unidu-fepr-seminarski": [
     "font",
@@ -1974,17 +2043,20 @@
   ],
   "unidu-komunikologija-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unidu-komunikologija-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unidu-marikultura-diplomski": [
     "margins",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unidu-povijest-zavrsni": [
     "paper-size",
@@ -2003,11 +2075,13 @@
   ],
   "unidu-umjetnost-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unidu-umjetnost-zavrsni": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unin-biomedicina-diplomski": [
     "paper-size",
@@ -2043,48 +2117,64 @@
     "page-numbers"
   ],
   "unisb-btho-diplomski": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-btho-zavrsni": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-odhz-diplomski": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-odhz-zavrsni": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-sfsb-diplomski": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-sfsb-zavrsni": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-teho-diplomski": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
     "page-numbers"
   ],
   "unisb-teho-zavrsni": [
+    "font",
+    "line-spacing",
     "justify",
     "paper-size",
     "toc",
@@ -2095,14 +2185,16 @@
     "font-size",
     "line-spacing",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-arheologija-zavrsni": [
     "font",
     "font-size",
     "line-spacing",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-ekologija-diplomski": [
     "margins",
@@ -2116,7 +2208,8 @@
   ],
   "unizd-etnologija-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-filozofija-diplomski": [
     "font",
@@ -2126,7 +2219,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-filozofija-zavrsni": [
     "font",
@@ -2136,7 +2230,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-francuski-diplomski": [
     "font",
@@ -2146,27 +2241,32 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-francuski-seminarski": [
     "paper-size",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "unizd-geografija-diplomski": [
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-germanistika-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-germanistika-zavrsni": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-hispanistika-diplomski": [
     "paper-size",
@@ -2177,7 +2277,8 @@
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-informacijske-zavrsni": [
     "margins",
@@ -2198,7 +2299,8 @@
   "unizd-pedagogija-diplomski": [
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-pomorski-diplomski": [
     "margins",
@@ -2216,7 +2318,8 @@
     "line-spacing",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-povijest-umj-diplomski": [
     "toc",
@@ -2232,12 +2335,14 @@
     "line-spacing",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-psihologija-diplomski": [
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-psihologija-zavrsni": [
     "justify",
@@ -2256,7 +2361,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-tko-diplomski": [
     "justify",
@@ -2272,21 +2378,24 @@
   ],
   "unizd-ucitelji-diplomski": [
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-zdravstvo-diplomski": [
     "line-spacing",
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "unizd-zdravstvo-zavrsni": [
     "line-spacing",
     "margins",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "vef-diplomski": [
     "margins",
@@ -2347,7 +2456,8 @@
     "font",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "vkjs-diplomski": [
     "toc",
@@ -2378,12 +2488,14 @@
   "vsig-diplomski": [
     "justify",
     "paper-size",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "vsig-zavrsni": [
     "justify",
     "paper-size",
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "vsite-diplomski": [
     "font",
@@ -2392,7 +2504,8 @@
     "margins",
     "justify",
     "paper-size",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "vsite-zavrsni": [
     "font",
@@ -2401,13 +2514,15 @@
     "margins",
     "justify",
     "paper-size",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "vss-diplomski": [
     "toc"
   ],
   "vss-zavrsni": [
-    "toc"
+    "toc",
+    "required-sections"
   ],
   "vub-diplomski": [
     "toc",
@@ -2450,7 +2565,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "vuka-poslovni-opci-akademski-rad": [
     "font",
@@ -2473,7 +2589,8 @@
     "justify",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "vuka-prehrambena-zavrsni": [
     "font",
@@ -2554,7 +2671,8 @@
     "margins",
     "paper-size",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "zsem-zavrsni": [
     "margins",
@@ -2570,12 +2688,14 @@
     "font",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ],
   "zvu-zavrsni": [
     "font",
     "justify",
     "toc",
-    "page-numbers"
+    "page-numbers",
+    "required-sections"
   ]
 }

@@ -9,7 +9,7 @@ import { annotationLabel, characters } from "@/components/replay/replay-view";
 import { pasted, type Histories, type SessionPiece } from "./video";
 import type { SessionSpan } from "./model";
 
-export type PinKind = "type" | "paste" | "delete" | "replace" | "format";
+export type PinKind = "studio" | "type" | "paste" | "delete" | "replace" | "format";
 
 export type ChangeGroup = {
   /** The first change of the group; it names the group. */
@@ -43,7 +43,8 @@ export function changeTexts(histories: Histories): Map<number, Text> {
 }
 
 /** A paste is put in from outside; text over text is a replacement; only taken out is a deletion; the rest is typing. */
-export function pinKindOf(change: Pick<ReplayPlayerChange, "source" | "kind">, text: Text | undefined): PinKind {
+export function pinKindOf(change: Pick<ReplayPlayerChange, "source" | "kind" | "studio">, text: Text | undefined): PinKind {
+  if (change.studio) return "studio";
   const removed = text?.removed ?? "";
   const inserted = text?.inserted ?? "";
   if (inserted !== "" && pasted(change.source)) return removed !== "" ? "replace" : "paste";
@@ -60,7 +61,7 @@ const mergeable = (kind: PinKind): boolean => kind === "type" || kind === "delet
  * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone.
  */
 export function groupChanges(
-  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[],
+  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[],
 ): ChangeGroup[] {
   const groups: ChangeGroup[] = [];
   let s = 0;
@@ -74,6 +75,11 @@ export function groupChanges(
     const before = groups[groups.length - 1];
     // Never merge an attributed event into neighbouring keystrokes, even when only one letter changed.
     const annotation = annotationLabel(c);
+    if (c.studio === "continuation" && before?.kind === "studio" && before.last === c.index - 1 && before.session === session) {
+      before.last = c.index;
+      before.inserted += text?.inserted ?? "";
+      continue;
+    }
     if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
@@ -120,7 +126,7 @@ export function insertedUpTo(group: ChangeGroup, n: number, texts: ReadonlyMap<n
   return out;
 }
 
-export type WordKind = "text" | "paste" | "delete";
+export type WordKind = "studio" | "text" | "paste" | "delete";
 export type WordItem = { text: string; kind: WordKind; first: number; last: number };
 /** The words of one session (or of the whole work), a row for each paragraph the words run through. */
 export type WordRows = { session: number | null; rows: WordItem[][]; total: number };

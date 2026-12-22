@@ -78,6 +78,33 @@ const twoChapters = () => {
   return host;
 };
 
+it.each(["a", "b", "c"] as const)("layout %s: student can reach every first-level chapter and nested heading", (layout) => {
+  const host = twoChapters();
+  const editor = local.editor as Editor;
+  const heading = (level: number, title: string, n: number) => ({
+    type: "heading", attrs: { level, nodeId: `00000000-0000-4000-8000-00000000001${n}` }, content: [{ type: "text", text: title }],
+  });
+  const chapters = [heading(1, "Uvod", 1), heading(2, "Cilj", 2), heading(1, "Metoda", 3)];
+  editor.commands.setContent({ type: "doc", content: chapters });
+  const close = vi.fn();
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={close} sections={{ workTitle: "Ogledni rad" }} />));
+  const links = () => [...host.querySelectorAll<HTMLButtonElement>(".outline__link")];
+  expect(links().map(link => link.querySelector(".rt")?.textContent)).toEqual(["Uvod", "Cilj", "Metoda"]);
+  for (const index of chapters.keys()) {
+    act(() => links()[index]!.click());
+    expect(editor.state.selection.$from.parent.attrs.nodeId).toBe(editor.state.doc.child(index).attrs.nodeId);
+  }
+  expect(close).toHaveBeenCalledTimes(3);
+  expect(host.querySelector(`button[aria-label="${t.chapterActions("Cilj")}"]`)).not.toBeNull();
+
+  act(() => root!.render(null));
+  editor.commands.setContent({ type: "doc", content: chapters.filter(h => h.attrs.level === 1) });
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={close} />));
+  expect(links().map(link => link.querySelector(".rt")?.textContent)).toEqual(["Uvod", "Metoda"]);
+  expect(host.querySelector("nav .rail-empty, [data-start-wizard]")).toBeNull();
+  expect(host.querySelector(".outline__add")).not.toBeNull();
+});
+
 it("offers the chapter dialog only while the sheet accepts changes, even with no outline mounted", () => {
   const host = twoChapters();
   const editor = local.editor as Editor;
@@ -158,6 +185,25 @@ it("draws the faculty card only when it has a title, and a percent chip only on 
   expect(host.querySelector("[data-rail-faculty] small")?.textContent).toBe("Esej");
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ faculty: { title: "  " } }} />));
   expect(host.querySelector("[data-rail-faculty]")).toBeNull();
+});
+
+// ED-LIJEVO-ZAGLAVLJE (sample `.institution`): with `works` the card is a button that opens that dialog; it closes again.
+it("opens the works dialog from the faculty card when the host gives one", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ faculty: { title: "Ogledni fakultet", program: "Kolegij A", href: "/aplikacija/student/moji-radovi",
+      works: (close) => <div role="dialog" aria-label="Moji radovi"><button type="button" onClick={close}>Zatvori</button></div> } }} />));
+  expect(host.querySelector("a[data-rail-faculty]")).toBeNull();
+  const card = host.querySelector<HTMLButtonElement>("button[data-rail-faculty]")!;
+  expect(card.getAttribute("aria-haspopup")).toBe("dialog");
+  expect(card.title).toBe(leftHr.faculty("Ogledni fakultet"));
+  expect(card.querySelector("b")?.textContent).toBe("Ogledni fakultet");
+  expect(document.querySelector('[role="dialog"][aria-label="Moji radovi"]')).toBeNull();
+  act(() => card.click());
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Moji radovi"]')!;
+  expect(dialog).not.toBeNull();
+  act(() => dialog.querySelector("button")!.click());
+  expect(document.querySelector('[role="dialog"][aria-label="Moji radovi"]')).toBeNull();
 });
 
 // STUD-2 (package): the subchapters start folded and no row carries a caret; the chapter's row opens them, and only then
@@ -311,6 +357,23 @@ it("layout a: the \"Literatura\" row shows only with a reference list and leads 
   expect(jumped).toHaveBeenCalled();
 });
 
+it.each(["a", "b", "c"] as const)("layout %s keeps a Literatura chapter and a distinct link to the generated sources", (layout) => {
+  const host = twoChapters();
+  const editor = local.editor as Editor;
+  expect(insertChapter(editor, "Literatura", 2, "end")).toBe(true);
+  const list = document.createElement("section");
+  list.setAttribute("data-sheet-bibliography", "");
+  list.scrollIntoView = vi.fn();
+  document.body.append(list);
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined} sections={{}} />));
+  expect(host.querySelectorAll(".outline__link")).toHaveLength(3);
+  expect(host.querySelector(".outline")?.textContent).toContain("Literatura");
+  const row = host.querySelector<HTMLButtonElement>('[data-rail-row="literature"]')!;
+  expect(row.textContent).toBe("Popis izvora");
+  act(() => row.click());
+  expect(list.scrollIntoView).toHaveBeenCalledOnce();
+});
+
 // STUD-2 (package rows "Struktura rada", "Moje bilješke", "Povijest rada"): every part keeps its id and lands in one of the three.
 it("layout a: the parts sit under the package's three rows, and a reveal opens the row too", () => {
   const host = twoChapters();
@@ -404,4 +467,49 @@ it("the Prikaz menu: picking a way of listing reports it and closes the menu", (
   act(() => second.click());
   expect(picked).toEqual(["b"]);
   expect(view.open).toBe(false);
+});
+
+it("replaces the empty rail on live updates and closes the mobile panel before following the heading", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const closed = vi.fn();
+  const jump = vi.fn();
+  const draw = (id: string) => act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={closed}
+    sections={{ reader: { jump, headings: id ? [{ id, title: "Uvod", number: "1", level: 2, pos: 0 }] : [] } }} />));
+  draw("");
+  expect(host.querySelector(".outline__link")).toBeNull();
+  draw("first");
+  draw("updated");
+  const button = host.querySelector<HTMLButtonElement>(".outline__link")!;
+  expect(button.textContent).toContain("Uvod");
+  act(() => button.click());
+  expect(closed).toHaveBeenCalledOnce();
+  await new Promise(requestAnimationFrame);
+  expect(jump).toHaveBeenCalledWith("updated");
+  expect(host.querySelector("[role=progressbar]")).toBeNull();
+  expect(host.querySelector(".outline__add")).toBeNull();
+});
+
+it("keeps all first-level reader chapters and jumps to each stable destination", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const jump = vi.fn();
+  const headings = [
+    { id: "uvod", level: 1, title: "Uvod", number: "1", pos: 0 },
+    { id: "cilj", level: 2, title: "Cilj", number: "1.1", pos: 1 },
+    { id: "metoda", level: 1, title: "Metoda", number: "2", pos: 2 },
+  ] as const;
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ reader: { jump, headings: [...headings] } }} />));
+  const links = Array.from(host.querySelectorAll<HTMLButtonElement>(".outline__link"));
+  expect(links.map(link => link.querySelector(".rt")?.textContent)).toEqual(headings.map(h => h.title));
+  for (const link of links) act(() => link.click());
+  await new Promise(requestAnimationFrame);
+  expect(jump.mock.calls.map(([id]) => id)).toEqual(headings.map(h => h.id));
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ reader: { jump, headings: headings.filter(h => h.level === 1) } }} />));
+  expect(host.querySelectorAll(".outline__link")).toHaveLength(2);
+  expect(host.querySelector("nav .rail-empty")).toBeNull();
 });

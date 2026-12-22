@@ -45,11 +45,12 @@ export function groupEntries<T extends { read: boolean; at?: string | undefined 
 /** Lines about the same thing (one place, one kind) in one card (Daniel 3. 12.): the newest leads, the rest open under it. */
 export type Bundle<T> = { head: T; rest: T[]; read: boolean };
 
-export function bundleEntries<T extends { read: boolean; href: string; kind?: string | undefined }>(entries: readonly T[]): Bundle<T>[] {
+export function bundleEntries<T extends { read: boolean; href: string; kind?: string | undefined; subject?: string; archivable?: boolean | undefined }>(entries: readonly T[]): Bundle<T>[] {
   const out: Bundle<T>[] = [];
   const byKey = new Map<string, Bundle<T>>();
   for (const entry of entries) {
-    const key = `${entry.kind ?? ""} ${entry.href}`;
+    // Group actions must never include a neighbour that cannot be archived.
+    const key = JSON.stringify([entry.kind, entry.href, entry.subject, entry.archivable !== false]);
     const found = byKey.get(key);
     if (found === undefined) {
       const bundle = { head: entry, rest: [], read: entry.read };

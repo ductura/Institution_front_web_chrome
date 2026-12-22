@@ -13,22 +13,24 @@ import {
   type Draft, type DraftErrors, type DraftMilestone, type Submits, type TemplateVersion,
 } from "./model";
 import { readTemplate, saveTemplate, type TemplateRead } from "./read";
+import { useRegion } from "../../settings/region/use-region";
+import type { Stamp } from "../../settings/region/region";
 
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
-const versionLine = (v: TemplateVersion) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date.format(new Date(v.effectiveFrom)));
+const versionLine = (v: TemplateVersion, date: Stamp["date"]) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date(v.effectiveFrom));
 
-const historyColumns: DataTableColumn<TemplateVersion>[] = [
+const historyColumns = (date: Stamp["date"]): DataTableColumn<TemplateVersion>[] => [
   { id: "version", header: t.colVersion, cell: (v) => v.version, numeric: true, rowHeader: true },
-  { id: "from", header: t.colFrom, cell: (v) => date.format(new Date(v.effectiveFrom)) },
+  { id: "from", header: t.colFrom, cell: (v) => date(v.effectiveFrom) },
   { id: "count", header: t.colCount, cell: (v) => v.milestones.length, numeric: true },
   { id: "final", header: t.colFinal, cell: (v) => (v.requireFinalStageApproval ? t.yes : t.no) },
 ];
 
 function Current({ version }: { version: TemplateVersion | null }) {
+  const { date } = useRegion("hr");
   if (version === null) return <Card title={t.currentHeading} level={2}><p>{t.noVersion}</p></Card>;
   return (
     <Card title={t.currentHeading} level={2}>
-      <p>{versionLine(version)}</p>
+      <p>{versionLine(version, date)}</p>
       {version.milestones.length === 0 ? <p>{t.noMilestones}</p> : (
         <ol>
           {version.milestones.map((m, i) => (
@@ -125,6 +127,7 @@ function TemplateForm({ current, onSaved, onStale, onRefused }: {
  * institution.milestone-template.get/.put. Saving sends `expectedVersion`; a 409 reloads the version in force.
  */
 export default function MilestoneTemplatePage() {
+  const { date } = useRegion("hr");
   const { base } = useHost();
   const [read, setRead] = useState<TemplateRead | { kind: "loading" }>({ kind: "loading" });
   const [notice, setNotice] = useState<string | null>(null);
@@ -167,7 +170,7 @@ export default function MilestoneTemplatePage() {
       {read.versions.length > 0 && (
         <Card title={t.historyHeading} level={2}>
           <DataTable
-            caption={t.historyCaption} columns={historyColumns}
+            caption={t.historyCaption} columns={historyColumns(date)}
             rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
           />
         </Card>

@@ -9,6 +9,12 @@ export const enrolText = {
   openAssignment: "Otvori zadatak",
   noAssignment: "Upisani ste u kolegij, ali u njemu zasad nema otvorenog zadatka. Kad ga nastavnik objavi, vratite se na ovu stranicu.",
   another: "Upiši drugi kolegij",
+  // STE-UPS-1: the confirmation before the enrolment names the course.
+  confirmTitle: "Provjerite kolegij",
+  confirmQuestion: "Upisujete kolegij {course}. Je li to taj kolegij?",
+  confirmYes: "Da, upiši me",
+  confirmNo: "Ne, vrati me",
+  hint: "Upišite kod ili zalijepite poveznicu iz QR koda. Razmaci, crtice i velika ili mala slova nisu bitni.",
 };
 
 export const noticeText = {

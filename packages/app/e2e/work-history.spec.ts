@@ -2,7 +2,7 @@
 // the same dialog: the list "Poslane verzije", one version only for
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
-import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -123,6 +123,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await setTheme(page, theme);
       await openHistory(page);
       await expect(dialog.getByRole("alert")).toHaveText("Verzije trenutačno nije moguće dohvatiti. Tekst na ovom uređaju je netaknut.");
+      // The error can arrive while the whole dialog is still fading in.
+      await settle(page);
       await axe(page, info, `work-history-error-${width}-${theme}`);
       const before = asked.length;
       answer.now = versions([]);

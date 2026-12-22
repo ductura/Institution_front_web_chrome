@@ -7,6 +7,8 @@ import { copiedFrontAliases } from "../../../../src/components/vitest.alias.ts";
 const require = createRequire(import.meta.url);
 const vite = createRequire(require.resolve("vitest")).resolve("vite");
 const { build } = await import(pathToFileURL(vite).href);
+const teacher = process.argv[2] === "teacher";
+const notifications = process.argv[2] === "notifications";
 const editor = process.argv[2] === "editor";
 const fixture = "../../../../src/components/editor/layout-prefs/browser/";
 await build({
@@ -16,8 +18,9 @@ await build({
   plugins: [{
     name: "offline-replay",
     load(id) {
-      if (editor) {
-        if (id.endsWith("/client/api.ts")) return "export const createApi = () => { throw Error('Offline test'); };";
+      if (teacher || notifications || editor) {
+        if (id.endsWith("/client/api.ts")) return "export const createApi = () => { throw Error('Offline test'); }; export const browserTransport = createApi, goToSignIn = createApi;";
+        if (teacher || notifications) return;
         if (id.endsWith("/editor/LocalDocument.tsx")) return `export * from "${fileURLToPath(new URL(fixture + "provider.ts", import.meta.url)).replaceAll("\\", "/")}";`;
         for (const panel of ["LeftPanel", "RightPanel"]) {
           if (id.endsWith("/layout-prefs/" + panel + ".tsx")) return `export const ${panel} = () => null;`;
@@ -42,7 +45,7 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
   build: {
     minify: true, target: "safari17", outDir: "test-results/browserstack",
-    lib: { entry: fileURLToPath(new URL(editor ? "./iphone.tsx" : "./player.ts", import.meta.url)), formats: ["iife"],
+    lib: { entry: fileURLToPath(new URL(teacher ? "./teacher.tsx" : notifications ? "./notifications.tsx" : editor ? "./iphone.tsx" : "./player.ts", import.meta.url)), formats: ["iife"],
       name: "DucturaTest", fileName: () => "player.js", cssFileName: "player" },
   },
 });

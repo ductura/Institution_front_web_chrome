@@ -24,7 +24,8 @@ export function paceView(body: PaceBody, liveWords?: number | null): PaceView {
   const pace = body.pace;
   const min = body.scope.wordMin;
   if (pace.status === "no_scope") return { state: "noScope", line: t.noScope, remaining: null };
-  if (pace.status === "unavailable") return { state: "unavailable", line: t.unavailable, remaining: null };
+  // WEB-PREGLED-PRAZNA-STANJA: no pace from the server is no line, not a sentence saying so.
+  if (pace.status === "unavailable") return { state: "unavailable", line: "", remaining: null };
   if (min !== null && liveWords !== undefined && liveWords !== null) {
     const left = Math.max(0, min - liveWords);
     if (left === 0) return { state: "reached", line: t.reached, remaining: null };

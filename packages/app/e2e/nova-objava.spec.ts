@@ -96,9 +96,18 @@ test("teacher: a refused post is said and not shown as sent; the text stays for 
 });
 
 test("teacher: on the group's page the announcement is for that group only", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
   const server = await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
   await page.getByRole("button", { name: "Nova objava" }).click();
+  const dialog = page.getByRole("dialog");
+  for (const field of ["Naslov", "Tekst objave"]) {
+    const control = dialog.getByLabel(field, { exact: true });
+    expect(await control.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  }
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await dialog.locator("header").evaluate(el => el.getBoundingClientRect().right
+    - el.nextElementSibling!.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
   await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa A");
   await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
   await page.getByLabel("Naslov", { exact: true }).fill("Za grupu A");
@@ -159,8 +168,11 @@ test("student: the course page lists the announcements, the bell has the line an
   expect(await axe(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" }).click();
-  await expect(page.getByRole("link", { name: /Nova obavijest kolegija/ })).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}`);
+  const link = page.getByRole("link", { name: /Nova obavijest kolegija/ });
+  await expect(link).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}#objava-${A1}`);
   expect(await axe(page)).toEqual([]);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Promjena termina" })).toBeInViewport();
 });
 
 test("student: a failed read says unavailable, never that there are none", async ({ page }) => {
@@ -170,3 +182,26 @@ test("student: a failed read says unavailable, never that there are none", async
   await expect(page.getByText("još nije objavio obavijest")).toHaveCount(0);
   await expect(page.getByTestId("objave-popis").getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
 });
+
+for (const width of [320, 390]) {
+  test(`student: the bell opens an older announcement at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await student(page, []);
+    await page.route(`**/api/v1/student/courses/${COURSE}/announcements**`, route => {
+      const older = new URL(route.request().url()).searchParams.get("before") === A2;
+      return route.fulfill(json({
+        courseId: COURSE, announcements: [older ? announcement(A1, "Promjena termina") : announcement(A2, "Druga obavijest")],
+        nextBefore: older ? null : A2,
+      }));
+    });
+    await page.goto("/aplikacija/student/moji-zadaci");
+    await page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" }).click();
+    const link = page.getByRole("link", { name: /Nova obavijest kolegija/ });
+    await expect(link).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}#objava-${A1}`);
+    await link.click();
+    const heading = page.getByRole("heading", { name: "Promjena termina" });
+    await expect(heading).toBeInViewport();
+    await expect(heading).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

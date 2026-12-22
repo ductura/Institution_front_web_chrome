@@ -4,7 +4,7 @@
 // ED-PIKSEL: as the prototype's `#sheet.pg`, the sheet's padding IS the page's margins, so one centimetre is the sheet's width
 // over the 21 cm of an A4 page; the geometry is set as `--pg-*` on the sheet (`article[data-paged]`) and the look follows from
 // those (Paged.module.css, shell/prototype-look.css).
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 
@@ -67,6 +67,53 @@ function openCoverData() {
  */
 export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
 
+/** Hiding the A4 cover on a phone does not remove it from the faculty's numbering. */
+export function sheetLabels(mode: PageView, format: PageFormat, pages: number, intro: number | undefined, contents: boolean) {
+  return pageNumbers(pages, intro, format, mode === "a4", contents);
+}
+
+/** Canvas decoding and table layout can finish without a document transaction.
+ * Observe only those top-level blocks: measuring the gaps themselves would trigger another draw. */
+export function watchMedia(dom: HTMLElement, changed: () => void) {
+  if (typeof ResizeObserver === "undefined") return () => {};
+  const resize = new ResizeObserver(changed);
+  const media = (node: Node): node is HTMLElement => node instanceof HTMLElement && node.matches('figure[data-image], [data-atom="table"]');
+  const added = (node: Node) => { if (media(node)) resize.observe(node); };
+  dom.childNodes.forEach(added);
+  const children = new MutationObserver((records) => {
+    for (const record of records) {
+      record.removedNodes.forEach((node) => { if (media(node)) resize.unobserve(node); });
+      record.addedNodes.forEach(added);
+    }
+  });
+  children.observe(dom, { childList: true });
+  return () => { children.disconnect(); resize.disconnect(); };
+}
+
+/** Before zoom changes the line wrapping, remember a visible caret or a point in the text
+ * being read. Adjust only this scrollport after pagination. Do not move the selection. */
+export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
+  const box = port.getBoundingClientRect();
+  const text = view.dom.getBoundingClientRect();
+  const visibleTop = Math.max(box.top, text.top);
+  const bottom = Math.min(box.bottom, text.bottom);
+  const left = Math.max(box.left, text.left);
+  const right = Math.min(box.right, text.right);
+  if (bottom <= visibleTop || right <= left || view.composing) return;
+  const { doc, selection } = view.state;
+  const caret = view.hasFocus() ? view.coordsAtPos(selection.head) : null;
+  const atCaret = caret && caret.bottom > visibleTop && caret.top < bottom;
+  if (!atCaret && port.scrollTop === 0) return;
+  const pos = atCaret ? selection.head : view.posAtCoords({ top: (visibleTop + bottom) / 2, left: (left + right) / 2 })?.pos;
+  if (pos === undefined) return;
+  const y = view.coordsAtPos(pos).top - box.top;
+  return () => {
+    if (view.isDestroyed || view.composing || view.state.doc !== doc || !selection.eq(view.state.selection)) return;
+    const delta = view.coordsAtPos(pos).top - port.getBoundingClientRect().top - y;
+    if (Math.abs(delta) > 0.5) port.scrollTop += delta / (cssZoomOf(port) || 1);
+  };
+}
+
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
 export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
   editor: Editor | null; format: PageFormat; mode: PageView; toc: boolean; zoom: number; assignmentId?: string;
@@ -76,6 +123,19 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
   // The title page above the first page; null while the pages are not drawn.
   const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; editable: boolean } | null>(null);
 
+  const measureNow = useRef<(() => void) | undefined>(undefined);
+  const previousZoom = useRef(zoom);
+  const restore = useRef<(() => void) | null | undefined>(undefined);
+  // StudentToolbar applies the text size in a passive effect. Read the old line before
+  // that change, then measure the new geometry without unmounting the cover or plugin.
+  useLayoutEffect(() => {
+    const changed = previousZoom.current !== zoom;
+    previousZoom.current = zoom;
+    restore.current = changed ? null : undefined;
+    if (!changed || !editor || editor.isDestroyed) return;
+    const port = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
+    if (port) restore.current = zoomAnchor(editor.view, port) ?? null;
+  }, [editor, zoom]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;
@@ -148,12 +208,13 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
         (a4 ? sheet.querySelector(":scope > h1")?.getBoundingClientRect().top : undefined) ?? paper.top + margin * scale;
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
       const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
-      draw({ ...pages, align, ...pageNumbers(pages.pages, pages.introPage, format, a4, !!contents) });
+      draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
     const later = () => {
       if (!disposed && timer === undefined) timer = setTimeout(() => { timer = undefined; measure(); }, WAIT_MS);
     };
     const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) { edited = true; later(); } };
+    measureNow.current = measure;
     const initial = requestAnimationFrame(measure);
     // The stage can adjust its fit after the resize event. Track width only:
     // pagination itself changes the sheet height and must not schedule another pass.
@@ -161,6 +222,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
       if (sheet.clientWidth !== measuredWidth) later();
     });
     resize?.observe(sheet);
+    const stopMedia = watchMedia(dom, later);
     const reading = new MutationObserver(later);
     reading.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reading-font", "data-reading-line-height",
       "data-reading-paragraph-gap", "data-reading-width", "data-reading-letter-spacing"] });
@@ -171,8 +233,10 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
     void document.fonts?.ready.then(later);
     return () => {
       disposed = true;
+      measureNow.current = undefined;
       cancelAnimationFrame(initial);
       resize?.disconnect();
+      stopMedia();
       reading.disconnect();
       dom.removeEventListener("compositionend", later);
       dom.removeEventListener("load", later, true);
@@ -187,7 +251,18 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
         editor.unregisterPlugin(PAGED_KEY);
       }
     };
-  }, [editor, format, mode, toc, zoom]);
+  }, [editor, format, mode, toc]);
+
+  useEffect(() => {
+    const anchor = restore.current;
+    restore.current = undefined;
+    if (anchor === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      measureNow.current?.();
+      anchor?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, zoom]);
 
   if (!cover) return null;
   const rule = format.coverRules[0];

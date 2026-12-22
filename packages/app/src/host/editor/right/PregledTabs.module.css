@@ -1,0 +1,89 @@
+/* WEB-LEKTA-SAVJETI: the views of "Svi alati pregleda" as the sample paper's tab row (ogledni-rad editor.css .tabs:
+   text tabs in var(--sub), the current one in var(--text) with a 2px gold line under it). One row that scrolls sideways
+   instead of three wrapped rows of boxed buttons. */
+.tabs {
+  display: flex; flex-wrap: nowrap; gap: 26px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+  margin: 0 0 18px; padding: 0 2px; border-bottom: 1px solid var(--line, var(--rule));
+  /* The right edge fades out so a cut tab reads as "more to the side", not as a broken label. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+.tabs:has(.tab:last-child[aria-pressed="true"]) { mask-image: none; }
+.tab {
+  position: relative; flex: none; padding: 10px 0 12px; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  color: var(--sub, var(--ink-2)); font: inherit; font-size: 14.96px; font-weight: 520;
+}
+.tab:hover { color: var(--text, var(--ink)); }
+.tab[aria-pressed="true"] { color: var(--text, var(--ink)); font-weight: 600; }
+.tab[aria-pressed="true"]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px; background: var(--gold, var(--accent));
+}
+.tab:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; border-radius: 4px; }
+.window > * + * { margin-top: 14px; }
+@media (max-width: 760px) { .tabs { gap: 20px; margin-inline: -4px; } }
+/* Keep tab focus and scroll position stable while the active underline changes. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .tab {
+    transition: color var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .tab::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px;
+    background: var(--gold, var(--accent)); transform: scaleX(0);
+    transition: transform var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .tab[aria-pressed="true"]::after { transform: scaleX(1); }
+}
+/* WEB-PREGLED-KARTICE-OGLEDNI: the Upute view inside the window, in the same sample markup as the other views. Its task
+   cards (writing pace, criteria, assessment) are the shared Card; here they take the sample's info box (`.infoBox`) and
+   its headings the UI face (WEB-PREGLED-PRAZNA-STANJA: no box, the sample's "Zahtjevi rada" rows instead), so the view does not switch to a second, serif card style halfway down. Only in the window:
+   the side panel keeps its own look. */
+.window :global([data-upute]) { font-size: 14.4px; line-height: 1.52; color: var(--text, var(--ink)); }
+.window :global([data-upute]) :is(h2, h3, h4) { font-family: var(--ui, inherit); letter-spacing: -0.01em; }
+.window :global([data-upute]) > h3 { font-size: 16.48px; font-weight: 600; margin: 22px 0 9px; }
+.window :global([data-upute]) > h3:first-child { margin-top: 4px; }
+.window :global([data-upute]) > p { color: var(--muted, var(--ink-3)); font-size: 13.68px; margin: 0 0 10px; }
+.window :global([data-upute]) > div { display: grid; gap: 12px; }
+.window :global([data-upute]) section::before, .window :global([data-upute]) section::after { content: none; }
+.window :global([data-upute]) section { display: block; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; margin: 0 0 18px; min-width: 0; }
+.window :global([data-upute]) section > :is(h2, h3, h4):first-child {
+  color: var(--text, var(--ink)); font-family: var(--ui, inherit); font-size: 15.04px; font-weight: 560; letter-spacing: -0.005em;
+  margin: 0 0 8px;
+}
+.window :global([data-upute]) section p { color: var(--sub, var(--ink-2)); font-size: 14.4px; line-height: 1.52; margin: 0 0 10px; overflow-wrap: anywhere; }
+.window :global([data-upute]) section h3 { color: var(--text, var(--ink)); font-size: 14.4px; font-weight: 540; margin: 14px 0 6px; }
+
+/* Writing pace: the goal, the count and the deadline as the sample's rule rows. */
+.window :global([data-upute]) [data-testid="pace-line"] { color: var(--text, var(--ink)); }
+.window :global([data-upute]) :is([data-testid="pace-goal"], [data-testid="pace-now"], [data-testid="pace-due"]) {
+  margin: 0; padding: 11px 0; border-bottom: 1px solid var(--line, var(--rule)); font-size: 14.08px;
+}
+.window :global([data-upute]) [data-testid="pace-goal"], .window :global([data-upute]) [data-testid="pace-line"] + [data-testid="pace-now"] { border-top: 1px solid var(--line, var(--rule)); }
+.window :global([data-upute]) [data-testid="pace-history"] { list-style: none; margin: 0 0 10px; padding: 0; }
+.window :global([data-upute]) [data-testid="pace-history"] li { padding: 8px 0; border-bottom: 1px solid var(--line, var(--rule)); font-size: 13.68px; color: var(--sub, var(--ink-2)); }
+/* The closing line ("Vidite samo Vi.") is the sample's `.note`. */
+.window :global([data-upute]) section > p:last-child { color: var(--muted, var(--ink-3)); font-size: 13.68px; margin: 12px 0 0; }
+
+/* Rubric: the lead is a muted line, each criterion a small heading over rows, one per level. */
+.window :global([data-upute]) section > p:has(+ [data-testid="rubric-criteria"]) { color: var(--muted, var(--ink-3)); font-size: 13.68px; margin: 0 0 12px; }
+.window :global([data-upute]) [data-testid="rubric-criteria"] { list-style: none; margin: 0; padding: 0; }
+.window :global([data-upute]) [data-testid="rubric-criterion"] { margin: 0 0 14px; }
+.window :global([data-upute]) [data-testid="rubric-criterion"] > strong { display: block; color: var(--text, var(--ink)); font-size: 14.4px; font-weight: 560; margin: 0 0 4px; }
+.window :global([data-upute]) [data-testid="rubric-criterion"] ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line, var(--rule)); }
+.window :global([data-upute]) [data-testid="rubric-criterion"] ul > li {
+  display: grid; gap: 3px; padding: 10px 6px; border-bottom: 1px solid var(--line, var(--rule)); line-height: 1.4; min-width: 0;
+}
+.window :global([data-upute]) [data-testid="rubric-criterion"] ul > li > span:first-child { color: var(--muted, var(--ink-3)); font-size: 12.88px; }
+.window :global([data-upute]) [data-testid="rubric-criterion"] ul > li > span:first-child b { color: var(--text, var(--ink)); font-size: 14.4px; font-weight: 540; margin-inline-start: 2px; }
+.window :global([data-upute]) [data-testid="rubric-criterion"] ul > li > span + span { color: var(--sub, var(--ink-2)); font-size: 13.68px; }
+
+/* WEB-PREGLED-PRAZNA-STANJA (Daniel 19. 12.: "zlatne stvari kod X-a … malo kontrasta, ali ne previše"): the sample's gold
+   in small doses, only in this window: the close cross and the closing button take var(--gold) on hover and focus
+   (editor.css `.entry:hover b`, `--ring`), the closing button rests on a muted gold rim (the sample's `--goldborder`, mixed from --gold), and each
+   criterion's name is gold like the sample's `.status`. The shared Dialog of @ductura/ui is not changed. */
+:global(dialog[aria-modal="true"]):has(.window.window.window) > header > button[type] {
+  color: var(--sub, var(--ink-2)); border-radius: 8px; transition: color 0.16s, background-color 0.16s, box-shadow 0.16s;
+}
+:global(dialog[aria-modal="true"]):has(.window.window.window) > header > button[type]:hover { color: var(--gold, var(--accent)); background: color-mix(in oklch, var(--gold, var(--accent)) 12%, transparent); }
+:global(dialog[aria-modal="true"]):has(.window.window.window) > header > button[type]:focus-visible { color: var(--gold, var(--accent)); outline: 2px solid var(--ring, var(--gold, var(--accent))); outline-offset: 2px; }
+:global(dialog[aria-modal="true"]):has(.window.window.window) > div:last-child > button[data-tone]:not(:disabled, [aria-disabled="true"]) { border-color: color-mix(in oklch, var(--gold, var(--accent)) 55%, var(--line2, var(--rule))); transition: color 0.16s, border-color 0.16s; }
+:global(dialog[aria-modal="true"]):has(.window.window.window) > div:last-child > button[data-tone]:not(:disabled, [aria-disabled="true"]):hover { color: var(--gold, var(--accent)); border-color: var(--gold, var(--accent)); }
+.window :global([data-upute]) [data-testid="rubric-criterion"] > strong { color: var(--gold, var(--accent)); }

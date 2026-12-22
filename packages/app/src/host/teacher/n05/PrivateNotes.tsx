@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { appendNote, readNotes, type PrivateNote } from "./review";
 import styles from "./fast.module.css";
+import { useRegion } from "../../settings/region/use-region";
 
 export function PrivateNotes({ documentId, draft, change }: {
   documentId: string; draft: string; change: (value: string) => void;
 }) {
+  const region = useRegion("hr");
   const [attempt, setAttempt] = useState(draft ? 1 : 0);
   const [notes, setNotes] = useState<readonly PrivateNote[] | null>();
   const [state, setState] = useState<"idle" | "saving" | "saved" | "unknown">("idle");
@@ -40,7 +42,7 @@ export function PrivateNotes({ documentId, draft, change }: {
         {state === "unknown" && <p role="alert">Spremanje nije potvrđeno. Provjerite popis prije novog pokušaja.{" "}
           <button type="button" onClick={() => { setState("idle"); setAttempt(n => n + 1); }}>Osvježi popis</button></p>}
         {notes.map(note => <p key={note.id}><time dateTime={note.createdAt}>
-          {new Date(note.createdAt).toLocaleString("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" })}
+          {region.dateTime(note.createdAt)}
         </time>{note.text}</p>)}
       </>}
   </details>;

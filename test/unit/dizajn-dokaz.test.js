@@ -34,6 +34,7 @@ test('sažetak je jedan redak i PAD kad ima nalaza', () => {
 
 test('uloga sesije po putu: admin i operater također imaju sesiju', () => {
   assert.equal(ULOGA_PO_PUTU('/ustanova/otvoreni-kolegiji'), 'institution_admin');
-  assert.equal(ULOGA_PO_PUTU('/operater/mjerila-pilota'), 'network_engineer');
+  assert.equal(ULOGA_PO_PUTU('/operater/mjerila-pilota'), 'operator');
+  assert.equal(ULOGA_PO_PUTU('/operater/alati'), 'network_engineer');
   assert.equal(ULOGA_PO_PUTU('/prijava'), null);
 });

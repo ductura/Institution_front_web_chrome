@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { Editor, getSchema } from "@tiptap/core";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
@@ -101,6 +102,27 @@ describe("document v5 capture and replay", () => {
     expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.ok && final.doc);
   });
 
+  it.each(["bulletItem", "orderedItem"])("Enter at the start keeps the original nested %s and its id", async (type) => {
+    const { replayed } = await run((editor, state, record) => {
+      record(state().tr.insertText("Prvi", 1));
+      record(state().tr.setBlockType(1, 1, state().schema.nodes[type]!, { level: 2 }));
+      selectIn(editor, 0);
+      const original = state().doc.child(0);
+      expect(listItemEnterV5(editor)).toBe(true);
+      expect(state().doc.child(0).type.name).toBe(type);
+      expect(state().doc.child(0).attrs.level).toBe(2);
+      expect(state().doc.child(0).attrs.nodeId).not.toBe(original.attrs.nodeId);
+      expect(state().doc.child(1).eq(original)).toBe(true);
+      selectIn(editor, 0);
+      expect(listItemEnterV5(editor)).toBe(true);
+      expect(state().doc.child(0).attrs.level).toBe(1);
+      expect(editor.commands.undo()).toBe(true);
+      expect(state().doc.child(0).attrs.level).toBe(2);
+      expect(state().doc.child(1).eq(original)).toBe(true);
+    });
+    expect(replayed).toMatchObject({ ok: true });
+  });
+
   it("replays alignment, indent and strike", async () => {
     const { built, replayed } = await run((_editor, state, record) => {
       record(state().tr.insertText("Ogledni tekst", 1));
@@ -111,6 +133,28 @@ describe("document v5 capture and replay", () => {
     expect(replayed).toMatchObject({ ok: true });
     const doc = JSON.parse(new TextDecoder().decode(built.document));
     expect(doc.nodes[0]).toMatchObject({ align: "center", indent: 2, children: [{ text: "Ogled", marks: ["underline", "strike"] }, { text: "ni tekst" }] });
+    expect(validateDocumentV5(doc).ok).toBe(true);
+  });
+
+  // EVID-DROP-NOVI-BLOK: text dropped below a heading and after the last block lands as paragraphs of their own;
+  // as prosemirror-view does, the parsed paragraph is open on both sides and replaceRange closes it between blocks.
+  it("replays paragraphs dropped between blocks and after the last block", async () => {
+    const dropped = (state: () => EditorState, text: string) =>
+      Slice.maxOpen(Fragment.from(state().schema.nodes.paragraph!.create(null, state().schema.text(text))));
+    const { built, replayed, final } = await run((_editor, state, record) => {
+      record(state().tr.insertText("Uvod", 1));
+      record(state().tr.setBlockType(1, 1, state().schema.nodes.heading!, { level: 2 }));
+      const end = state().doc.content.size;
+      record(state().tr.replaceRange(end, end, dropped(state, "Ispusteno na kraju")));
+      const below = state().doc.child(0).nodeSize;
+      record(state().tr.replaceRange(below, below, dropped(state, "Ispusteno ispod naslova")));
+      expect(state().doc.childCount).toBe(3);
+    });
+    expect(replayed).toMatchObject({ ok: true });
+    expect(final.ok).toBe(true);
+    const doc = JSON.parse(new TextDecoder().decode(built.document));
+    expect(doc).toEqual(final.ok && final.doc);
+    expect(doc.nodes.map((node: { type: string }) => node.type)).toEqual(["heading", "paragraph", "paragraph"]);
     expect(validateDocumentV5(doc).ok).toBe(true);
   });
 

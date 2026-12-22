@@ -52,6 +52,9 @@
 .entry > .icon:last-child { display: none; }
 .root { display: none; }
 .entry { min-height: 44px; }
+/* ED-OGL-12: the sample's plain `.entry` row outside `.commands` (editor.css r.169: padding 13px 6px, bottom line only, square, chevron shown), as in "Promijeni odabir". */
+.entry.row { height: auto; padding: 13px 6px; border: 0; border-bottom: 1px solid var(--pk-line); border-radius: 0; }
+.entry.row > .icon:last-child { display: block; }
 
 /*
  * mobile.css r.40-43 (@media max-width:760px): #modal becomes a bottom sheet. The shared Dialog's own rules are not touched; the

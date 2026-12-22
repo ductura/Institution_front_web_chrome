@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { FacultyExamTermForm } from "./FacultyExamTermForm";
 import { isDay, readAdminTerms, saveTerm, validateDraft, withdrawTerm, type TermDraft, type TermsCall } from "./model";
+import { stubCall } from "../../shared/api-call-stub";
 
 // Invented data only.
 const draft = (over: Partial<TermDraft> = {}): TermDraft => ({
@@ -31,7 +32,7 @@ describe("WEB-ROK-V2: the entry of an exam period", () => {
 });
 
 describe("WEB-ROK-V2: the calls", () => {
-  const answer = (status: number, ok = status < 400, body: unknown = {}): TermsCall => async () => (ok ? { ok: true, status, body } : { ok: false, status, code: "x" });
+  const answer = (status: number, ok = status < 400, body: unknown = {}): TermsCall => stubCall<TermsCall>(async () => (ok ? { ok: true, status, body } : { ok: false, status, code: "x" }));
   it("a period is saved only on 201; 409 and 422 are named refusals, an error is not a save", async () => {
     const body = (validateDraft(draft()) as unknown as { body: never }).body;
     expect(await saveTerm(answer(201), body)).toEqual({ kind: "saved" });

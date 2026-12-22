@@ -11,6 +11,7 @@ import { ExamTermProposals } from "./ExamTermProposals";
 import { proposalMessages as t } from "./messages.hr";
 import type { TermsCall } from "./model";
 import { proposal } from "./proposals.fixture";
+import { stubCall } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -26,12 +27,12 @@ const no = (status: number): Reply => ({ ok: false, status, code: "x" });
 /** `script` answers per operation in turn; the last answer repeats. Every call is recorded. */
 function fake(script: Record<string, Reply[]>) {
   const calls: { op: string; input: unknown }[] = [];
-  const call: TermsCall = async (op, input) => {
+  const call = stubCall<TermsCall>(async (op, input) => {
     calls.push({ op, input });
     const list = script[op] ?? [no(404)];
     const n = calls.filter((c) => c.op === op).length;
     return list[Math.min(n, list.length) - 1]!;
-  };
+  });
   return { call, calls };
 }
 async function mount(call: TermsCall) {
@@ -55,7 +56,7 @@ const REJECT = "institution.faculty-exam-term-proposals.reject.post";
 describe("Prijedlozi ispitnih rokova: stanja", () => {
   it("učitavanje: dok čitanje traje pokazuje poruku stanja, ne prazan popis", async () => {
     let release: (r: Reply) => void = () => {};
-    const call: TermsCall = () => new Promise((done) => { release = done; });
+    const call = stubCall<TermsCall>(() => new Promise((done) => { release = done; }));
     await mount(call);
     expect(text()).toContain(t.loading);
     expect(text()).not.toContain(t.empty);

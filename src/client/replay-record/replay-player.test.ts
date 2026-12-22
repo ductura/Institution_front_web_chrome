@@ -135,6 +135,15 @@ describe("buildReplayPlayer (DAN-537, rb 261)", () => {
     expect(player.paragraphHistory(B).filter((e) => e.entry === "change").map((e) => e.entry === "change" && e.index)).toStrictEqual([2]);
   });
 
+  it("reads a paragraph's history once: a later read gives the same entries (ARH-R1)", async () => {
+    const r = buildRecord(start, [{ at: "10:00", events: [typeAt(17, "X"), typeAt(28, "Z")] }]);
+    const player = await play(r);
+    if (!player.ok) throw new Error(player.reason);
+    const first = player.paragraphHistory(A);
+    expect(player.paragraphHistory(A)).toBe(first);
+    expect(first.flatMap((e) => (e.entry === "change" ? [e.inserted] : []))).toStrictEqual(["X"]);
+  });
+
   it("puts the stop at the end of a paragraph's history", async () => {
     const r = buildRecord(start, [
       { at: "10:00", events: [typeAt(17, "X")] },

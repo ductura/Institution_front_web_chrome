@@ -54,25 +54,52 @@ describe("readMentorshipRequests", () => {
   });
 });
 
-describe("decideMentorshipRequest (B-6)", () => {
-  it("approve sends no reason; odluceno only from the server's answer", async () => {
+describe("decideMentorshipRequest (B-6, ARH-E2)", () => {
+  const approved = { requestId: REQUEST, state: "approved", mentorshipId: OTHER };
+  const declined = { requestId: REQUEST, state: "declined" };
+  const inPath = { params: { requestId: REQUEST }, query: undefined };
+
+  it("approve calls mentorship.request-approve.post with the id in the path and no body; odluceno only from the answer", async () => {
     const calls: Parameters<MentorshipCall>[] = [];
-    const outcome = await decideMentorshipRequest(answer(200, { decision: "approve", mentorshipId: OTHER }, calls), { requestId: REQUEST, decision: "approve" });
-    expect(calls).toEqual([["teacher.mentorship-request-decision.post", { ...NO_INPUT, body: { requestId: REQUEST, decision: "approve" } }]]);
+    const outcome = await decideMentorshipRequest(answer(200, approved, calls), { requestId: REQUEST, decision: "approve" });
+    expect(calls).toEqual([["mentorship.request-approve.post", inPath]]);
     expect(outcome).toEqual({ kind: "odluceno", requestId: REQUEST, decision: "approve" });
   });
 
-  it("decline with and without a reason up to 600 characters", async () => {
+  it("decline calls mentorship.request-decline.post, with and without a reason up to 600 characters", async () => {
     const calls: Parameters<MentorshipCall>[] = [];
-    const ok = answer(200, { decision: "decline" }, calls);
+    const ok = answer(200, declined, calls);
     const reason = "r".repeat(REASON_MAX);
     expect(await decideMentorshipRequest(ok, { requestId: REQUEST, decision: "decline", reason }))
       .toEqual({ kind: "odluceno", requestId: REQUEST, decision: "decline" });
     expect(await decideMentorshipRequest(ok, { requestId: REQUEST, decision: "decline" }))
       .toEqual({ kind: "odluceno", requestId: REQUEST, decision: "decline" });
-    expect(calls.map(([, input]) => input.body)).toEqual([
-      { requestId: REQUEST, decision: "decline", reason }, { requestId: REQUEST, decision: "decline" },
+    expect(calls).toEqual([
+      ["mentorship.request-decline.post", { ...inPath, body: { reason } }],
+      ["mentorship.request-decline.post", { ...inPath, body: {} }],
     ]);
+  });
+
+  it("a retry after a broken connection sends the same key (the request id in the path); the repeated approval is the same success", async () => {
+    const calls: Parameters<MentorshipCall>[] = [];
+    let first = true;
+    const flaky: MentorshipCall = async (...call) => {
+      calls.push(call);
+      if (first) { first = false; throw new TypeError("Failed to fetch"); }
+      return { ok: true, status: 200, body: approved };
+    };
+    const input = { requestId: REQUEST, decision: "approve" } as const;
+    expect(await decideMentorshipRequest(flaky, input)).toEqual(nepoznato);
+    expect(await decideMentorshipRequest(flaky, input)).toEqual({ kind: "odluceno", requestId: REQUEST, decision: "approve" });
+    expect(calls).toEqual([["mentorship.request-approve.post", inPath], ["mentorship.request-approve.post", inPath]]);
+  });
+
+  it("never calls the old teacher decision route", async () => {
+    const calls: Parameters<MentorshipCall>[] = [];
+    await decideMentorshipRequest(answer(200, approved, calls), { requestId: REQUEST, decision: "approve" });
+    await decideMentorshipRequest(answer(200, declined, calls), { requestId: REQUEST, decision: "decline", reason: "razlog" });
+    expect(calls.map(([id]) => id)).not.toContain(["teacher", "mentorship-request-decision", "post"].join("."));
+    expect(calls.every(([, input]) => !("requestId" in (input.body ?? {})) && !("decision" in (input.body ?? {})))).toBe(true);
   });
 
   it.each([
@@ -91,14 +118,23 @@ describe("decideMentorshipRequest (B-6)", () => {
   });
 
   it.each([
-    ["the other decision", { decision: "decline" }],
-    ["an approval without a mentorship", { decision: "approve" }],
-    ["a malformed mentorship id", { decision: "approve", mentorshipId: "nije-id" }],
-    ["the old answer with the request id", { requestId: REQUEST, decision: "approve" }],
-    ["an unknown field", { decision: "approve", mentorshipId: OTHER, more: true }],
+    ["the other state", { requestId: REQUEST, state: "declined" }],
+    ["another request", { ...approved, requestId: OTHER }],
+    ["an approval without a mentorship", { requestId: REQUEST, state: "approved" }],
+    ["a malformed mentorship id", { ...approved, mentorshipId: "nije-id" }],
+    ["the old answer with the decision", { decision: "approve", mentorshipId: OTHER }],
+    ["an unknown field", { ...approved, more: true }],
     ["no body", null],
-  ])("an answer naming %s is nepoznato, never a success", async (_name, body) => {
+  ])("an approval answer naming %s is nepoznato, never a success", async (_name, body) => {
     expect(await decideMentorshipRequest(answer(200, body), { requestId: REQUEST, decision: "approve" })).toEqual(nepoznato);
+  });
+
+  it.each([
+    ["the other state", approved],
+    ["another request", { ...declined, requestId: OTHER }],
+    ["the old answer with the decision", { decision: "decline" }],
+  ])("a decline answer naming %s is nepoznato, never a success", async (_name, body) => {
+    expect(await decideMentorshipRequest(answer(200, body), { requestId: REQUEST, decision: "decline" })).toEqual(nepoznato);
   });
 
   it.each([
@@ -106,17 +142,38 @@ describe("decideMentorshipRequest (B-6)", () => {
     [404, nepoznato],
     [409, { kind: "vec-odluceno" }],
     [422, { kind: "greska", code: "invalid" }],
+    [400, nepoznato],
     [403, nepoznato],
     [408, nepoznato],
     [503, nepoznato],
     [201, nepoznato],
   ])("%i reads %o", async (status, expected) => {
-    const body = { decision: "approve", mentorshipId: OTHER };
-    expect(await decideMentorshipRequest(answer(status, body), { requestId: REQUEST, decision: "approve" })).toEqual(expected);
+    expect(await decideMentorshipRequest(answer(status, approved), { requestId: REQUEST, decision: "approve" })).toEqual(expected);
   });
 
   it("a broken connection (server off) is nepoznato: no success message", async () => {
     const off: MentorshipCall = () => Promise.reject(new TypeError("Failed to fetch"));
     expect(await decideMentorshipRequest(off, { requestId: REQUEST, decision: "approve" })).toEqual(nepoznato);
+  });
+});
+
+describe("ARH-E2: the old decision route is gone from the front", () => {
+  it("no hand-written source names the old teacher decision route", async () => {
+    const { readFileSync, readdirSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const repo = fileURLToPath(new URL("../..", import.meta.url));
+    const old = ["teacher", "mentorship-request-decision"].join(".");
+    const hits: string[] = [];
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        if (name === "node_modules" || name === "dist" || name === ".next") continue;
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(ts|tsx)$/.test(name) && !name.includes(".generated.") && readFileSync(path, "utf8").includes(old)) hits.push(path);
+      }
+    };
+    for (const root of ["src", "packages", "catalog", "e2e"]) walk(join(repo, root));
+    expect(hits).toEqual([]);
   });
 });

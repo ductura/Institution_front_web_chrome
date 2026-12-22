@@ -28,3 +28,34 @@
 @media (max-width: 640px) {
   .review .actions button { flex: 1 1 100%; }
 }
+
+.review.compact {
+  display: block;
+  padding: 0;
+  max-inline-size: 824px;
+  margin-inline: auto;
+}
+.compact > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 15px;
+  list-style: none;
+  font-size: .89rem;
+}
+.compact > summary::-webkit-details-marker { display: none; }
+.compact > summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.compact > summary::after {
+  content: "";
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border: solid var(--active, currentColor);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.compact[open] > summary::after { transform: rotate(225deg); }
+.compact > summary > span { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; }
+.compact:not([open]) .full, .compact[open] .short { display: none; }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 15px 10px; }

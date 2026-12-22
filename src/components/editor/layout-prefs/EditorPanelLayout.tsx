@@ -22,7 +22,7 @@ import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
-import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
+import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
@@ -58,9 +58,11 @@ export type EditorPanelLayoutProps = {
   leftSections?: LeftSections;
   rightSections?: RightSections;
   renderWork?: (closeDrawer: () => void) => ReactNode;
+  /** Only these right tabs may show, whatever the person keeps (the teacher's live view has no Pomoćnik). */
+  rightGroups?: readonly PanelGroup[];
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed }: EditorPanelLayoutProps) {
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   const panelQuery = student ? workPanelQuery : genericPanelQuery;
@@ -119,8 +121,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
 
   useEffect(() => {
     if (moveFocus.current) {
-      if (focus) exit.current?.focus();
-      else if (toolFocusReturn.current?.getClientRects().length) toolFocusReturn.current.focus();
+      // ED-OGL-15: the tool row's focus button can be drawn anew when its label turns into "Izađi iz fokusa",
+      // so the live button is looked up again when the one remembered is gone.
+      const seen = (el: HTMLElement | null | undefined) => (el?.isConnected && el.getClientRects().length ? el : null);
+      const tool = seen(toolFocusReturn.current) ?? seen(document.querySelector<HTMLElement>('[data-student-tools] [data-tool="focus"]'));
+      if (focus) (seen(exit.current) ?? tool)?.focus();
+      else if (tool) tool.focus();
       else (enter.current ?? document.querySelector<HTMLElement>('[data-student-tools] [data-toolbar-action="more"]'))?.focus();
     }
     if (!focus) toolFocusReturn.current = null;
@@ -135,16 +141,21 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const onKey = (event: KeyboardEvent) => {
       if (!togglesFocus(event, focus, document.querySelector("dialog:modal") !== null)) return;
       event.preventDefault();
-      moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current;
+      // Esc on the tool row's focus button (ED-OGL-15) keeps the focus on that button, as on the exit button.
+      const onTool = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]') ?? null;
+      if (onTool) toolFocusReturn.current = onTool;
+      moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current || onTool !== null;
       setFocus(!focus);
     };
-    const onRequest = () => {
+    const onRequest = (event: Event) => {
+      const next = requestedFocus(event, focus);
+      if (next === focus) return;
       const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]');
-      if (active) {
+      if (next && active) {
         toolFocusReturn.current = active;
         moveFocus.current = true;
       }
-      setFocus(true);
+      setFocus(next);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener(FOCUS_MODE_EVENT, onRequest);
@@ -290,7 +301,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setRevealedGroups((groups) => groups.includes(requestedGroup) ? groups : [...groups, requestedGroup]);
   }, [requestedGroup, prefs.right]);
   const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => !shownGroups.includes(group))];
-  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null);
+  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null).filter((group) => !allowed || allowed.includes(group));
   const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
   const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
@@ -324,7 +335,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setContextView(group);
     setDrawer("right");
   };
-  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} /> : null;
+  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} /> : null;
 
   // ED-PANEL-PREKIDAC: a mirrored pair, one per side, always there. On a wide window it shows or hides the column, on a
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
@@ -356,7 +367,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
-  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><FocusModeState.Provider value={focus}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
@@ -370,7 +381,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
       aria-label={w.panelTabs} hidden={!panelVisible}>{right}</aside>}
     controls={<>
-    {focus && <div className={styles.focusControls}>
+    {/* ED-OGL-15: the work layout keeps its tool row in focus mode, and the row's own button leaves it (sample
+        workspace.js:99, Minimize "Izađi iz fokusa"); the separate exit is only for the layouts that hide the row. */}
+    {focus && !student && <div className={styles.focusControls}>
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <div className={manuscript.sampleToast}>
@@ -379,13 +392,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
       <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
         {left}
-        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} inSheet />}
       </Drawer>
     </div>}
     {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
       <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>
         {right}
-        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} inSheet />}
       </Drawer>
     </div>}
     </>}>
@@ -399,7 +412,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}
     </article>
-  </EditorShellFrame></BelowBarTarget.Provider>;
+  </EditorShellFrame></FocusModeState.Provider></BelowBarTarget.Provider>;
 }
 
 /**

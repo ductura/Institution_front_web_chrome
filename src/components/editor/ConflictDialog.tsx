@@ -31,6 +31,13 @@ import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type
 
 const t = messagesHr.editor.conflictDialog;
 
+const valueOf = (field: string, value: string) => {
+  if (field === "align") {
+    if (value === "left" || value === "right" || value === "center" || value === "justify") return t.details[value];
+  }
+  return value || t.details.empty;
+};
+
 type Shown = { kind: "loading" } | ConflictShown;
 
 export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
@@ -99,8 +106,27 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         ) : null}
         {shown.kind === "ready" ? (
           <>
-            <h3 className={oglStyles.group}>{t.diffHeading}</h3>
-            <div className={styles.preview}><DiffView parts={shown.parts} /></div>
+            {shown.details.length > 0 && (
+              <>
+                <h3 className={oglStyles.group}>{t.details.title}</h3>
+                {shown.details.some((d) => d.field === "spacing") && <p className={oglStyles.note}>{t.details.key}</p>}
+                <ul className={styles.changes} tabIndex={0} aria-label={t.details.title}>
+                  {shown.details.map(({ block, field, local, server }) => (
+                    <li key={block + field}>
+                      <strong>{t.details.block} {block} · {t.details[field]}</strong>
+                      <p>{t.details.device} · <bdi>{valueOf(field, local)}</bdi></p>
+                      <p>{t.details.server} · <bdi>{valueOf(field, server)}</bdi></p>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {(shown.details.length === 0 || shown.parts.some((part) => part.kind !== "same")) && (
+              <>
+                <h3 className={oglStyles.group}>{t.diffHeading}</h3>
+                <div className={styles.preview}><DiffView parts={shown.parts} /></div>
+              </>
+            )}
           </>
         ) : null}
         {/* ED-86: both choices stay visible, and cannot be made, until the server's version is read. */}

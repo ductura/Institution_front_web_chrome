@@ -5,12 +5,16 @@ import { groupTitle } from "../../group-overview/messages.hr";
 import { MAX_BODY, MAX_TITLE } from "../../../student/courses/announcements";
 
 export const newAnnouncementText = {
+  communication: "Komunikacija",
+  groupHeading: "Objave",
   open: "Nova objava",
   heading: "Nova objava",
-  lead: "Objava se šalje studentima odabranog kolegija ili grupe. Prije slanja je pregledajte; poslana se objava ne može urediti, ispravak se šalje kao nova objava.",
+  lead: "Nakon slanja objavu više ne možete urediti. Ispravak možete poslati kao novu objavu.",
   targetLabel: "Kome se šalje",
   wholeCourse: "Cijeli kolegij",
   groupOption: groupTitle,
+  missingTarget: "Grupa više nije dostupna. Odaberite primatelja.",
+  groupUnavailable: "Grupa trenutačno nije dostupna. Objava se ne može poslati.",
   groupsLoading: "Učitavanje grupa…",
   groupsUnavailable: "Grupe trenutačno nisu dostupne, pa je moguće objaviti samo za cijeli kolegij.",
   titleLabel: "Naslov",

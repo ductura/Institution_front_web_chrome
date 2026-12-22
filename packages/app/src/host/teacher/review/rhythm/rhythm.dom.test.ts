@@ -45,7 +45,7 @@ describe("Ritam unosa (raw rhythm)", () => {
     expect(part().dataset.state).toBe("ready");
     const rows = [...el.querySelectorAll("tbody tr")];
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.textContent).toContain("20. listopada 2026. u 18:10");
+    expect(rows[0]?.textContent).toContain("20.10.2026. u 18:10");
     expect(rows[0]?.textContent).toContain("3");
     expect(el.querySelector("[data-gaps]")?.textContent).toBe("210, 0, 1999 ms");
     expect(el.textContent).toContain("nije dokaz autorstva");

@@ -100,7 +100,7 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
   it("one section with the PDF only: no package for the registrar, no portable record", async () => {
     const el = await render(screen());
     const save = el.querySelector("#sb-save")!;
-    expect(save.querySelector("h3")?.textContent).toBe(t.saveTitle);
+    expect(save.querySelector("h2")?.textContent).toBe(t.saveTitle);
     expect(save.textContent).toContain(t.saveLead);
     expect([...save.querySelectorAll("a")].map((a) => a.textContent)).toEqual([t.pdf]);
     expect(el.textContent).not.toMatch(/referad|Prenosivi zapis|ZIP/u);
@@ -156,6 +156,29 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     expect(lines()).toEqual(["Verzija teksta: V3", "Riječi: 5", "Izjava: potvrđena 4. 11. 2026. u 11:00", "Napomene uz rad: 1"]);
   });
 
+  it("keeps the submitted replay visible and groups the other links behind a keyboard disclosure", async () => {
+    const view = await render(createElement(SubmittedReceipt, {
+      read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined,
+    }));
+    const tools = view.querySelector<HTMLElement>('nav[aria-label="Alati predanog rada"]')!;
+    const toggle = view.querySelector<HTMLButtonElement>(`button[aria-controls="${tools.id}"]`)!;
+    expect(toggle.textContent).toBe("Više");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(tools.hidden).toBe(true);
+    expect(link("Reprodukcija predane verzije").closest("[hidden]")).toBeNull();
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(tools.hidden).toBe(false);
+    expect([...tools.querySelectorAll("a")].map(a => a.getAttribute("href"))).toEqual([
+      "/w/reprodukcija?iz=receipt", "/w", "/w/podrijetlo-teksta", "#potvrda-rada", "#povijest-predaja",
+    ]);
+    const history = link("Moje predaje");
+    history.focus();
+    act(() => { history.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(tools.hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it("S-08: the code the server issued is the first row; a failed read leaves no row", async () => {
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
     expect(host!.textContent).toContain("Kod potvrde");
@@ -177,7 +200,7 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     expect(link("Reprodukcija predane verzije").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&promjena=0&predano=3");
     expect(!!overview.querySelector("select")).toBe(matches);
     if (matches) {
-      act(() => overview.querySelector("button")!.click());
+      act(() => overview.querySelector<HTMLButtonElement>("button[aria-pressed]")!.click());
       expect(link("Pokreni sesiju").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&sesija=2026-11-01T08%3A00%3A00.000Z&predano=3");
     }
   });
@@ -215,4 +238,13 @@ describe("the receipt of a work without a receipt", () => {
     expect(el.textContent).not.toContain(t.empty);
     expect(link(t.toWork).getAttribute("href")).toBe("/w");
   });
+});
+
+it("presents the signed receipt as labelled rows without a panel and keeps the PDF near the code", async () => {
+  const view = await render(screen({ code: "DK7M-TEST" }));
+  const section = view.querySelector('section[aria-labelledby="sb-h"]')!;
+  expect(section.matches(".panel")).toBe(false);
+  expect(section.querySelector("dl dt")?.textContent).toBe(t.code);
+  expect(section.querySelector("dl dd")?.textContent).toBe("DK7M-TEST");
+  expect(section.textContent!.indexOf(t.pdf)).toBeLessThan(section.textContent!.indexOf(t.fingerprintTitle));
 });
