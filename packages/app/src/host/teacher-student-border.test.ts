@@ -3,7 +3,8 @@
 // Teacher code is teacher/ (ARH-G4 folded nastavnik/ into it). Every import form counts (static, type, dynamic, re-export, vi.mock),
 // and tests count too: a test that reaches across the border ties the two folders just the same.
 // BASELINE lists the imports that were here before the rule. It may only shrink: a new import, or an entry whose
-// import is gone, fails. To clear an entry, move the shared unit into shared/ with its tests; do not add one.
+// import is gone, fails, and MOST_ALLOWED keeps a new import from being written in together with its entry.
+// To clear an entry, move the shared unit into shared/ with its tests; do not add one.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -29,6 +30,11 @@ const sourceFiles = (dir: string): string[] =>
     return /\.tsx?$/.test(entry.name) ? [path] : [];
   });
 
+/** How many imports a baseline lists, over all files. */
+const listed = (baseline: Readonly<Record<string, readonly string[]>>): number => Object.values(baseline).flat().length;
+
+/** The imports BASELINE may list. Lower it with every cleared import; it never goes up. */
+const MOST_ALLOWED = 99;
 const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "shared/revision-plan/StudentComparison.tsx": ["teacher/n11/model"],
   "shared/revision-playback/SavedVersions.dom.test.ts": [
@@ -189,6 +195,16 @@ describe("teacher and student do not import each other, and shared imports neith
 
   it("finds no import beyond the baseline, and the baseline holds no stale entry", () => {
     expect(found).toEqual(BASELINE);
+  });
+
+  it("only shrinks: the baseline lists exactly the allowed number of imports", () => {
+    expect(listed(BASELINE)).toBe(MOST_ALLOWED);
+  });
+
+  it("counts a new file and a new import under a listed file as one more", () => {
+    const [file, targets] = Object.entries(BASELINE)[0]!;
+    expect(listed({ ...BASELINE, "teacher/new/a.ts": ["student/home/desk"] })).toBe(MOST_ALLOWED + 1);
+    expect(listed({ ...BASELINE, [file]: [...targets, "student/home/desk"] })).toBe(MOST_ALLOWED + 1);
   });
 
   it("catches every import form, in both directions", () => {
