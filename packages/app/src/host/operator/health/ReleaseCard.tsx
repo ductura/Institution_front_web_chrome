@@ -1,19 +1,14 @@
 "use client";
 
-import { Button, Card, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, ListRow, ListRows } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import styles from "./HealthPage.module.css";
 import { healthMessages } from "./messages.hr";
 import { readRelease, type ReleaseState } from "./read";
-import { releaseView, type ReleaseRow } from "./release";
+import { releaseView } from "./release";
 
 const t = healthMessages.release;
-
-const columns: DataTableColumn<ReleaseRow>[] = [
-  { id: "label", header: t.measure, cell: (row) => row.label, rowHeader: true },
-  { id: "value", header: t.value, cell: (row) => row.value },
-];
 
 /** OPR-VER-1: "Što je novo", the release the server runs (tag, commit, build time). States: loading, denied, error, empty, facts.
  * On Stanje sustava (`ownRetry={false}`) the page's one "Osvježi stanje" reads again, as for the backups. */
@@ -41,7 +36,9 @@ export default function ReleaseCard({ ownRetry = true }: { ownRetry?: boolean } 
   return (
     <Card title={t.title} level={2}>
       {view.empty && <p role="status" className={styles.line}>{t.empty}</p>}
-      <DataTable caption={t.table} columns={columns} rows={view.rows} rowKey={(row) => row.id} empty={t.empty} />
+      <ListRows label={t.table}>
+        {view.rows.map((row) => <ListRow key={row.id} name={row.label} meta={row.value} />)}
+      </ListRows>
       <p className={styles.line}>{t.note}</p>
     </Card>
   );

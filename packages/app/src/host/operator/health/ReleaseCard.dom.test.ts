@@ -42,15 +42,15 @@ const audit = async () => {
 };
 
 describe("Što je novo, stanja", () => {
-  it("učitavanje: kartica je zauzeta, još nema tablice", async () => {
+  it("učitavanje: kartica je zauzeta, još nema redaka", async () => {
     await mount(() => new Promise<Response>(() => {}), false);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(host!.querySelector("ul")).toBeNull();
     await audit();
   });
 
-  it("podaci: tablica s oznakom izdanja i skraćenim zapisom", async () => {
+  it("podaci: redci s oznakom izdanja i skraćenim zapisom", async () => {
     await mount(() => Response.json(body));
-    expect(host!.querySelector("table")).not.toBeNull();
+    expect(host!.querySelectorAll(`ul[aria-label="${t.table}"] > li`)).toHaveLength(3);
     expect(host!.textContent).toContain("v1.154.0");
     expect(host!.textContent).toContain("3114d67");
     expect(host!.textContent).not.toContain("3114d6703c71aabbccdd");
@@ -64,18 +64,18 @@ describe("Što je novo, stanja", () => {
     await audit();
   });
 
-  it("greška: poruka s ponovnim pokušajem, ne prazna tablica", async () => {
+  it("greška: poruka s ponovnim pokušajem, ne prazan popis", async () => {
     await mount(() => Response.json({}, { status: 500 }));
     expect(host!.textContent).toContain(t.unavailable);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(host!.querySelector("ul")).toBeNull();
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
     await audit();
   });
 
-  it("odbijeno (403): poruka o odbijanju, bez tablice", async () => {
+  it("odbijeno (403): poruka o odbijanju, bez popisa", async () => {
     await mount(() => Response.json({ code: "forbidden" }, { status: 403 }));
     expect(host!.textContent).toContain(t.denied);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(host!.querySelector("ul")).toBeNull();
     await audit();
   });
 });

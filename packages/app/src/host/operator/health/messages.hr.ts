@@ -65,8 +65,6 @@ export const healthMessages = {
     denied: "Ovaj račun ne smije vidjeti podatke o izdanju.",
     retry: "Pokušajte ponovno",
     table: "Izdanje poslužitelja koje trenutačno radi",
-    measure: "Podatak",
-    value: "Vrijednost",
     empty: "Poslužitelj ne javlja oznaku izdanja, ni njegov zapis u izvornom kodu, ni vrijeme izrade.",
     tag: "Oznaka izdanja",
     commit: "Zapis u izvornom kodu",
