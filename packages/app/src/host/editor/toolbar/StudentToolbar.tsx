@@ -16,6 +16,7 @@ import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type Shell
 import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
@@ -352,6 +353,7 @@ function Menu({ label, tool, items, onSelect, onOpen }: {
   const layer = useContext(ToolbarMenuLayer);
   const entries: MenuEntry[] = items.map((item) => "kind" in item ? item : { kind: "item", ...item });
   const close = () => setAnchor(null);
+  useEscLayer(anchor !== null, close);
   const menu = <ContextMenu anchor={anchor} entries={entries} label={label} followAnchor={Boolean(layer)} onClose={close} onSelect={onSelect} />;
   return (
     <>
