@@ -13,12 +13,13 @@ import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, ty
 
 type Ready = Extract<GradeRead, { kind: "ready" }>;
 
-const grade = (e: GradeEntry): string => {
-  const parts = [t.gradeNames[e.grade] ?? e.grade];
-  if (e.points) parts.push(t.points(e.points.value, e.points.max));
-  if (e.previousGrade !== null) parts.push(t.from(t.gradeNames[e.previousGrade] ?? e.previousGrade));
-  return parts.join(", ");
+/** The grade alone. `previousGrade` also counts entries the student never saw, so it stays out of what the student sees. */
+const gradeOnly = (e: GradeEntry): string => {
+  const name = t.gradeNames[e.grade] ?? e.grade;
+  return e.points ? `${name}, ${t.points(e.points.value, e.points.max)}` : name;
 };
+const grade = (e: GradeEntry): string =>
+  e.previousGrade === null ? gradeOnly(e) : `${gradeOnly(e)}, ${t.from(t.gradeNames[e.previousGrade] ?? e.previousGrade)}`;
 const line = (e: GradeEntry): string => `${grade(e)}, ${e.published ? t.published : t.unpublished}`;
 
 /** The newest grade and what the student sees: `shown` is the last published entry, so a saved one may not be it. */
@@ -26,7 +27,7 @@ const status = ({ current, shown }: Pick<Ready, "current" | "shown">): string =>
   if (current === null) return t.none;
   if (current.published) return line(current);
   const saved = `${grade(current)}. ${t.savedUnseen}`;
-  return shown === null || shown.id === current.id ? saved : `${saved} ${t.stillShown(grade(shown))}`;
+  return shown === null || shown.id === current.id ? saved : `${saved} ${t.stillShown(gradeOnly(shown))}`;
 };
 
 /**

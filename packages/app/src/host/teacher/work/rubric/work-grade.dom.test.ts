@@ -93,6 +93,14 @@ describe("WorkGrade", () => {
       expect(await status(next, [first, next])).toBe(
         "4 (vrlo dobar), prije: 3 (dobar). Ocjena je spremljena na poslužitelju, student je još ne vidi. Student vidi ranije objavljenu ocjenu: 3 (dobar).");
     });
+
+    it("an earlier grade the student never saw is not named as seen", async () => {
+      const unseen = E({});
+      const published = E({ id: "e2", grade: "4", previousGrade: "3", reason: "Dorada teksta.", published: true, points: { value: 80, max: 100 } });
+      const saved = E({ id: "e3", grade: "5", previousGrade: "4", reason: "Dorada rasprave." });
+      const text = await status(saved, [unseen, published, saved]);
+      expect(text!.split("Student vidi")[1]).toBe(` ranije objavljenu ocjenu: 4 (vrlo dobar), ${t.points(80, 100)}.`);
+    });
   });
 
   it("an unknown or foreign work reads as not found, a read error as unavailable with a retry", async () => {
