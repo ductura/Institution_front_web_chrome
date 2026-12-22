@@ -1,0 +1,28 @@
+
+.fr-inkprint,.engraving{display:none!important}
+/* bez kartica: razmak i tanka crta */
+#rail{--podloga:var(--bg)}@media(max-width:980px){#rail{--podloga:var(--panel)}}
+.fr-proof{background:none;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:2px 2px 20px}
+.fr-timeline i{background:var(--podloga);box-shadow:0 0 0 4px var(--podloga)}
+.fr-stack:has(>.fr-record){gap:0}
+.fr-record{background:none;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:18px 2px}
+.fr-stack>.fr-record:last-of-type{border-bottom:0}
+.fr-record .fr-reply{background:none;border-radius:0;padding:0 0 0 15px}
+/* citat bez obojene lijeve crte */
+.fr-quote{border-left:0;padding-left:0;font-style:italic}
+.st-opis{font-size:.94rem;line-height:1.45;color:var(--sub);margin:10px 0 0}
+.st-potvrda{margin-top:16px;justify-content:space-between}
+.st-link{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.st-pismo{padding:4px 2px 18px;border-bottom:1px solid var(--line)}
+.st-pismo b,.st-pismo small{display:block}.st-pismo small{color:var(--muted);font-size:.88rem;margin:2px 0 10px}
+.fr-record textarea{width:100%;margin-top:7px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);color:var(--text);font:400 1rem/1.45 var(--ui);padding:10px 12px;resize:vertical}
+.fr-record textarea:focus-visible{outline:2px solid var(--gold);outline-offset:-1px}
+.st-popis{list-style:none;margin:0;padding:0}.st-popis li{border-bottom:1px solid var(--line)}
+.st-stavka{display:flex;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;text-align:left;padding:14px 2px;border-radius:0;white-space:normal;color:var(--text)}
+.st-stavka b{display:block;font-weight:500;line-height:1.42}.st-stavka small{display:block;color:var(--muted);font-size:.88rem;margin-top:4px}
+.st-stavka .fr-num{line-height:1.6}.st-stavka:hover b{color:var(--gold)}
+.st-vrh{display:none}
+#pocket{grid-template-columns:repeat(var(--stupaca,4),1fr)!important}
+@media(max-width:980px){.st-vrh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px var(--inset);border-bottom:1px solid var(--linepaper);font-family:var(--ui)}
+.st-vrh b,.st-vrh span{display:block}.st-vrh span{color:var(--ink2);font-size:.88rem;margin-top:2px}.st-vrh .fr-endmark{white-space:nowrap}}
+@media(max-width:620px){.st-vrh{padding-left:24px;padding-right:14px}}
