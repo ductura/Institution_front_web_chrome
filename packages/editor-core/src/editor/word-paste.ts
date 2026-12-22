@@ -50,7 +50,9 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
-  if (root.querySelector("[data-pm-slice], table, pre") || !root.querySelector("p, h1, h2, h3")) return html;
+  // A table is read cell by cell afterwards (paste-tables.ts), so what stands in it keeps its markup here.
+  const outside = <T extends Element>(selector: string) => Array.from(root.querySelectorAll<T & HTMLElement>(selector)).filter((el) => !el.closest("table"));
+  if (root.querySelector("[data-pm-slice], pre") || !outside("p, h1, h2, h3").length) return html;
   root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
   // Raw Word images have no verified attachment. Leave an explicit text
   // marker at the original position, in the same paste and undo step.
@@ -60,7 +62,8 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
     image.replaceWith(label ? `[Slika nije umetnuta – ${label}]` : "[Slika nije umetnuta]");
   }
   root.querySelectorAll("title").forEach((el) => el.remove());
-  for (const el of root.querySelectorAll<HTMLElement>("*")) {
+  for (const el of root.querySelectorAll<HTMLElement>("table [data-atom]")) el.removeAttribute("data-atom");
+  for (const el of outside("*")) {
     for (const attribute of Array.from(el.attributes)) {
       if (!["style", "class", "align", "href", "lang"].includes(attribute.name)) el.removeAttribute(attribute.name);
     }
@@ -76,7 +79,7 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
   }
   // With an empty destination keep the first block's style. In the middle of
   // a sentence retain the ordinary open slice, so surrounding text stays put.
-  const first = root.querySelector("p, h1, h2, h3");
+  const first = outside("p, h1, h2, h3")[0];
   if (emptyParagraph && first && !root.querySelector("ul, ol, blockquote")) {
     first.setAttribute("data-pm-slice", "0 0 []");
   }

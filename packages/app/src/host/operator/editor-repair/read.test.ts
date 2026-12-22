@@ -49,7 +49,7 @@ describe("setRepair (app-admin.lekta-editor-repair.put)", () => {
     expect(await setRepair("fakultet-a", true, transport(() => json({ error: "forbidden" }, 403)).options)).toEqual({ kind: "refused", reason: "forbidden" });
     expect(await setRepair("fakultet-a", true, transport(() => json({ error: "cross_site" }, 403)).options)).toEqual({ kind: "unconfirmed" });
     expect(await setRepair("fakultet-a", true, transport(() => json({ error: "invalid_input" }, 422)).options)).toEqual({ kind: "refused", reason: "invalid" });
-    expect(await setRepair("fakultet-a", true, transport(() => json({ error: "unavailable" }, 503)).options)).toEqual({ kind: "refused", reason: "unavailable" });
+    expect(await setRepair("fakultet-a", true, transport(() => json({ error: "unavailable" }, 503)).options)).toEqual({ kind: "unconfirmed" });
     expect(await setRepair("fakultet-a", true, { baseUrl: "http://localhost", fetchImpl: (async () => { throw new Error("x"); }) as unknown as typeof fetch })).toEqual({ kind: "unconfirmed" });
   });
   it("sends nothing for a slug that cannot be one (another person's or malformed = refused, not requested)", async () => {

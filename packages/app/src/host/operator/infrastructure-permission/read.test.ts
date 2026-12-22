@@ -66,7 +66,7 @@ describe("OPER-INFRA-DODJELA: grant and revoke (ops.infrastructure-permissions.p
       expect(await call(USER, transport(() => answerOf(route, "forbidden")).options)).toEqual({ kind: "refused", reason: "forbidden" });
       expect(await call(USER, transport(() => answerOf(route, "unknown-account")).options)).toEqual({ kind: "refused", reason: "notFound" });
       expect(await call(USER, transport(() => answerOf(route, "not-a-uuid")).options)).toEqual({ kind: "refused", reason: "invalid" });
-      expect(await call(USER, transport(() => answerOf(route, "unavailable")).options)).toEqual({ kind: "refused", reason: "unavailable" });
+      expect(await call(USER, transport(() => answerOf(route, "unavailable")).options)).toEqual({ kind: "unconfirmed" });
       expect(await call(USER, transport(() => answerOf(route, "origin-mismatch")).options)).toEqual({ kind: "unconfirmed" });
       expect(await call(USER, transport(() => answerOf(route, "unauthenticated")).options)).toEqual({ kind: "unconfirmed" });
       expect(await call(USER, transport(() => json({ changed: true })).options)).toEqual({ kind: "unconfirmed" });

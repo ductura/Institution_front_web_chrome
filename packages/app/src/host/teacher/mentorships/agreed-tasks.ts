@@ -1,4 +1,5 @@
 import { createApi, type ApiResult } from "../../../../../../src/client/api";
+import type { ApiCall } from "../../shared/api-call";
 
 // F4-MEN-R03: the tasks agreed at a consultation, on N-16. The mentor writes a task on a record
 // (work.consultation-tasks.post) and marks it done or not done (work.consultation-task-mark.post); the list is
@@ -14,12 +15,9 @@ export const MAX_TASK_TEXT = 500;
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code?: string };
 type Params = { documentId: string; recordId?: string; taskId?: string };
-export type TasksCall = (
-  id: "work.consultation-tasks.get" | "work.consultation-tasks.post" | "work.consultation-task-mark.post",
-  input: { params: Params; query: undefined; body: unknown },
-) => Promise<Answer>;
+export type TasksCall = ApiCall<"work.consultation-tasks.get" | "work.consultation-tasks.post" | "work.consultation-task-mark.post">;
 
-export const tasksCall = (): TasksCall => createApi() as unknown as TasksCall;
+export const tasksCall = (): TasksCall => createApi();
 
 export type TaskFailure = "signedOut" | "forbidden" | "notFound" | "invalid" | "unknown";
 export type TaskWrite = { kind: "saved"; task: AgreedTask } | { kind: TaskFailure };
