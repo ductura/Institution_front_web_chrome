@@ -1,4 +1,5 @@
-// ED-04 (NF2-P6): beside "n riječi, opseg min do max" (separate parts, S-07) the bar states where the text stands
+// ED-04 (NF2-P6): beside "n riječi, opseg min do max" (separate parts, S-07) "Statistika rada" (opened from the bar's word count;
+// the sample's bar carries no scope line any more) states where the text stands
 // ("još n do donje granice", "unutar opsega", "iznad gornje granice za n"), without colour; a
 // polite region says only the crossing of a limit, never the opening and never typing inside a
 // band. Invented assignment, invented server; the range comes from student.assignment-requirements.get.
@@ -36,6 +37,31 @@ async function server(page: Page, range: () => Range) {
 
 const bar = (page: Page) => page.locator('footer[aria-label="Stanje rada"]');
 const said = (page: Page) => bar(page).locator('[aria-live="polite"]');
+const stats = (page: Page) => page.getByRole("dialog", { name: "Statistika rada" });
+
+async function openStats(page: Page) {
+  const count = bar(page).locator('[data-status-act="stats"]');
+  // A phone hides the status bar (the sample has none); the same request then comes from the dock's and palette's entry.
+  if (await count.isVisible()) await count.click(); else await count.dispatchEvent("click");
+  await expect(stats(page)).toBeVisible();
+  return stats(page);
+}
+
+async function closeStats(page: Page) {
+  await stats(page).getByRole("button", { name: "Zatvori" }).first().click();
+  await expect(stats(page)).toBeHidden();
+}
+
+/** What the scope line says now, read in the statistics window. */
+async function scopeSays(page: Page, text: string | RegExp) {
+  await expect(await openStats(page)).toContainText(text);
+  await closeStats(page);
+}
+
+async function scopeSilent(page: Page, text: string | RegExp) {
+  await expect(await openStats(page)).not.toContainText(text);
+  await closeStats(page);
+}
 
 async function open(page: Page, range: Range | (() => Range)) {
   await server(page, typeof range === "function" ? range : () => range);
@@ -62,52 +88,54 @@ test("below, within and over the range: the line states the fact, the region say
   let range: Range = null;
   await open(page, () => range);
   const w = await wordsNow(page);
-  await expect(bar(page)).not.toContainText("granic");
+  await scopeSilent(page, "granic");
 
   range = { min: w + 2, max: w + 4 };
   await page.reload();
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   // S-07: the parts of the line are separate elements, so each is asserted on its own.
-  await expect(bar(page)).toContainText(`${w} / ${w + 2} do ${w + 4} riječi`);
-  await expect(bar(page)).toContainText("još 2 do donje granice");
+  await scopeSays(page, `${w} / ${w + 2} do ${w + 4} riječi`);
+  await scopeSays(page, "još 2 do donje granice");
   // Opening the work says nothing.
   await expect(said(page)).toHaveText("");
 
   await typeAtEnd(page, " jedan");
-  await expect(bar(page)).toContainText("još 1 do donje granice");
+  await scopeSays(page, "još 1 do donje granice");
   await expect(said(page)).toHaveText("");
 
   await typeAtEnd(page, " dva");
-  await expect(bar(page)).toContainText("unutar opsega");
+  await scopeSays(page, "unutar opsega");
   await expect(said(page)).toHaveText("Opseg: unutar granica.");
 
   await typeAtEnd(page, " tri četiri pet");
-  await expect(bar(page)).toContainText("iznad gornje granice za 1");
+  await scopeSays(page, "iznad gornje granice za 1");
   await expect(said(page)).toHaveText("Opseg: iznad gornje granice za 1 riječ.");
 
   // Typing on above the limit changes the fact, and the region stays with the last crossing.
   await typeAtEnd(page, " šest");
-  await expect(bar(page)).toContainText("iznad gornje granice za 2");
+  await scopeSays(page, "iznad gornje granice za 2");
   await expect(said(page)).toHaveText("Opseg: iznad gornje granice za 1 riječ.");
 
+  await typeAtEnd(page, "");
   for (let i = 0; i < 2; i++) await page.keyboard.press("Control+Backspace");
-  await expect(bar(page)).toContainText("unutar opsega");
+  await scopeSays(page, "unutar opsega");
   await expect(said(page)).toHaveText("Opseg: unutar granica.");
 });
 
-test("the fact has no colour of its own: it is the bar's ink", async ({ page }) => {
+test("the fact has no colour of its own: it is the statistics window's ink", async ({ page }) => {
   await open(page, { min: 100000, max: 200000 });
-  const scope = bar(page).getByText(/do donje granice/);
+  const window = await openStats(page);
+  const scope = window.getByText(/do donje granice/);
   await expect(scope).toBeVisible();
-  const [own, ink] = await scope.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el.closest("footer")!).color]);
+  const [own, ink] = await scope.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el.previousElementSibling!).color]);
   expect(own).toBe(ink);
 });
 
 test("without a range the bar shows no fact and the region stays silent", async ({ page }) => {
   await open(page, null);
   await typeAtEnd(page, " jedan dva tri");
-  await expect(bar(page)).not.toContainText("granic");
-  await expect(bar(page)).not.toContainText("opsega");
+  await scopeSilent(page, "granic");
+  await scopeSilent(page, "opsega");
   await expect(said(page)).toHaveText("");
 });
 
@@ -117,10 +145,11 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await setTheme(page, theme);
       await open(page, { min: 100000, max: 200000 });
-      await expect(bar(page)).toContainText("do donje granice");
+      await expect(await openStats(page)).toContainText("do donje granice");
       await axe(page, test.info(), `opseg ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBe(0);
+      await closeStats(page);
       await page.keyboard.press("Tab");
       expect(await hiddenFocus(page)).toEqual([]);
     });
