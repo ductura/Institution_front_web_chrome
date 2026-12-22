@@ -10,7 +10,7 @@ export type ActionOutcome = "ok" | "signedOut" | "forbidden" | "conflict" | "inv
 
 export type RevisionPort = {
   list(documentId: string, current: () => boolean): Promise<RevisionListOutcome>;
-  create(documentId: string, body: RevisionBody): Promise<ActionOutcome>;
+  create(documentId: string, body: RevisionBody & { expectedSubmissionId: string }): Promise<ActionOutcome>;
   accept(request: RevisionRequest): Promise<ActionOutcome>;
   reopen(request: RevisionRequest): Promise<ActionOutcome>;
   withdraw(request: RevisionRequest): Promise<ActionOutcome>;
@@ -35,7 +35,7 @@ function outcomeOf(status: number | null): ActionOutcome {
 
 export const revisionPort: RevisionPort = {
   list: (documentId, current) => listRevisionRequests(documentId, current),
-  create: async (documentId, body) => outcomeOf(await returnStatus(documentId, body.instruction, body.dueAt)),
+  create: async (documentId, body) => outcomeOf(await returnStatus(documentId, body.instruction, body.dueAt, body.expectedSubmissionId)),
   accept: (request) => send("accept", acceptBody(request)),
   reopen: (request) => send("reopen", reopenBody(request)),
   withdraw: (request) => send("withdraw", withdrawBody(request)),

@@ -6,10 +6,11 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE = "5b1f2c3d-0000-4000-8000-000000000001";
 const IMPORT = "5b1f2c3d-0000-4000-8000-000000000002";
-const ME = { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } };
+const ME = me({ roles: ["institution_admin"], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } });
 const CSV = "Korisničko ime,Ime,Prezime\nnovi@aai-test.hr,Nina,Oglednić\nnepoznat@aai-test.hr,Ivo,Oglednić\n";
 const SENT = "identifikator;ime;prezime\nnovi@aai-test.hr;Nina;Oglednić\nnepoznat@aai-test.hr;Ivo;Oglednić\n";
 const row = (line: number, identifier: string, status: string, reason: string | null) => ({ line, identifier, givenName: "Ime", familyName: `Prezime${line}`, status, reason });

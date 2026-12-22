@@ -11,7 +11,7 @@ describe("the comment bank page is mounted", () => {
     expect(SCREEN_FRAMES.some((f) => f.path === BANK_PATH)).toBe(true);
   });
   it("limits and list changes", () => {
-    const e = (id: string) => ({ id, kind: "q" as const, title: "Pitanje", label: null, body: "x" });
+    const e = (id: string) => ({ id, kind: "q" as const, title: "Pitanje", label: null, category: null, body: "x" });
     expect(BANK_MAX).toBe(200);
     expect(bankHasRoom(Array.from({ length: 199 }, (_, i) => e(String(i))))).toBe(true);
     expect(bankHasRoom(Array.from({ length: 200 }, (_, i) => e(String(i))))).toBe(false);

@@ -11,7 +11,7 @@ import { citationStyleText } from "../../citation-styles/messages.hr";
 import { styleNameOf } from "../../citation-styles/catalog";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import type { FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
-import { returnToNote } from "./note-return";
+import { returnToNote, stopReturningToNote } from "./note-return";
 import { footnoteList, type FootnoteList } from "./footnote-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./SheetLiterature.module.css";
@@ -22,8 +22,8 @@ export type LiteratureEditor = {
   readonly view?: { readonly dom: HTMLElement };
   readonly isDestroyed?: boolean;
   readonly state: { readonly doc: { toJSON(): unknown } };
-  on(event: "update", listener: () => void): unknown;
-  off(event: "update", listener: () => void): unknown;
+  on(event: "transaction", listener: () => void): unknown;
+  off(event: "transaction", listener: () => void): unknown;
 };
 
 /** "Literatura": one hanging-indent line per cited source, or the sentence that the list builds itself. */
@@ -72,8 +72,21 @@ function useDocumentJson(editor: LiteratureEditor | null) {
     // The whole work is serialised for the list: once typing pauses, not after every letter (Daniel 7. 12.).
     const reads = afterTyping(sync);
     sync();
-    editor.on("update", reads.textChanged);
-    return () => { editor.off("update", reads.textChanged); reads.cancel(); };
+    // Loading a stored document suppresses Tiptap's update. Observe the
+    // document identity so selection-only transactions never serialise it.
+    let previous = editor.state.doc;
+    const changed = () => {
+      if (editor.isDestroyed || previous === editor.state.doc) return;
+      previous = editor.state.doc;
+      reads.textChanged();
+    };
+    const root = editor.view?.dom;
+    editor.on("transaction", changed);
+    return () => {
+      editor.off("transaction", changed);
+      reads.cancel();
+      if (root) stopReturningToNote(root);
+    };
   }, [editor]);
   const jump: Jump = (number, total) => {
     if (!editor || editor.isDestroyed || editor.state.doc !== current.doc || !editor.view) return false;

@@ -80,11 +80,11 @@ describe("Spremi u banku", () => {
 
   it("sends the written text with the chosen kind and says it was saved", async () => {
     sent.length = 0;
-    await render(null, ANCHOR, portSaying({ kind: "saved", entry: { id: "n1", kind: "praise", title: "Pohvala", label: null, body: "Dobar uvod." } }));
+    await render(null, ANCHOR, portSaying({ kind: "saved", entry: { id: "n1", kind: "praise", title: "Pohvala", label: null, category: null, body: "Dobar uvod." } }));
     await type("Dobar uvod.");
     await chooseKind("praise");
     await press();
-    expect(sent).toEqual([{ text: "Dobar uvod.", kind: "praise", label: null }]);
+    expect(sent).toEqual([{ text: "Dobar uvod.", kind: "praise", label: null, category: null }]);
     expect(host!.querySelector("[role=status]")?.textContent).toBe(bankText.entrySaved);
   });
 

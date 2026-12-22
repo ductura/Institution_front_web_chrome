@@ -9,19 +9,23 @@ import type { BrowserContext, Route } from "@playwright/test";
 import { homeText } from "../src/host/student/home/messages.hr";
 import { WCAG_TAGS } from "./a11y/check";
 import { generatedDefaults } from "./fixtures/contract-api";
-import { skipGuide } from "./fixtures/guide";
+import { localCopies } from "./fixtures/local-copies";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const t = homeText.offline;
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5e";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d2f";
 const TITLE = "Ogledni seminar o mjesnim knjižnicama";
 const SCOPE = "c".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0003";
+const TAG = "f".repeat(64);
 const WORK = `/aplikacija/student/radni-prostor/${ID}`;
 
 // The worker is what opens the app without a network (the config blocks it for every other spec).
 test.use({ serviceWorkers: "allow" });
+// Avoid three simultaneous shell installs and editor reloads on one CI runner.
+// Each scenario retains its own context, time limit and independent retry.
+test.describe.configure({ mode: "default" });
 
 type Phase = "online" | "offline" | "back";
 
@@ -44,7 +48,7 @@ async function server(context: BrowserContext, phase: { now: Phase }) {
     return route.fulfill({ status: match.answer.status, contentType: match.answer.contentType, body: match.answer.body });
   }));
   await context.route("**/api/v1/me", net((route) => route.fulfill({
-    json: { role: "student", roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   })));
   await context.route("**/api/v1/student/assignments", net((route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [{ id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }] },
@@ -74,27 +78,34 @@ const editor = (page: Page) => page.locator('.ProseMirror[contenteditable="true"
 const chip = (page: Page) => page.locator('footer[aria-label="Stanje rada"]').locator("[data-tone]").first();
 
 /** The student opens the work online and writes once; the browser is then closed. */
-async function firstVisit(context: BrowserContext) {
+async function firstVisit(context: BrowserContext, commits: Phase[]) {
   // A page of the context: the fixture's page carries the contract fake on the page, which would win over these routes.
   const page = await context.newPage();
   await page.goto(WORK);
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await shellReady(page);
+  // The editor has its own per-student tour, separate from the home guide.
+  // Start the controlled reload as a returning writer, including on the offline visit.
+  await page.evaluate(scope => localStorage.setItem("ductura:editor-onboarding:v1:" + scope, "1"), SCOPE);
   // Again under the worker, so the editor's files are kept too.
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
-  await skipGuide(page);
+  await expect(page.getByRole("dialog")).toBeHidden();
   await editor(page).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Ogledna prva rečenica.");
-  await expect(chip(page)).toHaveAttribute("data-tone", "local", { timeout: 15_000 });
+  // The fake returns 503, so "local" is only a transient frame before "err".
+  // Wait for that send to finish and check the stored text before closing.
+  await expect.poll(() => commits.includes("online"), { timeout: 15_000 }).toBe(true);
+  await expect(chip(page)).toHaveAttribute("data-tone", "err", { timeout: 15_000 });
+  await expect.poll(() => page.evaluate(localCopies, "Ogledna prva rečenica.")).toBe(1);
   await page.close();
 }
 
 test("closed, offline, opened: the desk lists the work opened here, she writes on, and the server receives it when the network returns", async ({ context }) => {
   const phase = { now: "online" as Phase };
   const commits = await server(context, phase);
-  await firstVisit(context);
+  await firstVisit(context, commits);
 
   phase.now = "offline";
   await context.setOffline(true);
@@ -115,11 +126,14 @@ test("closed, offline, opened: the desk lists the work opened here, she writes o
   await list.getByRole("link", { name: t.openName.replace("{title}", TITLE) }).click();
   await expect(editor(cold)).toBeVisible({ timeout: 20_000 });
   await expect(editor(cold)).toContainText("Ogledna prva rečenica.");
-  await skipGuide(cold);
+  await expect(cold.getByRole("dialog")).toBeHidden();
   await editor(cold).click();
   await cold.keyboard.press("End");
   await cold.keyboard.type(" Ogledna rečenica bez mreže.");
   await expect(chip(cold)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+  // The first queued row can already make the chip say "waiting". Make sure
+  // the new text is also durable before simulating the network's return.
+  await expect.poll(() => cold.evaluate(localCopies, "Ogledna rečenica bez mreže."), { timeout: 15_000 }).toBe(1);
   expect(commits.filter((p) => p !== "online")).toEqual([]);
 
   phase.now = "back";
@@ -129,8 +143,8 @@ test("closed, offline, opened: the desk lists the work opened here, she writes o
 
 test("without a network a work never opened here is not available, and a submission needs the network", async ({ context }) => {
   const phase = { now: "online" as Phase };
-  await server(context, phase);
-  await firstVisit(context);
+  const commits = await server(context, phase);
+  await firstVisit(context, commits);
 
   phase.now = "offline";
   await context.setOffline(true);
@@ -149,8 +163,8 @@ test("without a network a work never opened here is not available, and a submiss
 
 test("after a sign-out nobody writes here offline: the host's own screen stays", async ({ context }) => {
   const phase = { now: "online" as Phase };
-  await server(context, phase);
-  await firstVisit(context);
+  const commits = await server(context, phase);
+  await firstVisit(context, commits);
   // The session this browser recorded ends, as a confirmed sign-out ends it (session-marks.ts).
   const ended = await context.newPage();
   await ended.goto("/aplikacija/student/moji-zadaci");

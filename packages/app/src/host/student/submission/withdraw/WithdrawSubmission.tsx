@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Dialog, RouteLoading } from "@ductura/ui";
+import { Button, RouteLoading } from "@ductura/ui";
 
+import { StudentConfirmation } from "../../StudentConfirmation";
+import ReceiptSection from "../history/ReceiptSection";
 import StepLink from "../steps/StepLink";
 
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
@@ -22,7 +24,7 @@ function downloadReceipt(receipt: WithdrawalReceipt): void {
 }
 
 /** The routes are the server's own (student.submission-withdrawal.get and .post, SRV-2005), served by createApi from the contract excerpt. */
-const defaultCall = () => createApi() as unknown as WithdrawCall;
+const defaultCall = () => createApi();
 
 /**
  * Student: "Povuci predaju" (WEB-1903; P-D3). The button is shown only while the server says the
@@ -94,17 +96,17 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
   );
   if (read.kind === "nepoznato") {
     return (
-      <Card level={2} title={t.title}>
+      <ReceiptSection title={t.title}>
         {note !== null && note.tone === "status" && <p role="status">{note.text}</p>}
         <p role="alert">{t.unavailable}</p>
         <Receipts receipts={shownReceipts} />
         <p><Button tone="quiet" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></p>
-      </Card>
+      </ReceiptSection>
     );
   }
   const view = withdrawView(read.state, { ...context, withdrawn: context.withdrawn || withdrewHere, now: Date.now() });
   return (
-    <Card level={2} title={view.kind === "withdrawn" ? t.withdrawnTitle : t.title}>
+    <ReceiptSection title={view.kind === "withdrawn" ? t.withdrawnTitle : t.title}>
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       {view.kind === "open" && (
         <>
@@ -122,7 +124,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
         </>
       )}
       <Receipts receipts={shownReceipts} />
-      <Dialog open={asking} title={t.dialogTitle} dismissible={!busy} onClose={() => setAsking(false)}
+      <StudentConfirmation open={asking} title={t.dialogTitle} dismissible={!busy} onClose={() => setAsking(false)}
         actions={(
           <>
             <Button tone="quiet" disabled={busy} onClick={() => setAsking(false)}>{t.cancel}</Button>
@@ -132,8 +134,8 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
         <p>{t.explain}</p>
         {view.kind === "open" && view.explainDue !== null && <p>{view.explainDue}</p>}
         {busy && <p role="status">{t.withdrawingStatus}</p>}
-      </Dialog>
-    </Card>
+      </StudentConfirmation>
+    </ReceiptSection>
   );
 }
 
@@ -143,7 +145,7 @@ function Receipts({ receipts }: { receipts: readonly WithdrawalReceipt[] }) {
   return (
     <section aria-labelledby="withdraw-receipts-h">
       <h3 id="withdraw-receipts-h">{t.receiptsTitle}</h3>
-      <ul>
+      <ul role="list">
         {receipts.map((receipt) => (
           <li key={receipt.withdrawalId} data-testid="withdrawal-receipt">
             {receiptLine(receipt, region)}{" "}

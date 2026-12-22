@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const G1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81";
@@ -31,7 +32,7 @@ type Server = { posts: unknown[]; stored: ReturnType<typeof announcement>[]; pos
 async function teacher(page: Page): Promise<Server> {
   const server: Server = { posts: [], stored: [announcement(A1, "Raniji naslov")], postStatus: 201 };
   await page.route("**/api/v1/teacher/assignments/**", (route) => route.fulfill(json({ code: "not_found" }, 404)));
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({ roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{ id: COURSE, name: NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] })));
   await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
     { studentId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0db1", givenName: "Ana", familyName: "Šarić", groupName: "Grupa A", assignments: [] },
@@ -96,9 +97,18 @@ test("teacher: a refused post is said and not shown as sent; the text stays for 
 });
 
 test("teacher: on the group's page the announcement is for that group only", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
   const server = await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
   await page.getByRole("button", { name: "Nova objava" }).click();
+  const dialog = page.getByRole("dialog");
+  for (const field of ["Naslov", "Tekst objave"]) {
+    const control = dialog.getByLabel(field, { exact: true });
+    expect(await control.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  }
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await dialog.locator("header").evaluate(el => el.getBoundingClientRect().right
+    - el.nextElementSibling!.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
   await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa A");
   await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
   await page.getByLabel("Naslov", { exact: true }).fill("Za grupu A");
@@ -126,7 +136,7 @@ for (const [width, height] of [[390, 800], [1280, 900]] as const) {
 
 async function student(page: Page, announcements: unknown[] | number) {
   const ROW = "00000000-0000-4000-8000-000000004101";
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }))));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [] })));
   await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill(json({ assignments: [] })));
@@ -139,6 +149,7 @@ async function student(page: Page, announcements: unknown[] | number) {
     ? route.fulfill(json({ error: "x" }, announcements))
     : route.fulfill(json({ courseId: COURSE, announcements, nextBefore: null }))));
   const empty = { notifications: [], nextBefore: null };
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill(json(empty)));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill(json(empty)));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill(json(empty)));

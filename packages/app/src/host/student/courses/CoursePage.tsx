@@ -16,7 +16,8 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { courseSlot } from "../home/desk";
-import { protoDateTime, protoToday } from "../home/format";
+import { protoDateTime, protoToday, relativeDateTime } from "../home/format";
+import { useHomeClock } from "../home/clock";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
@@ -42,7 +43,7 @@ function useCoursePage(courseId: string): [CoursePageRead | null, () => void] {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readCoursePage(() => createApi() as unknown as CoursePageCall, courseId).then((r) => { if (live) setRead(r); });
+    void readCoursePage(() => createApi(), courseId).then((r) => { if (live) setRead(r); });
     return () => { live = false; };
   }, [courseId, attempt]);
   return [read, useCallback(() => setAttempt((n) => n + 1), [])];
@@ -65,19 +66,27 @@ function Header({ c }: { c: CourseHeader }) {
   if (c.holder !== null) facts.push([t.holder, c.holder]);
   if (hours !== null) facts.push([t.hours, hours]);
   const source = sourceLine(c);
+  const term = (
+    <span className={own.eyebrow}>
+      <span>{yearLabel(c.academicYear)}</span>
+      {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
+    </span>
+  );
   return (
-    <section className={own.course} aria-label={t.facts}>
-      <p className={own.eyebrow}>
-        <span>{yearLabel(c.academicYear)}</span>
-        {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
-      </p>
-      {facts.length === 0 ? null : (
-        <dl className={page.facts}>
-          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
+    <section className={page.info} aria-label={t.facts}>
+      {facts.length === 0 && source === null ? (
+        <>{term}<p className={own.note}>{t.factsEmpty}</p></>
+      ) : (
+        <details>
+          <summary>{term}<span>{t.facts}</span></summary>
+          {facts.length > 0 && (
+            <dl className={page.facts}>
+              {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          )}
+          {source !== null && <p className={page.muted}>{source}</p>}
+        </details>
       )}
-      {source === null ? null : <p className={page.muted}>{source}</p>}
-      {facts.length === 0 && source === null ? <p className={own.note}>{t.factsEmpty}</p> : null}
     </section>
   );
 }
@@ -85,6 +94,54 @@ function Header({ c }: { c: CourseHeader }) {
 function taskPath(a: CourseAssignment) {
   const work = `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
   return a.workState === "submitted" ? `${work}/predaja/potvrda` : work;
+}
+
+// A shortcut above the announcements. Leave the full list and any open request forms mounted.
+// A returned work belongs to one group only, even when its revision deadline is near.
+function CourseActions({ tasks, returns, now }: {
+  tasks: CourseAssignment[]; returns: ReturnType<typeof useReturnsFor>; now: Date;
+}) {
+  const { base } = useHost();
+  const at = now.getTime();
+  const actions = tasks.flatMap(task => {
+    if (task.workState === "submitted") return [];
+    const revision = task.workState === "returned";
+    const due = revision ? returns.get(task.assignmentId.toLowerCase())?.dueAt : task.dueAt;
+    const end = due ? Date.parse(due) : NaN;
+    if (!revision) {
+      const open = Date.parse(task.opensAt) <= at && end >= at;
+      if (!open || !isNearDays(daysUntil(task.dueAt, now))) return [];
+    }
+    return [{ task, revision, due, end: Number.isFinite(end) ? end : Infinity }];
+  });
+  if (!actions.length) return null;
+  const revisions = actions.filter(a => a.revision).length;
+  const soon = actions.length - revisions;
+  return (
+    <details className={page.actions}>
+      <summary>
+        <span>
+          {revisions > 0 && <span>{t.forRevision} <b>{revisions}</b></span>}
+          {soon > 0 && <span>{t.dueSoon} <b>{soon}</b></span>}
+        </span>
+      </summary>
+      <ul>
+        {actions.sort((a, b) => a.end - b.end).map(({ task, revision, due }) => {
+          const when = due ? relativeDateTime(due, at) : "";
+          return (
+            <li key={task.assignmentId}>
+              <a href={appHref(base, taskPath(task))}>
+                <span>{task.title}</span>
+                <span>{revision ? homeText.next.revise : t.open[task.workState]}
+                  {due && when && <> · <time dateTime={due}>{t.due.replace("{when}", when)}</time></>}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }
 
 // Daniel 8. 12. (DIZ-KARTICE-KOLEGIJI): each task of the course is the "Moji zadaci" card in the course's hue: the
@@ -257,7 +314,7 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    void readCourseLiterature(() => createApi() as unknown as LiteratureCall, courseId).then((r) => { if (live) setItems(r); });
+    void readCourseLiterature(() => createApi(), courseId).then((r) => { if (live) setItems(r); });
     return () => { live = false; };
   }, [courseId, ready]);
   return items;
@@ -272,12 +329,13 @@ export function CoursePage({ courseId }: { courseId: string }) {
 function CourseDetail({ courseId }: { courseId: string }) {
   const { base } = useHost();
   const [hasPlan, setHasPlan] = useState(false);
+  const [hasMaterials, setHasMaterials] = useState(false);
   const [hasSyllabus, setHasSyllabus] = useState(false);
   const [read, retry] = useCoursePage(courseId);
   const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
-  const now = new Date();
+  const now = new Date(useHomeClock() ?? Date.now());
   const slot = ready === null ? 0 : courseSlot(ready.course.name);
   const assignments = ready?.assignments;
   const returns = useReturnsFor(assignments?.some(a => a.workState === "returned") ? assignments : null);
@@ -310,15 +368,17 @@ function CourseDetail({ courseId }: { courseId: string }) {
             <nav className={page.jumps} aria-label={ready.course.name}>
               {ready.assignments.length > 0 && <a href="#kolegij-zadaci">{t.tasks}</a>}
               {hasPlan && <a href="#kolegij-tjedni-plan">{weeklyPlanText.title}</a>}
+              {hasMaterials && <a href="#kolegij-materijali">{weeklyPlanText.materials}</a>}
               {hasSyllabus && <a href="#kolegij-silabus">{syllabusText.title}</a>}
               <a href="#kolegij-polaganje">{t.passing}</a>
               {literature.length > 0 ? <a href="#kolegij-literatura">{t.literature}</a> : null}
               {hasLinks ? <a href="#kolegij-vise">{t.more}</a> : null}
             </nav>
           ) : null}
+          <CourseActions tasks={ready.assignments.filter(a => a.courseId === ready.course.courseId)} returns={returns} now={now} />
           <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} returns={returns} />
-          <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} taskLinks={taskLinks} />
+          <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} />
           <Syllabus courseId={courseId} onPublished={setHasSyllabus} />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />

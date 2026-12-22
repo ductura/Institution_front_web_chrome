@@ -99,7 +99,14 @@ describe("AssignmentForm document kind", () => {
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
-  const radio = (value: string) => document.querySelector<HTMLInputElement>(`input[name="document-kind"][value="${value}"]`)!;
+  const kindSelect = () => document.querySelector<HTMLSelectElement>('select[name="document-kind"]')!;
+  const chooseKind = async (value: string) => {
+    await act(async () => {
+      kindSelect().value = value;
+      kindSelect().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(kindSelect().value).toBe(value);
+  };
   async function start(props: Record<string, unknown>) {
     const host = document.createElement("div");
     document.body.append(host);
@@ -119,8 +126,8 @@ describe("AssignmentForm document kind", () => {
   it("defaults to text and sends documentKind: text", async () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     await start({ publish });
-    expect(radio("text").checked).toBe(true);
-    expect(radio("slides").checked).toBe(false);
+    expect(kindSelect().value).toBe("text");
+    expect([...kindSelect().options].map(option => option.value)).toEqual(["text", "slides", "spreadsheet"]);
     await click(button(f.review));
     await click(button(f.publish));
     expect(sentBody(publish)).toMatchObject({ documentKind: "text" });
@@ -129,7 +136,7 @@ describe("AssignmentForm document kind", () => {
   it("sends documentKind: slides when Slajdovi is picked and shows it in the review", async () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     await start({ publish });
-    await click(radio("slides"));
+    await chooseKind("slides");
     expect(document.body.textContent).toContain(k.slidesHint);
     await click(button(f.review));
     expect(document.body.textContent).toContain(f.labels.documentKind);
@@ -141,7 +148,7 @@ describe("AssignmentForm document kind", () => {
   it("sends workKind: spreadsheet when Tablica is picked", async () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     await start({ publish });
-    await click(radio("spreadsheet"));
+    await chooseKind("spreadsheet");
     expect(document.body.textContent).toContain(k.spreadsheetHint);
     await click(button(f.review));
     expect(document.body.textContent).toContain(k.options.spreadsheet);
@@ -161,7 +168,7 @@ describe("AssignmentForm document kind", () => {
     const api = createApi({ baseUrl: "https://ductura.invalid", fetchImpl });
     const publish = vi.fn((id: string, body: Record<string, unknown>, key: string) => publishAssignment(id, body as never, key, api));
     await start({ publish, course: { ...course, id: courseId } });
-    await click(radio("spreadsheet"));
+    await chooseKind("spreadsheet");
     await click(button(f.review));
     await click(button(f.publish));
     const result = await publish.mock.results[0]!.value;
@@ -174,7 +181,7 @@ describe("AssignmentForm document kind", () => {
   it("shows a contract refusal as an error, not as published", async () => {
     const publish = vi.fn(async () => ({ kind: "invalid" as const }));
     await start({ publish });
-    await click(radio("slides"));
+    await chooseKind("slides");
     await click(button(f.review));
     await click(button(f.publish));
     expect(document.querySelector('[role="alert"]')?.textContent?.length).toBeGreaterThan(0);

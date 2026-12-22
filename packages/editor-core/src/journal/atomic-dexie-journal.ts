@@ -685,11 +685,18 @@ export class AtomicDexieJournal {
    * not opened it yet cannot tell and creates it (see the contract above).
    */
   private async whileUsable<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.loggedOut()) throw new JournalError("logout_in_progress");
-    try {
-      return await operation();
-    } catch (error) {
-      throw this.failure(error, this.loggedOut());
+    for (let attempt = 0; ; attempt++) {
+      if (this.loggedOut()) throw new JournalError("logout_in_progress");
+      try {
+        return await operation();
+      } catch (error) {
+        // A persisted pagehide can close Dexie between scheduling and
+        // creating the IDB transaction. Only retry this pre-start failure
+        // once, with auto-open still enabled and no underlying open error.
+        if (attempt === 0 && error instanceof Error && error.name === Dexie.errnames.OpenFailed &&
+            !("inner" in error && error.inner != null) && !this.db.isOpen() && !this.db.hasFailed()) continue;
+        throw this.failure(error, this.loggedOut());
+      }
     }
   }
 

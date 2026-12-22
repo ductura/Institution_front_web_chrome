@@ -120,7 +120,7 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
           <Button tone="quiet" onClick={close} disabled={pending}>{t.close}</Button>
           {read?.kind === "unavailable" && <Button onClick={loadCourses}>{messagesHr.teacherCourses.retry}</Button>}
           {!done && courses.length > 0 && (
-            <Button onClick={submit} busy={pending} disabled={!courseId || signedOut || copy?.kind === "conflict"}>
+            <Button className={styles.confirm} onClick={submit} busy={pending} disabled={!courseId || signedOut || copy?.kind === "conflict"}>
               {pending ? t.pending : copy?.kind === "unconfirmed" ? t.retry : t.confirm}
             </Button>
           )}

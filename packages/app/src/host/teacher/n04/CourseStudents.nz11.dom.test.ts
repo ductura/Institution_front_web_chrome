@@ -31,6 +31,19 @@ describe("CourseStudents filters (NZ-11)", () => {
   };
   const shown = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="n04-student"] .title')].map((e) => e.textContent);
 
+  it("keeps submission totals distinct from writing indicators for students with multiple tasks", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const students = STUDENTS.map(s => ({ ...s, works: [...s.works, { ...w("submitted"), assignmentId: "b" }] }));
+    const multi: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { students } }) };
+    await act(async () => root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port: multi }))));
+    const row = (id: string) => host.querySelector(`#n04-state-${id}`)!;
+    expect(row("1").getAttribute("data-work-state")).toBe("submitted");
+    expect(row("2").hasAttribute("data-work-state")).toBe(false);
+    expect(row("3").textContent).toContain(t.submittedOf(1, 2));
+    expect(row("3").querySelector('[data-work-state="writing"]')?.textContent).toBe(`${t.writing}: 1`);
+  });
   it("restores the filtered roster and open student on return, keeping courses separate", async () => {
     const host = document.createElement("div");
     document.body.append(host);

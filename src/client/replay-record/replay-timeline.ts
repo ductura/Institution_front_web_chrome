@@ -20,6 +20,7 @@ import {
 import { EvidenceContentNotSupportedV2 } from "@/domain/forensics/evidence-replay-v2";
 import type {
   EvidenceEventV2,
+  EvidencePasteExternalV4,
   EvidenceSegmentV2,
   EvidenceSourceV2,
   EvidenceStepFormat,
@@ -84,6 +85,8 @@ export type ReplayChange = ReplayAnnotation & {
   sequence: number;
   kind: ReplayChangeKind;
   source: EvidenceSourceV2;
+  /** PASTE-IZVOR: the editor's observation of an outside clipboard, on a `paste` only. */
+  pasteExternal?: EvidencePasteExternalV4;
   evidenceKind: "observed";
   /** The minutes of the segment (D-24); nothing finer. */
   minute: { from: string; to: string };
@@ -242,6 +245,9 @@ export async function buildReplayTimeline<TDocument>(
   // The document before and after each change, by index; structure is shared between them.
   const before: TDocument[] = [];
   const documents: TDocument[] = [];
+  // ARH-R1: the positions in `changes` of the changes that touched each block, built once, so a block's history reads
+  // only its own changes instead of filtering every change of the record (O(B×N) for all blocks of a long work).
+  const byBlock = new Map<string, number[]>();
   let end: "complete" | "stopped" = "complete";
 
   /** The document of exactly these bytes, `null` when they are not under `hash`, "invalid" when not a document. */
@@ -333,11 +339,17 @@ export async function buildReplayTimeline<TDocument>(
           before.push(current as TDocument);
           current = applied.document;
           documents.push(current);
+          for (const blockId of new Set(applied.blockIds)) {
+            const positions = byBlock.get(blockId);
+            if (positions === undefined) byBlock.set(blockId, [changes.length]);
+            else positions.push(changes.length);
+          }
           changes.push({
             index: changes.length + 1,
             sequence: event.sequence,
             kind: kindOf(recorded),
             source: event.source,
+            ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
             ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
             evidenceKind: "observed",
             minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
@@ -376,8 +388,8 @@ export async function buildReplayTimeline<TDocument>(
       return replayer.toView(before[index - 1]!);
     },
     blockHistory: (blockId) =>
-      changes
-        .filter((change) => change.blockIds.includes(blockId))
+      (byBlock.get(blockId) ?? [])
+        .map((position) => changes[position]!)
         .map((change) => {
           // Each change records its preceding document in the same iteration.
           const prior = replayer.blockText(before[change.index - 1]!, blockId);

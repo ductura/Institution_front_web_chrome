@@ -79,6 +79,10 @@
   background:none;color:var(--ink);cursor:pointer;
   padding:8px 0;min-width:0;border:0;border-radius:10px;font:550 1rem/1.4 var(--ff-ui);
 }
+.layout :is(.row,.choice,.course,.event,.days button):focus-visible {
+  outline:var(--focus-width) solid var(--focus-ring);
+  outline-offset:-2px;
+}
 .week .days button small {font-size:.7rem;text-transform:uppercase; margin:0}
 .days button:hover {background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .days button[aria-current] {color:var(--course-gold)}
@@ -102,6 +106,9 @@
   .week {grid-area:auto;border:0;padding:0}
   .layout, .row {--number-width:1.9rem}
   .row {gap:8px}
+  .days {gap:1px}
+  .days button {min-height:52px}
+  .layout :is(.row,.event,.course,.choice) {scroll-margin-block:72px 16px}
   .row b {font-size:1.5rem}
   .line {margin-bottom:14px}
   .layout h2,.line h2 {font-size:1.56rem}
@@ -116,7 +123,7 @@ dialog:has(.compose) {background:var(--ground)}
 dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
 .compose,.compose form {display:grid;gap:16px;min-width:0}
 .course {
-  display:grid;grid-template-columns:minmax(0,1.4fr) minmax(135px,1fr) 7em 20px;
+  display:grid;grid-template-columns:minmax(0,1.45fr) minmax(135px,1.1fr) 7em 20px;
   align-items:center;gap:24px;padding:17px 0;
   color:var(--ink);border-top:1px solid var(--rule-2);text-decoration:none;overflow-wrap:anywhere;
 }
@@ -133,12 +140,16 @@ dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.course,.course > i,.row > i) {transition:color .25s ease, transform .25s ease}
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(a.row,.course):is(:hover,:focus-visible) > i {transform:translateX(3px)}
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .meter > i {animation:showMeter 320ms ease-out}
-  @keyframes showMeter {from {opacity:0}}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .meter > i {animation:showMeter 420ms ease-out;transform-origin:left center}
+  @keyframes showMeter {from {transform:scaleX(.92)}}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .layout details[open] > :is(.choice,.row):not(summary) {
+    animation:reveal 340ms cubic-bezier(.22,1,.36,1);
+  }
+  @keyframes reveal {from {transform:translateY(-4px)}}
 }
 @container courses (max-width:720px) {
   .course {grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;gap:12px;padding:17px 0}
-  .date {max-width:7em}
+  .date {max-width:7em;min-width:0}
 }
 @media (max-width:680px) {
   .compose :is(input,textarea,select) {font-size:max(16px,var(--fs-ui));max-width:100%}
@@ -156,4 +167,22 @@ dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
   .course:not(:has(.meter > i)) > .date {grid-column:2}
   .course:not(:has(.meter > i)) > i {grid-column:3}
   .layout .line .legend {font-size:.75rem;gap:6px 10px}
+}
+
+@container courses (max-width:340px) {
+  /* Give long names the whole first line; keep the deadline with the count below. */
+  .course,.course:not(:has(.meter > i)) {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .course > span {grid-area:1/1/2/-1;padding-inline-end:28px}
+  .course > i,.course:not(:has(.meter > i)) > i {grid-area:1/2;justify-self:end}
+  .course > .date,.course:not(:has(.meter > i)) > .date {grid-area:2/2;max-width:6em}
+  .course > .meter {grid-area:2/1}
+}
+@media (max-width: 680px) {
+  dialog[open][aria-modal="true"]:has(.compose) > header > button[aria-label] {
+    flex: 0 0 44px;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+  }
 }

@@ -10,3 +10,17 @@
   .fields, .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .actions button { white-space: normal; min-height: 44px; }
 }
+
+@media (max-width: 640px), (max-height: 480px) and (orientation: landscape) {
+  .actions button { min-block-size: 44px; white-space: normal; }
+  .form textarea { scroll-margin-block: 3rem; }
+}
+
+/* The calendar needs all seven columns even beside the hours field. */
+@container (max-width: 32rem) {
+  .fields:has([role="grid"]) { grid-template-columns: minmax(0, 1fr); }
+}
+.fields [role="dialog"]:has([role="grid"]) { inline-size: min(100%, 20rem); box-sizing: border-box; }
+.fields [role="grid"] { table-layout: fixed; width: 100%; }
+.fields [role="grid"] :is(td, th) { padding-inline: 0; }
+.fields [role="grid"] button[data-day] { width: 100%; min-width: 0; padding-inline: 0; }

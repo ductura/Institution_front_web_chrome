@@ -324,7 +324,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     }));
   }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
-  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
+  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: histories.get(id) ?? player.paragraphHistory(id) })), [histories, player, change]);
   const [compare, setCompare] = useState(false);
   const [pinned, setPinned] = useState<{
     label: string; document: typeof priorDocument; blocks: typeof priorNodes;
@@ -588,7 +588,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
   const annotation = change === null || held ? null : annotationLabel(change);
-  const tag = change === null || held ? null : annotation ?? sourceTag(change.source).text;
+  const tag = change === null || held ? null : annotation ?? sourceTag(change.source, change.pasteExternal).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {

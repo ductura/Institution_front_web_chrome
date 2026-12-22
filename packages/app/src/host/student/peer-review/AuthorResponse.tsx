@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Dialog, TextArea } from "@ductura/ui";
+import { Button, TextArea } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { type createApi, goToSignIn } from "@/client/api";
 import { Lines } from "./Frame";
@@ -60,7 +61,7 @@ export function AuthorResponse({ assignmentId, review, call, here }: {
         value={draft} busy={busy} readOnly={blocked} onChange={(e) => { setDraft(e.target.value); setError(null); }} />
       {error && <p role="alert">{error}</p>}
       <p>{blocked ? <a href={here}>{t.list.receivedLink}</a> : <Button onClick={ask} disabled={busy}>{m.save}</Button>}</p>
-      <Dialog open={confirmed !== null} title={m.confirmResponse} onClose={() => { if (!busy) setConfirmed(null); }} dismissible={!busy}
+      <StudentConfirmation open={confirmed !== null} title={m.confirmResponse} onClose={() => { if (!busy) setConfirmed(null); }} dismissible={!busy}
         actions={(
           <>
             <Button tone="quiet" disabled={busy} onClick={() => setConfirmed(null)}>{t.work.confirmNo}</Button>
@@ -69,7 +70,7 @@ export function AuthorResponse({ assignmentId, review, call, here }: {
         )}>
         <p>{m.responseHint}</p>
         {confirmed !== null && <Lines text={confirmed} />}
-      </Dialog>
+      </StudentConfirmation>
     </section>
   );
 }

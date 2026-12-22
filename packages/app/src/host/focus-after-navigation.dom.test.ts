@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { focusAfterNavigation, useFocusAfterNavigation } from "./focus-after-navigation";
+import styles from "./Host.module.css";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,6 +22,28 @@ function page(html: string): void {
 }
 
 describe("focusAfterNavigation", () => {
+  it("limits the arrival cue to the destination heading until blur or route cancellation", () => {
+    page("<h1>Naslov</h1>");
+    const title = document.querySelector("h1")!;
+    const cancel = focusAfterNavigation();
+    expect(title.classList.contains(styles.arrival!)).toBe(true);
+    expect(title.parentElement!.classList.contains(styles.arrival!)).toBe(false);
+    title.blur();
+    title.focus();
+    expect(title.classList.contains(styles.arrival!)).toBe(false);
+    cancel();
+    const leave = focusAfterNavigation();
+    leave();
+    expect(title.classList.contains(styles.arrival!)).toBe(false);
+  });
+
+  it("keeps the teaching desk's own header transition", () => {
+    page('<div data-teaching="assignment"><h1>Novi zadatak</h1></div>');
+    focusAfterNavigation();
+    expect(document.activeElement?.tagName).toBe("H1");
+    expect(document.activeElement?.classList.contains(styles.arrival!)).toBe(false);
+  });
+
   it("moves the focus from body to the main heading", () => {
     page("<h1>Naslov</h1><button>Gumb</button>");
     focusAfterNavigation();

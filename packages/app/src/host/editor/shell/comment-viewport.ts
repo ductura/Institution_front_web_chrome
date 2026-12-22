@@ -1,6 +1,14 @@
 import { cssZoomOf } from "@ductura/ui";
 import "./comment-viewport.css";
 
+// SharedPlan lives outside the comment tree, and PlanDialog is portalled to body.
+const context = "[data-comments-root], [data-studio-comments], [data-revision-plan], section[data-role] details[data-position]";
+
+function isReply(field: Element | null): field is HTMLTextAreaElement | HTMLInputElement {
+  return (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === "text"))
+    && !field.readOnly && !field.disabled && !!field.closest(context);
+}
+
 // Unlike the writing surface, a comment can be in a native modal inside
 // a drawer. Only move the nearest sheet, never the document or its selection.
 export function trackCommentViewport() {
@@ -23,8 +31,7 @@ export function trackCommentViewport() {
         Math.max(window.innerHeight - view.height, view.offsetTop) < 80) return clear();
     // A tap on Send blurs the field before click. Keep the button in place
     // until the keyboard actually retracts.
-    if (!(field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === "text")) || field.readOnly ||
-        !field.closest("[data-comments-root], [data-studio-comments]")) {
+    if (!isReply(field)) {
       if (!fitted?.contains(field) && field !== document.body) clear();
       return;
     }
@@ -43,8 +50,10 @@ export function trackCommentViewport() {
         const pane = box.getBoundingClientRect();
         // Keep Send reachable alongside the input when both fit. Leave room
         // for the active line when a long form needs its own scroll.
-        const actions = field.closest("[data-reply-editor], form")
-          ?.querySelector<HTMLElement>('[data-reply-actions], button[type="submit"]');
+        const actions = field.closest("details[data-position]")
+          ?.querySelector<HTMLElement>(":scope > label ~ div > button[data-bare]:enabled")
+          ?? field.closest("[data-reply-editor], form")
+            ?.querySelector<HTMLElement>('[data-reply-actions], button[type="submit"]');
         const bar = actions?.parentElement;
         const end = bar && getComputedStyle(bar).position === "sticky"
           ? rect.bottom + bar.getBoundingClientRect().height + 12
@@ -65,13 +74,20 @@ export function trackCommentViewport() {
   view.addEventListener("scroll", schedule);
   window.addEventListener("resize", schedule);
   document.addEventListener("focusin", schedule);
-  if (document.activeElement instanceof HTMLTextAreaElement) schedule();
+  // An instruction grows with its contents without a viewport resize.
+  // Read the new layout after React commits, never refocus or rewrite the input.
+  const followInput = (event: Event) => {
+    if (event.target === document.activeElement && isReply(document.activeElement)) schedule();
+  };
+  document.addEventListener("input", followInput);
+  if (isReply(document.activeElement)) schedule();
   return () => {
     if (frame) cancelAnimationFrame(frame);
     view.removeEventListener("resize", schedule);
     view.removeEventListener("scroll", schedule);
     window.removeEventListener("resize", schedule);
     document.removeEventListener("focusin", schedule);
+    document.removeEventListener("input", followInput);
     clear();
   };
 }

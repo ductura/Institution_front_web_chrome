@@ -151,8 +151,8 @@
   box-sizing: border-box;
   width: min(376px, calc(100vw - 16px));
   border-radius: 20px;
-  /* Clear glass (Daniel 4. 12.): the blurred page shows through instead of the bar's grey. */
-  background: var(--glass-fill), color-mix(in srgb, var(--chrome) 50%, transparent);
+  /* Keep content legible over page text even when the browser skips backdrop blur. */
+  background: var(--glass-fill), var(--chrome);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
@@ -581,26 +581,20 @@
 
 /* What the "…" offers: stop showing the kind of this line. */
 .menu {
-  position: absolute;
-  z-index: 2;
-  top: 42px;
-  right: 6px;
+  /* Keep the last item's action inside the scrolling body, even in landscape. */
   display: grid;
-  min-width: 200px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--glass-fill), var(--glass-bar);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
+  margin: 0 8px 4px 44px;
+  min-width: 0;
+  border-block: 1px solid var(--rule-2);
 }
 
 .menuItem {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -631,8 +625,9 @@
 .empty {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 56px 32px;
+  gap: 12px;
+  padding: clamp(20px, 7dvh, 48px) 20px;
+  overflow-wrap: anywhere;
   color: var(--ink-2);
   font: 400 13px / 1.5 var(--ff-ui);
   text-align: center;
@@ -644,9 +639,8 @@
 }
 
 .emptyIcon {
-  width: 56px;
-  height: 56px;
-  margin-bottom: 10px;
+  width: 36px;
+  height: 36px;
 }
 
 /* Daniel 3. 12.: everything read shows the two ticks in blue, like a read message. */
@@ -654,52 +648,96 @@
   color: var(--nb-blue);
 }
 
-/* Daniel 3. 12.: the views beside the kinds, "Sve, Nepročitane, Pročitane, Arhivirano". Daniel 4. 12.: they take the
-   sliding glass switch of Moji zadaci (SegmentedControl); here only its place in the panel. */
-.views {
-  margin: 0 12px 6px;
-  max-width: calc(100% - 24px);
-  overflow-x: auto;
-  scrollbar-width: none;
-  font-variant-numeric: tabular-nums;
-  /* On a narrow screen the five views do not fit one row: they wrap onto a second row, each fully readable
-     (the calmer choice than a strip that scrolls and hides one). The pill keeps its look on one row. */
-  flex-wrap: wrap;
-  border-radius: 20px;
+/* The mobile shell frames every button inside its tools, including descendants
+   of this dialog. Keep the frame on the launcher only. */
+.root .panel[role="dialog"] :is(.head, .tabs, .views, .rowActions, .foot, .menu, .empty, .actions, .settingsHead) button {
+  border: 0;
+  border-radius: 8px;
 }
 
-/* Four filters use two equal rows. With five, give the short “Sve” less room than “Nepročitane”. */
-@media (max-width: 480px) {
-  .views.views {
-    display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
+.root .panel[role="dialog"] .views > button { border-radius: 999px; }
 
-  .views.views > button {
-    grid-column: span 4;
-    min-height: 44px;
-    overflow-wrap: anywhere;
-    justify-content: center;
-    padding: 4px;
-    font-size: 13px;
-    text-align: center;
-    /* "Nepročitane (3)" may take two lines on the narrowest screens rather than be cut. */
-    white-space: normal;
-  }
+/* Keep the three reading states together even in the desktop side panel.
+   The available width depends on the panel mode, not the viewport. */
+.panel .views {
+  container-type: inline-size;
+  margin: 2px 12px 6px;
+  padding: 3px;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
 
-  .views.views:has(> button:nth-of-type(5)) > button:first-of-type {
-    grid-column: span 2;
-  }
+.panel .views > button {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 36px;
+  justify-content: center;
+  padding: 3px 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 13px / 1.2 var(--ff-ui);
+}
 
-  .views.views:has(> button:nth-of-type(5)) > button:nth-of-type(n + 2):nth-of-type(-n + 3) {
-    grid-column: span 3;
-  }
+.panel .views > button:has(.viewSymbol) {
+  flex: 0 0 44px;
+  padding-inline: 0;
+}
+
+.panel .views > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.panel .views > button[aria-pressed="true"] {
+  background: #e7e7e5;
+  color: #181917;
+}
+
+.panel .views[data-slide] > button[aria-pressed="true"] { background: transparent; }
+.panel .views > span[aria-hidden="true"] { background: #e7e7e5; }
+
+:global(:root[data-theme="light"]) .panel .views > button[aria-pressed="true"] { color: #fff; }
+:global(:root[data-theme="light"]) .panel .views:not([data-slide]) > button[aria-pressed="true"],
+:global(:root[data-theme="light"]) .panel .views > span[aria-hidden="true"] { background: #242522; }
+
+.viewSymbol { display: inline-flex; gap: 2px; }
+.viewSymbol .icon { width: 17px; height: 17px; }
+.viewSymbol::after { content: attr(data-count); font-size: 10px; font-weight: 600; }
+.viewWord { display: none; }
+
+@container (min-width: 540px) {
+  .panel .views > button:has(.viewSymbol) { flex: 1 1 auto; padding-inline: 4px; }
+  .viewSymbol { display: none; }
+  .viewWord { display: inline; }
+}
+
+@container (max-width: 305px) {
+  .panel .views > button { padding-inline: 1px; font-size: 12px; }
+  .panel .views > button:nth-of-type(3) { flex-shrink: 0; }
+}
+
+@media (max-width: 350px) {
+  .panel .views { margin-inline: 6px; gap: 0; }
+  .rowActions { padding-inline: 12px; justify-content: space-between; }
+  .rowAction { padding-inline: 4px; }
+}
+
+@media (max-width: 640.98px), (pointer: coarse) {
+  .panel .views > button { min-height: 44px; }
 }
 
 /* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
 .undoNote {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
   color: var(--ink-2);
-  font: 400 12px / 1 var(--ff-ui);
+  font: 400 13px / 1.4 var(--ff-ui);
 }
 
 /* The foot: "Označi sve pročitanim" on the right. */
@@ -798,6 +836,7 @@
 
 /* The settings open over the panel in a small glass window; the list behind goes soft (Daniel 3. 12.). */
 .settingsLayer {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: absolute;
   z-index: 3;
   inset: 0;
@@ -812,13 +851,16 @@
 
 .settingsBox {
   display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
   width: min(360px, 100%);
   max-height: 100%;
-  overflow: auto;
-  padding: 10px 8px 16px 20px;
+  overflow: hidden;
+  padding: 8px 8px 0 16px;
   border-radius: 14px;
-  background: var(--glass-fill), var(--glass-bar);
+  background: var(--glass-fill), var(--chrome);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
@@ -840,7 +882,11 @@
 .settingsBody {
   display: grid;
   gap: 10px;
-  padding-right: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 4px 8px 16px 0;
   font: 400 13px / 1.45 var(--ff-ui);
 }
 
@@ -950,11 +996,6 @@
 
 /* Narrow screens: the top row holds the bell as an icon, the panel takes the width. */
 @media (max-width: 640.98px) {
-  /* A full-width inbox must stay legible when backdrop blur is unavailable. */
-  .panel {
-    background-color: var(--chrome);
-  }
-
   .root {
     width: auto;
   }
@@ -970,10 +1011,23 @@
   }
 }
 
+@media (max-width: 640.98px) {
+  .settingsLayer { align-items: end; padding: 6px; }
+  .settingsBox { width: 100%; }
+  .settingsBody { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .settingsBody form { justify-items: stretch; gap: 4px; }
+  .settingsBody label { min-height: 44px; }
+  .settingsBody button { width: 100%; min-height: 44px; }
+  .foot { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .more { opacity: 1; }
+  .sub { margin-inline-start: 28px; }
+  .subEntry { min-height: 44px; }
+}
+
 @media (max-width: 640.98px) and (min-height: 480px) {
   .iconButton, .more, .tab { min-width: 44px; }
   .iconButton, .more, .tab, .rowAction, .menuItem, .rest, .markAll { min-height: 44px; }
-  .menu { top: 46px; }
+
   .rest { margin-top: 0; }
   .meta { flex-wrap: wrap; gap: 2px 8px; }
   .foot { white-space: normal; overflow-wrap: anywhere; }

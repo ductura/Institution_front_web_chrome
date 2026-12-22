@@ -10,7 +10,6 @@ import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
-import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useMentorView } from "@/components/editor/experience/mentor-view";
 
@@ -111,6 +110,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // separate unsent replies for ordinary writing, clarification and disagreement.
   const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
   const replyFor = reply?.id ?? null;
+  const replyEditor = useRef<HTMLDivElement>(null);
+  const [failedReply, setFailedReply] = useState<{ target: typeof reply; unknown: boolean } | null>(null);
   const [responses, setResponses] = useState<Record<string, ResponseDraft>>(() => replyMemory?.read() ?? {});
   useLayoutEffect(() => { replyMemory?.save(responses); }, [replyMemory, responses]);
   const responseKey = (id: string, mode: string = reply?.mode ?? "reply") => JSON.stringify([id, mode]);
@@ -171,27 +172,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  // ED-CIJELI D55: dictation into the new-comment text; stops when the dialog closes.
-  const [dictating, setDictating] = useState(false);
-  const [dictateNote, setDictateNote] = useState<string | null>(null);
-  const stopDictation = useRef<(() => void) | null>(null);
-  const toggleDictation = () => {
-    if (stopDictation.current) { stopDictation.current(); return; }
-    setDictateNote(null);
-    const stop = startDictation(
-      (phrase) => setForm((f) => ({ ...f, text: f.text ? `${f.text} ${phrase}` : phrase })),
-      (reason) => {
-        stopDictation.current = null;
-        if (!alive.current) return;
-        setDictating(false);
-        setDictateNote(reason === "denied" ? t.dictateDenied : reason === "failed" ? t.dictateFailed : null);
-      },
-    );
-    if (stop) { stopDictation.current = stop; setDictating(true); }
-  };
-  useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
-  useEffect(() => () => { stopDictation.current?.(); }, []);
-
   const [stale, setStale] = useState(false);
   const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
   const read = () => updates.current?.refresh();
@@ -389,7 +369,19 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     if (response?.error) { setMessage(response.error); return; }
     const body = response ? response.body : bodyText(draft);
     if (!body) { setMessage(draft.trim() ? t.replyLong : t.replyEmpty); return; }
-    const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
+    const editor = replyEditor.current;
+    const field = editor?.querySelector("textarea");
+    const previous = new Set(c.replies.map((r) => r.id));
+    setFailedReply(null);
+    // An older reply with the same wording does not confirm this send.
+    const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) =>
+      x.id === c.id && x.replies.some((r) => r.text === body && (role !== "student" || (r.role === role && !previous.has(r.id)))));
+    if (role === "student" && (answer?.kind === "rejected" || answer?.kind === "unknown") &&
+        editor && editor === replyEditor.current && field?.isConnected) {
+      setFailedReply({ target: reply, unknown: answer.kind === "unknown" });
+      // Never pull focus back from a different thread or the document while a request is pending.
+      if (editor.contains(document.activeElement) || document.activeElement === document.body) field.focus();
+    }
     if (answer?.kind === "ok") {
       setReply((active) => active === reply ? null : active);
       setResponses((current) => {
@@ -589,7 +581,13 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                 </>
               )}
               {replyFor === c.id && can.reply ? (
-                <div data-reply-editor="">
+                <div data-reply-editor="" ref={replyEditor}>
+                  {failedReply && failedReply.target === reply && (
+                    <div className={styles.muted} data-reply-recovery="">
+                      <p role="status">{failedReply.unknown ? t.replyUnconfirmed : t.replyRetained}</p>
+                      {failedReply.unknown && <Button tone="quiet" size="dense" onClick={() => void read()}>{t.refresh}</Button>}
+                    </div>
+                  )}
                   {role === "student" && c.role === "teacher" && c.text.startsWith(firstQuestion) && (
                     <div className={styles.actions}>
                       <Button tone="secondary" size="dense" disabled={busy} onClick={() => {
@@ -725,13 +723,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
-        {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
-        <div className={`${o.flex} ${o.wrap}`}>
-          <button type="button" className={o.quiet} aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
-          {!speechSupport().dictation && <OglNote>{t.dictateOff}</OglNote>}
-          {dictating && <span role="status" className={o.note}>{t.dictateOn}</span>}
-          {dictateNote && <span role="status" className={o.note}>{dictateNote}</span>}
-        </div>
         {role === "teacher" && form.place && (
           <label className={o.check}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /><span>{t.saveAsTemplate}</span></label>
         )}

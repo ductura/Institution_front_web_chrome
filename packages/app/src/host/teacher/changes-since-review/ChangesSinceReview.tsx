@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Card, Tag, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
 import { ReviewBlockContent } from "./ReviewBlockContent";
+import { Icon } from "../n06/StudioIcons";
 import styles from "./changes.module.css";
 
 const position = ({ position, heading }: ReviewPosition) => `${heading || text.noHeading}, ${text.position} ${position + 1}`;
@@ -25,8 +26,20 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
   const [onlyChanges, setOnlyChanges] = useState(false);
   const list = useRef<HTMLOListElement>(null);
 
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
   useEffect(() => {
-  if (!shown) return;
+    if (shown) close.current?.focus({ preventScroll: true });
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      opener.current?.focus();
+    }
+  }, [shown]);
+
+  useEffect(() => {
+    if (!shown) return;
     let active = true;
     void port.read(documentId)
       .then((answer) => { if (active) setRead(answer); })
@@ -54,15 +67,26 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
   };
 
   if (!shown) return triggerContent
-    ? <button type="button" onClick={() => setShown(true)}>{triggerContent}</button>
+    ? <button ref={opener} data-bare="" className={styles.trigger} type="button" onClick={() => {
+        setRead(null);
+        if (!marking) setNote(null);
+        setShown(true);
+      }}>{triggerContent}</button>
     : <Button onClick={() => setShown(true)}>{text.open}</Button>;
 
   const items = read?.kind === "ready" ? changeItems(read.snapshot) : [];
   const moves = read?.kind === "ready" ? otherMoves(read.snapshot, items) : [];
 
   return (
-    <Card title={text.title} busy={read === null}>
-      {triggerContent && <Button size="dense" tone="quiet" onClick={() => setShown(false)}>Zatvori pregled promjena</Button>}
+    <section className={styles.review} data-ogl="" aria-label={text.title} aria-busy={read === null || undefined}>
+      <div className={styles.head}>
+        <h3>{text.title}</h3>
+        {triggerContent && <button type="button" ref={close} aria-label="Zatvori pregled promjena" onClick={() => {
+          restoreFocus.current = true;
+          setShown(false);
+        }}><Icon name="close" /></button>}
+      </div>
+      {read === null && <p role="status">{text.loading}</p>}
       {read?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p>
         : read?.kind === "unavailable" ? (
           <>
@@ -80,10 +104,10 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
               )}
               {!read.snapshot.changed && read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && <p>{text.none}</p>}
             </div>
-            <div role="toolbar" aria-label={text.title} className={styles.tools}>
+            {items.length > 0 && <div role="toolbar" aria-label={text.title} className={styles.tools}>
               <label className={styles.only}><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> {text.onlyChanges}</label>
               <Button tone="secondary" size="dense" onClick={nextChange}>{text.nextChange}</Button>
-            </div>
+            </div>}
             {/* DIZ-KARTICE-PROMJENE: each block reads as the work first and its state after it, on the right. */}
             <ol ref={list} className={styles.blocks}>
               {items.filter((item) => !onlyChanges || item.change !== "unchanged").map((item) => (
@@ -92,12 +116,12 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
                     {item.change === "movedFrom" && item.move ? <span className={styles.where}>{text.movedToPlace} {position(item.move.to)}.</span>
                       : (
                         <>
-                          <div className={item.block.kind === "heading" ? styles.heading : undefined}><ReviewBlockContent block={item.block} /></div>
+                          <div className={item.block.kind === "heading" ? styles.heading : item.block.kind === "paragraph" ? styles.passage : undefined}><ReviewBlockContent block={item.block} /></div>
                           {item.change === "movedTo" && item.move && <span className={styles.where}>{text.movedFromPlace} {position(item.move.from)}.</span>}
                         </>
                       )}
                   </div>{" "}
-                  <span className={styles.state}><Tag tone={item.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag></span>
+                  <span className={styles.state}>{item.label}</span>
                 </li>
               ))}
             </ol>
@@ -109,7 +133,7 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
                 <TaskCardList label={text.moves}>
                   {moves.map((move) => (
                     <TaskCard key={move.nodeId} as="li" slot={move.state === "moved" ? 0 : 1}
-                      title={move.state === "moved" ? text.moved : text.changed}
+                      title={<span className={styles.moveKind}>{move.state === "moved" ? text.moved : text.changed}</span>}
                       meta={<span>{position(move.from)} → {position(move.to)}</span>} />
                   ))}
                 </TaskCardList>
@@ -121,6 +145,6 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
           </div>
         ) : null}
       <p role="status" aria-live="polite">{note}</p>
-    </Card>
+    </section>
   );
 }

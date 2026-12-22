@@ -60,6 +60,25 @@ describe("assignment version navigation", () => {
     expect(document.activeElement).not.toBe(host.querySelector("#medurokovi"));
   });
 
+  it("opens settings from a fragment and keeps unpublished text while toggling them", async () => {
+    const host = await mount("");
+    const panel = host.querySelector("#predaja-zadatka")!.closest("details")!;
+    expect(panel.open).toBe(false);
+    const title = host.querySelector<HTMLInputElement>('form input[maxlength="200"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(title, "Nacrt izmjene");
+      title.dispatchEvent(new Event("input", { bubbles: true }));
+      window.history.replaceState(null, "", "#predaja-zadatka");
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    expect(panel.open).toBe(true);
+    expect(document.activeElement).toBe(host.querySelector("#predaja-zadatka"));
+    await act(async () => panel.querySelector("summary")!.click());
+    expect(panel.open).toBe(false);
+    expect(title.value).toBe("Nacrt izmjene");
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
   it("refuses a stale copy after publication and refreshes only the copy source on retry", async () => {
     const host = await mount("");
     const milestones = host.querySelector("#medurokovi");

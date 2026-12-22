@@ -9,17 +9,22 @@ type Returns = ReadonlyMap<string, ReturnedWork>;
 const none: Returns = new Map();
 
 // One optional read per list, never a request per task. Never reuse a previous visit's data.
-export function useReturnsFor(owner: object | null): Returns {
+function usePendingReturns(owner: object | null): Returns | null {
   const [snapshot, setSnapshot] = useState<{ owner: object; returns: Returns } | null>(null);
   useEffect(() => {
     if (!owner) return;
     let live = true;
-    void readReturns().then(returns => {
-      if (live && returns) setSnapshot({ owner, returns });
-    }).catch(() => undefined);
+    void readReturns().catch(() => null).then(returns => {
+      if (live) setSnapshot({ owner, returns: returns ?? none });
+    });
     return () => { live = false; };
   }, [owner]);
-  return snapshot?.owner === owner ? snapshot.returns : none;
+  if (!owner) return none;
+  return snapshot?.owner === owner ? snapshot.returns : null;
+}
+
+export function useReturnsFor(owner: object | null): Returns {
+  return usePendingReturns(owner) ?? none;
 }
 
 export function courseRevisions(read: CoursesRead | null, returns: Returns): Returns {
@@ -36,9 +41,10 @@ export function courseRevisions(read: CoursesRead | null, returns: Returns): Ret
   return active;
 }
 
-export function useCourseRevisions(read: CoursesRead | null): Returns {
-  const returns = useReturnsFor(read?.kind === "ready" && read.states?.size ? read : null);
-  return useMemo(() => courseRevisions(read, returns), [read, returns]);
+export function useCourseRevisionState(read: CoursesRead | null) {
+  const returns = usePendingReturns(read?.kind === "ready" && read.states?.size ? read : null);
+  const revisions = useMemo(() => courseRevisions(read, returns ?? none), [read, returns]);
+  return { revisions, settled: returns !== null };
 }
 
 // Project before computing the course's nearest deadline, progress and task actions.

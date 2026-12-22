@@ -5,13 +5,15 @@
 import { openAccountMenu } from "./rail-izbornik";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const ME = { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 
 type Fake = { saved: string | null; posts: string[]; me: number; login: number; failSave?: number; readDelayMs?: number };
 
 async function fakeServer(page: Page, fake: Fake) {
+  await page.route("**/api/v1/notifications/muted-kinds/all", route => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/me", async (route) => {
     fake.me += 1;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ME) });
@@ -62,7 +64,7 @@ test("switching to English saves it and changes the shell at once, without a new
   // POST-WEB-REGIJA: the preview shows a fixed deadline in the personal date format.
   await expect(page.getByText("21.11.2026. u 23:59")).toBeVisible();
   await expect(page.getByText("1.234.567,5")).toBeVisible();
-  await expect(page.getByText("Postavke obavijesti još nisu dostupne na poslužitelju ustanove.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Novi komentar na radu" })).toBeChecked();
   await axe(page);
 
   await page.getByLabel("Jezik", { exact: true }).selectOption("en");
@@ -171,4 +173,27 @@ test("an expired sign-in on save asks to sign in again instead of pretending", a
   await page.getByRole("button", { name: "Spremi jezik" }).click();
   await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toContainText("AAI@EduHr");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke profila");
+});
+
+test("student retries a failed settings read, then saves without losing another mute", async ({ page }) => {
+  await fakeServer(page, { saved: null, posts: [], me: 0, login: 0 });
+  let unavailable = true;
+  let kinds = ["deadline_reminder"];
+  await page.route("**/api/v1/notifications/muted-kinds/all", async route => {
+    if (unavailable) return route.fulfill({ status: 503, json: { error: "unavailable" } });
+    if (route.request().method() === "PUT") kinds = route.request().postDataJSON().kinds;
+    return route.fulfill({ json: { kinds } });
+  });
+  await page.goto("/aplikacija/profil#postavke-obavijesti");
+  await expect(page.getByText("Postavke obavijesti još nisu dostupne na poslužitelju ustanove.")).toBeVisible();
+  unavailable = false;
+  await page.locator("#postavke-obavijesti").getByRole("button", { name: "Pokušaj ponovno" }).click();
+  const comment = page.getByRole("checkbox", { name: "Novi komentar na radu" });
+  await expect(comment).toBeChecked();
+  await page.getByText("Novi komentar na radu", { exact: true }).click();
+  await page.getByRole("button", { name: "Spremi obavijesti" }).click();
+  await expect(page.getByText("Postavke obavijesti su spremljene na poslužitelju.")).toBeVisible();
+  expect(kinds).toEqual(["deadline_reminder", "comment_posted"]);
+  await page.reload();
+  await expect(comment).not.toBeChecked();
 });

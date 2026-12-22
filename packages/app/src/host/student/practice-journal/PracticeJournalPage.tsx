@@ -10,21 +10,32 @@ import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
 import { hostText } from "../../../text";
 import styles from "./journal.module.css";
+import { StudentConfirmation } from "../StudentConfirmation";
+import { JournalLeaveGuard } from "./JournalLeaveGuard";
 import { practiceJournalText as t } from "./messages.hr";
 import {
-  MAX_TEXT, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
+  MAX_TEXT, hoursOf, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
   activePlacements, copiedDraft, yesterdaysEntry, HOUR_STEPS, todayOf, type Draft, type FieldError,
 } from "./model";
-import { addEntry, readEntries, readPlacements, type AddOutcome, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
+import { addEntry, readEntries, readPlacements, type AddOutcome, type NewEntry, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
 
-type JournalDraft = { fresh: Draft; correction?: { entry: Entry; draft: Draft } };
+type SessionDraft = Draft & { readonly unconfirmed?: NewEntry | undefined };
+type JournalDraft = { initialDate: string; fresh: SessionDraft; correction?: { entry: Entry; draft: SessionDraft } };
+function hasChanges({ fresh, correction, initialDate }: JournalDraft): boolean {
+  if (fresh.unconfirmed || correction?.draft.unconfirmed) return true;
+  if (fresh.text !== "" || fresh.date !== initialDate || hoursOf(fresh.hours) !== 1) return true;
+  if (!correction) return false;
+  const { entry, draft } = correction;
+  return draft.text !== entry.text || draft.date !== entry.date || hoursOf(draft.hours) !== entry.hours;
+}
+
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
 
 const OUTCOME_TEXT: Readonly<Record<Exclude<AddOutcome["kind"], "saved" | "signedOut">, string>> = {
   notFound: t.notFound, closed: t.closed, conflict: t.conflict, invalid: t.invalid, unknown: t.unknown,
 };
-const EMPTY_DRAFT = (date: string): Draft => ({ date, hours: "1", text: "" });
+const emptyJournal = (date: string): JournalDraft => ({ initialDate: date, fresh: { date, hours: "1", text: "" } });
 
 /**
  * Student: "Dnevnik prakse" (WEB-V19-DNEVNIK-STUDENT, S-nn). The practices of the student, the entries of one
@@ -63,12 +74,14 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
+  const unsaved = new Set([...drafts].filter(([, draft]) => hasChanges(draft)).map(([id]) => id));
+  const guard = unsaved.size > 0 ? <JournalLeaveGuard /> : null;
   if (placements === null || placements.kind === "signedOut") {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<PageState kind="loading" label={t.loading} /></PageFrame>;
   }
   if (placements.kind === "unavailable") {
     return (
-      <PageFrame title={t.title} lede={t.lead} back={backLink}>
+      <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
         <Card level={2} title={t.title}>
           <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />
         </Card>
@@ -76,13 +89,13 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
     );
   }
   if (placements.placements.length === 0) {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
   }
   const list = placements.placements;
   const current = list.find((p) => p.placementId === selected) ?? list[0]!;
   const hasActive = activePlacements(list, today).length > 0;
   return (
-    <PageFrame title={t.title} lede={t.lead} back={backLink}>
+    <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
       <Card level={2} title={t.placementsTitle}>
         {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
         <TaskCardList>
@@ -91,6 +104,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
               meta={(
                 <>
                   <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
+                  {unsaved.has(p.placementId) && <Tag tone="warn">{t.unsaved}</Tag>}{" "}
                   <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
                   <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
                     {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}
@@ -105,8 +119,13 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
         </TaskCardList>
       </Card>
       <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload}
-        busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? { fresh: EMPTY_DRAFT(lastEntryDate(current, today)) }}
-        remember={next => setDrafts(previous => new Map(previous).set(current.placementId, next))} />
+        busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? emptyJournal(lastEntryDate(current, today))}
+        remember={next => setDrafts(previous => {
+          const updated = new Map(previous);
+          if (next.correction || hasChanges(next)) updated.set(current.placementId, next);
+          else updated.delete(current.placementId);
+          return updated;
+        })} />
     </PageFrame>
   );
 }
@@ -120,9 +139,11 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
   const [attempt, setAttempt] = useState(0);
   const draft = session.correction?.draft ?? session.fresh;
   const correcting = session.correction?.entry ?? null;
+  const [duplicate, setDuplicate] = useState(false);
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [error, setError] = useState<{ field: string; error: FieldError } | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
+  const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   // Entries are added only while the practice lasts (the message says so); a past one is read-only.
   const open = placementState(placement, today) === "active" && read?.kind === "ok";
@@ -139,11 +160,27 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, placement.placementId]);
 
-  function edit(next: Draft) {
+  // Mobile keyboards resize the visual viewport without always resizing the page.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    const reveal = () => {
+      const field = document.activeElement;
+      if (viewport.scale !== 1 || !(field instanceof HTMLTextAreaElement) || !formRef.current?.contains(field)) return;
+      const rect = field.getBoundingClientRect();
+      if (rect.height + 60 <= viewport.height && rect.bottom > viewport.offsetTop + viewport.height) {
+        field.scrollIntoView?.({ block: "start", inline: "nearest" });
+      }
+    };
+    viewport.addEventListener("resize", reveal);
+    return () => viewport.removeEventListener("resize", reveal);
+  }, [open]);
+
+  function edit(next: SessionDraft) {
     setError(null);
     setConfirmCopy(false);
-    if (note?.tone === "status") setNote(null);
-    remember(correcting ? { ...session, correction: { entry: correcting, draft: next } } : { fresh: next });
+    setNote(null);
+    remember(correcting ? { ...session, correction: { entry: correcting, draft: next } } : { initialDate: session.initialDate, fresh: next });
   }
   useEffect(() => {
     if (error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
@@ -154,22 +191,64 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (busy || confirmCopy) return;
+    if (busy || submitting.current || confirmCopy || duplicate) return;
     setNote(null);
-    const checked = checkDraft(draft, placement, today);
+    // A check reads the original request, even if the current form is incomplete or the journal is full.
+    const checked = draft.unconfirmed ? { ok: true as const, value: draft.unconfirmed } : checkDraft(draft, placement, today);
     if (!checked.ok) { setError({ field: checked.field, error: checked.error }); return; }
     setError(null);
+    submitting.current = true;
     setBusy(true);
-    const outcome = await addEntry(call(), placement.placementId, { ...checked.value, ...(correcting === null ? {} : { correctsEntryId: correcting.entryId }) });
-    setBusy(false);
+    try {
+      await saveOrCheck(checked.value);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function saveOrCheck(value: NewEntry) {
+    if (draft.unconfirmed) {
+      // A lost response is not a failed write. A retry only reads, even when no match is found.
+      const current = await readEntries(call(), placement.placementId);
+      if (current.kind === "signedOut") { goToSignIn(here); return; }
+      if (current.kind !== "ok") {
+        setNote({ tone: "alert", text: current.kind === "notFound" ? t.placementGone : t.checkFailed });
+        return;
+      }
+      setRead(current);
+      const { date, hours, text } = value;
+      if (current.entries.some(e => e.date === date && e.hours === hours && e.text.normalize("NFC") === text
+        && e.correctsEntryId === (value.correctsEntryId ?? null))) {
+        if (draft.date === date && hoursOf(draft.hours) === hours && draft.text.normalize("NFC") === text) {
+          setDuplicate(true);
+        } else {
+          // A matching earlier submission must never offer to delete a newer draft.
+          edit({ ...draft, unconfirmed: undefined });
+          setNote({ tone: "status", text: t.previousMatched });
+        }
+      } else {
+        edit({ ...draft, unconfirmed: undefined });
+        setNote({ tone: "status", text: t.notMatched });
+      }
+      return;
+    }
+    const sent = correcting ? { ...value, correctsEntryId: correcting.entryId } : value;
+    const outcome = await addEntry(call(), placement.placementId, sent);
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
+    if (outcome.kind === "unknown") {
+      // Keep the form mounted during an outage and carry the check with this placement's draft.
+      edit({ ...draft, unconfirmed: sent });
+      setNote({ tone: "alert", text: t.unknown });
+      return;
+    }
     if (outcome.kind === "saved") {
       setNote({ tone: "status", text: correcting === null ? t.saved : t.savedCorrection });
-      remember({ fresh: correcting ? session.fresh : EMPTY_DRAFT(lastEntryDate(placement, today)) });
+      remember(correcting ? { initialDate: session.initialDate, fresh: session.fresh } : emptyJournal(lastEntryDate(placement, today)));
     } else {
       setNote({ tone: "alert", text: OUTCOME_TEXT[outcome.kind] });
     }
-    // The server may know something the page did not (a conflict, a lost answer): read again either way.
+    // Refresh on a confirmed change or refusal.
     setAttempt((n) => n + 1);
     onChanged();
   }
@@ -186,11 +265,11 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
   const yesterday = open && read?.kind === "ok" && correcting === null ? yesterdaysEntry(read.entries, placement, today) : null;
   function copyYesterday() {
     if (yesterday === null) return;
-    if (!confirmCopy && (draft.text !== "" || draft.hours !== "1" || draft.date !== today)) {
+    if (!confirmCopy && (draft.text !== "" || draft.hours !== "1" || draft.date !== session.initialDate)) {
       setConfirmCopy(true);
       return;
     }
-    edit(copiedDraft(yesterday, placement, today));
+    edit({ ...copiedDraft(yesterday, placement, today), unconfirmed: draft.unconfirmed });
     setNote({ tone: "status", text: t.copied });
   }
 
@@ -265,7 +344,6 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
       </nav>}
       {open && (
         <div className={styles.target} id="praksa-unos" tabIndex={-1}><Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}>
-          {noteEl}
           <form className={styles.form} ref={formRef} onSubmit={(event) => void send(event)} noValidate>
             {error?.field === "form" && <p role="alert" tabIndex={-1}>{t.errors[error.error]}</p>}
             <div className={styles.fields}>
@@ -277,18 +355,31 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
             {draft.date && <p className={styles.daily}>{t.selectedDay} · <b>{t.hours.replace("{h}", String(recordedHours(read.entries, draft.date)).replace(".", ","))}</b></p>}
             <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint.replace("{count}", String([...draft.text.normalize("NFC")].length)).replace("{max}", String(MAX_TEXT))} value={draft.text} error={fieldError("text")}
               onChange={(e) => edit({ ...draft, text: e.target.value })} />
-            {confirmCopy && <p role="status">{t.replaceQuestion}</p>}
+            {noteEl ?? (draft.unconfirmed && <p role="status">{t.unknown}</p>)}
             <div className={styles.actions}>
-              {confirmCopy ? <>
-                <Button tone="quiet" onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
-                <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
-              </> : <>
-              <Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button>{" "}
+              <Button type="submit" busy={busy}>{draft.unconfirmed ? (busy ? t.checking : t.check) : (busy ? t.saving : t.save)}</Button>{" "}
               {yesterday !== null && <Button tone="quiet" disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</Button>}{" "}
-              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
-              </>}
+              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ initialDate: session.initialDate, fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
             </div>
           </form>
+          <StudentConfirmation open={duplicate} title={t.matchTitle} onClose={() => setDuplicate(false)}
+            actions={<>
+              <Button onClick={() => setDuplicate(false)}>{t.keep}</Button>
+              <Button tone="quiet" onClick={() => {
+                setDuplicate(false);
+                setNote({ tone: "status", text: t.removed });
+                remember(correcting ? { initialDate: session.initialDate, fresh: session.fresh } : emptyJournal(lastEntryDate(placement, today)));
+              }}>{t.removeDraft}</Button>
+            </>}>
+            <p>{t.matchBody}</p>
+          </StudentConfirmation>
+          <StudentConfirmation open={confirmCopy} title={t.replaceQuestion} onClose={() => setConfirmCopy(false)}
+            actions={<>
+              <Button onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
+              <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
+            </>}>
+            <p>{t.replaceBody}</p>
+          </StudentConfirmation>
         </Card></div>
       )}
       {body}

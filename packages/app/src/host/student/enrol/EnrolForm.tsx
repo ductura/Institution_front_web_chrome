@@ -18,11 +18,13 @@ import { codeFromQuery, enrolErrorPlace } from "./model";
 
 const e = t.student.enroll;
 
-export default function EnrolForm({ signInHref, navigate, preview }: {
+export default function EnrolForm({ signInHref, navigate, preview, onEnrolled }: {
   signInHref: string;
   navigate: (href: string, replace?: boolean) => void;
   /** STE-UPS-1: names the course before the enrolment; without it the form enrols straight away. */
   preview?: PreviewCourse;
+  /** ARH-B1a: a person without a confirmed role reads the session again once the code holds, instead of opening the course. */
+  onEnrolled?: () => void;
 }) {
   const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
@@ -70,6 +72,10 @@ export default function EnrolForm({ signInHref, navigate, preview }: {
     setSending(true);
     const next = await enroll(typed);
     setResult(next);
+    if (onEnrolled && "courseId" in next) {
+      onEnrolled();
+      return;
+    }
     if (next.kind === "enrolled") {
       navigate(courseHref(next.courseId), true);
       return;

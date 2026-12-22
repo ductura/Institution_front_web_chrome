@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { OglEmpty, OglEntry, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
@@ -12,6 +12,7 @@ import { commentBankMessages } from "../comment-bank/messages.hr";
 import { CommentChange } from "../comments/CommentChange";
 import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
+import { bindVisualViewport } from "../../editor/shell/visual-viewport";
 import { SharedPlan, type Plan } from "../../shared/revision-plan/SharedPlan";
 import { Icon } from "./StudioIcons";
 import plan from "./plan-ogl.module.css";
@@ -22,11 +23,15 @@ export function ReviewDialog({ title, children, close, search, wide }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const label = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
+    const stopViewport = bindVisualViewport(dialog);
     dialog.showModal();
     if (search) dialog.querySelector("input")?.focus();
-    return () => dialog.close();
+    return () => {
+      stopViewport();
+      dialog.close();
+    };
   }, [search]);
   return createPortal(<dialog ref={ref} aria-labelledby={label} className={s.dialog} data-wide={wide}
     onCancel={close} onClick={(event) => {
@@ -41,28 +46,29 @@ export function ReviewDialog({ title, children, close, search, wide }: {
   </dialog>, document.body);
 }
 
-function Choices({ label, names, current, choose }: {
-  label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
+function Choices({ label, names, current, choose, silver }: {
+  silver?: boolean; label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
 }) {
-  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options}>
+  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options} data-silver={silver}>
     {(["dark", "light"] as const).map((theme, i) => <button key={theme} aria-pressed={current === theme} onClick={() => choose(theme)}>
       {current === theme && <Icon name="check" size={15} />}{names[i]}
     </button>)}
   </div></>;
 }
 
-export function AppearanceDialog({ close, zoom, reading, toggle }: {
-  close: () => void; zoom: ReactNode; reading: boolean; toggle: () => void;
+export function AppearanceDialog({ close, zoom, reading, toggle, typography }: {
+  close: () => void; typography: ReactNode; zoom: ReactNode; reading: boolean; toggle: () => void;
 }) {
   const [theme, setTheme] = useState(() => themeOf(document.documentElement.dataset.theme ?? null));
   const paper = useSheetTheme();
   return <ReviewDialog title="Prikaz rada" close={close}>
-    <Choices label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
+    <Choices silver label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
       document.documentElement.dataset.theme = next;
       setTheme(next);
       try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }
     }} />
     <Choices label="List" names={["Tamni", "Svijetli"]} current={paper} choose={setSheetTheme} />
+    {typography}
     <div className={s.row}><b>Veličina teksta</b><div className={s.zoom}>{zoom}</div></div>
     <footer><button onClick={toggle}><Icon name={reading ? "shrink" : "focus"} />
       {reading ? "Izađi iz čitanja" : "Čitaj bez ometanja"}</button>
@@ -147,7 +153,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   const instruction = [note.trim(), ...rows.map((r, i) => (i + 1) + ". " + r.text.trim())].filter(Boolean).join("\n\n");
   const tooLong = [...instruction.normalize("NFC")].length > REVISION_TEXT_MAX;
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
-  return createPortal(<div data-editor-look="" className={plan.planScope}>
+  return createPortal(<div data-editor-look="" data-revision-plan="" className={plan.planScope}>
     <Dialog open sheet title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} onClose={close}>
       <OglScope />
       <OglInfoBox title={preview ? "Pregled za studenta" : "Tvoj odabir za studenta"}>
@@ -157,6 +163,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
       {documentId && !preview && <SharedPlan submittedRevision={submitted ? revision : null} contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
       {preview && note && <OglInfoBox title="Poruka uz plan">{note}</OglInfoBox>}
       {!rows.length && <OglEmpty>Nema odabranih zadataka.</OglEmpty>}
+      {!preview && rows.length > 0 && <h3 className={plan.draftHeading}>Nacrt uputa za studenta</h3>}
       {rows.map((row, i) => <div key={row.id} className={plan.task} data-kind={row.category}>
         <OglIcon name="CircleDashed" />
         <div className={plan.body}>

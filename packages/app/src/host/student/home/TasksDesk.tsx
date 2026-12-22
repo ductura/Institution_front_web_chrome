@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -17,7 +17,7 @@ import { useAppearance } from "../../settings/display/Appearance";
 import { Guide } from "./Guide";
 import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
-import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
+import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type NextStep, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
 import styles from "./TasksDesk.module.css";
 
@@ -135,7 +135,7 @@ function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
   const instructions = useRef<HTMLDivElement>(null);
   const revisionDue = row.revision?.dueAt ? dueText(row.revision.dueAt) : "";
   return (
-    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
+    <div className={styles.details} data-focus-plan={focusPlan > 0 || undefined} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
       // A date picker or an in-progress draft owns Escape. Never discard typed input by accident.
       if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
         !(event.target instanceof HTMLElement) || event.target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
@@ -180,7 +180,7 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
  * an open notice first, a submitted work its receipt (G-7), else the work.
  */
-export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
+export function Row({ row, now, base, lead = false, suggested, mobile = false }: { mobile?: boolean; suggested?: NextStep | undefined; row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
   const { label } = rowAction(row.kind, row.unknown === true, row.revision);
   // A submitted row must never present the deadline as the time of submission.
@@ -212,13 +212,18 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   };
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
+  const preview = (lead || plan.steps.length > 0) && hasPlan ? (
+    <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} compact={mobile} unknown={row.unknown === true}
+      onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} />
+  ) : null;
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
   const leadState = row.unknown === true ? t.leadState.unknown : row.revision ? t.revisionState : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
-    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
+    <Item className={styles.item} data-next-step={suggested?.reason} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
       {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
+        {suggested && <span className={styles.suggested}>{t.next.heading}<span className={styles.sr}> {t.next.reasons[suggested.reason]}</span></span>}
         {lead ? (
           <span className={styles.lead}>
             <Flag />{t.nextHeading}
@@ -230,8 +235,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         ) : (
           <label className={styles.title} id={lead ? "po-n" : undefined} htmlFor={toggleId}>{row.title}</label>
         )}
-        {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
-        {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {!mobile && preview}
         {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
@@ -268,6 +272,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           <span className={styles.cday}>{row.kind === "predano" ? t.sections.predano : clock.day}</span>
         </span>
       )}
+      {mobile && preview}
       {/* DAN-1623: the hero leads with its action, then the instructions and the pin; a row says the instructions first. */}
       <span className={styles.actions}>
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
@@ -323,12 +328,20 @@ const shareText =(stat: { submitted: number; total: number } | undefined) =>
 
 type Group = { readonly key: string; readonly heading: string; readonly slot: number | null; readonly share: string | null; readonly progress: { readonly submitted: number; readonly total: number } | null; readonly rows: readonly TaskRow[] };
 
+const mobileQuery = "(max-width: 640px)";
+function listenMobile(notify: () => void) {
+  const media = window.matchMedia?.(mobileQuery);
+  media?.addEventListener?.("change", notify);
+  return () => media?.removeEventListener?.("change", notify);
+}
+
 /**
  * E-2 "Moji zadaci" in glass, one column of the current tasks: one bar (search, the three views, the order),
  * a collapsible list for each group; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
-export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false }: {
+export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false, suggestion }: {
+  suggestion?: { step: NextStep; content: ReactNode } | null;
   checkingReturns?: boolean;
   rows: readonly TaskRow[];
   now: number;
@@ -340,7 +353,15 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
 }) {
   useReturnScroll();
   const [query, setQuery] = useReturnState("tasks:query", "");
-  const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
+  const searching = query.trim() !== "";
+  const normalFolds = useReturnState<readonly string[]>("tasks:folded", []);
+  const searchFolds = useReturnState<readonly string[]>("tasks:search-folded", []);
+  const [folded, setFolded] = searching ? searchFolds : normalFolds;
+  // A group closed for a previous search must not hide a new match.
+  function search(next: string) {
+    if (searching && folded.length && next.trim() !== query.trim()) setFolded([]);
+    setQuery(next);
+  }
   const { selected, filter, change, results } = useTaskFilter();
   const allDone = !checkingReturns && rows.length > 0 && rows.every((row) => row.kind === "predano");
   const statesKnown = onRetryStates === undefined;
@@ -360,6 +381,14 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
+  const mobile = useSyncExternalStore(listenMobile, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
+  const groupKey = (group: Group) => JSON.stringify([order, group.key, focusMode ? active?.id : null]);
+  // Promote an equivalent first action. A closed group, a different sort or a filter must never hide the recommendation.
+  const firstGroup = visible[0];
+  const first = firstGroup?.rows[0];
+  const inline = mobile && firstGroup && first && !folded.includes(groupKey(firstGroup))
+    && suggestion?.step.row?.id === first.id && suggestion.step.route === rowRoute(first)
+    ? suggestion.step : undefined;
   const advance = (by: number) => pick(sequence[(index + sequence.length + by) % sequence.length]!.id);
   const tabs: { value: DeskFilter; label: string; n: number; disabled?: boolean }[] = [
     { value: "all", label: t.desk.filterAll, n: count.all },
@@ -370,24 +399,30 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
   ];
   const searchField = useRef<HTMLInputElement>(null);
   const filterBar = useRef<HTMLDivElement>(null);
-  const searching = query.trim() !== "";
   const matchesElsewhere = searching && shown.length === 0 && searched.length > 0;
   const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
   const recover = () => {
-    if (!matchesElsewhere) setQuery("");
+    if (!matchesElsewhere) search("");
     if (!clearQueryOnly) change("all");
     if (clearQueryOnly) searchField.current?.focus();
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
   };
   return (
-    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
+    <>
+    {!mobile && suggestion?.content}
+    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h"
+      onKeyDown={event => {
+        // The Search key dismisses the phone keyboard without following a link or changing a filter.
+        if (event.target !== searchField.current || event.key !== "Enter" || event.defaultPrevented ||
+          event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !searching || selected !== filter) return;
+        const target = results.current?.querySelector<HTMLElement>("details > summary, [data-recover] button");
+        if (!target) return;
+        event.preventDefault();
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }}>
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
       <h2 id="po-h" className={styles.sr}>{t.tasksHeading}</h2>
-      {allDone && shown.length > 0 ? (
-        <div className={styles.done}>
-          <p>{t.desk.allDone}</p>
-        </div>
-      ) : null}
       {/* DAN-1623: the search stands at the top right, level with the title. */}
       <SearchField
         className={styles.search}
@@ -395,7 +430,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
         label={t.desk.search}
         placeholder={t.desk.search}
         value={query}
-        onChange={setQuery}
+        onChange={search}
         clearLabel={t.desk.searchClear}
         resultCount={shown.length}
         countText={(n) => hrCount(n, t.desk.taskForms)}
@@ -418,9 +453,12 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
           }
         />
       </div>
+      {/* The search field and filters stay in place as results change on a phone. */}
+      {allDone && shown.length > 0 && !searching && <div className={styles.done}><p>{t.desk.allDone}</p></div>}
+      {mobile && !inline && !searching && suggestion?.content}
       <div className={styles.results} ref={results} data-order={order}>
         {shown.length === 0 ? (
-          <div className={styles.empty}>
+          <div className={styles.empty} data-recover="">
             <p role="status">{matchesElsewhere ? t.desk.outsideView
               : searching ? t.desk.noMatches
               : filter === "week" ? t.desk.noWeek
@@ -436,7 +474,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
           <>
             {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
             {visible.map((group) => {
-              const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+              const foldKey = groupKey(group);
               const head = (
                 <>
                   <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
@@ -453,7 +491,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
               );
               const list = (
                 <ul className={styles.list}>
-                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
+                  {group.rows.map((row) => <Row key={row.id} row={row} mobile={mobile} now={now} base={base} suggested={row === first ? inline : undefined} />)}
                 </ul>
               );
               // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
@@ -473,6 +511,9 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
           </>
         )}
       </div>
+      {/* During a search, show the matches and recovery before a separate recommendation. */}
+      {mobile && !inline && searching && suggestion?.content}
     </section>
+    </>
   );
 }

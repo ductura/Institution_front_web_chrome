@@ -91,9 +91,9 @@ function requestMeta(request: MentorshipRequest) {
 }
 
 /**
- * TODO(ugovor): teacher.mentorship-request-decision.post comes with
- * @ductura/contracts 3.2.0 (SRV-27, SRV-32) and its handler with SRV-31. Until
- * then there is no transport and nothing is sent; the page reads no requests.
+ * TODO(ugovor): this server page (src/app) has no transport yet; the app host
+ * (packages/app, teacher/mentorships) passes createApi, which sends
+ * mentorship.request-approve.post and mentorship.request-decline.post.
  */
 const MENTORSHIP_CALL: MentorshipCall | null = null;
 

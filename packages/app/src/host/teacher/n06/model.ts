@@ -16,7 +16,7 @@ export type Facts = {
   readonly revisionDue?: RevisionDue | null;
   /** Only for a signed receipt. */
   readonly receipt: {
-    readonly submittedAt: string; readonly dueAt: string; readonly afterDeadline: boolean;
+    readonly submissionId?: string; readonly submittedAt: string; readonly dueAt: string; readonly afterDeadline: boolean;
     readonly version: number; readonly record: "continuous" | "with_gaps";
   } | null;
 };

@@ -3,6 +3,7 @@
 // the caller's has one answer and the way back. Invented people, courses and ids.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const OTHER = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d62";
@@ -42,7 +43,7 @@ const full = {
 
 async function session(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
@@ -53,6 +54,7 @@ async function session(page: Page) {
   await page.route(`**/api/v1/student/courses/${COURSE}`, (route) => route.fulfill({ json: full }));
   await page.route(`**/api/v1/student/courses/${OTHER}`, (route) => route.fulfill({ status: 404, json: { error: "not_found" } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
@@ -64,6 +66,12 @@ test("Stranica kolegija: the list opens the course page with its header, tasks, 
   await page.getByRole("link", { name: NAME }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/moji-kolegiji/${COURSE}$`));
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  const facts = page.locator("main summary").filter({ hasText: "Osnovni podaci" });
+  await expect(facts).toBeVisible();
+  await expect(page.getByText("Zimski semestar")).toBeVisible();
+  await expect(page.getByText("5,5", { exact: true })).toBeHidden();
+  await facts.focus();
+  await page.keyboard.press("Enter");
   for (const s of ["Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "Predano 1 od 2", "50 % za prolaz", "Predan esej."]) {
     await expect(page.getByText(s, { exact: false }).first()).toBeVisible();
   }

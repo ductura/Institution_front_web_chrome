@@ -103,37 +103,34 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
     const at = instantOf(d, span);
     return (
       <li key={d.key} data-milestone={d.key} className={styles.row}>
-        <span className={styles.number} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-        <div>
-          <strong>{d.title}</strong>
-          {at !== null && <time dateTime={at}>{dueText(at)}</time>}
-        </div>
         <details className={styles.description}>
-          <summary aria-label={t.description(d.title)} />
+          <summary>
+            <span className={styles.number} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+            <span>
+              <strong>{d.title}</strong>
+              {at !== null && <time dateTime={at}>{dueText(at)}</time>}
+            </span>
+          </summary>
           <p>{d.description.trim() === "" ? t.noDescription : d.description}</p>
-        </details>
-        <div className={styles.tools}>
-          {errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}
           <div className={styles.buttons}>
             <Button type="button" tone="quiet" size="small" aria-label={t.edit(d.title)} disabled={busy} onClick={() => setEditing({ draft: d, isNew: false })}>{t.short.edit}</Button>
             <Button type="button" tone="quiet" size="small" aria-label={t.up(d.title)} disabled={busy || i === 0} onClick={() => change(move(drafts, i, -1))}>{t.short.up}</Button>
             <Button type="button" tone="quiet" size="small" aria-label={t.down(d.title)} disabled={busy || i === drafts.length - 1} onClick={() => change(move(drafts, i, 1))}>{t.short.down}</Button>
             <Button type="button" tone="quiet" size="small" aria-label={t.remove(d.title)} disabled={busy} onClick={() => change(drafts.filter((x) => x.key !== d.key))}>{t.short.remove}</Button>
           </div>
-        </div>
+        </details>
+        {errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}
       </li>
     );
   };
   const dirty = !sameList(drafts, saved);
 
   return (
-    <section className="card" aria-labelledby="assignment-milestones-h">
-      <h2 id="assignment-milestones-h">{t.heading}</h2>
-      <p className="meta">{t.explain}</p>
+    <section className={styles.stages} aria-label={t.heading}>
       <div className={styles.layout}>
         <div>
           <div className={styles.heading}>
-            <h3>{t.stages} <span className={styles.number}>{drafts.length}</span></h3>
+            <h2>{t.stages} <span className={styles.number}>{drafts.length}</span></h2>
             <Button type="button" disabled={busy} onClick={() => {
               counter.current += 1;
               setEditing({ draft: { key: `new-${counter.current}`, id: null, title: "", description: "", day: "", dueAt: null }, isNew: true });
@@ -144,17 +141,18 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
           {listError !== null && <p role="alert">{listError}</p>}
           {dirty && <p className="meta">{t.unsaved}</p>}
           {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
-          <div className={styles.buttons}>
-            <Button type="button" onClick={() => void save()} busy={busy} disabled={!dirty && !busy}>{busy ? t.saving : t.save}</Button>
-            {dirty && <Button type="button" tone="quiet" disabled={busy} onClick={() => change(saved)}>{t.discard}</Button>}
-          </div>
+          {(dirty || busy) && <div className={styles.buttons}>
+            <Button type="button" onClick={() => void save()} busy={busy}>{busy ? t.saving : t.save}</Button>
+            <Button type="button" tone="quiet" disabled={busy} onClick={() => change(saved)}>{t.discard}</Button>
+          </div>}
         </div>
         <div>
-          <h3>{t.duration}</h3>
+          <h2>{t.duration}</h2>
           <dl className={styles.dates}>
             <dt>{t.opening}</dt><dd>{dueText(opensAt)}</dd>
             <dt>{t.deadline}</dt><dd>{dueText(dueAt)}</dd>
           </dl>
+          <p className="meta">{t.explain}</p>
         </div>
       </div>
       {editing !== null && <LineDialog key={editing.draft.key} edit={editing} span={span} onClose={() => setEditing(null)}

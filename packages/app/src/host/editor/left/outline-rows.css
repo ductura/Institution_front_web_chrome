@@ -119,3 +119,13 @@
   [data-heading-match] small { display: none; }
   [data-rail-tools] input[type="search"] { font-size: 16px; }
 }
+
+/* Both editors share the same hierarchy. Keep outlines starting at level two flush with the rail. */
+:root[data-editor-look] .outline .l1 .rt { color: var(--ink); font-weight: 550; }
+:root[data-editor-look] .outline:has(.l1) .l2 { padding-inline-start: 12px; }
+:root[data-editor-look] .outline:has(.l1) .l3 { padding-inline-start: 24px; }
+:root[data-editor-look] .outline:has(.l1) .l4 { padding-inline-start: 36px; }
+:root[data-editor-look] .outline:is([data-reader-outline], :has(.l1)) .rnum { margin-inline-end: 4px; }
+@media (pointer: coarse), (max-width: 1050px) {
+  :root[data-editor-look] .outline .outline__item > .car { inline-size: var(--target); block-size: var(--target); }
+}

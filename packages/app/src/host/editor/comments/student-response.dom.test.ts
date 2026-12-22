@@ -220,6 +220,49 @@ describe("student replies to Studio comments", () => {
     expect(document.querySelector('[data-reply-draft="clarify"]')).not.toBeNull();
   });
 
+  it.each(["rejected", "offline", "old reply"] as const)("returns to the unsent reply after %s without sending again", async (failure) => {
+    const comment = FAKE_COMMENTS[1]!;
+    const text = comment.replies[0]!.text;
+    const send = await mount([comment]);
+    await press(comment.id, t.reply);
+    await type(text);
+    area().setSelectionRange(2, 4);
+    if (failure === "rejected") send.mockResolvedValueOnce({ kind: "rejected" });
+    else if (failure === "offline") send.mockRejectedValueOnce(new TypeError("offline"));
+    else send.mockResolvedValueOnce({ kind: "ok", comment });
+    button(comment.id, t.send)!.focus();
+    await press(comment.id, t.send);
+    expect(document.activeElement).toBe(area());
+    expect(area().value).toBe(text);
+    expect([area().selectionStart, area().selectionEnd]).toEqual([2, 4]);
+    expect(document.querySelector("[data-reply-recovery]")?.textContent).toContain(
+      failure === "rejected" ? t.replyRetained : t.replyUnconfirmed);
+    if (failure !== "rejected") await press(comment.id, t.refresh);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(area().value).toBe(text);
+    await type("Dodat ću detaljnije objašnjenje.");
+    await press(comment.id, t.send);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("[data-reply-recovery]")).toBeNull();
+    expect(document.querySelector("[data-reply-editor]")).toBeNull();
+  });
+
+  it("does not steal focus or show a late error under a different thread", async () => {
+    const send = await mount([prompt("method"), prompt("practice")]);
+    let reject!: () => void;
+    send.mockImplementationOnce(() => new Promise(resolve => { reject = () => resolve({ kind: "rejected" }); }));
+    await press("method", t.reply);
+    await type("Moja metoda.");
+    await press("method", t.send);
+    await press("practice", t.reply);
+    const other = area();
+    await act(async () => { reject(); });
+    expect(document.activeElement).toBe(other);
+    expect(document.querySelector("[data-reply-recovery]")).toBeNull();
+    await press("method", t.reply);
+    expect(area().value).toBe("Moja metoda.");
+  });
+
   it("keeps quick replies separate from ratings", async () => {
     const send = await mount([prompt("rubric")]);
     await press("rubric", t.reply);

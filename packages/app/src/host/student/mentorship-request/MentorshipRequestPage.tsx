@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button, Card, PageFrame, RouteLoading, Select, Tag } from "@ductura/ui";
 
-import { createApi, goToSignIn } from "../../../../../../src/client/api";
+import { createApi, goToSignIn, type Input } from "../../../../../../src/client/api";
 import {
   canWithdraw, nameText, studentMentorshipCall, WORK_TYPES, type CandidatesRead, type MentorshipRead, type MentorshipWorkType, type StudentMentorshipCall,
 } from "../../../../../../src/client/mentorship";
@@ -24,11 +24,14 @@ import { approvedOf, canRetarget, readMentorCandidates, readMyMentorshipRequests
 /** The student's transport: the contract routes of mentorship.* through createApi. */
 const defaultCall = () => studentMentorshipCall();
 /** MK-13: the same timeline the mentor sees (mentorship.key-dates.get), for each approved mentorship. */
-const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
+const keyDatesCall = () => createApi();
 /** F4-MEN-R01: notifications.mentorship-opened.list.get, the mentorships a teacher opened for the student. */
-const openedCall = () => createApi() as unknown as OpenedCall;
+const openedCall = () => createApi();
 /** NF-A-MENTOR-ZAMJENA-WEB: mentorship.substitutions.get, who substitutes the mentor. */
-const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
+const substitutionsCall = (): SubstitutionCall => {
+  const call = createApi();
+  return (id, input) => call(id, input as Input<typeof id>);
+};
 
 /**
  * Student: "Zahtjev za mentorstvo" (WEB-1404). The form sends a request, the list
@@ -142,32 +145,36 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
         {read.requests.length === 0 ? <p>{t.empty}</p> : (
           <ul className={styles.rows}>
             {read.requests.map((request) => (
-              <li key={request.requestId} data-testid="mentorship-request">
-                <strong>{t.workTypes[request.workType]}</strong>{" "}
-                <Tag tone={request.state === "approved" ? "accent" : request.state === "requested" ? "neutral" : "warn"}>
-                  {statusText(request)}
-                </Tag>
-                <br />
-                <span id={`mentor-${request.requestId}`}>
-                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", shownDate(request.requestedAt))}
-                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", shownDate(request.endedAt))}`}
-                </span>
+              <li key={request.requestId} className={styles.request} data-testid="mentorship-request">
+                <div className={styles.details}>
+                  <div className={styles.heading}>
+                    <strong>{t.workTypes[request.workType]}</strong>
+                    <span className={styles.state} data-state={request.state}>
+                      {statusText(request)}
+                    </span>
+                  </div>
+                  <div className={styles.meta} id={`mentor-${request.requestId}`}>
+                    <span>{t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</span>
+                    <time dateTime={request.requestedAt}>{t.sentOn.replace("{date}", shownDate(request.requestedAt))}</time>
+                    {request.endedAt !== null && (
+                      <time dateTime={request.endedAt}>
+                        {(request.state === "withdrawn" ? t.withdrawnOn : t.decidedOn).replace("{date}", shownDate(request.endedAt))}
+                      </time>
+                    )}
+                  </div>
+                  {canRetarget(request) && <span className={styles.reason}>{t.declinedReason}</span>}
+                </div>
                 {canRetarget(request) && (
-                  <>
-                    <br />
-                    <span>{t.declinedReason}</span>{" "}
-                    <Button tone="quiet" disabled={busy !== null || verify || !canChoose} aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
-                      onClick={() => retarget(request.workType)}>{t.retarget}</Button>
-                  </>
+                  <Button size="small" tone="quiet" disabled={busy !== null || verify || !canChoose}
+                    aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
+                    onClick={() => retarget(request.workType)}>{t.retarget}</Button>
                 )}
                 {canWithdraw(request) && (
-                  <>
-                    {" "}
-                    <Button tone="quiet" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)} aria-describedby={`mentor-${request.requestId}`}
-                      aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`} onClick={() => void withdraw(request.requestId)}>
-                      {busy === request.requestId ? t.withdrawing : t.withdraw}
-                    </Button>
-                  </>
+                  <Button size="small" tone="ghost" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)}
+                    aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`}
+                    onClick={() => void withdraw(request.requestId)}>
+                    {busy === request.requestId ? t.withdrawing : t.withdraw}
+                  </Button>
                 )}
               </li>
             ))}
@@ -214,9 +221,6 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   return (
     <section className="page" data-role="student">
       <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
-      {mine}
-      {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
-      <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
       {list}
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       {verify && read?.kind === "ready" && <Button tone="quiet" onClick={retryRead}>{refreshRequests}</Button>}
@@ -237,6 +241,9 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
           </Button></p>
         </form>
       </Card>
+      {mine}
+      {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
+      <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
       {read?.kind === "ready" && read.requests.flatMap((r) => (r.mentorshipId === null ? [] : [
         <KeyDates key={r.mentorshipId} mentorshipId={r.mentorshipId} port={datesPort}
           title={keyDatesMessages.forMentor(nameText(r.teacherName) ?? t.teacherUnnamed)} />,

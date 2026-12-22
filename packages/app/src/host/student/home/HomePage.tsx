@@ -117,12 +117,14 @@ export function HomePage() {
     let live = true;
     setRead(null);
     void (async () => {
-      const result = await readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]);
+      const result = await readMyWorks(withMentoredAssignments(createApi()));
       if (!live) return;
       if (result.kind !== "ready") return setRead(result);
-      const enrollments = await readEnrollments(() => createApi() as unknown as EnrollmentsCall);
+      // Only the no-task view needs courses missing from the assignments response.
+      if (result.courses.some(course => course.assignments.length > 0)) return setRead(result);
+      const enrollments = await readEnrollments(() => createApi());
       if (!live) return;
-      // Preserve available tasks, but never infer zero courses from a failed enrollment read.
+      // Preserve known courses, but never infer zero courses from a failed enrollment read.
       setRead(enrollments === null && result.courses.length === 0
         ? { kind: "unavailable" }
         : { ...result, courses: mergeEnrollments(result.courses, enrollments) });
@@ -138,7 +140,7 @@ export function HomePage() {
     if (read === null || read.kind !== "ready") return;
     let live = true;
     const call = createApi();
-    void readHomeExtras(call as unknown as Parameters<typeof readHomeExtras>[0], serverHistory, read.courses as unknown as Parameters<typeof readHomeExtras>[2], read.states)
+    void readHomeExtras(call, serverHistory, read.courses, read.states)
       .then((result) => { if (live) setExtras(result); }).catch(() => { if (live) setExtras(null); });
     return () => { live = false; };
   }, [read]);
@@ -183,10 +185,11 @@ export function HomePage() {
     // A submitted row with a return needs its submission time before we can say all work is done.
     const checkingReturns = sideReads < 2 || (extras === undefined &&
       rows.some(row => row.kind === "predano" && returns?.has(row.id.toLowerCase())));
+    const step = checkingReturns ? null : nextStep({ rows, now, returns, unread });
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
-      {checkingReturns ? null : <Next step={nextStep({ rows, now, returns, unread })} />}
       <TasksDesk checkingReturns={checkingReturns} rows={rows} now={now} base={base} order={order} onOrder={setOrder}
+        suggestion={step && { step, content: <Next step={step} /> }}
         onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
       {/* STU-OPTERECENJE-WEB: its own region after the task list, from every row (not the search or the filter). */}
       <SemesterLoad rows={rows} now={now} />

@@ -49,6 +49,36 @@ describe("GroupOverview", () => {
     expect(host.querySelector('[data-testid="grupa-nepredano"]')?.textContent).toContain("Ivan Babić");
     expect([...host.querySelectorAll('[data-testid="grupa-student"] .title')].map((e) => e.textContent)).toEqual(["Ivan Babić", "Ana Šarić"]);
   });
+  it("filters only known states of the current assignment and clears the filter when changing assignment", async () => {
+    const host = await render(async () => ({ kind: "ready", data: { students: [
+      { studentId: "1", name: "Ana", group: "A", works: [w("a", "submitted"), w("b", "writing")] },
+      { studentId: "2", name: "Iva", group: "A", works: [w("a", "writing")] },
+      { studentId: "3", name: "Luka", group: "A", works: [{ ...w("a", "writing"), status: "unknown" }] },
+      { studentId: "4", name: "Marko", group: "B / 3", works: [w("a", "submitted")] },
+    ] } }), "A");
+    const names = () => [...host.querySelectorAll('[data-testid="grupa-student"] .title')].map(e => e.textContent);
+    const filter = async (label: string) => {
+      const button = [...host.querySelectorAll("button")].find(b => b.textContent === label)!;
+      await act(async () => button.click());
+    };
+    expect(host.querySelector('nav a[aria-current="page"]')?.textContent).toBe("Grupa A");
+    expect(host.querySelector('nav a:last-child')?.getAttribute("href")).toContain("/grupe/B%20%2F%203");
+    expect(names()).toEqual(["Ana", "Iva", "Luka"]);
+    await filter(t.pending);
+    expect(names()).toEqual(["Iva"]);
+    await filter(t.done);
+    expect(names()).toEqual(["Ana"]);
+    const field = host.querySelector("select")!;
+    await act(async () => { field.value = "b"; field.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(names()).toEqual(["Ana", "Iva", "Luka"]);
+    expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe(t.all);
+    expect(host.querySelector('a[href$="/b/predaje"]')).not.toBeNull();
+    await filter(t.pending);
+    expect(names()).toEqual(["Ana"]);
+    await filter(t.done);
+    expect(names()).toEqual([]);
+    expect(host.textContent).toContain(t.none);
+  });
   it("says everyone submitted only when that is true, and says so for no assignments", async () => {
     const mk = (works: ReturnType<typeof w>[]): RosterRead => ({ kind: "ready", data: { students: [{ studentId: "1", name: "Ana Šarić", group: "A", works }] } });
     let host = await render(async () => mk([w("a", "submitted")]), "A");

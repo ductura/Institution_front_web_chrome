@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Button, Dialog, KeyValueList } from "@ductura/ui";
 
 import { fontText, marginsText, numbersText, paperSize, spacingText, textSize, typeSize } from "./format-text";
@@ -9,7 +9,7 @@ import { pageNumbers } from "./page-label";
 import { PAGE_HEIGHT_CM, PAGE_WIDTH_CM, textWidthCm, type PageFormat } from "./page-format";
 import styles from "./PageRuler.module.css";
 
-type Props = { format: PageFormat; onClose: () => void };
+type Props = { format: PageFormat; onClose: () => void; children?: ReactNode };
 
 /** Centimetres on paper, independent of the screen width or current zoom. The
  * caption and the margin row carry the same measurements for screen readers. */
@@ -78,7 +78,7 @@ function PageEnds({ format }: { format: PageFormat }) {
 }
 
 /** Read-only: the page format comes from the faculty rules and the student cannot change it. */
-export function PageFormatDialog({ format, onClose }: Props) {
+export function PageFormatDialog({ format, onClose, children }: Props) {
   const profile = useRef<HTMLParagraphElement>(null);
   const origin = (known: boolean) => <small className={styles.origin}>{known ? t.fromRules : t.general}</small>;
   const row = (id: string, label: string, text: string, known: boolean) =>
@@ -96,6 +96,7 @@ export function PageFormatDialog({ format, onClose }: Props) {
         row("numbers", t.numbers, numbersText(format), format.known.numbering),
       ]} />
       <PageEnds format={format} />
+      {children}
       {format.numberStart === "intro" && <p>{t.introGuide}</p>}
       {format.sources.length > 0 && <>
         <h3>{t.rulesHeading}</h3>

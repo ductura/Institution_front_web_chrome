@@ -13,7 +13,7 @@ import { focusHit, useRoleTarget } from "../../shell/search/role-target";
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
-  extensionLine, groupOptions, listedStudents, loadRoster, notStartedCount, revisionLine, seminarDocumentId, stateLine, stateOptions,
+  extensionLine, gradedCount, groupOptions, lastActivity, whenHr, listedStudents, loadRoster, notStartedCount, revisionLine, seminarDocumentId, stateLine, stateOptions,
   unavailablePort, workLabel,
   changeLine, type CourseStudentsPort, type RosterData, type RosterRead, type StateFilter, type StudentChange, type StudentChangeAction,
   type StudentOrder,
@@ -131,7 +131,9 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
   const chosenAssignment = assignments.has(bulkAssignment) ? bulkAssignment : "";
   const subjects: readonly Subject[] = shown.map((s) => {
     const work = s.works.find((w) => w.assignmentId === chosenAssignment);
-    return { key: s.studentId, name: s.name ?? text.noName, studentId: work === undefined ? null : s.studentId, documentId: work?.documentId ?? null };
+    return { key: s.studentId, name: s.name ?? text.noName, studentId: work === undefined ? null : s.studentId, documentId: work?.documentId ?? null,
+      submissionRevision: work?.status === "submitted" ? work.version ?? undefined
+        : work?.status === "unknown" || work?.version != null ? undefined : null };
   });
   const selection = pruneTo(picked.courseId === courseId ? picked.keys : EMPTY, subjects);
   const choose = (keys: Selection) => setPicked({ courseId, keys: pruneTo(keys, subjects) });
@@ -248,6 +250,8 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                 const count = submittedCount({ studentId, name: display, works, group: studentGroup });
                 const single = works.length === 1 ? works[0] : undefined;
                 const waiting = works.some(work => revisionLine(work) !== null);
+                const writing = works.filter(work => work.status === "writing").length;
+                const tone = waiting ? undefined : single?.status ?? (count.total && count.submitted === count.total ? "submitted" : undefined);
                 const submitted = text.submittedOf(count.submitted, count.total);
                 const summary = waiting ? text.stateFilter.revision
                   : single?.status === "submitted" ? text.stateFilter.submitted
@@ -256,8 +260,10 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                 const identity = (
                   <>
                     {title}
-                    <span className={layout.state} data-work-state={waiting ? undefined : single?.status}
-                      id={`n04-state-${studentId}`}>{summary}</span>
+                    <span className={layout.state} data-work-state={tone}
+                      id={`n04-state-${studentId}`}>{summary}
+                      {!waiting && !single && writing > 0 && <span className={layout.writingCount} data-work-state="writing">{text.writing}: {writing}</span>}
+                    </span>
                   </>
                 );
                 return (
@@ -280,6 +286,18 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                     </div>
                     <div className={layout.details} hidden={!expanded} id={`n04-upis-${studentId}`}>
                       {works.length > 0 && <p data-testid="n04-predano">{submitted}</p>}
+                      {(() => {
+                        const student = { studentId, name: display, works, group: studentGroup };
+                        const activity = lastActivity(student);
+                        const graded = gradedCount(student);
+                        const when = activity.kind === "at" ? whenHr(activity.iso) : null;
+                        return (
+                          <>
+                            {activity.kind !== "unknown" && <p data-testid="n04-aktivnost">{when === null ? text.noActivity : text.lastActivity(when)}</p>}
+                            {graded !== null && <p data-testid="n04-ocijenjeno">{text.gradedOf(graded.graded, graded.submitted)}</p>}
+                          </>
+                        );
+                      })()}
                       <div className={layout.works}>
                         {works.map((work) => {
                           const waits = revisionLine(work);

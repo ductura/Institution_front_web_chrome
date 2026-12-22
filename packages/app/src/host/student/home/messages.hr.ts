@@ -135,6 +135,8 @@ export const homeText = {
   icsAllSubmitted: "Nema rokova za izvoz: svi zadaci su predani.",
   icsDone: "Datoteka za preuzimanje je pripremljena ({n}).",
   icsNone: "Nema rokova za izvoz.",
+  icsCourses: "Kolegiji u datoteci",
+  icsNoCourse: "Odaberite barem jedan kolegij.",
   icsFailed: "Preuzimanje rokova nije pokrenuto.",
   openFor: "{action}: {title}",
   // By course, what of the course is submitted, beside its heading.
@@ -169,6 +171,8 @@ export const homeText = {
     openPlan: "Moj plan: {progress}",
     next: "Sljedeći korak: {text}",
     markDone: "Označi kao dovršeno",
+    finish: "Dovrši",
+    finishFor: "Dovrši korak: {text}",
     markDoneFor: "Označi kao dovršeno: {text}",
     undo: "Poništi",
     undoFor: "Poništi: {text}",

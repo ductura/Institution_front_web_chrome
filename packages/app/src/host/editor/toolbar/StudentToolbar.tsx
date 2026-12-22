@@ -47,7 +47,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
-import { mentorViewHr, toggleMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { mentorViewHr } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
@@ -59,6 +59,7 @@ import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import EvidenceExport from "../../student/evidence/EvidenceExport";
+import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { requestPageJump } from "../status/PageJump";
@@ -82,7 +83,6 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
 import { assignmentIdFromPath, downloadLatexPackage, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
-import { SpeechControls } from "@/components/editor/addons/SpeechControls";
 import { readingOf, useEditorReading } from "../read-aloud/ReadAloudHost";
 import { readAloudHr } from "../read-aloud/messages.hr";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
@@ -402,12 +402,6 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
   return state;
 }
 
-/** Answers the palette's "Diktiraj" while the speech control offers dictation. */
-function DictationRequest({ toggle }: { toggle?: () => void }) {
-  useToolbarActionRequest("dictate", () => toggle?.(), !!toggle);
-  return null;
-}
-
 /** The student's toolbar, bound to the local document. */
 export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands, openStyle }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
@@ -427,7 +421,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const editor = useLocalEditorIfAny();
   const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
-  const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog);
+  // The host title is separate from the manuscript; its outline includes first-level chapters.
+  const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The profile the student chose in "Zahtjevi rada" (WEB-DIZ-B-V21); a profile given by the caller wins.
   const chosenProfile = useActiveProfile();
   const workProfile = skeletonProfile ?? chosenProfile;
@@ -473,11 +468,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   // ED-PAPIR-WORD: the A4 page as in Word is the default and what pages come back to.
-  const [pageView, setPageView] = useState<PageView>("a4");
+  const [pageView, setPageView] = useState<PageView>("paper");
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
   const writingView = useWritingView(editor, paged);
-  const togglePages = () => { keepPageView(paged ? "continuous" : "a4"); toast(paged ? pagedHr.off : pagedHr.on); };
+  const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
@@ -767,8 +762,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
-    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; the mentor's view is here (ED-MENTOR-POGLED).
-    { id: "viewMentor", label: mentorViewHr.off },
+    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
+    { id: "viewMentor", label: mentorViewHr.comments },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
@@ -823,11 +818,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       }} />
       {unlinkOpen && editor && <UnlinkDialog links={listLinks(editor)} onClose={() => setUnlinkOpen(false)}
         onPick={(span) => { setUnlinkOpen(false); if (removeLinkAt(editor, span)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }} />}
-      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
-        renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
+      <Menu label="Uredi" tool="convert"
           items={[
           ...edit,
-          ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
@@ -850,7 +843,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (reading.state === "paused") readingOf(editor).resume();
           else readingOf(editor).pause();
         }
-        else if (id === "dictate") dictation?.toggle();
         else if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
@@ -867,7 +859,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
-      }} /></>} />
+      }} />
       {/* Prototype index.html 50: Fraze after the convert menu. */}
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />
@@ -907,8 +899,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
         else if (id.startsWith("dialog:")) requestDialog(id.slice(7) as "stats" | "timer" | "notes");
-        // ED-MENTOR-POGLED: the same switch as the top bar's "Mentor", on this page.
-        else if (id === "viewMentor") toggleMentorView();
+        // ED-MENTOR-POGLED: the same Mentor action as the draft top bar.
+        else if (id === "viewMentor") requestPanel("comments");
         else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewShape") requestDialog("shape");
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
@@ -1041,7 +1033,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
         schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} onClose={() => setDialog(null)} />}
-      {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)} />}
+      {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)}>
+        {editor && <SectionPreview key={workPartsKey} editor={editor} />}
+      </PageFormatDialog>}
       <ExportTocDialog editor={editor as unknown as TocEditor | null} />
       <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}

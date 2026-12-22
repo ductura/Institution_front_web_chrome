@@ -9,6 +9,7 @@ import type ContractVectors from "../../../src/client/migration-contract-vectors
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { mentorWorkHr } from "../../../src/components/editor/mentor/work-state/messages.hr";
+import { consultationHr as printText } from "../../../src/components/teacher/comments/messages.hr";
 import { messagesHr as t } from "../../../src/lib/i18n/messages.hr";
 import { n07Messages } from "../src/host/teacher/n07/messages.hr";
 import { preSubmitMessages } from "../src/host/teacher/pre-submit/messages.hr";
@@ -50,7 +51,7 @@ manuscript.nodes[0].children = [{ type: "text", marks: [], text }];
 const snapshot = canonicalizeJcs(manuscript);
 const etag = `"${createHash("sha256").update(snapshot).digest("hex")}"`;
 
-async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: readonly unknown[] = []) {
+async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: readonly unknown[] = [], draft = false) {
   let access = initial;
   let studio = { revision: 0, state: "{}", scope: profileBody.journalScope };
   const seen: string[] = [];
@@ -74,7 +75,8 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
       case "/api/v1/profile/interface-locale": return route.fulfill({ json: { locale: null } });
       case "/api/v1/auth/login": return route.fulfill({ contentType: "text/html", body: "<p>Lažni AAI@EduHr</p>" });
       case `/api/v1/live/${documentId}`: return route.fulfill({
-        contentType: "application/json", body: snapshot, headers: { etag },
+        // This fixture opens the historical V1, with a newer signed receipt for V7.
+        contentType: "application/json", body: snapshot, headers: draft ? { etag } : { etag, "ductus-live-state": "submitted" },
       });
       // WEB-2151: the work page also reads the revision requests; none exist for this work.
       case "/api/v1/revision-requests/list": return route.fulfill({ json: { requests: [] } });
@@ -86,7 +88,7 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
         replayFormat: "ductus-evidence-replay-v1", segmentCount: 0, head: null,
         from: 0, next: null, startDocument: null, segments: [], resumeDocuments: {},
       } });
-      case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: workBody });
+      case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: draft ? { ...workBody, state: "nije_predano" } : workBody });
       case receiptPath: return route.fulfill({ json: signed });
       case consultationPath: return route.fulfill({ json: { records: [] } });
       // WEB-2158 (#407): Karta podrijetla reads work.origin-composition.get ("nothing-recorded" vector).
@@ -103,7 +105,25 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
   return { seen, allow: () => { access = 200; } };
 }
 
-test("teacher opens the live text, replay, signed receipt and consultations under the same base", async ({ page }) => {
+const draftServer = (page: Page) => fakeServer(page, 200, [], true);
+
+test("draft replay remains available without entering the submitted reader", async ({ page }) => {
+  const { seen } = await draftServer(page);
+  await page.goto(work + "?studio=1");
+  const header = page.locator("header[data-teacher-live]");
+  await expect(header.getByRole("button", { name: "Pisanje", exact: true })).toBeDisabled();
+  await expect(header.getByRole("button", { name: "Čitanje", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[data-teacher-work-links] a[href$="/predaja"], [data-teacher-work-links] a[href$="/pregled"]')).toHaveCount(0);
+  await expect(header).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Studio" })).toHaveCount(0);
+  await expect(page.locator('aside[aria-label="Alati pregleda"]')).toHaveCount(0);
+  await header.getByRole("link", { name: frame.linkReplay, exact: true }).click();
+  await expect(page).toHaveURL(work + "/reprodukcija");
+  await expect(page.getByText(replay.empty)).toBeVisible();
+  expect(seen).toContain("/api/v1/evidence/replay");
+});
+
+test("teacher opens the submitted text, replay, signed receipt and consultations under the same base", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.goto(work);
   await expect(page.getByText(text)).toBeVisible();
@@ -112,8 +132,10 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await expect(page.getByRole("link", { name: mentorWorkHr.receipt, exact: true })).toHaveAttribute("href", `${work}/predaja`);
   // Daniel 9. 12.: the replay is linked once, in the N-06 frame's navigation.
   await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: frame.linkReplay, exact: true }).click();
-  await expect(page).toHaveURL(`${work}/reprodukcija`);
-  await expect(page.getByText(replay.empty)).toBeVisible();
+  await expect(page).toHaveURL(`${work}/reprodukcija?predano=1`);
+  // V1 must never replay the history of the signed V7 or fall back to live changes.
+  await expect(page.getByText(replay.error)).toBeVisible();
+  expect(seen).not.toContain("/api/v1/evidence/replay");
   await page.getByRole("link", { name: consultationMessages.backToWork }).click();
   await page.getByRole("link", { name: t.receipt.title }).click();
   await expect(page).toHaveURL(`${work}/predaja`);
@@ -422,7 +444,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
   data.nodes[0].children[0].text = text + " " + second;
   const body = canonicalizeJcs(data);
   await page.route("**/api/v1/live/" + documentId, (route) => route.fulfill({
-    contentType: "application/json", body, headers: { etag: '"' + createHash("sha256").update(body).digest("hex") + '"' },
+    contentType: "application/json", body, headers: { "ductus-live-state": "submitted", etag: '"' + createHash("sha256").update(body).digest("hex") + '"' },
   }));
   await page.goto(work);
   await expect(page.getByText(comments.empty)).toBeVisible();
@@ -455,7 +477,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
 });
 
 test("a teacher previews a defence question and receives a student's cited response in the open Studio", async ({ page }) => {
-  await fakeServer(page);
+  await draftServer(page);
   const repeated = text + " " + text;
   const data = JSON.parse(snapshot);
   data.nodes[0].children[0].text = repeated;
@@ -577,10 +599,8 @@ test("Studio hands the verified passage to a native comment draft and waits for 
 });
 
 async function newTeacherWork(page: Page) {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   let published = false;
-  await page.route("**/api/v1/teacher/works/" + documentId, route =>
-    route.fulfill({ json: { ...workBody, state: "nije_predano" } }));
   await page.route("**/api/v1/works/" + documentId + "/versions*", route =>
     route.fulfill({ json: { versions: [], nextBeforeRevision: null } }));
   await page.route("**/api/v1/live/" + documentId, route => published ? route.fallback() : route.fulfill({ status: 204 }));
@@ -776,6 +796,45 @@ test("the teacher can review both alternatives as a single unsent draft", async 
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
+test("Studio search fits the sample sheet and the visible keyboard area across rotation", async ({ page }) => {
+  await fakeServer(page);
+  await page.setViewportSize({ width: 760, height: 900 });
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Pronađi u radu" });
+  const input = dialog.getByRole("searchbox");
+  await input.fill("vrtovima");
+  await expect(dialog.locator("mark")).toHaveText("vrtovima");
+  for (const width of [760, 641, 640, 320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(dialog).toHaveCSS("width", width + "px");
+    await expect.poll(() => dialog.evaluate(el => el.getBoundingClientRect().bottom)).toBe(900);
+  }
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, "height", { configurable: true, value: 260 });
+    Object.defineProperty(view, "offsetTop", { configurable: true, value: 40 });
+    view.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(() => dialog.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 40 && r.bottom === 300 && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+  await expect(input).toHaveValue("vrtovima");
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Reflect.deleteProperty(view, "height");
+    Reflect.deleteProperty(view, "offsetTop");
+    view.dispatchEvent(new Event("scroll"));
+  });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(dialog).toHaveCSS("width", "528px");
+  await expect(dialog.getByRole("button", { name: "Zatvori" })).toBeInViewport();
+  await input.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
 test("the teacher can search the current text and change the sheet independently of the shell", async ({ page }) => {
   await fakeServer(page);
   await page.goto(work);
@@ -791,6 +850,7 @@ test("the teacher can search the current text and change the sheet independently
   const view = page.getByRole("dialog", { name: "Prikaz rada" });
   await view.getByRole("button", { name: "Tamni", exact: true }).click();
   await view.getByRole("button", { name: "Svijetlo", exact: true }).click();
+  await expect(view.getByRole("group", { name: "Sučelje" }).getByRole("button", { pressed: true })).toHaveCSS("background-color", "rgb(231, 231, 229)");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator('[data-paper="dark"]')).toContainText(text);
   await view.getByRole("button", { name: "Povećaj tekst" }).click();
@@ -921,7 +981,7 @@ test("version picker reads an earlier submission and compares it without changin
     ] } });
   });
   await page.goto(work);
-  await page.getByRole("button", { name: /^Verzija 7/ }).click();
+  await page.getByRole("button", { name: /^Verzija 1.*Potvrda V7/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: /^V7\b/ })).toContainText("3 riječi u odlomcima");
   await expect(dialog.getByRole("button", { name: /^V1\b/ })).toContainText("2 riječi u odlomcima");
@@ -1153,7 +1213,7 @@ test("the teacher can read the original and reconnect only the matching local PD
 });
 
 test("the teacher menu replays the focused paragraph and returns to the unsaved reminder", async ({ page }) => {
-  await fakeServer(page);
+  await draftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1203,7 +1263,7 @@ test("the literature matrix imports only sources from the reviewed submission", 
 });
 
 test("Studio retries an offline first read and hydrates a clean frame on reopening", async ({ page }) => {
-  await fakeServer(page);
+  await draftServer(page);
   let offline = true;
   let writes = 0;
   await page.route("**/api/v1/teacher/works/*/studio", (route) => {
@@ -1256,7 +1316,7 @@ test("Studio retries an offline first read and hydrates a clean frame on reopeni
 });
 
 test("a private note survives phone rotation and reload on a proxy-compressed live work", async ({ page }) => {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   // Browsers expose the decoded JSON while a compression proxy can retain the weak tag.
   await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
     contentType: "application/json", body: snapshot, headers: { etag: "W/" + etag },
@@ -1335,7 +1395,7 @@ test("the plan starts with the teacher's instructions and keeps a student's ques
 });
 
 test("the teacher can preview an unsent defence as a student without changing role", async ({ page }) => {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1353,7 +1413,7 @@ test("the teacher can preview an unsent defence as a student without changing ro
 });
 
 test("both sample defence tabs stay separate from the teacher's private question", async ({ page, context }) => {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1434,6 +1494,60 @@ test("a submitted defence keeps the warning and prepares a comment from the teac
 
 test.describe("Touch navigation", () => {
   test.use({ hasTouch: true, isMobile: true });
+  test("mobile comment tools keep print, keyboard focus and the mentor drawer separate", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const { seen } = await fakeServer(page);
+    await page.goto(work);
+    const add = page.getByRole("button", { name: "Novi komentar", exact: true });
+    const list = page.getByRole("button", { name: "Komentari 0", exact: true });
+    await expect(add).toBeVisible();
+    await expect(list).toBeVisible();
+    const button = (await add.boundingBox())!;
+    expect(Math.abs(button.x + button.width / 2 - 160)).toBeLessThan(2);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect((await list.boundingBox())!.x).toBeGreaterThanOrEqual(button.x + button.width);
+    await add.tap();
+    const composer = page.getByRole("dialog", { name: "Novi komentar" });
+    await expect(composer).toBeVisible();
+    await expect.poll(() => composer.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top > 1 && Math.abs(rect.bottom - innerHeight) <= 1 && Math.abs(rect.width - innerWidth) <= 1;
+    })).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(composer).toBeHidden();
+    await list.tap();
+    const panel = page.getByRole("region", { name: comments.title, exact: true });
+    await expect(panel.getByText(comments.empty)).toBeVisible();
+    await expect(page.locator("[data-review-drawer]")).toBeInViewport();
+    const toggle = panel.getByRole("button", { name: comments.tools, exact: true });
+    const print = panel.getByRole("button", { name: printText.title, exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(print).toBeHidden();
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.getByRole("button", { name: t.comments.refresh })).toBeVisible();
+    await expect(panel.locator("[data-comment-tools]")).toBeInViewport();
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await print.tap();
+    const preview = page.getByRole("dialog", { name: printText.title, exact: true });
+    await expect(preview.getByText(printText.empty)).toBeVisible();
+    await expect(preview.getByRole("heading")).toBeInViewport();
+    expect(await preview.evaluate(dialog => {
+      const box = dialog.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - window.innerWidth / 2);
+    })).toBeLessThanOrEqual(1);
+    await expect(preview.getByRole("button", { name: printText.print, exact: true })).toBeDisabled();
+    expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(print).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toBeFocused();
+    await expect(panel.locator("[data-new-comment]")).toBeVisible();
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+
   test("mentor on a phone switches views without changing roles and opens replay for the selected paragraph", async ({ page }) => {
     const { seen } = await fakeServer(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1441,10 +1555,20 @@ test.describe("Touch navigation", () => {
     const manuscript = page.getByRole("textbox", { name: "Tekst rada" });
     await expect(manuscript).toContainText(text);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    for (const [width, height] of [[390,844],[844,390],[320,568],[568,320],[1440,900]] as const) {
+    for (const [width, height] of [[390,844],[844,390],[320,568],[568,320],[768,1024],[1440,900]] as const) {
       await page.setViewportSize({ width, height });
       await expect(button("Studio")).toBeInViewport({ ratio: 0.99 });
       await expect(button("Prikaz studenta")).toBeInViewport({ ratio: 0.99 });
+      if (width <= 1050) {
+        await expect.poll(() => button("Prikaz studenta").evaluate(el => {
+          const header = el.closest("header")!;
+          const controls = Array.from(header.querySelectorAll("button")).filter(b => !b.closest("nav"));
+          return controls.length === 5 && header.scrollWidth <= header.clientWidth + 1 && controls.every(b => {
+            const r = b.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          });
+        })).toBe(true);
+      }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await page.screenshot({path: `test-results/editor-roles/mentor-${width}.jpg`, quality: 90, animations: "disabled", caret: "hide"});
       await button("Prikaz studenta").tap();
@@ -1469,8 +1593,9 @@ test.describe("Touch navigation", () => {
     await expect(jump).toBeInViewport();
     await page.screenshot({path: "test-results/editor-roles/studio-390.jpg", quality: 90, animations: "disabled", caret: "hide"});
     await jump.tap();
-    await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected));
-    await expect(page.getByText(replay.empty)).toBeVisible();
+    await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected) + "&predano=1");
+    await expect(page.getByText(replay.error)).toBeVisible();
+    expect(seen).not.toContain("/api/v1/evidence/replay");
     expect(seen).not.toContain("/api/v1/comments/create");
   });
 });

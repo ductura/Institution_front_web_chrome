@@ -50,6 +50,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.plan.v1:",
   // STE-ZAD-2: the tasks shown and the own order of Moji zadaci (packages/app/src/host/student/home/desk-extras.ts).
   "ductura.tasks.v1:",
+  // STE-STA-2: the setups of saved analyses, never their data (packages/app/src/host/student/statistical-analysis/saved-analyses.ts).
+  "ductura.analyses.v1:",
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
@@ -66,6 +68,7 @@ export const PERSONAL_NOTES: readonly string[] = [
 export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.theme",
   "ductura.display.v1",
+  "ductura.teacher.typography.v1",
   "ductura.appearance.v1",
   "ductura.group.",
   "ductura.table.columns.v1.",

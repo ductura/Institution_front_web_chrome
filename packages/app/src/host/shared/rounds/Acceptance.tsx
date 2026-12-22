@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createApi } from "@/client/api";
+import { useRegion } from "../../settings/region/use-region";
 import s from "./acceptance.module.css";
 
 type Props = { documentId: string; submissionId: string; revision: number; attempt: number; teacher: boolean };
@@ -9,6 +10,7 @@ type State = "loading" | "pending" | "confirm" | "saving" | "stale" | "unknown" 
 
 export function Acceptance({ documentId, submissionId, revision, attempt, teacher }: Props) {
   const [state, setState] = useState<State>("loading");
+  const region = useRegion("hr");
   const lock = useRef(false);
   const description = useId();
   const choice = useRef<HTMLButtonElement>(null);
@@ -62,7 +64,7 @@ export function Acceptance({ documentId, submissionId, revision, attempt, teache
       <span>Predaja {attempt} · V{revision}</span>
     </div>
     <p className={s.message} id={description} role="status" aria-atomic="true">{typeof state === "object"
-      ? <>Rad prihvaćen · <time dateTime={state.at}>{new Date(state.at).toLocaleString("hr-HR")}</time></>
+      ? <>Rad prihvaćen · <time dateTime={state.at}>{region.dateTime(state.at)}</time></>
       : ({
         loading: "Provjeravam odluku…", pending: "Rad čeka odluku nastavnika.",
         confirm: "Prihvaćaš cijeli rad u ovoj predaji. Ocjena i mentorova suglasnost ostaju zasebne.",

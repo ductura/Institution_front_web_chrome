@@ -11,15 +11,16 @@ import { workFrameMessages as text } from "./messages.hr";
 
 const facts: Facts = { studentName: "Student A", assignmentId: "a1", state: "nije_predano", previousId: null, nextId: null, receipt: null };
 const courses = vi.hoisted(() => ({ read: vi.fn() }));
-const frame = vi.hoisted(() => ({ facts: null as unknown, onChanged: undefined as (() => void) | undefined, reads: 0 }));
+const frame = vi.hoisted(() => ({ visibleSubmissionId: undefined as string | null | undefined, facts: null as unknown, onChanged: undefined as (() => void) | undefined, reads: 0 }));
 
 vi.mock("./read", () => ({ readFrame: async () => { frame.reads += 1; return { kind: "ready", facts: frame.facts }; } }));
 vi.mock("@/client/api", async (importOriginal) => ({ ...(await importOriginal<object>()), createApi: () => () => Promise.reject(new Error("unused")) }));
 // F4-NAS-R12: the deadline (NAS-R05) and the title come from one teacher.courses.get read (readContext).
 vi.mock("../work/review/read", () => ({ readContext: courses.read }));
 vi.mock("../revision", () => ({
-  RevisionSection: ({ children, onChanged }: { children: (r: { action: null; banner: null; dialog: null }) => ReactNode; onChanged?: () => void }) => {
+  RevisionSection: ({ children, onChanged, visibleSubmissionId }: { visibleSubmissionId?: string | null; children: (r: { action: null; banner: null; dialog: null }) => ReactNode; onChanged?: () => void }) => {
     frame.onChanged = onChanged;
+    frame.visibleSubmissionId = visibleSubmissionId;
     return children({ action: null, banner: null, dialog: null });
   },
 }));
@@ -43,13 +44,39 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
       h(HostContext.Provider, { value: { base: "" } as never },
         h(WorkFrame, { ...(edition === undefined ? {} : { readable: true, studioEdition: edition,
           shownSubmission: typeof edition === "number" ? { revision: edition, paragraphWords: 20 } : undefined }),
-          liveSubmitted: !!resumeReturnedWork, resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
+          liveSubmitted: !!resumeReturnedWork || typeof edition === "number", resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;
 }
 
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = null; el = null; vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+it("only binds a return to the verified submission on screen, even while the edition still matches", async () => {
+  HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+  const submissionId = "11111111-1111-4111-8111-111111111111";
+  frame.facts = { ...facts, state: "predano", receipt: {
+    submissionId, version: 3, submittedAt: "2026-11-02T10:00:00.000Z", dueAt: null, afterDeadline: false, record: "continuous",
+  } };
+  courses.read.mockResolvedValue(null);
+  el = document.body.appendChild(document.createElement("div"));
+  root = createRoot(el);
+  const render = async (revision: number | null, readable = true, emptyDraft = false) => {
+    await act(async () => {
+      root!.render(h(HostContext.Provider, { value: { base: "" } as never },
+        h(WorkFrame, { documentId: "d1", gaps: [], text: "tekst", aside: null, liveSubmitted: true,
+          readable, emptyDraft, studioEdition: 3,
+          shownSubmission: revision === null ? undefined : { revision, paragraphWords: 20 } })));
+    });
+    return frame.visibleSubmissionId;
+  };
+  expect(await render(3)).toBe(submissionId);
+  expect(await render(null)).toBeNull();
+  expect(await render(2)).toBeNull();
+  expect(await render(3, false)).toBeNull();
+  expect(await render(3, true, true)).toBeNull();
+  expect(await render(3)).toBe(submissionId);
+});
 
 describe("WorkFrame deadline (NAS-R05)", () => {
   it("shows the not-submitted banner and the extension link once the course deadline has passed", async () => {
@@ -95,6 +122,17 @@ describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
     await act(async () => { frame.onChanged!(); });
     expect(resume).toHaveBeenCalledExactlyOnceWith(2);
   });
+  it("drops the submitted overview while waiting for the returned draft", async () => {
+    HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+    const resume = vi.fn();
+    const view = await show(null, "predano", null, resume, 3);
+    expect(view.querySelector('[aria-label="Pregled predanog rada"]')).not.toBeNull();
+    frame.facts = { ...facts, revisionDue: { round: 2, dueAt: null } };
+    await act(async () => { frame.onChanged!(); });
+    expect(resume).toHaveBeenCalledExactlyOnceWith(2);
+    expect(view.querySelector("[data-work-pending]")).not.toBeNull();
+    expect(view.querySelector('[data-teacher-live], aside[aria-label="Alati pregleda"], [aria-label="Pregled predanog rada"]')).toBeNull();
+  });
   it("re-reads the facts and shows the new deadline in the sequence without a reload", async () => {
     frame.reads = 0;
     const view = await show(null, "predano");
@@ -135,10 +173,21 @@ it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edit
   const view = await show(null, "predano", null, undefined, edition);
   const overview = view.querySelector('[aria-label="Pregled predanog rada"]');
   expect(!!overview).toBe(edition === 3);
+  const review = view.querySelector('aside[aria-label="Alati pregleda"]');
+  expect(!!review).toBe(edition !== "live");
+  if (edition === 2) expect(view.textContent).toContain("Potvrda V3");
   const replay = view.querySelector(`nav[aria-label="${text.linksLabel}"] a[href*="/reprodukcija"]`);
   expect(replay?.getAttribute("href")).toBe("/nastavnik/rad/d1/reprodukcija" +
     (edition === "live" ? "" : "?predano=" + edition));
   if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
+});
+
+it.each(["ceka", "predano", "nakon_roka"] as const)("keeps %s without a receipt out of the submitted reader", async state => {
+  const view = await show(null, state);
+  expect(view.querySelector("[data-work-pending]")).not.toBeNull();
+  expect(view.querySelector('aside[aria-label="Alati pregleda"], [aria-label="Pregled predanog rada"]')).toBeNull();
+  expect(view.querySelector('[data-teacher-live]')).toBeNull();
+  expect(view.textContent).toContain("tekst");
 });
 
 it.each(["nije_predano", "predano"] as const)("keeps the shared Ductura mark in the %s header", async (state) => {

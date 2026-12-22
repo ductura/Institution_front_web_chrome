@@ -35,6 +35,8 @@ import { groupPath } from "../group-overview/model";
 import { rosterPath } from "../n04/model";
 import { aggregatePath } from "../course-aggregate/model";
 import styles from "./AssignmentCards.module.css";
+import { RequestCountContext } from "./CourseProgress";
+import { SubmissionsPanel } from "./SubmissionsPanel";
 
 type Failure = keyof typeof t.errors;
 
@@ -278,6 +280,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
   const [expanded, setExpanded] = useReturnState("course:more:" + course.id, false);
   const students = !head && section === "students";
   const settings = !head && section === "settings";
+  const [requestCount, setRequestCount] = useState<number>();
   const teamRoot = useRef<HTMLDivElement>(null);
   const groupCounts = new Map<string, number>();
   if (students && team.view?.role === "holder") {
@@ -447,21 +450,22 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
                 <h2>{t.tasks} <span>{course.assignments.length}</span></h2>
                 {role === "holder" && <a className={styles.add} href={link(newAssignmentHref(course.id))}>{t.addTask}</a>}
               </div>
-              {hasTasks ? (tasks ?? <CardTasks course={course} />) : <p>{t.noTasks}</p>}
+              <RequestCountContext.Provider value={setRequestCount}>
+                {hasTasks ? (tasks ?? <CardTasks course={course} />) : <p>{t.noTasks}</p>}
+              </RequestCountContext.Provider>
             </section>
             <section hidden={settings}>
-              <div className={styles.between}>
-                <h2>{students ? "Studenti" : "Predaje"}{students && team.view?.role === "holder" && <> <span>{team.view.students.length}</span></>}</h2>
-                {students && role === "holder" && <NewAnnouncement courses={[course]} />}
-              </div>
-              <a className={styles.entry} href={link(rosterPath(course.id))}>
-                <span>{students ? "Popis studenata i objave" : t.studentList}
-                  {(!students || role !== "holder") && <small>{team.done ? unknown(enrolledText(team.view)) : t.loading}</small>}</span>
-              </a>
-              {students ? null : <>
-                <a className={styles.entry} aria-label={t.overview} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
-                <a className={styles.entry} href={link(aggregatePath(course.id))}>Stanje kolegija</a>
-              </>}
+              {students ? <>
+                <div className={styles.between}>
+                  <h2>Studenti{team.view?.role === "holder" && <> <span>{team.view.students.length}</span></>}</h2>
+                  {role === "holder" && <NewAnnouncement courses={[course]} />}
+                </div>
+                <a className={styles.entry} href={link(rosterPath(course.id))}>
+                  <span>Popis studenata i objave
+                    {role !== "holder" && <small>{team.done ? unknown(enrolledText(team.view)) : t.loading}</small>}</span>
+                </a>
+              </> : !settings && <SubmissionsPanel key={course.id} course={course} team={team.view} requests={requestCount}
+                onRequests={() => setPick("extension")} />}
             </section>
             {students && <section>
               <div className={styles.between}><h2>Grupe {team.view && <span>{team.view.groups.length}</span>}</h2>
@@ -485,7 +489,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
               <div className={styles.between}><h2>Pravila kolegija</h2></div>
               {setting}
             </section>
-            <section className={styles.access}>
+            <section className={styles.access} hidden={!students && !settings && !expanded}>
               {settings && <div className={styles.between}><h2>Pristup</h2></div>}
               <a className={styles.entry} href={link("/nastavnik/kolegiji-i-kodovi")}>
                 <span>{t.codeField}<small>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</small></span>
@@ -504,6 +508,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
         <summary hidden={students || settings} aria-label={`${t.more}, ${course.name}`}>{t.more}</summary>
         {teamPanel && !head && <div ref={teamRoot} className={styles.extras}>{teamPanel(team.onTeamChange)}</div>}
         <div className="acts">
+          {!head && !students && <a className={small} href={link(rosterPath(course.id))}>{t.studentList}</a>}
           {role === "holder" && !students && hasTasks
             ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
           {role === "holder" && !students && hasTasks

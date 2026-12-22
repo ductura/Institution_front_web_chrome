@@ -1,8 +1,8 @@
 import { type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
-import { WORK_EVENT_KINDS, type AnyInboxKind, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
-import { deadlineReminderLine, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
+import { DIGEST_GROUPS, WORK_EVENT_KINDS, type AnyInboxKind, type Digest, type DigestGroup, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
+import { deadlineReminderLine, digestLine, digestLinkText, digestLinksLabel, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
 
 /** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
 export type NotificationsState = {
@@ -24,12 +24,12 @@ export function applyRead(state: NotificationsState, read: InboxRead): Notificat
  * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
  * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }, digest: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
   const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
   // A teacher page that is refused (a student's session) or fails keeps what is known; for a student that is nothing.
   const keepWork = workEvents.kind === "available" ? workEvents.items : state.items.filter((n) => (WORK_EVENT_KINDS as readonly string[]).includes(n.kind));
-  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning")]
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning"), ...keep(digest, "notification_digest")]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...state, status: "ready", items };
 }
@@ -74,13 +74,16 @@ export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: Withd
   if (item.kind === "submission_recorded" && withdrawn?.has(item.targetId) === true) return submissionWithdrawnText;
   if (item.kind in teacherKindText) return teacherLine(item.kind as WorkEventKind, item.studentName);
   if (item.kind === "retention_warning" && typeof item.deletesAt === "string") return retentionWarningLine(zagrebDay(item.deletesAt));
+  if (item.digest !== undefined) return digestLine(item.digest.frequency, zagrebDay(item.digest.periodStart), DIGEST_GROUPS.map((g) => [g, item.digest!.unread[g]] as const));
   const known = item.kind === "deadline_reminder" ? deadlines?.get(item.targetId) : undefined;
-  if (known === undefined || Number.isNaN(Date.parse(known.dueAt))) return notificationKindText[item.kind];
+  // A summary always carries its counts (inboxItem), so it has returned above.
+  if (known === undefined || Number.isNaN(Date.parse(known.dueAt))) return notificationKindText[item.kind as Exclude<AnyInboxKind, "notification_digest">];
   return deadlineReminderLine.replace("{title}", known.title).replace("{due}", stamp.deadline(known.dueAt));
 }
 
 /** The panel's icon by the server's kind. */
-export const kindOf: Record<AnyInboxKind, NotificationKind> = {
+// A summary counts many kinds, so it takes none of them: the plain bell, and no mute.
+export const kindOf: Record<Exclude<AnyInboxKind, "notification_digest">, NotificationKind> = {
   assignment_version: "assignment", deadline_reminder: "deadline", comment_posted: "comment", submission_recorded: "submission", course_handover: "course",
   questionnaire_opened: "questionnaire", mentorship_opened: "mentorship",
   // NF-N-OBJAVA-WEB: an announcement of a course takes the icon of the course; the server cannot mute it (muted-kinds has no such kind), so it is not in serverKindOf.
@@ -97,23 +100,50 @@ export const teacherKindsOf: Partial<Record<NotificationKind, readonly WorkEvent
 };
 
 /** The server's muted kind of each of the bell's kinds (the bell's "assignment" is the server's assignment_version). */
-export const serverKindOf: Record<NotificationKind, AnyInboxKind> = {
+/** Who reads the bell, for the lists a summary leads to. A group without a list of that role gets no link, so none leads to a 404. */
+export type DigestRole = "student" | "teacher";
+const DIGEST_LISTS: Readonly<Record<DigestRole, Partial<Record<DigestGroup, string>>>> = {
+  student: { rokovi: "/student/moj-tjedan", komentari: "/student/moji-radovi", predaje: "/student/moji-radovi", mentorstvo: "/student/zahtjev-za-mentorstvo" },
+  teacher: { rokovi: "/nastavnik/kalendar", komentari: "/nastavnik/moji-kolegiji", predaje: "/nastavnik/moji-kolegiji", mentorstvo: "/nastavnik/radovi-uz-mentora" },
+};
+
+/** The lists of the groups a summary counts something in, in the contract's order. */
+export function digestLinks(digest: Digest, role: DigestRole | undefined): { group: DigestGroup; count: number; route: string }[] {
+  if (role === undefined) return [];
+  return DIGEST_GROUPS.flatMap((group) => {
+    const route = DIGEST_LISTS[role][group];
+    const count = digest.unread[group];
+    return route === undefined || count === 0 ? [] : [{ group, count, route }];
+  });
+}
+
+export const serverKindOf: Record<NotificationKind, Exclude<AnyInboxKind, "notification_digest">> = {
   assignment: "assignment_version", deadline: "deadline_reminder", comment: "comment_posted", submission: "submission_recorded", course: "course_handover",
   questionnaire: "questionnaire_opened", mentorship: "mentorship_opened",
 };
 
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
-export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP): NotificationEntry[] {
+export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP, role?: DigestRole, hrefOfRoute: (route: string) => string = (route) => route): NotificationEntry[] {
+  const digestParts = (n: InboxItem) => {
+    if (n.digest === undefined) return {};
+    const links = digestLinks(n.digest, role).map((link) => ({ text: digestLinkText(link.group, link.count), href: hrefOfRoute(link.route) }));
+    return links.length === 0 ? {} : { href: links[0]!.href, links, linksLabel: digestLinksLabel };
+  };
   return state.items.map((n) => ({
     id: n.id,
     text: textOf(n, deadlines, withdrawn, stamp),
     when: stamp.dateTime(n.createdAt),
     read: n.readAt !== null,
     href: hrefOf(n),
-    kind: kindOf[n.kind],
+    // Different questionnaires, placements or works can share a landing page.
+    subject: JSON.stringify([n.kind, n.targetId, n.studentId]),
+    kind: n.kind === "notification_digest" ? undefined : kindOf[n.kind],
+    // An icon does not make these items members of a different server mute group.
+    ...(n.kind === "retention_warning" || n.kind === "course_announcement" ? { canMute: false } : {}),
     archivable: n.archivable,
     at: n.createdAt,
     time: timeOf(n.createdAt),
     due: n.kind === "deadline_reminder" ? deadlines?.get(n.targetId)?.dueAt : undefined,
+    ...digestParts(n),
   }));
 }

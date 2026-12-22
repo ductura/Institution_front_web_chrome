@@ -14,7 +14,7 @@ export type PdfInput = {
 export type PdfCall = (id: "work.export-pdf.get", input: PdfInput) => Promise<Raw>;
 
 export type PdfResult =
-  | { readonly kind: "ready"; readonly bytes: Uint8Array<ArrayBuffer>; readonly sha256: string; readonly pdfA: boolean }
+  | { readonly kind: "ready"; readonly bytes: Uint8Array<ArrayBuffer>; readonly sha256: string; readonly pdfA: boolean; readonly docx: Uint8Array<ArrayBuffer> | null }
   | { readonly kind: "signed-out" }
   | { readonly kind: "not-found" }
   | { readonly kind: "forbidden" }
@@ -65,5 +65,11 @@ export async function readPdf(call: PdfCall, assignmentId: string, documentId: s
   if (bytes === null) return { kind: "unavailable" };
   if ((await sha256Hex(bytes)) !== outputSha256) return { kind: "mismatch" };
   const pdfA = format === "pdfa-2u" && typeof reportHash === "string" && SHA256.test(reportHash);
-  return { kind: "ready", bytes, sha256: outputSha256, pdfA };
+  // Only an ordinary PDF can include the source DOCX in the very same response.
+  // Never infer that a later, revision-specific export is this file.
+  const word = result.body.docxBase64;
+  const source = format === "pdf" && typeof word === "string" && /^UEsD[A-Za-z0-9+/]*={0,2}$/.test(word)
+    ? decodeBase64(word) : null;
+  const docx = source && source.length > 4 && source[3] === 4 ? source : null;
+  return { kind: "ready", bytes, sha256: outputSha256, pdfA, docx };
 }
