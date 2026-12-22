@@ -127,8 +127,8 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
       retry={answer === "conflict" ? { label: t.retry, onRetry: reload } : undefined} />}
     <Dialog open={confirming} title={t.confirmTitle} initialFocus={safe} dismissible={!busy} onClose={() => { if (!busy) setConfirming(false); }}
       actions={<>
-        <Button tone="primary" busy={busy} onClick={() => void send()}>{t.confirmSend}</Button>
         <Button ref={safe} tone="secondary" disabled={busy} onClick={() => setConfirming(false)}>{t.cancel}</Button>
+        <Button tone="primary" busy={busy} onClick={() => void send()}>{t.confirmSend}</Button>
       </>}>
       {selectedLevels.length === 0 ? <p>{t.confirmNoLevels}</p>
         : <ul>{criteria.flatMap(({ id, title, levels }) => {
