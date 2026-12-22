@@ -42,10 +42,10 @@ describe("MI-POSTAVKE: rows of a level", () => {
   });
 
   it("holds back the e-mail notifications (P-17) and the keys nothing reads yet, and keeps the rest", () => {
-    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy)\.|messages\.(notify|read_receipts|enter_sends)$)/;
+    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy)\.|messages\.(notify|read_receipts|enter_sends)$|view\.page_size$)/;
     const all = rowsOf(catalogue, "personal", OWN() as LevelValues);
     const shown = shownRows(all).map((row) => row.key);
-    for (const prefix of ["notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "messages.notify", "messages.read_receipts", "messages.enter_sends", "teacher."]) {
+    for (const prefix of ["notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "messages.notify", "messages.read_receipts", "messages.enter_sends", "view.page_size", "teacher."]) {
       expect(all.some((row) => row.key.startsWith(prefix)), prefix).toBe(true);
     }
     expect(shown.filter((key) => held.test(key))).toEqual([]);
