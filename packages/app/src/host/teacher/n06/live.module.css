@@ -15,12 +15,10 @@
 .live :global(article.sheet) :global([data-teacher-work-links]) {
   margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); font-size: 13px;
 }
-/* Keep the live state in the shared save slot. Unlike a student, the teacher
-   needs to be able to leave student preview even after rotating the phone. */
+/* Keep the live state in the shared save slot. */
 @media (max-width: 640px) {
   .live header[data-teacher-live] .stamp { display: inline-flex; padding-inline: 2px; font-size: 12px; }
   .live .stamp > svg { display: none; }
-  .live header[data-teacher-live] button[data-student-switch] { display: inline-flex; }
 }
 @media (min-width: 390px) and (max-width: 430px) {
   .live header[data-teacher-live] .stamp > svg { display: block; }
@@ -40,9 +38,18 @@
   .live a.replay svg { width: 18px; height: 18px; }
   .live a.replay > span { display: none; }
 }
-@media (max-width: 920px) {
+@media (max-width: 1050px) {
+  .live header[data-teacher-live] > span > a,
+  .live header[data-teacher-live] :is(button[aria-haspopup="dialog"], button[data-student-switch]),
+  /* The shared icon style keeps a 34px minimum on desktop. */
+  .live[data-teacher-live] [data-editor-chrome] .readingTools[data-student-tools] > button[data-tool="focus"] {
+    min-width: 44px; min-height: 44px;
+  }
+}
+/* Keep Studio and the plan compact until the mode tabs and all labels fit. */
+@media (max-width: 980px) {
   .live header[data-teacher-live] :is(button[aria-haspopup="dialog"], button[data-student-switch]) {
-    box-sizing: border-box; min-width: 44px; min-height: 44px; padding-inline: 0;
+    box-sizing: border-box; padding-inline: 0;
   }
   .live header[data-teacher-live] button[aria-haspopup="dialog"] > span { display: none; }
   .live header[data-teacher-live] button[aria-haspopup="dialog"] > svg { display: block; margin: 0; }

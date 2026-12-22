@@ -45,9 +45,10 @@ export function thousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
+/** Words per block, as the server counts them for the range (documentWordCount): a mark inside a word does not split it. */
 export function wordCount(nodes: readonly TextNode[]): number {
   let n = 0;
-  for (const node of nodes) for (const child of node.children) n += child.text.split(/\s+/u).filter((w) => w !== "").length;
+  for (const node of nodes) n += node.children.map((child) => child.text).join("").split(/\s+/u).filter((w) => w !== "").length;
   return n;
 }
 

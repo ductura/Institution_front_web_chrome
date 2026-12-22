@@ -1,5 +1,5 @@
 // WEB-22 (S: PO-17, B-6, B-8): the closed outcome table of the submission,
-// every vector of submission.submit-second.post (PIL-K-IZJAVA-VRATA, the v2
+// every vector of submission.submit-third.post (IDE-F3-WEB-PREDAJA-BLOK, the v3
 // route of the extract) through createApi, and the reads that wait for contract
 // 3.1.0 (TODO(ugovor)) over invented answers. All data is invented.
 import { describe, expect, it } from "vitest";
@@ -17,7 +17,7 @@ type FakeVector = {
   readonly request: { readonly headers?: Readonly<Record<string, string>> };
   readonly response: { readonly status: number; readonly contentType: string; readonly headers: Readonly<Record<string, string>>; readonly body: unknown };
 };
-const SUBMIT = (vectors as readonly FakeVector[]).filter((v) => v.route === "submission.submit-second.post");
+const SUBMIT = (vectors as readonly FakeVector[]).filter((v) => v.route === "submission.submit-third.post");
 const RECEIPT = (SUBMIT.find((v) => v.name === "submitted")?.response.body as { receipt: SubmissionReceipt }).receipt;
 const ASSIGNMENT = RECEIPT.payload.assignmentId;
 const SENT: SubmitInput = { assignmentId: ASSIGNMENT, documentId: RECEIPT.payload.documentId, revision: RECEIPT.payload.revision };
@@ -50,6 +50,8 @@ const WAITING = local(200, { state: "ceka", revision: 6, requestedAt: REQUESTED_
 const EXPECTED: Readonly<Record<string, object>> = {
   "submitted": { kind: "predano" },
   "submitted-after-deadline": { kind: "predano" },
+  "submitted-word-min-warning": { kind: "predano", warnings: [{ rule: "word_min", required: 1500, actual: 1499 }] },
+  "submitted-word-max-warning": { kind: "predano", warnings: [{ rule: "word_max", required: 3000, actual: 3001 }] },
   "forbidden": { kind: "greska", code: "forbidden" },
   "forbidden-cross-site": { kind: "greska", code: "forbidden" },
   "upgrade-required": { kind: "greska", code: "upgrade_required" },
@@ -94,7 +96,7 @@ describe("submitWork", () => {
     const sent: Sent[] = [];
     await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: fakeOf(ok, sent) } });
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.url).toBe(`${BASE}/api/v1/submission/v2`);
+    expect(sent[0]?.url).toBe(`${BASE}/api/v1/submission/v3`);
     expect(sent[0]?.method).toBe("POST");
     expect(sent[0]?.headers.get("ductus-protocol")).toBe("1");
     expect(JSON.parse(sent[0]?.body ?? "")).toEqual({ documentId: SENT.documentId, revision: SENT.revision });
@@ -117,6 +119,14 @@ describe("submitWork", () => {
   it("is nepoznato, never a throw, when the connection breaks", async () => {
     const broken: typeof fetch = async () => { throw new TypeError("network"); };
     expect(await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: broken } })).toEqual({ kind: "nepoznato" });
+  });
+
+  it("names no warning when the server sent none, and refuses a warning out of the contract's shape", async () => {
+    expect(await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: fakeOf(ok, []) } })).not.toHaveProperty("warnings");
+    for (const warnings of [[], [{ rule: "word_min", required: 10 }], [{ rule: "sources_min", required: 3, actual: 0 }]]) {
+      expect(await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: reply(200, { status: "submitted", receipt: RECEIPT, warnings }) } }))
+        .toEqual({ kind: "nepoznato" });
+    }
   });
 
   const submitted = (receipt: unknown) => ({ status: "submitted", receipt });

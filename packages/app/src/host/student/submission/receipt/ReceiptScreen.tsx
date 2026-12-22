@@ -16,6 +16,8 @@ import PortfolioExport from "../../portfolio/PortfolioExport";
 import type { PortfolioPort } from "../../portfolio/model";
 import { browserPortfolioPort } from "../../portfolio/port";
 import StepLink from "../steps/StepLink";
+import type { LengthNotice } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
+import { LengthNote } from "../length/LengthNote";
 import { isFingerprint, receiptPath, receiptView, type Row } from "./model";
 import { receiptText as t } from "./messages.hr";
 import { receiptPdf, type PdfOutcome } from "./pdf";
@@ -46,6 +48,8 @@ export type ReceiptScreenProps = {
   readonly portfolioPort?: () => PortfolioPort;
   /** The latest submission event is a withdrawal: the withdrawal notice below says so, so "no receipt, not submitted" must not be added to it. */
   readonly withdrawn?: boolean;
+  /** IDE-F3-WEB-PREDAJA-BLOK: the server's word range warnings of the submission just made; none on a later visit. */
+  readonly length?: readonly LengthNotice[];
 };
 
 function ReceiptSection({ id = "sb-h", title, tag, busy, level = 1, children }: {
@@ -112,7 +116,7 @@ function Portfolio({ make, here }: { make: () => PortfolioPort; here: string }) 
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
 export default function ReceiptScreen({
-  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false,
+  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false, length = [],
 }: ReceiptScreenProps) {
   const [open, setOpen] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
@@ -170,6 +174,7 @@ export default function ReceiptScreen({
     <>
       <div><StepNav current={5} /></div>
       <ReceiptSection title={view.title} tag={kind}>
+        {length.map((notice) => <LengthNote key={notice.kind} notice={notice} />)}
         {kvs(view.rows)}
         <Utc rows={view.utc} />
         <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />

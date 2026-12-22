@@ -7,6 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { BLOCKING, setTheme, settle, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "7c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "7c1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -43,9 +44,9 @@ type Calls = { codeState: number; revocations: number; issued: string[]; team: s
 async function teacher(page: Page, { role = "holder" as Role, code = "valid" as "valid" | "none" } = {}): Promise<Calls> {
   const calls: Calls = { codeState: 0, revocations: 0, issued: [], team: [], packages: [] };
   let assistantIds: string[] = [];
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json(role === "holder" ? {
     role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Ogledni" }],

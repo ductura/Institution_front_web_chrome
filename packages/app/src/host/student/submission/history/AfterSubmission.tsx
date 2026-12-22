@@ -12,7 +12,7 @@ import { lastIsWithdrawal } from "./model";
 import MySubmissions from "./MySubmissions";
 import styles from "./history.module.css";
 
-const defaultHistory = () => createApi() as unknown as HistoryCall;
+const defaultHistory = () => createApi();
 
 export type AfterSubmissionProps = {
   readonly assignmentId: string;

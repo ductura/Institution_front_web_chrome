@@ -32,8 +32,8 @@ export function inSourceQuote(doc: ProseMirrorNode, match: SearchMatch): boolean
 
 /** The literal matches of `text`, or null for a query that cannot be stored. */
 export function findMatches(doc: ProseMirrorNode, text: string, matchCase: boolean,
-  include?: (match: SearchMatch) => boolean, wholeWord = false): SearchResult | null {
-  return searchDocument(doc, wholeWord ? { text, matchCase, wholeWord } : { text, matchCase }, include);
+  include?: (match: SearchMatch) => boolean, wholeWord = false, ignoreDiacritics = false): SearchResult | null {
+  return searchDocument(doc, { text, matchCase, ...(wholeWord && { wholeWord }), ...(ignoreDiacritics && { ignoreDiacritics }) }, include);
 }
 
 /** A line of the document around a match, for a hit list: up to `radius` characters each side of it, on one line. */

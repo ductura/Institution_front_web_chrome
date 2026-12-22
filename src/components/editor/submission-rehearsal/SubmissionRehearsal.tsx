@@ -22,8 +22,9 @@ import { packageRows, type PackageInput } from "../submission-package/package-ro
 import styles from "./SubmissionRehearsal.module.css";
 import { beforeSubmission, declarationText, useDeclarationGate, type GateRead } from "./declaration-gate";
 import { rehearsalMessagesHr as t } from "./messages.hr";
-import { OglEmpty, OglIcon, OglInfoBox, OglScope, oglStyles } from "../ogl-dialog/parts";
+import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles } from "../ogl-dialog/parts";
 import { loadRequirements, rangeDetail, readRehearsal, wordsLabel, type Requirements } from "./rehearsal-model";
+import { lengthNotice, lengthPlaces } from "./word-range";
 
 export type ConsentRead =
   | { readonly kind: "given" | "withdrawn" }
@@ -86,7 +87,8 @@ export function consentDetail(consent: ConsentRead | undefined): string {
   return t.approvalUnavailable;
 }
 
-type Supplement = { detail: string; open?: () => void };
+/** `mark`: how the row's icon says it; "info" when not given. No supplement ever holds the submission. */
+type Supplement = { detail: string; open?: () => void; mark?: Mark };
 
 // A dialog's bubbling cancel event must stop before it reaches the containing drawer.
 const stopDialogEvent = (event: SyntheticEvent) => event.stopPropagation();
@@ -231,6 +233,10 @@ function RehearsalDialog({
   const thesisFormsText = thesisFormsDetail(thesisForms);
   const form = messagesHr.beforeSubmit;
   const firstPlace = model.places[0];
+  // IDE-F3-WEB-PREDAJA-BLOK: too few or too many words, said first and with the way to the text; never a stop.
+  const range = requirements?.kind === "ready" ? requirements.wordRange : null;
+  const length = lengthNotice(model.words, range);
+  const mendLength = length === null ? undefined : () => select(lengthPlaces(doc)[length.kind]);
   const missing = beforeSubmission(gate, places.length);
   const missingLine = gate.kind === "loading" ? t.declarationChecking
     : missing.count === 0 ? t.missingNothing : missing.items.map((item) => item.text).join(" ");
@@ -253,6 +259,7 @@ function RehearsalDialog({
       <p className={oglStyles.note}><OglIcon name="Info" size={15} />{packageText.codeNever}</p>
     </> : <>
     <div ref={intro} tabIndex={-1} className={styles.top}><OglInfoBox title={t.missingTitle}>{missingLine}</OglInfoBox></div>
+    {length !== null && <OglNote role="note" data-word-range={length.kind}><span><b>{length.title}.</b> {length.text}</span></OglNote>}
     <h3 className={oglStyles.group}>{t.blockers} ({places.length})</h3>
     <Findings label={t.blockers} items={places} empty={t.noBlockers} mark="missing" onGo={(id) => {
       const place = model.places.find(({ from }) => String(from) === id);
@@ -261,7 +268,8 @@ function RehearsalDialog({
 
     <h3 className={oglStyles.group}>{t.parts}</h3>
     <ul className={styles.rows}>
-      <Row title={t.scope}>
+      <Row title={t.scope} mark={length !== null ? "missing" : range !== null ? "ok" : "info"} open={mendLength}
+        label={length === null ? undefined : `${length.kind === "low" ? t.lengthOpen : t.lengthOpenHigh}, ${t.scope}`}>
         <span role="status">{wordsLabel(model.words)}, {rangeDetail(model.words, requirements)}</span>
       </Row>
       <Row title={t.abstract} mark={abstract?.text ? "ok" : "missing"} open={abstract && (() => select(abstract.pos))}>
@@ -285,7 +293,7 @@ function RehearsalDialog({
       {(["facultyRequirements", "uncited", "proofs", "forms"] as const).map((key) => {
         const supplement = supplements?.[key];
         const go = supplement?.open;
-        return supplement && <Row key={key} title={t[key]} open={go && (() => leaveFor(go))}>
+        return supplement && <Row key={key} title={t[key]} mark={supplement.mark} open={go && (() => leaveFor(go))}>
           {supplement.detail}
         </Row>;
       })}

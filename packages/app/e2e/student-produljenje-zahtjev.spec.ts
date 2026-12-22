@@ -7,6 +7,7 @@
 import AxeBuilder from "@axe-core/playwright";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const A1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
@@ -36,8 +37,8 @@ async function server(page: Page): Promise<State> {
     passingRules: null,
   });
   await page.route("**/api/v1/me", (route) => route.fulfill(json(state.role === "student"
-    ? { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }
-    : { role: "teacher", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
+    ? me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })
+    : me({ roles: ["teacher"], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }))));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [] })));
   await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill(json({ assignments: [] })));

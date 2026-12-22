@@ -1,9 +1,9 @@
 // WEB-V20-POSTAVKE-DIJALOG: the Croatian text of the "Prikaz i čitanje" dialog (font, reading mode, read-aloud speed).
-// Personal view settings kept in this browser only; nothing here goes to the server.
+// Personal view settings. Line width and read-aloud speed also go to the account (POST-WEB-EDITOR-POSTAVKE); the rest stay here.
 export const readingSettingsHr = {
   menu: "Prikaz i čitanje",
   title: "Prikaz i čitanje",
-  intro: "Osobne postavke samo za ovaj preglednik. Tekst rada ostaje isti i ništa se ne šalje iz preglednika.",
+  intro: "Osobne postavke. Širina teksta i brzina čitanja spremaju se i na Vaš račun; ostale ostaju u ovom pregledniku. Tekst rada ostaje isti.",
   spacing: "Samo za prikaz teksta na zaslonu. Format A4, pravila fakulteta i izvoz ostaju isti.",
   modeTitle: "Način čitanja",
   font: {

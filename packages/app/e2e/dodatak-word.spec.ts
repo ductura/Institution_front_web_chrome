@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { me } from "./fixtures/me";
 
 const ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c01";
 const CODE = "K7M3-QX9P";
@@ -50,7 +51,7 @@ function fakeAddinServer() {
 type State = ReturnType<typeof fakeAddinServer>["state"];
 
 async function install(page: Page, state: State) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }) }));
   await page.route(`**/api/v1/student/assignments/${ID}/addin-link`, async (route) => {
     const method = route.request().method();
     if (method === "POST") {

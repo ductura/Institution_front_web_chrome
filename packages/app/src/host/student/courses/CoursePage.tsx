@@ -43,7 +43,7 @@ function useCoursePage(courseId: string): [CoursePageRead | null, () => void] {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readCoursePage(() => createApi() as unknown as CoursePageCall, courseId).then((r) => { if (live) setRead(r); });
+    void readCoursePage(() => createApi(), courseId).then((r) => { if (live) setRead(r); });
     return () => { live = false; };
   }, [courseId, attempt]);
   return [read, useCallback(() => setAttempt((n) => n + 1), [])];
@@ -314,7 +314,7 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    void readCourseLiterature(() => createApi() as unknown as LiteratureCall, courseId).then((r) => { if (live) setItems(r); });
+    void readCourseLiterature(() => createApi(), courseId).then((r) => { if (live) setItems(r); });
     return () => { live = false; };
   }, [courseId, ready]);
   return items;

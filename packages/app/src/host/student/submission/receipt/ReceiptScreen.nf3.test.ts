@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import ReceiptScreen from "./ReceiptScreen";
 import SubmittedReceipt, { type SubmittedPorts } from "./SubmittedReceipt";
+import { rememberWarnings } from "../length/submitted-warnings";
 import { receiptText as t } from "./messages.hr";
 import type { PdfOutcome } from "./pdf";
 
@@ -154,6 +155,18 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
     expect(host!.querySelector('a[href="#povijest-predaja"]')?.textContent).toBe("Moje predaje");
     expect(lines()).toEqual(["Verzija teksta: V3", "Riječi: 5", "Izjava: potvrđena 4. 11. 2026. u 11:00", "Napomene uz rad: 1"]);
+  });
+
+  it("shows the server's word range warnings of the submission just made, and none on another receipt (IDE-F3-WEB-PREDAJA-BLOK)", async () => {
+    const show = () => render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
+    rememberWarnings({ kind: "predano", receipt: RECEIPT.receipt, warnings: [{ rule: "word_min", required: 10, actual: 5 }] });
+    let view = await show();
+    expect(view.querySelector("[data-word-range=low]")?.textContent)
+      .toBe("Premalo riječi. Predana verzija ima 5 riječi, a zadatak traži najmanje 10 riječi. Nedostaje 5 riječi. Rad je predan.");
+    act(() => root?.unmount());
+    rememberWarnings({ kind: "predano", receipt: RECEIPT.receipt });
+    view = await show();
+    expect(view.querySelector("[data-word-range]")).toBeNull();
   });
 
   it("keeps the submitted replay visible and groups the other links behind a keyboard disclosure", async () => {
