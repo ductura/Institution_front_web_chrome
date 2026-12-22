@@ -71,7 +71,7 @@ export type LegalHoldsState =
 export type LegalHoldsProps = {
   labels: LegalHoldsLabels;
   state: LegalHoldsState;
-  /** A promise keeps the entry until it answers: true empties the form, false leaves it. Without one the form empties at once. */
+  /** A promise keeps the entry until it answers: true empties the form, false or a rejection leaves it. Without one the form empties at once. */
   onPlace: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void | Promise<boolean>;
   onRelease: (id: string, reason: string) => void;
   onRetry?: () => void;
@@ -137,7 +137,7 @@ export function LegalHolds({ labels, state, onPlace, onRelease, onRetry, busy = 
     };
     const placed = onPlace({ subjectType, subjectId: subject.trim(), caseReference: caseReference.trim() });
     if (placed === undefined) clear();
-    else void placed.then((done) => { if (done) clear(); });
+    else void placed.then((done) => { if (done) clear(); }, () => undefined);
   };
 
   return (

@@ -60,7 +60,8 @@ function useHolds() {
   }, [read]);
   useEffect(load, [load]);
 
-  const act = async (call: () => Promise<LegalHoldActionOutcome>, done: string, denied: string = t.errors.forbidden) => {
+  /** Answers whether the server took the action: the place form keeps its entry until it hears true. */
+  const act = async (call: () => Promise<LegalHoldActionOutcome>, done: string, denied: string = t.errors.forbidden): Promise<boolean> => {
     setBusy(true);
     setActionError(undefined);
     setNote("");
@@ -70,6 +71,7 @@ function useHolds() {
     // A stale answer means the list is out of date; an ok answer changed it. Read it again either way.
     if (out.kind === "ok" || out.kind === "stale") await read();
     setBusy(false);
+    return out.kind === "ok";
   };
   // The read keeps the instant; it is written in the person's region only here, so a change of region shows at once.
   const state = useMemo<LegalHoldsState>(
@@ -78,7 +80,7 @@ function useHolds() {
   );
   return {
     state, busy, actionError, note, load,
-    place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void act(() => placeLegalHold(input), holdLabels.placed),
+    place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => act(() => placeLegalHold(input), holdLabels.placed),
     release: (id: string, reason: string) => void act(() => releaseLegalHold(id, reason), holdLabels.released, t.errors.releaseForbidden),
   };
 }
