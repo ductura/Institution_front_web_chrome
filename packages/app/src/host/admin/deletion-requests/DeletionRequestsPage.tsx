@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, CalmRow, CalmRows, Dialog, KeyValueList, PageState } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, Dialog, PageState } from "@ductura/ui";
 
 import { goToSignIn } from "@/client/api";
 import { appHref } from "@/components/index";
@@ -12,7 +12,7 @@ import { RowAction } from "../../institution/RowAction";
 import type { FailedKind } from "../../institution/reads";
 import { useRegion } from "../../settings/region/use-region";
 import { deletionRequestsMessages as t } from "./messages.hr";
-import { decide, readRequests, type Decision, type DecisionProblem, type PendingRequest } from "./read";
+import { decide, readRequests, type Decision, type DecisionProblem, type PendingRequest, type StepUpProblem } from "./read";
 import styles from "./requests.module.css";
 
 export const DELETION_REQUESTS_PATH = "/ustanova/zahtjevi-za-brisanje";
@@ -31,8 +31,9 @@ export default function DeletionRequestsPage() {
   const { base } = useHost();
   const region = useRegion("hr");
   const stepUp = useStepUp();
+  const { confirm } = stepUp;
   const [requests, setRequests] = useState<readonly PendingRequest[] | null>(null);
-  const [failure, setFailure] = useState<FailedKind | null>(null);
+  const [failure, setFailure] = useState<FailedKind | StepUpProblem | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [asked, setAsked] = useState<Asked | null>(null);
   const [working, setWorking] = useState(false);
@@ -42,7 +43,7 @@ export default function DeletionRequestsPage() {
 
   useEffect(() => {
     let live = true;
-    void readRequests().then((read) => {
+    void readRequests(confirm).then((read) => {
       if (!live) return;
       if (read.kind === "ok") setRequests(read.value);
       if (read.kind === "denied") setRequests(null);
@@ -50,7 +51,7 @@ export default function DeletionRequestsPage() {
       if (read.kind === "signedOut") goToSignIn(appHref(base, DELETION_REQUESTS_PATH));
     });
     return () => { live = false; };
-  }, [attempt, base]);
+  }, [attempt, base, confirm]);
   // The decided row leaves the list, so the focus goes to the outcome.
   useEffect(() => { if (note !== null) noteRef.current?.focus(); }, [note]);
 
@@ -62,7 +63,7 @@ export default function DeletionRequestsPage() {
     setAsked(null);
     setNote(null);
     setWorking(true);
-    const { kind } = await decide(decision, request.requestId, stepUp.confirm);
+    const { kind } = await decide(decision, request.requestId, confirm);
     setWorking(false);
     if (kind === "signedOut") { goToSignIn(appHref(base, DELETION_REQUESTS_PATH)); return; }
     setNote(kind === "decided" ? { kind: "done", decision } : { kind });
@@ -70,9 +71,18 @@ export default function DeletionRequestsPage() {
   }
 
   if (requests === null) {
-    if (failure === null || failure === "signedOut") return <PageState kind="loading" label={t.loading} />;
+    // The second factor may be asked for before the first list is there.
+    if (failure === null || failure === "signedOut") return <><PageState kind="loading" label={t.loading} />{stepUp.dialog}</>;
     if (failure === "denied") return <p role="alert">{t.denied}</p>;
-    return <><p role="alert">{t.unavailable}</p><Button onClick={again}>{t.retry}</Button></>;
+    return (
+      <>
+        <p role="alert" className={styles.note}>
+          {failure === "unavailable" ? t.unavailable : t.listStepUp[failure]}
+          {failure === "enrol" && <> <a href={appHref(base, "/profil")}>{t.profile}</a></>}
+        </p>
+        {failure !== "enrol" && <Button onClick={again}>{t.retry}</Button>}
+      </>
+    );
   }
 
   const ask = (decision: Decision, request: PendingRequest) => (
@@ -90,7 +100,7 @@ export default function DeletionRequestsPage() {
           {note.kind === "enrol" && <> <a href={appHref(base, "/profil")}>{t.profile}</a></>}
         </p>
       )}
-      {failure === "unavailable" && (
+      {failure !== null && failure !== "signedOut" && (
         <div role="alert" className={styles.note}>{t.stale} <RowAction onClick={again}>{t.retry}</RowAction></div>
       )}
       <section aria-busy={working || undefined}>
@@ -112,12 +122,9 @@ export default function DeletionRequestsPage() {
             <RowAction ref={safe} onClick={() => setAsked(null)}>{t.cancel}</RowAction>
             <Button tone="primary" onClick={() => void send(asked)}>{t.dialog[asked.decision].confirm}</Button>
           </>}>
+          <p className={styles.reason}>{asked.request.reason}</p>
+          <p className={styles.about}>{t.about(region.dateTime(asked.request.createdAt), markOf(asked.request))}</p>
           <p>{t.dialog[asked.decision].body}</p>
-          <KeyValueList items={[
-            { id: "asked", label: t.fields.asked, value: region.dateTime(asked.request.createdAt) },
-            { id: "work", label: t.fields.work, value: markOf(asked.request) },
-            { id: "reason", label: t.fields.reason, value: <span className={styles.reason}>{asked.request.reason}</span> },
-          ]} />
         </Dialog>
       )}
       {stepUp.dialog}

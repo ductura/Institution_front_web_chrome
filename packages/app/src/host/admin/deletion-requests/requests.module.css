@@ -10,7 +10,8 @@
 .page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .page li.row.row:hover { background: none; }
 .page .row:last-child { border-block-end: 0; }
-.reason { overflow-wrap: anywhere; }
+.reason, .about { margin: 0; overflow-wrap: anywhere; }
+.about { margin-block: 4px 16px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .page li.row.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
 }
