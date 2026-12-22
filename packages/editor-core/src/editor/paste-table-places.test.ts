@@ -73,7 +73,9 @@ async function pasteAndReplay({ initial, recorder }: ReturnType<typeof open>, ht
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, from, to)));
   const before = editor.state.doc.textContent.length - editor.state.doc.textBetween(from, to).length;
   editor.view.pasteHTML(html, { type: "paste", isTrusted: true, clipboardData: { getData: () => html } } as unknown as ClipboardEvent);
-  const words = html.replace(TABLE, "").replace(TABLE, "").replace(/<[^>]+>/gu, "");
+  const pasted = new DOMParser().parseFromString(html, "text/html");
+  pasted.querySelectorAll("table").forEach((table) => table.remove());
+  const words = pasted.body.textContent;
   expect(editor.state.doc.textContent.length).toBe(before + words.length);
   expect(recorder.intact, "paste").toBe(true);
   editor.commands.undo();
