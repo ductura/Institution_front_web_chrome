@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readWorkPractice, type PracticeCall } from "./practice";
+import { stubCall } from "../../shared/api-call-stub";
 
 // Invented ids of an invented work.
 const DOC = "00000000-0000-4000-8000-0000000000e1";
@@ -8,10 +9,10 @@ const ASSIGNMENT = "00000000-0000-4000-8000-0000000000e2";
 
 function server(grade: { ok: true; status: 200; body: unknown } | { ok: false; status: number; code: string }, work: unknown = { documentId: DOC, assignmentId: ASSIGNMENT }) {
   const asked: { id: string; params: Readonly<Record<string, string>> }[] = [];
-  const call: PracticeCall = async (id, input) => {
+  const call = stubCall<PracticeCall>(async (id, input) => {
     asked.push({ id, params: input.params });
     return id === "teacher.work.get" ? { ok: true, status: 200, body: work } : grade;
-  };
+  });
   return { call, asked };
 }
 

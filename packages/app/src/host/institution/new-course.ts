@@ -1,13 +1,14 @@
 /**
  * FUN-KOPIJA-WEB-ADMIN (kolegij-nova-godina-admin): the administrator's "Novi kolegij" and "Kolegij za sljedeću godinu".
  * The rules of the form on the limits of institution.admin-courses.post, and the one call that creates the course.
- * One attempt per call and never a retry: an answer that does not prove the outcome is "unavailable".
+ * One attempt per call and never a retry: an answer that does not prove the outcome is "unconfirmed".
  */
 
 import { createApi, type ApiOptions } from "@/client/api";
 import { zagrebWall } from "@/lib/i18n/zagreb";
 
-import type { InstitutionCourse } from "./reads";
+import { settleWrite } from "../shared/actions/write-outcome";
+import { invalidInput, type InstitutionCourse } from "./reads";
 
 export const AI_POLICIES = ["prohibited", "partially_allowed", "encouraged"] as const;
 export type AiPolicy = (typeof AI_POLICIES)[number];
@@ -103,23 +104,20 @@ export type CreateOutcome =
   | { kind: "unauthorized" } // 401
   | { kind: "forbidden" } // 403
   | { kind: "conflict" } // 409: the same name in that year with other content
-  | { kind: "unavailable" }; // anything else, also a 200 that does not name the course
+  | { kind: "unconfirmed" }; // anything else, also a 200 that does not name the course: it may exist
 
 export async function createCourse(fields: NewCourseFields, options: ApiOptions = {}): Promise<CreateOutcome> {
   const checked = checkNewCourse(fields);
   if (!checked.ok) return { kind: "invalid", errors: checked.errors };
   const { input } = checked;
-  try {
-    const result = await createApi(options)("institution.admin-courses.post", { params: undefined, query: undefined, body: input });
-    if (result.ok) return UUID.test(result.body.id) ? { kind: "created", academicYear: input.academicYear, name: input.name } : { kind: "unavailable" };
-    if (result.status === 401) return { kind: "unauthorized" };
-    if (result.status === 403) return { kind: "forbidden" };
-    if (result.status === 409) return { kind: "conflict" };
-    if ([400, 413, 415, 422].includes(result.status) || result.code === "client_rejected") {
-      return { kind: "invalid" };
-    }
-    return { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
+  const outcome = await settleWrite(
+    () => createApi(options)("institution.admin-courses.post", { params: undefined, query: undefined, body: input }),
+    { expected: ({ body }) => UUID.test(body.id) },
+  );
+  if (outcome.kind === "done") return { kind: "created", academicYear: input.academicYear, name: input.name };
+  if (outcome.kind === "unconfirmed") return outcome;
+  if (outcome.status === 401) return { kind: "unauthorized" };
+  if (outcome.status === 403) return { kind: "forbidden" };
+  if (outcome.status === 409) return { kind: "conflict" };
+  return { kind: invalidInput(outcome.status) ? "invalid" : "unconfirmed" };
 }

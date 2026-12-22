@@ -67,6 +67,12 @@ describe("placeLegalHold", () => {
     expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: reply(503, error("unavailable")) })).toEqual({ kind: "unavailable" });
   });
 
+  it("an answer nobody can read is unknown, not refused values", async () => {
+    const lost = vi.fn(async () => new Response("<html>", { status: 201, headers: { "content-type": "text/html" } }));
+    expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: lost })).toEqual({ kind: "unavailable" });
+    expect(await releaseLegalHold(ID, "Razlog", { baseUrl: BASE, fetchImpl: lost })).toEqual({ kind: "unavailable" });
+  });
+
   it("does not send a value the contract refuses", async () => {
     const fetchImpl = reply(201, { holdId: ID });
     expect(await placeLegalHold({ ...INPUT, subjectId: " " }, { baseUrl: BASE, fetchImpl })).toEqual({ kind: "invalid" });

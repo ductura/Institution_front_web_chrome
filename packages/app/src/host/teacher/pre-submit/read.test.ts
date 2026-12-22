@@ -15,19 +15,23 @@ const DOC = {
 const CANON = canonicalizeJcs(DOC);
 
 const callOf = (answer: unknown) => vi.fn(async () => answer) as never;
-const ok = (revision: number, document: string) => ({ ok: true, status: 200, body: { revision, document } });
+const ok = (revision: number, document: string, current = true) => ({ ok: true, status: 200, body: { revision, current, round: 1, document } });
 
 describe("teacher read of the submitted revision (NAS-R20-RUTA)", () => {
   it("asks the teacher route for the given revision, not the owner route, and reads the document", async () => {
     const call = callOf(ok(1, CANON));
     const read = await readSubmittedVersion("izmisljeni-rad-0001", 1, call);
     expect((call as unknown as ReturnType<typeof vi.fn>).mock.calls[0]).toEqual([
-      "teacher.work.submitted-version.get", { params: { documentId: "izmisljeni-rad-0001", revision: "1" }, query: undefined, body: undefined },
+      "teacher.work.submission-version.get", { params: { documentId: "izmisljeni-rad-0001", revision: "1" }, query: undefined, body: undefined },
     ]);
     expect(read.kind).toBe("document");
     if (read.kind === "document") expect(openPlaces(read.document)).toEqual(["1. Uvod, odlomak 1"]);
   });
-  it("404 is notFound (someone else's work, another revision, not submitted), 401 signedOut, other errors unavailable", async () => {
+  it("opens an earlier submission the same way as the live one", async () => {
+    const read = await readSubmittedVersion("izmisljeni-rad-0001", 1, callOf(ok(1, CANON, false)));
+    expect(read.kind).toBe("document");
+  });
+  it("404 is notFound (someone else's work, a revision that was never submitted), 401 signedOut, other errors unavailable", async () => {
     expect(await readSubmittedVersion("x", 1, callOf({ ok: false, status: 404, code: "not_found" }))).toEqual({ kind: "notFound" });
     expect(await readSubmittedVersion("x", 1, callOf({ ok: false, status: 401, code: "unauthorized" }))).toEqual({ kind: "signedOut" });
     expect(await readSubmittedVersion("x", 1, callOf({ ok: false, status: 503, code: "unavailable" }))).toEqual({ kind: "unavailable" });

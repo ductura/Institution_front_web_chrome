@@ -6,7 +6,7 @@ import {
   directEditBadge,
   type DirectEditPort,
   type DirectEditRead,
-} from "../../student/direct-edit-setting/model";
+} from "../../shared/direct-edit-setting/model";
 import { directEditMessages as text } from "./messages.hr";
 
 export { directEditBadge };

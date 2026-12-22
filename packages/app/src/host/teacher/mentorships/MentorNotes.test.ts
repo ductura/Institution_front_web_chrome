@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MentorNotes } from "./MentorNotes";
 import { mentorNotesText as t } from "./messages.hr";
 import { addNote, readNotes, type NotesCall } from "./notes-port";
+import { stubCall } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,7 +19,7 @@ let root: Root | null = null;
 const stored = new Map<string, ReturnType<typeof note>[]>([[MENTORSHIP, [note(1, "Ogledna bilješka o dogovoru.")]]]);
 const calls: string[] = [];
 function server(over: Partial<Record<"get" | "post", { ok: false; status: number; code?: string } | { ok: true; status: number; body: unknown }>> = {}): () => NotesCall {
-  return () => async (op, input) => {
+  return () => stubCall<NotesCall>(async (op, input) => {
     calls.push(op);
     const list = stored.get(input.params.id);
     if (op === "mentorship.notes.get") return over.get ?? (list ? { ok: true, status: 200, body: { notes: list } } : { ok: false, status: 404, code: "not_found" });
@@ -27,7 +28,7 @@ function server(over: Partial<Record<"get" | "post", { ok: false; status: number
     const created = note(list.length + 1, (input.body as { body: string }).body);
     list.push(created);
     return { ok: true, status: 201, body: created };
-  };
+  });
 }
 async function show(call: () => NotesCall, id = MENTORSHIP, onSignedOut?: () => void) {
   const host = document.createElement("div");
@@ -132,7 +133,7 @@ describe("MentorNotes (MEN-R14)", () => {
   });
 
   it("maps the write answers: 401 signed out, 403 forbidden, 404, 422, anything else unknown", async () => {
-    const outcome = async (answer: { ok: false; status: number; code?: string }) => (await addNote(async () => answer, MENTORSHIP, "x")).outcome;
+    const outcome = async (answer: { ok: false; status: number; code?: string }) => (await addNote(stubCall<NotesCall>(async () => answer), MENTORSHIP, "x")).outcome;
     expect(await outcome({ ok: false, status: 401 })).toBe("signedOut");
     expect(await outcome({ ok: false, status: 403, code: "forbidden" })).toBe("forbidden");
     expect(await outcome({ ok: false, status: 403, code: "cross_site" })).toBe("unknown");

@@ -1,4 +1,5 @@
 import { createApi } from "../../../../../../src/client/api";
+import type { ApiCall } from "../../shared/api-call";
 
 // WEB-NF6-ETAPE (NF-6 MK-6): the two plan writes the "Etape" card has no button for yet, over the server's
 // operations work.milestone-plan.apply-template.post and work.milestone-plan.add.post. A result is
@@ -9,12 +10,9 @@ export type NewStage = { readonly title: string; readonly dueAt?: string; readon
 export type PlanOutcome = "saved" | "conflict" | "forbidden" | "notFound" | "invalid" | "signedOut" | "unknown";
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code?: string };
-export type PlanCall = (
-  id: "work.milestone-plan.apply-template.post" | "work.milestone-plan.add.post",
-  input: { params: { documentId: string }; query: undefined; body: unknown },
-) => Promise<Answer>;
+export type PlanCall = ApiCall<"work.milestone-plan.apply-template.post" | "work.milestone-plan.add.post">;
 
-export const planCall = (): PlanCall => createApi() as unknown as PlanCall;
+export const planCall = (): PlanCall => createApi();
 
 const isPlan = (body: unknown) =>
   typeof body === "object" && body !== null && Array.isArray((body as { milestones?: unknown }).milestones);

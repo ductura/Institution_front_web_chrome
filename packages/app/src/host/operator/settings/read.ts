@@ -1,5 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite } from "../../shared/actions/write-outcome";
+
 const CATALOGUE = "settings.catalogue.get";
 const VALUES = "settings.values.get";
 const SAVE = "settings.values.put";
@@ -90,21 +92,13 @@ export async function saveSetting(
   const locked = bound !== null && "locked" in bound;
   const min = bound !== null && "min" in bound && bound.min !== undefined ? bound.min : null;
   const max = bound !== null && "max" in bound && bound.max !== undefined ? bound.max : null;
-  try {
-    const result = await createApi(options)(SAVE, {
-      params: undefined,
-      query: undefined,
-      body: { level, course: null, key, value, locked, min, max },
-    });
-    if (result.ok) return { kind: "saved", changed: result.body.changed };
-    // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable".
-    if (result.status === 404) return { kind: "denied" };
-    if (result.status === 409) return { kind: "bound" };
-    if (result.status === 422) return { kind: "invalid" };
-    // A failed server or a success that could not be read says nothing about the value; status 0 was never sent.
-    if (result.status >= 500 || (result.status >= 200 && result.status < 300)) return { kind: "unconfirmed" };
-  } catch {
-    return { kind: "unconfirmed" };
-  }
-  return { kind: "unavailable" };
+  const outcome = await settleWrite(() => createApi(options)(SAVE, {
+    params: undefined, query: undefined, body: { level, course: null, key, value, locked, min, max },
+  }));
+  if (outcome.kind === "done") return { kind: "saved", changed: outcome.result.body.changed };
+  if (outcome.kind === "unconfirmed") return outcome;
+  if (outcome.status === 404) return { kind: "denied" };
+  if (outcome.status === 409) return { kind: "bound" };
+  // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable".
+  return { kind: outcome.status === 422 ? "invalid" : "unavailable" };
 }

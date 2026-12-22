@@ -279,7 +279,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
   return (
     <NotificationBell
       entries={entriesOf(state, (item) => appHref(base, inboxRoute(item, role === "teacher" || role === "admin")), deadlines, withdrawn, region,
-        role === "student" || role === "teacher" ? role : undefined, (route) => appHref(base, route))}
+        role ?? undefined, (route) => appHref(base, route))}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}

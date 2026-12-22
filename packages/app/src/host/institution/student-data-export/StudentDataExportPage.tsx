@@ -54,9 +54,9 @@ function AdminList({ call }: { call: StudentDataExportCall }) {
     setNote("");
     const out = await approveStudentDataExport(exportId, reference, call);
     if (out.kind === "ok") setNote(t.approved);
-    else setActionError(say(out.kind));
-    // An ok answer changed the list and a stale one means it is out of date: read it again either way.
-    if (out.kind === "ok" || out.kind === "stale") await read();
+    else setActionError(out.kind === "unavailable" ? t.approveUnconfirmed : say(out.kind));
+    // An ok answer changed the list, a stale one means it is out of date and an unknown one may have changed it: read it again.
+    if (out.kind === "ok" || out.kind === "stale" || out.kind === "unavailable") await read();
     setBusy(false);
   };
 
@@ -106,7 +106,7 @@ function RequestForm({ call, open }: { call: StudentDataExportCall; open: OpenRe
     const out = await requestStudentDataExport(input, call);
     if (out.kind === "ok" || out.kind === "exists") open.add(input.studentId);
     if (out.kind === "ok") setNote(t.requested);
-    else setActionError(say(out.kind));
+    else setActionError(out.kind === "unavailable" ? t.requestUnconfirmed : say(out.kind));
     setBusy(false);
   };
 
