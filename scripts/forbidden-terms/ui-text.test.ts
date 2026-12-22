@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { extractUiText as fromScan, isUiTextModule as isUiTextModuleFromScan } from "./scan.ts";
 import { PHRASE_BREAK, closedUpPastQuotes, findForbiddenTerms, findForbiddenTermsInMarkup, windowsCutShort, MAX_WINDOW_PARTS } from "./terms.ts";
-import { UI_TEXT_MODULES, extractUiText, findUiTextModules, isUiTextModule, scanUiTextModules } from "./ui-text.ts";
+import { UI_TEXT_BASELINE, UI_TEXT_MODULES, extractUiText, findUiTextModules, isUiTextModule, scanUiTextModules } from "./ui-text.ts";
 
 // Ported from Ductus tests/unit/forbidden-terms.test.ts at 0cdb0f1f ("lists the modules whose every string is read",
 // "reads every catalogue value but not keys or imports", the markup readings), for the Ductura paths and dictionary.
@@ -27,7 +27,8 @@ describe("UI text modules", () => {
       "**/labels.ts",
       "**/messages.ts",
       "**/copy.ts",
-      "**/messages.hr.ts",
+      "**/*messages.hr.ts",
+      "**/messages.*.hr.ts",
       "packages/editor-core/src/editor/schema.ts",
     ]);
     for (const file of [
@@ -41,6 +42,10 @@ describe("UI text modules", () => {
       "packages/editor-core/src/serverSync/messages.ts",
       "labels.ts",
       "src/components/how-it-works/copy.ts",
+      "packages/app/src/host/teacher/work/rubric/messages.hr.ts",
+      "packages/app/src/host/teacher/work/shown-submission.messages.hr.ts",
+      "packages/app/src/host/teacher/work/review/pg-messages.hr.ts",
+      "packages/app/src/host/admin/institution-config/messages.config.hr.ts",
       "packages/editor-core/src/editor/schema.ts",
     ]) {
       expect(isUiTextModule(file), file).toBe(true);
@@ -53,6 +58,9 @@ describe("UI text modules", () => {
       "packages/editor-core/src/sync/states.ts",
       "packages/editor-core/src/sync/sync-labels.ts",
       "packages/editor-core/src/sync/labels.tsx",
+      "packages/app/src/host/teacher/work/shown-submission.messages.hr.test.ts",
+      "packages/app/src/host/teacher/work/messages.hr/port.ts",
+      "packages/app/src/host/teacher/work/messages.hrx.ts",
       "packages/editor-core/src/serverSync/bootstrap.ts",
       "packages/editor-core/src/editor/schema.ts.bak",
       "src/editor/schema.ts",
@@ -147,9 +155,13 @@ describe("repository scan of UI text modules", () => {
 
   // Every text of the copied front must pass the Ductura dictionary. Fails while the text question on Ductus#2028
   // (c.6995649713, c.6995664632) is open: 19 texts with "copy"/"kopir*" that locales/ has already reworded.
-  it("finds no forbidden term in the UI text of this repository", () => {
+  it("finds no forbidden term in the UI text of this repository beyond the older editor texts", () => {
     const { findings } = scanUiTextModules(REPO);
-    expect(findings.map((f) => `${f.file}:${f.line} ${f.terms.map((t) => t.entry).join(", ")}: ${f.text}`)).toEqual([]);
+    const isOld = (f: { file: string; text: string }) => UI_TEXT_BASELINE.some((old) => old.file === f.file && old.text === f.text);
+    expect(findings.filter((f) => !isOld(f)).map((f) => `${f.file}:${f.line} ${f.terms.map((t) => t.entry).join(", ")}: ${f.text}`)).toEqual([]);
+    // Exactly the list: a reworded text leaves it, and a second copy of an old one is a new finding.
+    const names = (all: readonly { file: string; text: string }[]) => all.map((f) => `${f.file}: ${f.text}`).sort();
+    expect(names(findings)).toEqual(names(UI_TEXT_BASELINE));
   });
 });
 

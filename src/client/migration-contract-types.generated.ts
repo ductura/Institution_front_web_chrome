@@ -107,6 +107,7 @@
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // ARH-S8c: teacher.declaration-fourth.get, teacher.submission-receipt-second.get from Institution_server branch claude/arh-s8c-2-ugovor cc81a00 (API 1.424.0).
+// Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -693,7 +694,7 @@ export type MigrationOperations = {
     params: { "action": "create" | "reply" | "resolve" | "reopen" | "delete" | "list" };
     query: undefined;
     body: { "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "body": string; "documentId": string; "revision"?: number; "kind"?: "must" | "sugg" | "q" | "praise"; "suggestion"?: string } | { "body": string; "threadId": string } | { "threadId": string } | { "commentId": string } | { "documentId": string } | { "anchor": null; "body": string; "documentId": string; "revision"?: number; "kind"?: "must" | "sugg" | "q" | "praise" };
-    success: { status: 200; body: { "id": string } | { "comments": ({ "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": string; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": null; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null; "round"?: number | null; "mandatory"?: boolean; "confirmed"?: boolean; "also"?: ({ [key: string]: unknown })[]; "suggestion"?: { "suggestionId": string; "text": string; "state": "pending" | "accepted" | "rejected" } | null } | { "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": null; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": string; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null; "round"?: number | null; "mandatory"?: boolean; "confirmed"?: boolean; "also"?: ({ [key: string]: unknown })[]; "suggestion"?: { "suggestionId": string; "text": string; "state": "pending" | "accepted" | "rejected" } | null })[] }; headers: {  } } | { status: 204; body: undefined; headers: {  } };
+    success: { status: 200; body: { "id": string } | { "comments": ({ "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": string; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": null; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null; "round"?: number | null; "mandatory"?: boolean; "confirmed"?: boolean; "also"?: ({ [key: string]: unknown })[]; "place"?: { "type": "title"; "quote": string } | { "type": "node"; "nodeId": string; "quote": string } | null; "suggestion"?: { "suggestionId": string; "text": string; "state": "pending" | "accepted" | "rejected" } | null } | { "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": null; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": string; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null; "round"?: number | null; "mandatory"?: boolean; "confirmed"?: boolean; "also"?: ({ [key: string]: unknown })[]; "place"?: { "type": "title"; "quote": string } | { "type": "node"; "nodeId": string; "quote": string } | null; "suggestion"?: { "suggestionId": string; "text": string; "state": "pending" | "accepted" | "rejected" } | null })[] }; headers: {  } } | { status: 204; body: undefined; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "conflict" | "not_found" | "unavailable";
   };
   "collaboration.revision-requests.post": {
@@ -5952,5 +5953,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "request": { "id": string; "reasonId": "justified" | "technical" | "agreement" | null; "note": string; "proposedAt": string; "state": "pending" | "approved" | "declined" | "withdrawn"; "response": string | null; "createdAt": string; "decidedAt": string | null; "kind": "extension" | "late_exception" } }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unavailable";
+  };
+  "teacher.work-rubric-mark-for-submission.put": {
+    params: { "documentId": string; "criterionId": string };
+    query: undefined;
+    body: { "level": 0 | 1 | 2 | null; "note": string | null; "expectedSubmissionId": string };
+    success: { status: 200; body: { "criterionId": string; "level": 0 | 1 | 2 | null; "note": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "conflict" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "work.dictation.post": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "audioBase64": string };
+    success: { status: 200; body: { "text": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "not_accepting" | "too_many_attempts" | "unavailable";
   };
 };

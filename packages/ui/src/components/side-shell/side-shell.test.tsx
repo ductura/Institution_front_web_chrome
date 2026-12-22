@@ -287,6 +287,12 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
     }
   });
 
+  it("marks every shell for the wider spacing, also an operator's without a role (STU-POSTAVKE-PRIKAZA-2)", () => {
+    mount({ role: null });
+    expect(host.querySelector("[data-shell-role]")).toBeNull();
+    expect(host.querySelector("[data-shell]")?.querySelector("main#sadrzaj")).not.toBeNull();
+  });
+
   it("moves by keyboard: Home 64, End 300, arrows step, Enter toggles, double click resets", () => {
     wide = true;
     mount();

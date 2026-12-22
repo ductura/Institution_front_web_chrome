@@ -45,7 +45,11 @@ vi.mock("@/components/teacher/SummaryCard", () => ({ useProcessSummary: () => ({
 vi.mock("../n06/read", () => ({ readFrame: async () => ({ kind: "ready", facts: { state: "predano", receipt: { submissionId: frameId } } }) }));
 vi.mock("../ai-declaration/AiDeclarationSection", () => ({ default: () => null }));
 vi.mock("../pre-submit/PreSubmitPanel", () => ({ PreSubmitPanel: () => null, FallbackPanel: () => null }));
-vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
+vi.mock("../../context", async () => {
+  const { createContext } = await import("react");
+  const host = { base: "/aplikacija" };
+  return { useHost: () => host, HostContext: createContext(host) };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };

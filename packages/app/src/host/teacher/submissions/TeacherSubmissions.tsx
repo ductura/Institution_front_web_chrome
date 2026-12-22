@@ -135,7 +135,7 @@ function SubmissionsForAssignment(
             {list?.refresh === "pending" && <p role="status">{text.loading}</p>}
             {list?.refresh === "failed" && <p role="alert">{text.unavailable} <Button tone="secondary" size="small" onClick={refreshList}>{text.retry}</Button></p>}
             <div className={styles.bars}>
-            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno}
+            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} workHref={workHref}
               onRefreshList={refreshList} listBlocked={list?.refresh !== undefined}>{publishBar}</SkupnoBar>}
             {skupno === undefined && publishBar}
             </div>
