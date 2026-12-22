@@ -767,7 +767,7 @@ test('ci-ok is red when contract-drift fails, or is skipped although changes tur
 });
 test('changes: contract-drift runs for the code that names operations and for its own script', () => {
   for (const [file, expected] of [
-    ['docs/x.md', 'false'], ['catalog/src/a.ts', 'false'], ['src/client/migration-contracts.generated.json', 'true'],
+    ['docs/x.md', 'false'], ['catalog/src/a.ts', 'true'], ['src/client/migration-contracts.generated.json', 'true'],
     ['packages/app/src/a.tsx', 'true'], ['scripts/server-contract-diff.mjs', 'true'], ['scripts/schema-accepts.mjs', 'true'], ['package.json', 'true'],
   ]) assert.equal(changesFor([file])['contract-drift'], expected, file);
 });
