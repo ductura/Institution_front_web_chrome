@@ -18,7 +18,7 @@ const no = (status: number): Reply => ({ ok: false, status, code: "x" });
 const GET = "institution.faculty-exam-terms.second.get";
 const POST = "institution.faculty-exam-terms.second.post";
 const DELETE = "institution.faculty-exam-terms.delete";
-const NAME = "Zimski izmišljeni rok";
+const NAME = "Zimski ogledni rok";
 const list = ok(200, { terms: [{ termId: "00000000-0000-4000-8000-000000000001", parentTermId: null, name: NAME, startsOn: "2027-02-01", endsOn: "2027-02-26", kind: "regular", granularity: "period", sourceUrl: "https://izmisljeni-fakultet.example.invalid/ispiti", scopeNote: null }] });
 
 let root: Root | null = null;
@@ -62,7 +62,7 @@ async function type(label: string, value: string) {
 }
 async function fill(dialog: boolean) {
   if (dialog) await click(button(t.add));
-  await type(t.name, "Izmišljeni predrok");
+  await type(t.name, "Ogledni predrok");
   await type(t.startsOn, "18. 1. 2027.");
   await type(t.endsOn, "22. 1. 2027.");
   await type(t.kind, "preterm");
@@ -84,7 +84,7 @@ describe.each([true, false])("Ispitni rok fakulteta: unos (dijalog: %s)", (dialo
     await fill(dialog);
     await click(button(t.add));
     expect(text().split("Nije potvrđeno je li rok upisan")).toHaveLength(2);
-    expect(field(t.name).value).toBe("Izmišljeni predrok");
+    expect(field(t.name).value).toBe("Ogledni predrok");
     await click(button(t.add));
     const posts = calls.filter((c) => c.op === POST);
     expect(posts).toHaveLength(2);

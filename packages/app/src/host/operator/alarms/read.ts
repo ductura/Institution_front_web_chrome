@@ -16,7 +16,6 @@ export type OpenState = Exclude<IncidentState, "resolved">;
 
 export type AlarmsData = { alarms: readonly Alarm[]; incidents: readonly Incident[]; journal: readonly JournalEntry[]; truncated: boolean };
 type AlarmsRead = { kind: "ready"; data: AlarmsData } | { kind: "denied" | "unavailable" };
-export type AlarmsState = AlarmsRead | { kind: "loading" };
 
 /** What a write came to: only "done" is a saved change; the rest are shown as refused or unconfirmed, never as done. */
 export type WriteResult = { kind: "done"; changed: boolean } | { kind: "denied" | "invalid" | "failed" };

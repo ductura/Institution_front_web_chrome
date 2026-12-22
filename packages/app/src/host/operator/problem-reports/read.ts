@@ -8,7 +8,6 @@ export type Report = ReportsData["reports"][number];
 export type ReportStatus = Report["status"];
 
 type ReportsRead = { kind: "ready"; data: ReportsData } | { kind: "denied" | "unavailable" };
-export type ReportsState = ReportsRead | { kind: "loading" };
 
 /** NF-7 OA-7: the reports one reader may see; 401/403 is "denied", anything else "unavailable". */
 export async function readReports(options?: ApiOptions): Promise<ReportsRead> {
