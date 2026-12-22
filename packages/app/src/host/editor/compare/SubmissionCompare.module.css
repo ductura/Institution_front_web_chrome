@@ -2,7 +2,8 @@
    long list, and the current change has a ring. Everything else is OglModal.module.css. */
 .bar { position: sticky; top: 0; z-index: 1; margin-inline: -4px; padding: 4px; background: var(--chrome); }
 .changes { list-style: none; margin: 0; padding: 0; }
-.changes > li { scroll-margin-top: 58px; }
+/* `relative`: the spoken marks (.hidden) belong to their row. Without it they reach past the window, which then scrolls whole, arrows and all. */
+.changes > li { position: relative; scroll-margin-top: 58px; }
 .changes > li[aria-current] > div { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 760px) {
