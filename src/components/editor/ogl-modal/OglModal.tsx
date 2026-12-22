@@ -25,9 +25,16 @@ export function OglModal({ title, wide, size, onClose, initialFocus, error, clos
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    const before = document.activeElement;
     if (!dialog.open) dialog.showModal();
     initialFocus?.current?.focus();
-    return () => { if (dialog.open) dialog.close(); };
+    return () => {
+      if (dialog.open) dialog.close();
+      // The window is already off the page here, so the browser does not give the focus back by itself.
+      const now = document.activeElement;
+      if (now && now !== document.body && !dialog.contains(now)) return;
+      if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus();
+    };
   }, [initialFocus]);
   return (
     <dialog ref={ref} className={`${styles.modal} ${wide || size ? styles.wide : ""} ${size ? styles[size] : ""}`} aria-labelledby="ogl-modal-heading"

@@ -7,9 +7,10 @@
   border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, 94vw); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
 }
-/* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. Under more contrast the
-   setting's own stronger line stays. */
+/* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. Under more contrast every
+   line of the window takes the quiet text's colour, at least 3:1 on the window and on a field in both themes. */
 :global(:root[data-editor-look]:not([data-display-contrast="more"])) .modal { --rule-2: var(--line2); }
+:global(:root[data-editor-look][data-display-contrast="more"]) .modal { --rule: var(--ink-3); --rule-2: var(--ink-3); }
 :global(:root[data-editor-look]) .modal.wide { width: min(690px, 95vw); }
 :global(:root[data-editor-look]) .modal.compare { width: min(960px, 95vw); }
 :global(:root[data-editor-look]) .modal[open] { display: flex; flex-direction: column; animation: open .15s ease-out; }
