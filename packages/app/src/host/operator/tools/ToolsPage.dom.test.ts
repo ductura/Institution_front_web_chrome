@@ -69,21 +69,47 @@ const confirmIn = async (label: string) => {
   await act(async () => { target.click(); });
   await settle();
 };
-const trailRows = () => host!.querySelectorAll("tbody tr").length;
+// Only real runs have a row header; a tool without runs shows its empty line.
+const trailRows = () => host!.querySelectorAll("tbody th").length;
 const audit = async () => {
   const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
   expect(r.violations.map((v) => v.id)).toEqual([]);
 };
 
 describe("Alati za dijagnostiku i popravak", () => {
-  it("bez rute na poslužitelju kaže da alati nisu ponuđeni i ne šalje nijedan zahtjev", async () => {
-    const fetches = vi.fn();
-    vi.stubGlobal("fetch", fetches);
-    await mount(null);
+  it("bez rute na poslužitelju (404) kaže da alati nisu ponuđeni i nema nijednog gumba", async () => {
+    await mount(null, source(() => ({ status: 404, body: {} }), () => ({ status: 0 })).value);
     expect(text()).toContain(t.notOffered);
     expect(host!.querySelectorAll("button")).toHaveLength(0);
-    expect(fetches).not.toHaveBeenCalled();
     await audit();
+  });
+
+  it("trag je u kartici svog alata, a zadnje pokretanje i ishod pišu riječima", async () => {
+    const newest = run("connection_check", { runId: RUN_ID });
+    await mount(null, source(() => ({ status: 200, body: list([newest, OLD_RUN]) }), () => ({ status: 0 })).value);
+    const card = (name: string) => [...host!.querySelectorAll("section[aria-labelledby]")].find((c) => c.querySelector("h2")?.textContent === name)!;
+    const check = card(t.tools.connection_check.name);
+    expect(check.textContent).toContain(t.lastRun);
+    expect(check.textContent).toContain(t.outcomes.completed);
+    expect(check.textContent).not.toContain(OLD_RUN.runId);
+    expect(check.querySelectorAll("tbody tr")).toHaveLength(1);
+    const clear = card(t.tools.cache_clear.name);
+    expect(clear.textContent).toContain(t.outcomes.open);
+    expect(clear.textContent).toContain(OLD_RUN.runId);
+    expect(card(t.tools.stuck_job_restart.name).querySelector("table")).toBeNull();
+    await audit();
+  });
+
+  it("alat bez prava (allowed: false) nema gumb; skraćen trag bez pokretanja ne tvrdi da alat nije pokrenut", async () => {
+    const body = list([OLD_RUN], { truncated: true });
+    body.tools = body.tools.map((tool) => ({ ...tool, allowed: tool.tool !== "connection_check" }));
+    await mount(null, source(() => ({ status: 200, body }), () => ({ status: 0 })).value);
+    expect(button(t.tools.connection_check.run)).toBeUndefined();
+    expect(button(t.tools.cache_clear.run)).toBeDefined();
+    expect(text()).toContain(t.refused.forbidden);
+    expect(text()).toContain(t.trailNotAmongShown);
+    expect(text()).not.toContain(t.trailEmpty);
+    expect(text()).toContain(t.trailTruncated);
   });
 
   it("pokazuje katalog i trag; alat koji poslužitelj ne može pokrenuti nema gumb", async () => {

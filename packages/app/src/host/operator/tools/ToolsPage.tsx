@@ -4,32 +4,53 @@ import { ActionRow, Button, Card, DataTable, Dialog, KeyValueList, Notice, PageF
 import { useCallback, useEffect, useState } from "react";
 
 import { useHost } from "../../context";
+import type { Stamp } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 import pageStyles from "../operator-page.module.css";
-import type { RunData, ToolEntry, ToolId } from "./contract";
+import type { RunData, ToolEntry, ToolId, ToolRun } from "./contract";
 import { toolsMessages as t } from "./messages.hr";
 import { serverToolsSource, type ToolsSource, type ToolsState } from "./read";
 import { resultRows, trailRow, type TrailRow } from "./view";
 
 const trailColumns: DataTableColumn<TrailRow>[] = [
   { id: "started", header: t.columns.started, cell: (row) => row.started, rowHeader: true },
-  { id: "tool", header: t.columns.tool, cell: (row) => row.tool },
   { id: "outcome", header: t.columns.outcome, cell: (row) => row.outcome },
   { id: "count", header: t.columns.count, cell: (row) => row.count },
   { id: "actor", header: t.columns.actor, cell: (row) => row.actor },
   { id: "runId", header: t.columns.runId, cell: (row) => row.id },
 ];
 
-/** One tool: what it does, whether it changes anything, its button (or why it cannot run) and its last confirmed result. */
-function ToolCard({ tool, result, onAsk }: { tool: ToolEntry; result: RunData | undefined; onAsk: (tool: ToolEntry) => void }) {
+type CardProps = {
+  tool: ToolEntry;
+  /** This tool's runs of the trail, newest first. */
+  runs: readonly ToolRun[];
+  truncated: boolean;
+  stamp: Stamp;
+  result: RunData | undefined;
+  onAsk: (tool: ToolEntry) => void;
+};
+
+/**
+ * One tool: what it does, whether it changes anything, its button (or why it cannot run), its last run with the
+ * outcome in words, the result just confirmed, and its own trail. A tool the server cannot run has no trail.
+ */
+function ToolCard({ tool, runs, truncated, stamp, result, onAsk }: CardProps) {
   const text = t.tools[tool.tool];
+  const rows = runs.map((run) => trailRow(run, stamp));
+  const last = rows[0];
   return (
     <Card title={text.name} level={2}>
       <p>{text.what}</p>
       <p>{t.kinds[tool.kind]}</p>
-      {tool.available
-        ? <ActionRow><Button tone={tool.kind === "repair" ? "primary" : "secondary"} onClick={() => onAsk(tool)}>{text.run}</Button></ActionRow>
-        : <p>{t.notRunnable}</p>}
+      {!tool.available ? <p>{t.notRunnable}</p>
+        : tool.allowed === false ? <p>{t.refused.forbidden}</p>
+          : <ActionRow><Button tone={tool.kind === "repair" ? "primary" : "secondary"} onClick={() => onAsk(tool)}>{text.run}</Button></ActionRow>}
+      {last !== undefined && (
+        <KeyValueList items={[
+          { id: "last", label: t.lastRun, value: last.started },
+          { id: "lastOutcome", label: t.columns.outcome, value: last.outcome },
+        ]} />
+      )}
       <div role="status" aria-live="polite">
         {result !== undefined && (
           <section aria-label={`${t.resultTitle}: ${text.name}`} data-e2="tool-result" data-outcome={result.run.outcome ?? undefined}>
@@ -42,6 +63,12 @@ function ToolCard({ tool, result, onAsk }: { tool: ToolEntry; result: RunData | 
           </section>
         )}
       </div>
+      {tool.available && (
+        <>
+          <h3>{t.trailTitle}</h3>
+          <DataTable caption={t.trailTable(text.name)} columns={trailColumns} rows={rows} rowKey={(row) => row.id} empty={truncated ? t.trailNotAmongShown : t.trailEmpty} />
+        </>
+      )}
     </Card>
   );
 }
@@ -105,12 +132,10 @@ export default function ToolsPage({ source = serverToolsSource }: { source?: Too
         {view.kind === "ready" && (
           <>
             {view.data.tools.map((tool) => (
-              <ToolCard key={tool.tool} tool={tool} result={results[tool.tool]} onAsk={(next) => { setRunError(undefined); setPending(next); }} />
+              <ToolCard key={tool.tool} tool={tool} runs={view.data.runs.filter((run) => run.tool === tool.tool)} truncated={view.data.truncated}
+                stamp={region} result={results[tool.tool]} onAsk={(next) => { setRunError(undefined); setPending(next); }} />
             ))}
-            <Card title={t.trailTitle} level={2}>
-              <DataTable caption={t.trailTable} columns={trailColumns} rows={view.data.runs.map((run) => trailRow(run, region))} rowKey={(row) => row.id} empty={t.trailEmpty} />
-              {view.data.truncated && <p>{t.trailTruncated}</p>}
-            </Card>
+            {view.data.truncated && <p>{t.trailTruncated}</p>}
           </>
         )}
       </PageFrame>
