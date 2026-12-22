@@ -110,6 +110,15 @@ describe("the dialog", () => {
     expect(place()).toBe("Predaja 1, izmjena 1 od 3");
   });
 
+  it("stays on a change when the list is read again and comes back shorter", () => {
+    const changes = pairChanges(before, after);
+    show({ kind: "ready", added: [], removed: [], label: "Predaja 1", changes });
+    press("Prethodna izmjena");
+    show({ kind: "ready", added: [], removed: [], label: "Predaja 1", changes: changes.slice(0, 1) });
+    expect(place()).toBe("Predaja 1, izmjena 1 od 1");
+    expect(host.textContent).not.toContain("Tekst odlomaka jednak je predanoj kopiji.");
+  });
+
   it("offers the submission before the first one, and the history when nothing changed", () => {
     show({ kind: "notice", message: "Rad još nije slan mentoru, pa nema s čim usporediti.", unsent: true });
     press("Predaja rada");

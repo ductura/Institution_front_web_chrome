@@ -103,8 +103,10 @@ export function SubmittedChangesDialog({ changes, font, onClose, onShow, onSubmi
   onSubmit?: () => void;
   onHistory?: () => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [chosen, setIndex] = useState(0);
   const list = changes?.kind === "ready" ? changes.changes : [];
+  // Read again while the window is open, the list can be shorter; past its end is not "nothing changed".
+  const index = Math.min(chosen, Math.max(0, list.length - 1));
   const change = list[index];
   const parts = change ? numbered(partsOf(change)) : [];
   const step = (by: 1 | -1) => setIndex((index + by + list.length) % list.length);
