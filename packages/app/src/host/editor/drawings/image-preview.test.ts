@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { imageAddress } from "./image-preview";
+import { imageAddress } from "../../../../../../src/client/image-preview.ts";
 
 describe("imageAddress", () => {
   it("gives a PNG or SVG its own type and exact bytes", async () => {
