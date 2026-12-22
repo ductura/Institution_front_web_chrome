@@ -33,14 +33,16 @@ async function open(page: Page) {
 }
 
 const row = (page: Page) => page.locator("[data-student-tools]:visible").first();
-const WRITING = ["bold", "italic", "block", "marker", "undo", "redo"];
+const ON_ROW = ["bold", "italic", "block", "bulletList", "undo", "redo"];
+// The marker is in Svi alati while writing, as in the sample; it must not come back on the reading row.
+const WRITING = [...ON_ROW, "marker"];
 
 test("Čitanje keeps the tool row with the sample's reading tools and no writing tool", async ({ page }, info) => {
   const editor = await open(page);
   await editor.focus();
   await page.keyboard.insertText("Bilješka o uzorku.");
   await expect(editor).toContainText("Bilješka o uzorku.");
-  for (const id of WRITING) await expect(row(page).locator(`[data-toolbar-action="${id}"]:visible`).first()).toBeVisible();
+  for (const id of ON_ROW) await expect(row(page).locator(`[data-toolbar-action="${id}"]:visible`).first()).toBeVisible();
 
   const modes = page.getByRole("navigation", { name: "Način rada" });
   await modes.getByRole("button", { name: "Čitanje" }).click();
@@ -95,7 +97,7 @@ test("Čitanje keeps the tool row with the sample's reading tools and no writing
   // Back to Pisanje: the writing tools return and the text is still the student's.
   await modes.getByRole("button", { name: "Pisanje" }).click();
   await expect(editor).toHaveAttribute("contenteditable", "true");
-  for (const id of WRITING) await expect(row(page).locator(`[data-toolbar-action="${id}"]:visible`).first()).toBeVisible();
+  for (const id of ON_ROW) await expect(row(page).locator(`[data-toolbar-action="${id}"]:visible`).first()).toBeVisible();
   await expect(row(page).locator('[data-tool="history"]')).toHaveCount(0);
   await expect(editor).toContainText("Bilješka o uzorku.");
 });

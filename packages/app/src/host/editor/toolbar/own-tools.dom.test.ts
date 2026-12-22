@@ -62,7 +62,7 @@ describe("Svi alati without an editor", () => {
     const mount = document.createElement("div");
     host.append(mount);
     root = createRoot(mount);
-    act(() => root!.render(createElement(ToolbarWithBehaviour, { groups: [], prefs: DEFAULT_PREFS, onPrefs: () => undefined, label: "Alati", fit: true, foldAlways: true })));
+    act(() => root!.render(createElement(ToolbarWithBehaviour, { groups: [], prefs: DEFAULT_PREFS, onPrefs: () => undefined, label: "Alati", fit: true, foldAlways: true, editable: true })));
     expect(host.querySelector("[data-fold-always]")).not.toBeNull();
     expect(moreEntries().some((entry) => entry.label === "Otvoreni komentari: 2")).toBe(false);
     const counters = document.createElement("span");

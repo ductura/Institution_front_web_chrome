@@ -9,6 +9,8 @@
 
 import { createContext } from "react";
 
+import { escFree } from "../esc-layers";
+
 /** The event the palette sends, since it lives outside the panel layout. */
 export const FOCUS_MODE_EVENT = "ductura:focus-mode";
 
@@ -20,9 +22,11 @@ type Key = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shift
  * their owner, so Esc closes the dialog first and focus mode only after.
  */
 export function togglesFocus(event: Key, focus: boolean, modalOpen: boolean): boolean {
-  if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen) return false;
-  const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === ".";
-  return shortcut || (focus && event.key === "Escape");
+  if (event.isComposing || event.repeat || modalOpen) return false;
+  // ProseMirror prevents every Esc in the sheet, so an Esc asks whether anybody used it (ED-OGL-23).
+  if (event.key === "Escape") return focus && escFree(event);
+  if (event.defaultPrevented) return false;
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === ".";
 }
 
 /** Asks the panel layout of this page to turn focus mode on, or to set it to `on`. */
