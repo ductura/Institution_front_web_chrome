@@ -1,5 +1,8 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import type { ListRead } from "../../shared/actions/action-list";
+import { settleWrite } from "../../shared/actions/write-outcome";
+
 const READ = "institution.config.get";
 const PUBLISH = "institution.config-versions.post";
 
@@ -12,12 +15,10 @@ export const WORK_LANGUAGES: readonly WorkLanguage[] = ["hr", "en"];
 
 /** What the administrator edits: the content of a version, never its number or time. */
 export type ConfigDraft = { workLanguages: readonly WorkLanguage[]; defaultWorkLanguage: WorkLanguage };
-export type ConfigField = "workLanguages" | "defaultWorkLanguage" | "form";
+export type ConfigField = "workLanguages" | "defaultWorkLanguage";
 export type ConfigErrors = Partial<Record<ConfigField, string>>;
 
-export type ConfigRead =
-  | { kind: "ready"; current: ConfigVersion | null; versions: readonly ConfigVersion[] }
-  | { kind: "denied" | "unavailable" };
+export type ConfigState = { current: ConfigVersion | null; versions: readonly ConfigVersion[] };
 
 export const NO_CONFIG: ConfigDraft = { workLanguages: ["hr"], defaultWorkLanguage: "hr" };
 
@@ -54,35 +55,20 @@ export function checkConfig(draft: ConfigDraft, say: { languagesNeeded: string; 
   return {};
 }
 
-export async function readConfig(options?: ApiOptions): Promise<ConfigRead> {
+export async function readConfig(options?: ApiOptions): Promise<ListRead<ConfigState>> {
   try {
     const answer = await createApi(options)(READ, { params: undefined, query: {}, body: undefined });
-    if (answer.ok) return { kind: "ready", current: answer.body.current, versions: answer.body.versions };
+    if (answer.ok) return { kind: "ok", value: { current: answer.body.current, versions: answer.body.versions } };
     if (answer.status === 401 || answer.status === 403) return { kind: "denied" };
   } catch {
     return { kind: "unavailable" };
   }
   return { kind: "unavailable" };
 }
-
-export type PublishConfigResult =
-  | { kind: "published"; version: number }
-  | { kind: "invalid"; message: string }
-  | { kind: "stale" | "denied" | "unavailable" };
 
 /** Publishes a new version based on the one the administrator saw (0 when there is none). */
-export async function publishConfig(basedOn: number | null, draft: ConfigDraft, invalid: string, options?: ApiOptions): Promise<PublishConfigResult> {
-  try {
-    const answer = await createApi(options)(PUBLISH, {
-      params: undefined, query: undefined,
-      body: { expectedVersion: basedOn ?? 0, citationStyle: "fpzg", workLanguages: ordered(draft.workLanguages), defaultWorkLanguage: draft.defaultWorkLanguage },
-    });
-    if (answer.ok) return { kind: "published", version: answer.body.version };
-    if (answer.status === 422) return { kind: "invalid", message: invalid };
-    if (answer.status === 409) return { kind: "stale" };
-    if (answer.status === 401 || answer.status === 403) return { kind: "denied" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-  return { kind: "unavailable" };
-}
+export const publishConfig = (basedOn: number | null, draft: ConfigDraft, options?: ApiOptions) =>
+  settleWrite(() => createApi(options)(PUBLISH, {
+    params: undefined, query: undefined,
+    body: { expectedVersion: basedOn ?? 0, citationStyle: "fpzg", workLanguages: ordered(draft.workLanguages), defaultWorkLanguage: draft.defaultWorkLanguage },
+  }));
