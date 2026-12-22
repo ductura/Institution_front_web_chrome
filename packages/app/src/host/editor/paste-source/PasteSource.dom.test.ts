@@ -63,7 +63,7 @@ describe("ED-76 Prepoznat izvor", () => {
     expect(host.textContent).toContain(t.added);
   });
 
-  it("lets go of the offer once the text changes, and on Zatvori", async () => {
+  it("lets go of the offer once the text changes, on Zatvori and on Esc", async () => {
     const { host } = await mount([{ quote: QUOTE, page: "12" }]);
     await paste(QUOTE);
     expect(button(t.add)).toBeDefined();
@@ -71,6 +71,10 @@ describe("ED-76 Prepoznat izvor", () => {
     expect(button(t.add)).toBeUndefined();
     await paste(QUOTE);
     await act(async () => { button(t.close)!.click(); });
+    expect(host.textContent).toBe("");
+    await paste(QUOTE);
+    expect(button(t.add)).toBeDefined();
+    await act(async () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(host.textContent).toBe("");
     expect(children().some((c: { type: string }) => c.type === "citation")).toBe(false);
   });

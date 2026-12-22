@@ -7,6 +7,13 @@ const OUTER_TABLE = "table:not(table table)";
 
 const squash = (text: string | null | undefined): string => (text ?? "").replace(/\s+/gu, " ").trim();
 
+/** The text of a cell on one line: a line break or the end of a block in it parts two words, also with no space in the HTML. */
+function cellText(cell: HTMLTableCellElement): string {
+  const read = cell.cloneNode(true) as HTMLTableCellElement;
+  read.querySelectorAll("br, p, div, li, td, th, h1, h2, h3, h4, h5, h6").forEach((el) => el.after(" "));
+  return squash(read.textContent);
+}
+
 // SIG-EDITOR-WEB: colspan and rowspan come from the clipboard, so a span of thousands would build a huge grid before
 // the size check in `tableRows`. Every place written counts against a budget (rows left empty are dropped later,
 // hence the margin over MAX_TABLE_CELLS), spans end at the table's last row, and the parse stops when it runs out.
@@ -32,7 +39,7 @@ function gridOf(table: HTMLTableElement): string[][] | null {
       const down = Math.min(Math.max(1, cell.rowSpan || 1), trs.length - r);
       budget -= across * down;
       if (budget < 0) return null;
-      for (let i = 0; i < across; i++) out[col + i] = i === 0 ? squash(cell.textContent) : "";
+      for (let i = 0; i < across; i++) out[col + i] = i === 0 ? cellText(cell) : "";
       for (let below = 1; below < down; below++) {
         const row = (taken[r + below] ??= []);
         for (let i = 0; i < across; i++) row[col + i] = true;
