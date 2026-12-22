@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#222323">
+<title>Predani rad, Ductura</title>
+<link rel="icon" href="../swallow.svg">
+<link rel="preload" href="../fonts/Newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/InstrumentSans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="student.css">
+<script defer src="../content.js"></script>
+<script defer src="../ui.js"></script>
+<script defer src="../review.js"></script>
+<script defer src="../studio/icons.js"></script>
+<script defer src="model.js"></script>
+<script defer src="student.js"></script>
+</head>
+<body>
+<a class="skip" href="#material">Na rad</a>
+<div id="folio">
+<header id="mast"></header>
+<div id="spread">
+<main id="reading"><div id="bar"></div>
+<div id="flow" tabindex="0" role="region" aria-label="Čitanje rada"><article id="material" tabindex="-1"></article></div>
+</main>
+<button id="veil" aria-label="Zatvori bočni pregled" data-act="hideAside" hidden></button>
+<aside id="rail" aria-label="Pregled predanog rada"></aside>
+</div>
+<nav id="pocket" aria-label="Alati pregleda"></nav>
+</div>
+<div id="return-spot"></div>
+<div id="float" hidden></div>
+<dialog id="popup" aria-labelledby="modalHeading"></dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+<noscript>Za čitanje oglednog rada uključi JavaScript.</noscript>
+</body></html>

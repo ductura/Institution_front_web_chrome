@@ -32,6 +32,11 @@ async function readSubmittedDocument(documentId: string, revision: number): Prom
   }
 }
 
+/** The blocks of one submitted revision, or null when it cannot be read. */
+export async function readSubmittedBlocks(documentId: string, revision: number): Promise<readonly SubmittedBlock[] | null> {
+  return submittedBlocksOf(await readSubmittedDocument(documentId, revision));
+}
+
 async function readLoaded(documentId: string, revision: number): Promise<Loaded | null> {
   const raw = await readSubmittedDocument(documentId, revision);
   const blocks = submittedBlocksOf(raw);
@@ -118,7 +123,7 @@ function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedE
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId, showToolbar = true, onEditor, onWordCount }: {
+export function SubmittedWork({ documentId, revision, assignmentId, showToolbar = true, onEditor, onWordCount, onBlocks }: {
   documentId: string | undefined;
   revision: number | undefined;
   assignmentId?: string;
@@ -127,6 +132,8 @@ export function SubmittedWork({ documentId, revision, assignmentId, showToolbar 
   onEditor?: (editor: Editor | null) => void;
   /** Count the immutable snapshot, including the plain-renderer fallback. */
   onWordCount?: (words: number | null) => void;
+  /** The blocks of the text shown, or null when it could not be read. */
+  onBlocks?: (blocks: readonly SubmittedBlock[] | null) => void;
 }) {
   const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
@@ -140,6 +147,8 @@ export function SubmittedWork({ documentId, revision, assignmentId, showToolbar 
 
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
+  const read = shown.kind === "text" ? shown.blocks : null;
+  useEffect(() => { if (shown.kind !== "loading") onBlocks?.(read); }, [onBlocks, read, shown.kind]);
   return (
     <div data-submitted-work="">
       {showToolbar && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
