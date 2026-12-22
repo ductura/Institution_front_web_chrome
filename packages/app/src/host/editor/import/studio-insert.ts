@@ -82,9 +82,9 @@ function render(schema: Schema, block: StudioBlock, receipt?: Receipt): PMNode[]
   if (block.kind === "text") {
     const { paragraphs } = block.data as { paragraphs: { text: string; style: string }[] };
     for (const p of paragraphs) {
+      // List items and quotes stay paragraphs: the server refuses evidence with any other text block (evidence/studio-links.ts).
       const heading = /^h[123]$/.test(p.style);
-      const type = heading ? "heading" : p.style === "li" ? "bulletItem" : p.style === "blockquote" ? "quote" : "paragraph";
-      const paragraph = schema.node(type, heading ? { level: Number(p.style[1]) } : null, content(p.text));
+      const paragraph = schema.node(heading ? "heading" : "paragraph", heading ? { level: Number(p.style[1]) } : null, content(p.text));
       // User content must never introduce an additional receipt marker.
       if (p.text.startsWith(STUDIO_PREFIX) && studioBlockLabel(paragraph.toJSON())) throw new Error("Ambiguous source label");
       nodes.push(paragraph);

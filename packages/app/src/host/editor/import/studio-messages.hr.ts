@@ -19,7 +19,7 @@ export const studioHr = {
   aiPrompt: "Upit koji je složio Studio",
   aiNoPrompt: "Upit nije sačuvan.",
   aiUnreadable: "Podatak o AI alatu nije čitljiv.",
-  aiSent: "Uz odabrane crteže šalju se i naziv AI alata, vrijeme i upit.",
+  aiSent: "Uz odabrane crteže šalju se i naziv AI alata, vrijeme i sačuvani upit.",
   history: (n: number) => `Uključi vremena i otiske promjena (${n.toLocaleString("hr-HR")})`,
   privacy: "Vremena i otisci spremaju se uz blok u Ducturi. Sadržaj prijašnjih izmjena ostaje u Studiju.",
   without: "Bez povijesti promjena",

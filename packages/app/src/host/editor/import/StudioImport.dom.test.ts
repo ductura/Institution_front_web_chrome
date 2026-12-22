@@ -74,7 +74,7 @@ describe("Studio import into the open work", () => {
     expect(document.querySelector("fieldset :is(b, a, img)")).toBeNull();
     expect(document.body.textContent).not.toContain("Uz odabrane crteže šalju se");
     await click(checks()[1]!);
-    expect(document.body.textContent).toContain("Uz odabrane crteže šalju se i naziv AI alata, vrijeme i upit.");
+    expect(document.body.textContent).toContain("Uz odabrane crteže šalju se i naziv AI alata, vrijeme i sačuvani upit.");
     expect(api.confirm).not.toHaveBeenCalled();
     expect((await axe.run(by("dialog"), { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   });
