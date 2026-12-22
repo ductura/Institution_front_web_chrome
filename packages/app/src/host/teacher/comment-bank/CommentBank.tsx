@@ -9,7 +9,7 @@ import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 import { LoadAlert } from "../../states/States";
 
 import {
-  BANK_KINDS, BANK_LABEL_MAX, draftMessage, draftsAfterPublish, isMine, normalizeBankInput, publishDraftGroup, publishMessage, removeBankEntry,
+  BANK_KINDS, BANK_LABEL_MAX, draftMessage, draftsAfterPublish, isMine, normalizeBankInput, publishDraftGroup, publishMessage, recordUse, removeBankEntry,
   removeMessage, saveBankEntry, saveDraftComment, saveEntryMessage, searchBank, updateBankEntry, updateMessage,
   type BankEntry, type BankInput, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
 } from "./model";
@@ -180,8 +180,8 @@ export default function CommentBank(
                         <ShareMark entry={entry} sharing={sharing} />
                       </span>
                       <span className={row.acts}>
-                        {onInsert && <Button size="small" disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>}
-                        <Button size="small" tone="secondary" onClick={() => setBody(entry.body)}>{text.pick}</Button>
+                        {onInsert && <Button size="small" disabled={!anchor} onClick={() => { onInsert(entry.body); recordUse(bankPort, entry.id); }}>{text.insert}</Button>}
+                        <Button size="small" tone="secondary" onClick={() => { setBody(entry.body); recordUse(bankPort, entry.id); }}>{text.pick}</Button>
                         {isMine(entry) && <>
                           <Button size="small" tone="secondary" disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
                           <Button size="small" tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>

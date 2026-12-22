@@ -5,7 +5,7 @@ import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
-import { objectionHr as t } from "../src/host/student/rubric/objection/messages.hr";
+import { objectionHr as t } from "../src/host/shared/objection/messages.hr";
 import { generatedServer } from "./viz/server";
 
 const LV = [{ label: "Početna", descriptor: "" }, { label: "Razvijena", descriptor: "Razvijeni opis." }, { label: "Cjelovita", descriptor: "Cjeloviti opis." }];

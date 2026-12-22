@@ -26,7 +26,7 @@
  * contract-parsers.test.ts holds both reads to every 2xx vector.
  */
 
-import { RESPONSES } from "./api";
+import { RESPONSES, type ApiResult, type Input } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 import type { Read } from "./submission";
 
@@ -34,10 +34,9 @@ export type SubmissionsRoute =
   | "teacher.submissions.get" | "teacher.submission-detail.get" | "teacher.receipt-pdf.get" | "teacher.work.get";
 
 /** The transport; the page that mounts the screen binds it. */
-export type SubmissionsCall = (
-  id: SubmissionsRoute,
-  input: { readonly params: Readonly<Record<string, string>> },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type SubmissionsCall = <Id extends SubmissionsRoute>(
+  id: Id, input: Input<Id>,
+) => Promise<ApiResult<Id>>;
 
 export type SubmittedRow = {
   readonly studentId: string;
@@ -81,11 +80,14 @@ type ListBody = {
   submissions: ({ studentId: string; documentId: string | null; submitted: false } | { studentId: string; documentId: string | null; submitted: true; revision: number; requestedMinute: string; afterDeadline: boolean })[];
 };
 
+/** What a read looks at in an answer, whatever the route. */
+type Answer = { readonly ok: true; readonly status: number; readonly body: unknown } | { readonly ok: false; readonly status: number };
+
 async function read<T>(
-  call: SubmissionsCall, id: SubmissionsRoute, params: Record<string, string>, schema: Schema, take: (body: unknown) => Read<T>,
+  ask: () => Promise<Answer>, schema: Schema, take: (body: unknown) => Read<T>,
 ): Promise<Read<T>> {
   try {
-    const result = await call(id, { params });
+    const result = await ask();
     if (result.ok) return result.status === 200 && matchesSchema(schema, result.body) ? take(result.body) : UNKNOWN;
     if (result.status === 401) return EXPIRED;
     return result.status === 404 ? { kind: "greska", code: "not_found" } : UNKNOWN;
@@ -96,7 +98,7 @@ async function read<T>(
 
 /** teacher.submissions.get: one row per submitted student; a student twice is `nepoznato`. */
 export function readTeacherSubmissions(call: SubmissionsCall, assignmentId: string): Promise<SubmissionsRead> {
-  return read(call, "teacher.submissions.get", { assignmentId }, LIST, (body) => {
+  return read(() => call("teacher.submissions.get", { params: { assignmentId }, query: undefined, body: undefined }), LIST, (body) => {
     const { submissions } = body as ListBody;
     const students = submissions.map((s) => s.studentId);
     if (new Set(students).size !== students.length) return UNKNOWN;
@@ -110,7 +112,7 @@ export function readTeacherSubmissions(call: SubmissionsCall, assignmentId: stri
 
 /** teacher.submission-detail.get: a version of another student than the one asked for is `nepoznato`. */
 export function readSubmittedVersion(call: SubmissionsCall, assignmentId: string, studentId: string): Promise<VersionRead> {
-  return read(call, "teacher.submission-detail.get", { assignmentId, studentId }, DETAIL, (body) => {
+  return read(() => call("teacher.submission-detail.get", { params: { assignmentId, studentId }, query: undefined, body: undefined }), DETAIL, (body) => {
     const version = body as SubmittedVersion;
     return version.studentId === studentId ? { kind: "ready", version } : UNKNOWN;
   });
@@ -154,7 +156,7 @@ function pdfBytes(base64: string): Uint8Array | null {
  */
 export async function readTeacherReceiptPdf(call: SubmissionsCall, assignmentId: string, studentId: string): Promise<ReceiptPdfRead> {
   try {
-    const result = await call("teacher.receipt-pdf.get", { params: { assignmentId, studentId } });
+    const result = await call("teacher.receipt-pdf.get", { params: { assignmentId, studentId }, query: undefined, body: undefined });
     if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : result.status === 404 ? { kind: "notFound" } : FAILED;
     if (result.status !== 200 || !matchesSchema(PDF, result.body)) return FAILED;
     const { filename, pdfBase64 } = result.body as { filename: string; pdfBase64: string };
@@ -171,7 +173,7 @@ export async function readTeacherReceiptPdf(call: SubmissionsCall, assignmentId:
  */
 export async function readTeacherWorkReceiptPdf(call: SubmissionsCall, documentId: string): Promise<ReceiptPdfRead> {
   try {
-    const work = await call("teacher.work.get", { params: { documentId } });
+    const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
     if (!work.ok) return work.status === 401 ? { kind: "session-expired" } : work.status === 404 ? { kind: "notFound" } : FAILED;
     if (work.status !== 200 || !matchesSchema(WORK, work.body)) return FAILED;
     const { documentId: got, assignmentId, studentId } = work.body as { documentId: string | null; assignmentId: string; studentId: string };

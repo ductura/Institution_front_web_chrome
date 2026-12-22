@@ -2,12 +2,10 @@
 //   teacher.assignment-rubric.get              -> version (the version the marks are published against)
 //   teacher.assessment-publications.post       { rubricVersion, works: [{ documentId, feedback }] } -> publications, in the order sent
 // A state is shown only from an answer that names every work asked, in order (B-6). No network primitive here.
+import type { ApiCall } from "../../../shared/api-call";
 export const OBJAVA_MAX = 50;
 
-export type ObjavaCall = (
-  id: "teacher.assignment-rubric.get" | "teacher.assessment-publications.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly query?: undefined; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type ObjavaCall = ApiCall<"teacher.assignment-rubric.get" | "teacher.assessment-publications.post">;
 
 export type ObjavaOutcome =
   | { readonly kind: "odgovor"; readonly published: ReadonlyMap<string, string> }

@@ -14,7 +14,6 @@ export const editorRepairMessages = {
   refused: {
     forbidden: "Promjena nije dopuštena ovom računu ili traži drugu razinu prijave (sigurnosni ključ).",
     invalid: "Poslužitelj nije prihvatio promjenu. Fakultet možda više ne postoji; popis je pročitan ponovno.",
-    unavailable: "Poslužitelj trenutačno ne može spremiti promjenu. Pokušajte ponovno.",
   },
   unconfirmed: "Promjena nije potvrđena. Popis je pročitan ponovno, provjerite stanje.",
   forbidden: "Ovu postavku otvara samo administrator aplikacije.",

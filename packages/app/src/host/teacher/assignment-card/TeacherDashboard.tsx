@@ -131,7 +131,7 @@ function Priorities({ courses }: Courses) {
     setRequests(undefined);
     setJournals(undefined);
     setReview(undefined);
-    void readMentorshipRequests(call as unknown as MentorshipCall).then(r => {
+    void readMentorshipRequests(call).then(r => {
       if (live) setRequests(r.kind === "ready" ? r.requests : null);
     });
     void readPlacements(call).then(r => {
