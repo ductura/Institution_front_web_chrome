@@ -14,3 +14,5 @@
 .versions { list-style: none; margin: 10px 0 0; padding: 0; }
 .version + .version { margin-block-start: 18px; padding-block-start: 18px; border-block-start: 1px solid var(--rule); }
 .version .actions { margin-block-start: 14px; }
+/* The package hides the native file input behind its button; the window's rule for inputs would stretch it past the edge. */
+:global(:root[data-editor-look]) .form .file input[type=file] { width: 1px; padding: 0; border: 0; }

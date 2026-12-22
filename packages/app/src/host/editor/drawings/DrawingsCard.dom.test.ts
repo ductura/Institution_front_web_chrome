@@ -112,7 +112,7 @@ describe("Crteži card", () => {
     ["other bytes of the same length", (): BytesRead => { const bytes = Buffer.from(PNG); bytes[bytes.length - 1]! ^= 1; return pngRead({ base64: bytes.toString("base64") }); }],
     ["bytes of another length", (): BytesRead => pngRead({ base64: PNG.subarray(0, -1).toString("base64") })],
     ["the preview of another version", (): BytesRead => pngRead({ version: { ...withPng(1) } })],
-    ["no answer", (): BytesRead => ({ kind: "failed" })],
+    ["no answer", (): BytesRead => ({ kind: "unavailable" })],
   ])("draws nothing for %s", async (_name, read) => {
     const { draws } = stubCanvas();
     const host = await mount({ ...fakePort([ready(pictured())]).port, preview: async () => read() });

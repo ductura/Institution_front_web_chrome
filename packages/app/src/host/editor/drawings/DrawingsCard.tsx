@@ -161,15 +161,15 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
   };
 
   return (
-    <form ref={form} onSubmit={(e) => void submit(e)} noValidate aria-label={adding ? t.form.addTitle : t.form.versionTitle}>
+    <form ref={form} className={styles.form} onSubmit={(e) => void submit(e)} noValidate aria-label={adding ? t.form.addTitle : t.form.versionTitle}>
       <h3>{adding ? t.form.addTitle : `${t.form.versionTitle}: ${mode.drawing.title}`}</h3>
       {adding && <OglField name={t.form.titleField}><input type="text" value={title} required disabled={busy} onChange={(e) => setTitle(e.currentTarget.value)} /></OglField>}
-      <div className={oglStyles.field}>
+      <div className={`${oglStyles.field} ${styles.file}`}>
         <span><label htmlFor={fileId}>{t.form.file}</label></span>
         <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`} onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
         <small className={oglStyles.note} id={`${fileId}-hint`}>{t.form.fileHint}</small>
       </div>
-      <div className={oglStyles.field}>
+      <div className={`${oglStyles.field} ${styles.file}`}>
         <span><label htmlFor={previewId}>{t.form.preview}</label></span>
         <FileInput id={previewId} accept={PREVIEW_ACCEPT} disabled={busy} aria-describedby={`${previewId}-hint`} onChange={(e) => setPreview(e.currentTarget.files?.[0] ?? null)} />
         <small className={oglStyles.note} id={`${previewId}-hint`}>{t.form.previewHint}</small>

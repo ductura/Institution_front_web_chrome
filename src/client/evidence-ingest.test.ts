@@ -792,3 +792,39 @@ describe("WEB-ER: unreadable commit responses through the drain runner", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("PASTE-IZVOR: a segment that names the source of a paste goes to the paste commit", () => {
+  const segmentOf = (event: Record<string, unknown>) =>
+    new TextEncoder().encode(JSON.stringify({ evidenceSchema: "ductus-evidence-segment-v4", events: [event] }));
+  const external = { ...INPUT, segment: segmentOf({ source: "paste", pasteExternal: "web" }) };
+  const state = { currentRevision: 4, documentHash: "b".repeat(64), headSegmentHash: null, lastSequenceTo: 3 };
+
+  it("chooses the route by what the events name", () => {
+    expect(commitRouteFor(external.segment)).toBe("evidence.commit-paste.post");
+    expect(commitRouteFor(segmentOf({ source: "paste", pasteOrigin: { kind: "ductura-document" } }))).toBe("evidence.commit-paste.post");
+    expect(commitRouteFor(segmentOf({ source: "ai-transfer" }))).toBe("evidence.commit-four.post");
+    expect(commitRouteFor(segmentOf({ source: "paste", pasteOrigin: { kind: "ai-response" } }))).toBe("evidence.commit-four.post");
+  });
+
+  it("sends the protocol header and reads the receipt as the commit does", async () => {
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(external, fetchImpl)).toMatchObject({ status: "committed", revision: BASE.revision });
+    const [{ url, init }] = calls as [{ url: string; init: RequestInit }];
+    expect(url).toBe(`${ORIGIN}/api/v1/evidence/commit/paste`);
+    expect(init.headers).toEqual({ "content-type": "application/json", "ductus-protocol": "2" });
+  });
+
+  it("reads a conflict from the declared error body, and nothing from one with an unknown field", async () => {
+    const conflict = scripted(json(409, { status: "stale_base", ...state }));
+    expect(await commitEvidence(external, conflict.fetchImpl)).toEqual({ status: "stale_base", currentRevision: 4 });
+    const extra = scripted(json(409, { status: "stale_base", ...state, izmisljeno: true }));
+    expect(await commitEvidence(external, extra.fetchImpl)).toEqual({ status: "invalid" });
+  });
+
+  it("goes once more under 1 to the same route after a 426", async () => {
+    const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(external, fetchImpl)).toMatchObject({ status: "committed" });
+    expect(calls.map((c) => c.url)).toEqual(Array(2).fill(`${ORIGIN}/api/v1/evidence/commit/paste`));
+    expect(protocolsOf(calls)).toEqual(["2", "1"]);
+  });
+});

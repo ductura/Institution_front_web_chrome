@@ -142,13 +142,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
     action("nextChange", text.nextChange, later(() => { requestToolbarAction("nextChange"); }), text.changeHint, !toolbarActionOffered("nextChange")),
     action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), text.changeHint, !toolbarActionOffered("prevChange")),
-    // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store, speech control); listed disabled with the reason.
+    // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store); listed disabled with the reason.
     // ED-CIJELI: the comments card steps; it takes the request even if its group is only now opening.
     action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); }), text.commentStepHint),
     action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); }), text.commentStepHint),
     action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), text.sheetTocHint, !toolbarActionOffered("sheetToc")),
-    action("dictate", text.dictate, later(edit(() => { requestToolbarAction("dictate"); })), text.dictateHint,
-      !state.editable || !toolbarActionOffered("dictate")),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), text.holeHint, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),
