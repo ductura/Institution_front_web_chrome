@@ -297,6 +297,22 @@
     exitPending = true;
     queueMicrotask(() => { if (exitPending) exit('studio-close'); });
   };
+  // The parent focuses this frame and posts the message in one step, but the frame runs in its own
+  // process: the message can arrive first, and the browser ignores focus() in a frame without focus.
+  let onFocus = null;
+  function whenFocused(restore) {
+    onFocus = restore;
+    if (document.hasFocus()) settleFocus();
+  }
+  function settleFocus() {
+    const restore = onFocus;
+    onFocus = null;
+    if (visible) restore?.();
+  }
+  window.addEventListener('focus', settleFocus);
+  // Someone who clicks into the Studio first has already chosen where to continue.
+  window.addEventListener('pointerdown', () => { onFocus = null; stopReturn(); }, true);
+
   channel.port1.onmessage = event => {
     const input = event.data;
     if (input?.type === 'studio-microphone-result') {
@@ -348,7 +364,7 @@
     }
     if (input?.type === 'studio-resume') {
       if (input.from === 'portfolio') requestPortfolioSummary();
-      returnFocus(input.from);
+      whenFocused(() => returnFocus(input.from));
       return;
     }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
@@ -361,7 +377,7 @@
       ++summaryTicket;
       stopReturn();
       pendingNotice = null;
-      source = summary = null;
+      source = summary = onFocus = null;
       visible = false;
       D30.close();
       return;
