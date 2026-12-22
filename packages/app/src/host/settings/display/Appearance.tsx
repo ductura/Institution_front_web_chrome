@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState, useContext, createContext, useRef, type ReactNode } from "react";
+import { useEffect, useState, useContext, createContext, useId, useRef, type ReactNode } from "react";
 import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
+import { useLockedTheme, type LockedTheme } from "./theme-lock";
 export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
   "Ductura",
@@ -106,6 +107,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [prefs, set] = useState(defaults),
     [ready, start] = useState(false),
     [open, toggle] = useState(false);
+  // The institution's lock decides what is shown; the person's own choice stays kept for when the lock is gone.
+  const locked = useLockedTheme();
+  const theme = locked ?? prefs.theme;
   const close = () => toggle(false);
   useEffect(() => {
     function read() {
@@ -132,8 +136,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     if (!ready) return;
     const root = document.documentElement;
     const system = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const wanted = () => (theme === "system" ? (system?.matches ? "dark" : "light") : theme);
     const apply = () => {
-      root.dataset.theme = prefs.theme === "system" ? (system?.matches ? "dark" : "light") : prefs.theme;
+      root.dataset.theme = wanted();
     };
     root.dataset.look = prefs.look;
     root.dataset.face = prefs.face;
@@ -149,25 +154,32 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
     system?.addEventListener?.("change", apply);
     const observer = new MutationObserver(() => {
-      const theme = root.dataset.theme;
+      const picked = root.dataset.theme;
+      if (locked !== null) {
+        // The shell's switch does not know the lock: put the locked theme back, also for the next page load.
+        if (picked === wanted()) return;
+        apply();
+        try {
+          localStorage.setItem("ductura.theme", wanted());
+        } catch {
+          /* storage blocked */
+        }
+        return;
+      }
       // Only a saved choice from the shell switch should replace the preference.
       try {
-        if (localStorage.getItem("ductura.theme") !== theme) return;
+        if (localStorage.getItem("ductura.theme") !== picked) return;
       } catch {
         // With storage disabled the switch still works for this page.
       }
-      if (
-        (theme === "dark" || theme === "light") &&
-        theme !== (prefs.theme === "system" ? (system?.matches ? "dark" : "light") : prefs.theme)
-      )
-        set((old) => ({ ...old, theme }));
+      if ((picked === "dark" || picked === "light") && picked !== wanted()) set((old) => ({ ...old, theme: picked }));
     });
     observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     return () => {
       system?.removeEventListener?.("change", apply);
       observer.disconnect();
     };
-  }, [prefs, ready]);
+  }, [prefs, ready, locked, theme]);
   // STU-POSTAVKE-PRIKAZA-2: the root layout holds this provider, so the display settings reach every page, also the
   // ones without the side shell (the editor, the submission steps, the error screens).
   useEffect(() => {
@@ -190,12 +202,14 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   return (
     <Appearance.Provider value={prefs}>
       <SetAppearance.Provider value={set}>{children}</SetAppearance.Provider>
-      {open && <Panel prefs={prefs} set={set} close={close} />}
+      {open && <Panel prefs={prefs} set={set} close={close} locked={locked} />}
     </Appearance.Provider>
   );
 }
-function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences) => void; close: () => void }) {
+type PanelProps = { prefs: Preferences; set: (p: Preferences) => void; close: () => void; locked: LockedTheme | null };
+function Panel({ prefs, set, close, locked }: PanelProps) {
   const panel = useRef<HTMLElement>(null);
+  const lockNote = useId();
   useEffect(() => {
     const previous = document.activeElement;
     const root = document.documentElement;
@@ -236,7 +250,7 @@ function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences
       );
     set({ ...prefs, ...patch });
   }
-  const reset = () => change(defaults);
+  const reset = () => change(locked === null ? defaults : { ...defaults, theme: prefs.theme });
   const select = (title: string, name: "face" | "motion" | "surface", pairs: string[][]) => (
     <label>
       {title}
@@ -269,7 +283,7 @@ function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences
             </button>
           ))}
         </div>
-        <div className="themes">
+        <div className="themes" role="group" aria-label="Tema" aria-describedby={locked === null ? undefined : lockNote}>
           {(
             [
               ["light", "Svijetla"],
@@ -277,11 +291,12 @@ function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences
               ["system", "Sistemska"],
             ] as const
           ).map(([key, title]) => (
-            <button key={key} aria-pressed={prefs.theme === key} onClick={() => change({ theme: key })}>
+            <button key={key} disabled={locked !== null} aria-pressed={(locked ?? prefs.theme) === key} onClick={() => change({ theme: key })}>
               {title}
             </button>
           ))}
         </div>
+        {locked === null ? null : <p id={lockNote}>Temu određuje Vaša ustanova, pa je ovdje ne možete promijeniti.</p>}
         {select(
           "Font",
           "face",

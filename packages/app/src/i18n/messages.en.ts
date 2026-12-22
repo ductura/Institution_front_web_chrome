@@ -83,7 +83,7 @@ export const profileEn: ProfileMessages = {
     heading: "Appearance",
     hint: "The appearance is remembered in this browser only. Set it again on another device.",
     textSize: { label: "Text size", options: { "100": "100%", "115": "115%", "130": "130%" } },
-    theme: { label: "Frame", options: { dark: "Graphite", light: "Light" } },
+    theme: { label: "Frame", options: { dark: "Graphite", light: "Light" }, locked: "Your institution sets the theme, so you cannot change it here." },
     motion: { label: "Motion", hint: "Reduced motion turns off animations and sliding.", options: { system: "As the system", reduce: "Reduced" } },
     contrast: { label: "Contrast", hint: "Higher contrast strengthens quiet text and field edges.", options: { standard: "Standard", more: "Higher" } },
     spacing: { label: "Line and letter spacing", options: { standard: "Standard", wide: "Wider" } },
