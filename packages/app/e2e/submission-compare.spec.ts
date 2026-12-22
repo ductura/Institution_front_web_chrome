@@ -1,7 +1,7 @@
 // ED-OGL-26: "Usporedba predaja" as in the ogledni rad: two confirmed submissions, the changed paragraphs in one list and the arrows
 // between them, in both themes and at the four widths. Invented work, invented server.
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -47,6 +47,8 @@ for (const { width, theme } of [
     await expect(dialog.getByLabel("Poslije")).toHaveValue("6");
     const place = dialog.getByRole("status");
     await expect(place).toHaveText("Izmjena 1 od 12");
+    // The dialog opens while the theme is being set; its colours are measured once it has stopped fading in.
+    await settle(page);
     await axe(page, info, `usporedba-predaja-${width}-${theme}`);
 
     await dialog.getByRole("button", { name: "Prethodna izmjena" }).click();
@@ -67,6 +69,7 @@ for (const { width, theme } of [
     await dialog.getByRole("button", { name: "Dva lista usporedo" }).click();
     const sheets = page.getByRole("dialog", { name: "Usporedba usporedo" });
     await expect(sheets.getByText("Nepromijenjeni odlomak 1.", { exact: true }).first()).toBeVisible();
+    await settle(page);
     await axe(page, info, `usporedba-predaja-listovi-${width}-${theme}`);
     await page.keyboard.press("Escape");
     await expect(sheets).toHaveCount(0);
