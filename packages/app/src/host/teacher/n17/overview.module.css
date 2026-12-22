@@ -77,9 +77,9 @@
 }
 .exportRow a { background: color-mix(in srgb,var(--ink) 5%,transparent); }
 .taskActions a:first-child {
-  background: linear-gradient(180deg,#d6b97e,#c8aa6e);
-  color: #242422;
-  border-color: #c8aa6e;
+  background: linear-gradient(180deg,var(--action, #d6b97e),var(--action, #c8aa6e));
+  color: var(--action-ink, #242422);
+  border-color: var(--action, #c8aa6e);
 }
 :is(.exportRow,.taskActions) a:hover { filter: brightness(1.08); }
 .exports:is(:hover,:focus-visible) { color: var(--ink); }

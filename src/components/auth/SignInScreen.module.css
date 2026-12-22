@@ -202,8 +202,8 @@
   min-height: 56px;
   margin-top: 6px;
   padding: 10px 20px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--action, var(--accent));
+  color: var(--action-ink, var(--accent-ink));
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
@@ -211,8 +211,8 @@
 }
 
 .button:hover {
-  background: var(--accent-hover);
-  color: var(--accent-ink);
+  background: var(--action-hover, var(--accent-hover));
+  color: var(--action-ink, var(--accent-ink));
 }
 
 .aai {

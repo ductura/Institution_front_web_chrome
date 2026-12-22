@@ -201,14 +201,14 @@
 }
 
 .primary {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border: 1px solid var(--accent);
+  color: var(--action-ink, var(--accent-ink));
+  background: var(--action, var(--accent));
+  border: 1px solid var(--action, var(--accent));
 }
 
 .primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--action-hover, var(--accent-hover));
+  border-color: var(--action-hover, var(--accent-hover));
 }
 
 .button svg {
@@ -232,8 +232,8 @@
 }
 
 .button:disabled:hover {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--action, var(--accent));
+  border-color: var(--action, var(--accent));
 }
 
 .button:disabled:hover svg {

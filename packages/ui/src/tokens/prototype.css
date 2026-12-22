@@ -456,10 +456,10 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
   gap: var(--space-1h);
   min-height: var(--target);
   padding: 0 var(--space-3h);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--action, var(--accent));
   border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--action, var(--accent));
+  color: var(--action-ink, var(--accent-ink));
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui);
   text-align: center;
   text-decoration: none;
@@ -495,9 +495,9 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
 }
 
 .btn:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--accent-ink);
+  background: var(--action-hover, var(--accent-hover));
+  border-color: var(--action-hover, var(--accent-hover));
+  color: var(--action-ink, var(--accent-ink));
 }
 
 .btn.secondary {

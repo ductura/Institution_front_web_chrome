@@ -1,8 +1,8 @@
 .courses {
   /* TaskCardLink normally inherits these from TaskCard. Here its parent is CalmRow. */
-  --gold-1: #d6b97e;
-  --gold-2: #c8aa6e;
-  --gold-ink: #242422;
+  --gold-1: var(--action, #d6b97e);
+  --gold-2: var(--action, #c8aa6e);
+  --gold-ink: var(--action-ink, #242422);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --course-gold: #dec18a;
   --course-selected: #e7e7e5;

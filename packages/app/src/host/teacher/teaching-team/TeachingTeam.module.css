@@ -49,8 +49,8 @@
   padding-inline: 14px;
   gap: 10px;
   border-radius: 10px;
-  background: #dec18a;
-  color: #1b1913;
+  background: var(--action, #dec18a);
+  color: var(--action-ink, #1b1913);
   font: 550 14px/1.4 var(--ff-ui);
 }
 .create summary::-webkit-details-marker { display:none; }

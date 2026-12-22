@@ -31,7 +31,7 @@
   overflow-wrap: anywhere;
 }
 :global([data-theme=light]) .panel[data-studio-comments] {
-  --field-bg: #f4f3ef; --raised-bg: #fffefa; --send-bg: #866523; --send-ink: #fff; --send-hover: #765218;
+  --field-bg: #f4f3ef; --raised-bg: #fffefa; --send-bg: var(--action, #866523); --send-ink: var(--action-ink, #fff); --send-hover: var(--action-hover, #765218);
   --surface: #faf9f6; --tile: #fffefa; --fg: #22231f; --subtle: #4c4e47; --dim: #63645b;
   --stripe: #dfded7; --stroke: #d4d2c9; --active: #805b20; --count: #ebe9e1;
 }

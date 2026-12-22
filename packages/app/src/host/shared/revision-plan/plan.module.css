@@ -4,9 +4,9 @@
   --divider: var(--line, var(--edge));
   --soft: color-mix(in srgb, var(--tone) 9%, transparent);
   --secondary: var(--sub, var(--ink-2));
-  --plan-button: var(--btn, var(--ogl-btn, var(--tone)));
-  --plan-ink: var(--btn-text, var(--accent-ink));
-  --plan-hover: var(--btn-hover, var(--ogl-btn-hover, var(--tone)));
+  --plan-button: var(--btn, var(--ogl-btn, var(--action, var(--tone))));
+  --plan-ink: var(--btn-text, var(--action-ink, var(--accent-ink)));
+  --plan-hover: var(--btn-hover, var(--ogl-btn-hover, var(--action-hover, var(--tone))));
   --plan-field: var(--exercise-field, var(--field, transparent));
   container-type: inline-size;
   font: 400 .94rem/1.45 "Ductura UI", sans-serif;

@@ -164,17 +164,17 @@
 
 .primary,
 .primary:hover {
-  color: var(--accent-ink);
+  color: var(--action-ink, var(--accent-ink));
 }
 
 .primary {
-  background: var(--accent);
-  border: 1px solid var(--accent);
+  background: var(--action, var(--accent));
+  border: 1px solid var(--action, var(--accent));
 }
 
 .primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--action-hover, var(--accent-hover));
+  border-color: var(--action-hover, var(--accent-hover));
 }
 
 .outline {

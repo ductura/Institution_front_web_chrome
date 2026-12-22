@@ -14,9 +14,9 @@
 .chooser > *, .layout > *, .reader > * { min-width: 0; }
 .chooser select { font-size: 16px; width: 100%; text-overflow: ellipsis; min-height: 44px; }
 .chooser button, .actions a, .reader .mark {
-  background: #dec18a;
-  border: 1px solid #c8aa6e;
-  color: #242422;
+  background: var(--action, #dec18a);
+  border: 1px solid var(--action, #c8aa6e);
+  color: var(--action-ink, #242422);
   min-height: 44px;
   border-radius: 12px;
 }

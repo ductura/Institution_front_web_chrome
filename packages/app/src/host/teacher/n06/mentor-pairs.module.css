@@ -20,7 +20,7 @@
 .review button[data-tone="quiet"] { border-color: transparent; padding-inline: 7px; color: var(--subtle); }
 .review button[data-tone="primary"] { background: var(--cta); color: var(--on-cta); font-weight: 630; border-color: transparent; }
 .review button:not(:disabled):hover { background: var(--shade); }
-.review button[data-tone="primary"]:not(:disabled):hover { background: color-mix(in srgb, var(--cta) 85%, var(--fg)); }
+.review button[data-tone="primary"]:not(:disabled):hover { background: var(--action-hover, color-mix(in srgb, var(--cta) 85%, var(--fg))); }
 .review button:disabled { opacity: .42; cursor: default; }
 .review svg { flex: none; }
 .content {

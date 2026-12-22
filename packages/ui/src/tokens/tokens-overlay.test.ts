@@ -83,3 +83,40 @@ describe("tokens.css: the focus ring is a thin neutral line (no gold frame)", ()
     }
   });
 });
+
+describe("tokens.css: the main button is graphite in the light theme only (DIZ-GUMB-SVIJETLA)", () => {
+  const LIGHT = ':root[data-theme="light"]:not([data-editor-look])';
+  const NAMES = ["--action", "--action-ink", "--action-hover", "--action-glow"];
+  const action = rule(OVERLAY, LIGHT);
+  const shell = rule(GLOBALS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))');
+  const button = readFileSync(new URL("../components/Button.module.css", import.meta.url), "utf8");
+
+  it("keeps its text at 4.5:1 at rest and on hover, and the button at 3:1 on every light surface", () => {
+    for (const fill of ["--action", "--action-hover"]) {
+      expect(contrast(token(action, "--action-ink"), token(action, fill))).toBeGreaterThanOrEqual(4.5);
+      for (const surface of ["--ground", "--chrome", "--sheet", "--card", "--well"]) {
+        expect(contrast(token(action, fill), token(shell, surface))).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("sets it nowhere else, so the dark theme falls back to gold, and leaves --accent alone", () => {
+    expect(GLOBALS + read("prototype.css")).not.toMatch(/--action[a-z-]*:/);
+    expect(OVERLAY.match(/--action:/g)).toHaveLength(2);
+    expect(action).not.toContain("--accent");
+  });
+
+  it("gives the gold back in the editor's look and on a dark sheet in the light shell", () => {
+    const reset = rule(OVERLAY, '.sheet:not([data-sheet-theme="light"])');
+    for (const name of NAMES) expect([name, token(reset, name)]).toEqual([name, "initial"]);
+    expect(OVERLAY).toMatch(/\[data-editor-look\],\r?\n\.sheet:not\(\[data-sheet-theme="light"\]\) \{/);
+  });
+
+  it("paints both shared buttons, always with the gold as the fallback", () => {
+    for (const css of [button, read("prototype.css")]) {
+      expect(css).toContain("background: var(--action, var(--accent));");
+      expect(css).toContain("background: var(--action-hover, var(--accent-hover));");
+      expect(css).toContain("var(--action-ink, var(--accent-ink))");
+    }
+  });
+});

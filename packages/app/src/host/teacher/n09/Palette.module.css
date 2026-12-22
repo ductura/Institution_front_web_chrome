@@ -99,6 +99,11 @@
   --card: var(--rp-surface);
   --well: var(--rp-raised);
   --accent: var(--rp-accent);
+  /* The frame has its own light and dark, so its main button keeps the frame's gold. */
+  --action: initial;
+  --action-ink: initial;
+  --action-hover: initial;
+  --action-glow: initial;
 }
 
 .palette[data-palette] :global(.sheet[data-sheet-theme="light"]) {

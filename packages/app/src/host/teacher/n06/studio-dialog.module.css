@@ -199,9 +199,9 @@
   background: color-mix(in srgb,var(--active) 7%,var(--surface)); font-weight: 600;
 }
 .sample[data-studio-replay] a:first-of-type {
-  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-radius: 8px;
+  background: var(--action, var(--accent)); color: var(--action-ink, var(--accent-ink)); border-color: var(--action, var(--accent)); border-radius: 8px;
 }
-.sample[data-studio-replay] a:first-of-type:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.sample[data-studio-replay] a:first-of-type:hover { background: var(--action-hover, var(--accent-hover)); color: var(--action-ink, var(--accent-ink)); }
 .sample[data-studio-replay] a:hover { background: var(--cta); color: var(--on-cta); }
 .sample[data-studio-replay] svg { flex-shrink: 0; }
 @media (max-height: 495px) {

@@ -90,6 +90,29 @@
 }
 
 /*
+ * DIZ-GUMB-SVIJETLA (Daniel, 21 Dec 2026): in the light theme the main button
+ * is graphite with paper ink; gold stays for links, marks and selection, so
+ * --accent does not change. The dark theme sets no --action, so every main button
+ * reads `var(--action, var(--accent))` and keeps its gold there.
+ * `initial` gives the gold back in the editor's look (until its own files
+ * change) and on a dark sheet inside the light shell.
+ */
+:root[data-theme="light"]:not([data-editor-look]) {
+  --action: #2a2822;
+  --action-ink: #f7f3ea;
+  --action-hover: #45423a;
+  --action-glow: #2a282259;
+}
+
+[data-editor-look],
+.sheet:not([data-sheet-theme="light"]) {
+  --action: initial;
+  --action-ink: initial;
+  --action-hover: initial;
+  --action-glow: initial;
+}
+
+/*
  * Error text follows the sheet, never the shell (WCAG 1.4.3 on the paper).
  * Without these, a light sheet inside the dark shell inherits the dark
  * shell's light --error (#f0a08f) and the alert text falls below 4.5:1.

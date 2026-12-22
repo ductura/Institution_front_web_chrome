@@ -23,7 +23,7 @@
 }
 :global(html[data-theme="light"]) .frame {
   --surface: #faf9f6; --stage: #eeede8; --stripe: #dfded7; --active: #805b20; --fg: #22231f;
-  --subtle: #4c4e47; --dim: #63645b; --cta: #866523; --on-cta: #fff; --stroke: #d4d2c9;
+  --subtle: #4c4e47; --dim: #63645b; --cta: var(--action, #866523); --on-cta: var(--action-ink, #fff); --stroke: #d4d2c9;
 }
 .header, .rail, .panel, .dock { background: var(--surface); }
 .header {
@@ -57,6 +57,7 @@
 .header .plan { padding: 0 15px; height: 41px; border-radius: 9px; }
 .plan span { margin-left: -5px; }
 .plan b, .dock b { border-radius: 6px; font-size: .79rem; min-width: 20px; line-height: 20px; background: #30230920; }
+.plan b { background: color-mix(in srgb, currentColor 14%, transparent); }
 .workspace { display: grid; grid-template-columns: var(--left) minmax(0,1fr) var(--right); grid-template-rows: minmax(0,1fr); position: relative; }
 .rail, .panel, .scroll { min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .rail { border-right: 1px solid var(--stripe); }
@@ -317,8 +318,8 @@
 }
 @media (hover: hover) {
   .header .plan:hover, .dock .mobileComment:hover {
-    background: var(--accent-hover, var(--cta));
-    color: var(--accent-ink, var(--on-cta));
+    background: var(--action-hover, var(--accent-hover, var(--cta)));
+    color: var(--action-ink, var(--accent-ink, var(--on-cta)));
   }
   .toolbar button:enabled:hover, .panel .close:hover,
   .dock button:enabled:not(.mobileComment):hover {
