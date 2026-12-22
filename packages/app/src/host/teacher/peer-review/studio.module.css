@@ -16,7 +16,7 @@
   display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr);
   max-width: 1160px; margin: auto; padding: clamp(18px, 3vw, 40px) clamp(12px, 3vw, 36px) 60px;
 }
-.content h1 { margin: 0; font: 500 clamp(28px, 4vw, 42px)/1.1 "Ductura Display", Georgia, serif; }
+.content h1 { margin: 0; font: 500 clamp(28px, 4vw, 42px)/1.1 var(--ff-heading, "Ductura Display", Georgia, serif); }
 .content > p { margin: 0; max-width: 80ch; color: var(--subtle); }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .panels > section { box-sizing: border-box; background: var(--surface); border-color: var(--stripe); box-shadow: none; }

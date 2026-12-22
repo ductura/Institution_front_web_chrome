@@ -27,7 +27,7 @@
 
 .download h2 {
   position: relative;
-  font: 400 clamp(30px, 4.4vw, 44px)/1.15 var(--ff-display);
+  font: var(--fw-heading, 400) clamp(30px, 4.4vw, 44px)/1.15 var(--ff-display);
   letter-spacing: normal;
   margin: 0;
 }

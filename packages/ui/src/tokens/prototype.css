@@ -484,10 +484,10 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
   gap: var(--space-1h);
   min-height: var(--target);
   padding: 0 var(--space-3h);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--cta-fill, var(--accent));
   border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--cta-fill, var(--accent));
+  color: var(--cta-fill-ink, var(--accent-ink));
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui);
   text-align: center;
   text-decoration: none;
@@ -523,9 +523,9 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
 }
 
 .btn:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--accent-ink);
+  background: var(--cta-fill-hover, var(--accent-hover));
+  border-color: var(--cta-fill-hover, var(--accent-hover));
+  color: var(--cta-fill-ink, var(--accent-ink));
 }
 
 .btn.secondary {
@@ -1077,7 +1077,7 @@ fieldset.plain > legend {
 
 .ed-sheet h1 {
   margin: 0 0 6px;
-  font: 500 24px/1.3 var(--ff-display);
+  font: var(--fw-heading, 500) 24px/1.3 var(--ff-display);
   text-align: center;
 }
 

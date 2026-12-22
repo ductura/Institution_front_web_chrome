@@ -26,11 +26,11 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .course { padding: 20px 24px; gap: 10px; }
-.course h2, .card h2, .semester .course h3 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
+.course h2, .card h2, .semester .course h3 { margin: 0; font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 /* KOL-WEB-SEMESTAR (nacrt-kolegij): a semester heading over its course cards, with the count and the ECTS. */
 .semester { display: grid; gap: 12px; }
 .semesterHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.semesterHead h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
+.semesterHead h2 { margin: 0; font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 .semesterMeta { color: var(--ink-3); font-size: var(--fs-sm); }
 .center { text-align: center; justify-items: center; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
@@ -83,7 +83,7 @@
 
 /* Moji radovi: the list is grouped by state, each group under its own h2. */
 /* Every h2 on the page is the same: the group of cards and "Tko je gledao moj rad" (works-blocks .section > h2). */
-.groupTitle { margin: var(--space-5) 0 var(--space-3); font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
+.groupTitle { margin: var(--space-5) 0 var(--space-3); font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
 
 /* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule. The glass
    above stays for the Glass look only. */

@@ -24,7 +24,7 @@
   box-shadow: none;
 }
 .overview > section::before, .overview > section::after { content: none; }
-.overview h2 { font: 500 1.75rem/1.2 var(--ff-display); letter-spacing: -.025em; }
+.overview h2 { font: var(--fw-heading, 500) 1.75rem/1.2 var(--ff-display); letter-spacing: -.025em; }
 .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-2); }
 .back:is(:hover,:focus-visible) { color: var(--accent); }
 .table li[data-measure] {

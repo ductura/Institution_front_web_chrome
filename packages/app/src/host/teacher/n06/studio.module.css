@@ -23,7 +23,7 @@
 }
 :global(html[data-theme="light"]) .frame {
   --surface: #faf9f6; --stage: #eeede8; --stripe: #dfded7; --active: #805b20; --fg: #22231f;
-  --subtle: #4c4e47; --dim: #63645b; --cta: #866523; --on-cta: #fff; --stroke: #d4d2c9;
+  --subtle: #4c4e47; --dim: #63645b; --cta: var(--cta-fill, #866523); --on-cta: var(--cta-fill-ink, #fff); --stroke: #d4d2c9;
 }
 .header, .rail, .panel, .dock { background: var(--surface); }
 .header {
@@ -37,7 +37,7 @@
   font: 500 .935rem/1.3 "Ductura UI",sans-serif; text-decoration: none; border-radius: 8px;
 }
 .frame :is(button,a):focus-visible { outline: 2px solid var(--active); outline-offset: -2px; }
-.header .brand { font: 500 1.875rem/1 "Ductura Display",serif; letter-spacing: -.048em; gap: 8px; min-height: 40px; }
+.header .brand { font: 500 1.875rem/1 var(--ff-heading, "Ductura Display", serif); letter-spacing: -.048em; gap: 8px; min-height: 40px; }
 .identity { padding-left: var(--pad); }
 .brand span { padding-top: 4px; }
 .tabs { gap: 30px; padding-left: calc(var(--pad) + 2px); color: var(--subtle); }
@@ -320,8 +320,8 @@
 }
 @media (hover: hover) {
   .header .plan:hover, .dock .mobileComment:hover {
-    background: var(--accent-hover, var(--cta));
-    color: var(--accent-ink, var(--on-cta));
+    background: var(--cta-fill-hover, var(--accent-hover, var(--cta)));
+    color: var(--cta-fill-ink, var(--accent-ink, var(--on-cta)));
   }
   .toolbar button:enabled:hover, .panel .close:hover,
   .dock button:enabled:not(.mobileComment):hover {

@@ -89,7 +89,7 @@
 }
 
 .title {
-  font: 500 23px/29px var(--ff-display);
+  font: var(--fw-heading, 500) 23px/29px var(--ff-display);
   letter-spacing: -0.35px;
   color: var(--ink);
   overflow-wrap: anywhere;

@@ -18,7 +18,7 @@
 }
 
 .heading h1 {
-  font: 400 clamp(40px, 6vw, 84px)/1.04 var(--ff-display);
+  font: var(--fw-heading, 400) clamp(40px, 6vw, 84px)/1.04 var(--ff-display);
   letter-spacing: -0.02em;
   margin: 0;
   text-wrap: balance;
@@ -164,17 +164,17 @@
 
 .primary,
 .primary:hover {
-  color: var(--accent-ink);
+  color: var(--cta-fill-ink, var(--accent-ink));
 }
 
 .primary {
-  background: var(--accent);
-  border: 1px solid var(--accent);
+  background: var(--cta-fill, var(--accent));
+  border: 1px solid var(--cta-fill, var(--accent));
 }
 
 .primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--cta-fill-hover, var(--accent-hover));
+  border-color: var(--cta-fill-hover, var(--accent-hover));
 }
 
 .outline {

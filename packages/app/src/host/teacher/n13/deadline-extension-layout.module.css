@@ -19,9 +19,9 @@
   min-inline-size: 0;
 }
 .hero > div, .requestLine > div { flex: 1 1 10rem; min-width: 0; }
-.hero h1 { margin: 0; font: 480 calc(clamp(2rem,4.7vw,4rem) * var(--appearance-zoom,1))/1.12 var(--ff-display); letter-spacing: -.03em; }
+.hero h1 { margin: 0; font: var(--fw-heading, 480) calc(clamp(2rem,4.7vw,4rem) * var(--appearance-zoom,1))/1.12 var(--ff-display); letter-spacing: -.03em; }
 .hero p { margin: 12px 0 0; color: var(--ink-2); }
-.frame h2 { margin: 0; font: 480 calc(clamp(1.35rem,2.1vw,1.8rem) * var(--appearance-zoom,1))/1.25 var(--ff-display); }
+.frame h2 { margin: 0; font: var(--fw-heading, 480) calc(clamp(1.35rem,2.1vw,1.8rem) * var(--appearance-zoom,1))/1.25 var(--ff-display); }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .heading { min-height: 48px; margin-bottom: 12px; }
 .heading > :global(.field-pick) { min-width: 0; max-width: 100%; width: 225px; }

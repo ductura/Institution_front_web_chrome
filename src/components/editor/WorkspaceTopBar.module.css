@@ -76,9 +76,9 @@
    pressed, so "Predaja rada" is the one button that reads as an action. */
 .opt { border-color: transparent; color: var(--ink-2); }
 .opt:hover, .opt[aria-pressed="true"] { border-color: var(--rule-2); color: var(--ink); }
-.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.pri:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
-.pri:disabled:hover { background: var(--accent); border-color: var(--accent); }
+.pri { background: var(--cta-fill, var(--accent)); border-color: var(--cta-fill, var(--accent)); color: var(--cta-fill-ink, var(--accent-ink)); }
+.pri:hover { background: var(--cta-fill-hover, var(--accent-hover)); border-color: var(--cta-fill-hover, var(--accent-hover)); color: var(--cta-fill-ink, var(--accent-ink)); }
+.pri:disabled:hover { background: var(--cta-fill, var(--accent)); border-color: var(--cta-fill, var(--accent)); }
 .submit { display: flex; align-items: center; gap: 8px; }
 .note { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 /* ED-DIZ: "1 stvar prije predaje" repeats the count on the button, whose name already says it; the offline note stays. */
@@ -89,7 +89,7 @@
   font-size: 11.5px; font-weight: 600; text-align: center; line-height: 18px;
 }
 /* ED-DIZ: on the accent button the count is a solid chip in the accent's ink, readable on both sheets. */
-.pri .count, .pri .countN { background: var(--accent-ink); color: var(--accent); font-weight: 700; }
+.pri .count, .pri .countN { background: var(--cta-fill-ink, var(--accent-ink)); color: var(--cta-fill, var(--accent)); font-weight: 700; }
 .narrow { display: none; }
 .countN { display: none; }
 .countN::after { content: attr(data-count); }
@@ -222,7 +222,7 @@
 
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
-.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 Newsreader, var(--ff-manuscript); }
+.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 var(--ff-heading, Newsreader, var(--ff-manuscript)); }
 .wordmark { padding-top: 4px; letter-spacing: -.048em; }
 @media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark { display: none; } }
 .tabs { display: none; }

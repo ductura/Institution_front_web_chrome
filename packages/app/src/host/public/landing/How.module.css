@@ -620,7 +620,7 @@
 }
 
 .page h2 {
-  font: 400 24px/1.2 var(--ff-display);
+  font: 400 24px/1.2 var(--ff-work, var(--ff-display));
   letter-spacing: normal;
   color: #242422;
   margin: 0 0 6px;
@@ -635,7 +635,7 @@
 }
 
 .page h3 {
-  font: 400 19px/1.25 var(--ff-display);
+  font: 400 19px/1.25 var(--ff-work, var(--ff-display));
   letter-spacing: normal;
   color: #242422;
   margin: 22px 0 8px;
@@ -910,7 +910,7 @@
 }
 
 .steps h3 {
-  font: 400 23px var(--ff-display);
+  font: var(--fw-heading, 400) 23px var(--ff-display);
   letter-spacing: normal;
   color: var(--ink);
   margin: 0 0 8px;

@@ -1,7 +1,7 @@
 .dialog {
   --studio-bg: #191a1a; --studio-panel: #222323; --studio-line: #393a38; --studio-border: #474844;
   --studio-ink: #f6f5f0; --studio-sub: #c4c5c0; --studio-muted: #a9aaa5; --studio-gold: #e4c185;
-  --studio-hover: #343532; --studio-ui: "Ductura UI", sans-serif; --studio-display: "Ductura Display", Georgia, serif;
+  --studio-hover: #343532; --studio-ui: "Ductura UI", sans-serif; --studio-display: var(--ff-heading, "Ductura Display", Georgia, serif);
   position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
   padding: 0; margin: 0; border: 0; border-radius: 0; overflow: hidden;
   background: var(--studio-bg); color: var(--studio-ink); font: 400 15px/1.49 var(--studio-ui);
@@ -189,7 +189,7 @@
   background: var(--surface); color: var(--fg); font: inherit; font-size: 1rem;
 }
 .sample[data-studio-replay] :is(h2,p) { margin: 0; }
-.sample[data-studio-replay] h2 { font: 500 1.85rem/1.1 "Ductura Display",serif; }
+.sample[data-studio-replay] h2 { font: 500 1.85rem/1.1 var(--ff-heading, "Ductura Display", serif); }
 .sample[data-studio-replay] p { color: var(--subtle); }
 .sample[data-studio-replay] header { display: flex; justify-content: space-between; align-items: center; }
 .sample[data-studio-replay] button { display: grid; place-items: center; padding: 0; width: 44px; height: 44px; }
@@ -199,9 +199,9 @@
   background: color-mix(in srgb,var(--active) 7%,var(--surface)); font-weight: 600;
 }
 .sample[data-studio-replay] a:first-of-type {
-  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-radius: 8px;
+  background: var(--cta-fill, var(--accent)); color: var(--cta-fill-ink, var(--accent-ink)); border-color: var(--cta-fill, var(--accent)); border-radius: 8px;
 }
-.sample[data-studio-replay] a:first-of-type:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.sample[data-studio-replay] a:first-of-type:hover { background: var(--cta-fill-hover, var(--accent-hover)); color: var(--cta-fill-ink, var(--accent-ink)); }
 .sample[data-studio-replay] a:hover { background: var(--cta); color: var(--on-cta); }
 .sample[data-studio-replay] svg { flex-shrink: 0; }
 @media (max-height: 495px) {
@@ -213,7 +213,7 @@
   padding-bottom: calc(22px + env(safe-area-inset-bottom)); overscroll-behavior: contain;
 }
 .sample[data-practice] :is(h2,p) { margin: 0; }
-.sample[data-practice] h2 { font: 500 1.9rem/1.12 "Ductura Display", Georgia, serif; }
+.sample[data-practice] h2 { font: 500 1.9rem/1.12 var(--ff-heading, "Ductura Display", Georgia, serif); }
 .sample[data-practice] p { color: var(--subtle); line-height: 1.45; }
 .sample[data-practice] :is(a,button) { box-sizing: border-box; min-height: 44px; }
 .sample[data-practice] a {

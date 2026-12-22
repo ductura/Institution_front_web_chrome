@@ -90,7 +90,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .row:nth-child(n + 8) { animation-delay: 245ms; }
 .lead { grid-area: lead; display: grid; place-items: center; }
 .body { grid-area: body; display: grid; gap: 4px; min-width: 0; }
-.title { display: block; margin: 0; font: 500 23px/29px var(--ff-display); letter-spacing: -0.35px; color: var(--ink); overflow-wrap: anywhere; }
+.title { display: block; margin: 0; font: var(--fw-heading, 500) 23px/29px var(--ff-display); letter-spacing: -0.35px; color: var(--ink); overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: 13px; }
 .trail { grid-area: trail; display: grid; justify-items: end; gap: 2px; text-align: end; font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3); font-size: 12px; }
 .trail b { font: 550 14px/1.2 var(--ff-ui); color: var(--ink); }
@@ -152,7 +152,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .highlight > .body { gap: 6px; }
 .label { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 11px/1.2 var(--ff-ui); letter-spacing: 1.55px; text-transform: uppercase; color: var(--calm-tag); }
 .label svg { inline-size: 14px; block-size: 14px; }
-.highlight .title { font: 500 30px/35px var(--ff-display); letter-spacing: -0.6px; }
+.highlight .title { font: var(--fw-heading, 500) 30px/35px var(--ff-display); letter-spacing: -0.6px; }
 .highlight .meta { font: 450 14px/1.4 var(--ff-ui); color: var(--ink-2); }
 .highlight > .actions { justify-content: start; gap: 16px; }
 .highlight > .details { padding-block-start: 4px; }
