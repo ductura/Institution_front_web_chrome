@@ -36,6 +36,7 @@ function Page() {
     list.list.kind === "ok" ? createElement("section", null,
       createElement("ul", null, list.list.value.map((item) => createElement("li", { key: item }, item))),
       createElement("input", { defaultValue: "", "aria-label": "Unos" }),
+      createElement("input", { key: list.formKey, id: "draft", defaultValue: list.list.value[0] }),
       createElement("button", { id: "direct", onClick: () => void write() }, "Izravno"),
       createElement("button", { id: "opener", onClick: () => setOpen(true) }, "Ukloni")) : createElement("p", { id: "state" }, list.list.kind),
     createElement(ConfirmAction, {
@@ -129,6 +130,54 @@ describe("the list", () => {
       expect(reads, String(status)).toHaveLength(again);
       await read(ok("a"));
     }
+  });
+});
+
+describe("a form keyed by formKey", () => {
+  const draft = () => host.querySelector<HTMLInputElement>("#draft") as HTMLInputElement;
+  async function typeAndSend(answer: AnyAnswer | "lost") {
+    await mount();
+    await read(ok("a"));
+    draft().value = "moj unos";
+    await press(host.querySelector<HTMLElement>("#direct"));
+    await write(answer);
+    expect(draft().value).toBe("moj unos");
+  }
+
+  it("starts from what the server holds once the refresh after a success arrives", async () => {
+    await typeAndSend(yes);
+    await read(ok("s poslužitelja"));
+    expect(draft().value).toBe("s poslužitelja");
+    draft().value = "nov unos";
+    act(() => { void actions.refresh(); });
+    await read(ok("c"));
+    expect(draft().value).toBe("nov unos");
+  });
+
+  it.each([["409", no(409)], ["404", no(404)], ["a lost answer", "lost"]] as const)("keeps the input after %s, also when the refresh brings newer data", async (_, answer) => {
+    await typeAndSend(answer);
+    await read(ok("tuđe"));
+    expect(items()).toEqual(["tuđe"]);
+    expect(draft().value).toBe("moj unos");
+  });
+
+  it("keeps the input when the refresh after a success fails, and does not take it away at a later refresh", async () => {
+    await typeAndSend(yes);
+    await read({ kind: "unavailable" });
+    draft().value = "nastavak";
+    await press(button(t.reload));
+    await read(ok("s poslužitelja"));
+    expect(items()).toEqual(["s poslužitelja"]);
+    expect(draft().value).toBe("nastavak");
+  });
+
+  it("starts again also when a newer refresh overtakes the one after the success", async () => {
+    await typeAndSend(yes);
+    act(() => { void actions.refresh(); });
+    await read(ok("prvi"));
+    expect(draft().value).toBe("moj unos");
+    await read(ok("drugi"));
+    expect(draft().value).toBe("drugi");
   });
 });
 

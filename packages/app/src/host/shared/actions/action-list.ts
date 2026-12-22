@@ -20,6 +20,19 @@ export type ActionList<T> = {
   /** An action is being sent. */
   busy: boolean;
   refreshing: boolean;
+  /**
+   * The `key` of a form over the loaded data: it changes only when fresh data arrives after an action that was done,
+   * so the form then starts again from what the server holds. After a refusal (also 409), an unconfirmed write or a
+   * failed refresh it stays, and with it what the person typed:
+   *
+   *   const list = useActionList(readRules);
+   *   <ActionResult actions={list} />
+   *   {list.list.kind === "ok" && <RulesForm key={list.formKey} initial={list.list.value} disabled={list.busy || list.refreshing}
+   *     onSave={(draft) => list.act(() => settleWrite(() => save(draft, versionOf(list.list))))} />}
+   *
+   * The form takes its first draft from `initial` (useState) and the version from the newest value, not from the draft.
+   */
+  formKey: number;
   outcome: ShownOutcome | null;
   /** Reads again; true when the data is fresh. */
   refresh: () => Promise<boolean>;
@@ -35,12 +48,15 @@ export function useActionList<T>(read: () => Promise<ListRead<T>>): ActionList<T
   const [list, setList] = useState<ListState<T>>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [formKey, setFormKey] = useState(0);
   const [outcome, setOutcome] = useState<ShownOutcome | null>(null);
   const latest = useRef(read);
   useEffect(() => { latest.current = read; });
   const newest = useRef(0);
   const shown = useRef(0);
   const sending = useRef(false);
+  // An action was done and no read has answered since.
+  const written = useRef(false);
 
   const refresh = useCallback(async () => {
     const turn = ++newest.current;
@@ -49,6 +65,9 @@ export function useActionList<T>(read: () => Promise<ListRead<T>>): ActionList<T
     try { next = await latest.current(); } catch { next = { kind: "unavailable" }; }
     if (turn !== newest.current) return false;
     setRefreshing(false);
+    // A failed read ends it too: what is typed after it must not be lost to a later refresh.
+    if (written.current && next.kind === "ok") setFormKey((key) => key + 1);
+    written.current = false;
     setList((last) => {
       if (next.kind === "ok") return { kind: "ok", value: next.value, stale: false };
       // Signed out or without the right: the data must not stay on the screen.
@@ -69,6 +88,7 @@ export function useActionList<T>(read: () => Promise<ListRead<T>>): ActionList<T
     setBusy(false);
     const id = ++shown.current;
     setOutcome(result.kind === "refused" ? { ...result, id, texts } : { kind: result.kind, id, texts });
+    if (result.kind === "done") written.current = true;
     // The outcome is already known and shown; the refresh only brings the list up to it.
     if (result.kind !== "refused" || result.status === 404 || result.status === 409) void refresh();
     return result;
@@ -83,5 +103,5 @@ export function useActionList<T>(read: () => Promise<ListRead<T>>): ActionList<T
   }, [refresh]);
 
   const clear = useCallback(() => setOutcome(null), []);
-  return { list, busy, refreshing, outcome, refresh, act, check, clear };
+  return { list, busy, refreshing, formKey, outcome, refresh, act, check, clear };
 }
