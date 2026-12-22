@@ -107,6 +107,7 @@
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // ARH-C2: teacher.work-grade.put, teacher.work-rubric-mark-for-submission.put from Institution_server 2feb76cc (API 1.424.0).
+// ARH-D3: institution.legal-addendum-proposals.get, institution.legal-addendum-decision.post from Institution_server 2feb76cc9 (API 1.424.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -5945,5 +5946,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "request": { "id": string; "reasonId": "justified" | "technical" | "agreement" | null; "note": string; "proposedAt": string; "state": "pending" | "approved" | "declined" | "withdrawn"; "response": string | null; "createdAt": string; "decidedAt": string | null; "kind": "extension" | "late_exception" } }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unavailable";
+  };
+  "institution.legal-addendum-proposals.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "proposals": ({ "id": string; "institutionId": string; "institutionSlug": string; "institutionName": string | null; "language": "hr" | "en"; "version": number; "content": string; "contentSha256": string; "proposedAt": string; "effectiveAt": string; "ownProposal": boolean })[]; "unreadable": ({ "id": string; "institutionId": string | null; "institutionSlug": string | null; "institutionName": string | null; "ownProposal": boolean | null })[]; "truncated": boolean }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
+  };
+  "institution.legal-addendum-decision.post": {
+    params: { "id": string };
+    query: undefined;
+    body: { "approve": boolean };
+    success: { status: 200; body: { "id": string; "status": "approved" | "rejected"; "inForceAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "unavailable";
   };
 };

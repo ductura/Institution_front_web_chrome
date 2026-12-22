@@ -2,10 +2,13 @@
 // confirmation, and what is offered for an own or unreadable proposal. Made-up example data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ADDRESS = "/aplikacija/operater/pravni-dodaci";
-const ME = (account: string) => ({
-  roles: [], ...(account === "operator" ? { operator: true } : { appAdmin: true }),
+type Account = "operator" | "app_admin" | "institution_admin";
+const ME = (account: Account) => me({
+  roles: account === "institution_admin" ? [account] : [],
+  ...(account === "operator" ? { operator: true } : {}), ...(account === "app_admin" ? { appAdmin: true } : {}),
   displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" },
 });
 const refusal = (status: number, code: string) => ({ status, json: { error: code, code, messageKey: `errors.${code}`, status } });
@@ -22,7 +25,7 @@ const fresh = (over: object = {}) => ({
   posts: [] as string[], replies: [] as ReturnType<typeof refusal>[], lists: [] as ReturnType<typeof refusal>[], confirmed: true, ...over,
 });
 
-async function open(page: Page, fake: ReturnType<typeof fresh>, account = "app_admin") {
+async function open(page: Page, fake: ReturnType<typeof fresh>, account: Account = "app_admin") {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(account) }));
   // The operator's top row stays unanswered here.
   for (const path of ["health", "ready", "infrastructure/metrics**", "ops/sessions/live**", "ops/events**"]) {
@@ -64,7 +67,7 @@ const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
 
-for (const account of ["app_admin", "operator"]) {
+for (const account of ["app_admin", "operator"] as const) {
   test(`${account} reads the text and approves it after a confirmation`, async ({ page }) => {
     const fake = fresh();
     await open(page, fake, account);
@@ -174,9 +177,9 @@ test("a list that cannot be read offers another try", async ({ page }) => {
 
 test("the institution's administrator does not reach the page", async ({ page }) => {
   let reads = 0;
-  page.on("request", (request) => { if (request.url().includes("legal-addendum-proposals")) reads += 1; });
+  page.on("request", (request) => { if (request.url().includes("/legal-addendum/proposals")) reads += 1; });
   await open(page, fresh(), "institution_admin");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nemate ovlasti za ovaj prikaz");
   await expect(page.getByRole("list", { name: "Čekaju odluku" })).toHaveCount(0);
   expect(reads).toBe(0);
 });

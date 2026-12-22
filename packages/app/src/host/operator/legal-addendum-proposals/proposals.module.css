@@ -10,11 +10,6 @@
 .text { margin: 0; max-inline-size: 70ch; padding-block: 8px; color: var(--ink); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .about { margin: 0; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }
 
-/* Quiet text without a frame; the only gold button is in the dialog. The repeated class outranks the shared button in every state. */
-.quiet.quiet.quiet.quiet.quiet { min-block-size: 44px; min-inline-size: 44px; padding-inline: 0; border-color: transparent; background: none; white-space: nowrap; }
-.quiet.quiet.quiet.quiet.quiet:not(:focus-visible) { box-shadow: none; }
-.quiet.quiet:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
-
 /* The doubled class outranks the shared list's own rules. */
 .page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .page li.row.row:hover { background: none; }
