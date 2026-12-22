@@ -9,7 +9,7 @@ import { currentShell, setShell } from "../toolbar/view-menu.ts";
 
 const localStore = () => window.localStorage;
 const button: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", justifyContent: "center", minInlineSize: 28, minBlockSize: 24, padding: 0,
+  display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", inlineSize: 30, blockSize: 30, padding: 0,
   color: "inherit", background: "none", border: 0, borderRadius: "var(--radius-control)", cursor: "pointer",
 };
 
@@ -30,7 +30,7 @@ export function StatusTools({ exportOff }: { exportOff?: string } = {}) {
   const label = theme === "dark" ? t.statusThemeToLight : t.statusThemeToDark;
   return (
     <>
-      <i aria-hidden="true" style={{ alignSelf: "center", inlineSize: 1, blockSize: 14, background: "var(--rule)", flex: "none", marginInline: 4 }} />
+      <i aria-hidden="true" style={{ alignSelf: "center", inlineSize: 1, blockSize: 17, background: "var(--rule-2)", flex: "none", marginInline: 6 }} />
       <button type="button" style={button} title={label} aria-label={label} data-status-act="theme"
         onClick={() => setShell(document.documentElement, localStore, theme === "dark" ? "light" : "dark")}>
         <Icon name="SunMoon" size={15} />

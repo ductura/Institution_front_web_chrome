@@ -4,12 +4,16 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Fo
 
 import { homeText as t } from "./messages.hr";
 import { addStep, isPlanDay, MAX_STEP_LENGTH, MAX_STEPS, nextStep, progress, removeStep, setDay, setDone, type Step } from "./plan";
-import { changePlan, planSnapshot, readSuggestion, refreshPlan, serverPlanSnapshot, subscribePlan, withSuggestion } from "./plan-store";
+import { changePlan, planSnapshot, readSuggestion, refreshPlan, serverPlanSnapshot, subscribePlan, withSuggestion, type PlanStatus } from "./plan-store";
 import styles from "./TasksDesk.module.css";
 
 export type PlanState = {
   /** The page holds changes the server did not take (or could not read the plan): they last only while it is open. */
   readonly temporary: boolean;
+  /** Whether the plan was read: an empty list means "no steps" only when it is "ready" or "unsaved". */
+  readonly status: PlanStatus;
+  /** Reads the plan again after a failed read. */
+  retry: () => void;
   /** Unsaved text belongs to this task while its row stays mounted. */
   readonly draft: string;
   setDraft: (value: string) => void;
@@ -18,7 +22,8 @@ export type PlanState = {
   readonly last: Step | null;
   /** What the last request for an automatic plan came to, until the next edit. */
   readonly suggestion: SuggestOutcome | null;
-  add: (text: string) => void;
+  /** Adds a step, with its day (its own mini deadline) when one is given. */
+  add: (text: string, day?: string) => void;
   remove: (id: string) => void;
   toggle: (id: string, done: boolean) => void;
   /** Plans the step for a day (`YYYY-MM-DD`), or clears the day with null. The deadline never moves. */
@@ -55,9 +60,18 @@ export function usePlan(taskId: string): PlanState {
     steps: snap.steps,
     draft, setDraft,
     temporary: snap.status === "unsaved",
+    status: snap.status,
+    retry: () => { void refreshPlan(taskId); },
     last,
     suggestion,
-    add: (text) => { setLast(null); change((saved) => addStep(saved, text)); },
+    add: (text, day) => {
+      setLast(null);
+      change((saved) => {
+        const next = addStep(saved, text);
+        const added = next.length > saved.length ? next[next.length - 1] : undefined;
+        return added && day ? setDay(next, added.id, day) : next;
+      });
+    },
     remove: (id) => { setLast(null); change((saved) => removeStep(saved, id)); },
     toggle: (id, done) => { setLast(null); change((saved) => setDone(saved, id, done)); },
     schedule: (id, day) => { setLast(null); change((saved) => setDay(saved, id, day)); },

@@ -1,7 +1,8 @@
 // WEB-2131 (par-e-traka): the Croatian text of the toolbar's behaviour (customising, tool tips, the context
 // button, the quick tools on a phone, the text size, the right-click menu). Taken from INVENTAR-editor §2.6 (toolbar2, more2).
 export const toolbarBehaviourHr = {
-  more: "Više",
+  // The sample's name of the row's "⋯" (workspace.js renderTools).
+  more: "Svi alati i naredbe",
   underline: "Podcrtano",
   strike: "Precrtano",
   sub: "Indeks",
