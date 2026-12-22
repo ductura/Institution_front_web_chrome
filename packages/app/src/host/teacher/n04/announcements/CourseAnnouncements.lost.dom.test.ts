@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("../../../../../../../src/client/api", async (original) => ({ ...(await original<object>()), createApi: () => api }));
-import type { AnnouncementsReader } from "../../../student/courses/AnnouncementList";
-import { announcementOf } from "../../../student/courses/announcements";
 import CourseAnnouncements from "./CourseAnnouncements";
 import { serverPort } from "./model";
 
@@ -16,6 +14,7 @@ HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open"
 HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
 const GROUP = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e11";
 const uuid = (n: number) => `8b9c0d1e-2f3a-4b4c-9d5e-${String(n).padStart(12, "0")}`;
+type Reader = NonNullable<Parameters<typeof CourseAnnouncements>[0]["read"]>;
 type Row = { announcementId: string; groupId: string | null; title: string; body: string; authorId: string; correctsId: null; createdAt: string };
 
 let courses = 100;
@@ -49,8 +48,8 @@ afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.in
 
 const read = (async () => {
   if (hold) await hold;
-  return { kind: "ready", page: { announcements: stored.map((row) => announcementOf(row)!), nextBefore: null } };
-}) as unknown as AnnouncementsReader;
+  return { kind: "ready", page: { announcements: stored.map(({ authorId: _, ...shown }) => shown), nextBefore: null } };
+}) as unknown as Reader;
 
 async function mount(groupName?: string) {
   host = document.createElement("main");
