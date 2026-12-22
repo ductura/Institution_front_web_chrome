@@ -95,6 +95,25 @@ test("submissions: keyboard-only selection, dialog with the names, outcome per s
   await expect(count).toHaveText("Nitko nije odabran.");
 });
 
+for (const width of [1440, 1250, 1050, 400]) {
+  test(`submissions: the row checkbox is a target of at least 44 px at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await session(page);
+    await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
+    const box = page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" });
+    const target = page.locator("label").filter({ has: box });
+    await target.scrollIntoViewIfNeeded();
+    const area = (await target.boundingBox())!;
+    expect(area.width).toBeGreaterThanOrEqual(44);
+    expect(area.height).toBeGreaterThanOrEqual(44);
+    // Both outer edges select: neither the name nor the phone's back swipe covers the target.
+    await page.mouse.click(area.x + 1, area.y + area.height / 2);
+    await expect(box).toBeChecked();
+    await page.mouse.click(area.x + area.width - 1, area.y + area.height / 2);
+    await expect(box).not.toBeChecked();
+  });
+}
+
 test("submissions: the selection stays when the server does not answer, and the same key is sent again", async ({ page }) => {
   const sent = await session(page, "down");
   await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
