@@ -6,7 +6,8 @@
 // The text comes from work.version.get for the receipt's document and revision. When the document cannot be parsed
 // into the editor schema the plain renderer (submitted-text.ts) shows it; when the server does not answer the bar
 // stays and the text says so (never invented). Submitted slides are shown by SubmittedSlides; work.version.get answers
-// 503 for them today, so they are then read as the sheet summary reads a submitted sheet (evidence.open.post).
+// 503 for them today, so on a slides assignment they are then read as the sheet summary reads a submitted sheet
+// (evidence.open.post). A text work never takes that way.
 import { Editor } from "@tiptap/core";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -37,7 +38,7 @@ async function slidesOf(revision: number, text: string): Promise<Loaded> {
   return read.kind === "ready" ? { kind: "slides", document: read.document } : UNAVAILABLE;
 }
 
-/** The student's own submitted slides; without `start` the route only reads. Only the exact submitted revision counts. */
+/** The student's own submitted slides; without `start` the route starts no work. Only the exact submitted revision counts. */
 async function readOpenedSlides(assignmentId: string, documentId: string, revision: number): Promise<Loaded> {
   const answer = await createApi({ protocol: "1" })("evidence.open.post", { params: undefined, query: undefined, body: { assignmentId } });
   if (!answer.ok) return UNAVAILABLE;
@@ -49,10 +50,10 @@ async function readOpenedSlides(assignmentId: string, documentId: string, revisi
 }
 
 /** The submitted revision by the kind of the work: slides have no text nodes, so they are read by their own schema. */
-async function readLoaded(documentId: string, revision: number, assignmentId: string | undefined): Promise<Loaded> {
+async function readLoaded(documentId: string, revision: number, slidesOfAssignment: string | undefined): Promise<Loaded> {
   try {
     const answer = await createApi()("work.version.get", { params: { documentId, revision: String(revision) }, query: {}, body: undefined });
-    if (!answer.ok && answer.status === 503 && assignmentId !== undefined) return await readOpenedSlides(assignmentId, documentId, revision);
+    if (!answer.ok && answer.status === 503 && slidesOfAssignment !== undefined) return await readOpenedSlides(slidesOfAssignment, documentId, revision);
     if (!answer.ok || !("document" in answer.body)) return UNAVAILABLE;
     if (answer.body.documentKind === "slides") return await slidesOf(revision, answer.body.document);
     const raw: unknown = JSON.parse(answer.body.document);
@@ -142,10 +143,12 @@ function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedE
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId, showToolbar = true, onEditor, onWordCount }: {
+export function SubmittedWork({ documentId, revision, assignmentId, slides = false, showToolbar = true, onEditor, onWordCount }: {
   documentId: string | undefined;
   revision: number | undefined;
   assignmentId?: string;
+  /** The assignment asks for slides. */
+  slides?: boolean;
   /** The shared workspace already supplies the locked toolbar. */
   showToolbar?: boolean;
   onEditor?: (editor: Editor | null) => void;
@@ -156,11 +159,11 @@ export function SubmittedWork({ documentId, revision, assignmentId, showToolbar 
   useEffect(() => {
     if (documentId === undefined || revision === undefined) { setShown({ kind: "unavailable" }); return; }
     let live = true;
-    void readLoaded(documentId, revision, assignmentId).then((loaded) => {
+    void readLoaded(documentId, revision, slides ? assignmentId : undefined).then((loaded) => {
       if (live) setShown(loaded);
     });
     return () => { live = false; };
-  }, [documentId, revision, assignmentId]);
+  }, [documentId, revision, assignmentId, slides]);
 
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);

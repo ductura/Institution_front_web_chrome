@@ -6,10 +6,14 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const calls: string[] = [];
 const answer: { value: unknown; opened: unknown; style: unknown } = { value: null, opened: undefined, style: { ok: false, status: 503 } };
 vi.mock("../../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  createApi: () => async (route: string) => (route === "student.text-check-config.get" ? answer.style : route === "evidence.open.post" ? answer.opened : answer.value),
+  createApi: () => async (route: string) => {
+    calls.push(route);
+    return route === "student.text-check-config.get" ? answer.style : route === "evidence.open.post" ? answer.opened : answer.value;
+  },
 }));
 
 import { slidesRevisionZeroDocument, slidesSnapshotText, type SlidesDocument } from "../../../../../editor-core/src/slides/index";
@@ -49,11 +53,11 @@ describe("submittedBlocksOf", () => {
 describe("SubmittedWork", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
-  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string) => {
+  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string, slides?: boolean) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId })); });
+    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId, slides })); });
     return host;
   };
 
@@ -146,8 +150,8 @@ describe("SubmittedWork", () => {
     schemaVersion: 1,
     slides: [
       { id: "11111111-1111-4111-8111-111111111111", layout: "title", blocks: [
-        { id: "22222222-2222-4222-8222-222222222222", slot: "title", type: "heading", text: "Izmišljena prezentacija" }] },
-      { id: "33333333-3333-4333-8333-333333333333", layout: "titleContent", notes: "Izmišljena bilješka", blocks: [
+        { id: "22222222-2222-4222-8222-222222222222", slot: "title", type: "heading", text: "Prezentacija za provjeru" }] },
+      { id: "33333333-3333-4333-8333-333333333333", layout: "titleContent", notes: "Bilješka uz drugi slajd", blocks: [
         { id: "44444444-4444-4444-8444-444444444444", slot: "title", type: "heading", text: "Drugi naslov" },
         { id: "55555555-5555-4555-8555-555555555555", slot: "body", type: "list", items: ["Prva stavka", "Druga stavka"] }] },
     ],
@@ -160,13 +164,13 @@ describe("SubmittedWork", () => {
     const host = await mount("izmisljeni-rad-0004", 5);
     await settle();
     expect(host.textContent).not.toContain("ne može pročitati");
-    expect(host.querySelector("section")?.textContent).toContain("Izmišljena prezentacija");
+    expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
     const choices = [...host.querySelectorAll("nav button")] as HTMLButtonElement[];
     expect(choices.map((b) => b.getAttribute("aria-current"))).toEqual(["true", null]);
     act(() => choices[1]!.click());
     const slide = host.querySelector("section")!;
     expect(slide.textContent).toContain("Drugi naslov");
-    expect(slide.textContent).toContain("Izmišljena bilješka");
+    expect(slide.textContent).toContain("Bilješka uz drugi slajd");
     expect([...slide.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Prva stavka", "Druga stavka"]);
     // Nothing on the page can change the slides, and the text tools and word count do not belong to them.
     expect(host.querySelectorAll("input, textarea, [contenteditable], [role=textbox]")).toHaveLength(0);
@@ -194,10 +198,10 @@ describe("SubmittedWork", () => {
   it("reads the submitted slides from the student's own work when the revision cannot be served", async () => {
     answer.value = { ok: false, status: 503, code: "unavailable" };
     answer.opened = opened();
-    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak");
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak", true);
     await settle();
     expect(host.textContent).not.toContain("ne može pročitati");
-    expect(host.querySelector("section")?.textContent).toContain("Izmišljena prezentacija");
+    expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
   });
   it.each([
     ["another revision", { currentRevision: 6 }],
@@ -207,9 +211,19 @@ describe("SubmittedWork", () => {
   ])("never shows %s as the submitted slides", async (_name, over) => {
     answer.value = { ok: false, status: 503, code: "unavailable" };
     answer.opened = opened(over);
-    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak");
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak", true);
     await settle();
     expect(host.querySelector("section")).toBeNull();
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+  });
+  it("does not open the work when a text revision cannot be served", async () => {
+    answer.value = { ok: false, status: 503, code: "unavailable" };
+    answer.opened = opened();
+    calls.length = 0;
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak");
+    await settle();
+    expect(calls).toContain("work.version.get");
+    expect(calls).not.toContain("evidence.open.post");
     expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
   });
 });
