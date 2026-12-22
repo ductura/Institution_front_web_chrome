@@ -8,6 +8,7 @@ import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { retentionMessages as t } from "./messages.hr";
 
 /** The catalogue text for an answer: the page never shows a raw server code. */
@@ -66,7 +67,7 @@ function useHolds() {
     setNote("");
     const out = await call();
     if (out.kind === "ok") setNote(done);
-    else setActionError(out.kind === "denied" ? denied : say(out.kind));
+    else setActionError(out.kind === "denied" ? denied : out.kind === "unknown" && out.why !== undefined ? actionsHr.afterUnknown[out.why] : say(out.kind));
     // A stale answer means the list is out of date; an ok answer changed it, an unknown one may have. Read it again either way.
     if (out.kind === "ok" || out.kind === "stale" || out.kind === "unknown") await read();
     setBusy(false);

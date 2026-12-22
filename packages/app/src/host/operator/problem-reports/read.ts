@@ -1,6 +1,7 @@
 import { problemReportsMessages as t } from "./messages.hr";
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 import { sendWithKey } from "../../shared/actions/request-key";
+import { whyAfterUnknown, type AfterUnknown } from "../../shared/actions/write-outcome";
 
 const LIST = "support.problem-reports.get";
 const STATUS = "support.problem-report-status.post";
@@ -39,12 +40,13 @@ export async function setReportStatus(reference: string, status: ReportStatus, o
 }
 
 const OPEN_INCIDENT = "ops.incidents.post";
-export type EscalateResult = { kind: "opened"; incidentId: string } | { kind: "denied" | "unavailable" | "unknown" };
+export type EscalateResult = { kind: "opened"; incidentId: string } | { kind: "denied" | "unavailable" } | { kind: "unknown"; why?: AfterUnknown };
 
 /**
  * Escalates one report into an incident (state "investigating"). Only the reference and the category go
  * into the incident's note: the student's own description never leaves the report (PRODUCT §5).
  * `unknown`: the incident may have been opened; the same report escalated again carries the same request key.
+ * `why`: this request was refused, but an earlier one with the same key may have opened it.
  */
 export async function escalateReport(reference: string, categoryLabel: string, options?: ApiOptions): Promise<EscalateResult> {
   const body = { institutionId: null, alarmId: null, state: "investigating", note: incidentNote(reference, categoryLabel), publicMessage: null } as const;
@@ -52,6 +54,8 @@ export async function escalateReport(reference: string, categoryLabel: string, o
     createApi(options)(OPEN_INCIDENT, { params: undefined, query: undefined, body: { ...body, requestKey } }));
   if (outcome.kind === "done") return { kind: "opened", incidentId: outcome.result.body.incidentId };
   if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  const why = whyAfterUnknown(outcome);
+  if (why !== undefined) return { kind: "unknown", why };
   return { kind: outcome.status === 401 || outcome.status === 403 ? "denied" : "unavailable" };
 }
 

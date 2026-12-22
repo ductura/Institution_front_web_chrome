@@ -55,9 +55,11 @@ describe("questionnaire port", () => {
       .mockResolvedValueOnce(Response.json({ error: "conflict" }, { status: 409 }))
       .mockResolvedValueOnce(down())
       .mockResolvedValueOnce(down());
-    const kinds: string[] = [];
-    for (const value of ["ne", "ne", "ne", "ne", "da"]) kinds.push((await port.addSheet(id, [{ questionId: q1, value }])).kind);
-    expect(kinds).toEqual(["unknown", "unknown", "conflict", "unknown", "unknown"]);
+    const results: unknown[] = [];
+    for (const value of ["ne", "ne", "ne", "ne", "da"]) results.push(await port.addSheet(id, [{ questionId: q1, value }]));
+    const unknown = { kind: "unknown" };
+    // The refusal answers only the third request; one of the first two may have written the sheet.
+    expect(results).toEqual([unknown, unknown, { kind: "unknown", why: "other" }, unknown, unknown]);
     const keys = sent(transport).map(([, , body]) => (body as { requestKey: string }).requestKey);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).toBe(keys[0]);
@@ -77,7 +79,7 @@ describe("questionnaire port", () => {
     expect((await port.read(id)).kind).toBe("signedOut");
     expect((await port.read(id)).kind).toBe("notFound");
     expect((await port.setState(id, "closed")).kind).toBe("conflict");
-    expect((await port.addSheet(id, [{ questionId: q1, value: "da" }])).kind).toBe("invalid");
+    expect((await port.addSheet(id, [{ questionId: q1, value: "prvi put" }])).kind).toBe("invalid");
     expect((await port.list(course)).kind).toBe("unavailable");
     expect((await port.list(course)).kind).toBe("unavailable");
   });

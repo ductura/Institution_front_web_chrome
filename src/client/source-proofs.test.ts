@@ -141,9 +141,18 @@ describe("uploadProof", () => {
       [json(403, {}), { kind: "greska", code: "forbidden" }],
       [json(503, {}), { kind: "nepoznato" }],
     ];
-    for (const [res, expected] of answers) {
-      expect(await uploadProof(A, S, { image: jpeg(), page: "14" }, { baseUrl: BASE, transport: recorder(() => res).transport })).toEqual(expected);
+    // A page of its own for each answer: a refusal after an unknown answer to the same proof stays unknown.
+    for (const [i, [res, expected]] of answers.entries()) {
+      expect(await uploadProof(A, S, { image: jpeg(), page: String(100 + i) }, { baseUrl: BASE, transport: recorder(() => res).transport })).toEqual(expected);
     }
+  });
+
+  it("a refusal after a lost answer stays unknown: the first attempt may have saved the proof; 401 still asks to sign in", async () => {
+    const send = (page: string, status: number) => uploadProof(A, S, { image: jpeg(), page }, { baseUrl: BASE, transport: recorder(() => json(status, {})).transport });
+    expect(await send("201", 503)).toEqual({ kind: "nepoznato" });
+    expect(await send("201", 422)).toEqual({ kind: "nepoznato" });
+    expect(await send("202", 503)).toEqual({ kind: "nepoznato" });
+    expect(await send("202", 401)).not.toEqual({ kind: "nepoznato" });
   });
 });
 

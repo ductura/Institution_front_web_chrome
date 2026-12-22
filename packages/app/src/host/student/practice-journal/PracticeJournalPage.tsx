@@ -8,6 +8,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { hostText } from "../../../text";
 import styles from "./journal.module.css";
 import { StudentConfirmation } from "../StudentConfirmation";
@@ -239,7 +240,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     if (outcome.kind === "unknown") {
       // Keep the form mounted during an outage and carry the check with this placement's draft.
       edit({ ...draft, unconfirmed: sent });
-      setNote({ tone: "alert", text: t.unknown });
+      setNote({ tone: "alert", text: outcome.why === undefined ? t.unknown : actionsHr.afterUnknown[outcome.why] });
       return;
     }
     if (outcome.kind === "saved") {

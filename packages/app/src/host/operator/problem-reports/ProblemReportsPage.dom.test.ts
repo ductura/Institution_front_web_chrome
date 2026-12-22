@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PAGES, PROBLEM_REPORTS, type Page } from "../../../routes";
 import { HostContext } from "../../context";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { problemReportsMessages as t } from "./messages.hr";
 import ProblemReportsPage from "./ProblemReportsPage";
 
@@ -105,6 +106,20 @@ describe("Prijave problema: pretinac operatera", () => {
     expect(text()).toContain("Nije poznato je li incident");
     expect(text()).not.toContain("nije otvoren");
     expect(text()).not.toContain("je eskalirana");
+  });
+
+  it("odbijanje nakon izgubljenog odgovora ne tvrdi da incident nije otvoren", async () => {
+    const lone = { truncated: false, reports: [report(4, "technical", "received")] };
+    let writes = 0;
+    stub((key) => key.startsWith("GET") ? Response.json(lone) : new Response("{}", { status: ++writes === 1 ? 503 : 422 }));
+    await mount();
+    for (let press = 0; press < 2; press++) {
+      await act(async () => { button(t.escalate)[0]!.click(); });
+      await settle();
+    }
+    expect(writes).toBe(2);
+    expect(text()).toContain(actionsHr.afterUnknown.other);
+    expect(text()).not.toContain("nije otvoren");
   });
 
   it("promjena stanja pokazuje novo stanje tek nakon odgovora", async () => {

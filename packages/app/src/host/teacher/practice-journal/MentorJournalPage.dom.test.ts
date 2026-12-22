@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { mentorJournalText as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -209,6 +210,25 @@ describe("MentorJournalPage in the browser", () => {
     });
     await submit(form);
     expect(text()).toContain(t.openUnknown);
+    expect(text()).not.toContain(t.opened);
+  });
+
+  it("a refused opening after a lost answer says the first attempt may have opened it", async () => {
+    let writes = 0;
+    const d = apiOf({ "practice.placements.get": () => ok({ placements: [] }), "practice.placements.post": () => ++writes === 1 ? fail(503, "unavailable") : fail(422, "invalid_input") });
+    await render(d.call);
+    const form = forms()[0]!;
+    await act(async () => {
+      setValue(form.querySelector("select")!, "m1");
+      const inputs = form.querySelectorAll("input");
+      setValue(inputs[0]!, "Ogledna druga d.o.o.");
+      setValue(inputs[1]!, "2. 3. 2026.");
+      setValue(inputs[3]!, "30. 6. 2026.");
+    });
+    await submit(form);
+    await submit(form);
+    expect(writes).toBe(2);
+    expect(text()).toContain(actionsHr.afterUnknown.other);
     expect(text()).not.toContain(t.opened);
   });
 

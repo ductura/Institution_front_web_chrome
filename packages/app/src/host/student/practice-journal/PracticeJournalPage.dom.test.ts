@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { practiceJournalText as t } from "./messages.hr";
 
 const push = vi.hoisted(() => vi.fn());
@@ -215,6 +216,24 @@ describe("PracticeJournalPage in the browser", () => {
     expect(text()).toContain(t.savedCorrection);
     expect(host.querySelector("textarea")!.value).toBe("Odvojeni nacrt");
     expect(guarded()).toBe(true);
+  });
+
+  it("a refusal after a lost answer keeps the draft and does not say the entry was not saved", async () => {
+    let writes = 0;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [], signoffs: [] }),
+      "practice.entries.post": () => ++writes === 1 ? { ok: false, code: "unavailable", status: 503 } : { ok: false, code: "conflict", status: 409 },
+    });
+    await render(d.call);
+    await typeEntry("Nacrt izgubljenog odgovora");
+    await click(t.save);
+    expect(text()).toContain(t.unknown);
+    await click(t.check);
+    await click(t.save);
+    expect(writes).toBe(2);
+    expect(text()).toContain(actionsHr.afterUnknown.other);
+    expect(host.querySelector("textarea")!.value).toBe("Nacrt izgubljenog odgovora");
   });
 
   it("adjusts an open confirmation when the keyboard moves and does not follow pinch zoom", async () => {

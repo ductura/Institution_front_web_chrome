@@ -543,6 +543,13 @@ describe("notes (TODO(ugovor))", () => {
     expect(await keyOf("Druga ogledna napomena.")).not.toBe(second);
   });
 
+  it("a note refused after a lost answer stays unknown: the first attempt may have written it", async () => {
+    const calls: Parameters<LocalCall>[] = [];
+    const lost = await addNote(local(503, null, calls), ASSIGNMENT, "Treća ogledna napomena.");
+    expect(await addNote(local(422, null, calls), ASSIGNMENT, "Treća ogledna napomena.")).toEqual(lost);
+    expect(await addNote(local(422, null, calls), ASSIGNMENT, "Četvrta ogledna napomena.")).not.toEqual(lost);
+  });
+
   it.each([["empty", ""], ["blank", " \n\t "], ["601 characters", "a".repeat(NOTE_MAX + 1)]])(
     "does not send %s text", async (_, text) => {
       const calls: Parameters<LocalCall>[] = [];

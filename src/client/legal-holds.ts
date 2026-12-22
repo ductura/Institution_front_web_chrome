@@ -9,7 +9,7 @@
 
 import { createApi, type ApiOptions, type ApiResult } from "./api";
 import { sendWithKey } from "../../packages/app/src/host/shared/actions/request-key";
-import { settleWrite } from "../../packages/app/src/host/shared/actions/write-outcome";
+import { settleWrite, whyAfterUnknown, type AfterUnknown } from "../../packages/app/src/host/shared/actions/write-outcome";
 
 type ListBody = Extract<ApiResult<"institution.legal-holds.get">, { ok: true }>["body"];
 type WireHold = ListBody["holds"][number];
@@ -29,9 +29,10 @@ export type LegalHoldsOutcome = { kind: "ok"; holds: readonly LegalHoldRow[] } |
 /**
  * `invalid`: the server refused the values (422); `stale`: the hold is gone or already released
  * (404, 409 on release); `missingSubject`: the institution has no such subject (404 on place);
- * `unknown`: no answer says whether the server wrote it (a broken connection, 5xx).
+ * `unknown`: no answer says whether the server wrote it (a broken connection, 5xx);
+ * with `why`, this request was refused but an earlier one with the same key may have been written.
  */
-export type LegalHoldActionOutcome = { kind: "ok" } | { kind: FailedKind | "invalid" | "stale" | "missingSubject" | "unknown" };
+export type LegalHoldActionOutcome = { kind: "ok" } | { kind: FailedKind | "invalid" | "stale" | "missingSubject" } | { kind: "unknown"; why?: AfterUnknown };
 
 function failed(status: number): FailedKind {
   if (status === 401) return "signedOut";
@@ -78,7 +79,9 @@ export async function placeLegalHold(
   const outcome = await sendWithKey("institution.legal-holds.post", content, (requestKey) =>
     createApi(options)("institution.legal-holds.post", { params: undefined, query: undefined, body: { ...content, requestKey } }));
   if (outcome.kind === "done") return { kind: "ok" };
-  return outcome.kind === "unconfirmed" ? { kind: "unknown" } : actionFailure(outcome.status, "missingSubject");
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  const why = whyAfterUnknown(outcome);
+  return why === undefined ? actionFailure(outcome.status, "missingSubject") : { kind: "unknown", why };
 }
 
 /** Releases the hold `id` with a reason. */

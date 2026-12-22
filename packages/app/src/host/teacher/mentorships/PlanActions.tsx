@@ -7,6 +7,7 @@ import { Button, Dialog, Select, TextField } from "@ductura/ui";
 import { useRef, useState } from "react";
 
 import { zagrebInstant } from "../../../../../../src/lib/i18n/zagreb";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { mentorPlanText } from "./messages.hr";
 import { addStage, applyTemplate, planCall, type PlanCall, type PlanOutcome, type Submits } from "./plan-actions";
 
@@ -15,6 +16,7 @@ type Note = { tone: "status" | "alert"; text: string };
 
 /** The page's sentence for an outcome; `saved` names what was done. */
 export function outcomeNote(outcome: PlanOutcome, saved: string): Note {
+  if (typeof outcome === "object") return { tone: "alert", text: actionsHr.afterUnknown[outcome.unknown] };
   switch (outcome) {
     case "saved": return { tone: "status", text: saved };
     case "conflict": return { tone: "alert", text: t.conflict };
@@ -49,7 +51,7 @@ export function PlanActions({ documentId, onChanged, onSignedOut, call = planCal
     setBusy(false);
     if (outcome === "signedOut") { onSignedOut(); return; }
     const said = outcomeNote(outcome, saved);
-    if (outcome === "unknown" || outcome === "invalid") { setError(outcome === "unknown" ? unknown : said.text); return; }
+    if (typeof outcome === "object" || outcome === "unknown" || outcome === "invalid") { setError(outcome === "unknown" ? unknown : said.text); return; }
     setOpen(null);
     setNote(said);
     if (outcome === "saved") { setTitle(""); setDue(""); setSubmits("current_version"); }

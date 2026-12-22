@@ -82,4 +82,14 @@ describe("eskalacija prijave u incident", () => {
     expect(keys[1]).toBe(keys[0]);
     expect(new Set(keys).size).toBe(3);
   });
+
+  it("a refusal after a lost answer stays unknown: the first attempt may have opened the incident", async () => {
+    const send = (reference: string, status: number) => escalateReport(reference, "x", { baseUrl, fetchImpl: async () => Response.json({}, { status }) });
+    for (const [reference, status, why] of [["PR-00000000C1", 422, "other"], ["PR-00000000C2", 403, "denied"]] as const) {
+      await expect(send(reference, 503)).resolves.toEqual({ kind: "unknown" });
+      await expect(send(reference, status)).resolves.toEqual({ kind: "unknown", why });
+    }
+    await send("PR-00000000C3", 503);
+    await expect(send("PR-00000000C3", 401)).resolves.toEqual({ kind: "unknown", why: "signedOut" });
+  });
 });

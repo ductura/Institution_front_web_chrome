@@ -10,6 +10,7 @@ import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { courseSlot } from "../../student/home/desk";
 import { leafOf } from "../../student/home/taskCard";
 import { LoadAlert } from "../../states/States";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { exportPath } from "../questionnaire-export/model";
 import { questionnairePort, type Failure, type QuestionnairePort } from "./port";
 import {
@@ -249,7 +250,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       const result = await port.addSheet(questionnaire.id, answers);
       if (result.kind === "ready") { setSheetNotice({ error: false, label: text.manualSaved }); setSheetRound((n) => n + 1); void reload(); }
       // It may have been written: the form keeps the answers and the list shows the server's count.
-      else if (result.kind === "unknown") { setSheetNotice({ error: true, label: text.manualUnknown }); void reload(); }
+      else if (result.kind === "unknown") { setSheetNotice({ error: true, label: result.why === undefined ? text.manualUnknown : actionsHr.afterUnknown[result.why] }); void reload(); }
       else {
         if (result.kind === "signedOut") onSignedOut();
         setSheetNotice({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.manualConflict : failureText(result.kind) });

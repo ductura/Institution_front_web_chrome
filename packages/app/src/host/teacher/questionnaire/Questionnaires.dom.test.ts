@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { QuestionnairePanel } from "./Questionnaires";
 import { questionnaireMessages as text } from "./messages.hr";
 import type { Failure, QuestionnairePort, Result } from "./port";
@@ -204,6 +205,16 @@ describe("questionnaire panel", () => {
     await click(text.manualSubmit);
     expect(addSheet).toHaveBeenCalledWith(qid, [{ questionId: q1, value: "da" }, { questionId: q2, value: 4 }]);
     expect(host!.textContent).toContain(text.manualSaved);
+  });
+
+  it("a sheet refused after a lost answer says the first attempt may have saved it", async () => {
+    await show(fake({ addSheet: async () => ({ kind: "unknown", why: "other" }), list: async () => ready([item("open")]), read: async () => ready(full("open")) }));
+    await click(text.actionFor(text.manual, item("open").title));
+    await type(field("2. Koliko ste zadovoljni?"), "3");
+    await click(text.manualSubmit);
+    expect(host!.textContent).toContain(actionsHr.afterUnknown.other);
+    expect(host!.textContent).not.toContain(text.manualSaved);
+    expect(host!.textContent).not.toContain(text.manualConflict);
   });
 
   it("a rejected sheet is not reported as saved", async () => {

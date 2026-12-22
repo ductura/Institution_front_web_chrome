@@ -173,7 +173,8 @@ export async function uploadProof(
   try {
     const content = { imageBase64: await fileBase64(draft.image), page, note };
     const answer = await answerWithKey(`student.source-proofs.post:${assignmentId}:${sourceId}`, content, send, { expected: (sent) => sent.proof !== null });
-    if (!answer.ok) return failure(answer.status);
+    // Refused after an attempt whose outcome is unknown: that attempt may have saved the proof.
+    if (!answer.ok) return answer.unconfirmed && answer.status !== 401 ? UNKNOWN : failure(answer.status);
     return answer.proof === null ? UNKNOWN : { kind: "ok", proof: answer.proof };
   } catch {
     return UNKNOWN;

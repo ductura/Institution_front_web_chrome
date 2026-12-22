@@ -79,4 +79,9 @@ describe("addEntry", () => {
     for (const change of [{ date: "2026-04-11" }, { hours: 3 }, { text: "Drugi ogledni zapis" }, { correctsEntryId: "e1" }]) keys.push(await send({ ...ENTRY, ...change } as typeof ENTRY, down));
     expect(new Set(keys).size).toBe(6);
   });
+  it.each([[409, "conflict", "other"], [403, "forbidden", "denied"]] as const)("a %i after a lost answer stays unknown: the first attempt may have saved the entry", async (status, code, why) => {
+    const entry = { ...ENTRY, text: `Ogledni zapis ${status}` };
+    expect(await addEntry(api(fail(503, "unavailable")), "p8", entry)).toEqual({ kind: "unknown" });
+    expect(await addEntry(api(fail(status, code)), "p8", entry)).toEqual({ kind: "unknown", why });
+  });
 });

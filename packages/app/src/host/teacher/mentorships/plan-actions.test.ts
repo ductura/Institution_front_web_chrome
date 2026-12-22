@@ -28,6 +28,10 @@ describe("plan writes (WEB-NF6-ETAPE, MK-6)", () => {
     expect(planOutcome({ ok: false, status: 422, code: "invalid_input" })).toBe("invalid");
     expect(planOutcome({ ok: false, status: 503, code: "unavailable" })).toBe("unknown");
     expect(planOutcome({ ok: false, status: 0 })).toBe("unknown");
+    // Refused after an unknown attempt: that attempt may have added the stage.
+    expect(planOutcome({ ok: false, status: 409, code: "conflict", unconfirmed: true })).toEqual({ unknown: "other" });
+    expect(planOutcome({ ok: false, status: 403, code: "forbidden", unconfirmed: true })).toEqual({ unknown: "denied" });
+    expect(planOutcome({ ok: false, status: 401, code: "unauthorized", unconfirmed: true })).toBe("signedOut");
   });
 
   it("adds a stage with the due date only when one is given", async () => {

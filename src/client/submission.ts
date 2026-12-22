@@ -90,7 +90,7 @@ export type SubmitInput = { readonly assignmentId: string; readonly documentId: 
 export type LocalCall = (
   id: "student.submission.get" | "student.assignment-requirements.get" | "student.submission-notes.get" | "student.submission-notes.post",
   input: { readonly params: { readonly assignmentId: string }; readonly body?: { readonly assignmentId: string; readonly text: string; readonly requestKey?: string } },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string; unconfirmed?: true }>;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -352,6 +352,8 @@ async function readLocal<T>(
     const result = await local(...call);
     if (result.ok) return ok.includes(result.status) && matchesSchema(schema, result.body) ? take(result.body) : UNKNOWN;
     if (result.status === 401) return EXPIRED;
+    // Refused after an attempt whose outcome is unknown: that attempt may have been written.
+    if (result.unconfirmed) return UNKNOWN;
     // A missing, another student's and a malformed id are the same 404 (SRV-22).
     if (result.status === 404) return { kind: "greska", code: "not_found" };
     return invalid && result.status === 422 ? { kind: "greska", code: "invalid" } : UNKNOWN;

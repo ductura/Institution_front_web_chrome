@@ -6,6 +6,7 @@
 // the same request key, so the server keeps one sheet.
 import type { createApi } from "../../../../../../src/client/api";
 import { sendWithKey } from "../../shared/actions/request-key";
+import { whyAfterUnknown, type AfterUnknown } from "../../shared/actions/write-outcome";
 import type { Answer, Body, ListItem, Questionnaire } from "./model";
 
 export type Api = ReturnType<typeof createApi>;
@@ -18,7 +19,7 @@ export type QuestionnairePort = {
   create(courseId: string, body: Body): Promise<Result<Questionnaire>>;
   change(id: string, body: Body): Promise<Result<Questionnaire>>;
   setState(id: string, state: "open" | "closed"): Promise<Result<"open" | "closed">>;
-  addSheet(id: string, answers: Answer[]): Promise<Result<null> | { kind: "unknown" }>;
+  addSheet(id: string, answers: Answer[]): Promise<Result<null> | { kind: "unknown"; why?: AfterUnknown }>;
 };
 
 function failure(status: number): Failure {
@@ -72,7 +73,10 @@ export function questionnairePort(call: Api): QuestionnairePort {
       const outcome = await sendWithKey(`teacher.questionnaire-manual-responses.post:${id}`, { answers }, (requestKey) =>
         call("teacher.questionnaire-manual-responses.post", { params: { id }, query: undefined, body: { answers, requestKey } }));
       if (outcome.kind === "done") return { kind: "ready", value: null };
-      return outcome.kind === "unconfirmed" ? { kind: "unknown" } : { kind: failure(outcome.status) };
+      if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+      // A refusal after an unknown attempt: that attempt may have written the sheet.
+      const why = whyAfterUnknown(outcome);
+      return why === undefined ? { kind: failure(outcome.status) } : { kind: "unknown", why };
     },
   };
 }

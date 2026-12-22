@@ -64,13 +64,15 @@ describe("placeLegalHold", () => {
     const sent = async (input: typeof INPUT, status: number, code: string) => {
       const fetchImpl = reply(status, error(code));
       const out = await placeLegalHold(input, { baseUrl: BASE, fetchImpl });
-      return { kind: out.kind, key: (JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as { requestKey: string }).requestKey };
+      return { out, key: (JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as { requestKey: string }).requestKey };
     };
     const input = { ...INPUT, caseReference: "IZM-2026-010" };
     const first = await sent(input, 503, "unavailable");
-    expect(first.kind).toBe("unknown");
+    expect(first.out).toEqual({ kind: "unknown" });
+    // The refusal answers only this request; the first one may have placed the hold.
     const again = await sent(input, 422, "invalid_input");
-    expect(again).toEqual({ kind: "invalid", key: first.key });
+    expect(again).toEqual({ out: { kind: "unknown", why: "other" }, key: first.key });
+    expect((await sent({ ...input, caseReference: "IZM-2026-012" }, 422, "invalid_input")).out).toEqual({ kind: "invalid" });
     const keys = [first.key, (await sent(input, 503, "unavailable")).key];
     for (const changed of [{ ...input, subjectType: "work" as never }, { ...input, subjectId: ID2 }, { ...input, caseReference: "IZM-2026-011" }]) {
       keys.push((await sent(changed, 503, "unavailable")).key);
