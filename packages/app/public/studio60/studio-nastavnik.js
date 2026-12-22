@@ -77,9 +77,10 @@ function zaglavlje() {
   g.replaceChildren(n);
   const alati = n.querySelector('.su-alati');
   const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');
+  const povrat = stari.find(el => el.dataset.sys === 'work-replay');
   for (const el of stari) {
-    if (el === meni) continue;
-    if (el === tipka) { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); }
+    if (el === meni || (meni && el === povrat)) continue;
+    if (el === tipka) { el.querySelectorAll('svg').forEach(s => s.remove()); const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); el.classList.add('su-vise-gumb'); }
     alati.before(el);
   }
   if (meni && tipka) {
@@ -89,6 +90,17 @@ function zaglavlje() {
     meni.insertAdjacentHTML('afterbegin', `<div class="modal-title"><h2 id="su-vise-naslov">Više</h2><button type="button" class="su-vise-x" aria-label="Zatvori Više" title="Zatvori">${icon('X', 19)}</button></div>`);
     const tijelo = document.createElement('div');
     tijelo.className = 'modal-body';
+    // Radnje u prozoru su redovi kao „Za ovaj rad” u uzoru: ikona, naziv, strelica; bilješke idu ispod popisa kao sitan tekst.
+    if (povrat) { povrat.classList.remove('d-work-replay'); meni.querySelector('.modal-title').after(povrat); }
+    for (const r of meni.querySelectorAll('button:not(.su-vise-x)')) {
+      const ikona = r.querySelector('svg'), naziv = r === povrat ? 'Reprodukcija rada' : r.textContent.replace(/\s+/g, ' ').trim();
+      r.textContent = '';
+      const b = document.createElement('b'), s = document.createElement('span');
+      b.textContent = naziv; s.append(b);
+      if (ikona) r.append(ikona);
+      r.append(s); r.insertAdjacentHTML('beforeend', icon('ChevronRight', 15)); r.classList.add('su-red');
+    }
+    meni.append(...meni.querySelectorAll('.d-note'));
     tijelo.append(meni);
     okno.append(tijelo);
     alati.before(okno);

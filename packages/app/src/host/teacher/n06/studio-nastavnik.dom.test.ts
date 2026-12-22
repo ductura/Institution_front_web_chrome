@@ -148,6 +148,14 @@ it("keeps every action of the old header: the same data-sys set, moved into the 
   expect(head.querySelector(".su-glava")!.contains(more)).toBe(true);
   expect(head.querySelector("#d-teacher")!.hasAttribute("hidden")).toBe(true);
   expect(more.classList.contains("d-role")).toBe(false);
+  // Header is the mark, Studio, title, Više and X only; the work replay is a row inside the Više window.
+  expect(more.querySelector("svg")).toBeNull();
+  const header = head.querySelector(".su-glava")!;
+  expect(header.querySelector(":scope > [data-sys=work-replay]")).toBeNull();
+  const replay = head.querySelector<HTMLElement>("dialog.su-vise [data-sys=work-replay]")!;
+  expect(replay.classList.contains("su-red")).toBe(true);
+  expect(replay.textContent).toContain("Reprodukcija rada");
+  for (const row of head.querySelectorAll("dialog.su-vise #d-teacher button:not(.su-vise-x)")) expect(row.classList.contains("su-red")).toBe(true);
   // „Više” is a window in the prototype's dialog style: core.js still owns #d-teacher, the dialog follows it.
   const window_ = head.querySelector<HTMLDialogElement>("dialog.su-vise")!;
   expect(window_.contains(head.querySelector("#d-teacher"))).toBe(true);

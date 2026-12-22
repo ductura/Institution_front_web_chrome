@@ -80,9 +80,10 @@ export function slozi() {
     "  g.replaceChildren(n);\n" +
     "  const alati = n.querySelector('.su-alati');\n" +
     "  const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');\n" +
+    "  const povrat = stari.find(el => el.dataset.sys === 'work-replay');\n" +
     "  for (const el of stari) {\n" +
-    "    if (el === meni) continue;\n" +
-    "    if (el === tipka) { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); }\n" +
+    "    if (el === meni || (meni && el === povrat)) continue;\n" +
+    "    if (el === tipka) { el.querySelectorAll('svg').forEach(s => s.remove()); const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); el.classList.add('su-vise-gumb'); }\n" +
     "    alati.before(el);\n" +
     "  }\n" +
     "  if (meni && tipka) {\n" +
@@ -92,6 +93,17 @@ export function slozi() {
     "    meni.insertAdjacentHTML('afterbegin', `<div class=\"modal-title\"><h2 id=\"su-vise-naslov\">Više</h2><button type=\"button\" class=\"su-vise-x\" aria-label=\"Zatvori Više\" title=\"Zatvori\">${icon('X', 19)}</button></div>`);\n" +
     "    const tijelo = document.createElement('div');\n" +
     "    tijelo.className = 'modal-body';\n" +
+    "    // Radnje u prozoru su redovi kao „Za ovaj rad” u uzoru: ikona, naziv, strelica; bilješke idu ispod popisa kao sitan tekst.\n" +
+    "    if (povrat) { povrat.classList.remove('d-work-replay'); meni.querySelector('.modal-title').after(povrat); }\n" +
+    "    for (const r of meni.querySelectorAll('button:not(.su-vise-x)')) {\n" +
+    "      const ikona = r.querySelector('svg'), naziv = r === povrat ? 'Reprodukcija rada' : r.textContent.replace(/\\s+/g, ' ').trim();\n" +
+    "      r.textContent = '';\n" +
+    "      const b = document.createElement('b'), s = document.createElement('span');\n" +
+    "      b.textContent = naziv; s.append(b);\n" +
+    "      if (ikona) r.append(ikona);\n" +
+    "      r.append(s); r.insertAdjacentHTML('beforeend', icon('ChevronRight', 15)); r.classList.add('su-red');\n" +
+    "    }\n" +
+    "    meni.append(...meni.querySelectorAll('.d-note'));\n" +
     "    tijelo.append(meni);\n" +
     "    okno.append(tijelo);\n" +
     "    alati.before(okno);\n" +
