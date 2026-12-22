@@ -78,6 +78,7 @@ import { qualCodingText } from "./host/student/qual-coding/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
 import { addinWordText } from "./host/student/addin-word/messages.hr";
+import { deletionText } from "./host/student/work-deletion/messages.hr";
 import { coursePageText } from "./host/student/courses/messages.hr";
 import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
@@ -233,6 +234,8 @@ export const PAGES: readonly Page[] = [
   { path: "/student/zahtjev-za-mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // NF-S-ARHIVA-WEB: "Moja arhiva", the student's own works also of closed courses; reached from the bell's retention_warning.
   { path: "/student/moji-zadaci/arhiva", label: archiveText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // ARH-D2: the trash of drafts and the deletion requests, linked on the works page.
+  { path: "/student/moji-radovi/brisanje", label: deletionText.title, kind: "pending", roles: ["student"], current: "/student/moji-radovi" },
   // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V19-DNEVNIK-MENTOR: the mentor's side of the journal, entered from N-16 by a link.
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
