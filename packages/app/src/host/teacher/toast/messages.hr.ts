@@ -4,7 +4,6 @@
 export const teacherToastHr = {
   region: "Obavijesti",
   close: "Zatvori",
-  published: "Zadatak je objavljen. Studenti grupa 2 i 4 dobivaju obavijest.",
   codeIssued: "Novi kod za upis je izdan.",
   mentorshipApproved: "Zahtjev je odobren; mentorstvo je nastalo.",
   mentorshipDeclinedWithReason: "Zahtjev je odbijen. Student vidi odgovor i razlog.",

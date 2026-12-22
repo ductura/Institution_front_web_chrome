@@ -9,8 +9,6 @@ export const coursesText = {
   coursesEmpty: "Zasad niste upisani ni u jedan kolegij.",
   enroll: "Upiši kolegij kodom",
   // VIZ-UPIS-KODOM: enrolling by code is a quiet fallback next to the ISVU sync.
-  more: "Više radnji",
-  moreMenu: "Više radnji za kolegije",
   fromIsvu: "Kolegiji stižu iz ISVU-a.",
   syncedAt: "Iz ISVU-a, osvježeno {when}.",
   missing: "Nešto nedostaje?",
