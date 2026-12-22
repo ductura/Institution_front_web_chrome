@@ -277,7 +277,29 @@ export type ApiResult<Id extends ApiOperationId> =
   | (ApiOperations[Id]["success"] & { ok: true })
   | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected" }
   | Rejected
-  | SessionExpired;
+  | SessionExpired
+  | (Id extends BankWriteId ? { ok: false; status: 422; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason: typeof COURSE_NOT_TAUGHT } : never);
+
+/** The reads of the teacher's comment bank that can also list the entries colleagues shared with a course (ARH-E7; ApiOptions.sharedBankEntries). */
+const BANK_READS: ReadonlySet<string> = new Set(["teacher.comment-bank.get", "teacher.comment-bank-usage.get"] satisfies ApiOperationId[]);
+/** The writes of the bank that can name a course; the server gives its reason only when it refuses that course. */
+type BankWriteId = "teacher.comment-bank.post" | "teacher.comment-bank-entry.put";
+const BANK_WRITES: ReadonlySet<string> = new Set(["teacher.comment-bank.post", "teacher.comment-bank-entry.put"] satisfies BankWriteId[]);
+const COURSE_NOT_TAUGHT = "course_not_taught";
+
+/** Without this preference the server answers in the old shape, with the teacher's own entries only. */
+const askingForShared = (transport: typeof fetch): typeof fetch => (url, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("prefer", "include-shared-entries");
+  return transport(url, { ...init, headers });
+};
+
+/** A 422 without this exact reason (a full bank, an invalid input) stays the plain 422 it was. */
+async function refusesCourse(response: Response): Promise<boolean> {
+  if (response.status !== 422 || !response.headers.get("content-type")?.startsWith("application/json")) return false;
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null && "reason" in body && body.reason === COURSE_NOT_TAUGHT;
+}
 
 /** A plain copy of one part: getters run once, toJSON and prototypes do not travel. */
 function snapshot(value: unknown): unknown {
@@ -424,6 +446,13 @@ export type ApiOptions = {
    * carries the work's state. Without it nothing changes.
    */
   readonly protocol?: ProtocolVersion;
+  /**
+   * Whether the reads of the teacher's comment bank (BANK_READS) also ask for the
+   * entries colleagues shared with a course; ignored for any other route. Only a
+   * caller that shows whose entry it is asks: without it the answer keeps its old
+   * shape, with the teacher's own entries alone.
+   */
+  readonly sharedBankEntries?: boolean;
 };
 
 /** The body an error of a protocol route kept (ApiOptions.protocol); undefined for anything else. */
@@ -519,13 +548,13 @@ export const browserTransport: typeof fetch = (input, init) => fetch(input, init
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */
 export function shownVersionsApi(
-  hash: string, submitted: boolean, receive: (value: string | null) => void, options: ApiOptions = {},
+  hash: string, submitted: boolean, receive: (value: string | null, capability: string | null) => void, options: ApiOptions = {},
 ) {
   const fetchImpl: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set("ductus-shown-state", (submitted ? "submitted:" : "live:") + hash);
     const response = await (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
-    receive(response.headers.get("ductus-shown-revision"));
+    receive(response.headers.get("ductus-shown-revision"), response.headers.get("ductus-comment-state"));
     return response;
   };
   return createApi({ ...options, fetchImpl });
@@ -533,8 +562,20 @@ export function shownVersionsApi(
 
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
-  const transport: typeof fetch = options.fetchImpl ?? browserTransport;
+  const outer: typeof fetch = options.fetchImpl ?? browserTransport;
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    if (BANK_READS.has(id)) return call(id, input, options.sharedBankEntries === true ? askingForShared(outer) : outer);
+    if (!BANK_WRITES.has(id)) return call(id, input, outer);
+    let refused = false;
+    const result = await call(id, input, async (url, init) => {
+      const response = await outer(url, init);
+      refused = await refusesCourse(response.clone());
+      return response;
+    });
+    return (refused && !result.ok && result.status === 422 ? { ...result, reason: COURSE_NOT_TAUGHT } : result) as ApiResult<Id>;
+  };
+
+  async function call<Id extends ApiOperationId>(id: Id, input: Input<Id>, transport: typeof fetch): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
     let wire: WireInput;
     try {
@@ -611,7 +652,7 @@ export function createApi(options: ApiOptions = {}) {
     const body = read instanceof Blob ? undefined : read;
     if (!responseMatches(id, status, body, bodyBytes)) return { ok: false, status, code: "unexpected" };
     return (body === read ? result : { ...result, body }) as unknown as ApiResult<Id>;
-  };
+  }
 }
 
 // ---------------------------------------------------------------------------

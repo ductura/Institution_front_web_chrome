@@ -10,8 +10,8 @@ import {
   keystrokeToPaint, longParagraphs, median, normalised, readInputProbe, readOpen, startInputProbe, stats,
 } from './perf-mjera';
 import { demoTeacherHome, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent, type FreshStudent } from './student';
+import { createFreshAssignment, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -74,7 +74,7 @@ type Repetition = {
 };
 
 /** One repetition in a fresh context: open the work from the server, then type in the middle of it. */
-async function measureOnce(browser: Browser, workPath: string): Promise<Repetition> {
+async function measureOnce(browser: Browser, workPath: string, account: FreshStudent): Promise<Repetition> {
   const context = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 900 } });
   try {
     // The runner's speed first, on an empty page of the same browser, before the slowdown (if any) is installed.
@@ -82,7 +82,7 @@ async function measureOnce(browser: Browser, workPath: string): Promise<Repetiti
     await installOpenProbe(context, OPEN_AT);
     await installSlowdown(context, slowdown);
     const page = await context.newPage();
-    await signInDemoStudent(page, 'demo-student-12');
+    await signInDemoStudent(page, account);
     await page.goto(workPath);
     const editor = page.locator(EDITOR).first();
     await expect.poll(() => readOpen(page), { timeout: 60_000, message: 'rad se otvorio s cijelim dokumentom' }).not.toBeNull();
@@ -127,6 +127,7 @@ test('CI-PERF-BUDZET: otvaranje rada od oko 15 000 riječi i kašnjenje unosa, m
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   const studentContext = await browser.newContext({ baseURL: webOrigin });
   let workPath = '';
+  let account!: FreshStudent;
   try {
     const teacher = await teacherContext.newPage();
     const student = await studentContext.newPage();
@@ -137,8 +138,8 @@ test('CI-PERF-BUDZET: otvaranje rada od oko 15 000 riječi i kašnjenje unosa, m
       return createFreshAssignment(teacher, { courseName: `Ogledni kolegij PERF ${runId}`, title: `Ogledni dugi rad PERF ${runId}` });
     });
     await test.step('Student se upisuje, započinje rad i lijepi dokument od oko 15 000 riječi', async () => {
-      await signInDemoStudent(student, 'demo-student-12');
-      workPath = await enrolAndStartWork(student, code, assignmentId);
+      account = await signInUnenrolledStudent(student);
+      workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
       await fillLongDocument(student, marker);
     });
   } finally {
@@ -147,7 +148,7 @@ test('CI-PERF-BUDZET: otvaranje rada od oko 15 000 riječi i kašnjenje unosa, m
 
   const ponavljanja: Repetition[] = [];
   for (let i = 1; i <= REPETITIONS; i++) {
-    ponavljanja.push(await test.step(`Ponavljanje ${i}/${REPETITIONS}: otvaranje i tipkanje`, () => measureOnce(browser, workPath)));
+    ponavljanja.push(await test.step(`Ponavljanje ${i}/${REPETITIONS}: otvaranje i tipkanje`, () => measureOnce(browser, workPath, account)));
   }
 
   const metrics = ['otvaranjeNormMs', 'unosP95NormMs', 'kalibracijaMs', 'otvaranjeMs', 'unosP95Ms', 'unosP50Ms', 'obradaP95Ms'] as const;

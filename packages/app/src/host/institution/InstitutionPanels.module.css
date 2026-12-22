@@ -1,33 +1,77 @@
-/* Daniel 9. 12.: what opens under an institution's course card: the team, the groups and their tools. */
-.more {
+/* Daniel 21. 12.: the courses as the student's and the teacher's lists: one row per course on a hairline, no cards. */
+.bar {
   display: grid;
-  gap: var(--space-3);
-  min-width: 0;
+  grid-template-columns: minmax(150px, 180px) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--dens-gap, 12px);
+  margin-block-end: var(--dens-gap, 12px);
 }
-.more section {
+.courses > ul { border-block-start: 1px solid var(--rule-2); }
+.courses .course[class] {
+  padding: 6px 0;
+  font-size: var(--dens-text, 14px);
+}
+.courses .course:last-child { border-block-end: 0; }
+/* An open row is a small page of its own; a hover wash over its forms would only distract. */
+.courses .course:not(.shut):hover { background: none; }
+.courses .gone[class][class] { display: none; }
+.courses .shut > div { display: none; }
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  cursor: pointer;
+}
+.toggle::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: translateX(-3px) rotate(-45deg);
+}
+.toggle[aria-expanded="true"]::before { transform: translate(1.5px, -2px) rotate(45deg); }
+.toggle:is(:hover, :focus-visible) { color: var(--ink); }
+
+/* Facts of one line stand apart by space alone. */
+.facts { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.facts > span { min-inline-size: 0; }
+
+/* A quiet line among the tools of a course. */
+.line {
+  margin: 0;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--calm-line, var(--rule-2));
+  font-size: var(--dens-text, 14px);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.line h3 {
+  margin: 0;
+  font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui);
+  color: var(--ink);
+}
+.line p { margin: 0; font-size: 13px; }
+
+.fields {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--dens-gap, 12px);
 }
-/* A button keeps the width of its text. */
-.more section :is(button, [role="group"]) {
-  justify-self: start;
-}
-
-/* The course cards stand clear of the year select above them. */
-.list {
-  margin-block-start: var(--space-4);
-}
-
-/* "Kolegij za sljedeću godinu" fills the card's action column, as the teacher's gold link does. */
-.next {
-  inline-size: 100%;
-}
-
-/* "Novi kolegij" stands apart from the cards, centred, as the page's one gold action. */
-.add {
-  display: flex;
-  justify-content: center;
-  margin-block: var(--space-5) var(--space-3);
+.fields > :last-child { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .bar, .fields { grid-template-columns: minmax(0, 1fr); }
+  .bar > button, .fields ~ button { inline-size: 100%; }
+  /* The 44 px target keeps its size; its empty half does not widen the gap to the hairline. */
+  .toggle { margin-block: -6px -10px; }
 }
 
 .roleResult {

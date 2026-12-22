@@ -99,6 +99,14 @@ function inputFor(vector: Vector) {
   return { params, query, body } as Input<ApiOperationId>;
 }
 
+/** Only a bank write refused for its course carries the server's reason; every other error result has none. */
+function expectedReason({ route, response }: Vector): { reason?: "course_not_taught" } {
+  const bankWrite = route === "teacher.comment-bank.post" || route === "teacher.comment-bank-entry.put";
+  const body: unknown = response.body;
+  return bankWrite && response.status === 422 && typeof body === "object" && body !== null && "reason" in body && body.reason === "course_not_taught"
+    ? { reason: "course_not_taught" } : {};
+}
+
 describe("WEB-07 temporary API contracts", () => {
   for (const vector of vectors) {
     const id = vector.route as ApiOperationId;
@@ -117,7 +125,7 @@ describe("WEB-07 temporary API contracts", () => {
       }
       expect(fetchImpl).toHaveBeenCalledTimes(1);
       if (status < 400 || declaredAnswer(vector)) expect(result).toEqual({ ok: true, status, body: binary(vector) ? undefined : body, headers: {} });
-      else expect(result).toEqual({ ok: false, status, code: expectedCode(vector) });
+      else expect(result).toEqual({ ok: false, status, code: expectedCode(vector), ...expectedReason(vector) });
     });
 
     if ((vector.response.status < 400 || declaredAnswer(vector)) && !NULL_BODY_STATUS.has(vector.response.status) && !binary(vector)

@@ -40,7 +40,18 @@
 .requestLine { padding-block: 16px; }
 .requestLine strong { font: 550 1.08rem/1.35 var(--ff-ui); }
 .subline { display: block; color: var(--ink-2); font-size: var(--fs-ui); margin-top: 2px; }
-.requestLine button, .hero button, .actions button { min-block-size: 44px; }
+.requestAction {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none;
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer;
+}
+.requestAction:hover { text-decoration: underline; text-underline-offset: 3px; }
+.requestAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.requestAction[aria-busy] { color: var(--ink-2); cursor: progress; }
+.requestAction[data-opens]::after {
+  content: ""; inline-size: 7px; block-size: 7px; margin-inline: 2px 4px; border: solid var(--deadline-gold); border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.hero button, .actions button { min-block-size: 44px; }
 .record summary { padding-block: 15px; min-height: 56px; list-style: none; cursor: pointer; }
 .record summary::-webkit-details-marker { display: none; }
 .record summary::after { content: "+"; color: var(--ink-2); }
@@ -86,7 +97,6 @@
   .record summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; }
   .record summary::after { grid-column: 2; grid-row: 1/3; }
   .record time { margin: 0; }
-  .requestLine button { padding-inline: 10px; }
   .heading > :global(.field-pick) { width: 100%; }
   .deadline time { font-size: 1.45rem; }
 }

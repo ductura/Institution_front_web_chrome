@@ -21,17 +21,20 @@ import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
 import { thesisReportMessages } from "../admin/thesis-overview/report/messages.hr";
+import { deletionRequestsMessages } from "../admin/deletion-requests/messages.hr";
 import { MESSAGES_HR as examTermsMessages } from "../admin/faculty-exam-terms/model";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
+import { legalAddendumMessages } from "../admin/legal-addendum/messages.hr";
 import { newYearMessages } from "../admin/new-year/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
-import { courseSlot } from "../student/home/desk";
+import { HandoverTool } from "./course-handover/HandoverTool";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { PlainFailed, PlainSection } from "./Plain";
 import { RowAction } from "./RowAction";
+import { ActionRow, ToolRow } from "./ToolRow";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
 import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
@@ -114,6 +117,8 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/uvoz-nastavnika", label: teacherImportMessages.title },
     { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
     { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title },
+    { path: "/ustanova/zahtjevi-za-brisanje", label: deletionRequestsMessages.title },
+    { path: "/ustanova/pravni-dodatak", label: legalAddendumMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>
@@ -350,8 +355,9 @@ type GroupToolsProps = {
   report: (outcome: GroupOutcome, done: string) => void;
 };
 
-/** A new group of one course, and a confirmed teacher for each of its groups. Nothing is shown as done before the server says so. */
+/** The groups of one course with a confirmed teacher for each, and a new group. Nothing is shown as done before the server says so. */
 function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
+  const t = messagesHr.institutionCourses;
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [working, setWorking] = useState(false);
@@ -368,22 +374,24 @@ function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
     report(outcome, done);
   };
 
+  const names = (group: InstitutionCourse["groups"][number]) => group.teachers.map((teacher) => displayName(teacher.name, unnamed)).join(", ");
   return (
     <>
-      <section aria-label={`${g.newGroupHeading}: ${course.name}`}>
-        <h3>{g.newGroupHeading}</h3>
-        <TextField label={g.nameLabel} hint={g.nameHint} maxLength={MAX_GROUP_NAME} value={name} disabled={working}
-          onChange={(event) => setName(event.target.value)} />
-        <Button disabled={working || groupName(name) === null}
-          onClick={() => void run(() => createCourseGroup(course.courseId, name), g.created, () => setName(""))}>{g.create}</Button>
-      </section>
-      {course.groups.length === 0 ? null : teachers === null ? <Notice tone="warn">{g.teachersUnavailable}</Notice> : course.groups.map((group) => {
+      {course.groups.length === 0 ? <p className={styles.line}>{t.noGroups}</p> : course.groups.map((group) => {
         const taken = new Set(group.teachers.map((teacher) => teacher.personId));
-        const options = teachers.filter((teacher) => !taken.has(teacher.personId));
+        const options = (teachers ?? []).filter((teacher) => !taken.has(teacher.personId));
         const chosen = picked[group.groupId] ?? "";
         return (
-          <section key={group.groupId} aria-label={`${g.assignLabel}: ${group.name}`}>
-            {options.length === 0 ? <Notice>{g.noTeachers}</Notice> : (
+          <ToolRow key={group.groupId} label={group.name} heading={group.name} toggle={g.assignOpen} toggleFor={group.name} formLabel={`${g.assignLabel}: ${group.name}`}
+            note={<>
+              <p className={styles.facts}>
+                <span>{group.teachers.length === 0 ? t.noTeacher : `${group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: ${names(group)}`}</span>{" "}
+                <span>{count(group.students, t.students)}</span>
+              </p>
+              {group.teachers.length === 0 ? <p>{t.noTeacherNote}</p> : null}
+              {teachers !== null && options.length === 0 ? <p>{g.noTeachers}</p> : null}
+            </>}
+            form={options.length === 0 ? null : (
               <>
                 <Select label={`${g.assignLabel}: ${group.name}`} value={chosen} placeholder={g.assignPlaceholder} disabled={working}
                   options={options.map((teacher) => ({ value: teacher.personId, label: displayName(teacher.name, unnamed) }))}
@@ -391,15 +399,46 @@ function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
                 <Button disabled={working || chosen === ""}
                   onClick={() => void run(() => assignGroupTeacher(group.groupId, chosen), g.assigned, () => setPicked({ ...picked, [group.groupId]: "" }))}>{g.assign}</Button>
               </>
-            )}
-          </section>
+            )} />
         );
       })}
+      {course.groups.length > 0 && teachers === null ? <p className={styles.line}>{g.teachersUnavailable}</p> : null}
+      <ToolRow label={`${g.newGroupHeading}: ${course.name}`} heading={g.newGroupHeading} toggle={g.createOpen} toggleFor={course.name}
+        form={<>
+          <TextField label={g.nameLabel} hint={g.nameHint} maxLength={MAX_GROUP_NAME} value={name} disabled={working}
+            onChange={(event) => setName(event.target.value)} />
+          <Button disabled={working || groupName(name) === null}
+            onClick={() => void run(() => createCourseGroup(course.courseId, name), g.created, () => setName(""))}>{g.create}</Button>
+        </>} />
     </>
   );
 }
 
 const count = (n: number, forms: { one: string; few: string; many: string }) => `${n} ${pluralHr(n, forms.one, forms.few, forms.many)}`;
+
+type CourseRowProps = {
+  course: InstitutionCourse;
+  hidden: boolean;
+  meta: ReactNode;
+  children: ReactNode;
+};
+
+/** One course: the name, one line of facts and one action; the team, the groups and their tools open under it. */
+function CourseRow({ course, hidden, meta, children }: CourseRowProps) {
+  const [open, setOpen] = useState(false);
+  // Once opened, the details stay mounted, so an unfinished form survives closing and filtering.
+  const [seen, setSeen] = useState(false);
+  const id = `kolegij-${course.courseId}-tim`;
+  return (
+    <CalmRow headingLevel={2} className={[styles.course, hidden && styles.gone, !open && styles.shut].filter(Boolean).join(" ")}
+      title={<span id={`kolegij-${course.courseId}`} hidden={hidden}>{course.name}</span>} meta={meta}
+      actions={
+        <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={seen ? id : undefined} aria-label={`${h.courseMore}, ${course.name}`}
+          onClick={() => { setSeen(true); setOpen((was) => !was); }}>{h.courseMore}</button>
+      }
+      details={seen ? <div id={id}>{children}</div> : undefined} />
+  );
+}
 
 /** The courses of one academic year with their holder, team and groups, read only. Students are counted, never named. */
 export function CoursesPanel({ here }: { here?: string } = {}) {
@@ -435,6 +474,11 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   }, []);
   const retryRef = useRef<() => void>(() => undefined);
   retryRef.current = retry;
+  // After a handover the courses are read again, whatever the answer: the server says who holds the course now.
+  const settled = useCallback((outcome: { ok: boolean; text: string } | null) => {
+    setChange(outcome);
+    retryRef.current();
+  }, []);
   // A created course leads to the list of its own year; the list is read again even when that is the year already shown.
   const shownYear = useRef<string | null>(null);
   const created = useCallback((outcome: { academicYear: string; name: string }) => {
@@ -465,8 +509,8 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
 
-  if (state.kind === "loading") return <Waiting title={h.loading} />;
-  if (state.kind !== "ok") return <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />;
+  if (state.kind === "loading") return <PlainSection title={h.loading} busy />;
+  if (state.kind !== "ok") return <PlainFailed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />;
   const { years, year, courses, teachers } = state.value;
   shownYear.current = year;
   const tools = (
@@ -477,7 +521,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
     return (
       <section>
         <div role="status">{change?.ok === true ? <p>{change.text}</p> : null}</div>
-        <Card level={2} title={t.noCourses}><p>{t.emptyNote}</p></Card>
+        <PlainSection title={t.noCourses}><p>{t.emptyNote}</p></PlainSection>
         {tools}
       </section>
     );
@@ -492,55 +536,42 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
     <section aria-label={t.yearHeading.replace("{year}", yearLabel(year))}>
       <div role="status">{change?.ok === true ? <p>{change.text}</p> : null}</div>
       <div role="alert">{change !== null && !change.ok ? <p>{change.text}</p> : null}</div>
-      <Select label={t.yearsLabel} value={year} options={years.map((y) => ({ value: y, label: yearLabel(y) }))}
-        onChange={(event) => { setQuery(""); setAsked(event.target.value); }} />
-      {courses.length > 0 && <div className={styles.list}>
-        <SearchField fill label="Kolegij, nastavnik ili grupa" value={query} onChange={setQuery} resultCount={visible.size} />
-        {visible.size === 0 && <p role="status">Nema kolegija za taj upit.</p>}
-      </div>}
-      {/* Daniel 9. 12.: the teacher's course card (TaskCard) in the course hue: the name, one line of facts and
-          "Kolegij za sljedeću godinu"; the team, the groups and their tools open under the chevron. */}
-      {courses.length === 0 ? <Card level={2} title={t.emptyYear}><p>{t.emptyNote}</p></Card> : (
-        <div className={styles.list} hidden={!visible.size}><TaskCardList label={t.yearHeading.replace("{year}", yearLabel(year))}>
+      <div className={styles.bar}>
+        <Select label={t.yearsLabel} value={year} options={years.map((y) => ({ value: y, label: yearLabel(y) }))}
+          onChange={(event) => { setQuery(""); setAsked(event.target.value); }} />
+        {courses.length === 0 ? null : <>
+          <SearchField fill label="Kolegij, nastavnik ili grupa" value={query} onChange={setQuery} resultCount={visible.size} />
+          {/* The page's one gold button; an open form has its own. */}
+          <Button tone={adding ? "secondary" : "primary"} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>{nc.heading}</Button>
+        </>}
+      </div>
+      {courses.length === 0 ? <PlainSection title={t.emptyYear}><p>{t.emptyNote}</p></PlainSection> : null}
+      {/* Daniel 9. 12.: the form opens with one click; a year without courses shows it at once. */}
+      {adding || courses.length === 0 ? tools : null}
+      {courses.length > 0 && visible.size === 0 ? <p role="status">Nema kolegija za taj upit.</p> : null}
+      {courses.length === 0 ? null : (
+        <div className={styles.courses} hidden={!visible.size}><CalmRows dense label={t.yearHeading.replace("{year}", yearLabel(year))}>
           {/* Keep unfinished group forms mounted while filtering. */}
           {courses.map((course) => (
-            <TaskCard key={course.courseId} as="li" hidden={!visible.has(course)} slot={courseSlot(course.name)} title={course.name}
-              heading={{ level: 2, id: `kolegij-${course.courseId}` }}
+            <CourseRow key={course.courseId} course={course} hidden={!visible.has(course)}
               meta={<>
                 <span>{count(course.students, t.enrolled)}</span>
                 <span>{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>
-              </>}
-              action={<Button tone="secondary" className={styles.next} onClick={() => {
-                const fields = nextYearFields(course, year);
-                if (fields !== null) setNext({ name: course.name, fields });
-              }}>{nc.nextYear.action}</Button>}
-              detailsLabel={`${h.courseMore}, ${course.name}`} detailsId={`kolegij-${course.courseId}-tim`}
-              details={<div className={styles.more}>
-                <KeyValueList items={[
-                  { id: "team", label: t.team, value: course.team.length === 0 ? t.noTeam : names(course.team) },
-                ]} />
-                <StudentActions />
-                {course.groups.length === 0 ? <Notice>{t.noGroups}</Notice> : course.groups.map((group) => (
-                  <section key={group.groupId} aria-label={group.name}>
-                    <h3>{group.name}</h3>
-                    {group.teachers.length === 0
-                      ? <Notice tone="warn">{t.noTeacher}. {t.noTeacherNote}</Notice>
-                      : <p>{group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: {names(group.teachers)}</p>}
-                    <p>{count(group.students, t.students)}</p>
-                  </section>
-                ))}
-                <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
-              </div>} />
+              </>}>
+              <p className={styles.line}>{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>
+              <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
+              <StudentActions />
+              <HandoverTool course={course} year={year} unnamed={unnamed} onSettled={settled} onEnded={ended} />
+              <ActionRow label={`${nc.nextYear.heading}: ${course.name}`} heading={nc.nextYear.heading} action={(
+                <RowAction opens aria-label={`${nc.nextYear.action}, ${course.name}`} onClick={() => {
+                  const fields = nextYearFields(course, year);
+                  if (fields !== null) setNext({ name: course.name, fields });
+                }}>{nc.nextYear.action}</RowAction>
+              )} />
+            </CourseRow>
           ))}
-        </TaskCardList></div>
+        </CalmRows></div>
       )}
-      {/* Daniel 9. 12.: the form opens with one click; a year without courses shows it at once. */}
-      {courses.length === 0 ? tools : <>
-        <div className={styles.add}>
-          <Button tone="primary" aria-expanded={adding} onClick={() => setAdding((open) => !open)}>{nc.heading}</Button>
-        </div>
-        {adding ? tools : null}
-      </>}
       {next === null ? null : (
         <NextYearDialog key={`${next.name}-${next.fields.academicYear}`} courseName={next.name} fields={next.fields} knownYears={years}
           teachers={teachers} unnamed={unnamed} onCreated={created} onEnded={ended} onClose={() => setNext(null)} />
@@ -558,10 +589,9 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
 export function StudentActions() {
   const t = h.student;
   return (
-    <section aria-label={t.heading}>
+    <section className={styles.line} aria-label={t.heading}>
       <h3>{t.heading}</h3>
-      <Notice>{t.teacherOnly}</Notice>
-      <Notice>{t.directEnrolment}</Notice>
+      <p>{t.teacherOnly} {t.directEnrolment}</p>
     </section>
   );
 }
