@@ -4,9 +4,10 @@
 // bar for every sentence with its word count. It only reads; nothing here edits the document.
 import { useState } from "react";
 
-import { OglInfoBox, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
+import { OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { OglLead } from "../ogl-naredbe-b/OglRow";
 import { oglAlatiHr } from "./messages.hr";
 import { sentenceCountLabel, sentenceStats, wordCountLabel } from "./sentence-length";
 
@@ -26,7 +27,7 @@ export function SentenceLengthDialog() {
     <OglModal title={t.title} onClose={() => setText(null)}>
       {stats.sentences.length === 0 ? <OglNote>{t.empty}</OglNote> : (
         <>
-          <OglInfoBox title={t.source} body={`${sentenceCountLabel(stats.sentences.length)}, ${wordCountLabel(stats.totalWords)}`} />
+          <OglLead title={t.source}>{`${sentenceCountLabel(stats.sentences.length)}, ${wordCountLabel(stats.totalWords)}`}</OglLead>
           {stats.sentences.map((s, i) => (
             <div key={i} className={oglStyles.sentence}>
               <div className={oglStyles.flex}><i className={oglStyles.meter}><i style={{ width: `${s.width}%` }} /></i><b>{s.words}</b></div>

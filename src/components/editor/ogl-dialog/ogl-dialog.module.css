@@ -70,7 +70,7 @@
 :global([data-editor-look]) .structRow .icon { color: var(--green); margin-left: auto; }
 
 /* .infoBox, .error, .empty, .palette */
-:global([data-editor-look]) .infoBox { padding: 15px 16px; background: var(--exercise-card); border: 1px solid var(--line2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; margin: 10px 0 14px; }
+:global([data-editor-look]) .infoBox { padding: 4px 0 14px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; margin: 10px 0 14px; }
 :global([data-editor-look]) .infoBox b { font-weight: 600; }
 :global([data-editor-look]) .infoBox p { font-size: 14.4px; line-height: 1.5; color: var(--sub); margin: 4px 0; white-space: pre-wrap; }
 :global([data-editor-look]) .error:not(:empty) { color: var(--exercise-danger); margin: 10px 0; }

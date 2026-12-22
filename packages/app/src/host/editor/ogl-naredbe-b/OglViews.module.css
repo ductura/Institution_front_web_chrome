@@ -6,4 +6,10 @@
 :global(:root[data-editor-look]) .row:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .row > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 :global(:root[data-editor-look]) .row small { margin-left: auto; flex-shrink: 0; font: 500 .78rem var(--ff-ui); }
-
+/* ED-PARITET-STUDENT: the sample's `.infoBox` text sizes, as a plain block instead of a card. */
+:global(:root[data-editor-look]) .lead { margin: 0 0 14px; padding: 2px 0 14px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 0; }
+:global(:root[data-editor-look]) .lead p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0 0; white-space: pre-line; }
+/* The sample's `.ruleRow` of "Redoslijed poglavlja": the heading, then the quiet arrows. */
+:global(:root[data-editor-look]) .orderRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: .92rem; line-height: 1.4; }
+:global(:root[data-editor-look]) .orderRow > span { min-width: 0; overflow-wrap: anywhere; }
+:global(:root[data-editor-look]) .orderRow button:disabled { visibility: hidden; }

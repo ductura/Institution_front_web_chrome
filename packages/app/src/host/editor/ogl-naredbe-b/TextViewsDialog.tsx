@@ -5,12 +5,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 
-import { OglButton, OglEmpty, OglIcon, OglInfoBox, OglModal, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { OglButton, OglEmpty, OglIcon, OglModal, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { headingsOf } from "../assistant-chat/DefenseDialog";
 import { promptFor } from "../assistant-chat/defense-prompts";
 import { chapterAt } from "../right/pregled-model";
-import { OglRow } from "./OglRow";
+import { OglLead, OglRow } from "./OglRow";
 import { oglViewsHr as t } from "./messages.hr";
 import styles from "./OglViews.module.css";
 import { findTerm, holeRows, outlineRows, seamRows, termRows, type ReviewScope } from "./text-review";
@@ -40,7 +40,7 @@ export function TextViewsDialog({ editor, view, onClose }: { editor: Editor; vie
     const { abbreviations, terms } = termRows(doc, scope, chapter);
     body = abbreviations.length === 0 && terms.length === 0 ? null : (
       <>
-        {abbreviations.length > 0 ? <OglInfoBox title={t.abbreviations} body={abbreviations.join(", ")} /> : null}
+        {abbreviations.length > 0 ? <OglLead title={t.abbreviations}>{abbreviations.join(", ")}</OglLead> : null}
         {terms.map((r) => (
           <button key={r.term} type="button" className={styles.row} onClick={() => {
             const hit = findTerm(editor.state.doc, r.term, editor.state.selection.to);

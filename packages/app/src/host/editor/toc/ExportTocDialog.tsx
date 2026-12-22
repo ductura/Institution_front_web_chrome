@@ -6,8 +6,9 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
-import { OglEmpty, OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { OglEmpty, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 
+import { OglRow } from "../ogl-naredbe-b/OglRow";
 import { tocHr as t } from "./messages.hr";
 import { useTocExportRequest } from "./toc-export-request";
 
@@ -32,7 +33,7 @@ function ExportTocBody({ editor, onClose }: { editor: TocEditor; onClose: () => 
       {toc.entries.length === 0
         ? <OglEmpty>{t.sheetEmpty}</OglEmpty>
         : toc.entries.map((entry) => (
-            <OglEntry key={entry.key} icon="ArrowRight" title={exportTocLine(entry.number, entry.title)}
+            <OglRow key={entry.key} icon="ArrowRight" title={exportTocLine(entry.number, entry.title)}
               onClick={() => { onClose(); goToHeading(editor, entry.key); }} />
           ))}
     </OglModal>

@@ -2,11 +2,16 @@
 
 // The sample's `entry(a, icon, title, small)`, with the sample's icons that the shared modal file does not carry
 // (its glyph list draws nothing for them).
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { OglIcon, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import styles from "./OglViews.module.css";
 
 const EXTRA_GLYPHS: Record<string, string> = {
+  ArrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  Eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  GraduationCap: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  History: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   ExternalLink: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   Landmark: '<path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
   ListTree: '<path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/>',
@@ -33,4 +38,9 @@ export function OglRow({ icon, title, small, ...rest }: Omit<ButtonHTMLAttribute
       <OglIcon name="ChevronRight" size={15} />
     </button>
   );
+}
+
+/** The sample's `infoBox(t, b)` without its frame (Daniel, 22. 12.: no cards): the bold line, its text, a thin line below. */
+export function OglLead({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className={styles.lead}><b>{title}</b>{children ? <p>{children}</p> : null}</div>;
 }

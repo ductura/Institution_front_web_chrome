@@ -4,7 +4,8 @@
 // and the print preview (with our server PDF inside) are the page's own; the plain text and the copy are made here.
 import { useState } from "react";
 
-import { OglEntry, OglInfoBox, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { OglLead } from "../ogl-naredbe-b/OglRow";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { askPrintPreview, askWordDownload } from "../../../../../../src/components/editor/print-export/print-event";
@@ -62,7 +63,7 @@ export function ExportDialog({ title }: { title: string }) {
         </>
       ) : (
         <>
-          <OglInfoBox title={title} />
+          <OglLead title={title} />
           <OglEntry icon="FileDown" title={t.docx.title} small={t.docx.note} onClick={() => { close(); askWordDownload(); }} />
           <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />
           {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
