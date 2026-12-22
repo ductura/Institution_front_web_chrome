@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createApi } from "@/client/api";
 
 import { readFrame } from "../n06/read";
-import type { SkupnoCall } from "../submissions/skupno/contract";
 import { readTargets } from "../submissions/skupno/targets";
 
 /** The submission the server holds right now. `unknown` is never read as "not submitted". */
@@ -45,7 +44,7 @@ export async function readLiveSubmission(documentId: string): Promise<LiveSubmis
   const { state, receipt, assignmentId } = frame.facts;
   if (state === "nije_predano") return { kind: "none" };
   if (receipt?.submissionId) return { kind: "submission", id: receipt.submissionId, revision: receipt.version };
-  const row = (await readTargets(createApi() as unknown as SkupnoCall, assignmentId, [documentId], () => true, () => {}))?.get(documentId);
+  const row = (await readTargets(createApi(), assignmentId, [documentId], () => true, () => {}))?.get(documentId);
   return row?.submissionId && row.revision !== null ? { kind: "submission", id: row.submissionId, revision: row.revision } : { kind: "unknown" };
 }
 

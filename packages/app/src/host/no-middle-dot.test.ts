@@ -26,6 +26,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "editor/assist/messages.hr.ts": 2,
   "editor/attachments/AttachmentItem.tsx": 1,
   "editor/comments/CommentsPanel.tsx": 1,
+  "editor/drawings/DrawingItem.tsx": 2,
   "editor/image/ImagePlacement.tsx": 1,
   "editor/import/StudioImport.tsx": 3,
   "editor/import/studio-insert.ts": 3,
