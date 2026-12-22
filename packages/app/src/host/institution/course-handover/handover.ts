@@ -7,7 +7,8 @@
 import { createApi, type ApiOptions } from "@/client/api";
 
 import { gateOf, secondFactorPort, type Gate } from "../../auth/second-factor";
-import { failed, readAdminCourses, type InstitutionCourse, type PersonName, type Read } from "../reads";
+import { settleWrite } from "../../shared/actions/write-outcome";
+import { failed, invalidInput, readAdminCourses, type InstitutionCourse, type PersonName, type Read } from "../reads";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,18 +45,15 @@ export function handoverCandidates(course: InstitutionCourse, teachers: readonly
 
 export async function handOverCourse(course: InstitutionCourse, year: string, holderId: string, options: ApiOptions = {}): Promise<HandoverOutcome> {
   if (!UUID.test(course.courseId) || !UUID.test(holderId)) return { kind: "invalid" };
-  try {
-    const result = await createApi(options)("institution.admin-course-handover.post", { params: { courseId: course.courseId }, query: undefined, body: { holderId, expectedHolderId: course.holder?.personId ?? null } });
-    if (result.ok) return { kind: result.body.handedOver ? "done" : "unchanged" };
-    if (result.status === 401) return { kind: "signedOut" };
-    // The client does not expose why a 403 came, so the second factor itself is read.
-    if (result.status === 403) return { kind: "refused", gate: gateOf(await secondFactorPort(createApi(options)).read()) };
-    if (result.status === 404) return { kind: "notFound" };
-    if (result.status === 409) return await settledBy(course.courseId, year, holderId, options);
-    return { kind: [400, 413, 415, 422].includes(result.status) ? "invalid" : "unknown" };
-  } catch {
-    return { kind: "unknown" };
-  }
+  const outcome = await settleWrite(() => createApi(options)("institution.admin-course-handover.post", { params: { courseId: course.courseId }, query: undefined, body: { holderId, expectedHolderId: course.holder?.personId ?? null } }));
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  if (outcome.kind === "done") return { kind: outcome.result.body.handedOver ? "done" : "unchanged" };
+  if (outcome.status === 401) return { kind: "signedOut" };
+  // The client does not expose why a 403 came, so the second factor itself is read.
+  if (outcome.status === 403) return { kind: "refused", gate: gateOf(await secondFactorPort(createApi(options)).read()) };
+  if (outcome.status === 404) return { kind: "notFound" };
+  if (outcome.status === 409) return settledBy(course.courseId, year, holderId, options);
+  return { kind: invalidInput(outcome.status) ? "invalid" : "unknown" };
 }
 
 /** A 409 says that the course has another holder than the screen showed: this very handover, already done, or somebody else's. */
