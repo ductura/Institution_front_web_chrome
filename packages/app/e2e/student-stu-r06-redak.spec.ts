@@ -3,6 +3,7 @@
 // "Glavna navigacija". Every person, course and identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const NOW = "2026-11-22T10:00:00Z";
@@ -18,7 +19,7 @@ async function axe(page: Page) {
 async function student(page: Page, assignments: { status: number; json?: unknown }) {
   await page.clock.setFixedTime(new Date(NOW));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill(assignments.json === undefined ? { status: assignments.status } : { status: assignments.status, json: assignments.json }));

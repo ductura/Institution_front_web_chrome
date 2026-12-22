@@ -44,10 +44,10 @@ const columns: DataTableColumn<UsageRow>[] = [
 ];
 
 /**
- * NF-O-POTROSNJA-WEB: "Potrošnja po ustanovi" for the operator (and the faculty's administrator, for their own
- * institution: the server answers 403/404 for another). A table by institution and month from
- * ops.institution-usage.get, through the shared client, with a warning at 80 % of the seats or at the
- * assistant's limit. Aggregates only: no person, no content of a work, no share of AI, no judgment (PRODUCT §5).
+ * NF-O-POTROSNJA-WEB: "Potrošnja po ustanovi" for the operator with a confirmed security key (the server
+ * answers 403 to every other account). A table by institution and month from ops.institution-usage.get, through
+ * the shared client, with a warning at 80 % of the seats or at the assistant's limit. Aggregates only: no person,
+ * no content of a work, no share of AI, no judgment (PRODUCT §5).
  */
 export function ConsumptionPage() {
   const { base, role } = useHost();

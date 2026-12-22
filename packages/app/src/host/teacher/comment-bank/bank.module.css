@@ -11,12 +11,24 @@ li.row {
 .acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* An entry being edited takes the whole row. */
 li.row > [role="group"] { flex: 1 1 100%; display: grid; gap: 12px; }
+/* The course choice opens in the row's own flow: only the gap, no frame or fill. */
+.panel { container-type: inline-size; }
+.choice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 12px; }
+/* The field's own label, box and hint take the panel's rows, so the buttons stand level with the box. */
+.choice > .pick { display: contents; }
+.choice > .pick > p { margin: 0; }
+@container (min-width: 560px) {
+  .choice { grid-template-columns: minmax(0, 20rem) auto; justify-content: start; }
+  .choice > .pick > :is(label, p) { grid-column: 1 / -1; }
+  .choice > .pick > select { grid-area: 2 / 1; }
+  .choice > :global(.acts) { grid-area: 2 / 2; margin: 0; }
+}
 @media (max-width: 640px) {
   .acts { flex: 1 1 100%; }
   .acts > * { flex: 1 1 auto; }
 }
 
-.surface { min-inline-size: 0; }
+.surface { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-inline-size: 0; }
 @media (max-width: 680px), (pointer: coarse) {
   .surface :is(input, select, textarea) {
     font-size: max(16px, 1rem);

@@ -1,16 +1,22 @@
 /**
- * Interface text of "Postavke" of the network engineer (MI-POSTAVKE): settings.catalogue.get,
- * settings.values.get and settings.values.put on the personal and the network and security level.
+ * Interface text of "Postavke" (MI-POSTAVKE, ARH-S5): settings.catalogue.get, settings.values.get and
+ * settings.values.put on the personal, the institution and the network and security level.
  */
 export const operatorSettingsMessages = {
   title: "Postavke",
-  lead: "Vaše postavke, sigurnosni ključ i mrežna pravila koja smijete mijenjati, na jednom mjestu. Prikazuju se samo nazivi postavki i vrijednosti, bez podataka o osobama.",
+  lead: "Vaše postavke, sigurnosni ključ i mrežna pravila na jednom mjestu. Prikazuju se samo nazivi postavki i vrijednosti, bez podataka o osobama.",
+  loading: "Učitavanje postavki…",
   unavailable: "Postavke trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušajte ponovno",
   ownTitle: "Vaše postavke",
   ownLead: "Vrijede samo za vaš račun.",
   networkTitle: "Mreža i sigurnost",
-  networkLead: "Vrijede za cijeli sustav. Promjena se bilježi s vremenom, starom i novom vrijednošću.",
+  networkLead: "Vrijede ondje gdje ustanova nije postavila svoju vrijednost. Promjena se bilježi s vremenom, starom i novom vrijednošću.",
+  networkReadOnly: "Vrijede ondje gdje ustanova nije postavila svoju vrijednost. Mijenja ih samo administrator aplikacije.",
+  networkUnknown: "Vrijede ondje gdje ustanova nije postavila svoju vrijednost. Trenutačno nije moguće provjeriti smijete li ih mijenjati, pa su prikazane samo za čitanje.",
+  institutionTitle: "Mreža na razini ustanove",
+  institutionLead: "Vrijede za vašu ustanovu, unutar granica koje postavlja razina „Mreža i sigurnost”. Promjena se bilježi s vremenom, starom i novom vrijednošću.",
+  institutionEmpty: "Ustanova zasad ne može imati vlastite mrežne postavke. Vrijede one iz odjeljka „Mreža i sigurnost”.",
   levelDenied: "Ove postavke vaš račun ne može vidjeti.",
   levelUnavailable: "Ove postavke trenutačno nije moguće učitati.",
   levelEmpty: "Na ovoj razini nema postavki.",
@@ -19,9 +25,7 @@ export const operatorSettingsMessages = {
   keyLink: "Otvori sigurnosni ključ",
   ipTitle: "IP pravila",
   ipBody: "Popis mreža s kojih se smije otvoriti operaterski dio postavlja se u konfiguraciji poslužitelja. U sučelju se zasad ne prikazuje i ne mijenja.",
-  ipUnavailable: "Nije dostupno u sučelju",
-  holds: "Vrijedi",
-  source: "Izvor: {source}",
+  source: "Izvor: {source}.",
   sources: {
     own: "postavljeno ovdje",
     default: "zadano",
@@ -35,6 +39,7 @@ export const operatorSettingsMessages = {
   lockedAbove: "Viša razina je zaključala ovu postavku.",
   save: "Spremi",
   reset: "Vrati zadano",
+  resetInherited: "Vrati naslijeđeno",
   saving: "Spremanje…",
   saved: "Spremljeno na poslužitelju.",
   unchanged: "Vrijednost je već bila takva.",
@@ -44,17 +49,5 @@ export const operatorSettingsMessages = {
   saveBound: "Vrijednost prelazi granicu više razine. Na poslužitelju se ništa nije promijenilo.",
   saveInvalid: "Poslužitelj nije prihvatio vrijednost. Ništa se nije promijenilo.",
   saveUnavailable: "Spremanje trenutačno nije moguće. Na poslužitelju se ništa nije promijenilo.",
-  on: "uključeno",
-  off: "isključeno",
-  labels: {
-    "display.reduced_motion": "Manje pokreta u sučelju",
-    "network.session_idle_minutes": "Istek neaktivne sesije (minute)",
-    "network.rate_limit_login_per_ip": "Prijave u minuti po IP adresi",
-    "network.rate_limit_enroll_per_ip": "Upisi u minuti po IP adresi",
-    "network.rate_limit_enroll_per_account": "Upisi u minuti po računu",
-    "network.rate_limit_save_per_ip": "Spremanja u minuti po IP adresi",
-    "network.rate_limit_save_per_account": "Spremanja u minuti po računu",
-    "network.rate_limit_default_per_ip": "Ostali zahtjevi u minuti po IP adresi",
-    "network.rate_limit_default_per_account": "Ostali zahtjevi u minuti po računu",
-  } as Readonly<Record<string, string>>,
+  saveUnconfirmed: "Spremanje nije potvrđeno. Osvježite stranicu i provjerite vrijednost.",
 } as const;

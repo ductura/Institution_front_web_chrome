@@ -42,6 +42,7 @@ const IZVOR = /\.(tsx?|css|json)$/;
 /** Area folder → the screens it draws, by a path fragment. A folder not listed draws every screen of its role. */
 const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string | null) => boolean; readonly put?: readonly string[] }[] = [
   { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/student/moji-kolegiji", "/student/moji-radovi", "/student/upis-u-kolegij"] },
+  { prefiks: `${POSTAVE}student/work-deletion/`, uloga: (r) => r === "student", put: ["/student/moji-radovi"] },
   { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/student/upis-u-kolegij"] },
   { prefiks: `${POSTAVE}student/practice-journal/`, uloga: (r) => r === "student", put: ["dnevnik-prakse"] },
   { prefiks: `${POSTAVE}student/access-log/`, uloga: (r) => r === "student", put: ["dnevnik-pristupa"] },

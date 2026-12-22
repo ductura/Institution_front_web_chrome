@@ -20,7 +20,7 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   substitutionId: `00000000-0000-4000-8000-0000000b7c0${n}`, part: "mentor", mentorshipId: MENTORSHIP, assignmentId: null, studentId: null,
   workType: "bachelor_thesis", mentorId: "00000000-0000-4000-8000-0000000b7d01", mentorName: { givenName: "Marija", familyName: "Mentorić" },
   substituteId: SUBSTITUTE, substituteName: { givenName: "Petar", familyName: "Primjerni" },
-  startsAt: new Date(2027, 1, 1).toISOString(), endsAt: new Date(2027, 2, 1).toISOString(), status: "pending",
+  startsAt: "2027-01-31T23:00:00.000Z", endsAt: "2027-02-28T23:00:00.000Z", status: "pending",
   proposedAt: "2027-01-10T10:00:00.000Z", decidedAt: null, endedAt: null, ...over,
 });
 
@@ -128,7 +128,7 @@ describe("the mentor's card", () => {
     await settle();
     expect(s.writes()).toEqual([{
       id: "mentorship.substitution.post", params: { mentorshipId: MENTORSHIP },
-      body: { substituteId: SUBSTITUTE, startsAt: new Date(2027, 1, 1).toISOString(), endsAt: new Date(2027, 2, 1).toISOString() },
+      body: { substituteId: SUBSTITUTE, startsAt: "2027-01-31T23:00:00.000Z", endsAt: "2027-02-28T23:00:00.000Z" },
     }]);
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.propose.proposed);
     expect(s.reads()).toBe(2);

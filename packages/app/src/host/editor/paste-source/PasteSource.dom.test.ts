@@ -87,4 +87,24 @@ describe("ED-76 Prepoznat izvor", () => {
     await paste(QUOTE);
     expect(quiet.read).not.toHaveBeenCalled();
   });
+
+  it("adds the work's id to a copy or cut the editor wrote, and stops with the component", async () => {
+    await mount([]);
+    const id = "22222222-2222-4222-8222-222222222222";
+    await act(async () => { root?.render(h(PasteSource, { editor: editor!, documentId: id })); });
+    const copy = (type: "copy" | "cut") => {
+      const setData = vi.fn();
+      const event = new Event(type, { cancelable: true });
+      Object.defineProperty(event, "clipboardData", { value: { setData } });
+      // The editor's own handler has written the clipboard and prevented the default.
+      event.preventDefault();
+      editor!.view.dom.dispatchEvent(event);
+      return setData.mock.calls;
+    };
+    expect(copy("copy")).toEqual([["application/x-ductura-document", id]]);
+    expect(copy("cut")).toEqual([["application/x-ductura-document", id]]);
+    await act(async () => { root?.unmount(); });
+    root = undefined;
+    expect(copy("copy")).toEqual([]);
+  });
 });

@@ -6,6 +6,7 @@ import type { Node } from "@tiptap/pm/model";
 
 import { rowsOf } from "../../../../../../../src/components/editor/review/view";
 import { readRehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/rehearsal-model";
+import { lengthPlaces, type LengthNotice } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
 import { fill } from "../submit/model";
 import { submitText as st } from "../submit/messages.hr";
 import { lateLine, type Timing } from "../submit/timing";
@@ -21,6 +22,8 @@ export type EditorChecks = {
   /** Where each place is in the text (same order as `places`); absent in older callers. */
   readonly placePos?: readonly number[];
   readonly advice: readonly { readonly id: string; readonly title: string; readonly detail: string; readonly pos?: number }[];
+  /** Where the length can be mended: too few words, too many words; absent in older callers. */
+  readonly lengthPos?: { readonly low: number; readonly high: number };
 };
 
 /** The editor's own checks, read from its document when the dialog opens. */
@@ -32,6 +35,7 @@ export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | nul
     places: model.places.map((place) => place.context),
     placePos: model.places.map((place) => place.from),
     advice: rowsOf(firstAdvice).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "", pos: posOf.get(id) })),
+    lengthPos: lengthPlaces(doc),
   };
 }
 
@@ -48,10 +52,12 @@ export type CheckInput = {
   readonly timing: Timing;
   readonly stageUnavailable: boolean;
   readonly editor: EditorChecks | null;
+  /** IDE-F3-WEB-PREDAJA-BLOK: too few or too many words of the revision that would be sent; a warning, never a stop. */
+  readonly length?: LengthNotice | null;
 };
 
 /** The rows of "Prije predaje": blocking ones first, as the prototype lists them. */
-export function checkRows({ online, work, timing, stageUnavailable, editor }: CheckInput): { readonly blocks: readonly CheckRow[]; readonly warns: readonly CheckRow[] } {
+export function checkRows({ online, work, timing, stageUnavailable, editor, length = null }: CheckInput): { readonly blocks: readonly CheckRow[]; readonly warns: readonly CheckRow[] } {
   const blocks: CheckRow[] = [];
   const warns: CheckRow[] = [];
   const late = lateLine(timing);
@@ -63,6 +69,10 @@ export function checkRows({ online, work, timing, stageUnavailable, editor }: Ch
   if (work.kind === "empty") blocks.push({ id: "work", severity: "block", title: st.panelTitle, detail: st.empty, go: reload });
   if (late !== null && timing.kind !== "forbidden") warns.push({ id: "late", severity: "warn", title: late, detail: st.timeNote, go: facts });
   if (stageUnavailable) warns.push({ id: "stage", severity: "warn", title: st.due, detail: st.stageUnavailable, go: facts });
+  if (length !== null) {
+    const pos = editor?.lengthPos?.[length.kind];
+    warns.push({ id: "words", severity: "warn", title: length.title, detail: length.text, go: pos === undefined ? facts : { kind: "pos", pos } });
+  }
   if (editor !== null) {
     if (editor.places.length > 0) {
       const first = editor.placePos?.[0];

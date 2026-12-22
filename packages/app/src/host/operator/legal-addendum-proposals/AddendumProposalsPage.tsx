@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, CalmRow, CalmRows, Dialog, formatDate, PageFrame, PageState } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, Dialog, PageFrame, PageState } from "@ductura/ui";
 
 import { goToSignIn } from "@/client/api";
 import { appHref } from "@/components/index";
 
 import { useStepUp } from "../../auth/StepUp";
+import { useAddendumDates } from "../../admin/legal-addendum/dates";
 import { useHost } from "../../context";
 import type { FailedKind } from "../../institution/reads";
-import { dateOptions, INSTITUTION_ZONE } from "../../settings/region/region";
-import { useRegion } from "../../settings/region/use-region";
+import { RowAction } from "../../institution/RowAction";
 import pageStyles from "../operator-page.module.css";
 import { LEGAL_ADDENDUM_PROPOSALS, SECURITY_KEY } from "../paths";
 import { addendumProposalsMessages as t } from "./messages.hr";
@@ -20,8 +20,6 @@ import { decide, readProposals, type Decided, type Proposal, type StepUpProblem,
 type Asked = { readonly approve: boolean; readonly id: string; readonly name: string; readonly day: string };
 type Note = Exclude<Decided, { kind: "signedOut" }>;
 
-/** "01.02.2027." as Croatian writes it, "1. 2. 2027.", and never broken over two lines. */
-const spaced = (text: string) => text.replace(/^0?(\d+)\.0?(\d+)\.(\d{4})\.$/, "$1.\u00a0$2.\u00a0$3.");
 const institutionOf = (row: Proposal | Unreadable) => row.institutionName ?? row.institutionSlug ?? t.unknownInstitution;
 const nameOf = (row: Proposal) => t.row(institutionOf(row), t.language[row.language], row.version);
 
@@ -37,7 +35,7 @@ export default function AddendumProposalsPage() {
 
 function Proposals() {
   const { base } = useHost();
-  const { date, region } = useRegion("hr");
+  const { date, day } = useAddendumDates();
   const stepUp = useStepUp();
   const { confirm } = stepUp;
   const [waiting, setWaiting] = useState<Waiting | null>(null);
@@ -64,8 +62,6 @@ function Proposals() {
   // The decided row leaves the list, so the focus goes to the outcome.
   useEffect(() => { if (note !== null) noteRef.current?.focus(); }, [note]);
 
-  // A day of validity begins at midnight at the institution, so the reader's own zone never moves it.
-  const day = (instant: string) => spaced(formatDate(instant, "hr", { ...dateOptions(region), timeZone: INSTITUTION_ZONE }));
   const again = () => { setFailure(null); setAttempt((n) => n + 1); };
   const profile = <> <a href={appHref(base, "/profil")}>{t.profile}</a></>;
   const key = <> <a href={appHref(base, SECURITY_KEY)}>{t.key}</a></>;
@@ -96,8 +92,8 @@ function Proposals() {
   }
 
   const ask = (approve: boolean, id: string, name: string, from = "") => (
-    <Button size="small" tone="quiet" className={styles.quiet} disabled={working} aria-label={`${approve ? t.approve : t.reject}: ${name}`}
-      onClick={() => setAsked({ approve, id, name, day: from })}>{approve ? t.approve : t.reject}</Button>
+    <RowAction opens disabled={working} aria-label={`${approve ? t.approve : t.reject}: ${name}`}
+      onClick={() => setAsked({ approve, id, name, day: from })}>{approve ? t.approve : t.reject}</RowAction>
   );
   const outcome = (done: Note) => {
     if (done.kind === "approved") return done.inForceAt === null ? t.approved : t.approvedFrom(day(done.inForceAt));
@@ -112,7 +108,7 @@ function Proposals() {
         </p>
       )}
       {failure !== null && failure !== "signedOut" && (
-        <div role="alert" className={styles.note}>{t.stale} <Button size="small" tone="quiet" className={styles.quiet} onClick={again}>{t.retry}</Button></div>
+        <div role="alert" className={styles.note}>{t.stale} <RowAction onClick={again}>{t.retry}</RowAction></div>
       )}
       <section aria-busy={working || undefined}>
         <h2 className={styles.heading}>{t.list}</h2>
@@ -121,13 +117,13 @@ function Proposals() {
             {waiting.proposals.map((row) => (
               <CalmRow key={row.id} className={styles.row} title={<span className={styles.name}>{nameOf(row)}</span>}
                 meta={<>
-                  <span className={styles.line}>{t.dates(spaced(date(row.proposedAt)), day(row.effectiveAt))}</span>
+                  <span className={styles.line}>{t.dates(date(row.proposedAt), day(row.effectiveAt))}</span>
                   {row.ownProposal && <span className={styles.line}>{t.own}</span>}
                 </>}
                 actions={<div className={styles.actions}>
-                  <Button size="small" tone="quiet" className={styles.quiet} aria-expanded={open === row.id}
+                  <RowAction aria-expanded={open === row.id}
                     aria-label={`${open === row.id ? t.hideText : t.showText}: ${nameOf(row)}`}
-                    onClick={() => setOpen(open === row.id ? null : row.id)}>{open === row.id ? t.hideText : t.showText}</Button>
+                    onClick={() => setOpen(open === row.id ? null : row.id)}>{open === row.id ? t.hideText : t.showText}</RowAction>
                   {!row.ownProposal && <>{ask(true, row.id, nameOf(row), day(row.effectiveAt))}{ask(false, row.id, nameOf(row))}</>}
                 </div>}
                 details={open === row.id ? <p className={styles.text} lang={row.language}>{row.content}</p> : undefined} />
@@ -147,7 +143,7 @@ function Proposals() {
       {asked !== null && (
         <Dialog open title={asked.approve ? t.approveTitle : t.rejectTitle} onClose={() => setAsked(null)} initialFocus={safe}
           actions={<>
-            <Button ref={safe} tone="secondary" onClick={() => setAsked(null)}>{t.cancel}</Button>
+            <RowAction ref={safe} onClick={() => setAsked(null)}>{t.cancel}</RowAction>
             <Button tone="primary" onClick={() => void send(asked)}>{asked.approve ? t.approveConfirm : t.rejectConfirm}</Button>
           </>}>
           <p className={styles.about}>{asked.name}</p>

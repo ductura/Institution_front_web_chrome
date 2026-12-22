@@ -4,12 +4,13 @@
 // "Odjava" moves under "⋯" (the button still named "Izbornik").
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
+import { me } from "./fixtures/me";
 
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 });
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }) }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f", name: "Ogledni kolegij", assignments: [
       { id: ID, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },

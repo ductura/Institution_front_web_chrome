@@ -356,3 +356,29 @@ describe("the route's vectors on the fake server", () => {
     expect(await listComments(String(body(v).documentId), () => true, through(v))).toEqual({ kind: "unavailable" });
   });
 });
+
+describe("checking the visible text at comment creation", () => {
+  const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false };
+  it.each([true, false])("guards versioned comments and proposals without retry on conflict, submitted %s", async submitted => {
+    const read: (string | null)[] = [];
+    const fetchImpl: typeof fetch = async (_, init) => {
+      read.push(new Headers(init?.headers).get("ductus-shown-state"));
+      return Response.json({ error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409, requestId: T1 }, { status: 409 });
+    };
+    const options = { baseUrl: ORIGIN, fetchImpl, commentState: { ...commentState, submitted } };
+    expect(await createRevisionComment("d1", "Pojasnite.", null, 3, undefined, options)).toBe("conflict");
+    expect(await createSuggestionComment("d1", "Tekst", anchor as TextAnchor, 3, "Zamjena", undefined, options)).toBe("conflict");
+    await listComments("d1", undefined, options);
+    const expected = (submitted ? "submitted:" : "live:") + commentState.hash;
+    expect(read).toEqual([expected, expected, null]);
+  });
+  it("refuses a stale or malformed confirmation before sending", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    for (const invalid of [{ documentId: "d2" }, { revision: 4 }, { hash: "short" }]) {
+      const options = { baseUrl: ORIGIN, fetchImpl, commentState: { ...commentState, ...invalid } };
+      expect(await createRevisionComment("d1", "Pojasnite.", null, 3, undefined, options)).toBe("invalid");
+      expect(await createSuggestionComment("d1", "Tekst", anchor as TextAnchor, 3, "Zamjena", undefined, options)).toBe("invalid");
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

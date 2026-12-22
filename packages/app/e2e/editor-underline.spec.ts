@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { allTools, openAllTools } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -97,11 +98,9 @@ test("v4 without the header keeps bold available and does not offer underline", 
   await expect(line.locator("u")).toHaveCount(0);
   await expect(underline).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
-  await toolbar.getByRole("button", { name: "Više", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Više", exact: true });
-  await expect(menu.getByRole("menuitem", { name: /^Blok-citat/ })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: /^Podcrtano/ })).toHaveCount(0);
+  const palette = await openAllTools(page);
+  await expect(palette.list.getByRole("option", { name: /^Blok-citat/ }).first()).toBeVisible();
+  await expect(palette.folded.getByRole("option", { name: /^Podcrtano/ })).toHaveCount(0);
 });
 
 test("Više applies underline on a phone and undo and redo keep the original bold text after resizing", async ({ page }) => {
@@ -110,13 +109,14 @@ test("Više applies underline on a phone and undo and redo keep the original bol
   const { line, bold, underline } = await openWork(page, true, doc);
   const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
   const more = toolbar.getByRole("button", { name: "Više", exact: true });
-  const menu = page.getByRole("menu", { name: "Više", exact: true });
-  const item = menu.getByRole("menuitem", { name: /^Podcrtano/ });
+  const menu = allTools(page).dialog;
+  const item = allTools(page).list.getByRole("option", { name: /^Podcrtano/ }).first();
   await expect(underline).toBeEnabled();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(underline).toBeHidden();
   await line.click({ clickCount: 3 });
   await more.click();
+  await expect(item).toBeVisible();
   await expect(item).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();

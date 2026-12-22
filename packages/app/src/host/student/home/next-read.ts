@@ -6,7 +6,7 @@ import { contractInbox, inboxRoute, readInbox, type InboxTransport } from "../..
 import { readReturnsByAssignment, type RevisionCall } from "../submission/revision/contract";
 import type { ReturnedWork, UnreadNotice } from "./model";
 
-export async function readReturns(call: RevisionCall = createApi() as unknown as RevisionCall): Promise<ReadonlyMap<string, ReturnedWork> | null> {
+export async function readReturns(call: RevisionCall = createApi()): Promise<ReadonlyMap<string, ReturnedWork> | null> {
   return readReturnsByAssignment(call);
 }
 

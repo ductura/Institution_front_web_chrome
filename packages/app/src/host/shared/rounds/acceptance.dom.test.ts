@@ -6,7 +6,10 @@ import Rounds from "./Rounds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const api = vi.hoisted(() => vi.fn());
-vi.mock("@/client/api", () => ({ createApi: () => api }));
+// The person's date format is read once by the shell's store, not by this section: it stays out of the counted calls.
+vi.mock("@/client/api", () => ({
+  createApi: () => (id: string, ...rest: unknown[]) => id === "settings.personal.get" ? Promise.resolve({ ok: false, status: 401 }) : api(id, ...rest),
+}));
 const event = { kind: "submission", submissionId: "a", documentId: "doc", attempt: 1, revision: 3 } as const;
 const pending = { ok: true, body: { submissionId: "a", revision: 3, acceptedAt: null } };
 const accepted = { ok: true, body: { ...pending.body, acceptedAt: "2026-12-01T10:00:00Z" } };
@@ -97,4 +100,19 @@ it("writes once on a double activation and only reads to reconcile a lost respon
   ]);
   expect(host.querySelector("time")?.dateTime).toBe(accepted.body.acceptedAt);
   await close();
+});
+
+it.each(["Europe/London", "America/New_York", "Pacific/Auckland"])("shows the time of acceptance in Zagreb on a device in %s", async (zone) => {
+  const before = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    const { host, render, close } = setup();
+    api.mockResolvedValueOnce(accepted);
+    await render(false);
+    expect(host.querySelector("time")?.textContent).toBe("01.12.2026. u 11:00");
+    await close();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
 });

@@ -13,14 +13,14 @@
   margin: auto;
   padding: var(--space-4);
   overflow: auto;
-  border: 1px solid var(--glass-rim);
+  border: 1px solid var(--dialog-rim);
   border-radius: var(--radius-glass);
-  /* Glass (25 Nov 2026, prototype.css). The blur is on a layer under the content,
+  /* Dark glass of its own (21 Dec 2026, prototype.css). The blur is on a layer under the content,
      so the dialog never becomes the containing block of a fixed popover inside it. */
   isolation: isolate;
-  background: var(--glass-fill), var(--glass-raised);
+  background: var(--dialog-fill), var(--dialog-base);
   color: var(--ink);
-  box-shadow: var(--glass-sheen), var(--glass-float);
+  box-shadow: var(--dialog-sheen), var(--glass-float);
 }
 
 .dialog::before {
@@ -129,6 +129,21 @@
   align-items: center;
   gap: var(--space-2);
   padding-top: var(--space-1);
+}
+
+/* A weighty confirmation (Daniel 21 Dec 2026): 28 px inside, 22 px on a phone, and a 25 px title. */
+:global(:root:not([data-editor-look])) .roomy {
+  padding: 28px;
+}
+
+:global(:root:not([data-editor-look])) .roomy .title {
+  font-size: 25px;
+}
+
+@media (max-width: 640px) {
+  :global(:root:not([data-editor-look])) .roomy {
+    padding: 22px;
+  }
 }
 
 /*

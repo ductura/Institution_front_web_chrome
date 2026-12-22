@@ -23,7 +23,7 @@ export async function readReturns(call: RevisionCall, assignmentId: string): Pro
   let before: string | null = null;
   try {
     for (let page = 0; page < MAX_PAGES; page++) {
-      const r = await call("notifications.returned-for-revision.list.get", { params: undefined, query: before === null ? undefined : { before }, body: undefined });
+      const r = await call("notifications.returned-for-revision.list.get", { params: undefined, query: before === null ? {} : { before }, body: undefined });
       if (!r.ok) return r.status === 401 ? { kind: "signedOut" } : { kind: "unavailable" };
       if (r.status !== 200 || !matchesSchema(PAGE, r.body)) return { kind: "unavailable" };
       const body = r.body as { notifications: Raw[]; nextBefore: string | null };

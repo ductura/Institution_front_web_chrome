@@ -61,8 +61,8 @@ const workflow = workflowOf(readFileSync(new URL('ci.yml', dir), 'utf8'));
 const ciOk = jobsOf(workflow)['ci-ok'];
 const script = ciOk?.steps?.find((s) => typeof s?.run === 'string' && s.run.includes('# ci-ok:begin'))?.run;
 
-const run = (value) => {
-  const r = spawnSync('bash', ['-c', script], { env: { PATH: process.env.PATH, NEEDS: value }, encoding: 'utf8' });
+const run = (value, env = { EVENT: 'pull_request', DRAFT: 'false' }) => {
+  const r = spawnSync('bash', ['-c', script], { env: { PATH: process.env.PATH, NEEDS: value, ...env }, encoding: 'utf8' });
   return { code: r.status, out: r.stdout + r.stderr };
 };
 const needs = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { result: v, outputs: {} }])));
@@ -175,6 +175,9 @@ test('jobs are read in any YAML spelling', () => {
 // the catalogue (Daniel, 22. 11. 2026, until VIZ-0). ci-ok does not need them,
 // so it does not wait for them; the test below holds each to report only.
 const REPORT_ONLY = ['ui-baselines'];
+// Advisory checks outside ci-ok (ARH-G1): the contract extract against the
+// server's main, which may move first. The test below holds each to advisory.
+const ADVISORY = ['contract-drift'];
 
 test('ci-ok is a plain job named ci-ok that runs always over every other job', () => {
   const jobs = jobsOf(workflow);
@@ -185,7 +188,7 @@ test('ci-ok is a plain job named ci-ok that runs always over every other job', (
   assert.ok(['always()', '${{ always() }}'].includes(ciOk.if), `ci-ok if: ${ciOk.if}`);
   const step = ciOk.steps.find((s) => s.run === script);
   assert.equal(step.env?.NEEDS, '${{ toJSON(needs) }}');
-  const others = Object.keys(jobs).filter((j) => j !== 'ci-ok' && !REPORT_ONLY.includes(j));
+  const others = Object.keys(jobs).filter((j) => j !== 'ci-ok' && !REPORT_ONLY.includes(j) && !ADVISORY.includes(j));
   assert.ok(others.length > 0);
   assert.deepEqual([...needsOf(ciOk)].sort(), others.sort());
 });
@@ -247,7 +250,7 @@ test('no other workflow runs jobs that ci-ok cannot see', () => {
 // a throwaway git repository, so a wrong path rule shows up as a failing case.
 const changesScript = jobsOf(workflow).changes?.steps?.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'))?.run;
 
-function changesFor(files, { event = 'pull_request', base = true, mergeCommit = false, missingBase = false, headRef } = {}) {
+function changesFor(files, { event = 'pull_request', base = true, mergeCommit = false, missingBase = false, headRef, draft } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'changes-'));
   try {
     const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
@@ -281,7 +284,7 @@ function changesFor(files, { event = 'pull_request', base = true, mergeCommit = 
     const r = spawnSync('bash', ['-c', changesScript], {
       cwd: repo,
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, EVENT: event, BASE: baseEnv, GITHUB_OUTPUT: out, ...(headRef === undefined ? {} : { HEAD_REF: headRef }) },
+      env: { PATH: process.env.PATH, EVENT: event, BASE: baseEnv, GITHUB_OUTPUT: out, ...(headRef === undefined ? {} : { HEAD_REF: headRef }), ...(draft === undefined ? {} : { DRAFT: draft }) },
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     return Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((l) => l.split('=')));
@@ -419,7 +422,7 @@ test('changes: a vlak/* branch does not turn other jobs on', () => {
 test('changes: a hostile head ref is data, not script', () => {
   const o = changesFor(['docs/x.md'], { headRef: 'x"; echo pwned >> "$GITHUB_OUTPUT"; "' });
   assert.equal(o.sistem, 'false');
-  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'sistem', 'test', 'ui']);
+  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'preglednik', 'sistem', 'test', 'ui']);
 });
 test('changes: head_ref reaches the script through env only', () => {
   const step = jobsOf(workflow).changes.steps.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'));
@@ -457,7 +460,7 @@ for (const [files, event, expected] of baselineCases) {
 // runner less per run): nothing can switch them off or skip them.
 test('every job except changes is gated by changes and needs it', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
-    if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
+    if (name === 'changes' || REPORT_ONLY.includes(name) || ADVISORY.includes(name)) continue;
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
     // The host build is a job of its own; whoever downloads it waits for it.
     if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
@@ -565,7 +568,8 @@ test('line-endings: CRLF in docs/ and a root .md file fails the check too', () =
 // and `unit` runs the complement, so every workspace package runs in exactly
 // one part and no part of its own waits for a runner for 25 s of tests.
 const ui = jobsOf(workflow).ui;
-const uiStep = (pattern) => ui.steps.filter((s) => typeof s.run === 'string' && pattern.test(s.run));
+const preglednik = jobsOf(workflow).preglednik;
+const uiStep = (pattern, job = ui) => job.steps.filter((s) => typeof s.run === 'string' && pattern.test(s.run));
 
 test('ui runs typecheck and unit tests in two blocking parts of its matrix', () => {
   const parts = ui.strategy.matrix.include.map((p) => p.part);
@@ -585,19 +589,92 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.equal(units[0].if, "matrix.part == 'unit'");
   // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
-  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part.startsWith('axe')).map((p) => p.part), ['axe']);
-  const [dark] = uiStep(/--grep "\$AXE_DARK"$/);
-  const [light] = uiStep(/--grep "\$AXE_LIGHT"$/);
+  // CI-NACRT-BRZO: the browser parts are the job `preglednik`, which ci-ok
+  // needs too, on the same filters as the coverage check in `ui (checks)`.
+  assert.deepEqual(preglednik.strategy.matrix.include, [
+    { part: 'behaviour', leg: 1, of: 3 }, { part: 'behaviour', leg: 2, of: 3 }, { part: 'behaviour', leg: 3, of: 3 }, { part: 'axe' },
+  ]);
+  assert.ok(needsOf(ciOk).includes('preglednik'), 'ci-ok needs preglednik');
+  assert.equal(preglednik.strategy['fail-fast'], false);
+  assert.deepEqual(preglednik.env, ui.env, 'the same filters');
+  const [behaviour] = uiStep(/unknown behaviour leg/, preglednik);
+  assert.equal(behaviour?.if, "matrix.part == 'behaviour'");
+  const [dark] = uiStep(/--grep "\$AXE_DARK"$/, preglednik);
+  const [light] = uiStep(/--grep "\$AXE_LIGHT"$/, preglednik);
   assert.equal(dark?.if, "matrix.part == 'axe'");
   assert.equal(light?.if, "always() && matrix.part == 'axe'");
   const [coverage] = uiStep(/the ui parts do not cover every catalogue test exactly once/);
   assert.equal(coverage?.if, "matrix.part == 'checks'");
-  assert.ok(!ui.steps.some((s) => s['continue-on-error']), 'no step of ui is report-only');
-  assert.equal(ui['continue-on-error'], undefined);
-  // Only the browser parts install a browser; checks and unit need none.
-  for (const p of ui.strategy.matrix.include) {
-    assert.equal(Boolean(p.browser), !['checks', 'unit'].includes(p.part), `${p.part} browser`);
+  for (const job of [ui, preglednik]) {
+    assert.ok(!job.steps.some((s) => s['continue-on-error']), 'no step is report-only');
+    assert.equal(job['continue-on-error'], undefined);
   }
+  // Only the browser parts install a browser; checks and unit need none.
+  assert.deepEqual([...new Set(ui.strategy.matrix.include.map((p) => p.part))], ['checks', 'unit']);
+  assert.equal(uiStep(/pw-install-deps\.sh/).length, 0);
+  assert.equal(uiStep(/pw-install-deps\.sh/, preglednik).length, 2);
+});
+
+// CI-NACRT-BRZO (Daniel 22. 12. 2026): a draft runs only the quick checks and
+// its ci-ok is never green; the full CI starts when the pull request leaves
+// draft, also on the same head, and on every push outside draft.
+const greenNeeds = needs({ changes: 'success', ui: 'success' });
+const FULL = ['app', 'app-build', 'build', 'preglednik', 'sistem', 'test'];
+
+test('ci-ok on a draft is red, also when every job succeeded', () => {
+  const r = run(greenNeeds, { EVENT: 'pull_request', DRAFT: 'true' });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /nacrt: puni CI nije pokrenut/);
+});
+test('ci-ok on a pull request is red when the draft state is unknown', () => {
+  for (const DRAFT of ['', 'null', 'False', 'false ']) assert.notEqual(run(greenNeeds, { EVENT: 'pull_request', DRAFT }).code, 0, JSON.stringify(DRAFT));
+  assert.notEqual(run(greenNeeds, { EVENT: 'pull_request' }).code, 0, 'DRAFT missing');
+  assert.notEqual(run(greenNeeds, { DRAFT: 'false' }).code, 0, 'EVENT missing');
+});
+test('ci-ok passes outside draft, on a push, on the schedule and by hand', () => {
+  assert.equal(run(greenNeeds).code, 0);
+  for (const EVENT of ['push', 'schedule', 'workflow_dispatch']) assert.equal(run(greenNeeds, { EVENT, DRAFT: '' }).code, 0, EVENT);
+});
+test('changes: a draft runs only ui and client, whatever it changes', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { draft: 'true' })), '');
+  for (const [files, opts] of [
+    [['package.json']], [['.github/workflows/ci.yml']], [['src/client/api.ts']],
+    [['src/client/api.ts'], { headRef: 'vlak/a' }], [['src/client/api.ts'], { base: false }],
+  ]) {
+    const o = changesFor(files, { ...opts, draft: 'true' });
+    assert.equal(on(o), 'client,ui', files.join());
+    for (const k of [...FULL, 'baselines']) assert.equal(o[k], 'false', `${files.join()} ${k}`);
+  }
+  assert.equal(on(changesFor(['catalog/src/a.ts'], { draft: 'true' })), 'ui');
+  assert.equal(on(changesFor(['docs/x.md'], { headRef: 'vlak/a', draft: 'true' })), '');
+});
+test('changes: leaving draft on the same change turns the full CI on', () => {
+  const full = changesFor(['package.json'], { draft: 'false' });
+  for (const k of FULL) assert.equal(full[k], 'true', k);
+  assert.deepEqual(changesFor(['package.json']), full, 'an unknown draft state runs the full CI');
+});
+test('changes: the draft state matters on a pull request only', () => {
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+    const o = changesFor(['docs/x.md'], { event, draft: 'true' });
+    for (const k of [...FULL, 'ui', 'client', 'baselines']) assert.equal(o[k], 'true', `${event} ${k}`);
+  }
+});
+test('changes: preglednik follows ui outside draft', () => {
+  for (const files of [['docs/x.md'], ['catalog/src/a.ts'], ['src/client/api.ts'], ['e2e/a.spec.ts'], ['package.json']]) {
+    const o = changesFor(files, { draft: 'false' });
+    assert.equal(o.preglednik, o.ui, files.join());
+  }
+});
+test('the draft state comes from the event, and changing it starts a run that replaces the older one', () => {
+  const step = jobsOf(workflow).changes.steps.find((s) => s.id === 'paths');
+  const last = ciOk.steps.find((s) => s.run === script);
+  for (const s of [step, last]) {
+    assert.equal(s.env.EVENT, '${{ github.event_name }}');
+    assert.equal(s.env.DRAFT, '${{ github.event.pull_request.draft }}');
+  }
+  assert.deepEqual([...workflow.on.pull_request.types].sort(), ['converted_to_draft', 'opened', 'ready_for_review', 'reopened', 'synchronize']);
+  assert.match(workflow.concurrency.group, /^ci-\$\{\{ github\.event\.pull_request\.number \|\|/);
+  assert.match(workflow.concurrency['cancel-in-progress'], /^\$\{\{ github\.event_name == 'pull_request' \|\|/);
 });
 
 test('report-only jobs run only the catalogue baselines, when changes says baselines, outside ci-ok', () => {
@@ -615,6 +692,25 @@ test('report-only jobs run only the catalogue baselines, when changes says basel
     assert.match(tests[0].run, /^pnpm --filter @ductura\/catalog run test:visual --grep "\$BASELINES" --shard="\$\{\{ matrix\.shard \}\}"$/);
     assert.deepEqual(job.strategy.matrix.shard, ['1/3', '2/3', '3/3']);
   }
+});
+
+test('advisory jobs never block: outside ci-ok, continue-on-error, gated by changes, read-only, no secrets', () => {
+  const jobs = jobsOf(workflow);
+  for (const name of ADVISORY) {
+    const job = jobs[name];
+    assert.ok(isMap(job), `${name} exists`);
+    assert.ok(!needsOf(ciOk).includes(name), `ci-ok does not need ${name}`);
+    assert.ok(!REPORT_ONLY.includes(name));
+    assert.equal(job['continue-on-error'], true, `${name} only advises`);
+    assert.deepEqual(needsOf(job), ['changes'], `${name} needs changes only`);
+    assert.match(job.if, /^\$\{\{ needs\.changes\.outputs\.[a-z-]+ == 'true'( \|\| needs\.changes\.outputs\.[a-z-]+ == 'true')* \}\}$/, `${name} if`);
+    assert.deepEqual(job.permissions, { contents: 'read' });
+    assert.doesNotMatch(JSON.stringify(job), /secrets\.|GITHUB_TOKEN|github\.token/, `${name} reads no secret`);
+    for (const s of job.steps) if (s.uses) assert.match(s.uses, /@[0-9a-f]{40} ?/, `${name}: ${s.uses} pinned`);
+  }
+  const drift = jobs['contract-drift'].steps.find((s) => typeof s.run === 'string');
+  assert.match(drift.run, /raw\.githubusercontent\.com\/ductura\/Institution_server\/main\/openapi\/v1\.json/);
+  assert.match(drift.run, /node scripts\/server-contract-diff\.mjs /);
 });
 
 // The baselines run in the report-only job only: no blocking job greps them in,

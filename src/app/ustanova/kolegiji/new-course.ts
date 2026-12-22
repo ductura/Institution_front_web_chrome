@@ -1,6 +1,8 @@
 // WEB-20 (Ductus#2028): the rules of the "Novi kolegij" form, without React,
 // on the limits of institution.admin-courses.post.
 
+import { zagrebWall } from "@/lib/i18n/zagreb";
+
 export const AI_POLICIES = ["prohibited", "partially_allowed", "encouraged"] as const;
 export type AiPolicy = (typeof AI_POLICIES)[number];
 
@@ -34,9 +36,10 @@ export const GROUPS_MAX = 20;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const YEAR = /^[0-9]{4}\/[0-9]{4}$/;
 
-/** The academic year running on `now` (from 1 October) and the next one, e.g. ["2026/2027", "2027/2028"]. */
+/** The academic year running on `now` (from 1 October in Zagreb, not on the device) and the next one, e.g. ["2026/2027", "2027/2028"]. */
 export function academicYears(now: Date): [string, string] {
-  const start = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+  const { year, month } = zagrebWall(now.getTime());
+  const start = month >= 10 ? year : year - 1;
   return [`${start}/${start + 1}`, `${start + 1}/${start + 2}`];
 }
 

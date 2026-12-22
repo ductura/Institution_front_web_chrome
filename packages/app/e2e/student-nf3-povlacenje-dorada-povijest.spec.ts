@@ -226,7 +226,7 @@ test.describe("Mobile resubmission", () => {
     await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}(\\?|$)`));
     await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
 
-    expect(calls.filter((c) => c === "/api/v1/submission/v2")).toHaveLength(1);
+    expect(calls.filter((c) => c === "/api/v1/submission/v3")).toHaveLength(1);
     // Second submission: a new receipt, the earlier one withdrawn, the new one in force.
     await submitFromLastStep(page, true);
     await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
@@ -240,7 +240,7 @@ test.describe("Mobile resubmission", () => {
     await expect(list.locator("> li").nth(1)).toContainText("Predaja 1, ");
     await expect(list.locator("> li").nth(1)).toContainText(/Povučena /);
     expect(calls.filter((c) => c.endsWith("/submission/withdrawal"))).toHaveLength(1);
-    expect(calls.filter((c) => c === "/api/v1/submission/v2")).toHaveLength(2);
+    expect(calls.filter((c) => c === "/api/v1/submission/v3")).toHaveLength(2);
     expect(calls.filter((c) => c.endsWith("/revision-send"))).toHaveLength(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await axe(page, info, "ponovna-predaja");

@@ -699,7 +699,7 @@ export const hr = {
       empty: "Nitko ne čeka potvrdu uloge.",
       emptyNote:
         "Osoba se pojavi ovdje nakon prijave preko AAI@EduHr koja joj da pravo nastavnika na ovoj ustanovi.",
-      revokedOn: "uloga opozvana",
+      revokedOn: "Uloga opozvana",
     },
     confirmed: {
       heading: "Potvrđeni nastavnici",
@@ -1676,7 +1676,7 @@ export const hr = {
     title: "Kolegiji i akademske godine",
     lead: "Kolegiji vaše ustanove po akademskoj godini, s nastavnim timom i seminarskim grupama. Radovi studenata i njihov sadržaj ovdje se ne prikazuju.",
     yearHeading: "Akademska godina {year}",
-    yearsLabel: "Akademske godine",
+    yearsLabel: "Akademska godina",
     enrolled: { one: "upisan student", few: "upisana studenta", many: "upisanih studenata" },
     students: { one: "student", few: "studenta", many: "studenata" },
     holder: "Nositelj",
