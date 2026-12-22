@@ -1,10 +1,12 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, SegmentedControl, Select, StatTile, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, LinkArrow, PageFrame, SegmentedControl, Select, StatTile, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
+import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
+import { SECURITY_KEY } from "../paths";
 import { liveSessionsMessages as t } from "./messages.hr";
 import { createPoller, type Poller } from "./poller";
 import { readLiveSessions, scopeOf, type LiveRole, type LiveSessionsData, type LiveState, type Scope } from "./read";
@@ -90,7 +92,7 @@ function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: Live
  * picks the door by the role.
  */
 export default function LiveSessionsPage() {
-  const { role, accounts } = useHost();
+  const { base, role, accounts } = useHost();
   const scope = scopeOf(role, accounts);
   const [view, setView] = useState<LiveState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
@@ -124,7 +126,8 @@ export default function LiveSessionsPage() {
       <PageFrame title={t.title} lede={<>{t.lead}{scope === "institution" ? ` ${t.leadInstitution}` : ""}</>}>
         <div role="status" aria-live="polite" aria-atomic="true" className="visually-hidden">{said}</div>
         {view.kind === "loading" && <Card title={t.countsTitle} level={2} busy />}
-        {view.kind === "denied" && <Card title={t.countsTitle} level={2} error={t.denied} />}
+        {view.kind === "denied" && <Card title={t.countsTitle} level={2} error={scope === "institution" ? t.deniedInstitution : t.denied} />}
+        {view.kind === "denied" && scope === "all" && <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>}
         {view.kind === "unavailable" && <Card title={t.countsTitle} level={2} error={t.unavailable} />}
         {view.kind === "ready" && <Sessions scope={scope} data={view.data} filter={filter} setFilter={setFilter} />}
         <div className={styles.actions}>
