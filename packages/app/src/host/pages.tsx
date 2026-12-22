@@ -105,7 +105,7 @@ export function useTeacherRead<T>(base: Base, read: () => Promise<TeacherRead<T>
   return [result, () => setAttempt((n) => n + 1)];
 }
 
-const coursesCall = () => createApi() as unknown as TeacherCoursesCall;
+const coursesCall = () => createApi();
 
 function useTeacherCourses(base: Base) {
   return useTeacherRead(base, async () => {

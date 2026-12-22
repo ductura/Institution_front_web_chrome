@@ -39,7 +39,7 @@ export function MerlinExportPage({ assignmentId }: { assignmentId: string }) {
   const [read, retry] = useTeacherRead<MerlinData>(base, async (): Promise<TeacherRead<MerlinData>> => {
     const [roster, courses] = await Promise.all([
       readMerlinRoster(createApi(), assignmentId),
-      readTeacherCourses(createApi() as unknown as TeacherCoursesCall),
+      readTeacherCourses(createApi()),
     ]);
     if (roster.kind === "session-expired") return { kind: "signedOut" };
     if (roster.kind !== "ready") return { kind: "unavailable" };

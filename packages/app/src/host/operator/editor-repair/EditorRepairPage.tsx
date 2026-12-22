@@ -86,7 +86,8 @@ export default function EditorRepairPage({ source = serverRepairSource }: { sour
         )}
         {view.kind === "ready" && (
           <>
-            <div role="status" aria-live="polite">{message !== null && <Notice tone={message.tone === "ok" ? undefined : "warn"}>{message.text}</Notice>}</div>
+            <div role="status" aria-live="polite">{message?.tone === "ok" && <Notice>{message.text}</Notice>}</div>
+            <div role="alert">{message?.tone === "warn" && <Notice tone="warn">{message.text}</Notice>}</div>
             {stale && (<><Notice tone="warn">{t.stale}</Notice><Button onClick={reread}>{t.reread}</Button></>)}
             <Card title={t.title} level={2}>
               <DataTable caption={t.tableCaption} columns={columns} rows={rows(view.faculties)} rowKey={(row) => row.id} empty={t.empty} />
