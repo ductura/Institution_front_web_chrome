@@ -19,8 +19,8 @@ export function fakeThresholdServer(opts: Options = {}) {
     if (opts.throws === true) throw new Error("offline");
     if (opts.status !== undefined) return { ok: false as const, status: opts.status, code: opts.code ?? "error" };
     const origin = input.params?.origin;
-    if (id === "institution.origin-thresholds.get") return { ok: true as const, status: 200, body: opts.body ?? { thresholds: rows } };
-    if (id === "institution.origin-threshold.delete") {
+    if (id === "institution.origin-thresholds-second.get") return { ok: true as const, status: 200, body: opts.body ?? { thresholds: rows } };
+    if (id === "institution.origin-threshold-second.delete") {
       rows = rows.filter((row) => row.origin !== origin);
       return { ok: true as const, status: 204 };
     }
