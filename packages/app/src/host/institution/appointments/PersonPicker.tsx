@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
 
+import styles from "../InstitutionPanels.module.css";
 import { RowAction } from "../RowAction";
-import { matchesSearch, readInstitutionUsers, ROLES, type InstitutionUser } from "../users/users";
+import { matchesSearch, pageCount, readInstitutionUsers, ROLES, type InstitutionUser } from "../users/users";
 import { displayName } from "../views";
 import { refusal, type Refused } from "./appointments";
 import { appointmentMessages } from "./messages.hr";
@@ -27,9 +28,17 @@ const personOf = (user: InstitutionUser): Person => ({
 const keyOf = (user: InstitutionUser): string => labelOf(personOf(user)).replace(/\s+/gu, " ").toLocaleLowerCase("hr");
 
 type Group = keyof typeof t.groups;
-type People = { readonly users: readonly InstitutionUser[]; readonly page: number; readonly total: number };
+/** `total` is null until the first page is read. */
+type People = { readonly users: readonly InstitutionUser[]; readonly page: number; readonly total: number | null };
+const NOBODY: People = { users: [], page: 0, total: null };
+/** Above this many lines the people who cannot be chosen are counted, not listed. */
+const LISTED = 5;
 
-/** Chooses one active person of the institution. The server pages by 100 and has no search, so the search covers what is loaded. */
+/**
+ * Chooses one active person of the institution. The server pages by 100 and has no search, so every page is
+ * read before anyone can be chosen: a person of the same name and roles may be on the last one, and an administrator's
+ * appointment cannot be revoked here.
+ */
 export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
   excluded: (user: InstitutionUser) => boolean;
   error?: string;
@@ -40,45 +49,59 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
 }) {
   const [group, setGroup] = useState<Group>("teacher");
   const [query, setQuery] = useState("");
-  const [people, setPeople] = useState<People>({ users: [], page: 0, total: 0 });
+  const [people, setPeople] = useState<People>(NOBODY);
   const [state, setState] = useState<{ kind: "loading" | "ready" | "failed" } | Refused>({ kind: "loading" });
   const ticket = useRef(0);
 
+  /** Reads the pages after `before`, to the last one. */
   const load = async (of: Group, before: People) => {
     const mine = ++ticket.current;
     setState({ kind: "loading" });
-    const read = await readInstitutionUsers({ page: before.page + 1, state: "active", ...(of === "teacher" ? { role: "teacher" } : {}) });
-    if (mine !== ticket.current) return;
-    if (read.kind === "signedOut") return goToSignIn(window.location.pathname);
-    if (read.kind === "denied") {
-      const refused = await refusal();
-      if (mine === ticket.current) setState(refused);
-      return;
+    let now = before;
+    for (;;) {
+      const page = now.page + 1;
+      const read = await readInstitutionUsers({ page, state: "active", ...(of === "teacher" ? { role: "teacher" } : {}) });
+      if (mine !== ticket.current) return;
+      if (read.kind === "signedOut") return goToSignIn(window.location.pathname);
+      if (read.kind === "denied") {
+        const refused = await refusal();
+        if (mine === ticket.current) setState(refused);
+        return;
+      }
+      if (read.kind !== "ok") return setState({ kind: "failed" });
+      const { users, total } = read.value;
+      const known = new Set(now.users.map((user) => user.personId));
+      const last = page >= pageCount(total);
+      const next = { users: [...now.users, ...users.filter((user) => !known.has(user.personId))], page, total };
+      // The list changed between two pages, so someone may have been skipped: the next try starts from the first page.
+      if ((now.total !== null && now.total !== total) || (last && next.users.length !== total)) {
+        setPeople(NOBODY);
+        return setState({ kind: "failed" });
+      }
+      now = next;
+      setPeople(now);
+      if (last) return setState({ kind: "ready" });
     }
-    if (read.kind !== "ok") return setState({ kind: "failed" });
-    const known = new Set(before.users.map((user) => user.personId));
-    setPeople({ users: [...before.users, ...read.value.users.filter((user) => !known.has(user.personId))], page: read.value.page, total: read.value.total });
-    setState({ kind: "ready" });
   };
   const open = (of: Group) => {
-    const none = { users: [], page: 0, total: 0 };
     setGroup(of);
-    setPeople(none);
+    setPeople(NOBODY);
     onPick(null);
-    void load(of, none);
+    void load(of, NOBODY);
   };
   useEffect(() => {
-    void load("teacher", { users: [], page: 0, total: 0 });
+    void load("teacher", NOBODY);
     return () => { ticket.current += 1; };
   }, []);
 
+  const ready = state.kind === "ready";
   const seen = new Map<string, number>();
   for (const user of people.users) seen.set(keyOf(user), (seen.get(keyOf(user)) ?? 0) + 1);
   const blockOf = (user: InstitutionUser): keyof typeof t.reason | null => {
     if (displayName(user.name, "").trim() === "") return "nameless";
     return (seen.get(keyOf(user)) ?? 0) > 1 ? "twin" : null;
   };
-  const shown = people.users.filter((user) => !excluded(user) && matchesSearch(user, query));
+  const shown = ready ? people.users.filter((user) => !excluded(user) && matchesSearch(user, query)) : [];
   const free = shown.filter((user) => blockOf(user) === null);
   const blocked = new Map<string, { label: string; reason: string; count: number }>();
   for (const user of shown) {
@@ -87,10 +110,7 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
     const before = blocked.get(keyOf(user));
     blocked.set(keyOf(user), { label: labelOf(personOf(user)), reason: t.reason[reason], count: (before?.count ?? 0) + 1 });
   }
-  // A page loaded later can bring someone who looks the same as the person already chosen.
-  const lost = value !== "" && !free.some((user) => user.personId === value);
-  useEffect(() => { if (lost) onPick(null); }, [lost]);
-  const more = state.kind === "ready" && people.users.length < people.total;
+  const unclear = [...blocked.values()].reduce((sum, one) => sum + one.count, 0);
   return (
     <>
       <Select label={t.group} value={group} onChange={(event) => open(event.target.value === "all" ? "all" : "teacher")}
@@ -103,13 +123,15 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
             const user = free.find((one) => one.personId === event.target.value);
             onPick(user === undefined ? null : personOf(user));
           }} />
-        <div role="status">
+        <div role="status" className={styles.pickerState}>
           {state.kind === "loading" ? <p>{t.loading}</p> : null}
-          {state.kind === "ready" && shown.length === 0 ? <p>{t.none}</p> : null}
-          {more ? <p>{fill(t.shown, people.users.length, people.total)}</p> : null}
+          {ready && shown.length === 0 ? <p>{t.none}</p> : null}
         </div>
+        {/* Outside the live region: the count changes with every page. */}
+        {state.kind === "loading" && people.total !== null ? <p>{fill(t.progress, people.users.length, people.total)}</p> : null}
       </div>
-      {blocked.size === 0 ? null : (
+      {blocked.size > LISTED ? <p>{t.blockedMany.replace("{count}", String(unclear))}</p> : null}
+      {blocked.size === 0 || blocked.size > LISTED ? null : (
         <div>
           <p>{t.blocked}</p>
           <ul>
@@ -128,8 +150,8 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
         </div>
       ) : null}
       {state.kind === "failed" ? <p role="alert">{t.unavailable}</p> : null}
-      {more || state.kind === "failed" ? (
-        <Button size="small" tone="secondary" onClick={() => void load(group, people)}>{state.kind === "failed" ? appointmentMessages.retry : t.more}</Button>
+      {state.kind === "failed" ? (
+        <Button size="small" tone="secondary" onClick={() => void load(group, people)}>{appointmentMessages.retry}</Button>
       ) : null}
     </>
   );

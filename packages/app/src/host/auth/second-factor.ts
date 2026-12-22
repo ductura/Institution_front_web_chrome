@@ -65,13 +65,22 @@ export function secretGroups(secret: string): string {
 
 /** What the shell does before a signed-in page: show it, ask for the code, ask to switch it on, or say it is locked. */
 export type Gate = "pass" | "code" | "enrol" | "locked";
+/** After a refused request also that the state cannot be read. */
+export type DemandedGate = Gate | "unavailable";
 
 /**
  * A confirmed session, or one that needs no second factor and has none, sees its page. A person with an
  * active TOTP is asked for its code also where the server does not require it: they switched it on.
  * A read that failed lets the page through: the server still refuses what needs the factor.
+ *
+ * `demanded` (ARH-W1): the server has already refused a request of this session for the missing factor. A
+ * read that fails then says so instead of showing the page again. A read that answers decides by itself: it
+ * comes from the same place as the server's own check and is newer than the refusal.
  */
-export function gateOf(read: StateRead): Gate {
+export function gateOf(read: StateRead): Gate;
+export function gateOf(read: StateRead, demanded: boolean): DemandedGate;
+export function gateOf(read: StateRead, demanded = false): DemandedGate {
+  if (read.kind === "unavailable" && demanded) return "unavailable";
   if (read.kind !== "ready") return "pass";
   const { state } = read;
   if (state.confirmed) return "pass";
@@ -85,7 +94,8 @@ type Refusal = { readonly status: number; readonly code: string };
 
 /** Reads a refusal of any of the six routes. */
 export function failureOf(result: Refusal): Failure {
-  if (result.status === 0) return "invalid";
+  // The client gives status 0 both to a request it never sent and to an answer it cannot use: only the first is about the input.
+  if (result.status === 0) return result.code === "client_rejected" ? "invalid" : "unavailable";
   if (result.status === 401) return "signedOut";
   if (result.status === 429) return "tooMany";
   if (result.status === 422) return result.code === "code_refused" ? "refused" : "invalid";

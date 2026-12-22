@@ -83,13 +83,13 @@ describe("PROC-RAZGOVOR-WEB suggested questions", () => {
     expect(port.calls.filter((c) => c.startsWith("add:") || c.startsWith("remove:"))).toHaveLength(0);
   });
 
-  it("keeps the draft when the server does not confirm the save", async () => {
+  it.each([["unavailable", m.saveUnconfirmed], ["rejected", m.saveFailed]] as const)("keeps the draft when the save ends %s", async (kind, message) => {
     const port = fakeTeacherPort();
-    port.addQuestion = async () => ({ kind: "unavailable" });
+    port.addQuestion = async () => ({ kind });
     const host = await mount(port);
     await click(button(host, m.suggest));
     await click(button(host, m.save));
-    expect(host.textContent).toContain(m.saveFailed);
+    expect(host.textContent).toContain(message);
     expect(host.textContent).not.toContain(m.saved);
     expect(host.querySelectorAll("section ol li")).toHaveLength(2);
   });

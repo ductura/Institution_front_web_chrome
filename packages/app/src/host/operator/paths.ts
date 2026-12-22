@@ -53,3 +53,5 @@ export function movedFromOperator(route: string): string | null {
 }
 /** LM-POPRAVI-ADMIN-WEB-LOGIKA: the application administrator's per-faculty switch of Lekta's repair in the editor. */
 export const EDITOR_REPAIR = "/operater/lektin-popravak";
+/** ARH-D3 (D-301): the platform's lawyer decides on the legal addenda the institutions propose. */
+export const LEGAL_ADDENDUM_PROPOSALS = "/operater/pravni-dodaci";

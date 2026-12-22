@@ -103,6 +103,17 @@ describe("Postavke profila: stanje", () => {
     await submit(t.status.save);
     expect(p.saves).toEqual([null]);
   });
+  it("nepoznat ishod ne tvrdi da stanje ili slika nisu zapisani", async () => {
+    await mount(presenceFake({ kind: "ready", status: null }, () => ({ kind: "unconfirmed" })).port, photoFake({ kind: "ready", photo: PHOTO }, undefined, { kind: "unconfirmed" }).port);
+    await choosePerson("busy");
+    await submit(t.status.save);
+    expect(text()).toContain(t.status.unconfirmed);
+    expect(text()).not.toContain(t.status.failed);
+    await submit(t.photo.remove);
+    expect(text()).toContain(t.photo.removeUnconfirmed);
+    expect(text()).not.toContain(t.photo.removeFailed);
+  });
+
   it("neuspjelo spremanje se ne prikazuje kao spremljeno i ne javlja ljusci", async () => {
     const heard: unknown[] = [];
     const listen = (event: Event) => heard.push((event as CustomEvent).detail);

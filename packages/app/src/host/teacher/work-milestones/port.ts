@@ -2,6 +2,7 @@
 import type { createApi } from "@/client/api";
 
 import type { Milestone } from "./model";
+import { writeOutcome } from "../../shared/actions/write-outcome";
 
 export type Call = ReturnType<typeof createApi>;
 
@@ -19,6 +20,8 @@ export type DueSave =
   | { readonly kind: "gone" }
   | { readonly kind: "conflict" }
   | { readonly kind: "invalid" }
+  /** No sure answer: the change may be on the server. */
+  | { readonly kind: "unconfirmed" }
   | { readonly kind: "failed" };
 
 const fail = (status: number): { kind: "signedOut" } | { kind: "none" } | { kind: "unavailable" } =>
@@ -50,13 +53,14 @@ export async function saveDue(call: Call, documentId: string, milestoneId: strin
     const result = await call("work.milestones.patch", { params: { documentId, milestoneId }, query: undefined, body: { dueAt } });
     if (result.ok) {
       const b = result.body;
-      if (b.id.toLowerCase() !== milestoneId.toLowerCase()) return { kind: "failed" };
+      if (b.id.toLowerCase() !== milestoneId.toLowerCase()) return { kind: "unconfirmed" };
       return { kind: "saved", milestone: { id: b.id, title: b.title, description: b.description, dueAt: b.dueAt } };
     }
+    if (writeOutcome(result).kind === "unconfirmed") return { kind: "unconfirmed" };
     const s = result.status;
     return s === 401 ? { kind: "signedOut" } : s === 403 ? { kind: "forbidden" } : s === 404 ? { kind: "gone" }
       : s === 409 ? { kind: "conflict" } : s === 422 ? { kind: "invalid" } : { kind: "failed" };
   } catch {
-    return { kind: "failed" };
+    return { kind: "unconfirmed" };
   }
 }

@@ -1,7 +1,7 @@
 /** Interface text of "Dnevnik radnji operatera" (NF-O-DNEVNIK-WEB): ops.action-log.get, read only. */
 export const operatorLogMessages = {
   title: "Dnevnik radnji operatera",
-  lead: "Zapisi radnji u sustavu za odabrano razdoblje, s filtrima po ustanovi, radnji, osobi i onome na što se radnja odnosi. Samo pregled.",
+  lead: "Zapisi radnji u sustavu za odabrano razdoblje. Uvođenje ustanova, potvrde alarma i obrada prijava problema nisu u ovom dnevniku. Samo pregled.",
   entriesTitle: "Zapisi",
   filters: "Filtri dnevnika",
   periodFrom: "Od dana",
@@ -98,5 +98,6 @@ export const operatorLogMessages = {
     submission_returned: "Predaja vraćena",
     exam_mode_enabled: "Ispitni način uključen",
     accommodation_approved: "Prilagodba odobrena",
+    other: "Druga zabilježena radnja",
   },
 } as const;

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { objectionAnswerHr as t } from "./messages.hr";
 import { ObjectionAnswers } from "./ObjectionAnswers";
+import { shownFixture } from "../shown-submission.fixture";
 import { RubricMarks } from "./RubricMarks";
 import type { Call } from "./port";
 
@@ -84,7 +85,7 @@ describe("ObjectionAnswers", () => {
     await type(host.querySelector("textarea")!, "Odgovor.");
     await act(async () => { button(t.send)!.click(); });
     await settle();
-    expect(host.textContent).toContain(t.failed);
+    expect(host.textContent).toContain(t.unconfirmed);
     expect(host.querySelector("[data-testid=objection-answer]")).toBeNull();
     expect(host.querySelector("textarea")?.value).toBe("Odgovor.");
   });
@@ -109,7 +110,7 @@ describe("ObjectionAnswers", () => {
 
   it("inside the marks card, a correction published there is the one an answer names", async () => {
     const call = client([row()]);
-    const host = await mount(h(RubricMarks, { documentId: "d1", call }));
+    const host = await mount(h(RubricMarks, { documentId: "d1", call, submission: shownFixture() }));
     expect((host.querySelector("[data-testid=prigovor-odgovor] input[type=checkbox]") as HTMLInputElement).disabled).toBe(true);
     const tick = [...host.querySelectorAll<HTMLInputElement>("fieldset input[type=checkbox]")][0]!;
     await act(async () => { tick.click(); });

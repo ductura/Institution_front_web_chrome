@@ -120,13 +120,26 @@ const pick = async (host: HTMLElement, query: string, name: string, label: strin
 describe("N13Extensions student field (typeahead)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
-  const mount = async () => {
+  const mount = async (port = fakeN13Port()) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port: fakeN13Port() }))); });
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
     return host;
   };
+
+  it("tells two students of the same name apart by the group", async () => {
+    const students = [
+      { studentId: "s-1", name: "Ana Horvat", groupName: "S1" }, { studentId: "s-5", name: "Ana Horvat" },
+      { studentId: "s-4", name: "Dora Matić", groupName: "S1" },
+    ];
+    const host = await mount(fakeN13Port({ kind: "ready", data: { ...FAKE_DATA, students } }));
+    await openEditor(host);
+    await type(host, "horvat");
+    expect(offered(host)).toEqual(["Ana Horvat (S1)", "Ana Horvat (bez grupe)"]);
+    await type(host, "matic");
+    expect(offered(host)).toEqual(["Dora Matić"]);
+  });
 
   it("narrows the offered students as the teacher types, ignoring case and diacritics", async () => {
     const host = await mount();

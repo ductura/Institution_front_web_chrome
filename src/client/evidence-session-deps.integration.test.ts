@@ -35,6 +35,7 @@ import {
   type CommitProtocol, type FetchLike, type OpenedWork,
 } from "./evidence-ingest";
 import { browserEvidenceSessionDeps, type BrowserEvidenceInput } from "./evidence-session-deps";
+import { endHold, holdRequests, onSecondFactorAsked } from "./second-factor-signal";
 
 // SKP-8: the tab now starts on protocol "1" unless the client is built with
 // NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL=1 (host/editor/evidence-protocol.ts).
@@ -197,6 +198,48 @@ describe("WEB-38: F-154 through the drain", () => {
     // Nothing left the tab, so the open reads "unavailable" (with no answer at all, ED-01b); the session reads only the status.
     expect(await deps.open()).toMatchObject({ status: "unavailable" });
     expect(sent.open).toBe(1);
+  });
+});
+
+/**
+ * ARH-W1: a commit that waits for the second factor when the person leaves. Nothing was written, so the row
+ * is owed exactly as after a lost connection: never a refusal, and the same person's next sign-in sends it.
+ */
+describe("ARH-W1: a commit dropped with the second factor", () => {
+  const asks: Answer = () => json(403, { error: "forbidden", reason: "second_factor_required" });
+  let stop: () => void = () => undefined;
+  afterEach(() => { stop(); endHold(true); });
+
+  it.each([
+    ["held before it was sent", [], 0],
+    ["refused for the second factor and held to go again", [asks], 1],
+  ] as const)("%s: the row stays, is retried by itself and goes with the next sign-in", async (_name, answers, sentBefore) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const journal = await started();
+    await save(journal, SEG[0]!);
+    const first = session(journal, [...answers]);
+    const runner = first.deps.createRunner(await work(first.deps));
+    // The shell holds from the first refusal on; a request made after that waits before it is sent.
+    if (sentBefore === 0) holdRequests(); else stop = onSecondFactorAsked(holdRequests);
+    const leaving = runner.step(DOC);
+    await vi.waitFor(async () => expect((await journal.readEvidence(DOC)).meta?.state).toBe("SYNCING"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    endHold(false);
+    first.signedIn.value = false;
+    expect(await leaving).toMatchObject({ kind: "sent", state: "ERROR", ackedRevision: null });
+    expect(first.sent.commit).toBe(sentBefore);
+    const owed = await journal.readEvidence(DOC);
+    expect(owed.pending).toHaveLength(1);
+    // A refusal for good would answer "needs_retry" here and wait for the author.
+    later();
+    expect(await runner.step(DOC)).toMatchObject({ kind: "sent", state: "ERROR" });
+
+    later();
+    const next = session(journal);
+    const again = next.deps.createRunner(await work(next.deps));
+    expect(await again.step(DOC)).toMatchObject({ kind: "sent", state: "SYNCED", ackedRevision: R0 + 1 });
+    expect(next.net.calls.map(({ body }) => body.clientTransactionId)).toEqual([owed.pending[0]!.tx.clientTransactionId]);
+    expect((await journal.readEvidence(DOC)).pending).toEqual([]);
   });
 });
 

@@ -129,13 +129,13 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
 
   // Attaching changes the draft on the server; the step then reads what the server holds.
   const toggle = async (conversationId: string, on: boolean) => {
-    if (!ports.attach) return;
+    if (!ports.attachChange) return;
     setAttaching(conversationId);
     setAttachLine(null);
-    const outcome = await ports.attach(assignmentId, conversationId, on);
+    const outcome = await ports.attachChange(assignmentId, conversationId, on);
     setAttaching(null);
     if (outcome === "signedOut") return signIn.current();
-    if (outcome !== "saved") setAttachLine(outcome === "conflict" ? t.conflict : outcome === "stale" ? t.attachStale : t.attachFailed);
+    if (outcome !== "saved") setAttachLine(outcome === "conflict" ? t.conflict : outcome === "stale" ? t.attachStale : outcome === "unconfirmed" ? t.attachUnconfirmed : t.attachFailed);
     reload();
   };
 
@@ -200,7 +200,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
                       {typeof c.attached === "boolean" && <span className="meta">{c.attached ? t.attachedMeta : t.notAttachedMeta}</span>}
                       <StepActions>
                         <Button tone="secondary" size="small" onClick={() => void openChat(c)}>{t.review}</Button>
-                        {!closed && typeof c.attached === "boolean" && c.conversationId !== undefined && ports.attach && !(c.required && c.attached) && (
+                        {!closed && typeof c.attached === "boolean" && c.conversationId !== undefined && ports.attachChange && !(c.required && c.attached) && (
                           <Button tone="secondary" size="small" aria-pressed={c.attached} disabled={attaching !== null}
                             onClick={() => void toggle(c.conversationId as string, !c.attached)}>{c.attached ? t.detach : t.attach}</Button>
                         )}

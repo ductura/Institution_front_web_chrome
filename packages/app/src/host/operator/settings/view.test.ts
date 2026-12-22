@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { settingName, UNNAMED } from "../../setting-names";
 import { CATALOGUE, NETWORK, OWN } from "./fixtures";
 import type { Catalogue, LevelRead, LevelValues, SettingsData, SettingsState } from "./read";
-import { grouped, parseInteger, readAgain, rowsOf, shownRows, withSaved } from "./view";
+import { grouped, isHeld, parseInteger, readAgain, rowsOf, shownRows, withSaved } from "./view";
 
 const catalogue = CATALOGUE() as Catalogue;
 
@@ -53,10 +53,16 @@ describe("MI-POSTAVKE: rows of a level", () => {
     // A teacher's own keys stand in the profile's settings; every other key that is not held stays.
     expect(shown.filter((key) => key.startsWith("teacher."))).toEqual([]);
     expect(shown).toHaveLength(all.filter((row) => !held.test(row.key) && !row.key.startsWith("teacher.")).length);
-    // The server takes the request limits from its environment, so the idle limit is the one network key shown.
+    // The request limits are applied by the server but stay hidden by decision, so the idle limit is the one network key shown.
     const network = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
     expect(network.length).toBeGreaterThan(1);
     expect(shownRows(network).map((row) => row.key)).toEqual(["network.session_idle_minutes"]);
+  });
+
+  it("holds the page size and the two teacher's keys nothing reads, and no other key of those groups", () => {
+    const keys = rowsOf(catalogue, "personal", OWN() as LevelValues).map((row) => row.key).filter((key) => /^(view|teacher)\./.test(key));
+    expect(keys.filter(isHeld).sort()).toEqual(["teacher.review_start", "teacher.submission_notify", "view.page_size"]);
+    expect(keys.filter((key) => !isHeld(key))).toEqual(expect.arrayContaining(["teacher.default_deadline_days", "view.start_page"]));
   });
 
   it("names every network key of the catalogue in Croatian, never as the raw key", () => {

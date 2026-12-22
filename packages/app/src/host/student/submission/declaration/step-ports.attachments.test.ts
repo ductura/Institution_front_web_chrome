@@ -126,6 +126,20 @@ describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => 
     expect(conflict.state().draft.ai.attachments).toEqual([]);
   });
 
+  it("a sent change without an answer is unconfirmed for the step; the editor's port keeps its outcomes", async () => {
+    for (const [status, code] of [[503, "unavailable"], [0, "unexpected"]] as const) {
+      const s = v2Server({ putAnswer: () => ({ ok: false, status, code }) });
+      await s.ports.read(ASSIGNMENT);
+      expect(await s.ports.attachChange!(ASSIGNMENT, C1, true)).toBe("unconfirmed");
+      expect(await s.ports.attach!(ASSIGNMENT, C1, true)).toBe("unavailable");
+    }
+    const refused = v2Server({ putAnswer: () => ({ ok: false, status: 429, code: "too_many_requests" }) });
+    await refused.ports.read(ASSIGNMENT);
+    expect(await refused.ports.attachChange!(ASSIGNMENT, C1, true)).toBe("unavailable");
+    const unsent = v2Server();
+    expect(await unsent.ports.attachChange!(ASSIGNMENT, C1, true)).toBe("unavailable");
+  });
+
   it("reads a conversation's messages for PD-2, by seq", async () => {
     const s = v2Server();
     const entries = await s.ports.chat!(C1);

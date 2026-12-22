@@ -4,6 +4,8 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { LOCALE_KEY } from "../../../i18n";
+import { LocaleProvider } from "../../../i18n/LocaleProvider";
 import { actionLogMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,13 +77,13 @@ describe("ActionLogPage", () => {
   });
 
   it("ime izvršitelja je u retku, filteri sužavaju, a očisti vraća sve", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Ogledna" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
-    expect(text()).toContain("Ana Ogledna (administrator fakulteta)");
+    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Primjerić" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
+    expect(text()).toContain("Ana Primjerić (administrator fakulteta)");
     expect(rowsCount()).toBe(2);
     await set(field(t.filterRole), "operator");
     expect(rowsCount()).toBe(1);
     await set(field(t.filterRole), "");
-    await set(field(t.filterName), "izmisljena");
+    await set(field(t.filterName), "primjeric");
     expect(rowsCount()).toBe(1);
     await set(field(t.filterName), "nitko");
     expect(text()).toContain(t.noMatchTitle);
@@ -100,6 +102,44 @@ describe("ActionLogPage", () => {
     expect(text()).toContain("Stranica 2 od 2");
     await set(field(t.filterAction), "rule_published");
     expect(text()).toContain("Stranica 1 od 2");
+  });
+
+  it("ARH-S9d: nova vrsta ima naziv i u filtru je, nepoznata je opisana riječima, a sirovi ključ se ne vidi", async () => {
+    await show(async () => Response.json({ truncated: false, entries: [entry(1), entry(2, { action: "course_setting_changed" }), entry(3, { action: "brand_new_kind" })] }));
+    expect(rowsCount()).toBe(3);
+    expect([...field(t.filterAction).options].map((o) => o.textContent)).toEqual([t.filterAll, t.actions.rule_published, t.actions.course_setting_changed, t.actions.other]);
+    expect(host!.innerHTML).not.toContain("brand_new_kind");
+    await set(field(t.filterAction), "course_setting_changed");
+    expect(rowsCount()).toBe(1);
+    expect(host!.querySelector("tbody")!.textContent).toContain("Postavka kolegija promijenjena");
+    await set(field(t.filterAction), "other");
+    expect(rowsCount()).toBe(1);
+    expect(host!.querySelector("tbody")!.textContent).toContain(t.actions.other);
+  });
+
+  it("ARH-S9d: stariji poslužitelj ne šalje nove vrste, pa ih filtar ne nudi", async () => {
+    await show(async () => Response.json({ truncated: false, entries: [entry(1)] }));
+    expect([...field(t.filterAction).options].map((o) => o.value)).toEqual(["", "rule_published"]);
+  });
+
+  it("ARH-S9d: na engleskom su nazivi vrsta engleski", async () => {
+    window.localStorage.setItem(LOCALE_KEY, "en");
+    try {
+      answer = async () => Response.json({ truncated: false, entries: [entry(1, { action: "mentor_substitution_ended" }), entry(2, { action: "brand_new_kind" })] });
+      host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await act(async () => { root!.render(h(LocaleProvider, null, h(ActionLogPage))); });
+      await act(async () => {});
+      expect(text()).toContain("Mentor substitution ended");
+      expect(text()).toContain("Another recorded action");
+    } finally {
+      window.localStorage.removeItem(LOCALE_KEY);
+    }
+  });
+
+  it("ARH-S9d: vrsta koja nije kod (slobodan tekst) i dalje je izvan ugovora", async () => {
+    await show(async () => Response.json({ truncated: false, entries: [entry(1, { action: "Ana Ogledna" })] }));
+    expect(text()).toContain(t.unavailable);
   });
 
   it("odgovor sa studentskim poljem izvan ugovora je 'nedostupno', ne prikaz", async () => {

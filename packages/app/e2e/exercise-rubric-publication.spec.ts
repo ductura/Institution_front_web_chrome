@@ -82,6 +82,7 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
   await level.check();
   await feedback.fill(FEEDBACK);
   await button.click();
+  await page.getByRole("dialog").getByRole("button", { name: teacher.confirmSend }).click();
   await expect(form.getByText(teacher.conflict)).toBeVisible();
   await expect(button).toBeDisabled();
   await form.getByRole("button", { name: teacher.retry }).click();
@@ -89,6 +90,7 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
   await expect(form.getByRole("radio", { name: teacher.skip })).toBeChecked();
   await level.check();
   await button.click();
+  await page.getByRole("dialog").getByRole("button", { name: teacher.confirmSend }).click();
   await expect(form.getByText(teacher.published)).toBeVisible();
   expect(sent).toEqual([
     { rubricVersion: 3, selectedLevels, feedback: FEEDBACK },
@@ -164,6 +166,7 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
   await form.getByRole("radio", { name: /^Početna razina/ }).check();
   await feedback.fill(FEEDBACK);
   await publish.click();
+  await page.getByRole("dialog").getByRole("button", { name: teacher.confirmSend }).click();
   await expect(form.getByText(teacher.published)).toBeVisible();
 
   const denied = expectDefinitionResponse(page, outside, 404);

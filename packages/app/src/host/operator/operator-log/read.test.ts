@@ -19,8 +19,8 @@ describe("dnevnik radnji operatera: čitanje", () => {
     expect(result).toEqual({ kind: "ready", data: { entries: [entry(2)], next: null } });
     const url = new URL(String((fetchImpl.mock.calls[0] as [URL])[0]));
     expect(url.pathname).toBe("/api/v1/ops/action-log");
-    expect(url.searchParams.get("from")).toBe("2026-12-01T00:00:00.000Z");
-    expect(url.searchParams.get("to")).toBe("2026-12-10T23:59:59.999Z");
+    expect(url.searchParams.get("from")).toBe("2026-11-30T23:00:00.000Z");
+    expect(url.searchParams.get("to")).toBe("2026-12-10T22:59:59.999Z");
     expect(url.searchParams.get("after")).toBe("41");
   });
 
@@ -47,7 +47,46 @@ describe("dnevnik radnji operatera: čitanje", () => {
     expect(periodProblem({ from: "2025-01-01", to: "2026-12-01" })).toBe("long");
     expect(periodProblem(period)).toBeNull();
     expect(defaultPeriod(new Date("2026-12-13T08:00:00.000Z"))).toEqual({ from: "2026-12-07", to: "2026-12-13" });
-    expect(queryOf({ from: "2026-12-13", to: "2026-12-13" }).to).toBe("2026-12-13T23:59:59.999Z");
+    expect(queryOf({ from: "2026-12-13", to: "2026-12-13" }).to).toBe("2026-12-13T22:59:59.999Z");
+  });
+
+  it.each([
+    ["2026-12-13T22:59:59.999Z", "2026-12-07", "2026-12-13"],
+    ["2026-12-13T23:00:00.000Z", "2026-12-08", "2026-12-14"],
+    ["2026-07-01T21:59:59.999Z", "2026-06-25", "2026-07-01"],
+    ["2026-07-01T22:00:00.000Z", "2026-06-26", "2026-07-02"],
+    ["2026-12-31T23:30:00.000Z", "2026-12-26", "2027-01-01"],
+    // The week holds the change of the clock: still seven calendar days.
+    ["2026-03-29T22:30:00.000Z", "2026-03-24", "2026-03-30"],
+    ["2026-10-25T23:30:00.000Z", "2026-10-20", "2026-10-26"],
+  ])("danas u %s je dan po satu ustanove", (now, from, to) => {
+    expect(defaultPeriod(new Date(now))).toEqual({ from, to });
+  });
+
+  it.each([
+    ["zimski dan", "2026-12-10", "2026-12-09T23:00:00.000Z", "2026-12-10T22:59:59.999Z", 24],
+    ["ljetni dan", "2026-07-10", "2026-07-09T22:00:00.000Z", "2026-07-10T21:59:59.999Z", 24],
+    ["dan prelaska na ljetno vrijeme", "2026-03-29", "2026-03-28T23:00:00.000Z", "2026-03-29T21:59:59.999Z", 23],
+    ["dan prelaska na zimsko vrijeme", "2026-10-25", "2026-10-24T22:00:00.000Z", "2026-10-25T22:59:59.999Z", 25],
+  ])("%s traje od ponoći do ponoći ustanove", (_, day, from, to, hours) => {
+    const query = queryOf({ from: day, to: day });
+    expect(query).toEqual({ from, to });
+    expect((Date.parse(query.to) + 1 - Date.parse(query.from)) / 3_600_000).toBe(hours);
+  });
+
+  it("susjedni dani se dodiruju, bez rupe i preklapanja, i oko pomicanja sata", () => {
+    for (const [day, next] of [["2026-03-28", "2026-03-29"], ["2026-03-29", "2026-03-30"], ["2026-10-24", "2026-10-25"], ["2026-10-25", "2026-10-26"]] as const) {
+      expect(Date.parse(queryOf({ from: next, to: next }).from) - Date.parse(queryOf({ from: day, to: day }).to)).toBe(1);
+    }
+  });
+});
+
+describe("dnevnik radnji operatera: nepoznata vrsta (ARH-S9d)", () => {
+  it("ne ruši popis i nosi opći naziv", async () => {
+    const answer = await readOperatorLog(period, { baseUrl, fetchImpl: async () => Response.json({ entries: [entry(2, { action: "brand_new_kind" }), entry(1)], next: null }) });
+    expect(answer.kind).toBe("ready");
+    const rows = answer.kind === "ready" ? rowsOf(answer.data.entries) : [];
+    expect(rows.map((r) => [r.actionKey, r.action])).toEqual([["other", "Druga zabilježena radnja"], ["log_read", "Čitanje dnevnika"]]);
   });
 });
 

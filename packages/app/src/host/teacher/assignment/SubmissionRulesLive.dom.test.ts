@@ -60,7 +60,7 @@ describe("SubmissionRulesLive (NZ-4)", () => {
     await radio("live-withdrawal", "off");
     await act(async () => { button(l.save).click(); });
     await act(async () => { button(l.confirm).click(); });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.notSaved);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.unconfirmed);
     expect(document.body.textContent).not.toContain(l.saved);
     expect(client.mock.calls.filter(([id]) => id === "teacher.submission-withdrawal.get").length).toBe(2);
   });
@@ -100,12 +100,21 @@ describe("SubmissionRulesLive (NZ-4)", () => {
       expect(checked("live-declaration", "on")).toBe(true);
     });
 
-    it("with the institution's form: a failed other change is not said to be saved", async () => {
-      await mount((id, i) => (id === "teacher.submission-withdrawal.post" ? { ok: false, status: 503, code: "unavailable" } : formState(id, i)));
+    it("with the institution's form: a refused other change is not said to be saved", async () => {
+      await mount((id, i) => (id === "teacher.submission-withdrawal.post" ? { ok: false, status: 403, code: "forbidden" } : formState(id, i)));
       await radio("live-declaration", "off");
       await radio("live-withdrawal", "off");
       await save();
       expect(alert()).toBe(`${l.declarationMandatory} ${l.othersNotSaved}`);
+      expect(checked("live-withdrawal", "on")).toBe(true);
+    });
+
+    it("with the institution's form: an other change without a certain answer is said to be unconfirmed", async () => {
+      await mount((id, i) => (id === "teacher.submission-withdrawal.post" ? { ok: false, status: 503, code: "unavailable" } : formState(id, i)));
+      await radio("live-declaration", "off");
+      await radio("live-withdrawal", "off");
+      await save();
+      expect(alert()).toBe(`${l.declarationMandatory} ${l.unconfirmed}`);
       expect(checked("live-withdrawal", "on")).toBe(true);
     });
 
@@ -145,7 +154,7 @@ describe("SubmissionRulesLive (NZ-4)", () => {
     await radio("live-late", "no");
     await act(async () => { button(l.save).click(); });
     await act(async () => { button(l.confirm).click(); });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.notSaved);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.unconfirmed);
     expect(client.mock.calls.filter(([id]) => id === "teacher.assignment-late-submission.get").length).toBe(2);
   });
 

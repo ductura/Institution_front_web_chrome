@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { shownFixture } from "../shown-submission.fixture";
 import { RubricMarks } from "./RubricMarks";
 import type { Call } from "./port";
 
@@ -32,7 +33,7 @@ describe("AssessmentPublication", () => {
   const mount = async (call: Call) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(RubricMarks, { documentId: "d1", call })));
+    act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission: shownFixture() })));
     await settle();
     return host;
   };
@@ -73,7 +74,7 @@ describe("AssessmentPublication", () => {
     await act(async () => { button("Objavi studentu")!.click(); });
     await settle();
     expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("nije potvrđena");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li objava zapisana");
   });
 
   it("a text over the limit is refused with a message and nothing is sent", async () => {

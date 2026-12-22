@@ -19,6 +19,7 @@ export const rubricFormHr = {
   none: "Nisu zadani",
   failed: {
     failed: "Kriteriji nisu spremljeni na poslužitelju. Zadatak je objavljen bez kriterija.",
+    unconfirmed: "Zadatak je objavljen, ali nije potvrđeno jesu li kriteriji spremljeni na poslužitelju. Provjerite ih na stranici zadatka.",
     conflict: "Kriteriji nisu spremljeni na poslužitelju jer već postoje u drugoj verziji. Zadatak je objavljen.",
     signedOut: "Kriteriji nisu spremljeni na poslužitelju jer ste odjavljeni. Zadatak je objavljen.",
   },
@@ -39,6 +40,7 @@ export const rubricLiveHr = {
   nothing: "Dodajte barem jedan kriterij.",
   summary: "Kriteriji nisu potpuni: ispunite označena polja.",
   failed: "Kriteriji nisu spremljeni na poslužitelju. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno jesu li kriteriji spremljeni na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   conflict: "Kriteriji su u međuvremenu promijenjeni u drugoj verziji. Vaše izmjene nisu poslane; prikazana je trenutačna verzija.",
 } as const;
 

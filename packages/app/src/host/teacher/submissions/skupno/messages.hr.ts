@@ -63,6 +63,11 @@ export const skupnoMessages = {
   invalid: "Poslužitelj nije prihvatio zahtjev. Ništa nije promijenjeno. Provjerite unos.",
   notFound: "Zadatak ili neki od odabranih radova nije dostupan. Ništa nije promijenjeno.",
   conflict: "Stanje se u međuvremenu promijenilo. Osvježite popis i pokušajte ponovno.",
+  conflictUnsure: "Ne znamo je li prethodna radnja provedena. Osvježite popis i provjerite stanje prije nastavka.",
+  newSubmissionUnsure: "Stigla je nova predaja. Ne znamo je li prethodna radnja provedena, a vaša je uputa ostala u obrascu. Osvježite popis i provjerite stanje prije nastavka.",
+  newSubmission: "Stigla je nova predaja. Ništa nije poslano, a vaša je uputa ostala u obrascu. Osvježite popis prije nastavka.",
+  newFor: "Nova predaja",
+  openWork: (name: string): string => `${name}, otvori rad u novoj kartici`,
   tooMany: (max: number): string => `Odabrano je previše studenata. Odaberite najviše ${max}.`,
   unnamed: (order: number): string => `Student ${order}`,
 } as const;

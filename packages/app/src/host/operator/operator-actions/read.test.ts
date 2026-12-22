@@ -43,15 +43,15 @@ describe("radnje operatera na ustanovi (ARH-E8, D-199)", () => {
 
   it("redovi idu od najnovijeg, riječima, a operater je samo kratka oznaka", () => {
     expect(rowsOf(demo.entries).map((r) => [r.action, r.outcome, r.operator])).toEqual([
-      ["Pristup za podršku", "Odbijeno", "Operater abcdef12"],
-      ["Prijava", "Uspjelo", "Operater abcdef12"],
+      ["Obrada prijave problema", "Odbijeno", "Operater abcdef12"],
+      ["Korištenje koda za administraciju", "Uspjelo", "Operater abcdef12"],
     ]);
   });
 
   it("filtri radnje i ishoda se zbrajaju", () => {
     const rows = rowsOf(demo.entries);
     expect(filterRows(rows, NO_FILTER)).toHaveLength(2);
-    expect(filterRows(rows, { what: "sign_in", outcome: "" }).map((r) => r.action)).toEqual(["Prijava"]);
+    expect(filterRows(rows, { what: "sign_in", outcome: "" }).map((r) => r.action)).toEqual(["Korištenje koda za administraciju"]);
     expect(filterRows(rows, { what: "sign_in", outcome: "refused" })).toEqual([]);
   });
 });
