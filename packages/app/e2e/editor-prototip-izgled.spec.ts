@@ -193,7 +193,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
         // ED-OGL-12: the style control is the sample's button named by the current style, opening Stil odlomka.
         await expect(chrome.locator('button[data-toolbar-action="block"]:visible').first()).toHaveText(/^Tekst/u);
-        const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
+        const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).boundingBox();
         const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
         expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);
         await expect(page.locator("[data-student-dock]")).toBeVisible();
@@ -209,16 +209,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         .map((e) => (e.getAttribute("aria-label") ?? (e instanceof HTMLButtonElement ? null : e.getAttribute("title")) ?? e.textContent ?? "")
           .replace(/ ?▾$/, "").replace(/\s+/g, " ").trim()));
       if (hidden.length > 0) {
-        await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
-        // Svi alati lists every folded tool as an option, in the group "Alatna traka" (or as the palette's own option).
+        await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
+        // Svi alati lists every folded tool as an option, once and under the sample's name where it has one.
         const items = await allTools(page).list.getByRole("option").allInnerTexts();
         for (const name of hidden) {
           if (name === "Naredbe") {
             await expect(allTools(page).search).toBeVisible();
             continue;
           }
-          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name;
-          expect(items.some((item) => item.trim().startsWith(name) || item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
+          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name;
+          expect(items.some((item) => item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
         }
         await page.keyboard.press("Escape");
       }
@@ -239,7 +239,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
       })).toEqual({ text: "13.92px", icon: true });
     }
-    await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
+    await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
     await expect(allTools(page).list.getByRole("option", { name: /^Komentar/ }).first()).toBeVisible();
   });
   test("1440: adding a chapter from the outline is one undoable edit", async ({ page }) => {
@@ -499,7 +499,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.focus();
     await page.keyboard.insertText("Bilješka o uzorku.");
     await expect(editor).toContainText("Bilješka o uzorku.");
-    const more = page.locator("[data-above-sheet]").getByRole("button", { name: "Više", exact: true });
+    const more = page.locator("[data-above-sheet]").getByRole("button", { name: "Svi alati i naredbe", exact: true });
     const dock = page.locator('[data-student-dock=""]');
     for (const width of [390, 760]) {
       await page.setViewportSize({ width, height: 844 });
@@ -694,7 +694,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await closeGuide(page);
     const button = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]');
     expect(await visible(button)).toBe(true);
-    await expect(button).toHaveAccessibleName("Struktura rada");
+    await expect(button).toHaveAccessibleName("Prikaži ili sakrij sadržaj");
     await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
     // The /rad fallback SVG stays in the markup; the prototype look does not draw it (its icon is the mask below).
     await expect(button.locator("svg:visible")).toHaveCount(0);
@@ -705,7 +705,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(button).toHaveAttribute("aria-expanded", "false");
     expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*panel-left-closed.*\)$/);
     const box = (await button.boundingBox())!;
-    expect(box.width).toBeCloseTo(36, 0);
+    // The sample's `.toolbelt .ib`: 34 px wide, 36 px tall.
+    expect(box.width).toBeCloseTo(34, 0);
     expect(box.height).toBeCloseTo(36, 0);
   });
 
@@ -874,7 +875,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page);
     await closeGuide(page);
-    await page.getByRole("button", { name: "Bočni panel" }).click();
+    await page.locator('[data-student-dock=""] [data-dock="sources"]').click();
     const drawer = page.locator('dialog[data-drawer-side="right"]');
     await expect(drawer).toBeVisible();
     const close = drawer.getByRole("button", { name: "Zatvori" });

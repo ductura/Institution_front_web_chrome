@@ -21,7 +21,7 @@ import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { AllToolsDialog } from "../../../../../../src/components/editor/commands/AllTools";
-import { editorCommandsHr } from "../../../../../../src/components/editor/commands/messages.hr";
+import { barGroup } from "../../../../../../src/components/editor/commands/bar-entries";
 import { offerMoreEntries, type MoreEntry } from "./more-entries";
 import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
@@ -232,6 +232,10 @@ export type ToolbarBehaviourProps = {
   foldAlways?: boolean;
 };
 
+/** The keys of the row's own tools, in the row's order. */
+const rowKeysOf = (wrap: HTMLElement | null): string[] =>
+  [...(wrap?.closest<HTMLElement>("[data-student-tools]")?.querySelectorAll<HTMLElement>(ROW_TOOLS) ?? [])].map(rowToolKey);
+
 /** The row's tools folded into Više, in the row's order. */
 function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTMLElement[] {
   const row = wrap?.closest<HTMLElement>("[data-student-tools]");
@@ -352,12 +356,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const folded = useFold(wrap, fit, groups, prefs, true, contextKey, pressed, foldAlways);
   const arranged = arrangeToolbar(groups, prefs, [...(fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed), ...(foldAlways ? ALWAYS_MORE_ACTIONS : [])]);
   const forcedRow = foldAlways && fit
-    ? foldedRowTools(wrap.current, [...(wrap.current?.closest<HTMLElement>("[data-student-tools]")?.querySelectorAll<HTMLElement>(ROW_TOOLS) ?? [])].map(rowToolKey).filter(ALWAYS_MORE_ROW)).map(rowToolKey)
+    ? rowKeysOf(wrap.current).filter(ALWAYS_MORE_ROW)
     : [];
   const rowFolded = fit ? [...new Set([...folded.filter((id) => id.startsWith("row:")), ...forcedRow])] : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
     // ED-CIJELI: the prototype's `#tbMore` is three dots with its small ▾ (toolbar2.js 79).
-    // ED-SVI-ALATI (Daniel 20. 12.): as in the sample, it opens "Svi alati"; Više's entries stand there as their own group.
+    // ED-SVI-ALATI (Daniel 20. 12.): as in the sample, it opens "Svi alati"; the row's own entries stand there in the sample's groups.
     id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "dialog",
     onSelect: () => {
       wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`)?.focus();
@@ -423,11 +427,13 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   // The navigation tabs and status bar are hidden throughout the dock's range.
   const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches;
   // ED-SVI-ALATI (Daniel 20. 12.): what Više listed, each entry with its own action, read when "Svi alati" opens.
+  // The row is read at that moment: a counter that came after the last fold is among them.
+  const foldedNow = () => foldedRowTools(wrap.current, [...rowFolded, ...(foldAlways && fit ? rowKeysOf(wrap.current).filter(ALWAYS_MORE_ROW) : [])]);
   const readMore = (): MoreEntry[] => [
     ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly, run: () => onPhoneMore?.(m.id) })) : []),
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayToolbarShortcut(a.id, a.shortcut, shortcutPlatform) ?? undefined, disabled: a.disabled, run: () => a.onSelect() })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
-    ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
+    ...foldedNow().map((tool) => ({
       // A wrapper (the help menu) is named by its title and is a menu through the button inside it.
       id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? (tool instanceof HTMLButtonElement ? null : tool.getAttribute("title")) ?? tool.textContent ?? "").replace(/ ?▾$/, ""),
       hint: (tool.getAttribute("aria-haspopup") ?? tool.querySelector("[aria-haspopup]")?.getAttribute("aria-haspopup")) === "menu" ? "›" : undefined,
@@ -454,7 +460,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
 
   return (
     <>
-    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-show-more={arranged.more.length + rowFolded.length > 0}>
+    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-fold-always={foldAlways ? "" : undefined} data-show-more={arranged.more.length + rowFolded.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
       {context}
       {tip}
@@ -462,7 +468,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
     <AllToolsDialog open={ownTools} onClose={() => setOwnTools(false)}
-      commands={ownEntries.map(({ id, label: name, hint, disabled }) => ({ id: `bar:${id}`, label: name, hint, disabled, group: editorCommandsHr.allTools.bar }))}
+      commands={ownEntries.map(({ id, label: name, hint, disabled }) => ({ id: `bar:${id}`, label: name, hint, disabled, group: barGroup(id) }))}
       onRun={(id) => { const entry = ownEntries.find((e) => `bar:${e.id}` === id); if (entry) setTimeout(entry.run, 0); }} />
     {overflowTools}
     </>

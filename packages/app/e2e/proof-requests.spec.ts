@@ -58,7 +58,7 @@ async function openSources(page: Page, now: Reply) {
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
   if ((page.viewportSize()?.width ?? 1280) <= 640) {
-    const drawer = page.getByRole("button", { name: "Bočni panel" });
+    const drawer = page.locator('[data-student-dock=""] [data-dock="sources"]');
     await drawer.focus();
     await page.keyboard.press("Enter");
   }

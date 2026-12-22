@@ -283,3 +283,18 @@
     :is([data-toolbar-group="history"], [data-toolbar-group="block"])::after { height: 17px; }
   :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > :global([data-tool-sep="leading"]) { block-size: 17px; }
 }
+
+/* ED-OGL-TRAKA (sample editor.css): where the row has no contents button, its rule goes with it (mobile.css 1090 px). The
+   counters, which the sample's row has none of, come after the fold, so the row itself keeps them out; Svi alati has them. */
+:global([data-above-sheet]:not(:has([data-side-toggle="left"])) [data-student-tools]):has(> :global(button[data-tool="cite"])) > :global([data-tool-sep="leading"]) { display: none; }
+:global([data-student-tools]):has(> .wrap[data-fold-always]) > :global([data-counters]) { display: none !important; }
+/* `.format` is 39 px tall; `.toolEnd .ib` is 35 px wide, 1 px apart (the row's own gap is 2 px). */
+@media (pointer: fine) and (min-width: 761px) {
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+    button[data-toolbar-action="block"] { min-block-size: 39px; }
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+    button[data-toolbar-action="more"] { inline-size: 35px; min-inline-size: 35px; padding-inline: 0; }
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > :global(button[data-tool="focus"]) {
+    min-inline-size: 35px; margin-inline-start: -1px;
+  }
+}
