@@ -107,5 +107,6 @@ export const formulaDialogEn: FormulaDialogText = {
   refused: "Could not save the formula. Check your input and try again.",
   confirm: "Save",
   cancel: "Cancel",
+  close: "Close",
   wordWaiting: "The Word file uses the last submitted version.",
 };

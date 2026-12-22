@@ -220,6 +220,7 @@ describe("formula dialog sessions and Tab", () => {
     expect(field().value).toBe("□+□");
     await type("a+b");
     expect(button("Next blank")).toBeUndefined();
+    expect(button("Close")).toBeDefined();
     expect(button("Save").disabled).toBe(false);
   });
 
@@ -286,6 +287,51 @@ describe("fields and settings of a part", () => {
     // Nothing is left to take back: the buttons go away and the focus stays in the dialog.
     expect(button(t.undo)).toBeUndefined();
     expect(document.activeElement).toBe(button(t.tabs.basic));
+  });
+
+  it("after undo the next sign goes into the part that is shown, and the last undo keeps the focus", async () => {
+    await render({ initialTex: "\\frac{a}{b}" });
+    await click(button(t.tabs.signs));
+    await act(async () => { place("den").focus(); });
+    await click(button(t.signNames.pm));
+    await act(async () => { button(t.undo).focus(); });
+    await click(button(t.undo));
+    expect(field().value).toBe("\\frac{a}{b}");
+    expect(button(t.undo).disabled).toBe(true);
+    expect(document.activeElement?.closest("[data-shape-fields]")).not.toBeNull();
+    await click(button(t.signNames.pm));
+    expect(field().value).toMatch(/^\\frac\{.*\\pm.*\}$/);
+    await typeIn(place("num"), "c");
+    await click(button(t.undo));
+    await click(button(t.signNames.pm));
+    expect(place("num").value).toContain("\\pm");
+  });
+
+  it("the last step of a size keeps the focus and does nothing more", async () => {
+    await render({ initialTex: "\\begin{pmatrix} 1 & 2 \\end{pmatrix}" });
+    const fewer = button(t.controls.fewer(t.controls.cols));
+    fewer.focus();
+    await click(fewer);
+    expect(fewer.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(fewer);
+    const before = field().value;
+    await click(fewer);
+    expect(field().value).toBe(before);
+  });
+
+  it("a formula with an empty place can still be changed and saved", async () => {
+    await render({ initialTex: "{}^{2}" });
+    await typeIn(place("sup"), "3");
+    expect(field().value).toBe("{}^{3}");
+    expect(button(t.confirm).disabled).toBe(false);
+  });
+
+  it("per cent is drawn before the number is written", async () => {
+    await render({ initialTex: "\\SI{□}{m}" });
+    await click(button("%"));
+    expect(document.body.textContent).not.toContain(t.broken);
+    await typeIn(place("number"), "5");
+    expect(button(t.confirm).disabled).toBe(false);
   });
 
   it("continuing after a part writes behind it", async () => {

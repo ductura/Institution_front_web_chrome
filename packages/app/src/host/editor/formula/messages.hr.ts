@@ -115,6 +115,7 @@ export const formulaDialogHr = {
   refused: "Formulu nije moguće spremiti. Unos je zadržan, provjerite zapis.",
   confirm: "Spremi",
   cancel: "Odustani",
+  close: "Zatvori",
   wordWaiting: "Zapis u Word datoteci slaže se iz zadnje poslane verzije.",
 };
 export type FormulaDialogText = typeof formulaDialogHr;

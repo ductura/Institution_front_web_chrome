@@ -51,12 +51,14 @@ export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFo
   };
   const stepper = (option: "rows" | "cols" | "order", label: string, min: number, max: number): ReactNode => {
     const now = Number(opts[option]);
+    // Not `disabled` at the end of the range: that would drop the focus from the button just pressed.
+    const to = (next: number) => { if (next >= min && next <= max) set(option, next); };
     return (
       <span className={styles.stepper} role="group" aria-label={label}>
         <span>{label}</span>
-        <button type="button" aria-label={t.controls.fewer(label)} disabled={now <= min} onClick={() => set(option, now - 1)}>−</button>
+        <button type="button" aria-label={t.controls.fewer(label)} aria-disabled={now <= min || undefined} onClick={() => to(now - 1)}>−</button>
         <output aria-live="polite">{now}</output>
-        <button type="button" aria-label={t.controls.more(label)} disabled={now >= max} onClick={() => set(option, now + 1)}>+</button>
+        <button type="button" aria-label={t.controls.more(label)} aria-disabled={now >= max || undefined} onClick={() => to(now + 1)}>+</button>
       </span>
     );
   };

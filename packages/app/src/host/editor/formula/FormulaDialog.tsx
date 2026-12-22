@@ -77,14 +77,18 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const blanksId = useId();
 
   const aim = (key: string | null) => { target.current = key; setInto(key); };
+  /** Focus for a draft that has just been put in place: its fields, its parts, its text or the first tab. */
+  const land = (next: Draft, all = false) => {
+    if (next.active) focusPlace(next.active, all);
+    else if (next.tex.trim() === "") focus.current = { on: "tab" };
+    else focus.current = onlyText(next) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
+  };
   const reset = (next: Draft) => {
     setDraft(next); setPlace(kind); setRefused(false); setPast([]); setTab(tabOfShape(next.active?.id));
     lastStep.current = "";
     aim(null);
     if (source.current) source.current.open = onlyText(next);
-    if (next.active) focusPlace(next.active, canChoosePlace);
-    else if (next.tex.trim() === "") focus.current = { on: "tab" };
-    else focus.current = onlyText(next) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
+    land(next, canChoosePlace);
   };
   // A kept-mounted dialog starts a new session on every opening or new target: no stale draft or message.
   useEffect(() => { if (open) reset(startOf(initialTex)); }, [open, initialTex, kind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,7 +140,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     setRefused(false);
   };
   const rebuild = (shape: FoundShape, opts: ShapeOptions, values: Record<string, string>): Draft => {
-    const built = buildShape(shape.id, opts, values);
+    const built = buildShape(shape.id, opts, values, shape.open);
     const spans = Object.fromEntries(Object.entries(built.spans).map(([key, [a, b]]) => [key, [a + shape.at, b + shape.at] as [number, number]]));
     return {
       tex: tex.slice(0, shape.at) + built.tex + tex.slice(shape.end),
@@ -158,10 +162,13 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     change({ tex: next, active: same ? { ...same, values: { ...active.values, ...same.values } } : null }, "text");
   };
 
-  const focusPlace = (shape: FoundShape, all = false) => {
+  const firstPlace = (shape: FoundShape) => {
     const keys = shapeKeys(shape.id, shape.opts);
-    const key = keys.find((k) => !shape.values[k]?.trim()) ?? keys[0];
-    aim(key ?? null);
+    return keys.find((k) => !shape.values[k]?.trim() && !shape.open?.includes(k)) ?? keys[0] ?? null;
+  };
+  const focusPlace = (shape: FoundShape, all = false) => {
+    const key = firstPlace(shape);
+    aim(key);
     if (key) focus.current = { on: "field", key, all };
   };
   const openShape = (shape: FoundShape) => { focusPlace(shape); setDraft({ tex, active: shape }); };
@@ -221,9 +228,11 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     if (!last) return;
     setPast(past.slice(0, -1));
     lastStep.current = "";
-    aim(null);
-    // The buttons go away with the last step.
-    if (past.length === 1 && last.tex.trim() === "") focus.current = { on: "tab" };
+    // What is added next still goes into the part that is shown.
+    const same = into && last.active?.id === active?.id && last.active?.at === active?.at && last.active && shapeKeys(last.active.id, last.active.opts).includes(into);
+    aim(same ? into : last.active ? firstPlace(last.active) : null);
+    // With the last step the button goes off or away and would drop the focus.
+    if (past.length === 1) land(last);
     setDraft(last);
     setRefused(false);
   };
@@ -242,7 +251,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   };
 
   return (
-    <Dialog open={open} sheet wide initialFocus={firstTab} title={title} onClose={onClose} error={message}
+    <Dialog open={open} sheet wide initialFocus={firstTab} title={title} onClose={onClose} closeLabel={t.close} error={message}
       actions={<>
         <button type="button" className={ogl.quiet} onClick={onClose}>{t.cancel}</button>
         <button type="button" className={ogl.primary} disabled={!canConfirm} aria-describedby={holes ? blanksId : undefined} onClick={confirm}><OglIcon name="Check" size={16} />{t.confirm}</button>

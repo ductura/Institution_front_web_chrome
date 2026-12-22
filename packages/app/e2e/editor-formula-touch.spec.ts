@@ -157,3 +157,32 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(await barriers(page), "a formula in the preview").toEqual([]);
   });
 }
+
+for (const [label, size] of [["phone", { width: 360, height: 640 }], ["low phone", { width: 640, height: 360 }], ["short desktop", { width: 1250, height: 700 }]] as const) {
+  test(`the drawing never covers what has the focus (${label})`, async ({ page }) => {
+    const editor = await openWork(page);
+    await editor.locator("p").first().tap();
+    await page.locator('[data-student-dock=""]').getByRole("button", { name: "Umetni", exact: true }).tap();
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
+    await dialog.getByRole("tab", { name: "Matrice i sustavi", exact: true }).tap();
+    await dialog.getByRole("button", { name: "matrica 2×2", exact: true }).tap();
+    await page.setViewportSize(size);
+    const seen = new Set<string>();
+    // Backwards the page moves up, which is when a control can come to rest under the drawing.
+    for (const key of [...Array<string>(30).fill("Tab"), ...Array<string>(60).fill("Shift+Tab")]) {
+      await page.keyboard.press(key);
+      const { name, covered } = await dialog.evaluate((root) => {
+        const el = document.activeElement!;
+        const stage = root.querySelector('[role="group"][aria-label="Pregled formule"]')!.parentElement!;
+        const a = el.getBoundingClientRect();
+        const b = stage.getBoundingClientRect();
+        const inBody = stage.parentElement!.contains(el) && !stage.contains(el);
+        return { name: el.getAttribute("aria-label") ?? el.getAttribute("data-place") ?? el.textContent ?? "", covered: inBody && a.top < b.bottom - 1 && a.bottom > b.top + 1 };
+      });
+      seen.add(name);
+      expect(covered, `${key}: ${name}`).toBe(false);
+    }
+    expect(seen.size).toBeGreaterThan(8);
+  });
+}

@@ -54,13 +54,41 @@ describe("shapes", () => {
     expect(findShapes("\\mathbf{x}^{2}")).toEqual([]);
   });
 
+  it("a power behind a sign or behind another part keeps its fields", () => {
+    for (const before of ["\\alpha ", "\\pm ", "\\cdot ", "\\frac{a}{b} "]) {
+      expect(findShapes(`${before}{x}^{2}`).at(-1), before).toMatchObject({ id: "script", at: before.length, values: { base: "x", sup: "2" } });
+    }
+    for (const taken of ["\\mathrm {x}^{2}", "\\operatorname{f}^{2}", "\\overset{a}{b}^{2}", "\\dot{x}^{2}"]) {
+      expect(findShapes(taken).map((s) => s.id), taken).not.toContain("script");
+    }
+  });
+
+  it("an arrow the fields do not offer is never cut in half", () => {
+    for (const body of ["A <-> B", "A <--> B", "A --> B", "A <-- B", "A <=>> B", "A <<=> B", "A <-> B -> C", "A ->[x][y] B"]) {
+      const [found] = findShapes(`\\ce{${body}}`);
+      expect(found, body).toMatchObject({ id: "substance", values: { body } });
+    }
+  });
+
+  it("a place left empty in the text stays empty while another one is filled in", () => {
+    for (const [tex, key, after] of [
+      ["\\begin{pmatrix} 1 & \\\\ & 4 \\end{pmatrix}", "1x1", "\\begin{pmatrix}9&\\\\&4\\end{pmatrix}"],
+      ["{}^{2}", "sup", "{}^{9}"],
+      ["\\frac{\\mathrm{d}}{\\mathrm{d}x}", "var", "\\frac{\\mathrm{d}}{\\mathrm{d}9}"],
+    ] as const) {
+      const s = findShapes(tex)[0]!;
+      expect(buildShape(s.id, s.opts, { ...s.values, [key]: "9" }, s.open).tex.replace(/\s/g, ""), tex).toBe(after);
+    }
+    expect(findShapes("\\frac{□}{b}")[0]!.open).toBeUndefined();
+  });
+
   it("broken text gives no part and does not throw", () => {
     for (const tex of ["\\frac{1}{", "\\begin{pmatrix} 1 &", "\\left( x", "\\", "{", "}}", "\\sum_{", "\\ce{"]) expect(findShapes(tex)).toEqual([]);
   });
 
   it("every found part of a ready formula rebuilds to the same text", () => {
     for (const [name, tex] of READY_FORMULAS) for (const s of findShapes(tex)) {
-      expect(buildShape(s.id, s.opts, s.values).tex.replace(/\s/g, ""), name).toBe(tex.slice(s.at, s.end).replace(/\s/g, ""));
+      expect(buildShape(s.id, s.opts, s.values, s.open).tex.replace(/\s/g, ""), name).toBe(tex.slice(s.at, s.end).replace(/\s/g, ""));
     }
   });
 });

@@ -127,7 +127,8 @@ const RULES: Record<ShapeId, ShapeRule> = {
   },
   reaction: {
     pattern: (o) => `\\ce{‹from› ${o.arrow}${o.over ? "[‹over›]" : ""} ‹to›}`,
-    detect: (rest) => either(rest, /^\\ce\s*\{[^{}]*?(<=>|->|<-)(\s*\[)?/, (m) => [{ arrow: m[1]!, over: !!m[2] }]),
+    // An arrow the fields do not offer (<->, <-->, -->, <=>>, <<=>, two texts on one arrow) would be cut in half: no fields then.
+    detect: (rest) => either(rest, /^\\ce\s*\{(?![^{}]*(?:<-+>|-->|<--|<=>>|<<=>|\]\s*\[))[^{}]*?(<=>|->|<-)(\s*\[)?/, (m) => [{ arrow: m[1]!, over: !!m[2] }]),
   },
   substance: { pattern: () => "\\ce{‹body›}", detect: (rest) => /^\\ce\s*\{/.test(rest) ? [{}] : [] },
   quantity: { pattern: () => "\\SI{‹number›}{‹unit›}", detect: (rest) => rest.startsWith("\\SI") ? [{}] : [] },
@@ -146,13 +147,13 @@ export const shapeKeys = (id: ShapeId, opts: ShapeOptions): string[] => partsOf(
 
 export type BuiltShape = { tex: string; spans: Record<string, [number, number]> };
 
-/** The shape as LaTeX; an empty place is written as a blank. `spans` say where each value stands. */
-export function buildShape(id: ShapeId, opts: ShapeOptions, values: ShapeValues): BuiltShape {
+/** The shape as LaTeX; an empty place is written as a blank, unless its key is in `open`. `spans` say where each value stands. */
+export function buildShape(id: ShapeId, opts: ShapeOptions, values: ShapeValues, open: readonly string[] = []): BuiltShape {
   const { texts, keys } = partsOf(id, opts);
   const spans: BuiltShape["spans"] = {};
   let tex = texts[0]!;
   keys.forEach((key, i) => {
-    const value = values[key]?.trim() ? values[key]! : HOLE;
+    const value = values[key]?.trim() ? values[key]! : open.includes(key) ? "" : HOLE;
     spans[key] = [tex.length, tex.length + value.length];
     tex += value + texts[i + 1]!;
   });
@@ -183,7 +184,10 @@ function readFixed(tex: string, at: number, text: string): number {
   return i;
 }
 
-export type FoundShape = { id: ShapeId; opts: ShapeOptions; at: number; end: number; values: Record<string, string>; spans: Record<string, [number, number]> };
+/** `open`: the places left empty on purpose in the text (`{}^{2}`, a bare matrix cell); they stay empty, not blanks to fill in. */
+export type FoundShape = {
+  id: ShapeId; opts: ShapeOptions; at: number; end: number; values: Record<string, string>; spans: Record<string, [number, number]>; open?: string[];
+};
 
 function readShape(tex: string, at: number, id: ShapeId, opts: ShapeOptions): FoundShape | null {
   const { texts, keys } = partsOf(id, opts);
@@ -191,6 +195,7 @@ function readShape(tex: string, at: number, id: ShapeId, opts: ShapeOptions): Fo
   if (i === -1) return null;
   const values: FoundShape["values"] = {};
   const spans: FoundShape["spans"] = {};
+  const open: string[] = [];
   for (const [k, key] of keys.entries()) {
     const start = i;
     let depth = 0;
@@ -208,11 +213,15 @@ function readShape(tex: string, at: number, id: ShapeId, opts: ShapeOptions): Fo
     const lead = raw.length - raw.trimStart().length;
     const value = raw.trim();
     values[key] = value === HOLE ? "" : value;
+    if (value === "") open.push(key);
     spans[key] = [start + lead, start + lead + value.length];
     i = end;
   }
-  return { id, opts, at, end: i, values, spans };
+  return { id, opts, at, end: i, values, spans, ...(open.length ? { open } : {}) };
 }
+
+/** What a group right behind it belongs to: a command that takes one, a closed group or bracket, a power or an index. */
+const TAKES_GROUP = /(?:\\(?:math[a-z]+|text[a-z]*|operatorname|boldsymbol|bm|[dt]?frac|[dt]?binom|sqrt|bar|vec|hat|tilde|d{1,3}ot|check|breve|acute|grave|wide[a-z]+|over[a-z]+|under[a-z]+|stackrel|boxed|[hv]?phantom|cancel|tag|ce|SI|x[a-z]*arrow|left|right|[bB]igg?[lr]?)|[}\]^_])\s*$/;
 
 /** Every shape in the formula, outer before inner, in reading order. */
 export function findShapes(tex: string): FoundShape[] {
@@ -231,7 +240,8 @@ export function findShapes(tex: string): FoundShape[] {
   };
   const shapeAt = (at: number, to: number): FoundShape | null => {
     // A group that belongs to the command or sign before it is not a base of its own.
-    if (tex[at] === "{" && at !== lastEnd && /(?:\\[A-Za-z]+|[}\]^_])\s*$/.test(tex.slice(0, at))) return null;
+    const afterShape = lastEnd !== -1 && tex.slice(lastEnd, at).trim() === "";
+    if (tex[at] === "{" && !afterShape && TAKES_GROUP.test(tex.slice(0, at))) return null;
     const rest = tex.slice(at, to);
     for (const id of ORDER) {
       for (const opts of RULES[id].detect(rest)) {
