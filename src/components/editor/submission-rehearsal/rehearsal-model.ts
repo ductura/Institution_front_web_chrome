@@ -2,13 +2,13 @@ import type { Node } from "@tiptap/pm/model";
 
 import { createApi, type ApiOptions } from "@/client/api";
 import type { Read } from "@/client/submission";
-import { countTextWords, wordRangeHr, type WordRange } from "@/lib/i18n/length-line";
+import { wordRangeHr, type WordRange } from "@/lib/i18n/length-line";
 
 import { reviewPlaces } from "../citations/review-places";
 import { runChecks } from "../review/checks";
 import { readReviewDoc } from "../review/model";
 import { rehearsalMessagesHr as t } from "./messages.hr";
-import { wordsLabel } from "./word-range";
+import { countedWords, wordsLabel } from "./word-range";
 
 export { wordsLabel };
 
@@ -75,7 +75,7 @@ export function readRehearsal(doc: Node, enabledChecks: readonly string[] | null
   const docModel = readReviewDoc(doc);
   const parts = partsOf(doc);
   return {
-    words: countTextWords(doc.textBetween(0, doc.content.size, " ", " ")),
+    words: countedWords(doc),
     abstract: parts.abstract,
     summary: parts.summary,
     keywords: parts.keywords,

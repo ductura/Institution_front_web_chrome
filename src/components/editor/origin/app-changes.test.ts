@@ -13,7 +13,7 @@ import { replaceHit, type SpellHit } from "../spelling/plugin";
 import { acceptanceTransaction } from "../suggestions/accept";
 import { insertChar, insertHole } from "../toolbar-menu";
 import { builtIn } from "../triggers/items";
-import { insertDictatedPhrase } from "../../../../packages/app/src/host/editor/toolbar/StudentToolbar";
+import { insertDictatedPhrase } from "../addons/dictation/insert-dictated";
 import { originOfChange } from "./origin-tracker";
 
 /**
@@ -119,5 +119,9 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
     expect(insertDictatedPhrase(editor, "izgovorena rečenica")).toBe(true);
     expect(seen).toHaveLength(1);
     expect(kindOf(seen)).toBe("unknown_input");
+    // DIKTAT-GOVOR-WEB-LOGIKA: in the record it is input without a key, not a paste and not "source not observed".
+    expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("keyless-input");
+    // An input method composing at that moment does not make the phrase typed text.
+    expect(originOfChange(seen, "keyless-input", true)).toBe("unknown_input");
   });
 });
