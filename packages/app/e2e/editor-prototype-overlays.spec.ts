@@ -45,6 +45,8 @@ for (const width of [1440, 400]) {
       await expect(dialog.locator("> header")).toHaveCSS("padding", narrow ? "11px 15px 11px 18px" : "14px 18px 14px 24px");
       await expect(dialog.locator("> header").getByRole("heading")).toHaveCSS("font-size", narrow ? "17.6px" : "18.88px");
 
+      // The window comes in with a short slide; its place is measured once it stands.
+      await dialog.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
       const box = (await dialog.boundingBox())!;
       expect(box.width).toBeCloseTo(narrow ? width : 690, 0);
       expect(box.x).toBeCloseTo((width - box.width) / 2, 0);

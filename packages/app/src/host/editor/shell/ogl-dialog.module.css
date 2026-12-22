@@ -167,6 +167,11 @@
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child > button[data-tone="quiet"]:not([aria-pressed="true"]) { padding-inline: 7px; border: 0; font-size: 13.76px; color: var(--sub); }
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child > button[data-tone="quiet"]:not([aria-pressed="true"]):not(:hover) { background: transparent; }
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child > button[data-tone="primary"] { padding-inline: 14px; font-size: 14.5px; font-weight: 620; }
+@media (max-width: 760px) {
+  /* mobile.css .foot: narrower buttons, so three of them fit in one row */
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child:has(> button[data-tone]) { gap: 6px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child > button:is([data-tone="primary"], [data-tone="secondary"]) { padding-inline: 11px; font-size: 13.6px; }
+}
 /* .modal h3 for a heading that has no style of its own; without this it takes the page's serif. */
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) > header + div h3:not([class]) { margin: 14px 0 9px; font-family: inherit; font-size: 1.03rem; font-weight: 600; line-height: inherit; }
 /* The build hashes the class names of packages/ui, so its fields are found by their shape: a label[for] followed by the control. */
