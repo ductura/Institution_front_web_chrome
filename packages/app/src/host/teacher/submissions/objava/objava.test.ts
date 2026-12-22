@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { OBJAVA_MAX, publishPrepared, type ObjavaCall } from "./contract";
 import { objavaMessages } from "./messages.hr";
-import { changedSince, failureText, planOf, stateOf } from "./model";
+import { changedSince, failureText, planOf, remember, stateOf } from "./model";
 import { objavaPort } from "./port";
 
 const ok = (body: unknown, status = 200) => ({ ok: true as const, status, body });
@@ -67,8 +67,23 @@ describe("model", () => {
   it("a newer, withdrawn or unnamed submission counts as changed; an unsubmitted work that stays so does not", () => {
     const sent = ["same", "newer", "withdrawn", "unnamed", "none"].map((id) => ({ name: id, documentId: id, submissionRevision: id === "none" ? null : 1 }));
     const row = (documentId: string, revision: number | null) => [documentId, { documentId, revision, submissionId: revision === null ? null : S1 }] as const;
-    expect(changedSince(sent, new Map([row("same", 1), row("newer", 2), row("withdrawn", null), row("none", null)])).map((p) => p.name))
+    expect(changedSince(sent, new Map([row("same", 1), row("newer", 2), row("withdrawn", null), row("none", null)]), new Map()).map((p) => p.name))
       .toEqual(["newer", "withdrawn", "unnamed"]);
+  });
+  it("another submission under the same revision counts as changed; the first one seen is never replaced", () => {
+    const sent = ["same", "other", "none"].map((id) => ({ name: id, documentId: id, submissionRevision: id === "none" ? null : 1 }));
+    const named = (other: string, revision = 1) => new Map([
+      ["same", { documentId: "same", revision: 1, submissionId: S1 }],
+      ["other", { documentId: "other", revision, submissionId: other }],
+      ["none", { documentId: "none", revision: null, submissionId: null }],
+    ]);
+    const S2 = "00000000-0000-4000-8000-000000000052";
+    const seen = remember(new Map(), sent, named(S1));
+    expect([...seen]).toEqual([["same", S1], ["other", S1]]);
+    expect(changedSince(sent, named(S1), seen)).toEqual([]);
+    expect(changedSince(sent, named(S2), remember(seen, sent, named(S2))).map((p) => p.name)).toEqual(["other"]);
+    // A submission that does not match the list is not taken as the one the teacher saw.
+    expect([...remember(new Map(), sent, named(S2, 2)).keys()]).toEqual(["same"]);
   });
   it("the state is a date only when the server confirmed it", () => {
     expect(stateOf(new Map(), "w1")).toBe(objavaMessages.stateUnknown);

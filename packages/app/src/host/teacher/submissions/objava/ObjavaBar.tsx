@@ -6,7 +6,7 @@ import { Button, Dialog } from "@ductura/ui";
 import { OBJAVA_MAX, type ObjavaOutcome } from "./contract";
 import { objavaMessages as text } from "./messages.hr";
 import type { TargetMap } from "../skupno/targets";
-import { changedSince, dateOf, failureText, planOf, type Candidate, type Published } from "./model";
+import { changedSince, dateOf, failureText, planOf, remember, type Candidate, type Published, type Seen } from "./model";
 import type { ObjavaPort } from "./port";
 import { useRegion } from "../../../settings/region/use-region";
 
@@ -34,6 +34,8 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
   const [shown, setShown] = useState<Shown>({ sent: [], targets: "loading" });
   /** Works whose publication got no answer. Only a confirmed one clears them; closing the dialog or a refusal does not. */
   const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
+  /** Kept while this list is shown, also after closing the dialog; a fresh list mounts the bar anew. */
+  const [seen, setSeen] = useState<Seen>(new Map());
   const flying = useRef(false);
   const reading = useRef(0);
   const safe = useRef<HTMLButtonElement>(null);
@@ -41,7 +43,7 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
   const sent = open ? shown.sent : plan.sent;
   const tooMany = sent.length > OBJAVA_MAX;
   const targets = shown.targets === "loading" ? null : shown.targets;
-  const changed = targets === null ? [] : changedSince(shown.sent, targets);
+  const changed = targets === null ? [] : changedSince(shown.sent, targets, seen);
   const conflict = view.phase === "failed" && view.conflict;
   const unsure = shown.sent.some((p) => lost.has(p.documentId));
   const blocked = conflict || sent.length === 0 || tooMany || targets === null || changed.length > 0;
@@ -51,7 +53,10 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
     const turn = ++reading.current;
     const active = () => reading.current === turn;
     const next = await port.targets(assignmentId, works.map((p) => p.documentId), active).catch(() => null);
-    if (active()) setShown({ sent: works, targets: next });
+    if (active()) {
+      setShown({ sent: works, targets: next });
+      if (next !== null) setSeen((before) => remember(before, works, next));
+    }
     return next;
   };
   const check = (works: readonly Sent[]) => {

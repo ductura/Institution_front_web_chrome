@@ -23,6 +23,7 @@ const NEWER = "00000000-0000-4000-8000-0000000000b6";
 type Targets = Awaited<ReturnType<ObjavaPort["targets"]>>;
 const current = (ids: readonly string[]): Targets => new Map(ids.map((documentId) => [documentId, { documentId, submissionId: SUBMISSION[documentId]!, revision: 1 }]));
 const withNewer: Targets = new Map([["doc-b", { documentId: "doc-b", submissionId: NEWER, revision: 2 }]]);
+const sameRevision: Targets = new Map([["doc-b", { documentId: "doc-b", submissionId: NEWER, revision: 1 }]]);
 const NAMES = { [A]: "Šime Novak", [B]: "Ana Kovač" };
 const ROWS: SubmissionsRead = { kind: "ready", rows: [
   { studentId: A, documentId: "doc-a", revision: 1, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
@@ -106,6 +107,32 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     expect(button(t.send)!.disabled).toBe(true);
     expect(box("Ana Kovač")!.checked).toBe(true);
     expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("another submission under the same revision is named, stays named after reopening and clears with a fresh list", async () => {
+    const { publish, targets } = await mount(() => ({ kind: "greska", code: "conflict" }));
+    const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => { await Promise.resolve(); }); };
+    const named = () => document.querySelector("[data-testid=objava-changed]")?.textContent;
+    await click(box("Ana Kovač"));
+    await click(button(t.publish));
+    targets.mockResolvedValue(sameRevision);
+    await click(button(t.send));
+    await settle();
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(t.newSubmission);
+    expect(named()).toBe(t.openWork("Ana Kovač"));
+    expect(button(t.send)!.disabled).toBe(true);
+    await click(button(t.cancel));
+    await click(button(t.publish));
+    await settle();
+    expect(named()).toBe(t.openWork("Ana Kovač"));
+    expect(button(t.send)!.disabled).toBe(true);
+    expect(publish).toHaveBeenCalledTimes(1);
+    await click(document.querySelector("[data-testid=objava-changed] ~ button"));
+    await settle();
+    await click(button(t.publish));
+    await settle();
+    expect(named()).toBeUndefined();
+    expect(button(t.send)!.disabled).toBe(false);
   });
 
   it("changed criteria also refuse: the text covers both causes and the send waits for a fresh list", async () => {
