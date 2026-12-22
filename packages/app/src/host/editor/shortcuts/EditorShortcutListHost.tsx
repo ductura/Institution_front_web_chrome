@@ -2,16 +2,16 @@
 
 // WEB-1908, mounted by PIL-D8-PRECACI (P-D8): the shortcut list opens from the Prečaci item of the toolbar Prikaz menu
 // (ED-PROTO-JEDNAKO H1: the prototype has no such button in the top bar), by the question mark key outside a text field and by Ctrl/Cmd+/ (ED-03, through the editor
-// commands); Esc or "Zatvori" closes it (shared Dialog).
+// commands); Esc or "Zatvori" closes it (the sample's window).
 // The list is the one definition in shortcut-definitions.ts; the editor commands read it too.
 import { useCallback, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
-import { ShortcutListDialog } from "@ductura/ui";
 
 import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
 
 import { SHORTCUT_LIST_EVENT, shortcutListGroups } from "./shortcut-definitions";
 import { opensEditorShortcutList } from "./shortcut-key";
+import { ShortcutsWindow } from "./ShortcutsWindow";
 import { shortcutGroupsForPlatform } from "../../shared/platform/shortcut-platform";
 import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 
@@ -55,9 +55,6 @@ export function EditorShortcutListHost({ editable }: { editable: boolean }) {
       document.removeEventListener(SHORTCUT_LIST_EVENT, asked);
     };
   }, [toggle]);
-  return (
-    <>
-      <ShortcutListDialog open={open} groups={shortcutGroupsForPlatform(platform, (mac) => shortcutListGroups(editable, mac, v4, underline))} onClose={() => setOpen(false)} />
-    </>
-  );
+  if (!open) return null;
+  return <ShortcutsWindow groups={shortcutGroupsForPlatform(platform, (mac) => shortcutListGroups(editable, mac, v4, underline))} onClose={() => setOpen(false)} />;
 }
