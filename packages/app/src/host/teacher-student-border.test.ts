@@ -160,11 +160,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "teacher/work-team/read.ts": ["student/work-team/read"],
   "teacher/work/review/pg-model.test.ts": ["student/work/origin/model"],
   "teacher/work/review/pg.dom.test.ts": ["student/work/origin/model"],
-  "teacher/work/rubric/ObjectionAnswers.tsx": [
-    "student/rubric/objection/ObjectionPanel",
-    "student/rubric/objection/model",
-  ],
-  "teacher/work/rubric/objection-port.ts": ["student/rubric/objection/model"],
 };
 
 describe("teacher and student do not import each other (ARH-G3)", () => {
