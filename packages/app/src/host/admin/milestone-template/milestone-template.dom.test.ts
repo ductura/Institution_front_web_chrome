@@ -77,7 +77,7 @@ describe("Predložak etapa", () => {
     const put = calls.filter((c) => c.method === "PUT");
     expect(put).toHaveLength(1);
     expect(put[0]!.body).toEqual({ expectedVersion: 1, requireFinalStageApproval: false, milestones: [{ title: "Prijedlog teme", relativeDue: 30, submits: "topic_text" }] });
-    expect(text()).toContain("spremljen na poslužitelju kao verzija 2");
+    expect(text()).toContain("spremljen na poslužitelju kao verzija 2.");
   });
 
   it("ne dopušta 21. etapu i ne šalje nepromijenjen predložak", async () => {
@@ -120,5 +120,103 @@ describe("Predložak etapa", () => {
     expect(text()).toContain("trenutačno nije dostupan");
     expect(text()).not.toContain("još nije spremljen");
     expect(button("Pokušaj ponovno")).toBeTruthy();
+  });
+
+  // ARH-W2: the outcome and the entry outlive a failed or changed reread.
+  it("409 čuva unos u obrascu, a ponovno spremanje šalje novu očekivanu verziju", async () => {
+    let gets = 0;
+    const calls = stub({
+      get: () => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current: v2, versions: [v1, v2] }),
+      put: () => Response.json({ error: "conflict" }, { status: 409 }),
+    });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    expect(inputByLabel("Naziv etape", 1)?.value).toBe("Nacrt rada");
+    expect(document.activeElement?.textContent).toContain("Predložak je u međuvremenu promijenjen");
+    await click("Spremi novu verziju");
+    const puts = calls.filter((c) => c.method === "PUT").map((c) => (c.body as { expectedVersion: number }).expectedVersion);
+    expect(puts).toEqual([1, 2]);
+  });
+
+  it("nakon spremanja obrazac kreće od spremljene verzije", async () => {
+    let gets = 0;
+    const calls = stub({
+      get: () => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current: v2, versions: [v1, v2] }),
+      put: () => Response.json(v2),
+    });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    expect(document.activeElement?.textContent).toContain("kao verzija 2.");
+    expect(text()).toContain("Verzija 2");
+    expect(inputByLabel("Naziv etape", 1)).toBeFalsy();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT").map((c) => (c.body as { expectedVersion: number }).expectedVersion)).toEqual([1, 2]);
+  });
+
+  // Saved, the page could not refresh, the person kept typing, the next save was refused as out of date, and only then
+  // did a refresh succeed. The late refresh must not take the new entry with it.
+  it("spremljeno ostaje rečeno kad osvježavanje padne, a noviji unos preživi 409 i kasnije osvježavanje", async () => {
+    let gets = 0;
+    let puts = 0;
+    stub({
+      get: () => (++gets === 2 ? new Response("{}", { status: 503 }) : Response.json(gets === 1 ? { current: v1, versions: [v1] } : { current: v2, versions: [v1, v2] })),
+      put: () => (++puts === 1 ? Response.json(v2) : Response.json({ error: "conflict" }, { status: 409 })),
+    });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    expect(document.activeElement?.textContent).toContain("kao verzija 2.");
+    expect(text()).toContain("Prikaz se nije osvježio");
+    type(inputByLabel("Naziv etape", 1), "Noviji unos");
+    await click("Spremi novu verziju");
+    expect(document.activeElement?.textContent).toContain("Predložak je u međuvremenu promijenjen");
+    expect(text()).not.toContain("Prikaz se nije osvježio");
+    expect(text()).toContain("Verzija 2");
+    expect(inputByLabel("Naziv etape", 1)?.value).toBe("Noviji unos");
+  });
+
+  it("ručno osvježavanje nakon spremanja učitava novu verziju i čuva noviji unos", async () => {
+    let gets = 0;
+    stub({
+      get: () => (++gets === 2 ? new Response("{}", { status: 503 }) : Response.json(gets === 1 ? { current: v1, versions: [v1] } : { current: v2, versions: [v1, v2] })),
+      put: () => Response.json(v2),
+    });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    type(inputByLabel("Naziv etape", 1), "Noviji unos");
+    await click("Osvježi prikaz");
+    expect(text()).not.toContain("Prikaz se nije osvježio");
+    expect(text()).toContain("Verzija 2");
+    expect(inputByLabel("Naziv etape", 1)?.value).toBe("Noviji unos");
+  });
+
+  it("503 pri spremanju ne tvrdi da predložak nije spremljen i čuva unos", async () => {
+    stub({ get: () => Response.json({ current: v1, versions: [v1] }), put: () => Response.json({ error: "unavailable" }, { status: 503 }) });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    expect(text()).not.toContain("nije spremljen");
+    expect(document.activeElement?.textContent).toContain("Nije potvrđeno je li predložak spremljen");
+    expect(inputByLabel("Naziv etape", 1).value).toBe("Nacrt rada");
+  });
+
+  it("403 pri spremanju čuva unos", async () => {
+    stub({ get: () => Response.json({ current: v1, versions: [v1] }), put: () => Response.json({ error: "forbidden" }, { status: 403 }) });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    await click("Spremi novu verziju");
+    expect(inputByLabel("Naziv etape", 1)?.value).toBe("Nacrt rada");
+    expect(document.activeElement?.textContent).toContain("Nemate pravo na ovu radnju");
   });
 });
