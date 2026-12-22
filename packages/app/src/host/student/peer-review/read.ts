@@ -3,6 +3,7 @@
 // student.peer-reviews-received.get, student.peer-review-response.post). A refusal is never an empty answer: "not found" (another course's,
 // an unknown and a malformed id read the same), "signed out" and "unavailable" are states of their own.
 import type { ApiOperationId, ApiResult, createApi, Input } from "@/client/api";
+import { attempt, isNotFound, isSignedOut } from "../../shared/api-outcome";
 
 type Api = ReturnType<typeof createApi>;
 type Body<Id extends ApiOperationId> = Extract<ApiResult<Id>, { ok: true }>["body"];
@@ -29,19 +30,6 @@ export type SendOutcome =
   | { readonly kind: "invalid" }
   /** 503, a timeout, a broken connection: the review may have been recorded. */
   | { readonly kind: "unknown" };
-
-const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expired"]);
-export const isSignedOut = (r: { readonly code: string }) => SIGNED_OUT.has(r.code);
-export const isNotFound = (r: { readonly status: number; readonly code: string }) => r.status === 404 || r.code === "not_found";
-
-/** The client rejects when the connection drops or the body cannot be read: "unavailable" for a read, "unknown" for a write. */
-export async function attempt<T>(run: () => Promise<T>): Promise<T | null> {
-  try {
-    return await run();
-  } catch {
-    return null;
-  }
-}
 
 function refusal(r: { readonly status: number; readonly code: string }): "signedOut" | "notFound" | "denied" | "unavailable" {
   if (isSignedOut(r)) return "signedOut";

@@ -42,7 +42,7 @@ export const institutionBrandingMessages = {
     signedOut: "Prijava je istekla. Prijavite se ponovno pa spremite znak.",
     denied: "Nemate ovlasti spremiti znak ustanove.",
     invalid: "Poslužitelj nije prihvatio znak. Provjerite oznaku, adresu izvora i sliku.",
-    unavailable: "Znak nije spremljen na poslužitelju jer poslužitelj trenutačno nije dostupan. Pokušajte ponovno.",
+    unavailable: "Nije potvrđeno je li znak spremljen na poslužitelju. Unos je sačuvan; možete ga spremiti ponovno.",
     logoUnreadable: "Sliku s poslužitelja nije bilo moguće ponovno učitati, pa znak nije spremljen na poslužitelju. Odaberite sliku ili spremite bez slike.",
   },
   problems: {

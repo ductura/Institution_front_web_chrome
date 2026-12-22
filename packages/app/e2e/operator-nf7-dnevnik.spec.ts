@@ -243,12 +243,15 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
 
 test("OA-7: a report's state changes only after the server confirms it; a refusal leaves it as it was", async ({ page }) => {
   await fakeServer(page, ["institution_admin"]);
-  await answer(page, REPORTS, 200, { truncated: false, reports: [report(1)] });
+  // The page rereads the list after a confirmed change, so the fake list changes only with the accepted POST.
+  let saved = false;
+  await page.route(`**${REPORTS}`, (route) => route.fulfill({ json: { truncated: false, reports: [report(1, saved ? { status: "resolved", statusChangedAt: "2026-11-24T08:00:00.000Z", statusChangedByRole: "institution_admin", statusChangedByMe: true } : {})] } }));
   const posts: { path: string; body: unknown }[] = [];
   let status = 200;
   await page.route("**/api/v1/problem-reports/*/status", (route) => {
     posts.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
-    return status === 200
+    saved = status === 200;
+    return saved
       ? route.fulfill({ json: { reference: "PR-00000000A1", status: "resolved", statusChangedAt: "2026-11-24T08:00:00.000Z" } })
       : route.fulfill({ status, json: { error: "forbidden" } });
   });
@@ -259,7 +262,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
   await expect(row).toContainText("zaprimljeno");
   status = 403;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();
-  await expect(page.getByText(/^Nemate ovlasti za promjenu stanja prijave br\. 1 od .+\.$/)).toBeVisible();
+  await expect(page.getByText("Promjena nije upisana. Nemate pravo na ovu radnju.", { exact: true })).toBeVisible();
   await expect(row).toContainText("zaprimljeno");
   status = 200;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();

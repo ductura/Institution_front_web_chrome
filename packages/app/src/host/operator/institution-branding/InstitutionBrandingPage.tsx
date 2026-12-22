@@ -17,7 +17,8 @@ const trimmedOrNull = (value: string) => (value.trim() === "" ? null : value.tri
 /**
  * WEB-USTANOVA-ZNAK: the institution's display mark. Read by everyone with a session of the
  * institution; written only by its administrator (the server decides, and the screen is read-only
- * for any other role). The outcome of a save, and a refused file, are announced in one live region.
+ * for any other role). A saved mark is announced as a status; a refused file, a problem in the form, a refusal and
+ * an unknown outcome as an alert.
  */
 export default function InstitutionBrandingPage() {
   const { role } = useHost();
@@ -56,7 +57,8 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [problems, setProblems] = useState<{ file?: string; label?: string; source?: string; note?: string }>({});
-  const [announce, setAnnounce] = useState("");
+  const [said, setSaid] = useState<{ role: "status" | "alert"; text: string } | null>(null);
+  const setAlert = (text: string) => setSaid(text === "" ? null : { role: "alert", text });
   const [busy, setBusy] = useState(false);
   const [fileRound, setFileRound] = useState(0);
   const fileId = useId();
@@ -64,7 +66,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
 
   const choose = async (file: File | undefined) => {
     const round = ++picked.current;
-    setAnnounce("");
+    setAlert("");
     if (file === undefined) { setChosen(null); setProblems((p) => ({ ...p, file: undefined })); return; }
     const check = await checkLogoFile(file);
     // A slower check of an earlier choice never replaces a later one.
@@ -73,7 +75,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
       const message = t.upload[check.problem];
       setChosen(null);
       setProblems((p) => ({ ...p, file: message }));
-      setAnnounce(message);
+      setAlert(message);
       return;
     }
     setChosen({ ...check, name: file.name });
@@ -92,10 +94,11 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
     if (saved.logo !== null && chosen === null && !removeLogo) found.file = t.problems.keepLogo;
     setProblems(found);
     const first = found.label ?? found.source ?? found.note ?? found.file;
-    if (first !== undefined) { setAnnounce(first); return; }
+    if (first !== undefined) { setAlert(first); return; }
 
+    const sentRound = picked.current;
     setBusy(true);
-    setAnnounce("");
+    setAlert("");
     const outcome = await saveBranding({
       shortLabel: label.trim(),
       universityNameHr: trimmedOrNull(nameHr),
@@ -108,18 +111,20 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
     setBusy(false);
     if (outcome.kind === "saved") {
       setSaved(outcome.branding);
-      setChosen(null);
+      // Only the sent picture is done with: one chosen while the save was on its way stays.
+      setChosen((now) => (now === chosen ? null : now));
       setRemoveLogo(false);
       setProblems({});
-      // The fields and the preview show what the server now holds; the file field forgets its name.
+      // The fields and the preview show what the server now holds; the file field forgets the sent file's name.
       setLabel(outcome.branding.shortLabel ?? "");
       setNameHr(outcome.branding.universityNameHr ?? "");
       setNameEn(outcome.branding.universityNameEn ?? "");
       setSourceUrl(outcome.branding.sourceUrl ?? "");
       setNote(outcome.branding.permissionNote ?? "");
-      setFileRound((n) => n + 1);
+      if (picked.current === sentRound) setFileRound((n) => n + 1);
     }
-    setAnnounce(outcome.kind === "saved" ? t.outcome.saved : t.outcome[outcome.kind]);
+    if (outcome.kind === "saved") setSaid({ role: "status", text: t.outcome.saved });
+    else setAlert(t.outcome[outcome.kind]);
   };
 
   const changed = label.trim() !== (saved.shortLabel ?? "") || nameHr.trim() !== (saved.universityNameHr ?? "")
@@ -157,7 +162,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
                   .replace("{width}", String(chosen.width)).replace("{height}", String(chosen.height)))}
               </p>
               {saved.logo !== null && (
-                <Checkbox label={t.removeLogo} checked={removeLogo} onChange={(e) => setRemoveLogo(e.target.checked)} />
+                <Checkbox label={t.removeLogo} checked={removeLogo} disabled={busy} onChange={(e) => setRemoveLogo(e.target.checked)} />
               )}
             </div>
           )}
@@ -170,7 +175,8 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
       </Card>
         </div>
       </div>
-      <p role="status" aria-live="polite" aria-atomic="true">{announce}</p>
+      <p role="status" aria-live="polite" aria-atomic="true">{said?.role === "status" ? said.text : ""}</p>
+      <p role="alert">{said?.role === "alert" ? said.text : ""}</p>
     </>
   );
 }

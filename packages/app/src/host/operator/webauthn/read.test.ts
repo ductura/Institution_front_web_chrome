@@ -70,10 +70,21 @@ describe("registracija ključa", () => {
 
   it.each([
     [401, "unauthorized", "signed-out"], [403, "forbidden", "forbidden"], [403, "origin_mismatch", "refused"], [403, "x", "refused"],
-    [409, "conflict", "already"], [422, "invalid_input", "rejected"], [503, "unavailable", "unavailable"],
+    [409, "conflict", "already"], [422, "invalid_input", "rejected"], [503, "unavailable", "unconfirmed"],
   ] as const)("odgovor %s %s na završetku je '%s', a ne uspjeh", async (status, code, kind) => {
     const { fetchImpl } = server(Response.json(registration), Response.json({ code }, { status }));
     await expect(registerKey({ baseUrl, fetchImpl, credentials: credentials() })).resolves.toEqual({ kind });
+  });
+
+  it("izgubljen odgovor na završetku nije potvrđen, a nedostupan izazov ništa ne šalje", async () => {
+    const lost: typeof fetch = async (input) => {
+      if (String(input).endsWith("/challenge")) return Response.json(registration);
+      throw new TypeError("offline");
+    };
+    await expect(registerKey({ baseUrl, fetchImpl: lost, credentials: credentials() })).resolves.toEqual({ kind: "unconfirmed" });
+    const { fetchImpl, seen } = server(Response.json({ code: "x" }, { status: 503 }));
+    await expect(registerKey({ baseUrl, fetchImpl, credentials: credentials() })).resolves.toEqual({ kind: "unavailable" });
+    expect(seen).toHaveLength(1);
   });
 
   it("izazov druge vrste nije izazov za registraciju", async () => {

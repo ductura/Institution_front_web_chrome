@@ -1,20 +1,21 @@
 import { loadReceiptReplay, loadTeacherReceiptReplay } from "@/client/replay-record/submitted-replay";
-import type { ReplayOutcome } from "@/client/replay";
+import type { ReplayOutcome, ShowBeginning } from "@/client/replay";
 import { readSubmittedWork } from "../editor/mentor/work-state/submitted-work-read";
 
 export type ReceiptScope = { role: "student"; assignmentId: string } | { role: "teacher" };
 
 export async function readReceiptReplay(
   documentId: string, revision: number, scope: ReceiptScope, current: () => boolean,
+  showBeginning?: ShowBeginning,
 ): Promise<ReplayOutcome> {
   if (!current()) return { kind: "signedOut" };
   if (!Number.isSafeInteger(revision) || revision < 0) return { kind: "unavailable" };
-  if (scope.role === "teacher") return loadTeacherReceiptReplay(documentId, revision, current);
+  if (scope.role === "teacher") return loadTeacherReceiptReplay(documentId, revision, current, undefined, undefined, showBeginning);
   if (!scope.assignmentId) return { kind: "unavailable" };
   const submission = await readSubmittedWork(scope.assignmentId);
   if (!current() || submission.kind === "session-expired") return { kind: "signedOut" };
   if (submission.kind !== "potvrdeno" || submission.receipt.payload.assignmentId !== scope.assignmentId) {
     return { kind: "unavailable" };
   }
-  return loadReceiptReplay(documentId, revision, submission.receipt, current);
+  return loadReceiptReplay(documentId, revision, submission.receipt, current, undefined, showBeginning);
 }

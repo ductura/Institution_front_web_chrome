@@ -11,7 +11,7 @@ import { RailIcon } from "../../../../../ui/src/components/side-shell/rail-icons
 import { createApi, goToSignIn } from "@/client/api";
 import { maySubmit, submitMilestone, type StudentMilestone } from "../../../../../../src/client/milestone-submit";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { dueText } from "../../teacher/work-milestones/model";
+import { dueText } from "../../shared/milestone-due";
 import { protoDateTime, shortDate } from "../home/format";
 import { useHost } from "../../context";
 import { courseStagesText as t } from "./messages.hr";

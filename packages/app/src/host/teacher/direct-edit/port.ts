@@ -4,7 +4,7 @@
 // submitEdit never calls the network and answers `rejected`; the field stays closed through
 // `writable: false` in TeacherDirectEdit. No route is invented (F4 decision).
 import type { ApiOptions } from "@/client/api";
-import { directEditPort } from "../../student/direct-edit-setting/port";
+import { directEditPort } from "../../shared/direct-edit-setting/port";
 import type { TeacherEditPort } from "./model";
 
 export const TEACHER_EDIT_WRITABLE = false;
