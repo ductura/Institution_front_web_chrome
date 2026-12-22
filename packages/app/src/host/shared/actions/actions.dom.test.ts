@@ -290,7 +290,7 @@ describe("the page's own words", () => {
     words = { refused: () => "Nije spremljeno." };
     await mount();
     await read(ok("a"));
-    for (const [status, reason, text] of [[401, undefined, t.afterUnknown.signedOut], [403, undefined, t.afterUnknown.denied]] as const) {
+    for (const [status, reason, text] of [[401, undefined, t.afterUnknown.signedOut], [403, undefined, t.afterUnknown.denied], [400, undefined, t.afterUnknown.other], [404, undefined, t.afterUnknown.other], [409, undefined, t.afterUnknown.other], [422, undefined, t.afterUnknown.other]] as const) {
       const outcome = { kind: "refused" as const, status, reason, unconfirmed: true as const };
       await act(async () => { await actions.act(async () => outcome as never, words); });
       await flush();

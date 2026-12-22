@@ -50,6 +50,8 @@ export const porukeMessages = {
     // After an attempt whose answer was lost: first what to do, then what is not known.
     signedOutAfterUnknown: "Prijava je istekla. Prijavite se ponovno. Nije poznato je li poruka poslana; nakon prijave provjerite razgovor prije ponovnog slanja.",
     refusedAfterUnknown: "Poslužitelj je odbio zahtjev. Nije poznato je li poruka prije toga poslana; provjerite razgovor prije ponovnog slanja.",
+    invalidAfterUnknown: "Poslužitelj nije prihvatio poruku. Nije poznato je li poruka prije toga poslana; provjerite razgovor prije ponovnog slanja.",
+    notFoundAfterUnknown: "Ovaj razgovor ne postoji ili više niste njegov član. Nije poznato je li poruka prije toga poslana.",
     signInNewTab: "Prijavi se u novoj kartici",
     count: (n: number) => `${n} / 4000`,
   },
@@ -90,6 +92,8 @@ export const porukeMessages = {
     unknown: "Nije jasno je li razgovor započet. Osvježite popis razgovora prije novog pokušaja.",
     signedOutAfterUnknown: "Prijava je istekla. Prijavite se ponovno. Nije poznato je li razgovor započet; nakon prijave provjerite popis razgovora prije novog pokušaja.",
     refusedAfterUnknown: "Poslužitelj je odbio zahtjev. Nije poznato je li razgovor prije toga započet; provjerite popis razgovora prije novog pokušaja.",
+    invalidAfterUnknown: "Poslužitelj nije prihvatio razgovor. Nije poznato je li razgovor prije toga započet; provjerite popis razgovora prije novog pokušaja.",
+    notFoundAfterUnknown: "Nekome od odabranih primatelja ne možete pisati ili ga nema u vašoj ustanovi. Nije poznato je li razgovor prije toga započet; provjerite popis razgovora prije novog pokušaja.",
     invalid: "Poslužitelj nije prihvatio razgovor. Provjerite primatelje, naslov i poruku.",
     student: "Student",
     teacher: "Nastavnik",

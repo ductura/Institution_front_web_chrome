@@ -3,7 +3,7 @@
 // messages.read.post). Who may read and write comes from the server (C-23): a conversation the caller is
 // not a member of, an unknown id and an account of another institution are the same 404. A refusal is never
 // an empty list: "signed out", "not found", "too many" and "unavailable" are states of their own.
-import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
+import { answerWithKey, releaseShown } from "../../packages/app/src/host/shared/actions/request-key";
 import type { ApiOperationId, ApiResult, createApi, Input } from "./api";
 
 type Api = ReturnType<typeof createApi>;
@@ -29,12 +29,12 @@ export type PageRead<T> =
 
 export type SendOutcome<T> =
   | { readonly kind: "sent"; readonly value: T }
-  /** `unconfirmed` here and on `refused`: this request wrote nothing, but an earlier attempt with the same content may have. */
+  /** `unconfirmed` here and on the refusals below: this request wrote nothing, but an earlier attempt with the same content may have. */
   | { readonly kind: "signedOut"; readonly unconfirmed?: true }
-  /** 404: the conversation is not the caller's, or a recipient is unknown, of another institution or does not take messages from the caller. Nothing was written. */
-  | { readonly kind: "notFound" }
-  /** 400, 413, 415, 422: the text, the title or the members are outside the contract. Nothing was written. */
-  | { readonly kind: "invalid" }
+  /** 404: the conversation is not the caller's, or a recipient is unknown, of another institution or does not take messages from the caller. This request wrote nothing. */
+  | { readonly kind: "notFound"; readonly unconfirmed?: true }
+  /** 400, 413, 415, 422: the text, the title or the members are outside the contract. This request wrote nothing. */
+  | { readonly kind: "invalid"; readonly unconfirmed?: true }
   /** 429: more than the server allows in a minute or a day. Nothing was written. */
   | { readonly kind: "tooMany" }
   /** 403: the server's guard refused the request (origin, cross-site) before anything was written. */
@@ -73,11 +73,11 @@ function sentOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: f
   if (r.ok) return { kind: "sent", value: r.body };
   const earlier = r.unconfirmed ? { unconfirmed: true as const } : {};
   if (isSignedOut(r)) return { kind: "signedOut", ...earlier };
-  if (isNotFound(r)) return { kind: "notFound" };
+  if (isNotFound(r)) return { kind: "notFound", ...earlier };
   if (r.status === 429) return { kind: "tooMany" };
   if (r.status === 403) return { kind: "refused", ...earlier };
   // A request the client refused before sending it (status 0) broke the contract: nothing left the browser.
-  if (INVALID.has(r.status) || r.status === 0) return { kind: "invalid" };
+  if (INVALID.has(r.status) || r.status === 0) return { kind: "invalid", ...earlier };
   return { kind: "unknown" };
 }
 
@@ -95,24 +95,38 @@ export async function readMessages(call: Api, conversationId: string, before?: s
   })));
 }
 
-/** Writes one message to a conversation of the caller. Sent again after a lost answer it repeats the same `requestKey`, so it is never written twice. */
-export async function sendMessage(call: Api, conversationId: string, text: string): Promise<SendOutcome<Message>> {
+const messageWrite = (conversationId: string) => `messages.conversation-messages.post:${conversationId.toLowerCase()}`;
+const NONE: ReadonlySet<string> = new Set();
+
+/** After a refresh of a conversation: the caller's own messages in it, so that a message whose answer was lost and which is now on screen counts as sent. */
+export function noteShown(conversationId: string, messages: readonly Pick<Message, "messageId" | "senderId" | "body">[], selfId: string): void {
+  releaseShown(messageWrite(conversationId), messages.filter((m) => m.senderId === selfId).map((m) => ({ id: m.messageId, content: { body: m.body } })));
+}
+
+/**
+ * Writes one message to a conversation of the caller. Sent again after a lost answer it repeats the same `requestKey`,
+ * so it is never written twice. `shown`: the messages on screen when the person pressed send; the same text sent on
+ * purpose once more is a message of its own.
+ */
+export async function sendMessage(call: Api, conversationId: string, text: string, shown: ReadonlySet<string> = NONE): Promise<SendOutcome<Message>> {
   if (!isId(conversationId)) return { kind: "notFound" };
   if (textProblem(text) !== null) return { kind: "invalid" };
   const id = conversationId.toLowerCase();
-  const sent = sentOf(await attempt(() => answerWithKey(`messages.conversation-messages.post:${id}`, { body: text }, (requestKey) =>
-    call("messages.conversation-messages.post", { params: { conversationId: id }, query: undefined, body: { body: text, requestKey } }))));
+  const sent = sentOf(await attempt(() => answerWithKey(messageWrite(id), { body: text }, (requestKey) =>
+    call("messages.conversation-messages.post", { params: { conversationId: id }, query: undefined, body: { body: text, requestKey } }),
+  { shown: { ids: shown, idOf: (answer) => answer.body.message.messageId } })));
   return sent.kind === "sent" ? { kind: "sent", value: sent.value.message } : sent;
 }
 
-/** Starts a conversation with its first message; one other member without a title goes to the pair's existing conversation. The key is repeated as in `sendMessage`. */
-export async function startConversation(call: Api, start: NewConversation): Promise<SendOutcome<Ok<"messages.conversations.post">["body"]>> {
+/** Starts a conversation with its first message; one other member without a title goes to the pair's existing conversation. The key is repeated as in `sendMessage`; `shown` are the last messages of the conversations on screen. */
+export async function startConversation(call: Api, start: NewConversation, shown: ReadonlySet<string> = NONE): Promise<SendOutcome<Ok<"messages.conversations.post">["body"]>> {
   const others = [...new Set(start.participantIds.map((id) => id.toLowerCase()))];
   if (others.length === 0 || others.length > MAX_OTHERS || !others.every(isId)) return { kind: "invalid" };
   if (textProblem(start.body) !== null || (typeof start.title === "string" && titleProblem(start.title) !== null)) return { kind: "invalid" };
   const body: NewConversation = { participantIds: others, body: start.body, ...(typeof start.title === "string" ? { title: start.title } : {}) };
   return sentOf(await attempt(() => answerWithKey("messages.conversations.post", body, (requestKey) =>
-    call("messages.conversations.post", { params: undefined, query: undefined, body: { ...body, requestKey } }))));
+    call("messages.conversations.post", { params: undefined, query: undefined, body: { ...body, requestKey } }),
+  { shown: { ids: shown, idOf: (answer) => answer.body.message.messageId } })));
 }
 
 /** The caller has read the conversation up to its newest message; their notifications of it are marked read too. */

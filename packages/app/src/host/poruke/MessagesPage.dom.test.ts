@@ -291,12 +291,12 @@ describe("MessagesView in the browser", () => {
     await render(api.call);
     await click(button(t.start.open));
     await click(checkbox("Ana Anić"));
-    await type(field(t.start.message), "Dobar dan.");
+    await type(field(t.start.message), "Dobro jutro.");
     await click(button(t.start.submit));
     expect([field(t.start.message).readOnly, field(t.start.titleLabel).readOnly]).toEqual([true, true]);
     await act(async () => { answer(fail(503, "unavailable")); });
     expect([field(t.start.message).readOnly, field(t.start.titleLabel).readOnly]).toEqual([false, false]);
-    expect(field(t.start.message).value).toBe("Dobar dan.");
+    expect(field(t.start.message).value).toBe("Dobro jutro.");
   });
 
   it("a form whose conversation is being started cannot be cancelled, and a refusal is said in it", async () => {
@@ -521,5 +521,72 @@ describe("MessagesView in the browser", () => {
     await type(field(t.compose.label) as HTMLTextAreaElement, "Prvi pokušaj, odjavljen.");
     await click(button(t.compose.send));
     expect(signedOut).toHaveBeenCalled();
+  });
+
+  it.each([[404, "not_found", t.compose.notFoundAfterUnknown], [422, "invalid_input", t.compose.invalidAfterUnknown]])("a %i after a lost answer keeps the text and says that the outcome is not known", async (status, code, words) => {
+    const answers = [fail(503, "unavailable"), fail(status, code)];
+    const text = `Izgubljen, pa ${status}.`;
+    await render(apiOf(teacherRoutes({ "messages.conversation-messages.post": () => answers.shift()! })).call, C1);
+    await type(field(t.compose.label) as HTMLTextAreaElement, text);
+    await click(button(t.compose.send));
+    await click(button(t.compose.send));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(words);
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe(text);
+  });
+
+  /** A conversation kept by a server that stores one message for each key; `lose` loses the next answer. */
+  const conversation = () => {
+    const stored: ReturnType<typeof msg>[] = [];
+    const byKey = new Map<string, ReturnType<typeof msg>>();
+    const state = { lose: null as "after" | "before" | null, read: null as null | (() => Answer | Promise<Answer>) };
+    const serve = threadServer(stored);
+    const routes = teacherRoutes({
+      "messages.conversation-messages.get": (n, input) => (state.read ? state.read() as Answer : serve(n, input)),
+      "messages.conversation-messages.post": (_, input) => {
+        const { body, requestKey } = input.body as { body: string; requestKey: string };
+        const lost = state.lose;
+        state.lose = null;
+        if (lost === "before") return fail(503, "unavailable");
+        const message = byKey.get(requestKey) ?? msg(stored.length + 1, ME, body, `2026-12-14T10:00:0${stored.length + 1}.000Z`);
+        if (!byKey.has(requestKey)) { byKey.set(requestKey, message); stored.push(message); }
+        return lost === "after" ? fail(503, "unavailable") : ok({ message }, 201);
+      },
+    });
+    const send = async (text: string) => {
+      await type(field(t.compose.label) as HTMLTextAreaElement, text);
+      await click(button(t.compose.send));
+      await wait();
+    };
+    return { stored, state, send, call: apiOf(routes).call, texts: () => stored.map((m) => m.body) };
+  };
+
+  it("a lost \"Da\" is read again and shown, so a \"Da\" written later is a message of its own", async () => {
+    const c = conversation();
+    await render(c.call, C1);
+    c.state.lose = "after";
+    await c.send("Da");
+    expect(bodies()).toEqual(["Da"]);
+    await c.send("Vidimo se u utorak.");
+    await c.send("Hvala.");
+    await c.send("Da");
+    expect(c.texts()).toEqual(["Da", "Vidimo se u utorak.", "Hvala.", "Da"]);
+    expect(bodies()).toHaveLength(4);
+  });
+
+  it.each([
+    ["fails", () => fail(503, "unavailable")],
+    ["never ends", () => new Promise<Answer>(() => {})],
+  ] as const)("when the read after a lost answer %s the text stays, sending is free and the message is written once", async (_, read) => {
+    const c = conversation();
+    await render(c.call, C1);
+    c.state.lose = "after";
+    c.state.read = read;
+    await c.send("Jesam li na popisu?");
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("Jesam li na popisu?");
+    expect((button(t.compose.send) as HTMLButtonElement).disabled).toBe(false);
+    await click(button(t.compose.send));
+    await wait();
+    expect((field(t.compose.label) as HTMLTextAreaElement).value).toBe("");
+    expect(c.texts()).toEqual(["Jesam li na popisu?"]);
   });
 });

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 
 import { createApi, goToSignIn, signInHref } from "@/client/api";
 import {
-  markConversationRead, MAX_OTHERS, normalizeText, readConversations, readMessages, sendMessage, startConversation, textProblem, titleProblem,
+  markConversationRead, MAX_OTHERS, normalizeText, noteShown, readConversations, readMessages, sendMessage, startConversation, textProblem, titleProblem,
   type Conversation, type Message, type MessagePage,
 } from "@/client/messages";
 
@@ -250,6 +250,8 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const head = useRef<Head | null>(null);
   const turn = useRef({ asked: 0, applied: 0 });
   const [olderFailed, setOlderFailed] = useState(false);
+  const self = useRef(selfId);
+  useEffect(() => { self.current = selfId; }, [selfId]);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const mine = ++turn.current.asked;
@@ -270,6 +272,8 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
     // An answer that a later refresh has overtaken says nothing new.
     if (!alive.current || mine < turn.current.applied) return false;
     turn.current.applied = mine;
+    // A lost message that this answer shows is settled: the same text written again is a new message.
+    if (self.current !== null) noteShown(conversationId, run.items, self.current);
     const newest = run.items[0];
     head.current = newest === undefined ? null : messageHead(newest);
     const seen = { kind: "ready", newest: newest?.messageId ?? null, watched: !document.hidden, away: read.page.awayNotices ?? [] } as const;
@@ -346,6 +350,8 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
               <p key={a.userId} className="note">{t.thread.away(nameOf(a.userId, directory, selfId), stampOf(a.endsAt))}</p>
             ))}
             <Compose base={base} call={call} conversationId={conversationId} onHold={onHold} onSignedOut={onSignedOut}
+              shown={new Set(state.messages.map((m) => m.messageId))}
+              onUnclear={() => poll.current?.refresh()}
               onSent={(message) => {
                 onLearnSelf(message.senderId);
                 setState((s) => (s.kind === "ready" ? { ...s, messages: chronological(s.messages, [message]) } : s));
@@ -369,7 +375,20 @@ function SignInAgain({ base, onHold }: { base: Base; onHold: Hold }) {
   return <p className="note"><a href={signInHref(appHref(base, routeOf(window.location.pathname, base)))} target="_blank" rel="noopener">{t.compose.signInNewTab}</a></p>;
 }
 
-function Compose({ base, call, conversationId, onSent, onHold, onSignedOut }: { base: Base; call: Api; conversationId: string; onSent: (message: Message) => void; onHold: Hold; onSignedOut: () => void }) {
+type ComposeProps = {
+  readonly base: Base;
+  readonly call: Api;
+  readonly conversationId: string;
+  /** The messages on the page: an answer that names one of them is a repeat of it, not this message. */
+  readonly shown: ReadonlySet<string>;
+  readonly onSent: (message: Message) => void;
+  /** It is not known whether the message arrived: the thread reads again and shows it if it did. */
+  readonly onUnclear: () => void;
+  readonly onHold: Hold;
+  readonly onSignedOut: () => void;
+};
+
+function Compose({ base, call, conversationId, shown, onSent, onUnclear, onHold, onSignedOut }: ComposeProps) {
   const [signInAgain, setSignInAgain] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -387,7 +406,7 @@ function Compose({ base, call, conversationId, onSent, onHold, onSignedOut }: { 
     if (local !== null) { setProblem(composeProblem[local]); field.current?.focus(); return; }
     setProblem(undefined);
     setBusy(true);
-    const outcome = await sendMessage(call, conversationId, body);
+    const outcome = await sendMessage(call, conversationId, body, shown);
     setBusy(false);
     setSignInAgain(outcome.kind === "signedOut" && outcome.unconfirmed === true);
     if (outcome.kind === "sent") {
@@ -401,7 +420,12 @@ function Compose({ base, call, conversationId, onSent, onHold, onSignedOut }: { 
     if (outcome.kind === "signedOut" && outcome.unconfirmed) { setAlert(t.compose.signedOutAfterUnknown); return; }
     if (outcome.kind === "signedOut") { setAlert(t.compose.signedOut); onSignedOut(); return; }
     // The text stays in the field in every other case, so nothing the person wrote is lost.
-    setAlert(outcome.kind === "refused" && outcome.unconfirmed ? t.compose.refusedAfterUnknown : t.compose[outcome.kind]);
+    const unclear = "unconfirmed" in outcome && outcome.unconfirmed === true;
+    setAlert(unclear && outcome.kind === "refused" ? t.compose.refusedAfterUnknown
+      : unclear && outcome.kind === "invalid" ? t.compose.invalidAfterUnknown
+      : unclear && outcome.kind === "notFound" ? t.compose.notFoundAfterUnknown
+      : t.compose[outcome.kind]);
+    if (unclear || outcome.kind === "unknown") onUnclear();
   };
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -495,7 +519,7 @@ function NewConversation({ id, base, call, people, conversations, directory, sel
     // meanwhile can be lost with it.
     setBusy(true);
     onSending(true);
-    const outcome = await startConversation(call, { participantIds: [...chosen], title: groupTitle, body });
+    const outcome = await startConversation(call, { participantIds: [...chosen], title: groupTitle, body }, new Set(conversations.flatMap((c) => (c.lastMessage ? [c.lastMessage.messageId] : []))));
     setBusy(false);
     onSending(false);
     setSignInAgain(outcome.kind === "signedOut" && outcome.unconfirmed === true);
@@ -503,6 +527,8 @@ function NewConversation({ id, base, call, people, conversations, directory, sel
     if (outcome.kind === "signedOut" && outcome.unconfirmed) { setAlert(t.start.signedOutAfterUnknown); return; }
     if (outcome.kind === "signedOut") { onSignedOut(); return; }
     if (outcome.kind === "refused" && outcome.unconfirmed) { setAlert(t.start.refusedAfterUnknown); return; }
+    if (outcome.kind === "invalid" && outcome.unconfirmed) { setAlert(t.start.invalidAfterUnknown); return; }
+    if (outcome.kind === "notFound" && outcome.unconfirmed) { setAlert(t.start.notFoundAfterUnknown); return; }
     setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : outcome.kind === "refused" ? t.start.refused : t.start.unknown);
   };
 

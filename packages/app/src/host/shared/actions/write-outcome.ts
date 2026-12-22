@@ -6,7 +6,7 @@ const NOT_WRITTEN: readonly number[] = [400, 401, 403, 404, 409, 413, 415, 422, 
 
 /** Any answer of the generated client, or a test's loose one. */
 export type AnyAnswer = { ok: true } | { ok: false; status: number; code: string; reason?: string };
-/** `unconfirmed`: this 401 or 403 was not written, but an earlier attempt with the same key may be (see `useRequestKey`). */
+/** `unconfirmed`: this request was not written, but an earlier attempt with the same key may be (see `useRequestKey`). */
 export type Refusal = { kind: "refused"; status: number; code: string; reason?: string; unconfirmed?: true };
 export type WriteOutcome<R extends AnyAnswer = AnyAnswer> = { kind: "done"; result: Extract<R, { ok: true }> } | Refusal | { kind: "unconfirmed" };
 
@@ -41,8 +41,8 @@ export async function settleWrite<R extends AnyAnswer>(send: () => Promise<R>, o
 
 export type RefusalTexts = Readonly<Record<"invalid" | "signedOut" | "secondFactor" | "denied" | "missing" | "changed" | "tooLarge" | "tooMany", string>>;
 
-/** The sentences for a 401 or 403 while an earlier attempt is unknown: what to do first, then what is not known. */
-export type AfterUnknownTexts = Readonly<Record<"signedOut" | "secondFactor" | "denied", string>>;
+/** The sentences for a refusal while an earlier attempt is unknown: what to do first (`other` has nothing), then what is not known. */
+export type AfterUnknownTexts = Readonly<Record<"signedOut" | "secondFactor" | "denied" | "other", string>>;
 
 /**
  * What to show for a refusal: the page's own sentence where it has one, else the shared one. Not so after an attempt
@@ -51,6 +51,7 @@ export type AfterUnknownTexts = Readonly<Record<"signedOut" | "secondFactor" | "
 export function shownRefusal(refusal: Refusal, texts: { refused: RefusalTexts; afterUnknown: AfterUnknownTexts }, own?: (refusal: Refusal) => string | undefined): string {
   if (refusal.unconfirmed) {
     if (refusal.status === 401) return texts.afterUnknown.signedOut;
+    if (refusal.status !== 403) return texts.afterUnknown.other;
     return asksSecondFactor(refusal.reason) ? texts.afterUnknown.secondFactor : texts.afterUnknown.denied;
   }
   return own?.(refusal) ?? refusalText(refusal, texts.refused);

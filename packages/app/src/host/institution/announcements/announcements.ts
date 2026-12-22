@@ -56,13 +56,15 @@ export type Sent = {
   readonly announcementId: string;
   readonly recipientCount: number;
   readonly emailSentCount: number;
+  /** The server does not know how many e-mails went out; `emailSentCount` is then 0 and says nothing. */
+  readonly emailCountUnknown?: true;
   readonly createdAt: string;
 };
 
 export type SendOutcome =
   | { readonly kind: "sent"; readonly sent: Sent }
-  | { readonly kind: "invalid" } // 400, 413, 415, 422: nothing was sent
   // `unconfirmed`: this one was not sent, but an earlier attempt with the same content may have been.
+  | { readonly kind: "invalid"; readonly unconfirmed?: true } // 400, 413, 415, 422
   | { readonly kind: "signedOut"; readonly unconfirmed?: true } // 401
   | { readonly kind: "denied"; readonly unconfirmed?: true } // 403
   | { readonly kind: "unknown" }; // anything else: it may or may not have been sent; the page does not retry it
@@ -70,25 +72,28 @@ export type SendOutcome =
 /**
  * Sends one notice, once. An answer that does not prove the outcome is "unknown": the page never sends again
  * by itself, and when the administrator does, the same notice repeats its `requestKey`, so no one gets it twice.
+ * `shown`: the notices the page lists as sent; an answer about one of them is a repeat, not this notice.
  */
-export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): Promise<SendOutcome> {
+export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}, shown?: ReadonlySet<string>): Promise<SendOutcome> {
   if (draftProblems(draft).length > 0) return { kind: "invalid" };
   const body = wireBody(draft);
   let result: ApiResult<"notifications.institution-announcements.post"> & { unconfirmed?: true };
   try {
     result = await answerWithKey("notifications.institution-announcements.post", body, (requestKey) =>
-      createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: { ...body, requestKey } }));
+      createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: { ...body, requestKey } }),
+    shown === undefined ? undefined : { shown: { ids: shown, idOf: (answer) => answer.body.announcementId } });
   } catch {
     return { kind: "unknown" };
   }
   if (result.ok) {
     const { announcementId, recipientCount, emailSentCount, createdAt } = result.body;
-    return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, createdAt } };
+    const emailCountUnknown = (result.body as { emailCountUnknown?: unknown }).emailCountUnknown === true;
+    return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, ...(emailCountUnknown ? { emailCountUnknown } : {}), createdAt } };
   }
   const earlier = result.unconfirmed ? { unconfirmed: true as const } : {};
   if (result.status === 401) return { kind: "signedOut", ...earlier };
   if (result.status === 403) return { kind: "denied", ...earlier };
-  return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
+  return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid", ...earlier } : { kind: "unknown" };
 }
 
 /** One row of "sent in this session": the server keeps no list of the administrator's sent notices. */

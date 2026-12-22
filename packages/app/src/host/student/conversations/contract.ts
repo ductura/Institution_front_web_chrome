@@ -5,7 +5,7 @@
 import migrationContracts from "../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import type { ApiResult, createApi } from "../../../../../../src/client/api";
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
-import { answerWithKey } from "../../shared/actions/request-key";
+import { answerWithKey, releaseShown } from "../../shared/actions/request-key";
 
 export type ConversationsCall = ReturnType<typeof createApi>;
 
@@ -21,10 +21,11 @@ export type Conversation = {
   readonly unreadCount: number;
 };
 
-type Failure = { readonly kind: "signedOut"; readonly unconfirmed?: true } | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
+/** `unconfirmed`: this request wrote nothing, but an earlier attempt with the same content may have. */
+type Failure = { readonly kind: "signedOut" | "notFound"; readonly unconfirmed?: true } | { readonly kind: "unavailable" };
 export type ListRead = { readonly kind: "ready"; readonly conversations: readonly Conversation[]; readonly more: boolean } | Failure;
 export type ThreadRead = { readonly kind: "ready"; readonly messages: readonly Message[]; readonly nextBefore: string | null } | Failure;
-export type Sent<T> = { readonly kind: "sent"; readonly value: T } | { readonly kind: "refused"; readonly reason: "invalid" | "tooMany" } | Failure;
+export type Sent<T> = { readonly kind: "sent"; readonly value: T } | { readonly kind: "refused"; readonly reason: "invalid" | "tooMany"; readonly unconfirmed?: true } | Failure;
 
 const C = migrationContracts as unknown as Record<string, { responses: Record<string, { content: { "application/json": { schema: Schema } } }> }>;
 const schema = (id: string, status: string) => C[id]!.responses[status]!.content["application/json"].schema;
@@ -36,14 +37,17 @@ const STARTED = schema("messages.conversations.post", "201");
 /** Pages of conversations read at once (50 each); a longer list says there is more, never that it ended. */
 const MAX_PAGES = 4;
 
-function failure(r: { ok: false; status: number }): Failure {
-  if (r.status === 401) return { kind: "signedOut", ...("unconfirmed" in r && r.unconfirmed ? { unconfirmed: true as const } : {}) };
-  if (r.status === 404) return { kind: "notFound" };
+type Refused = { ok: false; status: number; unconfirmed?: true };
+const earlier = (r: Refused) => (r.unconfirmed ? { unconfirmed: true as const } : {});
+
+function failure(r: Refused): Failure {
+  if (r.status === 401) return { kind: "signedOut", ...earlier(r) };
+  if (r.status === 404) return { kind: "notFound", ...earlier(r) };
   return { kind: "unavailable" };
 }
 
-function refusal(r: { ok: false; status: number }): Sent<never> {
-  if (r.status === 422) return { kind: "refused", reason: "invalid" };
+function refusal(r: Refused): Sent<never> {
+  if (r.status === 422) return { kind: "refused", reason: "invalid", ...earlier(r) };
   if (r.status === 429) return { kind: "refused", reason: "tooMany" };
   return failure(r);
 }
@@ -80,12 +84,23 @@ export async function readThread(call: ConversationsCall, conversationId: string
   }
 }
 
-/** A message sent again after a lost or unreadable answer repeats the same `requestKey`, so it is never written twice. */
-export async function sendMessage(call: ConversationsCall, conversationId: string, body: string): Promise<Sent<Message>> {
+const messageWrite = (conversationId: string) => `messages.conversation-messages.post:${conversationId.toLowerCase()}`;
+const NONE: ReadonlySet<string> = new Set();
+
+/** After a refresh of a conversation: the student's own messages in it, so that a message whose answer was lost and which is now on screen counts as sent. */
+export function noteShown(conversationId: string, messages: readonly Message[], selfId: string): void {
+  releaseShown(messageWrite(conversationId), messages.filter((m) => m.senderId === selfId).map((m) => ({ id: m.messageId, content: { body: m.body } })));
+}
+
+/**
+ * A message sent again after a lost or unreadable answer repeats the same `requestKey`, so it is never written twice.
+ * `shown`: the messages on screen when the student pressed send; the same text sent on purpose once more is a message of its own.
+ */
+export async function sendMessage(call: ConversationsCall, conversationId: string, body: string, shown: ReadonlySet<string> = NONE): Promise<Sent<Message>> {
   try {
-    const r = await answerWithKey(`messages.conversation-messages.post:${conversationId.toLowerCase()}`, { body }, (requestKey) =>
+    const r = await answerWithKey(messageWrite(conversationId), { body }, (requestKey) =>
       call("messages.conversation-messages.post", { params: { conversationId }, query: undefined, body: { body, requestKey } }),
-    { expected: (answer) => matchesSchema(SENT, answer.body) });
+    { expected: (answer) => matchesSchema(SENT, answer.body), shown: { ids: shown, idOf: (answer) => answer.body.message.messageId } });
     if (!r.ok) return refusal(r);
     if (!matchesSchema(SENT, r.body)) return { kind: "unavailable" };
     return { kind: "sent", value: r.body.message as Message };
@@ -94,13 +109,13 @@ export async function sendMessage(call: ConversationsCall, conversationId: strin
   }
 }
 
-/** A new conversation with the chosen people and its first message; the key is repeated as in `sendMessage`. */
-export async function startConversation(call: ConversationsCall, participantIds: readonly string[], body: string, title: string | null = null): Promise<Sent<{ conversation: Conversation; message: Message }>> {
+/** A new conversation with the chosen people and its first message; the key is repeated as in `sendMessage`; `shown` are the last messages of the conversations on screen. */
+export async function startConversation(call: ConversationsCall, participantIds: readonly string[], body: string, title: string | null = null, shown: ReadonlySet<string> = NONE): Promise<Sent<{ conversation: Conversation; message: Message }>> {
   try {
     const content = { participantIds: [...participantIds], title, body };
     const r = await answerWithKey("messages.conversations.post", content, (requestKey) =>
       call("messages.conversations.post", { params: undefined, query: undefined, body: { ...content, requestKey } }),
-    { expected: (answer) => matchesSchema(STARTED, answer.body) });
+    { expected: (answer) => matchesSchema(STARTED, answer.body), shown: { ids: shown, idOf: (answer) => answer.body.message.messageId } });
     if (!r.ok) return refusal(r);
     if (!matchesSchema(STARTED, r.body)) return { kind: "unavailable" };
     return { kind: "sent", value: { conversation: r.body.conversation as Conversation, message: r.body.message as Message } };

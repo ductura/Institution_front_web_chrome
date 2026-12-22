@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { observeSession } from "@/client/session-marks";
-import { answerWithKey, MAX_REMEMBERED, MAX_REMEMBERED_CHARS, sendWithKey, useRequestKey } from "./request-key";
+import { answerWithKey, MAX_REMEMBERED, MAX_REMEMBERED_CHARS, releaseShown, sendWithKey, useRequestKey } from "./request-key";
 import type { AnyAnswer } from "./write-outcome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -295,7 +295,7 @@ it("refuses a file or a form as content, since two of them would read the same, 
   }
 });
 
-it.each([401, 403])("a %i is a plain refusal at first; after an unknown outcome it says so, and the key stays", async (status) => {
+it.each([400, 401, 403, 404, 413, 415])("a %i is a plain refusal at first; after an unknown outcome it says so, and the key stays", async (status) => {
   const keys: string[] = [];
   const run = (answer: AnyAnswer) => sendWithKey(operation, { a: 1 }, async (key) => { keys.push(key); return answer; });
   expect(await run(no(status))).not.toHaveProperty("unconfirmed");
@@ -306,10 +306,82 @@ it.each([401, 403])("a %i is a plain refusal at first; after an unknown outcome 
   expect(await run(no(status))).not.toHaveProperty("unconfirmed");
 });
 
-it.each([401, 403])("answerWithKey marks a %i only after an unknown outcome", async (status) => {
+it.each([400, 401, 403, 404, 409, 413, 415, 422])("answerWithKey marks a %i only after an unknown outcome", async (status) => {
   const run = (answer: AnyAnswer) => answerWithKey(operation, { a: 1 }, async () => answer);
   const refused = no(status);
   expect(await run(refused)).toBe(refused);
   await run(no(503));
   expect(await run(refused)).toEqual({ ...refused, unconfirmed: true });
+});
+
+it.each([409, 422])("a %i after an unknown outcome says so, and the next attempt has a new key", async (status) => {
+  const keys: string[] = [];
+  const run = (answer: AnyAnswer) => sendWithKey(operation, { a: 1 }, async (key) => { keys.push(key); return answer; });
+  await run(no(503));
+  expect(await run(no(status))).toMatchObject({ kind: "refused", status, unconfirmed: true });
+  expect(await run(no(status))).not.toHaveProperty("unconfirmed");
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
+describe("a write whose screen lists what was written", () => {
+  type Written = { ok: true; id: string };
+  const shown = (...ids: string[]) => ({ shown: { ids: new Set(ids), idOf: (result: { ok: true }) => (result as Written).id } });
+  const written = (id: string): Written => ({ ok: true, id });
+  /** Sends `content`, the server gives the answers in order; returns the keys it saw. */
+  const press = async (answers: AnyAnswer[], ids: string[], content: unknown = { body: "Da" }) => {
+    const keys: string[] = [];
+    const outcome = await sendWithKey(operation, content, async (key) => { keys.push(key); return answers[keys.length - 1] ?? no(500); }, shown(...ids));
+    return { keys, outcome };
+  };
+
+  it("an answer about a record already on screen is an earlier write: this press is sent once more, with a new key", async () => {
+    const lost = await press([no(503)], []);
+    const again = await press([written("m1"), written("m2")], ["m1"]);
+    expect(again.keys).toHaveLength(2);
+    expect(again.keys[0]).toBe(lost.keys[0]);
+    expect(again.keys[1]).not.toBe(lost.keys[0]);
+    expect(again.outcome).toEqual({ kind: "done", result: written("m2") });
+  });
+
+  it("an answer about a record that is not on screen is a success at once", async () => {
+    expect(await press([written("m2")], ["m1"])).toMatchObject({ outcome: { kind: "done" }, keys: { length: 1 } });
+  });
+
+  it("a second answer about a record on screen is not a success and not a third write", async () => {
+    const { keys, outcome } = await press([written("m1"), written("m1"), written("m3")], ["m1"]);
+    expect(keys).toHaveLength(2);
+    expect(outcome).toEqual({ kind: "unconfirmed" });
+    const run = answerWithKey(operation, { body: "Da" }, async () => written("m1") as AnyAnswer, shown("m1"));
+    await expect(run).rejects.toThrow("already on screen");
+  });
+
+  it("the attempt found on the refreshed list frees its key", async () => {
+    const [first] = (await press([no(503)], ["m1"])).keys;
+    releaseShown(operation, [{ id: "m1", content: { body: "Da" } }]);
+    expect((await press([no(503)], ["m1"])).keys[0]).toBe(first);
+    releaseShown(operation, [{ id: "m2", content: { body: "Hvala." } }]);
+    releaseShown(`${operation}:other`, [{ id: "m2", content: { body: "Da" } }]);
+    expect((await press([no(503)], ["m1", "m2"])).keys[0]).toBe(first);
+    releaseShown(operation, [{ id: "m1", content: { body: "Da" } }, { id: "m3", content: { body: "Da" } }]);
+    expect((await press([written("m4")], ["m1", "m2", "m3"])).keys[0]).not.toBe(first);
+  });
+
+  it("the list never frees a key while the write is being sent, nor one of a screen without a list", async () => {
+    const keys: string[] = [];
+    let answer!: (value: AnyAnswer) => void;
+    const run = (write: () => AnyAnswer | Promise<AnyAnswer>, list = true) =>
+      sendWithKey(operation, { body: "Da" }, async (key) => { keys.push(key); return write(); }, list ? shown() : undefined);
+    await run(() => no(503));
+    const sending = run(() => new Promise<AnyAnswer>((resolve) => { answer = resolve; }));
+    releaseShown(operation, [{ id: "m1", content: { body: "Da" } }]);
+    answer(no(503));
+    await sending;
+    await run(() => yes);
+    expect(new Set(keys).size).toBe(1);
+    await run(() => no(503), false);
+    releaseShown(operation, [{ id: "m1", content: { body: "Da" } }]);
+    await run(() => yes, false);
+    expect(keys[4]).toBe(keys[3]);
+  });
 });

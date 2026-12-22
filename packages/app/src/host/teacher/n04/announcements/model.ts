@@ -3,7 +3,7 @@
 // "posted"; anything that does not prove it is told apart (signed out, refused, not found, unknown) and the
 // text is kept, never retried on its own. Posting the same text again repeats the same `requestKey`.
 import { createApi } from "../../../../../../../src/client/api";
-import { answerWithKey } from "../../../shared/actions/request-key";
+import { answerWithKey, releaseShown } from "../../../shared/actions/request-key";
 import { announcementOf, MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
 
 export type Draft = { readonly title: string; readonly body: string; /** "": the whole course; else a group id. */ readonly groupId: string };
@@ -42,32 +42,44 @@ export function sortedGroups(groups: readonly Group[]): Group[] {
 export type PostOutcome =
   | { readonly kind: "posted"; readonly announcement: Announcement }
   /** `unconfirmed`: this one was not posted, but an earlier attempt with the same content may have been. */
-  | { readonly kind: "signedOut" | "forbidden"; readonly unconfirmed?: true }
-  | { readonly kind: "invalid" | "notFound" | "unknown" };
+  | { readonly kind: "signedOut" | "forbidden" | "invalid" | "notFound"; readonly unconfirmed?: true }
+  | { readonly kind: "unknown" };
 
 export type AnnouncementsPort = {
-  readonly post: (courseId: string, draft: Draft) => Promise<PostOutcome>;
+  /** `shown`: the announcements on screen when the teacher pressed send, so an answer about one of them is known as a repeat. */
+  readonly post: (courseId: string, draft: Draft, shown?: ReadonlySet<string>) => Promise<PostOutcome>;
   /** The groups of the course; null when they cannot be read (the page then offers the whole course only). */
   readonly groups: (courseId: string) => Promise<readonly Group[] | null>;
 };
 
 const announced = (body: unknown) => announcementOf((body as { announcement?: unknown } | null)?.announcement);
 
+const operation = (courseId: string) => `teacher.course-announcements.post:${courseId}`;
+
+/** The list was read again: an announcement whose answer was lost and that is now in it is known to be posted. */
+export function releasePosted(courseId: string, announcements: readonly Announcement[]): void {
+  releaseShown(operation(courseId), announcements.map(({ announcementId, title, body, groupId }) =>
+    ({ id: announcementId, content: { title, body, ...(groupId === null ? {} : { groupId }) } })));
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const serverPort: AnnouncementsPort = {
-  async post(courseId, draft) {
+  async post(courseId, draft, shown) {
     const content = bodyOf(draft);
+    const write = (requestKey: string) =>
+      createApi()("teacher.course-announcements.post", { params: { courseId }, query: undefined, body: { ...content, requestKey } });
     try {
-      const result = await answerWithKey(`teacher.course-announcements.post:${courseId}`, content, (requestKey) =>
-        createApi()("teacher.course-announcements.post", { params: { courseId }, query: undefined, body: { ...content, requestKey } }),
-      { expected: (answer) => announced(answer.body) !== null });
+      const result = await answerWithKey<Awaited<ReturnType<typeof write>>>(operation(courseId), content, write, {
+        expected: (answer) => announced(answer.body) !== null,
+        ...(shown === undefined ? {} : { shown: { ids: shown, idOf: (answer) => announced(answer.body)?.announcementId } }),
+      });
       if (!result.ok) {
         const earlier = result.unconfirmed ? { unconfirmed: true as const } : {};
         if (result.status === 401) return { kind: "signedOut", ...earlier };
         if (result.status === 403) return { kind: "forbidden", ...earlier };
-        if (result.status === 404) return { kind: "notFound" };
-        return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
+        if (result.status === 404) return { kind: "notFound", ...earlier };
+        return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid", ...earlier } : { kind: "unknown" };
       }
       const announcement = announced(result.body);
       return announcement === null ? { kind: "unknown" } : { kind: "posted", announcement };

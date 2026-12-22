@@ -81,6 +81,26 @@ describe("sendAnnouncement", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  it.each([[413, "payload_too_large"], [422, "invalid_input"]])("marks a %i that follows an unproven answer", async (status, code) => {
+    const same = draft({ title: `Odbijeno ${status}` });
+    await sendAnnouncement(same, { baseUrl: BASE, fetchImpl: reply(503, error("unavailable", 503)) });
+    expect(await sendAnnouncement(same, { baseUrl: BASE, fetchImpl: reply(status, error(code, status)) })).toEqual({ kind: "invalid", unconfirmed: true });
+  });
+
+  it("passes on that the number of e-mails is not known", async () => {
+    const sent = { ...SENT, emailSentCount: 0, emailCountUnknown: true };
+    expect(await sendAnnouncement(draft({ title: "Nepoznat broj" }), { baseUrl: BASE, fetchImpl: reply(200, sent) })).toEqual({ kind: "sent", sent });
+  });
+
+  it("an answer about a notice already on the page is a repeat: the notice goes once more, with a new key", async () => {
+    const second = { ...SENT, announcementId: "22222222-2222-4222-8222-222222222223" };
+    const answers = [SENT, second];
+    const fetchImpl = vi.fn(async (_url: URL | RequestInfo, _init?: RequestInit) => new Response(JSON.stringify(answers.shift()), { status: 200, headers: { "content-type": "application/json" } }));
+    expect(await sendAnnouncement(draft({ title: "Ponovljena" }), { baseUrl: BASE, fetchImpl }, new Set([SENT.announcementId]))).toEqual({ kind: "sent", sent: second });
+    const keys = fetchImpl.mock.calls.map((c) => (JSON.parse(String(c[1]?.body)) as { requestKey: string }).requestKey);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it("does not claim a send it cannot prove: 503, 404, a thrown transport and a body outside the contract are unknown, and none is retried", async () => {
     for (const fetchImpl of [reply(503, error("unavailable", 503)), reply(404, error("not_found", 404)), reply(200, { announcementId: "x" }), vi.fn(async () => { throw new Error("offline"); })]) {
       expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl })).toEqual({ kind: "unknown" });

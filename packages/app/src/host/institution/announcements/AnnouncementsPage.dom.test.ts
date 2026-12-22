@@ -175,6 +175,19 @@ describe("NF-A-OBAVIJEST-WEB page", () => {
     expect((field(t.titleLabel) as HTMLInputElement).value).toBe("Naslov");
   });
 
+  it("an unknown number of e-mails is said as unknown, in the message and in the list, never as 0", async () => {
+    await show("admin", port({ send: async () => ({ kind: "sent", sent: { ...SENT, emailSentCount: 0, emailCountUnknown: true } }) }));
+    await set(t.titleLabel, "Naslov");
+    await set(t.bodyLabel, "Tekst");
+    await click(button(t.review));
+    await click(button(t.confirmSend));
+    await settle();
+    const cells = [...host!.querySelectorAll("tbody tr td, tbody tr th")].map((c) => c.textContent);
+    expect(cells).toContain(t.emailUnknown);
+    expect(cells).not.toContain("0");
+    expect(text()).toContain(typeof t.sentEmailUnknown === "function" ? (t.sentEmailUnknown as (n: number) => string)(12) : t.sentEmailUnknown);
+  });
+
   it("an expired session (401) replaces the form with the sign-in message", async () => {
     await show("admin", port({ send: async () => ({ kind: "signedOut" }) }));
     await set(t.titleLabel, "Naslov");
@@ -186,7 +199,7 @@ describe("NF-A-OBAVIJEST-WEB page", () => {
     expect(host!.querySelectorAll("textarea")).toHaveLength(0);
   });
 
-  it.each([["signedOut", t.signedOutAfterUnknown], ["denied", t.deniedAfterUnknown]] as const)("%s after an unproven answer keeps the notice and says both what to do and what is not known", async (kind, words) => {
+  it.each([["signedOut", t.signedOutAfterUnknown], ["denied", t.deniedAfterUnknown], ["invalid", t.invalidAfterUnknown]] as const)("%s after an unproven answer keeps the notice and says both what to do and what is not known", async (kind, words) => {
     await show("admin", port({ send: async () => ({ kind, unconfirmed: true }) }));
     await set(t.titleLabel, "Naslov");
     await set(t.bodyLabel, "Tekst");
