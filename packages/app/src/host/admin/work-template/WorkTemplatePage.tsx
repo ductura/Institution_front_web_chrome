@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
@@ -10,16 +10,19 @@ import { DeniedState, LoadAlert } from "../../states/States";
 
 import { useHost } from "../../context";
 import fields from "../../shared/form/form-fields.module.css";
-import { Outcome, type Said } from "../../shared/outcome/Outcome";
-import { useKeptRead } from "../../shared/outcome/use-kept-read";
+import { useActionList, type ActionList } from "../../shared/actions/action-list";
+import { ActionResult } from "../../shared/actions/ActionResult";
+import { settleWrite, type Refusal } from "../../shared/actions/write-outcome";
 import { workTemplateMessages as t } from "./messages.hr";
 import {
   MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, withField,
   type Draft, type DraftErrors, type DraftSection, type TemplateVersion, type WorkType,
 } from "./model";
-import { readTemplate, saveTemplate } from "./read";
+import { readTemplate, saveTemplate, type Template } from "./read";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
+
+const PATH = "/ustanova/predlozak-rada";
 
 const versionLine = (v: TemplateVersion, date: Stamp["date"]) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date(v.effectiveFrom));
 
@@ -48,17 +51,16 @@ function Current({ version }: { version: TemplateVersion | null }) {
     </Card>
   );
 }
+const refused = ({ status }: Refusal) => (status === 409 ? t.stale : status === 422 ? t.invalid : undefined);
+
 /** The form for the next version, over the version in force. After a 409 it keeps the draft and saves over the new version. */
-function TemplateForm({ workType, current, onSaved, onStale, onSignedOut }: {
-  workType: WorkType; current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onSignedOut: () => void;
-}) {
+function TemplateForm({ workType, current, actions }: { workType: WorkType; current: TemplateVersion | null; actions: ActionList<Template> }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<Said | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const { base } = useHost();
 
-  const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setFailure(null); setHint(null); };
+  const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setHint(null); };
   const patch = (key: number, part: Partial<DraftSection>) =>
     edit({ ...draft, sections: draft.sections.map((s) => (s.key === key ? { ...s, ...part } : s)) });
 
@@ -67,14 +69,8 @@ function TemplateForm({ workType, current, onSaved, onStale, onSignedOut }: {
     setErrors(found);
     if (!isValid(found)) return;
     if (!changed(current, draft)) { setHint(t.noChange); return; }
-    setBusy(true);
-    setFailure(null);
-    const result = await saveTemplate(workType, current?.version ?? 0, draft);
-    setBusy(false);
-    if (result.kind === "saved") onSaved(result.version);
-    else if (result.kind === "stale") onStale();
-    else if (result.kind === "signedOut") onSignedOut();
-    else setFailure({ bad: true, text: result.kind === "invalid" ? t.invalid : result.kind === "denied" ? t.formDenied : t.formUnavailable });
+    const saved = await actions.act(() => settleWrite(() => saveTemplate(workType, current?.version ?? 0, draft)), { done: t.saved, refused });
+    if (saved?.kind === "refused" && saved.status === 401) goToSignIn(appHref(base, PATH));
   };
 
   const summary = [
@@ -129,11 +125,10 @@ function TemplateForm({ workType, current, onSaved, onStale, onSignedOut }: {
           <div className={fields.fields}>
             <p className={fields.message}>{t.citationHeading}: {t.citationStyle}</p>
             <div className={fields.actions}>
-              <Button busy={busy} onClick={() => void save()}>{busy ? t.saving : t.save}</Button>
-              <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setFailure(null); setHint(null); }}>{t.reset}</Button>
+              <Button busy={actions.busy || actions.refreshing} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
+              <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
             </div>
             {hint !== null && <p role="status" className={fields.message}>{hint}</p>}
-            <Outcome said={failure} className={fields.message} />
           </div>
         </Card>
       </div>
@@ -144,46 +139,42 @@ function TemplateForm({ workType, current, onSaved, onStale, onSignedOut }: {
 function TypeEditor({ workType }: { workType: WorkType }) {
   const { date } = useRegion("hr");
   const { base } = useHost();
-  const load = useCallback(() => readTemplate(workType), [workType]);
-  const { read, rereadFailed, formKey, reload, saved, replace } = useKeptRead(load);
-  const [said, setSaid] = useState<Said | null>(null);
+  const actions = useActionList(() => readTemplate(workType));
+  const { list, formKey, refresh } = actions;
 
   useEffect(() => {
-    if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/predlozak-rada"));
-  }, [read, base]);
+    if (list.kind === "signedOut") goToSignIn(appHref(base, PATH));
+  }, [list, base]);
 
   const content = () => {
-    if (read.kind === "loading") return <Card level={2} title={t.currentHeading}><p role="status">{t.loading}</p></Card>;
+    if (list.kind === "loading") return <Card level={2} title={t.currentHeading}><p role="status">{t.loading}</p></Card>;
     // 401: only the redirect to the sign-in above, no text on the page (A3).
-    if (read.kind === "signedOut") return null;
-    if (read.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova/pregled")} />;
-    if (read.kind !== "ready") {
-      return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />;
+    if (list.kind === "signedOut") return null;
+    if (list.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova/pregled")} />;
+    if (list.kind !== "ok") {
+      return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => void refresh() }} />;
     }
     return (
       <>
-        {rereadFailed && <LoadAlert body={t.rereadFailed} retry={{ label: t.retry, onRetry: reload }} />}
-        <Current version={read.current} />
+        <Current version={list.value.current} />
         <TemplateForm
           key={formKey}
           workType={workType}
-          current={read.current}
-          onSaved={(n) => { setSaid({ text: t.saved.replace("{n}", String(n)) }); saved(); }}
-          onStale={() => { setSaid({ text: t.stale, bad: true }); reload(); }}
-          onSignedOut={() => replace({ kind: "signedOut" })}
+          current={list.value.current}
+          actions={actions}
         />
-        {read.versions.length > 0 && (
+        {list.value.versions.length > 0 && (
           <Card level={2} title={t.historyHeading}>
             <DataTable
               caption={t.historyCaption} columns={historyColumns(date)}
-              rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
+              rows={[...list.value.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
             />
           </Card>
         )}
       </>
     );
   };
-  return <><Outcome said={said} className={fields.message} />{content()}</>;
+  return <><ActionResult actions={actions} />{content()}</>;
 }
 
 /** WEB-V17-TEMPLATE-ADMIN: the administrator picks a type of work and edits its template (title page, sections, citation style). */

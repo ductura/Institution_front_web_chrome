@@ -7,16 +7,19 @@ import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
 
 import { useHost } from "../../context";
-import { Outcome, type Said } from "../../shared/outcome/Outcome";
-import { useKeptRead } from "../../shared/outcome/use-kept-read";
+import { useActionList, type ActionList } from "../../shared/actions/action-list";
+import { ActionResult } from "../../shared/actions/ActionResult";
+import { settleWrite, type Refusal } from "../../shared/actions/write-outcome";
 import { milestoneTemplateMessages as t } from "./messages.hr";
 import {
   MAX_MILESTONES, SUBMITS, changed, checkDraft, draftOf, emptyMilestone, isValid, move,
   type Draft, type DraftErrors, type DraftMilestone, type Submits, type TemplateVersion,
 } from "./model";
-import { readTemplate, saveTemplate } from "./read";
+import { readTemplate, saveTemplate, type Template } from "./read";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
+
+const PATH = "/ustanova/predlozak-etapa";
 
 const versionLine = (v: TemplateVersion, date: Stamp["date"]) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date(v.effectiveFrom));
 
@@ -45,17 +48,16 @@ function Current({ version }: { version: TemplateVersion | null }) {
   );
 }
 
+const refused = ({ status }: Refusal) => (status === 409 ? t.stale : status === 422 ? t.invalid : undefined);
+
 /** The form for the next version, over the version in force. After a 409 it keeps the draft and saves over the new version. */
-function TemplateForm({ current, onSaved, onStale, onSignedOut }: {
-  current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onSignedOut: () => void;
-}) {
+function TemplateForm({ current, actions }: { current: TemplateVersion | null; actions: ActionList<Template> }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<Said | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const { base } = useHost();
 
-  const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setFailure(null); setHint(null); };
+  const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setHint(null); };
   const patch = (key: number, part: Partial<DraftMilestone>) =>
     edit({ ...draft, milestones: draft.milestones.map((m) => (m.key === key ? { ...m, ...part } : m)) });
 
@@ -64,14 +66,8 @@ function TemplateForm({ current, onSaved, onStale, onSignedOut }: {
     setErrors(found);
     if (!isValid(found)) return;
     if (!changed(current, draft)) { setHint(t.noChange); return; }
-    setBusy(true);
-    setFailure(null);
-    const result = await saveTemplate(current?.version ?? 0, draft);
-    setBusy(false);
-    if (result.kind === "saved") onSaved(result.version);
-    else if (result.kind === "stale") onStale();
-    else if (result.kind === "signedOut") onSignedOut();
-    else setFailure({ bad: true, text: result.kind === "invalid" ? t.invalid : result.kind === "denied" ? t.formDenied : t.formUnavailable });
+    const saved = await actions.act(() => settleWrite(() => saveTemplate(current?.version ?? 0, draft)), { done: t.saved, refused });
+    if (saved?.kind === "refused" && saved.status === 401) goToSignIn(appHref(base, PATH));
   };
 
   const summary = [
@@ -115,11 +111,10 @@ function TemplateForm({ current, onSaved, onStale, onSignedOut }: {
         <Button tone="secondary" disabled={draft.milestones.length >= MAX_MILESTONES} onClick={() => edit({ ...draft, milestones: [...draft.milestones, emptyMilestone()] })}>{t.add}</Button>
         {draft.milestones.length >= MAX_MILESTONES && <p>{t.maxReached}</p>}
         <Checkbox label={t.requireFinalStageApproval} checked={draft.requireFinalStageApproval} onChange={(e) => edit({ ...draft, requireFinalStageApproval: e.target.checked })} />
-        <Button busy={busy} onClick={() => void save()}>{busy ? t.saving : t.save}</Button>
-        <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setFailure(null); setHint(null); }}>{t.reset}</Button>
+        <Button busy={actions.busy || actions.refreshing} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
+        <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
       </div>
       {hint !== null && <p role="status">{hint}</p>}
-      <Outcome said={failure} />
     </Card>
   );
 }
@@ -131,46 +126,43 @@ function TemplateForm({ current, onSaved, onStale, onSignedOut }: {
 export default function MilestoneTemplatePage() {
   const { date } = useRegion("hr");
   const { base } = useHost();
-  const { read, rereadFailed, formKey, reload, saved, replace } = useKeptRead(readTemplate);
-  const [said, setSaid] = useState<Said | null>(null);
+  const actions = useActionList(readTemplate);
+  const { list, formKey, refresh } = actions;
 
   useEffect(() => {
-    if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/predlozak-etapa"));
-  }, [read, base]);
+    if (list.kind === "signedOut") goToSignIn(appHref(base, PATH));
+  }, [list, base]);
 
   const content = () => {
-    if (read.kind === "loading") return <Card title={t.currentHeading} level={2}><p role="status">{t.loading}</p></Card>;
-    if (read.kind === "signedOut") return <Card title={t.currentHeading} level={2}><p role="alert">{t.signedOut}</p></Card>;
-    if (read.kind === "denied") return <Card title={t.currentHeading} level={2}><p role="alert">{t.denied}</p></Card>;
-    if (read.kind !== "ready") {
+    if (list.kind === "loading") return <Card title={t.currentHeading} level={2}><p role="status">{t.loading}</p></Card>;
+    if (list.kind === "signedOut") return <Card title={t.currentHeading} level={2}><p role="alert">{t.signedOut}</p></Card>;
+    if (list.kind === "denied") return <Card title={t.currentHeading} level={2}><p role="alert">{t.denied}</p></Card>;
+    if (list.kind !== "ok") {
       return (
         <Card title={t.currentHeading} level={2}>
           <p role="alert">{t.unavailable}</p>
-          <Button onClick={reload}>{t.retry}</Button>
+          <Button onClick={() => void refresh()}>{t.retry}</Button>
         </Card>
       );
     }
     return (
       <>
-        {rereadFailed && <><p role="alert">{t.rereadFailed}</p><Button tone="secondary" onClick={reload}>{t.retry}</Button></>}
-        <Current version={read.current} />
+        <Current version={list.value.current} />
         <TemplateForm
           key={formKey}
-          current={read.current}
-          onSaved={(n) => { setSaid({ text: t.saved.replace("{n}", String(n)) }); saved(); }}
-          onStale={() => { setSaid({ text: t.stale, bad: true }); reload(); }}
-          onSignedOut={() => replace({ kind: "signedOut" })}
+          current={list.value.current}
+          actions={actions}
         />
-        {read.versions.length > 0 && (
+        {list.value.versions.length > 0 && (
           <Card title={t.historyHeading} level={2}>
             <DataTable
               caption={t.historyCaption} columns={historyColumns(date)}
-              rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
+              rows={[...list.value.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
             />
           </Card>
         )}
       </>
     );
   };
-  return <><Outcome said={said} />{content()}</>;
+  return <><ActionResult actions={actions} />{content()}</>;
 }
