@@ -57567,8 +57567,12 @@
             "surname": null,
             "documentId": "izmisljeni-rad-0010",
             "work": "submitted",
-            "lastChangeAt": "2026-11-05T18:05:00.000Z",
-            "record": null,
+            "lastChangeAt": null,
+            "record": {
+              "pastesWithoutSource": null,
+              "blocks": null,
+              "summary": null
+            },
             "workKind": "slides",
             "recordState": "not_calculated"
           },
@@ -57578,8 +57582,12 @@
             "surname": null,
             "documentId": "izmisljeni-rad-0011",
             "work": "submitted",
-            "lastChangeAt": "2026-11-05T18:05:00.000Z",
-            "record": null,
+            "lastChangeAt": null,
+            "record": {
+              "pastesWithoutSource": null,
+              "blocks": null,
+              "summary": null
+            },
             "workKind": "spreadsheet",
             "recordState": "not_calculated"
           },
@@ -57589,7 +57597,7 @@
             "surname": null,
             "documentId": "izmisljeni-rad-0012",
             "work": "submitted",
-            "lastChangeAt": "2026-11-05T18:05:00.000Z",
+            "lastChangeAt": null,
             "record": null,
             "workKind": "text",
             "recordState": "unreadable"
@@ -57600,10 +57608,10 @@
             "surname": null,
             "documentId": "izmisljeni-rad-0013",
             "work": "submitted",
-            "lastChangeAt": "2026-11-05T18:05:00.000Z",
+            "lastChangeAt": null,
             "record": null,
-            "workKind": "text",
-            "recordState": "none"
+            "workKind": null,
+            "recordState": "unreadable"
           },
           {
             "id": "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d02",

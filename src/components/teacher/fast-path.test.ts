@@ -17,7 +17,7 @@ const c = fastPathControlsHr;
 
 // Invented names only.
 function student(givenName: string | null, surname: string | null, id = `${givenName}-${surname}`): FastPathStudent {
-  return { id, givenName, surname, documentId: null, work: "writing", workKind: "text", recordState: "none", lastChangeAt: null, record: null };
+  return { id, givenName, surname, documentId: null, work: "writing", workKind: "text", recordState: "unreadable", lastChangeAt: null, record: null };
 }
 
 const SAMPLE = DEMO_FAST_PATH;
@@ -163,10 +163,10 @@ describe("FastPath states", () => {
     ["submitted", "slides", "not_calculated", c.slidesNotCalculated],
     ["writing", "slides", "not_calculated", c.slidesNotCalculated],
     ["submitted", "spreadsheet", "not_calculated", c.spreadsheetNotCalculated],
-    ["submitted", "text", "not_calculated", c.notCalculated],
+    ["writing", "spreadsheet", "not_calculated", c.spreadsheetNotCalculated],
     ["submitted", "text", "unreadable", c.unreadable],
-    ["submitted", "text", "none", c.submittedWithoutRecord],
-    ["writing", "text", "none", c.writingWithoutRecord],
+    ["submitted", null, "unreadable", c.unreadable],
+    ["writing", "slides", "unreadable", c.unreadable],
     ["notice_pending", null, "none", t.noRecordYet],
   ] as const)("says why a %s work (%s, %s) has no numbers and still opens it", (work, workKind, recordState, notice) => {
     const documentId = work === "notice_pending" ? null : "demo-document-9";
@@ -177,6 +177,7 @@ describe("FastPath states", () => {
     expect(html).not.toContain("<article");
     expect(html).not.toContain(">0<");
     if (work !== "notice_pending") expect(html).not.toContain(t.noRecordYet);
+    expect(html.includes(`>${t.noRecord}<`)).toBe(work === "notice_pending");
   });
 
   it("gives every missing record its own sentence", () => {
@@ -185,7 +186,7 @@ describe("FastPath states", () => {
       recordNotice({ ...row, workKind: "slides", recordState: "not_calculated" }),
       recordNotice({ ...row, workKind: "spreadsheet", recordState: "not_calculated" }),
       recordNotice({ ...row, recordState: "unreadable" }),
-      recordNotice({ ...row, work: "submitted" }), recordNotice(row), recordNotice({ ...row, work: "notice_pending" }),
+      recordNotice({ ...row, work: "notice_pending", workKind: null, recordState: "none" }),
     ];
     expect(new Set(notices).size).toBe(notices.length);
   });

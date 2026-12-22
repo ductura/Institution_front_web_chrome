@@ -9,6 +9,8 @@ const assignmentId = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01";
 const started = { ...DEMO_FAST_PATH[0]!, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01" };
 const pending = { ...DEMO_FAST_PATH[2]!, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d02" };
 
+const notCalculated = { pastesWithoutSource: null, blocks: null, summary: null };
+
 function answer(body: unknown, status = 200) {
   return vi.fn<typeof fetch>(async () => Response.json(body, { status }));
 }
@@ -23,14 +25,23 @@ describe("assignment read", () => {
     expect(init).toMatchObject({ method: "POST", body: JSON.stringify({ assignmentId }) });
   });
 
-  it.each([["slides", "not_calculated"], ["spreadsheet", "not_calculated"], ["text", "unreadable"], ["text", "none"]] as const)(
-    "accepts a submitted %s work whose record is %s", async (workKind, recordState) => {
-      const students = [{ ...started, work: "submitted" as const, workKind, recordState, record: null }];
-      expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students }) })).toEqual({ kind: "ok", students });
-    });
+  it.each(["slides", "spreadsheet"] as const)("reads a submitted %s work that is not calculated as a work without a record", async (workKind) => {
+    const row = { ...started, work: "submitted", workKind, recordState: "not_calculated", lastChangeAt: null, record: notCalculated };
+    expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students: [row] }) }))
+      .toEqual({ kind: "ok", students: [{ ...row, record: null }] });
+  });
+
+  it.each(["text", "slides", "spreadsheet", null] as const)("accepts an unreadable submitted work of kind %s", async (workKind) => {
+    const students = [{ ...started, work: "submitted", workKind, recordState: "unreadable", lastChangeAt: null, record: null }];
+    expect(await readFastPath(assignmentId, { baseUrl, fetchImpl: answer({ kind: "ok", students }) })).toEqual({ kind: "ok", students });
+  });
 
   it.each([
-    ["a record that is said to be missing", { ...started, recordState: "not_calculated" }],
+    ["numbers that are said not to be calculated", { ...started, workKind: "slides", recordState: "not_calculated", lastChangeAt: null }],
+    ["a zero that is said not to be calculated", { ...started, workKind: "slides", recordState: "not_calculated", lastChangeAt: null, record: { ...notCalculated, pastesWithoutSource: 0 } }],
+    ["a ready record without values", { ...started, record: notCalculated }],
+    ["slides that are said to be ready", { ...started, workKind: "slides" }],
+    ["a submitted work that is said not to exist", { ...started, work: "submitted", workKind: "text", recordState: "none", lastChangeAt: null, record: null }],
     ["a ready record that is not there", { ...started, record: null }],
     ["an answer without the state of the record", { ...started, recordState: undefined }],
     ["an unknown kind of work", { ...started, workKind: "video" }],

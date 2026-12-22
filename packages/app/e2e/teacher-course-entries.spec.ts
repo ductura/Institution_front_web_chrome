@@ -249,9 +249,9 @@ test("NZ-1: Brz put without an assignment shows the first one with the chooser",
 
 test("Brz put says why a submitted slide deck and an unreadable work have no numbers, and opens them", async ({ page }) => {
   await teacher(page);
-  const row = { work: "submitted", lastChangeAt: "2026-11-05T18:05:00.000Z", record: null };
+  const row = { work: "submitted", lastChangeAt: null, record: null };
   await page.route("**/api/v1/teacher/fast-path/v2", (route) => route.fulfill(json({ kind: "ok", students: [
-    { ...row, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d11", givenName: "Ana", surname: "Anić", documentId: "izmisljeni-rad-0011", workKind: "slides", recordState: "not_calculated" },
+    { ...row, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d11", givenName: "Ana", surname: "Anić", documentId: "izmisljeni-rad-0011", workKind: "slides", recordState: "not_calculated", record: { pastesWithoutSource: null, blocks: null, summary: null } },
     { ...row, id: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d12", givenName: "Bruno", surname: "Babić", documentId: "izmisljeni-rad-0012", workKind: "text", recordState: "unreadable" },
   ] })));
   await page.goto(`/aplikacija/nastavnik/brz-put?zadatak=${A1}`);

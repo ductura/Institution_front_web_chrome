@@ -174,7 +174,8 @@ function Roster({ students, revisions }: { readonly students: readonly FastPathS
               },
               h("span", { className: styles.name }, fullName(s)),
               workState(s.work),
-              h("span", { className: styles.meta }, whenText(s.lastChangeAt)),
+              // The time of a work that is not calculated or not readable is not known: that is not "no record".
+              s.recordState !== "not_calculated" && s.recordState !== "unreadable" && h("span", { className: styles.meta }, whenText(s.lastChangeAt)),
             ),
           ),
         ),

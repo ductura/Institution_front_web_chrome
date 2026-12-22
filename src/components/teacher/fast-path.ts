@@ -24,7 +24,7 @@ export type WorkKind = "text" | "slides" | "spreadsheet";
 /**
  * Whether the record of a work can be shown. `not_calculated`: the summary is not
  * worked out for this kind of work. `unreadable`: the stored work cannot be read.
- * `none`: there is no record at all.
+ * `none`: there is no work yet.
  */
 export type RecordState = "ready" | "not_calculated" | "unreadable" | "none";
 
@@ -68,21 +68,20 @@ export type FastPathStudent = {
   /** The work to open (#1284); null when there is no work yet. A work without a record can still be opened. */
   readonly documentId: string | null;
   readonly work: WorkState;
-  /** Null when there is no work yet. */
+  /** Null when there is no work yet, or when an unreadable work does not say its kind. */
   readonly workKind: WorkKind | null;
   readonly recordState: RecordState;
-  /** ISO instant on a whole minute, or null when there is no record yet. */
+  /** ISO instant on a whole minute, or null when it is not known. */
   readonly lastChangeAt: string | null;
   /** Present exactly when `recordState` is `ready`; `recordNotice` says why it is missing. */
   readonly record: FastPathRecord | null;
 };
 
 /** Why a work has no text and numbers on screen: a missing record is never shown as zero or as not started. */
-export function recordNotice({ work, workKind, recordState }: FastPathStudent): string {
+export function recordNotice({ workKind, recordState }: FastPathStudent): string {
   const c = fastPathControlsHr;
-  if (recordState === "not_calculated") return workKind === "slides" ? c.slidesNotCalculated : workKind === "spreadsheet" ? c.spreadsheetNotCalculated : c.notCalculated;
-  if (recordState === "unreadable") return c.unreadable;
-  return work === "notice_pending" ? t.noRecordYet : work === "submitted" ? c.submittedWithoutRecord : c.writingWithoutRecord;
+  if (recordState === "not_calculated") return workKind === "slides" ? c.slidesNotCalculated : c.spreadsheetNotCalculated;
+  return recordState === "unreadable" ? c.unreadable : t.noRecordYet;
 }
 
 export type FastPathLoad =

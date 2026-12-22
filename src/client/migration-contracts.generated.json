@@ -29776,20 +29776,8 @@
                             }
                           },
                           "workKind": {
-                            "anyOf": [
-                              {
-                                "const": "text",
-                                "type": "string"
-                              },
-                              {
-                                "const": "slides",
-                                "type": "string"
-                              },
-                              {
-                                "const": "spreadsheet",
-                                "type": "string"
-                              }
-                            ]
+                            "const": "text",
+                            "type": "string"
                           },
                           "recordState": {
                             "const": "ready",
@@ -29841,15 +29829,91 @@
                             ]
                           },
                           "lastChangeAt": {
+                            "type": "null"
+                          },
+                          "record": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "pastesWithoutSource",
+                              "blocks",
+                              "summary"
+                            ],
+                            "properties": {
+                              "pastesWithoutSource": {
+                                "type": "null"
+                              },
+                              "blocks": {
+                                "type": "null"
+                              },
+                              "summary": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "workKind": {
                             "anyOf": [
                               {
-                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                "const": "slides",
                                 "type": "string"
                               },
                               {
-                                "type": "null"
+                                "const": "spreadsheet",
+                                "type": "string"
                               }
                             ]
+                          },
+                          "recordState": {
+                            "const": "not_calculated",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "surname": {
+                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "const": "writing",
+                                "type": "string"
+                              },
+                              {
+                                "const": "submitted",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "lastChangeAt": {
+                            "type": "null"
                           },
                           "record": {
                             "type": "null"
@@ -29867,24 +29931,15 @@
                               {
                                 "const": "spreadsheet",
                                 "type": "string"
+                              },
+                              {
+                                "type": "null"
                               }
                             ]
                           },
                           "recordState": {
-                            "anyOf": [
-                              {
-                                "const": "not_calculated",
-                                "type": "string"
-                              },
-                              {
-                                "const": "unreadable",
-                                "type": "string"
-                              },
-                              {
-                                "const": "none",
-                                "type": "string"
-                              }
-                            ]
+                            "const": "unreadable",
+                            "type": "string"
                           }
                         }
                       },
@@ -30218,20 +30273,8 @@
                             }
                           },
                           "workKind": {
-                            "anyOf": [
-                              {
-                                "const": "text",
-                                "type": "string"
-                              },
-                              {
-                                "const": "slides",
-                                "type": "string"
-                              },
-                              {
-                                "const": "spreadsheet",
-                                "type": "string"
-                              }
-                            ]
+                            "const": "text",
+                            "type": "string"
                           },
                           "recordState": {
                             "const": "ready",
@@ -30281,15 +30324,89 @@
                             ]
                           },
                           "lastChangeAt": {
+                            "type": "null"
+                          },
+                          "record": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "pastesWithoutSource",
+                              "blocks",
+                              "summary"
+                            ],
+                            "properties": {
+                              "pastesWithoutSource": {
+                                "type": "null"
+                              },
+                              "blocks": {
+                                "type": "null"
+                              },
+                              "summary": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "workKind": {
                             "anyOf": [
                               {
-                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                                "const": "slides",
                                 "type": "string"
                               },
                               {
-                                "type": "null"
+                                "const": "spreadsheet",
+                                "type": "string"
                               }
                             ]
+                          },
+                          "recordState": {
+                            "const": "not_calculated",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "surname",
+                          "documentId",
+                          "work",
+                          "lastChangeAt",
+                          "record",
+                          "workKind",
+                          "recordState"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "type": "null"
+                          },
+                          "surname": {
+                            "type": "null"
+                          },
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "const": "writing",
+                                "type": "string"
+                              },
+                              {
+                                "const": "submitted",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "lastChangeAt": {
+                            "type": "null"
                           },
                           "record": {
                             "type": "null"
@@ -30307,24 +30424,15 @@
                               {
                                 "const": "spreadsheet",
                                 "type": "string"
+                              },
+                              {
+                                "type": "null"
                               }
                             ]
                           },
                           "recordState": {
-                            "anyOf": [
-                              {
-                                "const": "not_calculated",
-                                "type": "string"
-                              },
-                              {
-                                "const": "unreadable",
-                                "type": "string"
-                              },
-                              {
-                                "const": "none",
-                                "type": "string"
-                              }
-                            ]
+                            "const": "unreadable",
+                            "type": "string"
                           }
                         }
                       }

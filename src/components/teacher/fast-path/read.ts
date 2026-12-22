@@ -9,9 +9,6 @@ type Read =
   | { kind: "ok"; students: FastPathStudent[] }
   | { kind: "signedOut" | "forbidden" | "unavailable" };
 
-/** A row that says one thing about its record and carries another is not shown. */
-const agrees = (s: FastPathStudent) => (s.record !== null) === (s.recordState === "ready") && (!s.record || summaryAgrees(s.record.summary));
-
 export async function readFastPath(assignmentId: string, options: ApiOptions = {}): Promise<Read> {
   try {
     const result = await createApi({ fetchImpl: browserTransport, ...options })("teacher.fast-path-second.post", {
@@ -19,8 +16,9 @@ export async function readFastPath(assignmentId: string, options: ApiOptions = {
     });
     if (result.status === 401) return { kind: "signedOut" };
     if (result.status === 403) return { kind: "forbidden" };
-    if (result.ok && result.status === 200 && result.body.students.every(agrees)) {
-      return { kind: "ok", students: result.body.students };
+    if (result.ok && result.status === 200 && result.body.students.every((s) => s.recordState !== "ready" || summaryAgrees(s.record.summary))) {
+      // A record that is not calculated comes with every value null; the screens know only a record or none.
+      return { kind: "ok", students: result.body.students.map((s) => s.recordState === "not_calculated" ? { ...s, record: null } : s) };
     }
   } catch {
     // A transport error is handled like an unavailable response.

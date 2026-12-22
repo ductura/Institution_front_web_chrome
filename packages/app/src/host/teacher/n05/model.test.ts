@@ -73,9 +73,9 @@ describe("N-05 fast path body", () => {
     expect(html).not.toContain(t.lines.pastes);
   });
 
-  it.each([["slides", "not_calculated"], ["spreadsheet", "not_calculated"], ["text", "unreadable"], ["text", "none"]] as const)(
+  it.each([["slides", "not_calculated"], ["spreadsheet", "not_calculated"], ["text", "unreadable"], [null, "unreadable"]] as const)(
     "a submitted %s work that is %s is named so, opens, and is never empty or not started", (workKind, recordState) => {
-      const row = { ...started, work: "submitted" as const, workKind, recordState, record: null };
+      const row = { ...started, work: "submitted" as const, workKind, recordState, lastChangeAt: null, record: null };
       const html = renderToStaticMarkup(createElement(FastPathBody, { students: [row], assignmentId: "a1", hrefOf: (path: string) => `/demo${path}` }));
       expect(html).toContain(recordNotice(row));
       expect(html).toContain('href="/demo/');
