@@ -1,7 +1,7 @@
 // In-memory stand-in for the suggestion routes, shared by the tests of the teacher's direct edits
 // (ARH-E6). Like the server it keeps every sent edit and does not check the direct-edit setting.
 import type { TextAnchor } from "@/domain/collaboration";
-import { fakeDirectEditPort } from "../../student/direct-edit-setting/fake-port";
+import { fakeDirectEditPort } from "../../shared/direct-edit-setting/fake-port";
 import type { SentEdit, TeacherEdit, TeacherEditPort } from "./model";
 
 export const ANCHOR: TextAnchor = {

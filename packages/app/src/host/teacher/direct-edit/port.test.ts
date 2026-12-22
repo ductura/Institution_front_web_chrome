@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fakeDirectEditPort } from "../../student/direct-edit-setting/fake-port";
+import { fakeDirectEditPort } from "../../shared/direct-edit-setting/fake-port";
 import { ANCHOR, edit } from "./fake-port";
 import { TEACHER_EDIT_WRITABLE, teacherEditPort } from "./port";
 

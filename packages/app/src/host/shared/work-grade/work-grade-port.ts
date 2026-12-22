@@ -1,7 +1,7 @@
 // NF-N-OCJENA-WEB: the routes of the working grade, through the shared client only (no direct network calls).
 import type { createApi } from "@/client/api";
 
-import { settleWrite } from "../../../shared/actions/write-outcome";
+import { settleWrite } from "../actions/write-outcome";
 import type { GradeEntry, PutBody } from "./work-grade-model";
 
 export type Call = ReturnType<typeof createApi>;

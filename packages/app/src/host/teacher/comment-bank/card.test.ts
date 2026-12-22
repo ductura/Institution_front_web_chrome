@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import CommentBank from "./CommentBank";
-import { fakeCommentBankPort, fakeDraftCommentsPort } from "./fake-port";
+import { FAKE_BANK, fakeCommentBankPort, fakeDraftCommentsPort } from "./fake-port";
 import { commentBankMessages as text } from "./messages.hr";
 import type { CommentBankPort, DraftAnchor } from "./model";
 
@@ -69,6 +69,20 @@ describe("CommentBank card (WEB-1704)", () => {
     await show(fakeCommentBankPort(), ANCHOR, (t) => inserted.push(t));
     await click(text.insert);
     expect(inserted).toEqual(["Navedite izvor ove tvrdnje."]);
+  });
+
+  it("counts one use for an insertion and one for a picked text, also when counting fails (ARH-E7)", async () => {
+    const counted: string[] = [];
+    const inserted: string[] = [];
+    const used = async (id: string) => { counted.push(id); throw new Error("no"); };
+    await show({ ...fakeCommentBankPort(), used }, ANCHOR, (body) => inserted.push(body));
+    expect(counted).toEqual([]);
+    await click(text.insert);
+    expect([inserted, counted]).toEqual([[FAKE_BANK[0]!.body], [FAKE_BANK[0]!.id]]);
+    await click(text.pick);
+    expect(counted).toEqual([FAKE_BANK[0]!.id, FAKE_BANK[0]!.id]);
+    expect([...host!.querySelectorAll("textarea")].some((area) => area.value === FAKE_BANK[0]!.body)).toBe(true);
+    expect(host!.querySelector("[role=alert]")).toBeNull();
   });
 
   it("offers no insertion without a marked passage", async () => {

@@ -5,7 +5,7 @@
 // and the model settles it from the list, never by sending again.
 import type { TextAnchor } from "@/domain/collaboration";
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
-import { directEditPort } from "../../student/direct-edit-setting/port";
+import { directEditPort } from "../../shared/direct-edit-setting/port";
 import type { EditList, EditSend, TeacherEditPort } from "./model";
 
 /** Off until the student's editor applies a sent edit by itself; until then the area is not drawn. */

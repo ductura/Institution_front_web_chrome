@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, RouteLoading, Select, TextArea } from "@ductura/ui";
 import type { createApi } from "@/client/api";
 
-import { LoadAlert } from "../../../states/States";
+import { LoadAlert } from "../../states/States";
 import { objectionHr as t } from "./messages.hr";
 import {
   fileObjection, OBJECTION_MAX, readObjections, sortObjections, textLength, validText,
   type FileOutcome, type Objection, type ObjectionWindow, type ObjectionsRead,
 } from "./model";
-import { useRegion } from "../../../settings/region/use-region";
+import { useRegion } from "../../settings/region/use-region";
 
 type Api = ReturnType<typeof createApi>;
 export type CriterionChoice = { readonly id: string; readonly title: string };
