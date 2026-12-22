@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { WeeklyPlan } from "./model";
 import { addMaterial, isPlanOf, readPlan, removeMaterial, saveWeek, type PlanCall } from "./port";
+import { stubCall } from "../../../shared/api-call-stub";
 
 // Every id and word below is invented.
 const C = "00000000-0000-4000-8000-0000000000c1";
@@ -11,7 +12,7 @@ const material = { materialId: M, kind: "literature" as const, title: "Skripta",
 const week = (n: number, materials = [material]) => ({ weekNumber: n, title: null, startsOn: null, note: null, materials, assignments: [] });
 const plan = (weeks = [week(1)], courseId = C): WeeklyPlan => ({ courseId, weeks });
 const ok = (body: unknown): PlanCall => vi.fn(async () => ({ ok: true, body }) as never);
-const fail = (status: number, code?: string): PlanCall => vi.fn(async () => ({ ok: false as const, status, code }));
+const fail = (status: number, code?: string): PlanCall => stubCall<PlanCall>(vi.fn(async () => ({ ok: false as const, status, code: code ?? "" })));
 
 describe("readPlan", () => {
   it("reads the student's and the teacher's plan through their own operations", async () => {
