@@ -90,7 +90,7 @@ test("work page: a server failure shows no 'Objavljeno'", async ({ page }) => {
   await card.getByRole("checkbox", { name: "Argument: Razvijena" }).check();
   await card.getByRole("button", { name: "Objavi", exact: true }).click();
   await page.getByRole("button", { name: "Objavi studentu" }).click();
-  await expect(card.getByRole("alert")).toContainText("nije potvrđena");
+  await expect(card.getByRole("alert")).toHaveText("Nije potvrđeno je li objava zapisana na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.");
   await expect(card.getByTestId("objava-stanje")).toHaveCount(0);
 });
 
