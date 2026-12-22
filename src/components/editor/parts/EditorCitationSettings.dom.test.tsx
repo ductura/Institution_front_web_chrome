@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const read = vi.hoisted(() => ({ next: null as null | { styleId: string; profileId: string | null; formattingStyle: object | null } }));
+const read = vi.hoisted(() => ({ next: null as null | object }));
 vi.mock("./institution-citation-settings", () => ({
   readInstitutionCitationSettings: () => (read.next === null ? new Promise(() => {}) : Promise.resolve(read.next)),
 }));
@@ -31,7 +31,7 @@ describe("EditorCitationSettings", () => {
   };
 
   it("names the style as the institution's setting, with FPZG in the pilot", async () => {
-    read.next = { styleId: "fpzg", profileId: null, formattingStyle: {} };
+    read.next = { kind: "settings", styleId: "fpzg", profileId: null, formattingStyle: {} };
     const body = await mount();
     expect(body.textContent).toContain("FPZG");
     expect(body.querySelector("[data-style-note]")?.textContent).toBe(NOTE);
@@ -39,7 +39,7 @@ describe("EditorCitationSettings", () => {
   });
 
   it("keeps the note beside a style the editor cannot format yet", async () => {
-    read.next = { styleId: "apa", profileId: null, formattingStyle: null };
+    read.next = { kind: "settings", styleId: "apa", profileId: null, formattingStyle: null };
     const body = await mount();
     expect(body.textContent).toContain("APA");
     expect(body.querySelector("[data-style-note]")?.textContent).toBe(NOTE);
@@ -49,6 +49,15 @@ describe("EditorCitationSettings", () => {
   it("says nothing about the style before the settings are read", async () => {
     const body = await mount();
     expect(body.textContent).toContain("Učitavamo postavke citiranja.");
+    expect(body.querySelector("[data-style-note]")).toBeNull();
+  });
+
+  it("says the settings are unavailable and names no style when the read fails", async () => {
+    read.next = { kind: "unavailable" };
+    const body = await mount();
+    expect(body.querySelector('[role="alert"]')?.textContent).toBe("Postavke citiranja trenutačno nisu dostupne.");
+    expect(body.textContent).not.toContain("FPZG");
+    expect(body.textContent).not.toContain("Učitavamo");
     expect(body.querySelector("[data-style-note]")).toBeNull();
   });
 });
