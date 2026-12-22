@@ -97,6 +97,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
   // The canonical server accepts optional task details and the existing team document mode.
   "work.consultation-tasks.post", "institution.assignment-team-setting.put",
+  // ARH-S9b: the package's bodies name no `requestKey`; the extract's routes take it. A write without one still goes by the package.
+  "work.event-disputes.post", "work.studio-exchange.post",
   // WEB-V13-VRSTA-ZADATKA: the package's body names no `documentKind`; the extract's route takes it (SRV-V13-UGOVOR-VRSTA, WEB#828).
   "institution.course-assignments.post", "institution.assignment-versions.post",
   // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,
@@ -119,8 +121,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // for the course); the extract's routes take it. A course without one still goes by the package.
   "institution.courses.post", "institution.admin-courses.post",
   // ARH-S9b (SRV claude/arh-s9b-objave-poruke): the package's body names no `requestKey`; the extract's route takes
-  // it. A message without one still goes by the package.
-  "work.messages.post",
+  // it. A write without one still goes by the package.
+  "work.messages.post", "support.problem-report.post", "teacher.questionnaires.post",
   // ARH-S9b part 2 (SRV ARH-SRV-4): the same for a mentor's note and a student's explanation.
   "mentorship.notes.post", "work.interview-explanations.post",
   // ARH-S9b: the same for a step of the shared revision plan and for the bulk publication of prepared levels.

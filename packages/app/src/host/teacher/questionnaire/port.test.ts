@@ -42,6 +42,8 @@ describe("questionnaire port", () => {
       `POST /api/v1/teacher/questionnaires/${id}/state`,
       `POST /api/v1/teacher/questionnaires/${id}/responses/manual`,
     ]);
+    expect(sent(transport)[2]![2]).toEqual({ ...body, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(sent(transport)[3]![2]).toEqual(body);
     expect(sent(transport)[4]![2]).toEqual({ state: "open" });
     expect(sent(transport)[5]![2]).toEqual({ answers: [{ questionId: q1, value: "da" }], requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
@@ -82,6 +84,36 @@ describe("questionnaire port", () => {
     expect((await port.addSheet(id, [{ questionId: q1, value: "prvi put" }])).kind).toBe("invalid");
     expect((await port.list(course)).kind).toBe("unavailable");
     expect((await port.list(course)).kind).toBe("unavailable");
+  });
+
+  const draft = { title: "Ponovljeni upitnik", questions: [{ kind: "text" as const, text: "Zašto?" }] };
+
+  it("repeats a new questionnaire with the same key until the outcome is known, and says unconfirmed meanwhile", async () => {
+    const { transport, port } = setup();
+    transport
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ id: "nepotpuno" }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ error: "conflict" }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({ error: "invalid_input" }, { status: 422 }))
+      .mockResolvedValueOnce(Response.json(full, { status: 201 }));
+    const kinds: string[] = [];
+    for (let i = 0; i < 6; i += 1) kinds.push((await port.create(course, draft)).kind);
+    // The 409 follows lost answers, so what became of the first attempt is still not known; the 422 is of a new one.
+    expect(kinds).toEqual(["unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed", "invalid", "ready"]);
+    const keys = sent(transport).map(([, , body]) => (body as { requestKey: string }).requestKey);
+    expect(new Set(keys.slice(0, 4)).size).toBe(1);
+    expect(new Set(keys.slice(3)).size).toBe(3);
+  });
+
+  it.each([[429, "unconfirmed"], [403, "unconfirmed"], [404, "unconfirmed"], [401, "signedOut"]] as const)("a %i after a lost answer reads as %s", async (status, kind) => {
+    const { transport, port } = setup();
+    const again = { ...draft, title: `${draft.title} ${status}` };
+    transport
+      .mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ error: "x" }, { status }));
+    expect((await port.create(course, again)).kind).toBe("unconfirmed");
+    expect((await port.create(course, again)).kind).toBe(kind);
   });
 
   it("never turns a broken answer, a broken connection or a refused input into an empty list", async () => {

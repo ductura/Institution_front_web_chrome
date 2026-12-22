@@ -225,7 +225,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       const result = id === null ? await port.create(courseId, checked.value) : await port.change(id, checked.value);
       if (result.kind !== "ready") {
         if (result.kind === "signedOut") onSignedOut();
-        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : text.saveUnavailable });
+        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : result.kind === "unconfirmed" ? text.saveUnconfirmed : text.saveUnavailable });
         return;
       }
       setMode({ kind: "list" });

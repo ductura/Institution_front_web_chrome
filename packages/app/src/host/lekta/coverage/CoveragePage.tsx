@@ -102,6 +102,7 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
               : sending.state === "sent" ? fill(t.requestSent, { name: sending.name })
               : sending.state === "invalid" ? t.requestInvalid
               : sending.state === "tooMany" ? t.requestTooMany
+              : sending.state === "unconfirmed" ? t.requestUnconfirmed
               : t.requestUnavailable}
           </p>
         )}
