@@ -156,7 +156,8 @@ export default function ReceiptScreen({
         <ReceiptSection title={view.title} tag={kind}>
           <p className="note" role="status">{view.lead}</p>
           {kvs(view.rows)}
-          <StepLink href={retryHref}>{t.check}</StepLink>
+          {/* With `onRetry` the link reads again: following it to this same address would read nothing. */}
+          <StepLink href={retryHref} onClick={onRetry}>{t.check}</StepLink>
           <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
           {home}
         </ReceiptSection>

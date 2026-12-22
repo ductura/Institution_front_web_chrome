@@ -218,6 +218,8 @@ test.describe("zahtjev za mentorstvo", () => {
     // The server's answer is what the page reads again: the request is gone and the mentorship is there.
     await expect(server.row).toHaveCount(0);
     await expect(main(page).getByText("Ogledni rad o gradu").first()).toBeAttached();
+    // What was decided outlives that read.
+    await expect(main(page).getByText("Zahtjev je odobren; mentorstvo je nastalo.")).toBeVisible();
     expect(server.writes()).toBe(1);
   });
 
@@ -285,11 +287,8 @@ test.describe("dnevnik pristupa", () => {
     await expect(main(page).getByText("Dnevnik trenutačno nije moguće učitati. To ne utječe na upisivanje pristupa.")).toBeVisible();
     await expect(empty).toHaveCount(0);
     failing = false;
-    // The retry is a link to this very address. Following it inside the app does not read the log again
-    // (reported with this spec), so the new read here is a reload of that address.
-    const retry = main(page).getByRole("link", { name: "Pokušaj ponovno" });
-    await expect(retry).toHaveAttribute("href", LOG);
-    await page.reload();
+    const retry = main(page).getByRole("button", { name: "Pokušaj ponovno" });
+    await retry.click();
     await expect(empty).toBeVisible();
     await expect(retry).toHaveCount(0);
   });
