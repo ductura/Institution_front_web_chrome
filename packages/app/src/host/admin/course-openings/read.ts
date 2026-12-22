@@ -1,6 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 import { failed, readAdminCourses, type Read } from "../../institution/reads";
+import { settleWrite, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { MergeTarget, Opening } from "./model";
 
 const LIST = "institution.admin-course-openings.get";
@@ -27,35 +28,21 @@ export async function readTargets(year: string, options: ApiOptions = {}): Promi
 }
 
 export type Decision = { resolution: "kept" } | { resolution: "merged"; targetCourseId: string };
-export type DecisionOutcome =
-  | { kind: "decided" }
-  | { kind: "forbidden" | "conflict" | "notFound" | "invalid" | "signedOut" | "unavailable" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Keeps a course or merges it into another. Nothing is "decided" unless the server answers 200 with the
- * same course and resolution; any other answer is shown as what it is (403, 409, 404, 422).
+ * Keeps a course or merges it into another. "Done" only when the server answers 200 with the same course and
+ * resolution; a 200 about anything else leaves the decision unconfirmed.
  */
-export async function decide(courseId: string, decision: Decision, options: ApiOptions = {}): Promise<DecisionOutcome> {
-  if (!UUID.test(courseId) || (decision.resolution === "merged" && !UUID.test(decision.targetCourseId))) return { kind: "invalid" };
+export async function decide(courseId: string, decision: Decision, options: ApiOptions = {}): Promise<WriteOutcome> {
+  if (!UUID.test(courseId) || (decision.resolution === "merged" && !UUID.test(decision.targetCourseId))) {
+    return { kind: "refused", status: 422, code: "client_rejected" };
+  }
   const body = decision.resolution === "kept"
     ? { resolution: "kept" as const, targetCourseId: null }
     : { resolution: "merged" as const, targetCourseId: decision.targetCourseId };
-  let result: ApiResult<typeof DECIDE>;
-  try {
-    result = await createApi(options)(DECIDE, { params: { courseId }, query: undefined, body });
-  } catch {
-    return { kind: "unavailable" };
-  }
-  if (result.ok) return result.body.courseId === courseId && result.body.resolution === decision.resolution ? { kind: "decided" } : { kind: "unavailable" };
-  switch (result.status) {
-    case 401: return { kind: "signedOut" };
-    case 403: return { kind: "forbidden" };
-    case 404: return { kind: "notFound" };
-    case 409: return { kind: "conflict" };
-    case 400: case 413: case 415: case 422: return { kind: "invalid" };
-    default: return { kind: "unavailable" };
-  }
+  return settleWrite(() => createApi(options)(DECIDE, { params: { courseId }, query: undefined, body }), {
+    expected: ({ body: saved }) => saved.courseId === courseId && saved.resolution === decision.resolution,
+  });
 }
-

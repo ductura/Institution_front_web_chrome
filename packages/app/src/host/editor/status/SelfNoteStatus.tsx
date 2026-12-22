@@ -2,6 +2,7 @@
 
 import { Button, Dialog, TextArea } from "@ductura/ui";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { cardsKey, LIMITS, loadSelfNote, saveSelfNote } from "../assist/work-notes.ts";
 import { announceDeviceChange, useDeviceChange } from "../left/use-left.ts";
@@ -23,7 +24,8 @@ function noteStorage(): Storage | null {
  * message the Resume card already shows (work-notes selfNote under cardsKey, this device only), and tells the card
  * through announceDeviceChange, so both always show the same one message.
  */
-export function SelfNoteStatus({ workId }: { workId: string }) {
+/** `bare`: no button of its own (the sample's status bar has none); the window opens from the tool row's "Poruka sebi". */
+export function SelfNoteStatus({ workId, bare = false }: { workId: string; bare?: boolean }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState(() => loadSelfNote(noteStorage(), workId));
   const [text, setText] = useState("");
@@ -48,14 +50,18 @@ export function SelfNoteStatus({ workId }: { workId: string }) {
     {note !== "" && <Button tone="quiet" onClick={() => { keep("", t.removed); setText(""); }}>{t.remove}</Button>}
     <Button onClick={() => { if (text.trim() === "") setSaid(t.empty); else keep(text.trim(), t.saved); }}>{t.save}</Button>
   </>;
-  return <>
-    <button type="button" data-testid="self-note-open" data-status-act="note" title={t.openHint} aria-haspopup="dialog"
-      onClick={openNote}>{t.open}</button>
+  const dialog = (
     <Dialog open={open} title={t.open} actions={actions} onClose={close}>
       <p>{t.lead}</p>
       <TextArea label={t.label} placeholder={t.placeholder} value={text} maxLength={LIMITS.note} rows={3} hint={t.where}
         onChange={(event) => setText(event.target.value)} />
       <p role="status" data-testid="self-note-said">{said}</p>
     </Dialog>
+  );
+  return <>
+    {bare ? null : <button type="button" data-testid="self-note-open" data-status-act="note" title={t.openHint} aria-haspopup="dialog"
+      onClick={openNote}>{t.open}</button>}
+    {/* A window drawn inside a hidden ancestor would not show; the bare host sits where nothing is hidden, but goes to the body all the same. */}
+    {bare && typeof document !== "undefined" ? createPortal(dialog, document.body) : dialog}
   </>;
 }

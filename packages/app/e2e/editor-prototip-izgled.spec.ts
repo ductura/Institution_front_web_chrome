@@ -193,7 +193,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
         // ED-OGL-12: the style control is the sample's button named by the current style, opening Stil odlomka.
         await expect(chrome.locator('button[data-toolbar-action="block"]:visible').first()).toHaveText(/^Tekst/u);
-        const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
+        const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).boundingBox();
         const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
         expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);
         await expect(page.locator("[data-student-dock]")).toBeVisible();
@@ -209,16 +209,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         .map((e) => (e.getAttribute("aria-label") ?? (e instanceof HTMLButtonElement ? null : e.getAttribute("title")) ?? e.textContent ?? "")
           .replace(/ ?▾$/, "").replace(/\s+/g, " ").trim()));
       if (hidden.length > 0) {
-        await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
-        // Svi alati lists every folded tool as an option, in the group "Alatna traka" (or as the palette's own option).
+        await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
+        // Svi alati lists every folded tool as an option, once and under the sample's name where it has one.
         const items = await allTools(page).list.getByRole("option").allInnerTexts();
         for (const name of hidden) {
           if (name === "Naredbe") {
             await expect(allTools(page).search).toBeVisible();
             continue;
           }
-          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name;
-          expect(items.some((item) => item.trim().startsWith(name) || item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
+          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name;
+          expect(items.some((item) => item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
         }
         await page.keyboard.press("Escape");
       }
@@ -239,8 +239,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
       })).toEqual({ text: "13.92px", icon: true });
     }
-    await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
-    await expect(allTools(page).list.getByRole("option", { name: /^Komentar/ }).first()).toBeVisible();
+    await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
+    await expect(allTools(page).list.getByRole("option", { name: /^Komentiraj/ }).first()).toBeVisible();
   });
   test("1440: adding a chapter from the outline is one undoable edit", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -499,14 +499,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.focus();
     await page.keyboard.insertText("Bilješka o uzorku.");
     await expect(editor).toContainText("Bilješka o uzorku.");
-    const more = page.locator("[data-above-sheet]").getByRole("button", { name: "Više", exact: true });
+    const more = page.locator("[data-above-sheet]").getByRole("button", { name: "Svi alati i naredbe", exact: true });
     const dock = page.locator('[data-student-dock=""]');
     for (const width of [390, 760]) {
       await page.setViewportSize({ width, height: 844 });
       await more.click();
       await allTools(page).list.getByRole("option", { name: /^Čitanje\b/u }).first().click();
       await expect(page.locator(".editor-surface .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
-      await expect(page.getByRole("button", { name: "Zatvori čitanje" })).toBeVisible();
+      // The way out is the dock's Piši, as in the sample; no second button takes a row of its own.
+      await expect(page.getByRole("button", { name: "Zatvori čitanje" })).toBeHidden();
+      await expect(dock.locator('[data-dock="write"]')).toBeVisible();
       await expect(dock.locator('[data-dock="write"]')).not.toHaveAttribute("aria-current", "true");
       await dock.locator('[data-dock="write"]').click();
       await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -612,12 +614,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(parseFloat(probe.bullet.bottom)).toBeCloseTo(px * .9, 0);
     expect(probe.quote).toMatchObject({ size: "15.5px", left: "24.8px", bottom: "13.95px" });
 
-    // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
+    // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content starts where the paper does, as the sample's #bottom (no side padding).
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
     // ED-OGL-1: the sample's #bottom has no rule above it and keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
     // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
-    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
+    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
@@ -694,7 +696,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await closeGuide(page);
     const button = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]');
     expect(await visible(button)).toBe(true);
-    await expect(button).toHaveAccessibleName("Struktura rada");
+    await expect(button).toHaveAccessibleName("Prikaži ili sakrij sadržaj");
     await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
     // The /rad fallback SVG stays in the markup; the prototype look does not draw it (its icon is the mask below).
     await expect(button.locator("svg:visible")).toHaveCount(0);
@@ -705,7 +707,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(button).toHaveAttribute("aria-expanded", "false");
     expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*panel-left-closed.*\)$/);
     const box = (await button.boundingBox())!;
-    expect(box.width).toBeCloseTo(36, 0);
+    // The sample's `.toolbelt .ib`: 34 px wide, 36 px tall.
+    expect(box.width).toBeCloseTo(34, 0);
     expect(box.height).toBeCloseTo(36, 0);
   });
 
@@ -874,7 +877,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page);
     await closeGuide(page);
-    await page.getByRole("button", { name: "Bočni panel" }).click();
+    await page.locator('[data-student-dock=""] [data-dock="sources"]').click();
     const drawer = page.locator('dialog[data-drawer-side="right"]');
     await expect(drawer).toBeVisible();
     const close = drawer.getByRole("button", { name: "Zatvori" });

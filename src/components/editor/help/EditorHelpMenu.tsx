@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { anchorBox, OPEN_FROM_MORE } from "../../../../packages/app/src/host/editor/toolbar/toolbar-fit";
 import { editorHelpHr } from "../../../lib/i18n/messages.hr";
+import { useEscLayer } from "../esc-layers";
 import ToolbarMenu, { type MenuItem } from "../ToolbarMenu";
 import { SpotlightTour } from "../tour/SpotlightTour";
 import { TOUR_STEPS } from "../tour/tour-steps";
@@ -33,6 +34,7 @@ export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) 
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const guide = useEditorTour();
+  useEscLayer(moreAt !== null, () => setMoreAt(null));
   useEffect(() => {
     const toolbar = menu.current?.closest("[data-student-tools]");
     if (!toolbar) return;

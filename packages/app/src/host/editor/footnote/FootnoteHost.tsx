@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Button, Dialog, Popover } from "@ductura/ui";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import type { FootnotePreviewTarget } from "@/components/editor/footnotes/useV3EditorDialogs";
 import { crossReferenceTargets, prepareFootnoteText } from "./footnote-model";
 import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
@@ -27,6 +28,7 @@ function FootnotePreview({ target, title, children }: {
   const anchor = useMemo(() => ({ current: target.anchor }), [target.anchor]);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => content.current?.focus({ preventScroll: true }), [anchor]);
+  useEscLayer(true, target.onDismiss, { popover: true, returnTo: () => target.anchor });
   return createPortal(
     <Popover open anchor={anchor} label={title} onClose={target.onDismiss}>
       <div ref={content} tabIndex={-1} className={styles.preview}>

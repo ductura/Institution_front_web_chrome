@@ -1,6 +1,8 @@
 // NF-A-UVOZ-NASTAVNIKA-WEB: the teacher import over the contract (only ApiOperationId routes, one attempt per call).
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite } from "../../../shared/actions/write-outcome";
+
 type Preview = Extract<ApiResult<"institution.teacher-imports.post">, { ok: true }>["body"];
 type Confirmed = Extract<ApiResult<"institution.teacher-import-confirm.post">, { ok: true }>["body"];
 
@@ -37,11 +39,8 @@ export async function previewTeachers(csv: string, options?: ApiOptions): Promis
 
 /** Confirms a preview the administrator has seen. */
 export async function confirmTeachers(importId: string, options?: ApiOptions): Promise<Outcome<TeacherImportResult>> {
-  try {
-    const call = createApi(options);
-    const answer = await call("institution.teacher-import-confirm.post", { params: { importId }, query: undefined, body: {} });
-    return answer.ok ? { kind: "ok", value: answer.body } : { kind: failure(answer.status) };
-  } catch {
-    return { kind: "unavailable" };
-  }
+  // 410 is an expired preview: the server gives it before it imports anyone.
+  const outcome = await settleWrite(() => createApi(options)("institution.teacher-import-confirm.post", { params: { importId }, query: undefined, body: {} }), { notWrittenAt: [410] });
+  if (outcome.kind === "done") return { kind: "ok", value: outcome.result.body };
+  return { kind: outcome.kind === "refused" ? failure(outcome.status) : "unavailable" };
 }

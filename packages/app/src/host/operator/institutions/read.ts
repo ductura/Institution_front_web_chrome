@@ -1,5 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite, type AnyAnswer, type WriteOutcome } from "../../shared/actions/write-outcome";
+
 const LIST = "ops.institutions.get";
 const CREATE = "ops.institutions.post";
 const APPOINT = "ops.institution-administrators.post";
@@ -26,42 +28,32 @@ export async function readInstitutions(options?: ApiOptions): Promise<Institutio
   }
 }
 
-function refused(status: number): WriteResult {
+function notDone(outcome: Exclude<WriteOutcome<AnyAnswer>, { kind: "done" }>): WriteResult {
+  if (outcome.kind === "unconfirmed") return { kind: "failed" };
+  const { status } = outcome;
   if (status === 401 || status === 403) return { kind: "denied" };
   if (status === 409) return { kind: "conflict" };
   if (status === 404) return { kind: "notFound" };
-  return status === 400 || status === 413 || status === 415 || status === 422 ? { kind: "invalid" } : { kind: "failed" };
+  return [0, 400, 413, 415, 422].includes(status) ? { kind: "invalid" } : { kind: "failed" };
 }
 
 export type CreateInput = { slug: string; displayName: string; aaiHomeOrg: string; studentSeats: number; teacherSeats: number; networkEngineerSeats: number; institutionAdminSeats: number; requestRef: string };
 /** Creates the institution; the server answers 200 with created=false when it was already there with the same data. */
 export async function createInstitution(input: CreateInput, options?: ApiOptions): Promise<WriteResult> {
-  try {
-    const answer = await createApi(options)(CREATE, { params: undefined, query: undefined, body: input });
-    return answer.ok ? { kind: "done", created: answer.body.created } : refused(answer.status);
-  } catch {
-    return { kind: "failed" };
-  }
+  const outcome = await settleWrite(() => createApi(options)(CREATE, { params: undefined, query: undefined, body: input }), { expected: ({ body }) => body.slug === input.slug });
+  return outcome.kind === "done" ? { kind: "done", created: outcome.result.body.created } : notDone(outcome);
 }
 
 /** Appoints the first administrator of an institution by the identifier AAI@EduHr gives them. */
 export async function appointAdministrator(slug: string, input: { hrEduPersonUniqueId: string; requestRef: string }, options?: ApiOptions): Promise<WriteResult> {
-  try {
-    const answer = await createApi(options)(APPOINT, { params: { slug }, query: undefined, body: input });
-    return answer.ok ? { kind: "done", created: answer.body.appointed } : refused(answer.status);
-  } catch {
-    return { kind: "failed" };
-  }
+  const outcome = await settleWrite(() => createApi(options)(APPOINT, { params: { slug }, query: undefined, body: input }), { expected: ({ body }) => body.slug === slug });
+  return outcome.kind === "done" ? { kind: "done", created: outcome.result.body.appointed } : notDone(outcome);
 }
 
 export type BrandInput = { shortLabel: string; logoMediaType: "image/png" | "image/webp" | null; logoBase64: string | null; requestRef: string };
 /** Sets the display mark of an institution; the optional fields stay null. */
 export async function setBranding(slug: string, input: BrandInput, options?: ApiOptions): Promise<WriteResult> {
-  try {
-    const body = { ...input, universityNameHr: null, universityNameEn: null, sourceUrl: null, permissionNote: null };
-    const answer = await createApi(options)(BRANDING, { params: { slug }, query: undefined, body });
-    return answer.ok ? { kind: "done" } : refused(answer.status);
-  } catch {
-    return { kind: "failed" };
-  }
+  const body = { ...input, universityNameHr: null, universityNameEn: null, sourceUrl: null, permissionNote: null };
+  const outcome = await settleWrite(() => createApi(options)(BRANDING, { params: { slug }, query: undefined, body }));
+  return outcome.kind === "done" ? { kind: "done" } : notDone(outcome);
 }

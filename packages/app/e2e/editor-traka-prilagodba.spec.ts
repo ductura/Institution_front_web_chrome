@@ -54,7 +54,7 @@ async function openWork(page: Page, width: number) {
 const row = (page: Page) => page.locator("[data-student-tools]");
 // The bar's own Više (a phone also shows "Brzi alati" with a Više of its own); it is drawn only while a tool lives in it.
 const moreButton = (page: Page) => row(page).locator('[data-toolbar-action="more"]');
-// "⋯" opens the "Svi alati" palette; what the bar folds is listed there (group "Alatna traka") as options.
+// "⋯" opens the "Svi alati" palette; what the bar folds is listed there as options, in the sample's groups.
 const moreMenu = (page: Page) => allTools(page).dialog;
 const moreOption = (page: Page, name: RegExp) => allTools(page).list.getByRole("option", { name }).first();
 const horizontalOverflow = (page: Page) =>

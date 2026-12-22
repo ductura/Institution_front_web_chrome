@@ -5,6 +5,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import { useEscLayer } from "@/components/editor/esc-layers";
 
 import { jumpToBlock } from "../right/jump";
 import { BOOKMARK_VIEW, bookmarkPlugin } from "./bookmark-decorations";
@@ -31,6 +32,7 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [viaMore, setViaMore] = useState(false);
+  useEscLayer(open, () => setOpen(false), { popover: true, returnTo: () => anchor.current });
   const [saved, setSaved] = useState<{ work: string; marks: Bookmark[] }>();
   const [flashing, setFlashing] = useState<{ work: string; id: string } | null>(null);
   const marks = saved?.work === work ? saved.marks : NO_MARKS;

@@ -60,9 +60,9 @@ describe("comment bank: one route in the front (ARH-E7)", () => {
     expect(callers).toContain("packages/app/src/host/teacher/comment-bank/port.ts");
   });
 
-  it("the port reads, saves, changes and removes through teacher.comment-bank only", () => {
+  it("the port reads, saves, changes, removes and counts uses through teacher.comment-bank only", () => {
     const port = readFileSync(join(ROOT, "packages/app/src/host/teacher/comment-bank/port.ts"), "utf8");
     const ids = [...port.matchAll(/["'`](teacher\.[\w.-]+)["'`]/g)].map((match) => match[1]).sort();
-    expect(ids).toEqual(["teacher.comment-bank-entry.put", "teacher.comment-bank.delete", "teacher.comment-bank.get", "teacher.comment-bank.post"]);
+    expect(ids).toEqual(["teacher.comment-bank-entry.put", "teacher.comment-bank-use.post", "teacher.comment-bank.delete", "teacher.comment-bank.get", "teacher.comment-bank.post"]);
   });
 });

@@ -61,6 +61,9 @@ describe("Svi alati", () => {
     render();
     type("pronadi");
     expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    // The label the sample's name replaced is searched too, and not shown.
+    type("trazi");
+    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
     type("cuvari");
     expect(options().map((o) => o.textContent)).toEqual(["Čuvari šuma"]);
     type("zzz");

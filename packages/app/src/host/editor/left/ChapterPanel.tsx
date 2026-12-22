@@ -18,6 +18,7 @@ import { Button, Dialog, Popover, TextArea, TextField } from "@ductura/ui";
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { DUE_DAY_MAX, DUE_DAY_MIN, dueDayHr, validDueDay } from "../draft-panel/draft-model";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { addSubheading, subtreeEnd } from "./chapter-actions";
 import { ChapterHelp } from "../assist/ChapterHelp";
@@ -88,6 +89,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   }, []);
   // The deletion question and the deadline field are dialogs of their own (the sample's look), not part of the menu.
   const closeMenu = () => setMenu(false);
+  useEscLayer(menu, closeMenu, { popover: true, returnTo: () => menuAnchor.current });
   const [dueError, setDueError] = useState("");
   // The Popover does not move the focus in, and it stands after the whole outline in the tab order: on opening, the focus goes
   // to the menu's first action, so a keyboard user is in it at once. When the menu closes with the focus nowhere (an action

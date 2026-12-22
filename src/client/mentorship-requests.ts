@@ -24,18 +24,14 @@
  * (`MentorshipCall`): the page gives the contract client, tests a fake.
  */
 
+import type { ApiResult, Input } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 import type { Read } from "./submission";
 
 export type DecisionRoute = "mentorship.request-approve.post" | "mentorship.request-decline.post";
-export type MentorshipCall = (
-  id: "teacher.mentorship-requests.get" | DecisionRoute,
-  input: {
-    readonly params: { readonly requestId: string } | undefined;
-    readonly query: undefined;
-    readonly body?: { readonly reason?: string };
-  },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type MentorshipCall = <Id extends "teacher.mentorship-requests.get" | DecisionRoute>(
+  id: Id, input: Input<Id>,
+) => Promise<ApiResult<Id>>;
 
 export type MentorshipRequest = {
   readonly requestId: string;
@@ -86,7 +82,7 @@ const REASON = { type: "string", minLength: 1, maxLength: REASON_MAX } as const;
 /** teacher.mentorship-requests.get. */
 export async function readMentorshipRequests(call: MentorshipCall): Promise<Read<{ kind: "ready"; requests: MentorshipRequest[] }>> {
   try {
-    const result = await call("teacher.mentorship-requests.get", { params: undefined, query: undefined });
+    const result = await call("teacher.mentorship-requests.get", { params: undefined, query: undefined, body: undefined });
     if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
     if (result.status !== 200 || !matchesSchema(REQUESTS, result.body)) return UNKNOWN;
     const wire = (result.body as { requests: WireRequest[] }).requests;
@@ -114,7 +110,7 @@ export async function decideMentorshipRequest(call: MentorshipCall, input: Decis
   const params = { requestId };
   try {
     const result = decision === "approve"
-      ? await call("mentorship.request-approve.post", { params, query: undefined })
+      ? await call("mentorship.request-approve.post", { params, query: undefined, body: undefined })
       : await call("mentorship.request-decline.post", { params, query: undefined, body: input.reason === undefined ? {} : { reason: input.reason } });
     if (result.ok) {
       if (result.status !== 200 || !matchesSchema(decision === "approve" ? APPROVED : DECLINED, result.body)) return UNKNOWN;

@@ -33975,6 +33975,12 @@
           "minLength": 1,
           "maxLength": 1000,
           "type": "string"
+        },
+        "expectedSubmittedRevisionId": {
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "ARH-C1: submittedRevisionId of the milestone as the teacher was shown it. When the milestone was sent with another version, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "type": "integer"
         }
       }
     },
@@ -34500,6 +34506,12 @@
         "revisionDueAt": {
           "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)(?![\\s\\S])",
           "type": "string"
+        },
+        "expectedSubmittedRevisionId": {
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "ARH-C1: submittedRevisionId of the milestone as the teacher was shown it. When the milestone was sent with another version, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "type": "integer"
         }
       }
     },
@@ -75577,6 +75589,18 @@
               "type": "null"
             }
           ]
+        },
+        "expectedSubmissionId": {
+          "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -94138,6 +94162,18 @@
               "type": "null"
             }
           ]
+        },
+        "expectedSubmissionId": {
+          "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -94338,6 +94374,23 @@
                 ]
               }
             }
+          }
+        },
+        "expectedSubmissionIds": {
+          "minItems": 1,
+          "maxItems": 50,
+          "description": "ARH-C1: for each of works, in the same order and number, the live submission the teacher was shown, null when they were shown none. One work with another submission is 409 conflict for the whole call and nothing is written. Without the field nothing is compared.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -94548,6 +94601,23 @@
           "items": {
             "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
             "type": "string"
+          }
+        },
+        "expectedSubmissionIds": {
+          "minItems": 1,
+          "maxItems": 200,
+          "description": "ARH-C1: for each of documentIds, in the same order and number, the live submission the teacher was shown, null when they were shown none. Another number of them is 422. One work with another submission is 409 conflict for the whole request and nothing is published. Without the field nothing is compared.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -100003,6 +100073,11 @@
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
           "description": "ARH-C1: the live submission the teacher was shown. When the work has another one, or none, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
           "type": "string"
+        },
+        "expectedNoSubmission": {
+          "description": "ARH-C1: the teacher was shown no submission. The answer is then always 409 conflict and nothing is written: the work has a submission the teacher has not seen, or none to grade. Together with expectedSubmissionId it is 422 invalid_input. Without the field nothing is compared.",
+          "const": true,
+          "type": "boolean"
         }
       }
     },
@@ -114060,7 +114135,7 @@
     "method": "GET",
     "responses": {
       "200": {
-        "description": "the institution's rows, possibly none",
+        "description": "the institution's rows, possibly none. What is recorded: institution_onboarding (an institution was created, by the operator or by the platform's internal call), first_admin (its first administrator was appointed), alarm (an alarm was acknowledged), support_access (a problem report was handled), institution_exit (the written request for an institution's exit was recorded, a run of it was started, or, with the outcome failed, a run ended without the package) and sign_in (a one-time administration code was redeemed or refused; it concerns no institution). institution_key is reserved: nothing records it yet. Not in the log: a change of an institution's branding, an infrastructure permission granted or revoked, a change of the state of the application, and the incidents of the operations journal. Never the person appointed.",
         "headers": {
           "cache-control": {
             "schema": {
@@ -119224,7 +119299,7 @@
     },
     "responses": {
       "200": {
-        "description": "the log, possibly empty",
+        "description": "the log, possibly empty. What is recorded: institution_onboarding (an institution was created, by the operator or by the platform's internal call), first_admin (its first administrator was appointed), alarm (an alarm was acknowledged), support_access (a problem report was handled), institution_exit (the written request for an institution's exit was recorded, a run of it was started, or, with the outcome failed, a run ended without the package) and sign_in (a one-time administration code was redeemed or refused; it concerns no institution). institution_key is reserved: nothing records it yet. Not in the log: a change of an institution's branding, an infrastructure permission granted or revoked, a change of the state of the application, and the incidents of the operations journal. Never the person appointed.",
         "headers": {
           "cache-control": {
             "schema": {
@@ -126685,6 +126760,18 @@
               "maximum": 29,
               "type": "integer"
             },
+            "expectedSubmissionId": {
+              "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "question": {
               "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,2000}(?![\\s\\S])",
               "type": "string"
@@ -126764,6 +126851,18 @@
               "maximum": 29,
               "type": "integer"
             },
+            "expectedSubmissionId": {
+              "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "question": {
               "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,2000}(?![\\s\\S])",
               "type": "string"
@@ -126812,6 +126911,18 @@
               "minimum": 0,
               "maximum": 29,
               "type": "integer"
+            },
+            "expectedSubmissionId": {
+              "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "feedback": {
               "anyOf": [
@@ -130534,6 +130645,18 @@
               "type": "null"
             }
           ]
+        },
+        "expectedSubmissionId": {
+          "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -130793,6 +130916,18 @@
           "minimum": 0,
           "maximum": 9007199254740991,
           "type": "integer"
+        },
+        "expectedSubmissionId": {
+          "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written, a retry of a published revision too. Without the field nothing is compared.",
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },

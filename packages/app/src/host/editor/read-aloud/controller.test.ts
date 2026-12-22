@@ -4,7 +4,11 @@ import { clampRate, createReadAloud, type ReadAloudState } from "./controller";
 import { pickVoice, readAloudSupported, type ReadAloudHost, type SpeechUtteranceLike, type SpeechVoice } from "./support";
 
 // WEB-V20-NAGLAS-JEZGRA: invented text only; fake speechSynthesis.
-function fakeHost(voices: SpeechVoice[] = []) {
+const localHr: SpeechVoice = { lang: "hr-HR", name: "Ogledni", voiceURI: "lokalni", localService: true };
+const networkHr: SpeechVoice = { lang: "hr-HR", name: "Mrežni", voiceURI: "mrezni", localService: false };
+const localEn: SpeechVoice = { lang: "en-US", name: "En", voiceURI: "en", localService: true };
+
+function fakeHost(voices: SpeechVoice[] = [localHr]) {
   let paused = false; // like a real synthesiser, cancel() and speak() do not clear it
   const spoken: (SpeechUtteranceLike & { text: string })[] = [];
   const calls: string[] = [];
@@ -33,12 +37,13 @@ describe("support", () => {
     expect(readAloudSupported({ speechSynthesis: fakeHost().host.speechSynthesis })).toBe(false);
     expect(readAloudSupported(fakeHost().host)).toBe(true);
   });
-  it("prefers hr-HR, then any hr, else falls back with a flag", () => {
-    const en = { lang: "en-US", name: "En", voiceURI: "en" };
-    const hr = { lang: "hr-HR", name: "Hr", voiceURI: "hr" };
-    expect(pickVoice([en, hr])).toEqual({ voice: hr, fallback: false });
-    expect(pickVoice([en, { lang: "hr", name: "x", voiceURI: "x" }]).fallback).toBe(false);
-    expect(pickVoice([en])).toEqual({ voice: null, fallback: true });
+  it("picks only local Croatian voices: hr-HR first, never a network or foreign one", () => {
+    const regional = { lang: "hr", name: "x", voiceURI: "x", localService: true };
+    expect(pickVoice([localEn, regional, localHr])).toBe(localHr);
+    expect(pickVoice([networkHr, regional])).toBe(regional);
+    expect(pickVoice([networkHr, localHr], "mrezni")).toBe(localHr); // a stored choice of a network voice is ignored
+    expect(pickVoice([networkHr, localEn])).toBeNull();
+    expect(pickVoice([{ lang: "hr-HR", name: "?", voiceURI: "?" }])).toBeNull(); // unknown origin is not local
   });
 });
 
@@ -68,8 +73,7 @@ describe("createReadAloud", () => {
   });
 
   it("reads chunk by chunk in order with start/end callbacks, hr-HR voice and rate", () => {
-    const hr = { lang: "hr-HR", name: "Hr", voiceURI: "hr" };
-    const f = fakeHost([hr]);
+    const f = fakeHost([networkHr, localHr]);
     const log: string[] = [];
     const finished = vi.fn();
     const c = createReadAloud({
@@ -80,7 +84,7 @@ describe("createReadAloud", () => {
     expect(c.start("Prva. Druga.")).toBe(true);
     expect(c.state).toBe("reading");
     expect(f.spoken).toHaveLength(1);
-    expect(f.spoken[0]).toMatchObject({ text: "Prva.", lang: "hr-HR", rate: 1.25, voice: hr });
+    expect(f.spoken[0]).toMatchObject({ text: "Prva.", lang: "hr-HR", rate: 1.25, voice: localHr });
     f.spoken[0]?.onstart?.();
     f.endCurrent();
     expect(f.spoken.map((u) => u.text)).toEqual(["Prva.", "Druga."]);
@@ -89,15 +93,32 @@ describe("createReadAloud", () => {
     expect(log).toEqual(["start0:Prva.", "end0", "start1:Druga.", "end1"]);
     expect(finished).toHaveBeenCalledWith("completed");
     expect(c.state).toBe("idle");
-    expect(c.voiceFallback).toBe(false);
+    expect(c.voiceMissing).toBe(false);
   });
 
-  it("uses the default voice with a note flag when there is no hr-HR voice", () => {
-    const f = fakeHost([{ lang: "en-US", name: "En", voiceURI: "en" }]);
+  it.each([
+    ["only a network Croatian voice", [networkHr]],
+    ["only a local foreign voice", [localEn]],
+    ["no voice", []],
+  ])("speaks nothing with %s", (_name, voices) => {
+    const f = fakeHost(voices);
     const c = createReadAloud({}, f.host);
-    c.start("Tekst.");
-    expect(f.spoken[0]?.voice).toBeNull();
-    expect(c.voiceFallback).toBe(true);
+    expect(c.start("Tekst.")).toBe(false);
+    expect(c.voiceMissing).toBe(true);
+    expect(c.state).toBe("idle");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("stops instead of using the default voice when the local voice disappears mid-reading", () => {
+    const voices = [localHr];
+    const f = fakeHost(voices);
+    const finished = vi.fn();
+    const c = createReadAloud({ onFinish: finished }, f.host);
+    c.start("Prva. Druga.");
+    voices.splice(0, 1, networkHr);
+    f.endCurrent();
+    expect(f.spoken).toHaveLength(1);
+    expect(finished).toHaveBeenCalledWith("failed");
   });
 
   it("pauses, resumes and stops", () => {

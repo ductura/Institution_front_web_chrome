@@ -1,7 +1,7 @@
 "use client";
 
 import { saveStateContent, type SaveStateName } from "@ductura/ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { pluralHr } from "../../lib/i18n/hr";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
@@ -11,6 +11,7 @@ import { editorCommandsHr } from "./commands/messages.hr";
 import packageStyles from "./PackageBar.module.css";
 import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
+import { ScopeNoteMirror } from "./stats-note";
 import styles from "./StatusBar.module.css";
 
 /**
@@ -244,8 +245,8 @@ export default function StatusBar({
       : save === null ? <Chip text={idleText ?? t.workspace.statusNoJournal} dot="local" live={!calm} />
       : activeChip(save);
     return (
-      <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
-        scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
+      <PackageBar readOnly={readOnly} words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
+        scope={length?.range ? scope : null} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
     );
   }
   return (
@@ -268,7 +269,6 @@ export default function StatusBar({
 }
 
 const words = (n: number) => `${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`;
-const MORE = "Više o stanju rada";
 
 /** Package icons (lucide, ISC): a bar chart and a graduation cap, 16 px. */
 const Icon = ({ d }: { d: readonly string[] }) => (
@@ -297,11 +297,14 @@ function StatusShortcut({ dialog, label, icon, children }: {
 }
 
 /**
- * STUD-3 (package `bottom()`): the status bar as the student package draws it. At the left the word count with its bar
- * icon, a rule and the profile label; at the right `zoom` (text size, theme and export, supplied by the host); the rest
- * (save state, "Što se bilježi", "Poruka sebi", what is left to check, the range, the selection) is in "..." at the very end.
+ * STUD-3 (package `bottom()`, public/ogledni-rad `bottom()`): the status bar as the sample draws it. At the left the word count
+ * with its bar icon, a rule and the profile label; at the right `zoom` (text size, theme and export, supplied by the host).
+ * Nothing else is drawn (22. 12. 2026): the sample has no "Više o stanju rada". What it held is reached elsewhere: the save
+ * state in the top bar's "Spremanje", the scope line and the selected words in "Statistika rada" (mirrored through stats-note),
+ * "Poruka sebi", the page jump and "Što se bilježi" in the tool row's menus, what is left to check in Provjera.
+ * `children` and `trailing` are the hosts of those dialogs (they draw no button of their own here).
  */
-function PackageBar({ words: count, chip, said, zoom, profile, afterSave, trailing, scope, announce, children }: {
+function PackageBar({ words: count, chip, said, zoom, profile, trailing, scope, announce, readOnly, children }: {
   words: number | null;
   chip: ReactNode;
   said: string | null;
@@ -311,24 +314,13 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
   trailing?: ReactNode;
   scope: string | null;
   announce: ReactNode;
+  readOnly: boolean;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const lekta = useDialogOffered("lekta");
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || (e.target instanceof Element && e.target.closest("dialog[open]"))) return;
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
-  }, [open]);
   return (
     <footer className={packageStyles.bar} aria-label={t.workspace.status} data-status-bar="package">
+      <ScopeNoteMirror text={scope} />
       <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
         icon={<Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />} />
       <i className={packageStyles.rule} aria-hidden="true" />
@@ -336,25 +328,13 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
         icon={<Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />}>
         {profile ? <><span className={packageStyles.profile}>{profile}</span> Lekta</> : null}
       </StatusShortcut>
+      {/* A work that is read only says so here; otherwise the save state is the top bar's (the chip stays in the page, hidden). */}
+      {readOnly ? <span className={packageStyles.stat}>{chip}</span> : <div hidden data-status-details="">{chip}</div>}
       {said === null ? null : <span className={packageStyles.said} role="status">{said}</span>}
       {announce}
-      {scope === null ? null : <span className={packageStyles.scope}>{scope}</span>}
+      <span className={packageStyles.hosts}>{children}{trailing}</span>
       <span className={packageStyles.grow} />
       <span className={packageStyles.right}>{zoom}</span>
-      <div className={packageStyles.more} ref={root} onBlur={(event) => {
-        // A page jump deliberately moves focus to the reading surface, outside the status menu.
-        if (event.relatedTarget instanceof Element && event.relatedTarget.hasAttribute("data-work-scroll")) setOpen(false);
-      }}>
-        <button type="button" className={packageStyles.moreButton} aria-haspopup="true" aria-expanded={open} aria-label={MORE} title={MORE} onClick={() => setOpen(!open)}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
-        </button>
-        <div className={packageStyles.pop} hidden={!open}>
-          {chip}
-          {children}
-          {afterSave}
-          {trailing}
-        </div>
-      </div>
     </footer>
   );
 }

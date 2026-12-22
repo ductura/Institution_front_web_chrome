@@ -24,9 +24,9 @@ export type ReadAloudCallbacks = {
 
 export type ReadAloudController = {
   readonly state: ReadAloudState;
-  /** True when no hr-HR voice exists and the default voice is used (the UI shows a note). Known after `start`. */
-  readonly voiceFallback: boolean;
-  /** Returns false (and speaks nothing) when unsupported or the text is empty. Replaces any reading in progress. */
+  /** True when the last `start` was refused because the device has no local Croatian voice (the UI says so). */
+  readonly voiceMissing: boolean;
+  /** Returns false (and speaks nothing) when unsupported, the text is empty or there is no local Croatian voice. Replaces any reading in progress. */
   start(text: string): boolean;
   pause(): void;
   resume(): void;
@@ -45,10 +45,11 @@ export function createReadAloud(
   const supported = readAloudSupported(host);
   let state: ReadAloudState = supported ? "idle" : "unsupported";
   let rate = clampRate(initialRate);
-  let voiceFallback = false;
+  let voiceMissing = false;
   let queue: Chunk[] = [];
   let index = 0;
   let generation = 0;
+  host.speechSynthesis?.getVoices?.(); // some browsers load the list only after it is first asked for
 
   const setState = (next: ReadAloudState) => {
     if (state === next) return;
@@ -73,9 +74,9 @@ export function createReadAloud(
     const utterance: SpeechUtteranceLike = new Utterance(chunk.text);
     utterance.lang = READ_ALOUD_LANG;
     utterance.rate = rate;
-    const { voice, fallback } = pickVoice(synth.getVoices(), preferredVoice());
-    voiceFallback = fallback;
-    if (voice) utterance.voice = voice;
+    const voice = pickVoice(synth.getVoices(), preferredVoice());
+    if (!voice) return finish("failed"); // the local voice is gone: never fall back to the browser's default
+    utterance.voice = voice;
     utterance.onstart = () => { if (mine === generation) callbacks.onChunkStart?.(chunk, index); };
     utterance.onend = () => {
       if (mine !== generation) return; // cancelled or replaced: the old reading must stay silent
@@ -91,12 +92,17 @@ export function createReadAloud(
 
   return {
     get state() { return state; },
-    get voiceFallback() { return voiceFallback; },
+    get voiceMissing() { return voiceMissing; },
     get rate() { return rate; },
     start(text) {
+      voiceMissing = false;
       if (!supported) return false;
       const chunks = splitIntoChunks(text);
       if (chunks.length === 0) return false;
+      if (!pickVoice(host.speechSynthesis?.getVoices() ?? [], preferredVoice())) {
+        voiceMissing = true;
+        return false;
+      }
       generation += 1; // invalidates callbacks of the previous reading
       host.speechSynthesis?.cancel();
       host.speechSynthesis?.resume(); // cancel() and speak() keep a paused synthesiser paused

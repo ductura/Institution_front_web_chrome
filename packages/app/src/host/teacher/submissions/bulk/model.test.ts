@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
-import { bulkFilePath, isBulkHref, requestBulkLink } from "./contract";
+import { type BulkCall, bulkFilePath, isBulkHref, requestBulkLink } from "./contract";
 import { ASSIGNMENT, TOKEN, fakeBulkServer } from "./fake-port";
 import { bulkText } from "./messages.hr";
 import { requestFailure, viewOf } from "./model";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const NOW = new Date("2026-12-01T10:00:00.000Z");
-const answer = (body: unknown, status = 201) => async () => ({ ok: true as const, status, body });
+const answer = (body: unknown, status = 201) => stubCall<BulkCall>(async () => ({ ok: true, status, body }));
 const good = { format: "pdf", downloadPath: `${bulkFilePath(ASSIGNMENT, "pdf")}?token=${TOKEN}`, expiresAt: "2026-12-01T12:00:00.000Z" };
 
 describe("bulk download of submissions (WEB-1902, WEB-2004)", () => {

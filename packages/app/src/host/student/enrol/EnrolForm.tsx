@@ -9,7 +9,7 @@ import { courseHref } from "./course-read.ts";
 import { enroll, type EnrollResult } from "./enroll.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
-import { QR_LINK_MAX, extractEnrolCode } from "./code";
+import { QR_LINK_MAX, extractEnrolCode } from "../../shared/enrol-code";
 import type { PreviewCourse } from "./confirm";
 import fields from "../../shared/form/form-fields.module.css";
 import styles from "./Enrol.module.css";
