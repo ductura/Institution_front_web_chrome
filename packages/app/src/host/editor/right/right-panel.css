@@ -144,12 +144,12 @@
 .mentor-tab__ask svg { flex: none; }
 .mentor-tab__people { margin-inline: 8.5px; color: var(--ink-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { order: -4; display: flex; align-items: center; gap: 11px; padding: 14px 0 17px; margin: 0; border: 0; border-radius: 0; background: none; }
-.mentor-tab__avatar { display: grid; place-items: center; flex: none; inline-size: 38px; block-size: 38px; border-radius: 50%; background: linear-gradient(130deg, #f3e5c4, #bea78b); color: #372f23; font: 560 .9rem var(--ff-ui); }
+.mentor-tab__avatar { display: grid; place-items: center; flex: none; inline-size: 38px; block-size: 38px; border-radius: 50%; background: linear-gradient(130deg, #f3e5c4, #bea78b); color: #372f23; font: 560 .9rem var(--ff-ui); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write { display: grid; place-items: center; flex: none; inline-size: 35px; min-block-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write:hover { color: var(--accent); background: none; }
 .mentor-tab__who { display: grid; min-inline-size: 0; flex: 1; line-height: 1.48; }
 .mentor-tab__who b { font: 600 .91rem/1.48 var(--ff-ui); }
-.mentor-tab__who small { margin: 0; color: var(--ink-3); font-size: .84rem; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__who small { margin: 0; color: var(--ink-3); font-size: .84rem; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots:hover { color: var(--accent); }
 /* The sample's two icon buttons: "Konzultacije" in the heading (the old people icon) and "Zapisnici konzultacija" in the person row. */
