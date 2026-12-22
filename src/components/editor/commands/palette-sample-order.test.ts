@@ -39,8 +39,8 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
   });
 
   it("lists Pisanje in the sample's order, our headings after", () => {
-    expect(labelsOf("Pisanje").slice(0, 9)).toEqual(["Stil i poravnanje", "Struktura", "Novo poglavlje", "Naslov i profil", "Redoslijed poglavlja",
-      "Označi mjesto", "Spremi isječak", "Varijante odlomka", "Diktiranje"]);
+    expect(labelsOf("Pisanje").slice(0, 8)).toEqual(["Stil i poravnanje", "Struktura", "Novo poglavlje", "Naslov i profil", "Redoslijed poglavlja",
+      "Označi mjesto", "Spremi isječak", "Varijante odlomka"]);
   });
 
   it("opens every other group with the sample's entries, in its order and with its names", () => {

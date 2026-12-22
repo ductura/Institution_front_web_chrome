@@ -11,7 +11,7 @@ export const configMessages = {
   effectiveFrom: "na snazi od {date}",
   readOnlyVersion: "Samo za čitanje",
   citationStyle: "Stil citiranja",
-  citationStyleValue: "FPZG",
+  citationStyleLink: "Uređuje se u zadanim postavkama fakulteta",
   workLanguages: "Jezici rada",
   workLanguagesHint: "Odaberite jezike na kojima se rad smije pisati.",
   languages: { hr: "hrvatski", en: "engleski" },

@@ -15,6 +15,7 @@ import type { readSourceNotes } from "@/client/source-notebook";
 
 import { loadNotebook } from "../source-notebook/notebook";
 import { pasteSourceHr as t } from "./messages.hr";
+import { markDucturaCopy } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { citeAfterPaste, MIN_WORDS, recognizePaste, wordCount, type Recognised } from "./paste-source";
 import styles from "./PasteSource.module.css";
 
@@ -30,6 +31,19 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
   const [offer, setOffer] = useState<Offer | null>(null);
   const [note, setNote] = useState<"added" | "failed" | null>(null);
   const live = useRef(true);
+
+  // PASTE-IZVOR: a copy or cut from this work carries the work's id, so a later paste can name it.
+  // These listeners are added after the editor's own, which has already filled the clipboard.
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const mark = (event: ClipboardEvent) => markDucturaCopy(event, documentId);
+    dom.addEventListener("copy", mark);
+    dom.addEventListener("cut", mark);
+    return () => {
+      dom.removeEventListener("copy", mark);
+      dom.removeEventListener("cut", mark);
+    };
+  }, [editor, documentId]);
 
   useEffect(() => {
     live.current = true;

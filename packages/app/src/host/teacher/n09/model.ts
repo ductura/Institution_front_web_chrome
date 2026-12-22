@@ -24,9 +24,9 @@ export const stepDelay = (speed: Speed): number => 120 / speed;
 export const parseSpeed = (value: string): Speed => SPEEDS.find((s) => String(s) === value) ?? DEFAULT_SPEED;
 
 /** The source as the prototype names it; sources it has no word for keep the app's own wording. */
-export function sourceTag(source: EvidenceSourceV2): { text: string; typed: boolean } {
+export function sourceTag(source: EvidenceSourceV2, pasteExternal?: ReplayPlayerChange["pasteExternal"]): { text: string; typed: boolean } {
   if (source === "editor") return { text: m.sourceTyped, typed: true };
-  if (source === "paste") return { text: m.sourcePasted, typed: false };
+  if (source === "paste") return { text: pasteExternal ? m.sourcePastedFrom[pasteExternal] : m.sourcePasted, typed: false };
   return { text: sourceLabel(source), typed: false };
 }
 

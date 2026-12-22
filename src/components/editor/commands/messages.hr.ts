@@ -54,8 +54,6 @@ export const editorCommandsHr = {
   prevComment: "Prethodni komentar",
   commentStepReason: "koraci su u kartici Komentari",
   sheetToc: "Sadržaj na listu",
-  dictate: "Diktiraj",
-  dictateHint: "pišite govorom",
   sidebar: "bočna traka",
   tabSources: "Izvori",
   tabComments: "Mentor",
