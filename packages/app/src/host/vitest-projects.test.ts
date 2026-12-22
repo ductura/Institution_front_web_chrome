@@ -11,8 +11,12 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const projects = (config as unknown as { test: { projects: Project[] } }).test.projects.map((project) => project.test);
 // The visual comparison tool has its own runner: its workflow runs these with `node --test`.
 const VIZ_WORKFLOW = readFileSync(resolve(ROOT, "../../.github/workflows/viz-usporedba.yml"), "utf8");
-const runsInVizWorkflow = (file: string) => VIZ_WORKFLOW.split("\n").some((line) => line.includes("run: node --test ") && line.split(/\s+/).includes(`packages/app/${file}`));
-const hits = (file: string, patterns: readonly string[] = []) => patterns.some((pattern) => matchesGlob(file, pattern));
+const vizArguments = new Set(VIZ_WORKFLOW.split("\n").filter((line) => line.includes("run: node --test ")).flatMap((line) => line.split(/\s+/)));
+const runsInVizWorkflow = (file: string) => vizArguments.has(`packages/app/${file}`);
+// Most patterns are plain file paths. Glob matching costs far more than comparing text, and with every file
+// against every pattern it took longer than a test may take on a busy machine.
+const isGlob = (pattern: string) => /[*?{}[\]()!+@\\]/.test(pattern);
+const hits = (file: string, patterns: readonly string[] = []) => patterns.some((pattern) => (isGlob(pattern) ? matchesGlob(file, pattern) : pattern === file));
 const projectsOf = (file: string) => projects.filter((p) => hits(file, p.include) && !hits(file, p.exclude)).map((p) => p.name);
 
 test("every unit test file belongs to exactly one vitest project", () => {
