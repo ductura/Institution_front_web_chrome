@@ -18,8 +18,8 @@ export type ControlProps = { id: string; "aria-describedby": string; "aria-inval
  */
 export function SettingRow({ settingKey, meta, control, wide = false, fixed = false, busy = false, busyText, note, reset, save }: {
   settingKey: string; meta: ReactNode; control: (props: ControlProps) => ReactNode;
-  /** A control that names its value (a list of choices) is wider than one that holds a number. */
-  wide?: boolean; fixed?: boolean; busy?: boolean; busyText: string; note: RowNote | null; reset?: Action | undefined; save?: Action | undefined;
+  /** A control that names its value (a list of choices) is wider than one that holds a number; "names" fits long names. */
+  wide?: boolean | "names"; fixed?: boolean; busy?: boolean; busyText: string; note: RowNote | null; reset?: Action | undefined; save?: Action | undefined;
 }) {
   const id = useId();
   const bad = note?.tone === "bad";

@@ -71,8 +71,9 @@ export function parseInteger(row: Pick<SettingRow, "min" | "max">, text: string)
 }
 
 /**
- * Keys this page does not offer, because a change would be saved and have no effect. E-mail notifications are held
- * until after the pilot (P-17 / NZ-9); the server only stores the three keys for messages, and no list reads the page size.
+ * Keys neither this page nor the faculty's defaults offer, because a change would be saved and have no effect. E-mail
+ * notifications are held until after the pilot (P-17 / NZ-9); the server only stores the three keys for messages, and
+ * no list reads the page size.
  */
 export const HELD_KEYS: readonly string[] = ["notifications.email", "messages.notify", "messages.read_receipts", "messages.enter_sends", "view.page_size"];
 /**
@@ -85,7 +86,7 @@ const HELD_PREFIXES: readonly string[] = [
 ];
 /** A teacher's own keys stand in the profile's settings; the server refuses them (422) to an account without that role. */
 const TEACHER_PREFIX = "teacher.";
-const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
+export const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
 
 /** The network keys of a level: the only ones this page offers at the institution's level. */
 export function networkRows(rows: readonly SettingRow[]): SettingRow[] {

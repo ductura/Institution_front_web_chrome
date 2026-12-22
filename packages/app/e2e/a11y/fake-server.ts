@@ -21,6 +21,8 @@ const assignmentVectors = read("../../../../src/components/student/fixtures/stud
 };
 const assignments = assignmentVectors.vectors.find((v) => v.name === "ready")!.response.body;
 const teacher = read("../fixtures/teacher.json") as Record<string, unknown>;
+const contractVectors = read("../../../../src/client/migration-contract-vectors.generated.json") as { route: string; name: string; response: { body?: unknown } }[];
+const SETTINGS_CATALOGUE = contractVectors.find((v) => v.route === "settings.catalogue.get" && v.name === "catalogue")!.response.body;
 
 const STATUS = {
   checkedAt: "2026-11-20T08:30:00Z",
@@ -50,6 +52,8 @@ export async function fakeServer(page: Page, role: Role) {
     { origin: "pasted_unknown", thresholdPercent: 15, strictness: "soft" },
     { origin: "assistant_inserted", thresholdPercent: 10, strictness: "hard" },
   ] })));
+  await page.route("**/api/v1/settings/catalogue", (route) => route.fulfill(json(SETTINGS_CATALOGUE)));
+  await page.route("**/api/v1/settings/values?level=institution", (route) => route.fulfill(json({ level: "institution", course: null, values: [], inherited: [] })));
   await page.route("**/api/v1/teacher/mentorships", (route) => route.fulfill(json(teacher["teacher.mentorships.get"])));
   await page.route("**/api/v1/auth/login**", (route) => route.fulfill({
     status: 200, contentType: "text/html; charset=utf-8",
