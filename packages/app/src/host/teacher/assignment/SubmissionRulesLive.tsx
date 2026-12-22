@@ -58,7 +58,7 @@ export default function SubmissionRulesLive({ assignmentId, client }: { assignme
     if (outcomes.includes("signedOut")) return goToSignIn(appHref(base, here));
     if (outcomes.every((outcome) => outcome === "set")) { setSaved(edit); setNote({ tone: "status", text: l.saved }); return; }
     // Read again: one switch may have been saved while the other was not.
-    setNote({ tone: "alert", text: l.notSaved });
+    setNote({ tone: "alert", text: outcomes.includes("unconfirmed") ? l.unconfirmed : l.notSaved });
     setAttempt((n) => n + 1);
   }
 

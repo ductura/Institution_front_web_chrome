@@ -60,7 +60,7 @@ describe("SubmissionRulesLive (NZ-4)", () => {
     await radio("live-withdrawal", "off");
     await act(async () => { button(l.save).click(); });
     await act(async () => { button(l.confirm).click(); });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.notSaved);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.unconfirmed);
     expect(document.body.textContent).not.toContain(l.saved);
     expect(client.mock.calls.filter(([id]) => id === "teacher.submission-withdrawal.get").length).toBe(2);
   });
@@ -92,7 +92,7 @@ describe("SubmissionRulesLive (NZ-4)", () => {
     await radio("live-late", "no");
     await act(async () => { button(l.save).click(); });
     await act(async () => { button(l.confirm).click(); });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.notSaved);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(l.unconfirmed);
     expect(client.mock.calls.filter(([id]) => id === "teacher.assignment-late-submission.get").length).toBe(2);
   });
 

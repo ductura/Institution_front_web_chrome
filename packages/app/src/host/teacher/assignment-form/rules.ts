@@ -5,6 +5,8 @@
 // names the value that was sent (B-6).
 import type { createApi } from "@/client/api";
 
+import { writeOutcome } from "../../shared/actions/write-outcome";
+
 export type Call = ReturnType<typeof createApi>;
 export type Group = { readonly id: string; readonly name: string };
 export type GroupsRead = { readonly kind: "ready"; readonly groups: readonly Group[] } | { readonly kind: "unavailable" };
@@ -61,17 +63,20 @@ export function groupsMissing(groups: GroupsRead | null, choices: RuleChoices): 
   return groups?.kind === "ready" && groups.groups.length > 0 && (choices.groupIds ?? []).length === 0;
 }
 
-export type SwitchOutcome = "set" | "failed" | "signedOut";
+export type SwitchOutcome = "set" | "failed" | "signedOut" | "unconfirmed";
 export type RuleName = "withdrawal" | "declaration" | "late";
+/** A rule that was surely not set, or one whose write has no certain answer. */
+export type RuleFailure = RuleName | `${RuleName}Unconfirmed`;
 
 /** teacher.submission-withdrawal.post: set only when the answer repeats the value sent. */
 export async function setWithdrawal(call: Call, assignmentId: string, allowed: boolean): Promise<SwitchOutcome> {
   try {
     const result = await call("teacher.submission-withdrawal.post", { params: { assignmentId }, query: undefined, body: { allowed } });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : "failed";
-    return result.body.allowed === allowed ? "set" : "failed";
+    return result.body.allowed === allowed ? "set" : "unconfirmed";
   } catch {
-    return "failed";
+    return "unconfirmed";
   }
 }
 
@@ -79,10 +84,11 @@ export async function setWithdrawal(call: Call, assignmentId: string, allowed: b
 export async function setDeclarationRequired(call: Call, assignmentId: string, required: boolean): Promise<SwitchOutcome> {
   try {
     const result = await call("teacher.declaration-required.put", { params: { assignmentId }, query: undefined, body: { required } });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : "failed";
-    return result.body.required === required ? "set" : "failed";
+    return result.body.required === required ? "set" : "unconfirmed";
   } catch {
-    return "failed";
+    return "unconfirmed";
   }
 }
 
@@ -90,20 +96,24 @@ export async function setDeclarationRequired(call: Call, assignmentId: string, r
 export async function setLateSubmission(call: Call, assignmentId: string, allowed: boolean): Promise<SwitchOutcome> {
   try {
     const result = await call("institution.assignment-late-submission.put", { params: { assignmentId }, query: undefined, body: { lateSubmissionAllowed: allowed } });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : "failed";
-    return result.body.lateSubmissionAllowed === allowed ? "set" : "failed";
+    return result.body.lateSubmissionAllowed === allowed ? "set" : "unconfirmed";
   } catch {
-    return "failed";
+    return "unconfirmed";
   }
 }
 
-/** The switches of a new assignment, set one by one; returns the ones that failed. */
-export async function applyRules(call: Call, assignmentId: string, choices: RuleChoices): Promise<RuleName[]> {
-  const failed: RuleName[] = [];
-  if (choices.lateAllowed !== defaultChoices.lateAllowed && (await setLateSubmission(call, assignmentId, choices.lateAllowed)) !== "set") failed.push("late");
-  if (choices.withdrawal !== defaultChoices.withdrawal && (await setWithdrawal(call, assignmentId, choices.withdrawal)) !== "set") failed.push("withdrawal");
+/** The switches of a new assignment, set one by one; returns the ones that failed or have no certain answer. */
+export async function applyRules(call: Call, assignmentId: string, choices: RuleChoices): Promise<RuleFailure[]> {
+  const failed: RuleFailure[] = [];
+  const note = (name: RuleName, outcome: SwitchOutcome) => {
+    if (outcome !== "set") failed.push(outcome === "unconfirmed" ? `${name}Unconfirmed` : name);
+  };
+  if (choices.lateAllowed !== defaultChoices.lateAllowed) note("late", await setLateSubmission(call, assignmentId, choices.lateAllowed));
+  if (choices.withdrawal !== defaultChoices.withdrawal) note("withdrawal", await setWithdrawal(call, assignmentId, choices.withdrawal));
   // The form defaults to required, but the server defaults to optional. Persist either choice.
-  if ((await setDeclarationRequired(call, assignmentId, choices.declarationRequired)) !== "set") failed.push("declaration");
+  note("declaration", await setDeclarationRequired(call, assignmentId, choices.declarationRequired));
   return failed;
 }
 

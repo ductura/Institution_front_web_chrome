@@ -22,7 +22,7 @@ import { PracticeField } from "./PracticeField";
 import { PurposeReasonsField } from "./PurposeReasonsField";
 import { QuestionField, checkQuestion, normalizeQuestion, saveQuestion, type QuestionOutcome } from "./QuestionField";
 import { SubmissionRules, seesLine } from "./SubmissionRules";
-import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleName } from "./rules";
+import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
 import { assignmentFormHr as f, declarationQuestionHr as questionHr, documentKindHr, templateFieldHr } from "./messages.hr";
 import { readOutline, saveTemplate, TemplateField, type LoadOutline, type TemplateOutcome } from "./TemplateField";
 import { rubricFormHr } from "../rubric/messages.hr";
@@ -53,7 +53,7 @@ type SaveRubric = (assignmentId: string, rubric: Rubric) => Promise<SaveOutcome>
 type SaveQuestion = (assignmentId: string, question: string) => Promise<QuestionOutcome>;
 type SaveTemplate = (assignmentId: string, use: boolean) => Promise<TemplateOutcome>;
 const loadOutlineDefault: LoadOutline = (workType) => readOutline(createApi() as Call, workType);
-type ApplyRules = (assignmentId: string, choices: RuleChoices) => Promise<RuleName[]>;
+type ApplyRules = (assignmentId: string, choices: RuleChoices) => Promise<RuleFailure[]>;
 type FormDraft = AssignmentDraft & { practice?: boolean; documentKind?: DocumentKind };
 type Navigate = (href: string) => void;
 /** Every navigation out of a page goes through the client's one exit (no-direct-api). */
@@ -119,7 +119,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const [failure, setFailure] = useState<string | null>(null);
   const [choices, setChoices] = useState<RuleChoices>(defaultChoices);
   const [groups, setGroups] = useState<GroupsRead | null>(null);
-  const [ruleFailures, setRuleFailures] = useState<RuleName[]>([]);
+  const [ruleFailures, setRuleFailures] = useState<RuleFailure[]>([]);
   const [rubric, setRubric] = useState<Rubric>([]);
   const [rubricErrors, setRubricErrors] = useState<RubricErrors | undefined>(undefined);
   // "Take over a rubric" is reading another assignment: the review and the publishing wait until the criteria are final.
@@ -244,10 +244,10 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       // Withdrawal and the declaration are switches of the new assignment: set after the create answer, each by its route.
       const id = result.kind === "available" ? result.id : null;
       if (id !== null) markPublishCreated(session, course.id, recovery.id, id);
-      const rules = id === null ? [] : await (setRules ?? ((assignmentId, picked) => applyRules(createApi() as Call, assignmentId, picked)))(id, choices).catch((): RuleName[] => ["late", "withdrawal", "declaration"]);
-      const rubricDone: SaveOutcome = id === null ? "none" : await (setRubricFor ?? ((assignmentId, picked) => saveRubric(createApi() as Call, assignmentId, picked)))(id, rubric).catch((): SaveOutcome => "failed");
-      const templateDone: TemplateOutcome = id === null ? "none" : await (setTemplateFor ?? ((assignmentId, use) => saveTemplate(createApi() as Call, assignmentId, use)))(id, useTemplate).catch((): TemplateOutcome => "failed");
-      const questionDone: QuestionOutcome = id === null ? "none" : await (setQuestionFor ?? ((assignmentId, text) => saveQuestion(createApi() as Call, assignmentId, text, { skipEmpty: true })))(id, question).catch((): QuestionOutcome => "failed");
+      const rules = id === null ? [] : await (setRules ?? ((assignmentId, picked) => applyRules(createApi() as Call, assignmentId, picked)))(id, choices).catch((): RuleFailure[] => ["lateUnconfirmed", "withdrawalUnconfirmed", "declarationUnconfirmed"]);
+      const rubricDone: SaveOutcome = id === null ? "none" : await (setRubricFor ?? ((assignmentId, picked) => saveRubric(createApi() as Call, assignmentId, picked)))(id, rubric).catch((): SaveOutcome => "unconfirmed");
+      const templateDone: TemplateOutcome = id === null ? "none" : await (setTemplateFor ?? ((assignmentId, use) => saveTemplate(createApi() as Call, assignmentId, use)))(id, useTemplate).catch((): TemplateOutcome => "unconfirmed");
+      const questionDone: QuestionOutcome = id === null ? "none" : await (setQuestionFor ?? ((assignmentId, text) => saveQuestion(createApi() as Call, assignmentId, text, { skipEmpty: true })))(id, question).catch((): QuestionOutcome => "unconfirmed");
       setRuleFailures(rules);
       setRubricOutcome(rubricDone);
       setTemplateOutcome(templateDone);
