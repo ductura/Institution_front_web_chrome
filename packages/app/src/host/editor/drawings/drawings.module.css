@@ -16,3 +16,5 @@
 .version .actions { margin-block-start: 14px; }
 /* The package hides the native file input behind its button; the window's rule for inputs would stretch it past the edge. */
 :global(:root[data-editor-look]) .form .file input[type=file] { width: 1px; padding: 0; border: 0; }
+/* .field makes its spans blocks with the look of a label; the span of the file input keeps the package's row and gap. */
+:global(:root[data-editor-look]) .form .file > span:has(> input[type=file]) { display: flex; margin: 0; font-size: inherit; font-weight: inherit; }

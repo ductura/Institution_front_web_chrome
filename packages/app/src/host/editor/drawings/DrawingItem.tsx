@@ -37,7 +37,7 @@ function Action({ look, busy = false, expanded, onClick, children }: { look: Ite
     : <Button tone="secondary" size="small" busy={busy} busyLabel={t.downloading} aria-expanded={expanded} onClick={onClick}>{children}</Button>;
 }
 
-/** The preview of one version drawn on a canvas: the page's policy allows no `data:` or `blob:` address for an <img>. */
+/** The preview of one version drawn on a canvas: the page's policy lets an <img> load only from our own address. */
 function Preview({ drawing, version, preview, onSignedOut }: { drawing: Drawing; version: Version } & Pick<ItemProps, "preview" | "onSignedOut">) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"loading" | "none" | "image">("loading");
