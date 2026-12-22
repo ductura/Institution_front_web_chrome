@@ -30,7 +30,6 @@ const sourceFiles = (dir: string): string[] =>
 
 const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "student/WorkEditorPage.tsx": ["teacher/n09/entry"],
-  "student/course-stages/CourseStages.tsx": ["teacher/work-milestones/model"],
   "student/mentorship-request/MentorshipRequestPage.dom.test.ts": ["teacher/mentorships/StudentSubstitutes"],
   "student/mentorship-request/MentorshipRequestPage.tsx": [
     "teacher/key-dates/KeyDates",
