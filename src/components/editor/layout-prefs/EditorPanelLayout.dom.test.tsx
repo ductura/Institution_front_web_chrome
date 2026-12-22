@@ -371,3 +371,59 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     expect(document.querySelector("dialog[open] textarea")).not.toBeNull();
   });
 });
+
+describe("EditorPanelLayout: host restrictions take precedence over preferences", () => {
+  function teacher(at: number) {
+    width = at;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    roots.push(root);
+    return (sources: boolean) => act(() => root.render(
+      <EditorPanelLayout title="Ogledni seminar" header={null} tools={<span>Čitanje</span>} toolsInHeader
+        readOnly status={null} leftSections={{ workTitle: "Ogledni seminar" }}
+        rightGroups={sources ? ["comments", "sources", "review", "work"] : ["comments", "review", "work"]}
+        rightSections={{ mentorTab: false, comments: <DraftReply /> }}>
+        <p>Ogledni tekst.</p>
+      </EditorPanelLayout>));
+  }
+
+  const settings = () => document.querySelectorAll<HTMLButtonElement>('button[aria-label="Prilagodi desni panel"]');
+
+  it("offers one settings button outside teacher comments and only configurable groups", () => {
+    writePreferences({ ...DEFAULT_PREFERENCES, right: { ...DEFAULT_PREFERENCES.right, groups: ["comments", "sources", "review", "work", "assistant"] } });
+    teacher(1440)(false);
+    expect(settings()).toHaveLength(1);
+    act(() => settings()[0]!.click());
+    const dialog = document.querySelector("[data-panel-settings]")!;
+    expect(dialog.textContent).toContain("Komentari");
+    expect(dialog.textContent).not.toContain("Izvori");
+    expect(dialog.textContent).not.toContain("Pomoćnik");
+    expect(dialog.textContent).not.toContain("predaja");
+    act(() => dialog.querySelector<HTMLButtonElement>('[aria-label="Pomakni dolje: Komentari"]')!.click());
+    expect(readPreferences().right.groups).toEqual(["review", "sources", "comments", "work", "assistant"]);
+  });
+
+  it("removes a withdrawn group from both docks and keeps the selected tab and dock in sync", () => {
+    const render = teacher(320);
+    render(true);
+    act(() => requestPanel("sources"));
+    expect(document.querySelector('dialog [data-dock="sources"][aria-current="true"]')).not.toBeNull();
+    render(false);
+    expect(document.querySelector('[data-dock="sources"]')).toBeNull();
+    expect(document.querySelector('dialog [data-dock="mentor"][aria-current="true"]')).not.toBeNull();
+    expect(document.querySelector('dialog [aria-selected="true"]')?.id).toBe("right-tab-comments");
+    expect(settings()).toHaveLength(1);
+  });
+
+  it("ignores unsupported requests without opening the drawer, but allows a hidden permitted group", () => {
+    writePreferences({ ...DEFAULT_PREFERENCES, right: { ...DEFAULT_PREFERENCES.right, hideGroups: ["review"] } });
+    teacher(390)(false);
+    act(() => requestPanel("assistant"));
+    act(() => requestPanel("sources"));
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    act(() => requestPanel("review"));
+    expect(document.querySelector('dialog [aria-selected="true"]')?.id).toBe("right-tab-review");
+    expect(readPreferences().right.hideGroups).toEqual(["review"]);
+  });
+});

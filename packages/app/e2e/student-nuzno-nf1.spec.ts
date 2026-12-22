@@ -4,6 +4,7 @@
 // course and identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d21";
@@ -24,7 +25,7 @@ async function axe(page: Page) {
 async function student(page: Page) {
   const seen = { reads: [] as string[], enrolments: [] as unknown[] };
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij medija", assignments: [
@@ -33,6 +34,7 @@ async function student(page: Page) {
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({
     json: { notifications: [
       { id: N1, kind: "assignment_version", targetId: LATE, createdAt: "2026-11-20T08:00:00.000Z", readAt: null },

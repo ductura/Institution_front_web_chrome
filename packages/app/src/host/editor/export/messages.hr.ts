@@ -28,3 +28,17 @@ export const pdfExportText = {
   pdfAExplain: "Datoteka je provjerena i u formatu je PDF/A.",
   fingerprint: (prefix: string) => `Otisak PDF-a: ${prefix}…`,
 } as const;
+
+/** LM-E1-WEB: the words the locally built .docx and print page write into the work itself. */
+export const localExportText = {
+  bibliography: "Literatura",
+  source: "Izvor:",
+  table: "Tablica",
+  figure: "Slika",
+  listing: "Ispis",
+  chapter: "poglavlje",
+  brokenReference: "[referenca?]",
+  brokenCitation: "[?]",
+  proof: "Dokaz",
+  boxes: { definition: "Definicija", theorem: "Teorem", lemma: "Lema", corollary: "Korolar", example: "Primjer", remark: "Napomena" },
+} as const;

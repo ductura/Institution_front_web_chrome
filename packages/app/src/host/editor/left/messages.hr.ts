@@ -193,8 +193,8 @@ export const leftHr = {
     notes: "Bilješke",
     history: "Povijest",
   },
-  /** STUD-2: the faculty card; it opens the student's works. */
-  faculty: (title: string) => `${title}, moji radovi`,
+  /** STUD-2: the faculty card opens the student's works or the teacher's courses. */
+  faculty: (title: string, destination = "moji radovi") => `${title}, ${destination}`,
   /** STUD-2 (coordinator 13. 12., no dots): the card's second line, "<kind>, <course>", or whichever of the two is known. */
   facultySub: (kind?: string, program?: string) => [kind, program].filter(Boolean).join(", "),
   deadlines: {

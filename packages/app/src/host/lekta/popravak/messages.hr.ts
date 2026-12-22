@@ -46,6 +46,10 @@ export const popravakMessages = {
     none: "Lekta nije našla oblik koji bi automatski popravila. Provjerite Lektin izvještaj o radu za nalaze koje valja ručno ispraviti.",
     some: "Lekta će popraviti ({count}):",
     note: "Mijenja se samo oblik. Naslovnicu, citate, literaturu i rečenice Lekta ne dira.",
+    accept: "Prihvati",
+    acceptKind: "Prihvati sve iste vrste ({count})",
+    chosen: "Prihvaćeno {chosen} od {count}.",
+    noneChosen: "Niste prihvatili nijednu stavku, pa Lekta nema što popraviti.",
   },
   result: {
     heading: "Popravak je gotov",

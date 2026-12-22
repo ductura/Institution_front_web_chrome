@@ -176,6 +176,13 @@ it("draws the faculty card only when it has a title, and a percent chip only on 
   expect(card.querySelector("b")?.textContent).toBe("Ogledni fakultet");
   expect(card.querySelector("small")?.textContent).toBe("Kolegij A");
   expect(card.querySelector("[data-rail-switch]")).not.toBeNull();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ faculty: { title: "Ogledni fakultet", program: "Kolegij A", href: "/aplikacija/nastavnik/moji-kolegiji", destination: "courses" } }} />));
+  const courses = host.querySelector<HTMLAnchorElement>("a[data-rail-faculty]")!;
+  expect(courses.getAttribute("href")).toBe("/aplikacija/nastavnik/moji-kolegiji");
+  expect(courses.title).toBe("Ogledni fakultet, moji kolegiji");
+  expect(courses.textContent).toContain("Kolegij A, moji kolegiji");
+  expect(courses.textContent).not.toContain("moji radovi");
   // The faculty alone on the first line (no dot); the second "<kind>, <course>", or whichever of the two is known.
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
     sections={{ faculty: { title: "Ogledni fakultet", kind: "Esej", program: "Kolegij A" } }} />));

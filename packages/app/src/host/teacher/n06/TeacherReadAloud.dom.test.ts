@@ -141,3 +141,24 @@ it("skips paragraphs clipped above a scrolling pane", () => {
   click("Čitaj odlomak");
   expect(speech.speak.mock.calls[0]![0].text).toBe("Vidljiv.");
 });
+
+it("reads the first visible block with text rather than a blank paragraph", () => {
+  const { speech } = mount(true, root => {
+    root.style.overflowY = "auto";
+    root.getBoundingClientRect = () => new DOMRect(0, 100, 320, 400);
+    root.innerHTML = '<p data-node-id="1">Iznad.</p><p data-node-id="2"> <br></p><p data-node-id="3">Vidljiv tekst.</p>';
+    root.querySelectorAll("p").forEach((el, i) => {
+      el.getBoundingClientRect = () => new DOMRect(0, 40 + i * 75, 320, 32);
+    });
+  });
+  click("Čitaj odlomak");
+  expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "Vidljiv tekst." }));
+});
+
+it("falls back to the first block with text when no manuscript block is visible", () => {
+  const { speech } = mount(true, root => {
+    root.innerHTML = '<p data-node-id="1">&nbsp;<br></p><p data-node-id="2">Prvi tekst.</p>';
+  });
+  click("Čitaj odlomak");
+  expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "Prvi tekst." }));
+});

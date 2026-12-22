@@ -11,16 +11,17 @@ import { evidenceExportText as t, exportCheckText as c } from "../src/host/stude
 import { exportFixture } from "../src/host/student/evidence/export.fixture";
 import { SCREENS } from "./a11y/screens";
 import { otvori } from "./viz/otvori";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d4a";
 const SCOPE = "c".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0007";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page, sha?: (real: string) => string) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

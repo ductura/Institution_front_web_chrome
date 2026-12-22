@@ -13,6 +13,7 @@ import { skipGuide } from "./fixtures/guide";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { me } from "./fixtures/me";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -45,7 +46,7 @@ const KEY_ID = "izmisljeni-kljuc-potvrde-zv-1";
 const PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).toString("base64url");
 const SCHEMA = "ductus-evidence-receipt-v2";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0042";
+const TAG = "f".repeat(64);
 const DOMAIN = "d21fe0a3-103c-42e5-a29e-c102f9030af5";
 
 /** Flat payload with sorted keys: its JCS text (strings, integers and nulls only). */
@@ -97,7 +98,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }) });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);

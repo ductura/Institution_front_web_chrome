@@ -8,6 +8,7 @@ import { settle, type Theme } from "./a11y/check";
 import { pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 type Vector = { route: string; name: string; response?: { status: number; body: unknown } };
 const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as Vector[];
@@ -56,9 +57,9 @@ async function institution(page: Page, initial: WorkState) {
     if (path.startsWith("/api/v1/") && !["GET", "HEAD", "OPTIONS"].includes(request.method()) && !listRead) calls.writes.push(`${request.method()} ${path}`);
     if (request.method() === "GET" && /^\/api\/v1\/works\/[^/]+\/versions\/[^/]+$/.test(path)) calls.versions.push(path);
   });
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201",
-  } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({
+    roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64),
+  }) }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
     { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
   ] }] } }));

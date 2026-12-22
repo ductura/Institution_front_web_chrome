@@ -26,4 +26,15 @@ export const statisticalAnalysisText = {
     undefinedCell: "n.d.",
     diagonal: "—",
   },
+  saved: {
+    heading: "Analize spremljene na uređaju",
+    save: "Spremi analizu",
+    none: "Još nijedna analiza nije spremljena na uređaju.",
+    note: "Sprema se samo postavka analize: koja je analiza i koji su stupci odabrani. Podaci i rezultat se ne spremaju; za ponovno pokretanje učitajte isti skup.",
+    rerun: "Pokreni ponovno",
+    remove: "Ukloni",
+    missingColumns: "U učitanom skupu nema stupaca: {names}.",
+    kindChanged: "Stupci više nisu iste vrste: {names}.",
+    versionChanged: "Analiza je u međuvremenu dopunjena, pa se pokreće njezina nova inačica.",
+  },
 } as const;

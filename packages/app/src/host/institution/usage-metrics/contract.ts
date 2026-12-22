@@ -3,6 +3,7 @@
 //   institution.usage-metrics.get -> 200 { asOf, minimumGroup: 5, active: 28 days x 6 roles, flows: { student, teacher } }
 // A count is 0, a multiple of 5 (rounded by the server), or null: a group below the minimum, hidden by the server.
 // null is never shown as 0 and never turned into a share. Only the institution administrator may read it.
+import type { Input } from "../../../../../../src/client/api";
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
 
 export const ROLES = ["institution_admin", "network_engineer", "mentor", "teacher", "student", "none"] as const;
@@ -25,7 +26,7 @@ export type UsageMetrics = {
 
 export type UsageCall = (
   id: "institution.usage-metrics.get",
-  input: { readonly params: undefined; readonly query: undefined; readonly body: undefined },
+  input: Input<"institution.usage-metrics.get">,
 ) => Promise<{ ok: true; status: number; body?: unknown } | { ok: false; status: number; code: string }>;
 
 /** Why the numbers are not shown; each has its own text on the page, never a raw server code. */
@@ -62,7 +63,7 @@ const refusal = (status: number): UsageRefusal => (status === 401 ? "signedOut" 
 /** The numbers, or why not. An answer outside the contract, or a repeated day, role or step, is unusable as a whole. */
 export async function readUsageMetrics(call: UsageCall): Promise<UsageRead> {
   try {
-    const result = await call("institution.usage-metrics.get", { params: undefined, query: undefined, body: undefined });
+    const result = await call("institution.usage-metrics.get", { params: undefined, query: {}, body: undefined });
     if (!result.ok) return { kind: refusal(result.status) };
     if (result.status !== 200 || !matchesSchema(SCHEMA, result.body)) return { kind: "unavailable" };
     const metrics = result.body as UsageMetrics;
