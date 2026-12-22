@@ -74,14 +74,40 @@ export function slozi() {
   js = zamijeni("js", js, "    q.addEventListener('input', trazi);",
     "    if (!c.root.querySelector('[data-pogled]')) c.root.querySelector('.su-pogledi')?.remove();\n    q.addEventListener('input', trazi);");
   js = zamijeni("js", js, "  g.replaceChildren(n);",
-    "  // Radnje starog zaglavlja (reprodukcija, izbornik „Nastavnik”, uloga) premještaju se s osluškivačima, bez kopije logike.\n" +
+    "  // Radnje starog zaglavlja premještaju se s osluškivačima, bez kopije logike: reprodukcija ostaje u zaglavlju, a izbornik\n" +
+    "  // „Nastavnik” postaje prozor „Više” u stilu prozora uzora (dialog iz style.css), koji core.js i dalje otvara i zatvara svojim #d-teacher.\n" +
     "  const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));\n" +
     "  g.replaceChildren(n);\n" +
     "  const alati = n.querySelector('.su-alati');\n" +
+    "  const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');\n" +
     "  for (const el of stari) {\n" +
-    "    if (el.dataset.sys === 'teacher') { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; }\n" +
+    "    if (el === meni) continue;\n" +
+    "    if (el === tipka) { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); }\n" +
     "    alati.before(el);\n" +
-    "  }");  js = "// Napravila skripta (node scripts/studio-nastavnik/slozi.mjs). Ne uređuj.\n// Izvor: docs/uzori/studio-nastavnik/studio-nastavnik.js; host, poruke i D30.boot() izrezani, jer ih daje live-host.js.\n" + js;
+    "  }\n" +
+    "  if (meni && tipka) {\n" +
+    "    const okno = document.createElement('dialog');\n" +
+    "    okno.className = 'su-vise';\n" +
+    "    okno.setAttribute('aria-labelledby', 'su-vise-naslov');\n" +
+    "    meni.insertAdjacentHTML('afterbegin', `<div class=\"modal-title\"><h2 id=\"su-vise-naslov\">Više</h2><button type=\"button\" class=\"su-vise-x\" aria-label=\"Zatvori Više\" title=\"Zatvori\">${icon('X', 19)}</button></div>`);\n" +
+    "    const tijelo = document.createElement('div');\n" +
+    "    tijelo.className = 'modal-body';\n" +
+    "    tijelo.append(meni);\n" +
+    "    okno.append(tijelo);\n" +
+    "    alati.before(okno);\n" +
+    "    // #d-teacher.hidden vodi core.js (klik na gumb, Esc); prozor samo prati to stanje.\n" +
+    "    const uskladi = () => {\n" +
+    "      if (!meni.hidden && !okno.open) okno.showModal();\n" +
+    "      else if (meni.hidden && okno.open) okno.close();\n" +
+    "    };\n" +
+    "    new MutationObserver(uskladi).observe(meni, { attributes: true, attributeFilter: ['hidden'] });\n" +
+    "    meni.querySelector('.su-vise-x').addEventListener('click', () => okno.close());\n" +
+    "    // Esc, X i klik na pozadinu zatvaraju prozor; core.js zatvara izbornik istim klikom na gumb, a fokus se vraća na njega.\n" +
+    "    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); tipka.focus(); });\n" +
+    "    okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });\n" +
+    "  }");
+
+  js = "// Napravila skripta (node scripts/studio-nastavnik/slozi.mjs). Ne uređuj.\n// Izvor: docs/uzori/studio-nastavnik/studio-nastavnik.js; host, poruke i D30.boot() izrezani, jer ih daje live-host.js.\n" + js;
   for (const zabranjeno of ["javi(", "parent.postMessage", "sidro", "model"]) {
     if (js.includes(zabranjeno)) throw new Error(`js: ostalo je „${zabranjeno}” iz prototipovog hosta`);
   }

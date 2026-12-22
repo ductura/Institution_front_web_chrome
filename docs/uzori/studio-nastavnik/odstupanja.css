@@ -5,8 +5,9 @@
 :root[data-theme=light]{--btn:#2a2822;--btn-hover:#45423a;--btn-text:#f7f3ea}
 :root[data-theme=light] .d30 .su-naslov,:root[data-theme=light] .d30 .d-intro h1,:root[data-theme=light] .d30 .su-pocetna h2,:root[data-theme=light] .d30 .d-content h2,:root[data-theme=light] .d30 .sn-pitanje h2{font-family:var(--ui);font-weight:560}
 
-/* Radnje starog zaglavlja ostaju u zaglavlju i izborniku „Više”. Prototip skriva .d-role, pa se ovdje vraća samo taj gumb. */
-.d30 .su-glava [data-sys=teacher]{display:inline-flex!important}
-/* Prototip poništava .d-card, a izbornik je iskočni sloj: treba podlogu, rub i sjenu da se čita nad sadržajem. */
-.d30 .su-glava .d-teacher{background:var(--panel);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 24px #0003;padding:6px}
-.d30 .su-glava .d-teacher button{height:auto;min-height:40px;padding:6px 10px}
+/* „Više” je prozor u stilu prozora uzora (dialog iz style.css). Izbornik #d-teacher iz core.js u njemu nije iskočni sloj, pa se vraća u tok. */
+.d30 .su-glava .su-vise .d-teacher{position:static;width:auto;max-height:none;overflow:visible;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.d30 .su-glava .su-vise .modal-body{padding:6px 12px 14px}
+.d30 .su-glava .su-vise .d-teacher button{width:100%;justify-content:flex-start;gap:10px;height:auto;min-height:44px;padding:6px 10px}
+.d30 .su-glava .su-vise .d-teacher .modal-title{padding:12px 4px 10px 10px;margin:0 -12px 8px;gap:12px}
+.d30 .su-glava .su-vise .d-teacher .modal-title button{width:40px;min-height:40px;flex:none}

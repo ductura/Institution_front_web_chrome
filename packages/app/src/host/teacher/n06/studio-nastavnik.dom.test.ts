@@ -17,6 +17,17 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+// jsdom has no modal dialog; the production code calls showModal() and close() directly.
+const dialogPrototype = HTMLDialogElement.prototype;
+if (typeof dialogPrototype.showModal !== "function") dialogPrototype.showModal = function showModal() { this.setAttribute("open", ""); };
+if (typeof dialogPrototype.close !== "function") {
+  dialogPrototype.close = function close() {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+}
+
 async function open(input: Record<string, unknown>, { header = true } = {}) {
   document.body.innerHTML = '<div id="app"><div id="head"></div><div id="paper"></div></div>';
   const posted: { message: any; ports: readonly MessagePort[] }[] = [];
@@ -39,8 +50,8 @@ async function open(input: Record<string, unknown>, { header = true } = {}) {
   }
   if (header) for (const fn of listeners.DOMContentLoaded ?? []) fn();
   const ready = posted.find((entry) => entry.message?.type === "studio-ready");
-  expect(ready, "live-host announces itself with a port").toBeTruthy();
-  const port = ready!.ports[0];
+  const port = ready?.ports[0];
+  if (!port) throw new Error("live-host.js did not announce itself with a MessagePort");
   ports.push(port);
   const received: any[] = [];
   port.onmessage = (event) => received.push(event.data);
@@ -136,8 +147,20 @@ it("keeps every action of the old header: the same data-sys set, moved into the 
   expect(more.textContent).toContain("Više");
   expect(head.querySelector(".su-glava")!.contains(more)).toBe(true);
   expect(head.querySelector("#d-teacher")!.hasAttribute("hidden")).toBe(true);
+  expect(more.classList.contains("d-role")).toBe(false);
+  // „Više” is a window in the prototype's dialog style: core.js still owns #d-teacher, the dialog follows it.
+  const window_ = head.querySelector<HTMLDialogElement>("dialog.su-vise")!;
+  expect(window_.contains(head.querySelector("#d-teacher"))).toBe(true);
+  expect(window_.open).toBe(false);
   more.click();
+  await new Promise((resolve) => setTimeout(resolve, 10));
   expect(head.querySelector("#d-teacher")!.hasAttribute("hidden")).toBe(false);
+  expect(window_.open).toBe(true);
+  head.querySelector<HTMLButtonElement>(".su-vise-x")!.click();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(window_.open).toBe(false);
+  expect(head.querySelector("#d-teacher")!.hasAttribute("hidden")).toBe(true);
+  expect(more.getAttribute("aria-expanded")).toBe("false");
 });
 
 it("finds a tool by its number and by its exact title field name", async () => {

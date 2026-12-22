@@ -71,13 +71,37 @@ function zaglavlje() {
   n.innerHTML = `<img src="./znak.svg" width="22" height="22" alt=""><strong>Studio</strong><span class="su-rad">${h(D.host.read?.()?.title || '')}</span>
     <button type="button" class="su-alati" data-dgo="home">${icon('LayoutGrid', 16)}<span>Svi alati</span></button>
     <button type="button" class="su-x" data-sys="close" aria-label="Zatvori Studio i vrati se na rad" title="Natrag na rad">${icon('X', 19)}</button>`;
-  // Radnje starog zaglavlja (reprodukcija, izbornik „Nastavnik”, uloga) premještaju se s osluškivačima, bez kopije logike.
+  // Radnje starog zaglavlja premještaju se s osluškivačima, bez kopije logike: reprodukcija ostaje u zaglavlju, a izbornik
+  // „Nastavnik” postaje prozor „Više” u stilu prozora uzora (dialog iz style.css), koji core.js i dalje otvara i zatvara svojim #d-teacher.
   const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));
   g.replaceChildren(n);
   const alati = n.querySelector('.su-alati');
+  const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');
   for (const el of stari) {
-    if (el.dataset.sys === 'teacher') { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; }
+    if (el === meni) continue;
+    if (el === tipka) { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); }
     alati.before(el);
+  }
+  if (meni && tipka) {
+    const okno = document.createElement('dialog');
+    okno.className = 'su-vise';
+    okno.setAttribute('aria-labelledby', 'su-vise-naslov');
+    meni.insertAdjacentHTML('afterbegin', `<div class="modal-title"><h2 id="su-vise-naslov">Više</h2><button type="button" class="su-vise-x" aria-label="Zatvori Više" title="Zatvori">${icon('X', 19)}</button></div>`);
+    const tijelo = document.createElement('div');
+    tijelo.className = 'modal-body';
+    tijelo.append(meni);
+    okno.append(tijelo);
+    alati.before(okno);
+    // #d-teacher.hidden vodi core.js (klik na gumb, Esc); prozor samo prati to stanje.
+    const uskladi = () => {
+      if (!meni.hidden && !okno.open) okno.showModal();
+      else if (meni.hidden && okno.open) okno.close();
+    };
+    new MutationObserver(uskladi).observe(meni, { attributes: true, attributeFilter: ['hidden'] });
+    meni.querySelector('.su-vise-x').addEventListener('click', () => okno.close());
+    // Esc, X i klik na pozadinu zatvaraju prozor; core.js zatvara izbornik istim klikom na gumb, a fokus se vraća na njega.
+    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); tipka.focus(); });
+    okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });
   }
 }
 new MutationObserver(zaglavlje).observe(ljuska, { childList: true, subtree: true });
