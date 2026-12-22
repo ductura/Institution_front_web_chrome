@@ -5,7 +5,8 @@
 // views as the student editor, editable false), so tables, boxes and all marks look as they do while writing.
 // The text comes from work.version.get for the receipt's document and revision. When the document cannot be parsed
 // into the editor schema the plain renderer (submitted-text.ts) shows it; when the server does not answer the bar
-// stays and the text says so (never invented).
+// stays and the text says so (never invented). Submitted slides are shown by SubmittedSlides; work.version.get answers
+// 503 for them today, so they are then read as the sheet summary reads a submitted sheet (evidence.open.post).
 import { Editor } from "@tiptap/core";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -15,28 +16,51 @@ import { coreExtensionsFor } from "../../../../../editor-core/src/editor/schema"
 import { SheetLiterature, type LiteratureEditor } from "../../editor/bibliography/student/SheetLiterature";
 import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
+import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
+import { parseRevisionDocument } from "../../teacher/slides/model.ts";
+
+import { SubmittedSlides } from "./SubmittedSlides";
 import { submittedEditorContent, type SubmittedEditorContent } from "./submitted-editor";
 import { submittedBlocksOf, wordsOf, type SubmittedBlock, type SubmittedRun } from "./submitted-text";
 import { submittedWorkHr as t } from "./submitted-work.messages.hr";
 
-type Loaded = { readonly blocks: readonly SubmittedBlock[]; readonly editor: SubmittedEditorContent | null };
-type Shown = { kind: "loading" } | ({ kind: "text" } & Loaded) | { kind: "unavailable" };
+type Loaded =
+  | { readonly kind: "text"; readonly blocks: readonly SubmittedBlock[]; readonly editor: SubmittedEditorContent | null }
+  | { readonly kind: "slides"; readonly document: SlidesDocument }
+  | { readonly kind: "unavailable" };
+type Shown = { readonly kind: "loading" } | Loaded;
 
-async function readSubmittedDocument(documentId: string, revision: number): Promise<unknown> {
-  try {
-    const answer = await createApi()("work.version.get", { params: { documentId, revision: String(revision) }, query: {}, body: undefined });
-    if (!answer.ok || !("document" in answer.body)) return null;
-    return JSON.parse(answer.body.document);
-  } catch {
-    return null;
-  }
+const UNAVAILABLE: Loaded = { kind: "unavailable" };
+
+async function slidesOf(revision: number, text: string): Promise<Loaded> {
+  const read = await parseRevisionDocument(revision, text);
+  return read.kind === "ready" ? { kind: "slides", document: read.document } : UNAVAILABLE;
 }
 
-async function readLoaded(documentId: string, revision: number): Promise<Loaded | null> {
-  const raw = await readSubmittedDocument(documentId, revision);
-  const blocks = submittedBlocksOf(raw);
-  if (blocks === null) return null;
-  return { blocks, editor: submittedEditorContent(raw) };
+/** The student's own submitted slides; without `start` the route only reads. Only the exact submitted revision counts. */
+async function readOpenedSlides(assignmentId: string, documentId: string, revision: number): Promise<Loaded> {
+  const answer = await createApi({ protocol: "1" })("evidence.open.post", { params: undefined, query: undefined, body: { assignmentId } });
+  if (!answer.ok) return UNAVAILABLE;
+  const work = answer.body;
+  if (work.workKind !== "slides" || !work.submitted || work.currentRevision !== revision
+    || work.documentId.toLowerCase() !== documentId.toLowerCase()) return UNAVAILABLE;
+  const bytes = Uint8Array.from(atob(work.document), (c) => c.charCodeAt(0));
+  return slidesOf(revision, new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
+
+/** The submitted revision by the kind of the work: slides have no text nodes, so they are read by their own schema. */
+async function readLoaded(documentId: string, revision: number, assignmentId: string | undefined): Promise<Loaded> {
+  try {
+    const answer = await createApi()("work.version.get", { params: { documentId, revision: String(revision) }, query: {}, body: undefined });
+    if (!answer.ok && answer.status === 503 && assignmentId !== undefined) return await readOpenedSlides(assignmentId, documentId, revision);
+    if (!answer.ok || !("document" in answer.body)) return UNAVAILABLE;
+    if (answer.body.documentKind === "slides") return await slidesOf(revision, answer.body.document);
+    const raw: unknown = JSON.parse(answer.body.document);
+    const blocks = submittedBlocksOf(raw);
+    return blocks === null ? UNAVAILABLE : { kind: "text", blocks, editor: submittedEditorContent(raw) };
+  } catch {
+    return UNAVAILABLE;
+  }
 }
 
 function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
@@ -132,23 +156,24 @@ export function SubmittedWork({ documentId, revision, assignmentId, showToolbar 
   useEffect(() => {
     if (documentId === undefined || revision === undefined) { setShown({ kind: "unavailable" }); return; }
     let live = true;
-    void readLoaded(documentId, revision).then((loaded) => {
-      if (live) setShown(loaded === null ? { kind: "unavailable" } : { kind: "text", ...loaded });
+    void readLoaded(documentId, revision, assignmentId).then((loaded) => {
+      if (live) setShown(loaded);
     });
     return () => { live = false; };
-  }, [documentId, revision]);
+  }, [documentId, revision, assignmentId]);
 
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   return (
     <div data-submitted-work="">
       {showToolbar && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
-        {t.tools.map((label) => <button key={label} type="button" disabled aria-label={label} title={label}>{label}</button>)}
+        {shown.kind !== "slides" && t.tools.map((label) => <button key={label} type="button" disabled aria-label={label} title={label}>{label}</button>)}
         <span>{t.barNote}</span>
         {words !== null && <span> {t.words.replace("{count}", String(words))}</span>}
       </div>}
       {shown.kind === "loading" && <p role="status">{t.loading}</p>}
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
+      {shown.kind === "slides" && <SubmittedSlides document={shown.document} />}
       {shown.kind === "text" && (shown.editor
         ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} onEditor={onEditor} />
         : (
