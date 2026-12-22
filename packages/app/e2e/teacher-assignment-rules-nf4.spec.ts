@@ -183,6 +183,36 @@ test("NZ-4: the edit page reads the switches, asks first and says saved only aft
   expect(puts).toEqual(['{"allowed":false}']);
 });
 
+test("ZEL-IZJAVA-REFLEKSIJA-WEB: a declaration the institution's form requires stays on, with the reason", async ({ page }, info) => {
+  await teacher(page);
+  const puts: string[] = [];
+  await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.fulfill(json({
+    assignmentId: A1, courseId: K1, versionNo: 1, title: "Ogledni seminar", instructions: "", workType: "seminar_paper",
+    opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed", aiPurposes: ["literature_search"],
+    evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
+  })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/submission-withdrawal`, (route) => route.fulfill(json({ allowed: true, changedAt: null })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/late-submission`, (route) => route.fulfill(json({ lateSubmissionAllowed: true })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/declaration-required`, (route) => {
+    if (route.request().method() === "GET") return route.fulfill(json({ required: true, changedAt: null }));
+    puts.push(route.request().postData() ?? "");
+    return route.fulfill(json({
+      error: "invalid_input", code: "invalid_input", messageKey: "errors.invalidInput", status: 422, requestId: "00000000-0000-4000-8000-000000000001",
+    }, 422));
+  });
+  await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Pravila predaje" }).click();
+  const panel = page.locator("div.card").filter({ has: page.getByRole("region", { name: "Pravila predaje" }) });
+  await panel.getByLabel("Izjava nije obavezna").check();
+  await panel.getByRole("button", { name: "Spremi pravila predaje" }).click();
+  await page.getByRole("dialog", { name: "Promjena pravila predaje" }).getByRole("button", { name: "Spremi izmjenu" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti.");
+  await expect(panel.getByLabel("Izjava je obavezna")).toBeChecked();
+  await expect(panel.getByRole("button", { name: "Spremi pravila predaje" })).toBeDisabled();
+  expect(puts).toEqual(['{"required":false}']);
+  await checkAxe(page, info, "declaration-mandatory");
+});
+
 test("NZ-5: a student without a submission after the deadline gets an exception with a record", async ({ page }, info) => {
   await teacher(page);
   const posts: Record<string, unknown>[] = [];

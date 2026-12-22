@@ -3,8 +3,9 @@
 // other role is turned away before any read. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const SENT = { announcementId: "22222222-2222-4222-8222-222222222222", recipientCount: 12, emailSentCount: 3, createdAt: "2026-12-19T10:00:00.000Z" };
 const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");

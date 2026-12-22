@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerOf, CATALOGUE, json, NETWORK, OWN, SAVED } from "./fixtures";
+import { answerOf, APP_ADMIN, CATALOGUE, INSTITUTION, json, NETWORK, OWN, SAVED } from "./fixtures";
 import { readSettings, saveSetting } from "./read";
 
 const baseUrl = "https://ductura.example.invalid";
@@ -22,17 +22,41 @@ const ALL = {
   "GET /api/v1/settings/catalogue": () => json(CATALOGUE()),
   "GET /api/v1/settings/values?personal": () => json(OWN()),
   "GET /api/v1/settings/values?network_security": () => json(NETWORK()),
+  "GET /api/v1/app-admin": () => json(APP_ADMIN()),
 };
 
 describe("MI-POSTAVKE: reading the settings", () => {
-  it("reads the catalogue and exactly the personal and the network and security level, nothing else", async () => {
+  it("reads the catalogue and exactly the personal and the network and security level, and asks who may write it", async () => {
     const { fetchImpl, seen } = server(ALL);
     const read = await readSettings({ baseUrl, fetchImpl });
     expect(read.kind).toBe("ready");
-    expect(seen.map((s) => s.url).sort()).toEqual(["/api/v1/settings/catalogue", "/api/v1/settings/values?level=network_security", "/api/v1/settings/values?level=personal"]);
+    expect(seen.map((s) => s.url).sort()).toEqual(["/api/v1/app-admin", "/api/v1/settings/catalogue", "/api/v1/settings/values?level=network_security", "/api/v1/settings/values?level=personal"]);
     if (read.kind !== "ready") return;
     expect(read.data.own).toEqual({ kind: "ready", data: OWN() });
     expect(read.data.network).toEqual({ kind: "ready", data: NETWORK() });
+    expect(read.data.institution).toBeNull();
+    expect(read.data.networkWrite).toBe("yes");
+  });
+
+  it("asks for the institution's level only when told to, and shows its refusal on its own", async () => {
+    const id = "GET /api/v1/settings/values?institution";
+    const ready = await readSettings({ baseUrl, fetchImpl: server({ ...ALL, [id]: () => json(INSTITUTION()) }).fetchImpl }, true);
+    expect(ready.kind === "ready" && ready.data.institution).toEqual({ kind: "ready", data: INSTITUTION() });
+    const refused = await readSettings({ baseUrl, fetchImpl: server({ ...ALL, [id]: () => answerOf("settings.values.get", "other-course") }).fetchImpl }, true);
+    expect(refused.kind === "ready" && refused.data.institution).toEqual({ kind: "denied" });
+    expect(refused.kind === "ready" && refused.data.network.kind).toBe("ready");
+  });
+
+  it("lets only the application administrator with the right write the network level (ARH-S5)", async () => {
+    const without = { ...(APP_ADMIN() as object), rights: [{ action: "change_system_settings", scope: "all" }] };
+    const cases: [() => Response, string][] = [
+      [() => json(without), "no"], [() => answerOf("app-admin.me.get", "forbidden"), "no"],
+      [() => answerOf("app-admin.me.get", "unavailable"), "unknown"], [() => json({ kind: "app_admin" }), "unknown"],
+    ];
+    for (const [answer, write] of cases) {
+      const read = await readSettings({ baseUrl, fetchImpl: server({ ...ALL, "GET /api/v1/app-admin": answer }).fetchImpl });
+      expect(read.kind === "ready" && read.data.networkWrite).toBe(write);
+    }
   });
 
   it("shows a level the server answers 404 for as refused, and the other level still", async () => {
@@ -89,15 +113,18 @@ describe("MI-POSTAVKE: saving one key", () => {
   });
 
   it("names each refusal of the server and never reports a refusal as saved", async () => {
-    const cases: [string, string][] = [["not-callers-level", "denied"], ["bound-crossed", "bound"], ["unknown-key", "invalid"], ["unavailable", "unavailable"], ["origin-mismatch", "unavailable"], ["unauthorized", "unavailable"]];
+    const cases: [string, string][] = [["not-callers-level", "denied"], ["bound-crossed", "bound"], ["unknown-key", "invalid"], ["unavailable", "unconfirmed"], ["origin-mismatch", "unavailable"], ["unauthorized", "unavailable"]];
     for (const [name, kind] of cases) {
       const { fetchImpl } = server({ [PUT]: () => answerOf("settings.values.put", name) });
       expect(await saveSetting("network_security", "network.session_idle_minutes", 60, null, { baseUrl, fetchImpl }), name).toEqual({ kind });
     }
   });
 
-  it("is unavailable when the transport throws", async () => {
-    const fetchImpl: typeof fetch = async () => { throw new TypeError("offline"); };
-    expect(await saveSetting("personal", "display.reduced_motion", true, null, { baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
+  it("is unconfirmed when the answer is lost or cannot be read: the server may have saved it", async () => {
+    const lost: typeof fetch = async () => { throw new TypeError("offline"); };
+    const odd = server({ [PUT]: () => json({ odd: true }) }).fetchImpl;
+    for (const fetchImpl of [lost, odd]) {
+      expect(await saveSetting("personal", "display.reduced_motion", true, null, { baseUrl, fetchImpl })).toEqual({ kind: "unconfirmed" });
+    }
   });
 });

@@ -101,7 +101,9 @@ describe("Ritam unosa mounted in Pregled rada", () => {
   const HOST = { base: "/aplikacija", page: { path: "/nastavnik/rad/[id]/pregled" }, role: "teacher" } as unknown as HostValue;
   const reads: ReviewReads = {
     header: async () => ({ kind: "ready", header: {
-      facts: { studentName: "Student R", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "nije_predano", previousId: null, nextId: null, receipt: null },
+      facts: { studentName: "Student R", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "predano", previousId: null, nextId: null, receipt: {
+        submittedAt: "2026-11-28T15:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", afterDeadline: false, version: 7, record: "continuous",
+      } },
       context: { course: "Kolegij R", title: "Ogledni zadatak", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" },
       grade: "eligible",
     } }),

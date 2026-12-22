@@ -17,14 +17,14 @@ describe("the live ports carry the whole-work return", () => {
     expect(LIVE_PORT.returnForRevision).not.toBeNull();
     expect(typeof revisionPort.create).toBe("function");
   });
-  it("answers unavailable, not ok, when the server cannot be reached", async () => {
+  it("leaves a return unconfirmed, not ok, when the server cannot be reached", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    expect(await revisionPort.create(DOC, BODY)).toBe("unavailable");
+    expect(await revisionPort.create(DOC, BODY)).toBe("unconfirmed");
     expect(await LIVE_PORT.returnForRevision!({ action: "return", documentId: DOC, ...BODY })).toBeNull();
   });
   it("ignores a stub that answers nothing known", async () => {
     fetchWith(500, answer(500));
-    expect(await revisionPort.create(DOC, BODY)).toBe("unavailable");
+    expect(await revisionPort.create(DOC, BODY)).toBe("unconfirmed");
   });
 });
 

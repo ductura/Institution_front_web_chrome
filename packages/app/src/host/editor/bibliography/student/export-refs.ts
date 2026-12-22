@@ -1,5 +1,5 @@
 /**
- * IDE-LIT-IZVOZ-LOGIKA: the work's literature as BibTeX (.bib) or RIS (.ris), the reverse of "Uvoz literature"
+ * IDE-LIT-IZVOZ-LOGIKA: the work's literature as BibTeX (.bib), RIS (.ris) or CSL JSON (.json), the reverse of "Uvoz literature"
  * (import-refs.ts): what is written here, that import reads back. Pure text; the download alone touches the page.
  * UTF-8 throughout: Croatian letters stay as they are (biber, Zotero, Mendeley and EndNote read UTF-8), only the
  * characters BibTeX itself would read as commands are escaped. Nothing here comes from a third-party library.
@@ -29,7 +29,7 @@ export type ExportSource = {
   isbn?: string | null;
 };
 
-export type ExportFormat = "bibtex" | "ris";
+export type ExportFormat = "bibtex" | "ris" | "csl-json";
 
 const oneLine = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim();
 
@@ -153,16 +153,57 @@ export function toRis(sources: readonly ExportSource[]): string {
   return sources.length === 0 ? "" : `${sources.map(risEntry).join("\r\n\r\n")}\r\n`;
 }
 
+const CSL_TYPE = { book: "book", article: "article-journal", chapter: "chapter", web: "webpage" } as const;
+
+const cslName = (author: Person | Organization) =>
+  author.kind === "organization" ? { literal: oneLine(author.name) }
+    : { family: oneLine(author.family), ...(oneLine(author.given) === "" ? {} : { given: oneLine(author.given) }) };
+
+function cslItem(source: ExportSource, id: string): Record<string, unknown> {
+  const item: Record<string, unknown> = { id, type: CSL_TYPE[source.type] };
+  const add = (name: string, value: string | null | undefined) => {
+    if (value != null && oneLine(value) !== "") item[name] = oneLine(value);
+  };
+  if (source.authors.length > 0) item.author = source.authors.map(cslName);
+  if (source.type === "chapter" && source.editors && source.editors.length > 0) item.editor = source.editors.map(cslName);
+  item.issued = { "date-parts": [[source.year]] };
+  add("title", source.title);
+  add("container-title", source.type === "chapter" ? source.bookTitle : source.journal);
+  add("volume", source.volume);
+  add("issue", source.issue);
+  add("page", source.pages);
+  add("publisher", source.publisher);
+  add("publisher-place", source.place);
+  if (source.doi) add("DOI", bareDoi(source.doi));
+  add("ISBN", source.isbn);
+  add("URL", source.url);
+  if (source.accessed) {
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(oneLine(source.accessed));
+    item.accessed = day ? { "date-parts": [[Number(day[1]), Number(day[2]), Number(day[3])]] } : { raw: oneLine(source.accessed) };
+  }
+  return item;
+}
+
+/** The whole list as one CSL JSON array, with the same keys as `toBibtex` as ids. */
+export function toCslJson(sources: readonly ExportSource[]): string {
+  const keys = citationKeys(sources);
+  return `${JSON.stringify(sources.map((source, i) => cslItem(source, keys[i]!)), null, 2)}\n`;
+}
+
 const MIME: Readonly<Record<ExportFormat, string>> = {
   bibtex: "application/x-bibtex;charset=utf-8",
   ris: "application/x-research-info-systems;charset=utf-8",
+  "csl-json": "application/vnd.citationstyles.csl+json;charset=utf-8",
+};
+const FILE: Readonly<Record<ExportFormat, { extension: string; text: (sources: readonly ExportSource[]) => string }>> = {
+  bibtex: { extension: "bib", text: toBibtex },
+  ris: { extension: "ris", text: toRis },
+  "csl-json": { extension: "json", text: toCslJson },
 };
 
 /** The file's name, text and type for a format; `download` hands it to the browser. */
 export function literatureFile(format: ExportFormat, sources: readonly ExportSource[], name = "literatura"): { fileName: string; text: string; type: string } {
-  return format === "bibtex"
-    ? { fileName: `${name}.bib`, text: toBibtex(sources), type: MIME.bibtex }
-    : { fileName: `${name}.ris`, text: toRis(sources), type: MIME.ris };
+  return { fileName: `${name}.${FILE[format].extension}`, text: FILE[format].text(sources), type: MIME[format] };
 }
 
 /** Downloads the list through the same path as the work's own text export; false when the browser refused it. */

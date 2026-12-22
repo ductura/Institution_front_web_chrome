@@ -2,8 +2,9 @@
 // seats; a refusal is shown plainly. Invented numbers only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = { roles: [], operator: true, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: [], operator: true, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const usage = (month: string, student: number) => ({
   month, asOf: "2026-12-13T08:00:00.000Z",
   seats: [["student", student, 100], ["teacher", 2, 20], ["network_engineer", 1, 5], ["institution_admin", 1, 5]].map(([role, occupied, allowed]) => ({ role, occupied, allowed })),

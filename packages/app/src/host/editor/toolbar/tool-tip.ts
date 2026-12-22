@@ -1,6 +1,8 @@
 // WEB-2131: the tool tip of a toolbar button (#tbTip in the prototype): name, shortcut and one sentence.
 // Timing as in the prototype: a mouse shows it after 380 ms (60 ms when one is already open) and hides it after
 // 80 ms; the keyboard shows it on focus; a held touch shows it after 450 ms and hides it 1.8 s after release.
+import { editorShortcutLabel, type ShortcutPlatform } from "../../shared/platform/shortcut-platform";
+import { ariaKeyShortcuts } from "../shortcuts/shortcut-definitions";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 
 export const TIP_DELAY_MS = 380;
@@ -37,7 +39,7 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   hole: "Označi mjesto koje ćeš provjeriti poslije, pa nastavi pisati.",
   marks: "Zabilježi odlomak kojem se želiš vratiti.",
   insert: "Umetni tablicu, sliku, fusnotu, formulu ili unakrsnu referencu.",
-  convert: "Pretvori odlomak u citat ili fusnotu, pomakni rečenicu, slušaj tekst ili diktiraj.",
+  convert: "Pretvori odlomak u citat ili fusnotu, pomakni rečenicu ili slušaj tekst.",
   cntHole: "Broj mjesta koja si označio za provjeru. Klikni za skok na sljedeće.",
   cntCmt: "Broj otvorenih komentara u radu. Klikni za skok na sljedeći.",
   cntSrc: "Broj navoda koji još nisu povezani s izvorom. Klikni za skok na sljedeći.",
@@ -98,7 +100,21 @@ export function toolTip(id: string, name: string, shortcut?: string | null): Too
 /** The "Control+B" of aria-keyshortcuts in the form people read: "Ctrl+B". */
 export function displayShortcut(aria: string | undefined): string | null {
   if (!aria) return null;
-  return aria.replace("Control", "Ctrl").replace("Meta", "Cmd");
+  return aria.replace("Control", "Ctrl").replace("Meta", "⌘");
+}
+
+/** Underline is a toolbar-specific binding; other entries use the editor definitions. */
+export function toolbarAriaShortcut(id: string, mac: boolean): string | undefined {
+  return id === "underline" ? (mac ? "Meta+U" : "Control+U") : ariaKeyShortcuts(id, mac);
+}
+
+/** Translate the displayed hint only. The button keeps its actual ARIA binding. */
+export function displayToolbarShortcut(id: string, aria: string | undefined, platform: ShortcutPlatform | undefined): string | null {
+  if (platform !== "apple-mobile" && platform !== "unknown") return displayShortcut(aria);
+  const control = toolbarAriaShortcut(id, false);
+  const command = toolbarAriaShortcut(id, true);
+  if (!control || !command || (aria !== control && aria !== command)) return displayShortcut(aria);
+  return editorShortcutLabel(platform, control.replace("Control", "Ctrl"), command.replace("Meta", "Cmd"));
 }
 
 export type TipPlace = { left: number; top: number };

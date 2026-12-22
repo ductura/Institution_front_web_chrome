@@ -25,7 +25,7 @@ async function show(load: () => Promise<CoursesRead>, onClose = () => undefined)
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root!.render(h(WorksDialog, { currentId: "w1", load, onClose, newHref: "/aplikacija/student/upis-u-kolegij",
+  await act(async () => root!.render(h(WorksDialog, { currentId: "w1", load, onClose, newHref: "/aplikacija/student/skica/nova", enrolHref: "/aplikacija/student/upis-u-kolegij",
     hrefOf: (id: string) => `/aplikacija/student/radni-prostor/${id}` })));
 }
 
@@ -35,7 +35,9 @@ it("lists the works as links after 'Novi rad', marks the open one and the submit
   const dialog = document.querySelector<HTMLElement>("dialog")!;
   expect(dialog.querySelector("h2")?.textContent).toBe(t.title);
   const newWork = [...dialog.querySelectorAll("a")].find((a) => a.textContent === t.newWork)!;
-  expect(newWork.getAttribute("href")).toBe("/aplikacija/student/upis-u-kolegij");
+  expect(newWork.getAttribute("href")).toBe("/aplikacija/student/skica/nova");
+  const enrol = [...dialog.querySelectorAll("a")].find((a) => a.textContent === t.enrol)!;
+  expect(enrol.getAttribute("href")).toBe("/aplikacija/student/upis-u-kolegij");
   const works = [...dialog.querySelectorAll<HTMLAnchorElement>("[data-works-list] a")];
   expect(works.map((a) => a.getAttribute("href"))).toEqual(["/aplikacija/student/radni-prostor/w1", "/aplikacija/student/radni-prostor/w2"]);
   expect(works.map((a) => a.querySelector("b")?.textContent)).toEqual(["Ogledni esej", "Ogledni seminar"]);

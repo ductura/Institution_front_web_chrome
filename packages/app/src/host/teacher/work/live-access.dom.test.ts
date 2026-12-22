@@ -26,7 +26,7 @@ vi.mock("../mobile-review/MobileReview", () => ({ default: ({ children }: { chil
 vi.mock("@/components/teacher/SummaryCard", () => ({ useProcessSummary: () => ({ outcome: null }) }));
 vi.mock("@/components/teacher/TeacherComments", () => ({ useComments: () => ({ outcome: null, load: vi.fn() }) }));
 vi.mock("../text-elements/useTextElements", () => ({ useTextElements: () => ({ elements: null, unavailable: false }) }));
-vi.mock("./shown-revision", () => ({ useShownRevision: () => null }));
+vi.mock("./shown-revision", () => ({ useShownRevision: () => ({ revision: null, commentState: undefined, refresh: vi.fn() }) }));
 
 const empty: LiveView = { document: null, empty: true, hash: null, connection: "live", submitted: false };
 const scenario = [

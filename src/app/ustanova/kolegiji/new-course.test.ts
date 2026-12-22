@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { academicYears, createOutcome, GROUPS_MAX, newCourseInput, type NewCourseFields } from "./new-course";
 
@@ -17,6 +17,13 @@ describe("academicYears", () => {
     expect(academicYears(new Date(2026, 10, 19))).toEqual(["2026/2027", "2027/2028"]);
     expect(academicYears(new Date(2026, 9, 1))).toEqual(["2026/2027", "2027/2028"]);
     expect(academicYears(new Date(2026, 8, 30))).toEqual(["2025/2026", "2026/2027"]);
+  });
+  it.each(["UTC", "Europe/London", "Europe/Zagreb", "America/New_York", "Asia/Tokyo"])("turns the year at midnight in Zagreb on a device in %s", (zone) => {
+    vi.stubEnv("TZ", zone);
+    expect(academicYears(new Date("2026-09-30T21:59:59Z"))[0]).toBe("2025/2026"); // 30 September, 23:59
+    expect(academicYears(new Date("2026-09-30T22:00:00Z"))[0]).toBe("2026/2027"); // 1 October, 00:00
+    expect(academicYears(new Date("2026-12-31T23:30:00Z"))[0]).toBe("2026/2027"); // 1 January, 00:30
+    vi.unstubAllEnvs();
   });
 });
 

@@ -2,7 +2,7 @@
 export const worksDialogHr = {
   title: "Moji radovi",
   newWork: "Novi rad",
-  newHint: "Upiši kolegij kodom",
+  enrol: "Upiši kolegij kodom",
   loading: "Učitavam radove…",
   failed: "Radove trenutačno nije moguće učitati.",
   none: "Zasad nemate nijedan rad.",
