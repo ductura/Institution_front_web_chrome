@@ -1,0 +1,155 @@
+// ARH-E6 (D-34): while the student allows direct edits, the student's own editor applies the teacher's
+// waiting edits by itself. The teacher never writes into the work: each edit is a suggestion, and it is
+// applied through the same decision as "Prihvati" (decideSuggestion), one at a time, oldest first.
+//
+// - The setting is read before the editor is held and once more right before the acceptance is sent.
+//   Anything but a read "direct" sends nothing and the suggestion stays an ordinary card.
+// - Nothing starts while the student writes, composes or drags a selection, nor within a short pause after
+//   it; a key pressed while the editor is being held withdraws an acceptance that was not sent yet.
+// - An acceptance is sent at most once for a suggestion in this open editor. Whatever its answer, the next
+//   step starts from a newly read list.
+import { SUGGESTION_ACCEPT_META, planAcceptance, type AcceptMeta, type ActionOutcome, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
+import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
+import type { DirectEditRead } from "../../student/direct-edit-setting/model";
+
+type Editor = NonNullable<HostSectionContext["editor"]>;
+
+/** How long the student has not written before an edit may be applied. */
+export const WRITING_PAUSE_MS = 2_000;
+/** After an attempt that ended before anything was sent (no connection, an unconfirmed save); doubles up to the longest. */
+export const RETRY_MS = 30_000;
+const RETRY_MAX_MS = 480_000;
+
+/** What became of a suggestion whose acceptance was sent from this editor. */
+type Sent = "sending" | "applied" | "unapplied";
+// Kept with the editor, not the card: a card that is closed and opened again must not send a second acceptance.
+const sentFrom = new WeakMap<Editor, Map<string, Sent>>();
+
+const WRITING_EVENTS = ["keydown", "beforeinput", "compositionstart", "compositionupdate", "compositionend", "paste", "cut", "drop", "pointerdown"] as const;
+
+/** When the student last wrote or worked with the pointer. Only a time is kept: no key, no text. */
+function watchWriting(editor: Editor) {
+  let at = Date.now();
+  const touch = () => { at = Date.now(); };
+  const drag = (event: PointerEvent) => { if (event.buttons !== 0) touch(); };
+  for (const name of WRITING_EVENTS) document.addEventListener(name, touch, true);
+  document.addEventListener("pointermove", drag, true);
+  editor.on("update", touch);
+  return {
+    last: () => at,
+    /** Milliseconds until the pause is long enough; 0 when it is. */
+    left: () => (editor.view.composing ? WRITING_PAUSE_MS : Math.max(0, at + WRITING_PAUSE_MS - Date.now())),
+    stop() {
+      for (const name of WRITING_EVENTS) document.removeEventListener(name, touch, true);
+      document.removeEventListener("pointermove", drag, true);
+      editor.off("update", touch);
+    },
+  };
+}
+
+export type AutoApplyDeps = {
+  editor: Editor;
+  /** The same session, and the work still open for writing in this editor. */
+  open: () => boolean;
+  /** The student is deciding a suggestion by hand right now. */
+  deciding: () => boolean;
+  readMode: () => Promise<DirectEditRead>;
+  /** `decideSuggestion(…, "accept", …)`; `allow` is asked right before the acceptance is sent. */
+  accept: (suggestion: Suggestion, allow: () => Promise<boolean>) => Promise<ActionOutcome>;
+  /** Reads the list again; the answer comes back through `listed`. */
+  refresh: () => void;
+  /** An edit entered the text; `pending` while its save is not confirmed. */
+  onApplied: (outcome: "ok" | "pending") => void;
+};
+
+export type AutoApply = {
+  /** A newly read list, oldest first. Returns the edits the server holds as accepted that never entered this text. */
+  listed: (rows: readonly Suggestion[]) => readonly Suggestion[];
+  stop: () => void;
+};
+
+export function autoApply(deps: AutoApplyDeps): AutoApply {
+  const { editor } = deps;
+  const sent = sentFrom.get(editor) ?? new Map<string, Sent>();
+  sentFrom.set(editor, sent);
+  const writing = watchWriting(editor);
+  let rows: readonly Suggestion[] = [];
+  let running = false;
+  let stopped = false;
+  let retryAt = 0;
+  let failures = 0;
+
+  const ready = () => !stopped && !editor.isDestroyed && editor.isEditable && deps.open() && !deps.deciding() && navigator.onLine !== false;
+  const next = () => rows.find((s) => s.state === "pending" && !s.isOwn && !sent.has(s.id) && planAcceptance(editor.state.doc, s) !== null);
+  const direct = async () => {
+    try {
+      const read = await deps.readMode();
+      return read.kind === "ready" && read.state.enabled;
+    } catch { return false; }
+  };
+  async function pause(): Promise<boolean> {
+    for (let left = writing.left(); !stopped && left > 0; left = writing.left()) {
+      await new Promise<void>((resolve) => setTimeout(resolve, left));
+    }
+    return !stopped;
+  }
+
+  async function one(s: Suggestion): Promise<void> {
+    const focused = editor.view.hasFocus();
+    const startedAt = writing.last();
+    let refused: "mode" | "busy" | null = null;
+    let entered = false;
+    const seen = ({ transaction }: { transaction: { getMeta(key: string): unknown } }) => {
+      if ((transaction.getMeta(SUGGESTION_ACCEPT_META) as AcceptMeta | undefined)?.suggestionId === s.id) entered = true;
+    };
+    // The editor is held by now, so it is not editable; the hold itself is checked by the decision.
+    const free = () => !stopped && deps.open() && !deps.deciding() && writing.last() === startedAt && !editor.view.composing;
+    const allow = async () => {
+      if (!free()) { refused = "busy"; return false; }
+      if (!(await direct())) { refused = "mode"; return false; }
+      if (!free()) { refused = "busy"; return false; }
+      sent.set(s.id, "sending");
+      return true;
+    };
+    editor.on("transaction", seen);
+    let out: ActionOutcome;
+    try { out = await deps.accept(s, allow); } catch { out = "unavailable"; } finally { editor.off("transaction", seen); }
+    if (sent.has(s.id)) {
+      sent.set(s.id, entered ? "applied" : "unapplied");
+      failures = 0;
+      if (entered) deps.onApplied(out === "ok" ? "ok" : "pending");
+    } else if (refused === null) {
+      retryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failures);
+      failures += 1;
+    }
+    // Holding the editor takes the focus from it. It is given back only if nothing else took it meanwhile; the page does not scroll.
+    const active = document.activeElement;
+    if (focused && !editor.isDestroyed && editor.isEditable && (active === null || active === document.body)) editor.view.focus();
+  }
+
+  async function run(): Promise<void> {
+    if (running || stopped || Date.now() < retryAt || !ready() || !next()) return;
+    running = true;
+    let tried = false;
+    try {
+      if (!(await pause()) || !ready() || !next()) return;
+      if (!(await direct())) return;
+      // The student may have written, or the list may have changed, while the setting was read.
+      const s = ready() && writing.left() === 0 ? next() : undefined;
+      if (s) await one(s);
+      tried = true;
+    } finally {
+      running = false;
+      if (tried && !stopped) deps.refresh();
+    }
+  }
+
+  return {
+    listed(list) {
+      rows = list;
+      void run();
+      return list.filter((s) => s.state === "accepted" && sent.get(s.id) === "unapplied");
+    },
+    stop() { stopped = true; writing.stop(); },
+  };
+}

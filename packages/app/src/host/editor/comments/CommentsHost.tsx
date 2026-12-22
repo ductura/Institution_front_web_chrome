@@ -26,6 +26,9 @@ import type { IsolatedEdit, IsolatedEditContext } from "../../../../../../src/co
 import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAcceptance, type ActionOutcome, type Decision, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
 import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
+import { watchReviewUpdates } from "../../../../../../src/components/review-updates.ts";
+import { directEditPort } from "../../student/direct-edit-setting/port";
+import { autoApply, type AutoApply } from "./auto-apply";
 import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
@@ -49,12 +52,14 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
 /**
  * Accepts or rejects one suggestion: the place is planned BEFORE the server is asked, and the text changes
  * only when the server confirms. `changed` runs when the list should be read again. Shared by the proposal
- * cards and by a suggestion carried on a comment (ED-D-PRIJEDLOG).
+ * cards, by a suggestion carried on a comment (ED-D-PRIJEDLOG) and by the teacher's direct edits (ARH-E6),
+ * which give `allow`: asked while the editor is held, right before the acceptance is sent; false sends nothing.
  */
 export async function decideSuggestion(
   editorRef: { readonly current: Editor | null },
   s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null }, decision: Decision, submitted: boolean,
   current: () => boolean, changed: () => void, isolated: IsolatedEdit | null = null,
+  allow: (() => Promise<boolean>) | null = null,
 ): Promise<ActionOutcome> {
   if (decision === "withdraw" || submitted || !current()) return "forbidden";
   const editor = liveOf(editorRef);
@@ -90,6 +95,11 @@ export async function decideSuggestion(
         if (!current()) return "signedOut";
         if (!expected || !context.current()) return "conflict";
         const boundary = canonicalizeJcs(context.before);
+        if (allow) {
+          if (!(await allow())) return "unavailable";
+          if (!current()) return "signedOut";
+          if (!context.current() || context.editor !== editorRef.current || context.editor.state.doc !== doc) return "conflict";
+        }
         const response = acceptProposal(s.id);
         attempt.current = { doc, boundary, expected, response, resume: context.resume };
         const out = await response;
@@ -153,38 +163,87 @@ export function decisionMessage(decision: "accept" | "reject", out: ActionOutcom
   return out === "invalid" && decision === "accept" ? editorSuggestionsHr.notPlaced : editorSuggestionsHr.errors[out];
 }
 
-function Proposals({ editorRef, documentId, submitted, current, linked, isolated }: {
-  editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
+const directEdit = directEditPort();
+/** How often the open, visible work reads the teacher's proposals again. */
+const PROPOSALS_REFRESH_MS = 15_000;
+
+/** The teacher's proposals of one work, read again while it is open for writing. */
+function Proposals({ editor, editorRef, documentId, submitted, current, sessionOn, deciding, linked, isolated }: {
+  editor: Editor | null; editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
+  /** Like `current`, but it still answers once the card is closed: a decision the server took is carried out. */
+  sessionOn: () => boolean;
+  /** Decisions the student is making by hand; a direct edit waits for them. */
+  deciding: { current: number };
   isolated: IsolatedEdit | null;
   /** Suggestions already shown with their comment (ED-D-PRIJEDLOG): not repeated here. */
   linked: ReadonlySet<string>;
 }) {
   const [read, setRead] = useState<ProposalsRead>({ kind: "unavailable" });
   const [loaded, setLoaded] = useState(false);
-  const alive = useRef(true);
-  const load = useCallback(async () => {
-    const out = current() ? await readProposals(documentId) : ({ kind: "signedOut" } as const);
-    if (alive.current) { setRead(out); setLoaded(true); }
-  }, [documentId, current]);
-  useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, [load]);
+  const [applied, setApplied] = useState<"ok" | "pending" | null>(null);
+  const [lost, setLost] = useState<readonly Suggestion[]>([]);
+  const auto = useRef<AutoApply | null>(null);
+  const updates = useRef<{ refresh: () => Promise<void> } | null>(null);
+  const load = useCallback(() => { void updates.current?.refresh(); }, []);
+  const writable = editor !== null && !submitted;
 
-  const decide = (s: Suggestion, decision: Decision) => decideSuggestion(editorRef, s, decision, submitted, current, () => void load(), isolated);
+  // ARH-E6 (D-34): with the student's permission this editor applies the teacher's edits by itself (auto-apply.ts).
+  useEffect(() => {
+    if (!editor || submitted || !isolated) return;
+    let mounted = true;
+    const engine = autoApply({
+      editor,
+      open: () => mounted && current() && editorRef.current === editor,
+      deciding: () => deciding.current > 0,
+      readMode: () => directEdit.read(documentId),
+      accept: (s, allow) => decideSuggestion(editorRef, s, "accept", false, sessionOn, () => {}, isolated, allow),
+      refresh: load,
+      onApplied: (outcome) => { if (mounted) setApplied(outcome); },
+    });
+    auto.current = engine;
+    return () => { mounted = false; engine.stop(); auto.current = null; };
+  }, [editor, submitted, isolated, documentId, current, sessionOn, deciding, editorRef, load]);
+
+  useEffect(() => {
+    const subscription = watchReviewUpdates<ProposalsRead>({
+      automatic: writable, intervalMs: PROPOSALS_REFRESH_MS, current,
+      read: () => readProposals(documentId),
+      receive: (result) => {
+        setLoaded(true);
+        // A list once read stays on screen while a later read fails; a refusal or a lost sign-in replaces it.
+        setRead((prior) => ((prior.kind === "ok" && result.kind === "unavailable") || JSON.stringify(prior) === JSON.stringify(result) ? prior : result));
+        if (result.kind === "ok") setLost(auto.current?.listed(result.suggestions) ?? []);
+      },
+    });
+    updates.current = subscription;
+    return () => { subscription.stop(); updates.current = null; };
+  }, [documentId, current, writable]);
+
+  const decide = async (s: Suggestion, decision: Decision) => {
+    deciding.current += 1;
+    try { return await decideSuggestion(editorRef, s, decision, submitted, current, load, isolated); } finally { deciding.current -= 1; }
+  };
 
   if (!loaded) return <p role="status" className={styles.muted}>{t.proposalsLoading}</p>;
   if (read.kind === "signedOut") return null;
   if (read.kind !== "ok") return <p role="status" className={styles.muted}>{t.proposalsUnavailable}</p>;
   // Only a proposal still open or already decided is a card; nothing to show is no section at all.
   const own = read.suggestions.filter((s) => !linked.has(s.id));
-  if (own.length === 0) return null;
   return (
-    <section aria-label={editorSuggestionsHr.title}>
-      <h3>{editorSuggestionsHr.title}</h3>
-      <p className={styles.muted}>{editorSuggestionsHr.note}</p>
-      {submitted && <p className={styles.muted}>{t.proposalsReadOnly}</p>}
-      {own.map((s) => (
-        <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} onDecide={(d) => decide(s, d)} />
-      ))}
-    </section>
+    <>
+      <div role="status" className={styles.muted}>
+        {applied && <p>{applied === "ok" ? t.directApplied : editorSuggestionsHr.toast.pending}</p>}
+        {lost.map((s) => <p key={s.id}>{t.directNotApplied(s.anchor.quote)}</p>)}
+      </div>
+      {own.length > 0 && <section aria-label={editorSuggestionsHr.title}>
+        <h3>{editorSuggestionsHr.title}</h3>
+        <p className={styles.muted}>{editorSuggestionsHr.note}</p>
+        {submitted && <p className={styles.muted}>{t.proposalsReadOnly}</p>}
+        {own.map((s) => (
+          <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} onDecide={(d) => decide(s, d)} />
+        ))}
+      </section>}
+    </>
   );
 }
 
@@ -219,17 +278,22 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
   const isolated = useLocalIsolatedEditIfAny();
   const [ended, setEnded] = useState(false);
   const watchRef = useRef<SessionWatch | null>(null);
+  // Kept after the card closes: its record of the session still tells whether the session ended.
+  const lastWatch = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
   useLayoutEffect(() => {
     const watch = watchSessionEnd(tag === null ? null : { tag, at }, () => setEnded(true));
     watchRef.current = watch;
+    lastWatch.current = watch;
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
   }, [tag, at]);
   const stopped = ended || signedOut;
   const stoppedRef = useRef(stopped);
   stoppedRef.current = stopped;
   const current = useCallback(() => !stoppedRef.current && watchRef.current !== null && !watchRef.current.ended(), []);
+  const sessionOn = useCallback(() => !stoppedRef.current && lastWatch.current !== null && !lastWatch.current.ended(), []);
+  const deciding = useRef(0);
 
   const editorRef = useRef(editor);
   editorRef.current = editor;
@@ -334,7 +398,11 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
     if (!c.suggestion) return decisionMessage(decision, "conflict");
     // Without a place an acceptance asks nothing (decideSuggestion); a rejection still goes to the server.
     const anchor = port.anchorOf(c.place);
-    const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {}, isolated);
+    deciding.current += 1;
+    let out: ActionOutcome;
+    try {
+      out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {}, isolated);
+    } finally { deciding.current -= 1; }
     if (out === "signedOut") setEnded(true);
     return decisionMessage(decision, out);
   }, [port, submitted, current, isolated]);
@@ -351,7 +419,7 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
-      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} isolated={isolated} />
+      <Proposals editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} isolated={isolated} />
     </>
   );
 }

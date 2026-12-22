@@ -290,3 +290,96 @@ describe("accepted suggestion against its isolated save boundary", () => {
     expect(decisionMessage("accept", out)).toBe(s.toast.pending);
   });
 });
+
+describe("the teacher's direct edit through the card (ARH-E6)", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); root = undefined; isolation.port = null; document.body.innerHTML = ""; vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  type Server = { mode: string | number; state: string; accept: () => Response | Promise<Response> };
+  const mount = async (over: Partial<Server> = {}, submitted = false) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const server: Server = { mode: "direct", state: "pending", accept: () => { server.state = "accepted"; return accepted(); }, ...over };
+    const seen: string[] = [];
+    const calls: string[] = [];
+    const route = fakeRoute({}, () => json(404));
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
+    vi.stubGlobal("fetch", (async (url: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/direct-edit")) {
+        seen.push(`${init?.method ?? "GET"} direct-edit`);
+        return typeof server.mode === "number" ? json(server.mode, { error: "unavailable" }) : json(200, { mode: server.mode, changedAt: null, record: [] });
+      }
+      if (path.includes("/suggestions/")) {
+        const action = path.split("/").at(-1)!;
+        seen.push(action);
+        return action === "list" ? json(200, { suggestions: [{ ...proposal(SID, PROPOSED), state: server.state }] }) : server.accept();
+      }
+      if (path.includes("/live")) seen.push(`${init?.method ?? "GET"} live`);
+      return route.fetchImpl(url, init);
+    }) as typeof fetch);
+    const view = fakeEditor();
+    Object.assign(view.editor, { isEditable: true });
+    Object.assign(view.editor.view, { composing: false, hasFocus: () => false, focus: () => {} });
+    isolation.port = isolatedSuggestionEdit(view.editor, { calls });
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const render = () => act(async () => { root?.render(h(CommentsHost, { editor: view.editor as never, documentId: "doc-demo-1", session: null, submitted })); });
+    await render();
+    return { host, seen, calls, server, text: view.text };
+  };
+  /** Lets the timers run; the hashes of the acceptance are real and need the real event loop. */
+  const pass = async (ms: number) => {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    for (let i = 0; i < 20; i += 1) await act(async () => { await new Promise<void>((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(0); });
+  };
+  const BEFORE = "Tema je kućno kompostiranje u gradu";
+  const AFTER = `Tema je ${PROPOSED} u gradu`;
+
+  it("applies it over its own save boundary, tells the student, and never writes the live document itself", async () => {
+    const { host, seen, calls, text } = await mount();
+    expect(text()).toBe(BEFORE);
+    await pass(2_000);
+    expect(text()).toBe(AFTER);
+    expect(calls).toEqual(["confirmed-live-before", "isolated-edit", "confirmed-after"]);
+    expect(seen).toEqual(["list", "GET direct-edit", "GET direct-edit", "accept", "list"]);
+    expect(host.textContent).toContain(t.directApplied);
+    expect(host.textContent).toContain(s.state.accepted);
+  });
+
+  it.each(["suggestions", 503] as const)("with the setting %s it stays an ordinary card", async (mode) => {
+    const { host, seen, text } = await mount({ mode });
+    await pass(10_000);
+    expect(seen).not.toContain("accept");
+    expect(text()).toBe(BEFORE);
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === s.accept)).toBe(true);
+  });
+
+  it("a submitted work asks for no setting and applies nothing", async () => {
+    const { seen, text } = await mount({}, true);
+    await pass(60_000);
+    expect(seen).toEqual(["list"]);
+    expect(text()).toBe(BEFORE);
+  });
+
+  it("a lost answer sends no second acceptance, and an edit the server took without its text is named", async () => {
+    const { host, seen, server, text } = await mount({ accept: () => { server.state = "accepted"; throw new TypeError("network"); } });
+    await pass(2_000);
+    for (let i = 0; i < 4; i += 1) await pass(15_000);
+    expect(seen.filter((action) => action === "accept")).toHaveLength(1);
+    expect(text()).toBe(BEFORE);
+    expect(host.textContent).toContain(t.directNotApplied("kućno kompostiranje"));
+    expect(host.textContent).not.toContain(t.directApplied);
+  });
+
+  it("carries out an acceptance the server took after the card was closed", async () => {
+    let answer!: (response: Response) => void;
+    const { seen, text } = await mount({ accept: () => new Promise<Response>((resolve) => { answer = resolve; }) });
+    await pass(2_000);
+    expect(seen).toContain("accept");
+    act(() => root?.unmount());
+    answer(accepted());
+    await pass(0);
+    expect(text()).toBe(AFTER);
+  });
+});
