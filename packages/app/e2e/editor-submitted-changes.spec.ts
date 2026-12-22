@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { jcs, prototipDokument, prototipSnapshot } from "../test-fakes/viz-prototip";
 import { axe } from "./a11y/check";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -64,8 +65,7 @@ async function openDialog(page: Page, width: number, long = false) {
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
-  await page.getByRole("menuitem", { name: /^Prikaz(?! i)/ }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Izmjene od zadnje predaje", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Izmjene od zadnje predaje" });
   await expect(dialog.getByRole("status")).toHaveText("Predaja 1, izmjena 1 od 3");
