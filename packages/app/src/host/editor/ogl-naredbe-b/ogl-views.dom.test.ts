@@ -56,7 +56,7 @@ describe("Prilagodi panele", () => {
 
 describe("Osobni isječak", () => {
   const snippet = () => {
-    editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljena rečenica." }] }] } });
+    editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledna rečenica." }] }] } });
     const before = editor.state.doc;
     let closed = 0;
     const host = render(h(StashDialog, { editor, workId: "stash-w", onClose: () => { closed++; } }));
@@ -68,9 +68,9 @@ describe("Osobni isječak", () => {
   it("keeps the paragraph at the cursor among the work's snippets and leaves the text in the work", () => {
     const { before, host, button, closed, kept } = snippet();
     expect(host.querySelector("h2")!.textContent).toBe("Osobni isječak");
-    expect(host.querySelector("textarea")!.value).toBe("Izmišljena rečenica.");
+    expect(host.querySelector("textarea")!.value).toBe("Ogledna rečenica.");
     act(() => button("Potvrdi").click());
-    expect(kept()).toContain("Izmišljena rečenica.");
+    expect(kept()).toContain("Ogledna rečenica.");
     expect(editor!.state.doc.eq(before)).toBe(true);
     expect(closed()).toBe(1);
   });

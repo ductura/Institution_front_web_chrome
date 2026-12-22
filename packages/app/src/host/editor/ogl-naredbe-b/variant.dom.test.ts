@@ -52,15 +52,15 @@ describe("Druga varijanta odlomka", () => {
   });
 
   it("replaces only the changed part and keeps the earlier wording", () => {
-    open([{ type: "paragraph", content: [text("Važna", "bold"), text(" izmišljena rečenica.")] }], 3);
-    expect(document.querySelector("textarea")!.value).toBe("Važna izmišljena rečenica.");
+    open([{ type: "paragraph", content: [text("Važna", "bold"), text(" ogledna rečenica.")] }], 3);
+    expect(document.querySelector("textarea")!.value).toBe("Važna ogledna rečenica.");
     write("Važna druga rečenica.");
     press("Zamijeni odlomak");
     const paragraph = editor!.state.doc.firstChild!;
     expect(paragraph.textContent).toBe("Važna druga rečenica.");
     expect(paragraph.firstChild!.text).toBe("Važna");
     expect(paragraph.firstChild!.marks.map((mark) => mark.type.name)).toEqual(["bold"]);
-    expect(kept()).toContain("Važna izmišljena rečenica.");
+    expect(kept()).toContain("Važna ogledna rečenica.");
     expect(closed).toBe(true);
   });
 
@@ -75,7 +75,7 @@ describe("Druga varijanta odlomka", () => {
   });
 
   it("does not replace a paragraph that changed under the window, nor with an empty text", () => {
-    open([{ type: "paragraph", content: [text("Izmišljena rečenica.")] }], 3);
+    open([{ type: "paragraph", content: [text("Ogledna rečenica.")] }], 3);
     write(" ");
     press("Zamijeni odlomak");
     expect(dialog()!.textContent).toContain("Upiši drugu varijantu.");
@@ -83,16 +83,16 @@ describe("Druga varijanta odlomka", () => {
     write("Druga rečenica.");
     press("Zamijeni odlomak");
     expect(dialog()!.textContent).toContain("Odlomak se u međuvremenu promijenio.");
-    expect(editor!.state.doc.textContent).toBe("Nova Izmišljena rečenica.");
+    expect(editor!.state.doc.textContent).toBe("Nova Ogledna rečenica.");
   });
 
   it("puts the question to the mentor on the paragraph, with nothing sent", () => {
-    open([{ type: "paragraph", content: [text("Izmišljena rečenica.")] }], 3);
+    open([{ type: "paragraph", content: [text("Ogledna rečenica.")] }], 3);
     write("Druga rečenica.");
     press("Pitaj mentora o varijanti");
     expect(takeAskedComment()).toBe("Što mislite o ovoj varijanti odlomka?\n\nDruga rečenica.");
     const { from, to } = editor!.state.selection;
-    expect(editor!.state.doc.textBetween(from, to)).toBe("Izmišljena rečenica.");
+    expect(editor!.state.doc.textBetween(from, to)).toBe("Ogledna rečenica.");
     expect(closed).toBe(true);
   });
 });

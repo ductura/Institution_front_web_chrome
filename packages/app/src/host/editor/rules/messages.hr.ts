@@ -113,7 +113,7 @@ export const rulesHr = {
     tag: { verified: "Potvrđeno", unverified: "Preporuka, provjerite" },
     none: "Nema popisa pravila.",
   },
-  /** Rows of the sample's window; the value stands on the right, its status under the label. */
+  /** Rows of the sample's window. The value stands on the right, its status under the label. */
   lines: {
     format: "Oblikovanje prema pravilima fakulteta",
     scope: "Opseg i izvori",
@@ -139,7 +139,7 @@ export const rulesHr = {
     pages: ["stranica", "stranice", "stranica"], words: ["riječ", "riječi", "riječi"], cards: ["kartica", "kartice", "kartica"],
     lines: ["redak", "retka", "redaka"], references: ["izvor", "izvora", "izvora"],
     signsPerCard: "znakova po kartici", eachSide: "cm sa svake strane",
-    top: "gore", right: "desno", bottom: "dolje", left: "lijevo", others: "ostalo",
+    upper: "gore", right: "desno", bottom: "dolje", left: "lijevo", others: "ostalo",
     justified: "Obostrano", centered: "Na sredini", alphabetical: "Abecednim redom",
     bold: "podebljano", italic: "kurziv", uppercase: "velika slova", level: "razina",
     above: "iznad", below: "ispod", table: "tablice", figure: "slike", sourceRequired: "izvor je obavezan",

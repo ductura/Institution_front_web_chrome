@@ -69,13 +69,13 @@ function sizeText(value: unknown): string | null {
 
 function marginText(value: unknown): string | null {
   const m = bagOf(value);
-  const top = numberOf(m.top), right = numberOf(m.right), bottom = numberOf(m.bottom), left = numberOf(m.left);
-  if (top === null || right === null || bottom === null || left === null) return null;
+  const upperEdge = numberOf(m.top), right = numberOf(m.right), bottom = numberOf(m.bottom), left = numberOf(m.left);
+  if (upperEdge === null || right === null || bottom === null || left === null) return null;
   const lead = m.minimum === true ? `${v.atLeast} ` : "";
-  if (top === right && top === bottom) {
-    return top === left ? `${lead}${decimal(top)} ${v.eachSide}` : upper(`${lead}${v.left} ${decimal(left)} cm, ${v.others} ${decimal(top)} cm`);
+  if (upperEdge === right && upperEdge === bottom) {
+    return upperEdge === left ? `${lead}${decimal(upperEdge)} ${v.eachSide}` : upper(`${lead}${v.left} ${decimal(left)} cm, ${v.others} ${decimal(upperEdge)} cm`);
   }
-  const sides = `${v.top} ${decimal(top)}, ${v.right} ${decimal(right)}, ${v.bottom} ${decimal(bottom)}, ${v.left} ${decimal(left)} cm`;
+  const sides = `${v.upper} ${decimal(upperEdge)}, ${v.right} ${decimal(right)}, ${v.bottom} ${decimal(bottom)}, ${v.left} ${decimal(left)} cm`;
   return upper(`${lead}${sides}`);
 }
 
