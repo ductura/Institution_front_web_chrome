@@ -9,6 +9,7 @@ export const originText = {
   kindImportedFile: "Uvezeno iz datoteke",
   kindPastedKnown: "Zalijepljeno, podrijetlo poznato",
   kindPastedUnknown: "Zalijepljeno, podrijetlo nepoznato",
+  kindUnknownInput: "Uneseno bez tipkanja, izvor nije opažen",
   lessThanOne: "manje od 1 %",
   unknownShare: "nepoznato podrijetlo",
   /**

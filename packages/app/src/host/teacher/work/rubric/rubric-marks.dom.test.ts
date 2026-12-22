@@ -223,4 +223,97 @@ describe("RubricMarks", () => {
       expect(level(host).matches(":disabled")).toBe(true);
     });
   });
+
+  describe("the submission on screen (ARH-C2)", () => {
+    const FOR = "teacher.work-rubric-mark-for-submission.put";
+    const other = async () => ({ kind: "submission" as const, id: "s2", revision: 2 });
+    const show = async (host: HTMLElement, call: Call, submission: ShownSubmission) => {
+      act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission })));
+      await settle();
+    };
+    const open = async (call: Call, submission: ShownSubmission) => {
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await show(host, call, submission);
+      return host;
+    };
+    const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+    const press = async (el: HTMLElement) => { await act(async () => { el.click(); }); await settle(); };
+    const level = (host: HTMLElement) => host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
+    const puts = (call: ReturnType<typeof vi.fn>) => call.mock.calls.filter((c) => String(c[0]).startsWith("teacher.work-rubric-mark"));
+
+    it("marks the submission the teacher is looking at", async () => {
+      const call = client({ [FOR]: () => ok({ criterionId: "k1", level: 1, note: null }) });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      expect(puts(call)).toEqual([[FOR, expect.objectContaining({ params: { documentId: "d1", criterionId: "k1" }, body: { level: 1, note: null, expectedSubmissionId: "s1" } })]]);
+      expect(host.textContent).toContain("Spremljeno na poslužitelju.");
+    });
+
+    it("on 409 keeps the level, links to the new submission and moves to it only on the teacher's word", async () => {
+      let refuse = true;
+      const call = client({ [FOR]: () => refuse ? { ok: false, status: 409, code: "conflict" } : ok({ criterionId: "k1", level: 1, note: null }) });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }, other));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.new);
+      expect([...host.querySelectorAll("a")].some((a) => a.textContent === n.open && a.getAttribute("href") === "/nastavnik/radovi/d1")).toBe(true);
+      expect(level(host).checked).toBe(true);
+      expect(button(host, "Spremi")!.disabled).toBe(true);
+      expect(puts(call)).toHaveLength(1);
+      refuse = false;
+      await show(host, call, shownFixture({ kind: "ready", id: "s2" }, other));
+      expect(puts(call)).toHaveLength(1);
+      await press(button(host, n.useInput)!);
+      await press(button(host, "Spremi")!);
+      expect(puts(call)).toHaveLength(2);
+      expect(puts(call)[1]![1].body).toMatchObject({ level: 1, expectedSubmissionId: "s2" });
+    });
+
+    it.each([500, 503, 0])("after an answer of %i does not say whether the level was saved, not even after a later 409", async (status) => {
+      let first = true;
+      const call = client({ [FOR]: () => { const s = first ? status : 409; first = false; return { ok: false, status: s, code: s === 409 ? "conflict" : "x" }; } });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }, other));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      expect(host.textContent).toContain(n.unconfirmed);
+      expect(host.textContent).not.toContain("Oznaka nije spremljena");
+      await press(button(host, "Spremi")!);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.unsure.new);
+      expect(host.textContent).not.toContain("Ništa nije spremljeno");
+      expect(level(host).checked).toBe(true);
+      expect(puts(call)).toHaveLength(2);
+    });
+
+    it("a work submitted while its draft was marked is not marked", async () => {
+      const call = client();
+      const host = await open(call, shownFixture({ kind: "none" }, other));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      expect(puts(call)).toHaveLength(0);
+      expect(level(host).checked).toBe(true);
+    });
+
+    it("a withdrawn submission can be checked again from the mark; the level stays and is not sent", async () => {
+      const call = client();
+      const recheck = vi.fn(other);
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
+      await press(level(host));
+      await show(host, call, shownFixture({ kind: "none" }, recheck));
+      expect(host.textContent).toContain(n.withdrawn);
+      await press(button(host, n.retry)!);
+      expect(recheck).toHaveBeenCalledTimes(1);
+      expect(level(host).checked).toBe(true);
+      expect(puts(call)).toHaveLength(0);
+    });
+
+    it("takes no level while the submission on screen is not confirmed", async () => {
+      const host = await open(client(), shownFixture({ kind: "unknown" }));
+      expect(host.textContent).toContain(n.unknown);
+      expect(level(host).matches(":disabled")).toBe(true);
+    });
+  });
 });

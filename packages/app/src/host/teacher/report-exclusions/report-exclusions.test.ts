@@ -29,6 +29,13 @@ describe("model", () => {
     expect(candidatesOf(null, [{ blockId: BLOCK, start: 0, end: 9, kind: "pasted_known" }], [])).toEqual([]);
   });
 
+  it("names input without a key (dictation) apart from a paste, as the server sends it", () => {
+    const range = { blockId: BLOCK, start: 0, end: 9, kind: "pasted_unknown" };
+    const labels = (extra: object) => candidatesOf(3, [{ ...range, ...extra }], []).map((c) => c.label);
+    expect(labels({ unknownInput: true })).toEqual(["Uneseno bez tipkanja, izvor nije opažen, odlomak 1, znakovi 1 do 9"]);
+    expect(labels({})).toEqual(["Zalijepljeno, podrijetlo nepoznato, odlomak 1, znakovi 1 do 9"]);
+  });
+
   it("names the actor by role when the provider gave no name, and keeps the restoration on the row of its exclusion", () => {
     const rows = exclusionRows([ACTIVE, RESTORED], labelMap([]));
     expect(rows).toHaveLength(2);

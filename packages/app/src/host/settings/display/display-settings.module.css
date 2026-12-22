@@ -32,6 +32,11 @@
   flex-wrap: wrap;
 }
 
+/* Half of one row (44 px and the 3 px around it): one row stays a pill, and a wrapped switch holds the pad in its corners. */
+.row .seg {
+  border-radius: 25px;
+}
+
 @media (max-width: 640px), (pointer: coarse) {
   .row .seg button {
     min-block-size: 44px;
