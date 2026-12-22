@@ -220,7 +220,7 @@ describe("formula dialog sessions and Tab", () => {
     expect(field().value).toBe("□+□");
     await type("a+b");
     expect(button("Next blank")).toBeUndefined();
-    expect(button("Close")).toBeDefined();
+    expect(button("Close")).toBeTruthy();
     expect(button("Save").disabled).toBe(false);
   });
 
