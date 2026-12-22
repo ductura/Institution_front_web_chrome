@@ -97,7 +97,7 @@ test("higher contrast keeps the cards of a submission step opaque, outside the s
 test("the wider spacing reaches the operator's shell, which has no role of its own", async ({ page }) => {
   await openScreen(page, screen("/operater/mjerila-pilota", "operator"));
   await expect(page.locator("[data-shell-role]")).toHaveCount(0);
-  const spacing = () => page.locator("[data-shell] main").evaluate((main) => getComputedStyle(main).letterSpacing);
+  const spacing = () => page.getByRole("main").evaluate((main) => getComputedStyle(main).letterSpacing);
   expect(await spacing()).toBe("normal");
   await page.evaluate((prefs) => {
     localStorage.setItem("ductura.display.v1", prefs);
