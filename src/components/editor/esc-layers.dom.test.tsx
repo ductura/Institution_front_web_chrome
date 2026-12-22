@@ -147,6 +147,18 @@ describe("Esc layers", () => {
     expect(closed).toEqual(["menu"]);
   });
 
+  it("keeps the repeats of a held key from a dialog under the layer it closed", () => {
+    const closed: string[] = [];
+    cleanups.push(addEscFinal(() => false));
+    modals = [document.createElement("dialog")];
+    layer("menu in the dialog", closed);
+    esc();
+    expect(closed).toEqual(["menu in the dialog"]);
+    // Prevented, the repeat brings no native cancel; a new press does.
+    expect(esc(document.body, { repeat: true }).defaultPrevented).toBe(true);
+    expect(esc().defaultPrevented).toBe(false);
+  });
+
   it("takes a background layer only when no control used the key, and before the final step", () => {
     const closed: string[] = [];
     const step = vi.fn(() => true);
