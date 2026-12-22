@@ -1,5 +1,8 @@
 name: Deploy staging
-# Manual only. A successful CI run is required but never triggers a deployment.
+# By hand from main, or after CI has finished on a push to main. The automatic
+# way is off until the repository variable STAGING_AUTO_DEPLOY is 'true', and it
+# deploys only when the server of the staging already speaks the contract
+# version this commit is tested with (job `server`).
 # What this workflow never does:
 # - migrations, seed or reset of a database: those stay a separate step by
 #   hand with Daniel (this repository has no database);
@@ -14,21 +17,30 @@ name: Deploy staging
 # only by someone Daniel names. Nothing here prints an address: the log is
 # public (see docs/STAGING.md, §6).
 on:
+  # Runs from main itself, never from the branch of a pull request.
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
-# One deploy at a time, the newest waits; a running deploy is never cancelled
-# halfway (the alias would be left out).
-concurrency:
-  group: deploy-staging
-  cancel-in-progress: false
 jobs:
   # Decides whether this commit may go to the staging: the newest ci-ok check
   # of GitHub Actions on exactly this SHA succeeded, and the SHA is still the
   # head of main. A red or unfinished ci-ok, or an older head, deploys nothing.
   gate:
     name: Gate (ci-ok on the main head)
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    # A cancelled CI run means a newer push to main: that one decides.
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_run'
+        && vars.STAGING_AUTO_DEPLOY == 'true'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.path == '.github/workflows/ci.yml'
+        && github.event.workflow_run.head_repository.full_name == github.repository
+        && github.event.workflow_run.conclusion != 'cancelled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -44,7 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
           # gate:begin
           set -euo pipefail
@@ -70,7 +82,7 @@ jobs:
           fi
           head="$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')"
           if [ "$head" != "$SHA" ]; then
-            echo "::notice::$SHA is no longer the head of main ($head): run Deploy staging manually after ci-ok succeeds on the new head"
+            echo "::notice::$SHA is no longer the head of main ($head): staging is not updated from it"
             exit 0
           fi
           echo "deploy=true" >> "$GITHUB_OUTPUT"
@@ -78,15 +90,112 @@ jobs:
           echo "ci-ok is green on the main head $SHA: deploying to staging"
           # gate:end
 
+  # The web goes out only after the server it needs. Needed is the contract
+  # version (API_VERSION) of the server commit pinned in e2e/sistem/pins.json of
+  # this very commit, which CI tests the web against; running is what the health
+  # route of the staging answers. An older server, or a version that cannot be
+  # read, stops an automatic deploy (the job `deploy` is skipped, not green). A
+  # deploy by hand only gets a warning: it is also the way to repair a staging
+  # that no longer answers.
+  server:
+    name: Server version
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      ok: ${{ steps.server.outputs.ok }}
+    steps:
+      - name: Server version
+        id: server
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SERVER_REPO: ductura/Institution_server
+          SHA: ${{ needs.gate.outputs.sha }}
+          AUTO: ${{ github.event_name == 'workflow_run' }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          POLL_SECONDS: "15"
+        run: |
+          # server:begin
+          set -euo pipefail
+          # Ends the job with the reason. Anything but a deploy by hand (AUTO is
+          # exactly false) is then not deployed.
+          stop() {
+            if [ "${AUTO:-}" = "false" ]; then
+              echo "::warning::$1 (deploy by hand continues)"
+              echo "ok=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::$1: staging is not updated"
+              echo "ok=false" >> "$GITHUB_OUTPUT"
+              echo "Staging is not updated: $1." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          }
+          version='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$'
+          raw="Accept: application/vnd.github.raw"
+
+          pins="$(gh api "repos/$REPO/contents/e2e/sistem/pins.json?ref=$SHA" -H "$raw" 2>/dev/null)" \
+            || stop "the server pin of this commit cannot be read"
+          pin="$(jq -r '.server // empty' <<< "$pins" 2>/dev/null || true)"
+          [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || stop "the server pin of this commit is not a full SHA"
+          source="$(gh api "repos/$SERVER_REPO/contents/server/contracts/version.ts?ref=$pin" -H "$raw" 2>/dev/null)" \
+            || stop "the contract version of the pinned server cannot be read"
+          needed="$(sed -nE 's/^export const API_VERSION = "([^"]*)".*$/\1/p' <<< "$source")"
+          [[ "$needed" =~ $version ]] || stop "the contract version of the pinned server has an unexpected form"
+
+          # An https origin only, and never the production domain, as in the
+          # deploy step. The answer itself is never printed.
+          [[ "${STAGING_URL:-}" =~ ^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
+            || stop "STAGING_URL is not an https origin"
+          host="${STAGING_URL#https://}"
+          echo "::add-mask::$host"
+          if [ "$host" = "ductura.org" ] || [[ "$host" == *.ductura.org ]]; then
+            stop "STAGING_URL is the production domain"
+          fi
+          # A sleeping server needs a while for its first answer.
+          running=""
+          for ((i = 0; i < 10; i++)); do
+            answer="$(curl -s -w '\n%{http_code}' --max-time 30 "$STAGING_URL/api/v1/health" || true)"
+            if [ "${answer##*$'\n'}" = "200" ]; then
+              running="$(jq -r '.apiVersion // empty' <<< "${answer%$'\n'*}" 2>/dev/null || true)"
+              break
+            fi
+            sleep "$POLL_SECONDS"
+          done
+          [[ "$running" =~ $version ]] || stop "the staging server does not say its contract version"
+
+          IFS=. read -r -a n <<< "$needed"
+          IFS=. read -r -a r <<< "$running"
+          for i in 0 1 2; do
+            if ((10#${r[i]} > 10#${n[i]})); then break; fi
+            if ((10#${r[i]} < 10#${n[i]})); then
+              stop "the staging server speaks contract $running, this web needs $needed"
+            fi
+          done
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          echo "the staging server speaks contract $running, this web needs $needed"
+          # server:end
+
   # Vercel builds the gated commit from GitHub, as a preview deployment (never
   # production), and the staging host from STAGING_URL is pointed at it.
   deploy:
     name: Deploy to staging
-    needs: gate
-    if: ${{ needs.gate.outputs.deploy == 'true' }}
+    needs: [gate, server]
+    if: ${{ needs.gate.outputs.deploy == 'true' && needs.server.outputs.ok == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: staging
+    # One deploy at a time, the newest waits; a running deploy is never
+    # cancelled halfway (the alias would be left out). Here and not on the
+    # workflow, so that a CI run that deploys nothing cannot push a waiting
+    # deploy out of the queue.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
     permissions:
       contents: read
     steps:
@@ -191,7 +300,7 @@ jobs:
             fail "Vercel built another commit than $SHA"
           fi
 
-          # A newer head needs a new manual dispatch. An older build must not
+          # A newer head needs its own deploy. An older build must not
           # take the staging host from it.
           head="$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')"
           if [ "$head" != "$SHA" ]; then
