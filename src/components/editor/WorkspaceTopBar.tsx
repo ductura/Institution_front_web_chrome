@@ -10,6 +10,7 @@ import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { appHref } from "../shell/nav";
 import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
+import { ContentsMenuSlot, studentSidesHr } from "./layout-prefs/contents-menu";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
 import { mentorViewHr, setMentorView, toggleMentorView, useMentorPreviewAvailable, useMentorView } from "./experience/mentor-view";
@@ -85,6 +86,7 @@ const UTILITY_ICONS = {
 
 // Lucide drawings from Ductura_Student. See public/ogledni-rad/vendor/lucide-LICENSE.txt.
 const STUDENT_ICONS = {
+  menu: <><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></>,
   pen: <><path d="M13 21h8" /><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></>,
   book: <><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></>,
   check: <><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></>,
@@ -121,7 +123,7 @@ export function WorkspaceRoleButton({ target, label, title, pressed, disabled, o
   return (
     <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
       data-mentor-switch={target === "mentor" ? "" : undefined} data-student-switch={target === "student" ? "" : undefined}
-      title={title} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      title={title} aria-label={target === "mentor" ? mentorViewHr.off : label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       <Icon name="eye" /><span>{label}</span>
     </button>
   );
@@ -169,13 +171,26 @@ export function WorkspaceHeader({
   backHref: string; backLabel: string; barLabel: string; tabs: ReactNode; tabsLabel: string; actions: ReactNode; teacherLive?: boolean;
 }) {
   const center = useContext(TopBarCenterSlot);
+  // From 761 to 1090 px the sample's top bar opens the contents itself ("Sadržaj i alati"); the layout offers it only there.
+  const contents = useContext(ContentsMenuSlot);
+  const mark = (
+    <a className={`${styles.mark} ${styles.brand}`} href={backHref} title={backLabel} aria-label={`Ductura: ${backLabel.replace("← ", "")}`}>
+      <DucturaMark className={styles.markIcon} />
+      <span className={styles.wordmark} aria-hidden="true">Ductura</span>
+    </a>
+  );
   return (
     <header className={`${styles.bar} ${styles.one}`} aria-label={barLabel} data-one-bar="" data-teacher-live={teacherLive ? "" : undefined}>
       <span className={styles.lead}>
-        <a className={`${styles.mark} ${styles.brand}`} href={backHref} title={backLabel} aria-label={`Ductura: ${backLabel.replace("← ", "")}`}>
-          <DucturaMark className={styles.markIcon} />
-          <span className={styles.wordmark} aria-hidden="true">Ductura</span>
-        </a>
+        {contents === null ? mark : (
+          <span className={styles.logoArea}>
+            <button type="button" className={styles.menuBtn} aria-label={studentSidesHr.menu} title={`${studentSidesHr.menu} (Ctrl+\\)`}
+              aria-keyshortcuts="Control+\ Meta+\" aria-expanded={contents.open} onClick={contents.toggle}>
+              <Icon name="menu" />
+            </button>
+            {mark}
+          </span>
+        )}
         <span className={styles.named}>
           <span className={styles.titleRow}>
             {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}

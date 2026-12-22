@@ -287,8 +287,13 @@
 /* Draft comments are in the phone dock. Both roles must be able to leave preview after rotation. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }
-  .one .acts .roleBtn { display: none; }
-  .one .acts .roleBtn[aria-pressed] { display: inline-flex; min-width: 44px; min-height: 44px; justify-content: center; }
+  /* Sample mobile.css 23: the eye "Prikaz mentora" stands between the cloud and "Predaj rad", 36 px wide. The 44 px touch
+     target of a phone is kept with the height and a hit area that reaches 4 px past each side. */
+  .one .acts .roleBtn {
+    position: relative; display: inline-flex; box-sizing: border-box; width: 36px; min-width: 0; height: 44px; min-height: 44px;
+    padding: 0; border: 0; justify-content: center;
+  }
+  .one .acts .roleBtn::after { content: ""; position: absolute; inset-block: 0; inset-inline: -4px; }
   .one .acts .pri > svg { margin-right: 6px; }
   .one .group, .one .acts { gap: 5px; }
 }
@@ -310,11 +315,21 @@
 .one .tab svg, .one .roleBtn svg, .one .savedChip svg, .one .pri svg { width: 18px; height: 18px; stroke-width: 1.75; }
 @media (min-width: 1201px) {
   .one .mark.brand { justify-self: start; }
-  .one .roleBtn { height: 39px; gap: 8px; border: 0; font: 550 .906rem / 1.28 var(--ff-ui); }
   .bar.one:has(> .center:empty) {
     padding-inline: calc(clamp(14px, 1.35vw, 25px) + 6px) clamp(14px, 1.35vw, 25px);
     grid-template-columns: calc(clamp(236px, 18.3vw, 292px) - 36px) max-content minmax(0, 1fr) max-content;
   }
+}
+/* Sample `.role` (editor.css 45-49, mobile.css 8): 39 px high, .906rem at weight 550, 6 px of side padding up to 1090 px; the
+   word goes at 920 px (rule above). Measured at 1050 px: 87.6 x 39, text 14.5. */
+@media (min-width: 641px) {
+  .one .roleBtn { height: 39px; border: 0; }
+}
+@media (min-width: 921px) {
+  .one .roleBtn { gap: 8px; font: 550 .906rem / 1.28 var(--ff-ui); }
+}
+@media (min-width: 921px) and (max-width: 1090px) {
+  .one .roleBtn { padding-inline: 6px; }
 }
 @media (max-width: 760px) {
   .one .acts .pri { padding: 8px 11px; font-size: .86rem; }
@@ -377,3 +392,29 @@
   .one .tabEnd > a:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
 }
 @media (min-width: 1201px) and (any-pointer: coarse) { .one .tabEnd > a { height: 44px; } }
+
+/* Sample `.logoArea` (editor.css 54, mobile.css 3 and 7): from 761 to 1090 px the menu "Sadržaj i alati" (35 x 36) stands first, 5 px
+   before the logo; the tabs start where the sample's logo area ends, at the rail width plus the side padding (203 px at 1050). */
+.logoArea { grid-area: lead; display: flex; align-items: center; gap: 5px; min-width: 0; }
+.menuBtn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 35px; height: 36px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.menuBtn:hover { background: var(--hover); color: var(--ink); }
+.menuBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.menuBtn svg { width: 18px; height: 18px; stroke-width: 1.75; }
+@media (min-width: 761px) and (max-width: 1200px) and (min-height: 541px) {
+  .bar.one:has(> .center:empty) {
+    padding-inline-start: 17px;
+    grid-template-columns: calc(var(--work-rail-width) + 13px - 17px - 20px) max-content minmax(0, 1fr) max-content;
+  }
+}
+@media (min-width: 761px) and (max-width: 1090px) and (min-height: 541px) {
+  .bar.one:has(> .center:empty) {
+    padding-inline-start: 9px;
+    grid-template-columns: calc(var(--work-rail-width) + 13px - 9px - 20px) max-content minmax(0, 1fr) max-content;
+  }
+}
+@media (min-width: 641px) and (max-width: 760px) {
+  .bar.one:has(> .center:empty) { padding-inline-start: 9px; }
+}
