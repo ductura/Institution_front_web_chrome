@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import type { Locator } from "@playwright/test";
@@ -63,6 +65,13 @@ async function ink(page: Page, target: Locator) {
     for (let i = 0; i < px.length; i += 4) if (Math.abs(light(i) - ground) > 90) seen++;
     return seen / (px.length / 4);
   }, png);
+}
+
+/** What axe holds against the open window: its blocking findings, with the elements they are on. */
+async function barriers(page: Page) {
+  await settle(page);
+  const { violations } = await new AxeBuilder({ page }).include("dialog[open]").withTags(WCAG_TAGS).analyze();
+  return violations.filter(({ impact }) => BLOCKING.includes(impact!)).map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
 test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
@@ -141,8 +150,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         expect((await math.boundingBox())!.height).toBeGreaterThan(8);
         expect(await ink(page, math), await tile.innerText()).toBeGreaterThan(0.01);
       }
+      expect(await barriers(page), tab).toEqual([]);
     }
     await dialog.getByRole("button", { name: "Standardna devijacija", exact: true }).tap();
     expect(await ink(page, dialog.locator("math").first())).toBeGreaterThan(0.01);
+    expect(await barriers(page), "a formula in the preview").toEqual([]);
   });
 }
