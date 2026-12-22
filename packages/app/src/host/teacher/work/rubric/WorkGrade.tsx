@@ -8,8 +8,8 @@ import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
 import { workGradeHr as t } from "./messages.hr";
-import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "./work-grade-port";
-import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "./work-grade-model";
+import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "../../../shared/work-grade/work-grade-port";
+import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "../../../shared/work-grade/work-grade-model";
 
 type Ready = Extract<GradeRead, { kind: "ready" }>;
 

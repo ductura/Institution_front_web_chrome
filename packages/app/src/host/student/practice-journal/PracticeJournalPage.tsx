@@ -16,8 +16,8 @@ import { practiceJournalText as t } from "./messages.hr";
 import {
   MAX_TEXT, hoursOf, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
   activePlacements, copiedDraft, yesterdaysEntry, HOUR_STEPS, todayOf, type Draft, type FieldError,
-} from "./model";
-import { addEntry, readEntries, readPlacements, type AddOutcome, type NewEntry, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
+} from "../../shared/practice-journal/model";
+import { addEntry, readEntries, readPlacements, type AddOutcome, type NewEntry, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "../../shared/practice-journal/read";
 
 type SessionDraft = Draft & { readonly unconfirmed?: NewEntry | undefined };
 type JournalDraft = { initialDate: string; fresh: SessionDraft; correction?: { entry: Entry; draft: SessionDraft } };

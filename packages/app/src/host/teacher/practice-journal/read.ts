@@ -5,8 +5,8 @@
 // "unknown" (503, a timeout, a lost answer: it may have been recorded) are states of their own.
 import type { createApi, Input } from "@/client/api";
 
-export { readEntries, readPlacements } from "../../student/practice-journal/read";
-export type { EntriesRead,  Placement, PlacementsRead,  } from "../../student/practice-journal/read";
+export { readEntries, readPlacements } from "../../shared/practice-journal/read";
+export type { EntriesRead,  Placement, PlacementsRead,  } from "../../shared/practice-journal/read";
 
 type Api = ReturnType<typeof createApi>;
 

@@ -2,7 +2,7 @@ import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
 import { browserTransport } from "../api";
-import { fetchReplayRecord, replayStepsFor, type ReplayOutcome } from "../replay";
+import { fetchReplayRecord, replayStepsFor, type ReplayOutcome, type ShowBeginning } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
 import { buildReplayPlayer } from "./replay-player";
@@ -36,6 +36,7 @@ export async function loadSubmittedReplay(
 export async function loadTeacherReceiptReplay(
   documentId: string, revision: number, current: () => boolean,
   fetchImpl: typeof browserTransport = browserTransport, opened?: SubmittedReplayTarget,
+  showBeginning?: ShowBeginning,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -47,7 +48,7 @@ export async function loadTeacherReceiptReplay(
     if (receipt.payload.assignmentId !== work.assignmentId) return unavailable;
     if (opened && (work.assignmentId !== opened.assignmentId || work.studentId !== opened.studentId ||
         await sha256WebCrypto(opened.document) !== receipt.payload.artifactSha256)) return unavailable;
-    return loadReceiptReplay(documentId, revision, receipt, current, fetchImpl);
+    return loadReceiptReplay(documentId, revision, receipt, current, fetchImpl, showBeginning);
   } catch {
     return unavailable;
   }
@@ -57,7 +58,7 @@ export async function loadTeacherReceiptReplay(
  * head and final canonical document named by that receipt may be played. */
 export async function loadReceiptReplay(
   documentId: string, revision: number, receipt: SubmissionReceipt, current: () => boolean,
-  fetchImpl: typeof browserTransport = browserTransport,
+  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -65,7 +66,7 @@ export async function loadReceiptReplay(
     if (payload.documentId !== documentId || payload.revision !== revision ||
         await sha256WebCrypto(canonicalizeJcs(payload)) !== payloadDigestSha256) return unavailable;
     if (!current()) return ended;
-    const read = await fetchReplayRecord(documentId, current, fetchImpl, payload.evidenceHeadSegmentHash);
+    const read = await fetchReplayRecord(documentId, current, fetchImpl, payload.evidenceHeadSegmentHash, showBeginning);
     if (!current()) return ended;
     if (read.kind !== "ok") return read;
     const { record, sessions } = read;
