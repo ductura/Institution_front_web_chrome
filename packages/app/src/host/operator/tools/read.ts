@@ -1,3 +1,5 @@
+import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+
 import { parseRunAnswer, parseTools, type RunData, type ToolId, type ToolsData } from "./contract";
 
 /** The page's read: the catalogue and the trail, or why there is nothing to show. */
@@ -51,13 +53,29 @@ export function readRun(answer: Answer, asked: ToolId): RunAnswer {
   return reason === undefined ? { kind: "unconfirmed" } : { kind: "refused", reason };
 }
 
-/**
- * The server's source. MI-ALATI-SRV's routes (support.network-tools.get, support.network-tool-runs.post) are
- * not in the contract extract yet, so the shared client (src/client/api.ts) cannot name them and the page sends
- * nothing: it says the server does not offer the tools yet. When the extract carries them, these two call the
- * client and read its answers through readList and readRun (TODO(ugovor MI-ALATI-SRV, Institution_server#1380)).
- */
-export const serverToolsSource: ToolsSource = {
-  list: async () => ({ kind: "not_offered" }),
-  run: async () => ({ kind: "refused", reason: "not_offered" }),
-};
+const LIST = "support.network-tools.get";
+const RUN = "support.network-tool-runs.post";
+
+/** A refusal carries no body the page reads; status 0 (nothing sent or no answer) stays no answer. */
+const answerOf = (result: ApiResult<typeof LIST> | ApiResult<typeof RUN>): Answer =>
+  result.ok ? { status: 200, body: result.body } : { status: result.status, body: undefined };
+
+/** One read of the catalogue and the trail through the shared client; a lost connection is "unavailable". */
+export async function readTools(options?: ApiOptions): Promise<ToolsList> {
+  try {
+    return readList(answerOf(await createApi(options)(LIST, { params: undefined, query: {}, body: undefined })));
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** One confirmed run through the shared client; a lost connection is "unconfirmed", since the server may have run it. */
+export async function runTool(tool: ToolId, options?: ApiOptions): Promise<RunAnswer> {
+  try {
+    return readRun(answerOf(await createApi(options)(RUN, { params: { tool }, query: undefined, body: RUN_BODY })), tool);
+  } catch {
+    return { kind: "unconfirmed" };
+  }
+}
+
+export const serverToolsSource: ToolsSource = { list: () => readTools(), run: (tool) => runTool(tool) };

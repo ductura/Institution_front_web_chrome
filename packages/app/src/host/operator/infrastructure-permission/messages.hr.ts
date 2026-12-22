@@ -45,7 +45,6 @@ export const infrastructurePermissionMessages = {
     notFound: "Račun s tim identifikatorom ne postoji.",
     notEligible: "Dopuštenje može dobiti samo račun mrežnog inženjera ili potvrđenog administratora fakulteta, i nikad vaš vlastiti račun.",
     invalid: "Poslužitelj nije prihvatio identifikator računa. Provjerite ga.",
-    unavailable: "Poslužitelj trenutačno ne može spremiti promjenu. Pokušajte ponovno.",
   },
   unconfirmed: "Promjena nije potvrđena. Popis je pročitan ponovno, provjerite je li se promijenio.",
   forbidden: "Dodjelu dopuštenja „infrastruktura” otvara samo operater platforme.",

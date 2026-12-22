@@ -1,7 +1,8 @@
 import { createApi, type ApiResult } from "@/client/api";
 
 import { gateOf, secondFactorPort, type SecondFactorPort } from "../../auth/second-factor";
-import { failed, type Read } from "../../institution/reads";
+import { failed, invalidInput, type Read } from "../../institution/reads";
+import { settleWrite } from "../../shared/actions/write-outcome";
 
 const GET = "institution.deletion-requests.get";
 const POST = {
@@ -49,22 +50,15 @@ export type DecisionProblem = "signedOut" | "forbidden" | StepUpProblem | "confl
 export type Decided = { kind: "decided" } | { kind: DecisionProblem };
 
 async function post(decision: Decision, requestId: string): Promise<Decided> {
-  let result: ApiResult<(typeof POST)[Decision]>;
-  try {
-    result = await createApi()(POST[decision], { params: { requestId }, query: undefined, body: {} });
-  } catch {
-    return { kind: "unavailable" };
-  }
-  if (result.ok) return { kind: "decided" };
-  switch (result.status) {
+  const outcome = await settleWrite(() => createApi()(POST[decision], { params: { requestId }, query: undefined, body: {} }));
+  if (outcome.kind === "done") return { kind: "decided" };
+  if (outcome.kind === "unconfirmed") return { kind: "unavailable" };
+  switch (outcome.status) {
     case 401: return { kind: "signedOut" };
     case 403: return { kind: "forbidden" };
     case 404: return { kind: "gone" };
     case 409: return { kind: "conflict" };
-    // 0 is a lost connection, unless the client's own check stopped the request before it left.
-    case 0: return { kind: result.code === "client_rejected" ? "invalid" : "unavailable" };
-    case 400: case 413: case 415: case 422: return { kind: "invalid" };
-    default: return { kind: "unavailable" };
+    default: return { kind: invalidInput(outcome.status) ? "invalid" : "unavailable" };
   }
 }
 

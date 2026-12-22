@@ -1,12 +1,13 @@
 /**
- * MI-ALATI-WEB: the wire shape of the network engineer's tools, aligned with MI-ALATI-SRV (Institution_server
- * #1380, docs/contracts/network-tools-v1.md, API 1.259.0). The routes are not in this repository's contract
- * extract yet (src/client/migration-contracts.generated.json); until they are, these parsers stand for the
- * extract's types and are replaced by them. Parsers keep only the listed fields: whatever else an answer
- * carries (a name, an address) never reaches the page, so the network engineer sees IDs and numbers only.
+ * MI-ALATI-WEB: the network engineer's (and the faculty administrator's) audited tools and their trail
+ * (Institution_server docs/contracts/network-tools-v1.md):
  *
  *   support.network-tools.get       GET  network-tools               → { tools, runs, truncated }
  *   support.network-tool-runs.post  POST network-tools/{tool}/runs   { confirm: true } → { run, result }
+ *
+ * The shared client checks each answer against the contract extract; these parsers also hold what the schema
+ * does not (one card per tool, a run answer about the tool that was asked) and keep only the listed fields,
+ * so IDs and numbers are all that reaches the page.
  */
 
 /** The catalogue (Daniel 10. 12.): check the connection, clear the cache, restart a stuck job (not runnable yet). */
@@ -17,7 +18,8 @@ export const RUNNABLE_TOOL_IDS = ["connection_check", "cache_clear"] as const;
 export type RunnableToolId = (typeof RUNNABLE_TOOL_IDS)[number];
 
 /** diagnostic reads the state; repair changes something of the server's own. */
-export type ToolEntry = { readonly tool: ToolId; readonly kind: "diagnostic" | "repair"; readonly available: boolean };
+/** available: the server can run it; allowed: this account may (absent on an older server, which then decides at the run). */
+export type ToolEntry = { readonly tool: ToolId; readonly kind: "diagnostic" | "repair"; readonly available: boolean; readonly allowed?: boolean };
 
 /** One run of the trail: IDs, times, outcome and one number; null outcome = not finished (or the server stopped). */
 export type ToolRun = {
@@ -98,8 +100,9 @@ export function parseTools(body: unknown): ToolsData | null {
   const tools: ToolEntry[] = [];
   for (const entry of body.tools) {
     if (!isRecord(entry) || !isToolId(entry.tool) || !isOneOf(["diagnostic", "repair"] as const, entry.kind) || typeof entry.available !== "boolean") return null;
+    if (entry.allowed !== undefined && typeof entry.allowed !== "boolean") return null;
     if (tools.some((known) => known.tool === entry.tool)) return null;
-    tools.push({ tool: entry.tool, kind: entry.kind, available: entry.available });
+    tools.push({ tool: entry.tool, kind: entry.kind, available: entry.available, ...(entry.allowed === undefined ? {} : { allowed: entry.allowed }) });
   }
   const runs: ToolRun[] = [];
   for (const entry of body.runs) {

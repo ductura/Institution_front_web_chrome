@@ -1,0 +1,67 @@
+/* OP-EKRAN-DNEVNIK: flat rows grouped by day under a heading; no cards, no timeline marks. The rows are @ductura/ui's ListRow. */
+.entries { display: grid; gap: var(--space-3, 12px); }
+
+/* The section heading of the app (Card's title on a page). */
+.heading { margin: 0; font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }
+
+/* All filters in one row; on a narrow screen they wrap, and the capsule scrolls inside itself, never the page. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3, 12px) var(--space-4, 16px);
+}
+
+.filters > * { min-inline-size: 0; }
+.filters > :not(.roles, button) { flex: 1 1 180px; max-inline-size: 260px; }
+/* Level with the fields, under the line of their labels. */
+.filters > button { margin-block-start: calc(var(--fs-sm) * 1.5 + var(--space-1, 4px)); }
+
+.roles {
+  display: grid;
+  gap: var(--space-1, 4px);
+  max-inline-size: 100%;
+}
+
+.roles > span { color: var(--ink-3); font-size: var(--fs-sm); }
+
+.capsule {
+  display: flex;
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.group { margin-block-start: var(--space-3, 12px); }
+
+.day {
+  margin: 0 0 var(--space-1, 4px);
+  color: var(--ink-2);
+  font-family: var(--ff-ui);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.who { display: block; overflow-wrap: anywhere; }
+
+.time { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.none { display: grid; gap: var(--space-1, 4px); }
+
+.paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+
+.chart {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin-block-end: var(--space-4, 16px);
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}

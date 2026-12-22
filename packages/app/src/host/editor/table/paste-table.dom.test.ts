@@ -50,3 +50,19 @@ describe("pasted table (C-60)", () => {
     expect(pastedTableNotice(Array.from({ length: 5 }, () => ["a", "b", "c", "d", "e"]))).toContain("5 redaka, 5 stupaca");
   });
 });
+
+// ED-LIJEPLJENJE-TABLICA-GUBI-TEKST: the host takes only a clipboard that is one table; the rest is the editor's own paste.
+describe("a table with something beside it", () => {
+  const table = "<table><tr><td>a</td><td>b</td></tr></table>";
+  it.each([
+    ["text before", `<p>Tekst</p>${table}`], ["text after", `${table}<p>Tekst</p>`], ["a second table", table + table],
+    ["a picture", `${table}<img src="x.png">`], ["a caption", table.replace("<tr>", "<caption>Naslov</caption><tr>")],
+    ["the editor's own table block", `<div data-atom="table">${table}</div>`],
+  ])("is left to the editor: %s", (_name, html) => {
+    expect(parsePastedTable(html, "")).toBeNull();
+  });
+  it("is still one table inside the wrapping of Excel and Word", () => {
+    const html = `<html><head><style>td { color: red }</style></head><body><!--StartFragment--><div class="WordSection1">\n${table}\n<p class="MsoNormal">&nbsp;</p></div><!--EndFragment--></body></html>`;
+    expect(parsePastedTable(html, "")).toEqual([["a", "b"]]);
+  });
+});

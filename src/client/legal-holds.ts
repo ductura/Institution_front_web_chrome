@@ -27,6 +27,7 @@ export type LegalHoldsOutcome = { kind: "ok"; holds: readonly LegalHoldRow[] } |
 /**
  * `invalid`: the server refused the values (422); `stale`: the hold is gone or already released
  * (404, 409 on release); `missingSubject`: the institution has no such subject (404 on place).
+ * `unavailable` here means that the answer does not prove whether the change was written.
  */
 export type LegalHoldActionOutcome = { kind: "ok" } | { kind: FailedKind | "invalid" | "stale" | "missingSubject" };
 
@@ -55,9 +56,9 @@ export async function fetchLegalHolds(options: ApiOptions = {}): Promise<LegalHo
   return { kind: "ok", holds: result.body.holds.filter((h) => h.releasedAt === null).map(toRow) };
 }
 
-function actionFailure(status: number, notFound: "stale" | "missingSubject"): LegalHoldActionOutcome {
-  // 0: the client refused the input before sending (a value the contract does not allow).
-  if (status === 0 || status === 422) return { kind: "invalid" };
+function actionFailure({ status, code }: { status: number; code: string }, notFound: "stale" | "missingSubject"): LegalHoldActionOutcome {
+  // client_rejected: the client refused the input before sending; any other 0 is an answer nobody could read.
+  if (code === "client_rejected" || status === 422) return { kind: "invalid" };
   if (status === 404) return { kind: notFound };
   if (status === 409) return { kind: "stale" };
   return { kind: failed(status) };
@@ -77,7 +78,7 @@ export async function placeLegalHold(
   } catch {
     return { kind: "unavailable" };
   }
-  return result.ok ? { kind: "ok" } : actionFailure(result.status, "missingSubject");
+  return result.ok ? { kind: "ok" } : actionFailure(result, "missingSubject");
 }
 
 /** Releases the hold `id` with a reason. */
@@ -90,5 +91,5 @@ export async function releaseLegalHold(id: string, reason: string, options: ApiO
   } catch {
     return { kind: "unavailable" };
   }
-  return result.ok ? { kind: "ok" } : actionFailure(result.status, "stale");
+  return result.ok ? { kind: "ok" } : actionFailure(result, "stale");
 }
