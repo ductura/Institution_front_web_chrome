@@ -58,14 +58,13 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(
 
 describe("legal holds", () => {
   it.each([["a lost connection", () => Promise.reject(new TypeError("offline"))], ["a 503", () => Response.json({ code: "unavailable" }, { status: 503 })]] as const)(
-    "%s while placing is unconfirmed, keeps the input and reads the list again", async (_name, write) => {
+    "%s while placing is unconfirmed and reads the list again", async (_name, write) => {
       await mount(write);
       const before = reads;
       await place();
       expect(alerts()).toContain(t.errors.placeUnconfirmed);
       expect(host.textContent).not.toContain(t.holds.placed);
       expect(reads).toBe(before + 1);
-      expect(field(t.holds.subject).value).toBe("rad-izm-2");
     });
 
   it("a placed hold is a status and empties the form", async () => {

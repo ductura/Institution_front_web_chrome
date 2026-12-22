@@ -70,6 +70,7 @@ function useHolds() {
     // A stale answer means the list is out of date, an ok answer changed it and an unknown one may have: read it again.
     if (out.kind === "ok" || out.kind === "stale" || out.kind === "unavailable") await read();
     setBusy(false);
+    // For LegalHolds.onPlace: whether the entry was saved. The component empties the form at once until it reads this.
     return out.kind === "ok";
   };
   // The read keeps the instant; it is written in the person's region only here, so a change of region shows at once.

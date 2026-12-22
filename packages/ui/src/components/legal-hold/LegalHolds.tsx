@@ -71,7 +71,7 @@ export type LegalHoldsState =
 export type LegalHoldsProps = {
   labels: LegalHoldsLabels;
   state: LegalHoldsState;
-  onPlace: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void | Promise<boolean>;
+  onPlace: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void;
   onRelease: (id: string, reason: string) => void;
   onRetry?: () => void;
   /** A place or release call is running; the buttons wait. */
@@ -129,14 +129,10 @@ export function LegalHolds({ labels, state, onPlace, onRelease, onRetry, busy = 
     };
     setErrors(found);
     if (subjectType === "" || Object.keys(found).length > 0) return;
-    const clear = () => {
-      setSubjectType("");
-      setSubject("");
-      setCaseReference("");
-    };
-    const placed = onPlace({ subjectType, subjectId: subject.trim(), caseReference: caseReference.trim() });
-    if (placed === undefined) clear();
-    else void placed.then((done) => { if (done) clear(); });
+    onPlace({ subjectType, subjectId: subject.trim(), caseReference: caseReference.trim() });
+    setSubjectType("");
+    setSubject("");
+    setCaseReference("");
   };
 
   return (
@@ -181,12 +177,12 @@ export function LegalHolds({ labels, state, onPlace, onRelease, onRetry, busy = 
       <section className={styles.section} aria-labelledby={`${ownNoteId}-place`}>
         <h3 id={`${ownNoteId}-place`} className={styles.heading}>{labels.placeTitle}</h3>
         <form className={styles.form} onSubmit={place} noValidate>
-          <Select label={labels.subjectType} placeholder={labels.subjectTypePlaceholder} error={errors.subjectType} disabled={busy} value={subjectType}
+          <Select label={labels.subjectType} placeholder={labels.subjectTypePlaceholder} error={errors.subjectType} value={subjectType}
             options={SUBJECT_TYPES.map((value) => ({ value, label: labels.subjectTypes[value] }))}
             onChange={(event) => setSubjectType(event.target.value as LegalHoldSubjectType | "")} />
-          <TextField label={labels.subject} hint={labels.subjectHint} error={errors.subject} disabled={busy} value={subject} maxLength={256}
+          <TextField label={labels.subject} hint={labels.subjectHint} error={errors.subject} value={subject} maxLength={256}
             onChange={(event) => setSubject(event.target.value)} />
-          <TextField label={labels.caseReference} hint={labels.caseReferenceHint} error={errors.caseReference} disabled={busy} value={caseReference} maxLength={120}
+          <TextField label={labels.caseReference} hint={labels.caseReferenceHint} error={errors.caseReference} value={caseReference} maxLength={120}
             onChange={(event) => setCaseReference(event.target.value)} />
           {actionError === undefined ? null : <p role="alert" className={styles.alert}>{actionError}</p>}
           <div className={styles.actions}>
