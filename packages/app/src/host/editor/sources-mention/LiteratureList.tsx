@@ -119,6 +119,19 @@ export function LiteratureList({ assignmentId, sync }: {
     return true;
   };
 
+  const edited = open?.kind === "edit" ? items.find((item) => item.id === open.id) : undefined;
+  // A cited source asks once more before it goes; the first click leaves the window open.
+  const removeButton = (item: { readonly id: string; readonly entry: string }, done: () => void) => {
+    const count = citationCount(doc, item.id);
+    const ask = count > 0 && confirm !== item.id;
+    return <Button tone="quiet" aria-label={`${t.remove}: ${item.entry}`} data-keep-open={ask ? "" : undefined} onClick={() => {
+      if (ask) { setConfirm(item.id); return setNotice({ alert: false, text: t.removeConfirm(count) }); }
+      setConfirm(null);
+      done();
+      apply(() => removeSourceTransaction(editor.state, item.id), count > 0 ? t.removedCited : t.removed);
+    }}>{t.remove}</Button>;
+  };
+
   return <div ref={anchor}>
     {/* ED-OGL-5 (sample `sourcesPane`): the title row, the citation style and the stack of actions above the list.
         ED-OGL-7: data-ogl gives this block the sample's colour names and keeps the older panel rules off it (prototype-look.css). */}
@@ -165,19 +178,14 @@ export function LiteratureList({ assignmentId, sync }: {
         if (editor.isDestroyed || !editor.isEditable || !citationRange(editor.state)) return;
         setOpen({ kind: "cite", id: item.id });
       }}
-      rowActions={(item) => editable && <>
-        <Button tone="quiet" aria-label={`${t.edit}: ${item.entry}`} onClick={() => {
-          const draft = sourceDraftOf(editor.state.doc.attrs.sources, item.id);
-          if (draft) setOpen({ kind: "edit", id: item.id, draft });
-          else setNotice({ alert: true, text: t.editUnavailable });
-        }}>{t.edit}</Button>
-        <Button tone="quiet" aria-label={`${t.remove}: ${item.entry}`} data-keep-open={citationCount(editor.state.doc, item.id) > 0 && confirm !== item.id ? "" : undefined} onClick={() => {
-          const count = citationCount(editor.state.doc, item.id);
-          if (count > 0 && confirm !== item.id) { setConfirm(item.id); return setNotice({ alert: false, text: t.removeConfirm(count) }); }
-          setConfirm(null);
-          apply(() => removeSourceTransaction(editor.state, item.id), count > 0 ? t.removedCited : t.removed);
-        }}>{t.remove}</Button>
-      </>} />
+      // Sample `sourceDialog(id)`: "Detalji" of a source that can be edited is the form itself; "Ukloni" and the source's proofs
+      // stand under it. A source the form cannot hold keeps the shared window with "Ukloni".
+      onDetails={(item) => {
+        const draft = editable ? sourceDraftOf(editor.state.doc.attrs.sources, item.id) : null;
+        if (draft) { setConfirm(null); setOpen({ kind: "edit", id: item.id, draft }); }
+        return Boolean(draft);
+      }}
+      rowActions={(item) => editable && removeButton(item, () => undefined)} />
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
 
     {sync && <Dialog open={open?.kind === "sync"} sheet title={t.syncSources} onClose={close}>
@@ -231,6 +239,11 @@ export function LiteratureList({ assignmentId, sync }: {
           close();
           apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);
         }} />}
+      {edited && <div className={styles.under}>
+        {extras.row?.(edited.id)}
+        {confirm === edited.id && <p role="status">{t.removeConfirm(citationCount(doc, edited.id))}</p>}
+        {editable && removeButton(edited, close)}
+      </div>}
     </Dialog>
   </div>;
 }

@@ -44,7 +44,6 @@ export const sourcesMentionHr = {
   /** The sample's empty() of the sources pane. */
   listEmpty: "Još nema spremljenih izvora.",
   placeChanged: "Mjesto se u međuvremenu promijenilo. Pokušajte ponovno.",
-  edit: "Uredi",
   editTitle: "Uredi izvor",
   editUnavailable: "Ovaj izvor nije moguće urediti u obrascu.",
   saved: "Izvor je spremljen na poslužitelju.",

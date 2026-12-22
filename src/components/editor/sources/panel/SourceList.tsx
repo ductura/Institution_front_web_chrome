@@ -43,9 +43,11 @@ type Props<T extends ListedSource> = {
   summaryElsewhere?: boolean;
   /** The host's text for a work without sources (the sample's "Još nema spremljenih izvora."); the shared one by default. */
   emptyText?: string;
+  /** "Detalji": the host opens its own window for the source (the sample's `sourceDialog`) and returns true; false or absent opens the shared one. */
+  onDetails?: (item: T) => boolean;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText, onDetails }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -83,7 +85,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
               >
                 {t.insertCite}
               </QuietButton>
-              <QuietButton icon="ChevronRight" data-bare="" aria-haspopup="dialog" onClick={() => setOpenRow(item.entry)}>{t.details}</QuietButton>
+              <QuietButton icon="ChevronRight" data-bare="" aria-haspopup="dialog" onClick={() => { if (!onDetails?.(item)) setOpenRow(item.entry); }}>{t.details}</QuietButton>
             </div>
           </section>
         );

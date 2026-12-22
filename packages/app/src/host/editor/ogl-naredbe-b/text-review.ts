@@ -12,7 +12,8 @@ export type ReviewScope = "all" | "chapter";
 /** The most terms the sample lists. */
 export const TERMS_SHOWN = 35;
 
-const clean = (text: string) => text.replaceAll(CITATION_MARK, " ").replace(/\s+/g, " ").trim();
+/** Text without the citation marks; the space a mark leaves before a full stop or a comma goes with it. */
+const clean = (text: string) => text.replace(new RegExp(`\\s*${CITATION_MARK}\\s*(?=[.,;:!?])`, "gu"), "").replaceAll(CITATION_MARK, " ").replace(/\s+/g, " ").trim();
 
 /** The sample's `sentences`: runs up to a full stop, question or exclamation mark. */
 export const sentences = (text: string): string[] => text.match(/[^.!?]+(?:[.!?]+|$)/gu) ?? [text];
