@@ -7,6 +7,7 @@ import { goToSignIn } from "../../../../../../src/client/api";
 import { createTeachingTeam, groupName, MAX_GROUP_NAME, type TeachingTeamPort, type TeachingTeamView } from "../../../../../../src/client/teaching-team";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { NO_GROUP, personLabels } from "../../shared/person-labels";
 import AutoSplit from "./AutoSplit";
 import { teachingTeamHr as text } from "./messages.hr";
 import styles from "./TeachingTeam.module.css";
@@ -34,6 +35,12 @@ function MembershipList({ caption, rows, selected, onChange, empty, busy, hint }
       ))}
     </fieldset>
   );
+}
+
+/** The same people, a repeated name with what sets the person apart (their groups). */
+function labelled(people: Person[], detail: (id: string) => string): Person[] {
+  const labels = personLabels(people.map(({ id, name }) => ({ key: id, name, detail: detail(id) })));
+  return people.map((row) => ({ ...row, name: labels.get(row.id)! }));
 }
 
 function sameMembers(a: string[], b: string[]) {
@@ -123,6 +130,11 @@ function HolderEditor({ view, port, save, busy, groupId, setGroupId, roles, onDi
   const locked = busy || teamChanged || groupChanged;
   const counts = new Map<string, number>();
   for (const { groupId: id } of view.students) if (id !== null) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const groupNames = new Map(view.groups.map(({ id, name }) => [id, name]));
+  const studentGroups = new Map(view.students.map((row) => [row.id, row.groupId]));
+  const students = labelled(view.students, (id) => groupNames.get(studentGroups.get(id) ?? "") ?? NO_GROUP);
+  const teachers = labelled(view.assistants, (id) =>
+    view.groups.filter((item) => item.assistantIds.includes(id)).map((item) => item.name).join(", ") || NO_GROUP);
   const team = view.assistants.filter((row) => view.assistantIds.includes(row.id));
   const names = new Map(team.map(({ id, name }) => [id, name]));
   const groupsOf = (id: string) => names.has(id)
@@ -155,12 +167,12 @@ function HolderEditor({ view, port, save, busy, groupId, setGroupId, roles, onDi
               {item.id === group.id && <div hidden={!editing} id={editorId}>
                 <div className={styles.editor}>
                   <GroupTeacher key={group.id} port={port} save={save} busy={locked} groupId={group.id}
-                    taken={group.assistantIds} teachers={view.assistants} />
-                  <MembershipList caption={text.groupAssistants(group.name)} rows={team}
+                    taken={group.assistantIds} teachers={teachers} />
+                  <MembershipList caption={text.groupAssistants(group.name)} rows={teachers.filter(({ id }) => names.has(id))}
                     selected={members.assistants} onChange={(next) => setGroupDraft({ ...members, assistants: next })}
                     empty={text.noAssistants} busy={busy || teamChanged} />
                   <MembershipList caption={text.groupStudents(group.name)}
-                    rows={view.students.filter((row) => row.groupId === null || row.groupId === group.id)}
+                    rows={students.filter(({ id }) => [null, group.id].includes(studentGroups.get(id) ?? null))}
                     selected={members.students} onChange={(next) => setGroupDraft({ ...members, students: next })}
                     empty={text.noStudents} busy={busy || teamChanged} />
                   <p>{text.groupHint}</p>

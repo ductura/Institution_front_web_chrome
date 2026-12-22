@@ -109,8 +109,8 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 39px; padding: 8px 14px; border-radius: 8px;
   font: 550 .906rem/1.28 var(--ff-ui); cursor: pointer; white-space: normal;
 }
-:global(:root[data-editor-look]) .primary { background: var(--ogl-btn); color: var(--accent-ink); border: 0; box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001; font-weight: 620; }
-:global(:root[data-editor-look]) .primary:not(:disabled):hover { background: var(--ogl-btn-hover); color: var(--accent-ink); }
+:global(:root[data-editor-look]) .primary { background: var(--ogl-btn); color: var(--cta-fill-ink, var(--accent-ink)); border: 0; box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001; font-weight: 620; }
+:global(:root[data-editor-look]) .primary:not(:disabled):hover { background: var(--ogl-btn-hover); color: var(--cta-fill-ink, var(--accent-ink)); }
 :global(:root[data-editor-look]) .soft { background: var(--card); border: 1px solid var(--rule-2); color: var(--ink); }
 :global(:root[data-editor-look]) .quiet { padding-inline: 7px; font-size: .86rem; background: transparent; border: 0; color: var(--ink-2); }
 :global(:root[data-editor-look]) .quiet svg { width: 16px; height: 16px; }

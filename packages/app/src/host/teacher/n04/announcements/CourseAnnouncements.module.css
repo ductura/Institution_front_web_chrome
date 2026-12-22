@@ -64,7 +64,7 @@
 }
 :global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header h2 {
   margin: 0;
-  font: 480 1.55rem/1.2 var(--ff-display);
+  font: var(--fw-heading, 480) 1.55rem/1.2 var(--ff-display);
   letter-spacing: -.025em;
 }
 :global(:root) dialog[open][aria-modal="true"]:has(.composer, .surface) > header button {
@@ -120,7 +120,7 @@ dialog[open] .composer textarea { min-height: 74px; max-height: 35dvh; resize: v
 .composer .preview { gap: 12px; }
 .composer .preview h3 { font: 550 1rem/1.4 var(--ff-ui); }
 .composer .preview h4 {
-  font: 500 1.45rem/1.25 var(--ff-display);
+  font: var(--fw-heading, 500) 1.45rem/1.25 var(--ff-display);
   padding-top: 16px;
   border-top: 1px solid var(--post-edge);
 }

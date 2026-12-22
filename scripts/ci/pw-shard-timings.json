@@ -102,6 +102,7 @@
   "e2e/operator-nf7-dnevnik.spec.ts": 116100,
   "e2e/operator-pilot-metrics.spec.ts": 27933,
   "e2e/operator-postavke.spec.ts": 10567,
+  "e2e/operator-pravni-dodaci.spec.ts": 12000,
   "e2e/operator-prekidac.spec.ts": 19367,
   "e2e/operator-tools.spec.ts": 9067,
   "e2e/operator-ustanove.spec.ts": 12500,

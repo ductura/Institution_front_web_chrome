@@ -85,6 +85,11 @@ describe("placementRows", () => {
     const rows = placementRows([placement("p2", "m-a", "2026-09-01"), placement("p1", "m-a", "2026-03-02")], studentIndex(works));
     expect(rows.map((r) => r.placement.placementId)).toEqual(["p1", "p2"]);
   });
+  it("tells two students of the same name apart by the title of the work", () => {
+    const same = { givenName: "Ana", familyName: "Šimić" };
+    const index = studentIndex([{ ...work("m-1", same), title: "Prvi rad" }, { ...work("m-2", same), title: "Drugi rad" }]);
+    expect([index.get("m-1")!.name, index.get("m-2")!.name]).toEqual(["Ana Šimić (Prvi rad)", "Ana Šimić (Drugi rad)"]);
+  });
   it("a mentorship with two works is one student", () => {
     expect(studentIndex([work("m-a", { givenName: "A", familyName: "B" }), work("m-a", { givenName: "A", familyName: "B" })]).size).toBe(1);
   });

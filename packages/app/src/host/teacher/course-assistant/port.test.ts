@@ -50,6 +50,7 @@ describe("course assistant port", () => {
     expect(await port({ status: 404, body: { error: "not_found" } }).write(COURSE, true)).toEqual({ kind: "notFound" });
     expect(await port({ status: 401, body: { error: "unauthorized" } }).write(COURSE, true)).toEqual({ kind: "signedOut" });
     expect(await port({ status: 422, body: { error: "invalid_input" } }).write(COURSE, true)).toEqual({ kind: "invalid" });
+    expect(await port({ status: 429, body: { error: "rate_limited" } }).write(COURSE, true)).toEqual({ kind: "invalid" });
     expect(await port({ status: 503, body: { error: "unavailable" } }).write(COURSE, true)).toEqual({ kind: "unknown" });
     expect(await port("lost").write(COURSE, true)).toEqual({ kind: "unknown" });
   });

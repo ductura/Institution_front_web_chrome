@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
 
+import styles from "../InstitutionPanels.module.css";
 import { RowAction } from "../RowAction";
 import { matchesSearch, pageCount, readInstitutionUsers, ROLES, type InstitutionUser } from "../users/users";
 import { displayName } from "../views";
@@ -122,7 +123,7 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
             const user = free.find((one) => one.personId === event.target.value);
             onPick(user === undefined ? null : personOf(user));
           }} />
-        <div role="status">
+        <div role="status" className={styles.pickerState}>
           {state.kind === "loading" ? <p>{t.loading}</p> : null}
           {ready && shown.length === 0 ? <p>{t.none}</p> : null}
         </div>

@@ -50,7 +50,7 @@ function withoutStagingAddress(file: string, text: string): string {
 }
 /**
  * CD-STAGING-AUTO: the staging deploy installs nothing and checks out nothing;
- * its read-only job token (gate and deploy) and the deploy secrets reach only
+ * its read-only job token (gate, server version and deploy) and the deploy secrets reach only
  * these exact env lines, counted in the test below.
  */
 const DEPLOY_STAGING = ".github/workflows/deploy-staging.yml";
@@ -163,8 +163,9 @@ describe("registry configuration", () => {
   it("the staging deploy's token and secrets sit only in its two steps' env, each line counted", () => {
     const text = read(DEPLOY_STAGING);
     const count = (line: string) => text.split(line).length - 1;
-    expect(DEPLOY_STAGING_ENV.map(count)).toEqual([2, 1, 1, 1, 1]);
+    expect(DEPLOY_STAGING_ENV.map(count)).toEqual([3, 2, 1, 1, 1]);
     expect(text.match(/secrets\.[A-Za-z_]+/g)?.sort()).toEqual([
+      "secrets.STAGING_URL",
       "secrets.STAGING_URL",
       "secrets.VERCEL_ORG_ID",
       "secrets.VERCEL_PROJECT_ID",
@@ -172,6 +173,7 @@ describe("registry configuration", () => {
     ]);
     expect(text).not.toMatch(/^\s*-?\s*uses:|pnpm install|NODE_AUTH_TOKEN|GITHUB_TOKEN/m);
     expect(text).toMatch(/\n {6}- name: Gate\n {8}id: gate\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
+    expect(text).toMatch(/\n {6}- name: Server version\n {8}id: server\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
     expect(text).toMatch(/\n {6}- name: Deploy\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
   });
 

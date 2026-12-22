@@ -53,6 +53,11 @@ describe("plan and request", () => {
     const complete = { ...EMPTY_DRAFT, comment: "Dopunite zaključak.", revisionDue: "2026-12-20T23:59" };
     expect(requestOf("return", ASSIGNMENT, KEY, back, complete, [null, ID(7)])).toBeNull();
     expect(requestOf("return", ASSIGNMENT, KEY, back, complete)).toBeNull();
+    const comments = planOf("publish", people);
+    expect(requestOf("publish", ASSIGNMENT, KEY, comments, EMPTY_DRAFT, [ID(7), null]))
+      .toEqual({ op: "publish", assignmentId: ASSIGNMENT, requestKey: KEY, ids: ["doc-c", "doc-a"], expectedSubmissionIds: [ID(7), null] });
+    for (const shown of [undefined, [], [ID(7)], [null, ID(7)]])
+      expect(requestOf("publish", ASSIGNMENT, KEY, comments, EMPTY_DRAFT, shown)).toBeNull();
     expect(requestOf("publish", ASSIGNMENT, KEY, planOf("publish", []), EMPTY_DRAFT)).toBeNull();
   });
 });

@@ -35,7 +35,7 @@ describe("E-9 variants (WEB-2107)", () => {
   });
 
   it("opens 'Dalje' only once the server holds the confirmation, and never while loading or submitted", () => {
-    for (const state of ["none", "sending", "reopened", "conflict", "stale", "refused", "technical"] as const) {
+    for (const state of ["none", "sending", "reopened", "conflict", "stale", "refused", "technical", "unconfirmed"] as const) {
       expect(canProceed("full", state), state).toBe(false);
       expect(canProceed("error", state), state).toBe(false);
     }
@@ -61,7 +61,7 @@ describe("E-9 variants (WEB-2107)", () => {
     expect(confirmLine("saved")?.role).toBe("status");
     expect(confirmLine("sending")?.role).toBe("status");
     expect(confirmLine("reopened")?.role).toBe("status");
-    for (const state of ["conflict", "stale", "refused", "technical"] as const) expect(confirmLine(state)?.role, state).toBe("alert");
+    for (const state of ["conflict", "stale", "refused", "technical", "unconfirmed"] as const) expect(confirmLine(state)?.role, state).toBe("alert");
     expect(confirmLine("stale")?.text).toContain("Ponovno pregledajte sve");
     expect(confirmLine("technical")?.text).not.toContain("nastaviti");
   });

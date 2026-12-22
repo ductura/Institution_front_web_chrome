@@ -68,13 +68,13 @@
   padding-block: 14px 18px;
   color: var(--ink);
   text-align: start;
-  font: 400 clamp(1.13rem, 2.2vw, 1.32rem)/1.68 var(--ff-display);
+  font: 400 clamp(1.13rem, 2.2vw, 1.32rem)/1.68 var(--ff-work, var(--ff-display));
   overflow-wrap: anywhere;
 }
 .document > * { max-inline-size: 66ch; margin: 0; }
 .document > * + * { margin-block-start: 1em; }
 .document h3 {
-  font: 500 clamp(1.75rem, 3vw, 2.35rem)/1.13 var(--ff-display);
+  font: 500 clamp(1.75rem, 3vw, 2.35rem)/1.13 var(--ff-work, var(--ff-display));
   text-wrap: balance;
   margin-block-start: .7em;
 }

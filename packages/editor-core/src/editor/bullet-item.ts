@@ -10,7 +10,8 @@
  * the start of a block makes it an item. Enter at the end of an item opens
  * the next item; Enter on an empty item and Backspace at the start of an
  * item give a paragraph back, keeping the text and the block's id. Tab is
- * not taken: there is no nesting.
+ * not taken here: there is no nesting (the v4 editor keeps the focus,
+ * extensions-v4.ts).
  *
  * Pasted HTML: an item of `ul` becomes an item, a nested `ul` becomes the
  * following items, an item of `ol` stays a paragraph (no numbered list).

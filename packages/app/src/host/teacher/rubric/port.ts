@@ -1,11 +1,12 @@
 // WEB-V17-RUBRIC-FORM: the one route the rubric field uses, through the shared client (no direct network calls).
 import type { createApi } from "@/client/api";
 
+import { writeOutcome } from "../../shared/actions/write-outcome";
 import { toCriteria, type Rubric, type RubricCriterion } from "./rubric-model";
 
 export type Call = ReturnType<typeof createApi>;
 /** "none": no rubric was chosen, nothing was sent. "conflict": the server holds another version (409). */
-export type SaveOutcome = "saved" | "none" | "conflict" | "signedOut" | "failed";
+export type SaveOutcome = "saved" | "none" | "conflict" | "signedOut" | "failed" | "unconfirmed";
 
 /**
  * teacher.assignment-rubric.put for a freshly created assignment (expectedVersion 0). Saved only when the answer
@@ -16,10 +17,11 @@ export async function saveRubric(call: Call, assignmentId: string, rubric: Rubri
   if (criteria === null) return "none";
   try {
     const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria } });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed";
-    return result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id) ? "saved" : "failed";
+    return result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id) ? "saved" : "unconfirmed";
   } catch {
-    return "failed";
+    return "unconfirmed";
   }
 }
 
@@ -51,7 +53,7 @@ export async function readRubric(call: Call, assignmentId: string): Promise<Rubr
   }
 }
 
-export type ReplaceOutcome = { kind: "saved"; version: number } | { kind: "none" | "conflict" | "signedOut" | "failed" };
+export type ReplaceOutcome = { kind: "saved"; version: number } | { kind: "none" | "conflict" | "signedOut" | "failed" | "unconfirmed" };
 
 /**
  * teacher.assignment-rubric.put with the version the teacher last saw. A 409 means another version exists: nothing is
@@ -62,11 +64,12 @@ export async function replaceRubric(call: Call, assignmentId: string, rubric: Ru
   if (criteria === null) return { kind: "none" };
   try {
     const result = await call("teacher.assignment-rubric.put", { params: { assignmentId }, query: undefined, body: { expectedVersion, criteria } });
+    if (writeOutcome(result).kind === "unconfirmed") return { kind: "unconfirmed" };
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed" };
     const same = result.body.criteria.length === criteria.length && result.body.criteria.every((c, i) => c.id === criteria[i]!.id);
-    return same ? { kind: "saved", version: result.body.version } : { kind: "failed" };
+    return same ? { kind: "saved", version: result.body.version } : { kind: "unconfirmed" };
   } catch {
-    return { kind: "failed" };
+    return { kind: "unconfirmed" };
   }
 }
 

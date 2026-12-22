@@ -23,7 +23,7 @@ p.lede { margin: 0; max-inline-size: 60ch; color: var(--ink-2); }
   justify-items: start; text-align: start;
 }
 :global(html[data-look] [data-page="true"]) h1.title {
-  font: 480 calc(clamp(1.875rem, 4vw, 3rem) * var(--appearance-zoom, 1)) / 1.16 var(--ff-display);
+  font: var(--fw-heading, 480) calc(clamp(1.875rem, 4vw, 3rem) * var(--appearance-zoom, 1)) / 1.16 var(--ff-display);
   letter-spacing: -.03em; overflow-wrap: anywhere;
 }
 :global(html[data-look] [data-page="true"]) .lede {

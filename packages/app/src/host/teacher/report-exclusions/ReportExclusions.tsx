@@ -21,6 +21,7 @@ const COLUMNS: readonly DataTableColumn<ExclusionRow>[] = [
 
 const MESSAGES: Record<Exclude<ActionOutcome, "ok">, string> = {
   signedOut: t.signedOut, notFound: t.notFound, forbidden: t.forbidden, conflict: t.conflict, invalid: t.invalid, unavailable: t.failed,
+  unconfirmed: t.unconfirmed,
 };
 
 /**

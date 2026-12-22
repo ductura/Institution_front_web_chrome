@@ -107,10 +107,10 @@
 .btn {
   min-height: 32px;
   padding: 0 14px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--cta-fill, var(--accent));
   border-radius: 5px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--cta-fill, var(--accent));
+  color: var(--cta-fill-ink, var(--accent-ink));
   font: 600 12.5px/1 var(--ff-ui);
   cursor: pointer;
 }

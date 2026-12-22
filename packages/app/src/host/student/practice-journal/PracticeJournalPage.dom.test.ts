@@ -409,7 +409,7 @@ describe("PracticeJournalPage in the browser", () => {
       target.focus();
       expect(document.activeElement).toBe(target);
     }
-    expect(text()).toContain(t.selectedDay + " · 1,5 h");
+    expect(text()).toContain(t.selectedDay + ": 1,5 h");
     await click(t.save);
     expect(document.activeElement).toBe(host.querySelector("textarea"));
   });

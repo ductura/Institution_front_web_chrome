@@ -14,10 +14,15 @@
  * neither the journal nor the evidence. A caret, or a selection inside one
  * block, stays with the browser as before. Home, End, ArrowUp and ArrowDown
  * are out of scope (known limit, an upstream report).
+ *
+ * A selected block (a table, a picture, a page break) is not collapsed: the
+ * arrow goes on to what stands beside it, by ProseMirror's own handling.
  */
 
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
+
+import { keepArrowedBlock } from "./arrow-block";
 
 const arrowCollapseKey = new PluginKey("arrowCollapse");
 
@@ -32,7 +37,7 @@ export function collapsedByArrow(state: EditorState, event: ArrowKey): Selection
   if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return null;
   if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return null;
   const sel = state.selection;
-  if (sel.empty || (sel instanceof TextSelection && sel.$from.sameParent(sel.$to))) return null;
+  if (sel.empty || sel instanceof NodeSelection || (sel instanceof TextSelection && sel.$from.sameParent(sel.$to))) return null;
   const forward = event.key === "ArrowRight";
   // `near` searches back from the end and forward from the start, so the
   // caret stays inside the selection's own outermost text blocks.
@@ -55,6 +60,7 @@ export const ArrowCollapse = Extension.create({
           },
         },
       }),
+      keepArrowedBlock(),
     ];
   },
 });

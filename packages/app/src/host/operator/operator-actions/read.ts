@@ -1,8 +1,10 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 const OPERATION = "institution.operator-actions.get";
-export type OperatorActionsData = Extract<ApiResult<typeof OPERATION>, { ok: true }>["body"];
-export type OperatorActionEntry = OperatorActionsData["entries"][number];
+type Answer = Extract<ApiResult<typeof OPERATION>, { ok: true }>["body"];
+/** ARH-S9d: the server may record a kind of action the contract here does not know yet, so `action` is any code. */
+export type OperatorActionEntry = Omit<Answer["entries"][number], "action"> & { action: string };
+export type OperatorActionsData = Omit<Answer, "entries"> & { entries: OperatorActionEntry[] };
 
 type OperatorActionsRead = { kind: "ready"; data: OperatorActionsData } | { kind: "denied" | "unavailable" };
 export type OperatorActionsState = OperatorActionsRead | { kind: "loading" };

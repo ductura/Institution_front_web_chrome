@@ -4,7 +4,8 @@
  * block. A cell holds plain text (rich cell content needs a canonical model change and is a separate task).
  *
  * Keyboard (the cell is the focus, roving tabindex, one tab stop for the whole grid):
- *   - Tab / Shift+Tab: next / previous cell; Tab on the last cell and Shift+Tab on the first leave the grid.
+ *   - Tab / Shift+Tab: next / previous cell; Tab on the last cell adds a row, as in Word (leaves the grid when the
+ *     table cannot take one), Shift+Tab on the first leaves the grid.
  *   - Arrow up / down: the cell above / below; arrow left / right: the neighbour, only at the edge of the text.
  *   - Enter: commit and move down; Escape: drop the edit of this cell.
  *   - Ctrl+Alt+Arrow down / right: add a row / column after the current cell.
@@ -175,6 +176,15 @@ export function createTableView(deps: TableViewDeps) {
     const caretAtStart = (cell: HTMLElement) => caretOffset(cell) === 0;
     const caretAtEnd = (cell: HTMLElement) => caretOffset(cell) === (cell.textContent ?? "").length;
 
+    /** Tab on the last cell: the host adds the row (it keeps merges and fills), and the caret goes to its first cell. */
+    function rowAfter(cell: HTMLElement, event: KeyboardEvent): void {
+      const height = rows().length;
+      announce("rowAdd", cell);
+      if (rows().length === height) return;
+      event.preventDefault();
+      focusCell(cellAt(height, 0));
+    }
+
     function onKeyDown(event: KeyboardEvent): void {
       const cell = cellFrom(event.target);
       if (!cell || !editable()) return;
@@ -193,7 +203,7 @@ export function createTableView(deps: TableViewDeps) {
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       switch (event.key) {
-        case "Tab": { const to = sequential(cell, event.shiftKey ? -1 : 1); if (to) go(to, !event.shiftKey); else commit(cell); break; }
+        case "Tab": { const to = sequential(cell, event.shiftKey ? -1 : 1); if (to) go(to, !event.shiftKey); else if (commit(cell) && !event.shiftKey) rowAfter(cell, event); break; }
         case "Enter": { event.preventDefault(); const to = neighbour(cell, 1, 0); if (to) go(to); else commit(cell); break; }
         case "ArrowDown": go(neighbour(cell, 1, 0)); break;
         case "ArrowUp": go(neighbour(cell, -1, 0)); break;

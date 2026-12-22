@@ -3,6 +3,7 @@
 // unknown and malformed ids read the same), "signed out" and "unavailable" are states of their own, and a
 // write whose answer was lost is "unknown", never "done".
 import { createApi } from "../../../../../../src/client/api";
+import { writeOutcome } from "../../shared/actions/write-outcome";
 
 export type AssistantCall = ReturnType<typeof createApi>;
 
@@ -42,7 +43,7 @@ export function courseAssistantPort(client: () => AssistantCall = () => createAp
       if (r.ok) return { kind: "done", enabled: r.body.enabled };
       if (r.status === 401) return { kind: "signedOut" };
       if (r.status === 404) return { kind: "notFound" };
-      return r.status === 422 || r.code === "client_rejected" ? { kind: "invalid" } : { kind: "unknown" };
+      return writeOutcome(r).kind === "unconfirmed" ? { kind: "unknown" } : { kind: "invalid" };
     },
   };
 }

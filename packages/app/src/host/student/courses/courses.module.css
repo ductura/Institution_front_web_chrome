@@ -26,11 +26,11 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .course { padding: 20px 24px; gap: 10px; }
-.course h2, .card h2, .semester .course h3 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
+.course h2, .card h2, .semester .course h3 { margin: 0; font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 /* KOL-WEB-SEMESTAR (nacrt-kolegij): a semester heading over its course cards, with the count and the ECTS. */
 .semester { display: grid; gap: 12px; }
 .semesterHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.semesterHead h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
+.semesterHead h2 { margin: 0; font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 .semesterMeta { color: var(--ink-3); font-size: var(--fs-sm); }
 .center { text-align: center; justify-items: center; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
@@ -45,10 +45,8 @@
   .card { padding: 16px; }
 }
 
-/* VIZ-UPIS-KODOM: enrolling by code is a quiet fallback (stol-upis-kodom.html, places 2, 4, 5 and 8). Ink and rule tokens only, no gold. */
+/* VIZ-UPIS-KODOM: enrolling by code is a quiet fallback (stol-upis-kodom.html, places 4, 5 and 8). Ink and rule tokens only, no gold. */
 .tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.more { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); cursor: pointer; }
-.more:hover, .more[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .sync { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 8px 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .slot { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px dashed var(--rule); border-radius: 12px; background: transparent; color: var(--ink-3); font: inherit; cursor: pointer; }
 .slot:hover { color: var(--ink-2); background: var(--hover); }
@@ -85,7 +83,7 @@
 
 /* Moji radovi: the list is grouped by state, each group under its own h2. */
 /* Every h2 on the page is the same: the group of cards and "Tko je gledao moj rad" (works-blocks .section > h2). */
-.groupTitle { margin: var(--space-5) 0 var(--space-3); font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
+.groupTitle { margin: var(--space-5) 0 var(--space-3); font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
 
 /* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule. The glass
    above stays for the Glass look only. */

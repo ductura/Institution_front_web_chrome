@@ -290,7 +290,7 @@
 }
 
 .pane h3 {
-  font: 400 23px var(--ff-display);
+  font: var(--fw-heading, 400) 23px var(--ff-display);
   letter-spacing: normal;
   color: var(--ink);
   margin: 0 0 8px;
