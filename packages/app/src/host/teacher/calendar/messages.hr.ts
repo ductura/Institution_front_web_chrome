@@ -33,5 +33,9 @@ export const calendarText = {
   at: (time: string): string => `u ${time}`,
   open: (title: string): string => `Otvori: ${title}`,
   itemsHeading: "Stavke",
+  busy: {
+    heading: "Rokovi više kolegija u istom tjednu",
+    week: (from: string, to: string, courses: string): string => `Tjedan ${from} do ${to}: ${courses}.`,
+  },
   resultCount: (n: number): string => (n === 1 ? "1 stavka" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} stavke` : `${n} stavki`),
 } as const;

@@ -1,10 +1,12 @@
 import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
+import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
+import { displayKeys, SHORTCUTS } from "./shortcut-definitions";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
-import { requestFocusMode } from "../layout-prefs/focus-mode";
+import { toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
@@ -23,8 +25,18 @@ import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
+import { groupOf } from "./palette-groups";
+import { sampleDoorsA } from "./palette-sample-a";
+import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
+import { sampleDoorsB } from "./palette-sample-b";
+import { sampleDoorsC } from "./palette-sample-c";
+import { readingOf } from "../../../../packages/app/src/host/editor/read-aloud/ReadAloudHost";
+import { addParagraphVariant } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
+import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
+import { linkActive, removeLink } from "../../../../packages/app/src/host/editor/link/link-commands";
 import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
+import { mentorView, mentorViewHr, setMentorView } from "../experience/mentor-view";
 import { askPrintPreview } from "../print-export/print-event";
 import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
@@ -53,12 +65,19 @@ function openToolbarMenu(tool: string): void {
  * What a submitted (read-only) work still offers: reading, finding, viewing and exporting, as the prototype's
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
-const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
+const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "findList", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
+
+/**
+ * ED-MENTOR-POGLED: the mentor's command set of the sample (tools.js:12, "Pregled" and "Čitanje"), as far as this page
+ * has each door. The student only looks: no new mentor comment, private note or template is written from here; "role" returns to writing.
+ */
+const MENTOR = new Set(["tab:comments", "nextComment", "prevComment", "history", "compare", "rules", "docx", "print", "find", "copy", "reading", "stats", "shortcuts", "outline", "focus"]);
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
-    id, label, run, hint, disabled, group: text.palette,
+    id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
+    group: !state.editable && id === "outline" ? "Pregled" : groupOf(id, text.palette),
   });
   const edit = (fn: () => void) => () => {
     if (!editor.isDestroyed && editor.isEditable) fn();
@@ -68,9 +87,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const tools = editorToolbarActions.get(editor);
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
+  const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   const commands = [
     action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
     action("find", text.findAndReplace, openFind, "Ctrl+F"),
+    ...(dialogOffered("findReplace") ? [action("findList", text.findList, later(() => { requestDialog("findReplace"); }))] : []),
     ...(dialogOffered("chapter") ? [action("chapter", leftHr.addChapter.title, later(edit(() => { requestDialog("chapter"); })))] : []),
     // ED-16 (NF2-P14): the one history dialog, offered only where a host knows the document.
     ...(dialogOffered("reading") ? [action("reading", readingSettingsHr.menu, later(() => { requestDialog("reading"); }))] : []),
@@ -81,12 +102,18 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       tool.key, tool.label, edit(() => tool.run(editor)), tool.keys,
       !state.editable || !(tool.enabled?.(state) ?? true),
     )),
+    ...(numbered && editor.schema.nodes[ORDERED_ITEM] ? [action(numbered.id, numbered.label, edit(() => {
+      editor.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run();
+    }), displayKeys(numbered))] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
     action("toQuote", text.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
       !state.editable || editor.state.selection.empty),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    action("moveParagraphUp", text.moveParagraphUp, later(edit(() => { requestSelectionAction("moveParagraphUp"); })), undefined, !state.editable),
+    action("moveParagraphDown", text.moveParagraphDown, later(edit(() => { requestSelectionAction("moveParagraphDown"); })), undefined, !state.editable),
+    ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
@@ -134,7 +161,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
-    action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
+    action("focus", text.focus, () => toggleFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
@@ -147,7 +174,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   ];
   return [
     // ED-46 (P2-18): a submitted work lists only what it still allows, not a page of disabled writing tools.
-    ...(state.editable ? commands : commands.filter(({ id }) => READABLE.has(id))),
+    ...(mentorView() ? [...commands.filter(({ id }) => MENTOR.has(id)), action("role", mentorViewHr.back, () => setMentorView(false))]
+      : state.editable ? [...commands, ...sampleActions(editor, commands, later, edit)] : commands.filter(({ id }) => READABLE.has(id))),
     // Chapters and sources come with a typed query only (prototype: "Poglavlja" and "Izvori" under the commands).
     ...numberedHeadings(editor.state.doc).filter(({ title }) => title).map(({ pos, title, number }): Action => ({
       id: `heading:${pos}`, group: text.chapters, label: `${number} ${title}`.trim(), hint: text.goTo, searchOnly: true,
@@ -157,6 +185,57 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     })),
     ...(state.editable ? sourceActions(editor) : []),
   ];
+}
+
+/** A link or button of the page that answers a sample entry, read when the palette opens. */
+const pageControl = (selector: string): HTMLElement | null =>
+  typeof document === "undefined" ? null : document.querySelector<HTMLElement>(selector);
+
+const TOOLBAR_MENU = (tool: string) => `[data-tool="${tool}"] button[aria-haspopup], button[data-tool="${tool}"][aria-haspopup]`;
+const SUBMIT_LINK = 'a[href$="/predaja"]';
+
+/** The reason a student reads beside a sample entry the page cannot run. */
+function sampleHint(entry: SampleCommand): string {
+  if (entry.ours) return text.sample.notHere;
+  if (entry.reason === "izvan editora") return text.sample.outsideEditor;
+  if (entry.reason?.startsWith("ED-OGL-POPISI")) return text.sample.newSchema;
+  return text.notAvailable;
+}
+
+/**
+ * ED-OGL-3: every entry of the sample's palette in its own group, where no command of ours already stands there. An
+ * entry one of ours answers in another group (Novo poglavlje under Umetanje) runs that command; an entry with a door on
+ * the page runs through it; the rest are listed disabled with the reason, never faked.
+ */
+function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?: () => void) => (() => void) | undefined,
+  edit: (fn: () => void) => () => void): Action[] {
+  const present = new Map(commands.map((command) => [command.id, command]));
+  const editable = editor.isEditable;
+  const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
+    ...sampleDoorsB(later),
+    lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
+    page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
+    export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,
+    // The top bar's "Predaja rada": its click opens the submission dialog where the page holds one, else the steps.
+    submit: pageControl(SUBMIT_LINK) ? { run: later(() => { pageControl(SUBMIT_LINK)?.click(); }) } : undefined,
+    readAloud: { run: later(() => { if (!editor.isDestroyed) readingOf(editor).read("paragraph"); }), hint: text.sample.readAloudHint },
+    variant: { run: later(edit(() => { addParagraphVariant(editor); })), hint: text.sample.cursorParagraph, disabled: !editable },
+    sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
+    sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
+    unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    ...sampleDoorsA(editor, later),
+    ...sampleDoorsC(editor, later, edit),
+  };
+  return SAMPLE_COMMANDS.flatMap((entry): Action[] => {
+    const own = entry.ours ? present.get(entry.ours) : undefined;
+    if (own && own.group === entry.group) return [];
+    const base = { id: sampleEntryId(entry), label: entry.name, group: entry.group };
+    if (own) return [{ ...own, ...base }];
+    const door = entry.ours ? undefined : doors[entry.id];
+    if (door?.run) return [{ ...base, run: door.run, hint: door.hint, disabled: door.disabled ?? false }];
+    if (door?.hint) return [{ ...base, hint: door.hint, disabled: true }];
+    return [{ ...base, hint: sampleHint(entry), disabled: true }];
+  });
 }
 
 /** "Izvori": each source of the work, found by author, year or title; Enter cites it where the cursor is. */

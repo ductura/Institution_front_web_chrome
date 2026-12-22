@@ -1,5 +1,7 @@
 "use client";
 
+import { CategoryField, CategoryFilter, categorySuffix } from "./Category";
+import type { BankCategory, BankCategoryFilter } from "./model";
 import { useEffect, useRef, useState } from "react";
 import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 
@@ -8,7 +10,7 @@ import { LoadAlert } from "../../states/States";
 import {
   BANK_KINDS, BANK_LABEL_MAX, draftMessage, draftsAfterPublish, normalizeBankInput, publishDraftGroup, publishMessage, removeBankEntry,
   removeMessage, saveBankEntry, saveDraftComment, saveEntryMessage, searchBank, updateBankEntry, updateMessage,
-  type BankEntry, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
+  type BankEntry, type BankInput, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
 } from "./model";
 import { commentBankMessages as text } from "./messages.hr";
 import row from "./bank.module.css";
@@ -19,14 +21,15 @@ const SUCCESS: ReadonlySet<string> = new Set([text.draftSaved, text.published, t
 /** The form of one bank entry (new or edited); it sends nothing the server would refuse and shows why. */
 function EntryForm({ initial, busy, onSubmit, onCancel }: {
   initial: BankEntry | null; busy: boolean;
-  onSubmit: (input: { text: string; kind: BankKind; label: string | null }) => void; onCancel: () => void;
+  onSubmit: (input: BankInput) => void; onCancel: () => void;
 }) {
   const [textValue, setTextValue] = useState(initial?.body ?? "");
   const [kind, setKind] = useState<BankKind>(initial?.kind ?? "sugg");
+  const [category, setCategory] = useState<BankCategory | null>(initial?.category ?? null);
   const [label, setLabel] = useState(initial?.label ?? "");
   const [error, setError] = useState<string | undefined>();
   const submit = () => {
-    const checked = normalizeBankInput(textValue, kind, label);
+    const checked = normalizeBankInput(textValue, kind, label, category);
     if (!checked.ok) return setError(text.inputErrors[checked.error]);
     setError(undefined);
     onSubmit(checked.input);
@@ -38,6 +41,7 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
       <Select label={text.entryKind} value={kind} busy={busy}
         options={BANK_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
         onChange={(event) => setKind(event.target.value as BankKind)} />
+      <CategoryField value={category} onChange={setCategory} busy={busy} />
       <TextField label={text.entryLabel} hint={text.entryLabelHint} value={label} busy={busy} maxLength={BANK_LABEL_MAX * 2}
         onChange={(event) => setLabel(event.target.value)} />
       <Button disabled={busy} onClick={submit}>{text.saveEntry}</Button>{" "}
@@ -60,6 +64,7 @@ export default function CommentBank(
 ) {
   const [drafts, setDrafts] = useState<readonly WorkComment[]>([]);
   const [entries, setEntries] = useState<readonly BankEntry[] | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<BankCategoryFilter>(null);
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<BankKind | null>(null);
   // The id of the entry being edited, "new" for a new one, null for none.
@@ -101,7 +106,7 @@ export default function CommentBank(
     if (result.kind === "removed") setEntries((current) => (current === null ? current : current.filter((entry) => entry.id !== entryId)));
   };
 
-  const saveEntry = async (input: { text: string; kind: BankKind; label: string | null }) => {
+  const saveEntry = async (input: BankInput) => {
     setBusy(true);
     const result = await saveBankEntry(bankPort, input);
     setBusy(false);
@@ -109,7 +114,7 @@ export default function CommentBank(
     if (result.kind === "saved") { setEntries((current) => [...(current ?? []), result.entry]); setEditing(null); }
   };
 
-  const changeEntry = async (entryId: string, input: { text: string; kind: BankKind; label: string | null }) => {
+  const changeEntry = async (entryId: string, input: BankInput) => {
     setBusy(true);
     const result = await updateBankEntry(bankPort, entryId, input);
     setBusy(false);
@@ -142,10 +147,10 @@ export default function CommentBank(
     }
   };
 
-  const shown = entries === null ? [] : searchBank(entries, query, kindFilter);
+  const shown = entries === null ? [] : searchBank(entries, query, kindFilter, categoryFilter);
 
   return (
-    <section aria-label={text.title}>
+    <section className={row.surface} aria-label={text.title}>
       <h2>{text.title}</h2>
       <h3>{text.bankTitle}</h3>
       {entries === null ? (
@@ -158,6 +163,7 @@ export default function CommentBank(
           <Select label={text.kindFilter} value={kindFilter ?? ""} placeholder={text.allKinds}
             options={BANK_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
             onChange={(event) => setKindFilter(event.target.value === "" ? null : (event.target.value as BankKind))} />
+          <CategoryFilter value={categoryFilter} onChange={setCategoryFilter} />
           {entries.length === 0 ? <p className="note">{text.emptyBank}</p> : shown.length === 0 ? <p className="note">{text.noMatch}</p> : (
             <ul className="list" role="list">
               {shown.map((entry) => (
@@ -167,7 +173,7 @@ export default function CommentBank(
                   ) : (
                     <>
                       <span className={row.text}>
-                        <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}</strong>
+                        <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}{categorySuffix(entry)}</strong>
                         <span className={row.body}>{entry.body}</span>
                       </span>
                       <span className={row.acts}>

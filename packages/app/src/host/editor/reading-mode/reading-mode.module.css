@@ -2,30 +2,57 @@
    Only the sheet's text (.editor-surface .ProseMirror) changes; the shell stays. The step "standard" has no rule on purpose:
    without a change of the preference nothing on the sheet moves. Layout only, on the existing tokens. */
 
+@media screen {
 /* Širina retka: the measure of the sheet's text, centred. */
-:global(html[data-reading-width="narrow"] .editor-surface .ProseMirror) { max-width: 52ch; margin-inline: auto; }
+:global(html[data-reading-width="narrow"] .sheet:not([data-paged]) .editor-surface .ProseMirror) { max-width: 52ch; margin-inline: auto; }
 /* "Šira" must give more room than the default: the sheet itself is capped at 720px, so the cap is lifted on the editor's sheet only
    (.sheet is also the frame of the sign-in and teacher screens; those keep their width). */
-:global(html[data-reading-width="wide"] .sheet:has(.editor-surface)) { max-width: 960px; }
-
-/* Razmak redaka. */
-:global(html[data-reading-line-height="relaxed"] .editor-surface .ProseMirror) { line-height: 1.9; }
-:global(html[data-reading-line-height="loose"] .editor-surface .ProseMirror) { line-height: 2.25; }
+:global(html[data-reading-width="wide"] .sheet:not([data-paged]):has(.editor-surface)) { max-width: 960px; }
 
 /* Razmak slova i riječi. */
-:global(html[data-reading-letter-spacing="wide"] .editor-surface .ProseMirror) { letter-spacing: 0.04em; word-spacing: 0.12em; }
-:global(html[data-reading-letter-spacing="wider"] .editor-surface .ProseMirror) { letter-spacing: 0.08em; word-spacing: 0.24em; }
+:global(html[data-reading-letter-spacing="wide"] .sheet:not([data-paged]) .editor-surface .ProseMirror) { letter-spacing: 0.04em; word-spacing: 0.12em; }
+:global(html[data-reading-letter-spacing="wider"] .sheet:not([data-paged]) .editor-surface .ProseMirror) { letter-spacing: 0.08em; word-spacing: 0.24em; }
 
 /* Razmak odlomaka: not inside a list or a quote, where the items of one run stay together; the last one of a run is below. */
-:global(html[data-reading-paragraph-gap="wide"] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"])) { margin-block-end: 14pt; }
-:global(html[data-reading-paragraph-gap="wider"] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"])) { margin-block-end: 22pt; }
+:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 14pt; }
+:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 22pt; }
 
 /* The list and quote paragraphs that end a run have their own margin rule in the tokens; the same gap applies to them. */
-:global(html[data-reading-paragraph-gap="wide"] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))),
-:global(html[data-reading-paragraph-gap="wide"] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"]))) { margin-bottom: 14pt; }
-:global(html[data-reading-paragraph-gap="wider"] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))),
-:global(html[data-reading-paragraph-gap="wider"] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"]))) { margin-bottom: 22pt; }
+:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))),
+:global(html[data-reading-paragraph-gap="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"]))) { margin-bottom: 14pt; }
+:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"]))),
+:global(html[data-reading-paragraph-gap="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p[data-block="quote"]:not(:has(+ p[data-block="quote"]))) { margin-bottom: 22pt; }
 
+/* Only body paragraphs in the flowing view. Start padding adds to the
+   preceding margin instead of collapsing with it. */
+:global(html[data-reading-line-height="1"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { line-height: 1; }
+:global(html[data-reading-line-height="1.15"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { line-height: 1.15; }
+:global(html[data-reading-line-height="1.5"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { line-height: 1.5; }
+:global(html[data-reading-line-height="relaxed"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { line-height: 1.9; }
+:global(html[data-reading-line-height="2"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { line-height: 2; }
+:global(html[data-reading-line-height="loose"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { line-height: 2.25; }
+
+:global(html[data-reading-paragraph-before="0"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 0pt; }
+:global(html[data-reading-paragraph-before="3"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 3pt; }
+:global(html[data-reading-paragraph-before="6"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 6pt; }
+:global(html[data-reading-paragraph-before="9"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 9pt; }
+:global(html[data-reading-paragraph-before="12"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 12pt; }
+:global(html[data-reading-paragraph-before="18"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 18pt; }
+:global(html[data-reading-paragraph-before="24"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 24pt; }
+:global(html[data-reading-paragraph-before="wide"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 14pt; }
+:global(html[data-reading-paragraph-before="wider"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { padding-block-start: 22pt; }
+
+:global(html[data-reading-paragraph-gap="0"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 0pt; }
+:global(html[data-reading-paragraph-gap="3"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 3pt; }
+:global(html[data-reading-paragraph-gap="6"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 6pt; }
+:global(html[data-reading-paragraph-gap="9"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 9pt; }
+:global(html[data-reading-paragraph-gap="12"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 12pt; }
+:global(html[data-reading-paragraph-gap="18"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 18pt; }
+:global(html[data-reading-paragraph-gap="24"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 24pt; }
+}
+
+.spacing { display: grid; gap: 10px; min-width: 0; }
+dialog .spacing label > select { min-height: 44px !important; font-size: 16px; }
 .controls { display: grid; gap: 12px; }
 .help { margin: 0; }
 .group { display: grid; gap: 4px; }

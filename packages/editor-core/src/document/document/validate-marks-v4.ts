@@ -8,6 +8,7 @@
 import { isPlainObject } from "../json";
 import {
   MARK_V4_ORDER,
+  MARK_V5_ORDER,
   MAX_LINK_HREF_LENGTH,
   isSourceId,
   markV4Type,
@@ -19,6 +20,8 @@ import type { ValidationError } from "./validate";
 type Raw = Record<string, unknown>;
 
 export const STRING_MARKS = new Set(["bold", "italic", "underline", "sup", "sub", "imported"]);
+/** The string marks of document v5: v4 and `strike`. */
+export const STRING_MARKS_V5 = new Set([...STRING_MARKS, "strike"]);
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
   ["highlight", { required: ["color"], optional: [] }],
@@ -39,17 +42,22 @@ export const ATTRIBUTE_RULES: Readonly<Record<string, (value: unknown) => boolea
   sourceId: isSourceId,
 };
 
-/** §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. */
+/**
+ * §3: each type once, in `MARK_V4_ORDER`, and never `sup` with `sub`. With
+ * `version` 5 the `strike` mark is taken too, in `MARK_V5_ORDER`.
+ */
 export function validateMarksV4(
   rawMarks: unknown[],
   path: string,
   errors: ValidationError[],
+  version: 4 | 5 = 4,
 ): MarkV4[] | null {
   const marks: MarkV4[] = [];
+  const order: readonly string[] = version === 5 ? MARK_V5_ORDER : MARK_V4_ORDER;
   let ok = true;
   Array.from(rawMarks).forEach((raw, index) => {
     const markPath = `${path}[${index}]`;
-    const mark = validateMark(raw, markPath, errors);
+    const mark = validateMark(raw, markPath, errors, version === 5 ? STRING_MARKS_V5 : STRING_MARKS);
     if (!mark) {
       ok = false;
       return;
@@ -62,7 +70,7 @@ export function validateMarksV4(
     marks.push(mark);
   });
   if (!ok) return null;
-  const ranks = marks.map((mark) => MARK_V4_ORDER.indexOf(markV4Type(mark)));
+  const ranks = marks.map((mark) => order.indexOf(markV4Type(mark)));
   if (ranks.some((rank, i) => i > 0 && rank < ranks[i - 1]!)) {
     errors.push({ path, code: "MARKS_UNSORTED" });
     return null;
@@ -74,9 +82,14 @@ export function validateMarksV4(
   return marks;
 }
 
-function validateMark(raw: unknown, path: string, errors: ValidationError[]): MarkV4 | null {
+function validateMark(
+  raw: unknown,
+  path: string,
+  errors: ValidationError[],
+  stringMarks: ReadonlySet<string>,
+): MarkV4 | null {
   if (typeof raw === "string") {
-    if (STRING_MARKS.has(raw)) return raw as MarkV4;
+    if (stringMarks.has(raw)) return raw as MarkV4;
     errors.push({ path, code: "MARK_INVALID" });
     return null;
   }

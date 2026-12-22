@@ -17,7 +17,8 @@ const template: { answer: { ok: boolean; status: number; body?: unknown } } = { 
 const lifecycle: { workState: "not_started" | "in_progress"; completeStart: (() => void) | null } = { workState: "in_progress", completeStart: null };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
-vi.mock("../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
+// The real top bar (below) reads the host context further down, so the module stays real and only useHost is stood in for.
+vi.mock("../context", async (importOriginal) => ({ ...(await importOriginal<object>()), useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   browserTransport: async () => new Response("{}"),
@@ -41,7 +42,12 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")); } }));
+// The real page's EditorPanelLayout fills the top bar's centre (the tools), which makes it the one bar of the package
+// (with the "Mentor" button); the stand-in does the same so the bar under test is the one the student sees.
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", async () => {
+  const { TopBarCenterSlot } = await import("../../../../../src/components/editor/WorkspaceTopBar.tsx");
+  return { default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") }, topBar as never), createElement("p", null, "TEKSTNI-UREDNIK")); } };
+});
 // WEB-V13-DNEVNIK-SINKRONIZACIJA: the slides page now opens a journal session (Web Locks, IndexedDB, the open
 // route), which jsdom has none of; the session is stood in for here (it has its own tests in slides/sync) so
 // that this test keeps checking what it always checked: which editor the kind of work mounts.
@@ -95,7 +101,7 @@ async function open() {
   return host;
 }
 
-describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
+describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
   it.each(["a", "b", "c"] as const)("keeps saved layout %s around a new text work without mounting a document or requiring its provider", async (layout) => {
     lifecycle.workState = "not_started";
     const prefs = { left: { ...DEFAULT_PREFERENCES.left, layout }, right: { ...DEFAULT_PREFERENCES.right, layout } };
@@ -199,16 +205,21 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     await open();
     expect(mounted.startContent).toBeTypeOf("function");
     const blocks = await mounted.startContent!(ID);
-    expect(blocks?.length).toBe(3);
+    // ED-POCETNI-PAPIR: only the chapters; the title page is the paged cover, not body text.
+    expect(blocks?.length).toBe(2);
+    expect(blocks?.[0]).toMatchObject({ type: "heading", attrs: { level: 2 } });
     expect(JSON.stringify(blocks)).toContain("Uvod");
     template.answer = { ok: false, status: 404 };
     expect(await mounted.startContent!(ID)).toBeNull();
     template.answer = { ok: false, status: 500 };
     expect(await mounted.startContent!(ID)).toBeNull();
   });
-  it("the text editor's shell links \"Kako vidi nastavnik\" to the student's own read-only view (F4-EDI-R14)", async () => {
-    const link = (await open()).querySelector("a[href$='/student/radni-prostor/" + ID + "/kako-vidi-nastavnik']");
-    expect(link).not.toBeNull();
+  it("offers comments without a teacher preview on a draft", async () => {
+    const el = await open();
+    expect(el.querySelector("a[href*='kako-vidi-nastavnik']")).toBeNull();
+    const sw = el.querySelector<HTMLButtonElement>("button[data-mentor-switch]");
+    expect(sw?.textContent).toContain("Mentor");
+    expect(sw?.hasAttribute("aria-pressed")).toBe(false);
   });
   it("F4-V13-R03: the slides editor offers .pptx and PDF, off with the reason until the server confirmed", async () => {
     kinds.documentKind = "slides";

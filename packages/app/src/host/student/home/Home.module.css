@@ -52,7 +52,7 @@
 /* Daniel 17. 12.: "Sljedeće" sits in the page like the rest of Moji zadaci, not as a glass card:
    the text left, the one action right, a hairline under it as under the list's rows. */
 .next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 4px 0 20px; border-bottom: 1px solid var(--rule-2); color: var(--ink); }
-.nextText { display: grid; gap: 4px; min-width: 0; }
+.nextText { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .next h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
 .next :global(.btn) { flex: none; min-width: 200px; }
 @media (max-width: 640px) { .next :global(.btn) { flex: 1 1 100%; } }
@@ -60,6 +60,7 @@
 /* The row's open link: the prototype's .btn.small (secondary: .btn.secondary), a link so that it opens under the same base. */
 
 /* P-4: the sections of the list by deadline. Layout only. */
+.icsCourses { display: grid; gap: 4px; border: 0; margin: 0; padding: 0; }
 .ics { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }

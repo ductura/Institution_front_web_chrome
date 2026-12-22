@@ -25,7 +25,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
 import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
-import { validateDocument, validateDocumentV4, validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type VersionedDocument } from "@/domain/document";
+import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5, type VersionedDocument } from "@/domain/document";
 import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "@/domain/document/snapshot";
@@ -119,8 +119,9 @@ export type EvidenceSessionDeps = {
    * document, journal and evidence stay byte for byte as before. A v3 session
    * opens only once the server's answer is verified as this v3 work.
    * KR-V4-WEB: 4 the same way, for a work the server confirmed as v4.
+   * ED-OGL-POPISI: 5 the same way, only for a work the server confirmed as v5.
    */
-  schemaVersion?: 3 | 4;
+  schemaVersion?: 3 | 4 | 5;
   network: NetworkSignal;
   /**
    * Calls back when the commit route answers 409 `not_accepting`: a
@@ -157,6 +158,8 @@ export type EvidenceSnapshot = SaverSnapshot & {
    * shown state is SYNCED. The status bar reads this, never the state alone.
    */
   receiptVerified: boolean;
+  /** A send went unanswered and the current text is still in the local journal. Display only. */
+  awaitingReply?: true;
   /**
    * The server refused the last row and nothing sends it again by itself
    * (3d-2c2 §3): a refusal for good (`meta.refusedLocalSeq`), or a 426 or an
@@ -189,7 +192,7 @@ export type EvidenceSnapshot = SaverSnapshot & {
 };
 
 /** What the sheet proposes: a v1 document, or a v3 one for a v3 session. */
-export type SheetDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4;
+export type SheetDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
 
 type Candidate = { doc: SheetDocument; gen: number; marks: number };
 /** A revision the server confirmed with a verified receipt, and the document it holds (PM1-R01). */
@@ -221,6 +224,8 @@ export class EvidenceSession {
    * are left as they are, so nothing is lost or sent twice.
    */
   private stepOffline = false;
+  private unansweredId: string | undefined;
+  private waitingSeq: number | null = null;
   private seq = 0;
   private gen = 0;
   private cleanGen = 0;
@@ -295,7 +300,9 @@ export class EvidenceSession {
     const submitted = this.closedBy === "submission" || this.work?.submitted === true;
     const stopped = !this.closedBy && this.stopped !== null;
     const state = this.state();
-    return { state, receiptVerified: this.syncedHere && state === "SYNCED", failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
+    const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
+      !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
+    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED", failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
   /** Read only; see `EvidenceSnapshot.unconfirmed`. */
@@ -396,7 +403,7 @@ export class EvidenceSession {
     }
     if (this.work) this.runner = this.verified ? this.deps.createRunner(this.work, this.verified) : this.deps.createRunner(this.work);
     this.recorder = this.verified
-      ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3, this.deps.pause, this.compute)
+      ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 5 ? 5 : this.verified.schemaVersion === 4 ? 4 : 3, this.deps.pause, this.compute)
       : new EvidenceRecorder(undefined, undefined, this.deps.pause, this.compute);
     this.sessionId = this.newId();
     this.unwatch = this.deps.watchSubmission?.(() => this.closeBySubmission()) ?? (() => {});
@@ -834,10 +841,12 @@ export class EvidenceSession {
         result = await this.runner.step(this.id);
       } catch {
         this.syncing = false;
+        this.unansweredId = undefined;
         await this.refresh();
         return;
       }
       this.syncing = false;
+      if (result.kind !== "waiting") this.unansweredId = result.kind === "sent" ? result.unansweredId : undefined;
       this.manualOnly = result.kind === "needs_retry";
       if (result.kind === "sent" && result.state === "SYNCED") this.syncedHere = true;
       const contents = await this.refresh();
@@ -872,9 +881,16 @@ export class EvidenceSession {
   }
 
   private async refresh(): Promise<Contents | null> {
+    this.waitingSeq = null;
     try {
       const contents = await this.readJournal();
       if (contents.meta) {
+        // Tie the displayed reason to the held transaction and our exact snapshot.
+        const held = contents.meta.awaitingReceipt;
+        if (held && held.clientTransactionId === this.unansweredId && contents.snapshot && contents.meta.localSeq === this.seq &&
+            contents.pending.some(row => row.localSeq === held.localSeq && row.tx.clientTransactionId === this.unansweredId)) {
+          this.waitingSeq = this.seq;
+        }
         this.stored = contents.meta.state;
         this.refused = contents.meta.refusedLocalSeq !== undefined;
         this.owed = contents.pending.length;
@@ -938,7 +954,7 @@ export class EvidenceSession {
   }
 
   /** The stored verified opening of this v3 (or v4) work (`readVerifiedWork`), or null; never a throw. */
-  private async storedAs(version: 3 | 4): Promise<VerifiedWorkOpening | null> {
+  private async storedAs(version: 3 | 4 | 5): Promise<VerifiedWorkOpening | null> {
     try {
       const stored = await this.deps.journal.readVerifiedWork?.(this.id);
       return stored?.schemaVersion === version ? stored : null;
@@ -1124,7 +1140,7 @@ export class EvidenceSession {
  * KR-V4-WEB: the same for a v4 session: only an answer the server confirmed
  * as v4 (`openedWorkFrom`), verified with the v4 revision zero as its proof.
  */
-async function verifiedAs(version: 3 | 4, documentId: string, work: OpenedWork): Promise<VerifiedWorkOpening | null> {
+async function verifiedAs(version: 3 | 4 | 5, documentId: string, work: OpenedWork): Promise<VerifiedWorkOpening | null> {
   if (work.schemaVersion !== version) return null;
   const proof = work.revisionZeroHash === undefined ? undefined : { documentId, sha256: work.revisionZeroHash };
   const verified = await verifyWorkOpening(documentId, work, proof);
@@ -1132,7 +1148,11 @@ async function verifiedAs(version: 3 | 4, documentId: string, work: OpenedWork):
 }
 
 /** A stored snapshot of the session's version, or the refusal `validateDocument` would give for any other. */
-function validAs(version: 3 | 4 | 1 | 2, document: unknown): { ok: true; doc: CanonicalDocumentV3 | CanonicalDocumentV4 } | { ok: false } {
+function validAs(version: 3 | 4 | 5 | 1 | 2, document: unknown): { ok: true; doc: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5 } | { ok: false } {
+  if (version === 5) {
+    const v5 = validateDocumentV5(document);
+    return v5.ok ? { ok: true, doc: v5.doc } : { ok: false };
+  }
   if (version === 4) {
     const v4 = validateDocumentV4(document);
     return v4.ok ? { ok: true, doc: v4.doc } : { ok: false };

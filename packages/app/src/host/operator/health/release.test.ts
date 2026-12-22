@@ -20,10 +20,13 @@ describe("što je novo, model", () => {
     expect(view.rows.find((r) => r.id === "commit")?.value).toBe("3114d67");
     expect(view.rows.find((r) => r.id === "builtAt")?.value).toContain("2026");
   });
+  it("ne ponavlja inačice: njih pokazuje ploča stanja (DS c.7858841786)", () => {
+    expect(releaseView(full).rows.map((r) => r.id)).toEqual(["tag", "commit", "builtAt"]);
+  });
   it("poslužitelj ne javlja ništa: prazno stanje i riječ, ne prazna ćelija", () => {
     const view = releaseView(nothing);
     expect(view.empty).toBe(true);
-    expect(view.rows.filter((r) => ["tag", "commit", "builtAt"].includes(r.id)).every((r) => r.value === "Poslužitelj to ne javlja")).toBe(true);
+    expect(view.rows.every((r) => r.value === "Poslužitelj to ne javlja")).toBe(true);
   });
   it("djelomični podaci nisu prazni", () => {
     expect(releaseView({ ...nothing, release: { tag: "v1", commit: null, builtAt: null } }).empty).toBe(false);

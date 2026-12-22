@@ -81,9 +81,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mount() {
+async function mount(revision = RECEIPT.revision) {
   await act(async () => root!.render(<SubmittedWorkWorkspace
-    assignmentId={ASSIGNMENT} documentId={RECEIPT.documentId} revision={RECEIPT.revision}
+    assignmentId={ASSIGNMENT} documentId={RECEIPT.documentId} revision={revision}
     base="/aplikacija" title="Ogledni predani rad" byline={{ kind: "Esej", institution: "Ogledni fakultet" }}
     header={<ShellView editable={false} historyAvailable={false}>
       <WorkspaceTopBarView assignmentId={ASSIGNMENT} base="/aplikacija" title="Ogledni predani rad"
@@ -107,10 +107,26 @@ function mode(id: WorkMode) {
 function expectNoWriting() {
   expect(host.querySelector('[contenteditable="true"], [contenteditable="plaintext-only"]')).toBeNull();
   expect(openJournal).not.toHaveBeenCalled();
-  expect(api.calls.every(({ operation }) => operation.endsWith(".get"))).toBe(true);
+  // Reads only: the facts column asks the read-only process summary, which the API names with .post.
+  const READS = new Set(["projection.process-summary.post"]);
+  expect(api.calls.every(({ operation }) => operation.endsWith(".get") || READS.has(operation))).toBe(true);
 }
 
 describe("SubmittedWorkWorkspace", () => {
+  it("drops the previous preview and paper while a new receipt is loading", async () => {
+    await mount();
+    const button = () => host.querySelector<HTMLButtonElement>("[data-mentor-switch]")!;
+    act(() => button().click());
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    api.answer = new Promise(() => {});
+    await mount(RECEIPT.revision + 1);
+    expect(button().disabled).toBe(true);
+    expect(button().hasAttribute("aria-pressed")).toBe(false);
+    expect(host.querySelector("[data-submitted-editor]")).toBeNull();
+    expect(host.querySelector("[data-submitted-word-count]")).toBeNull();
+    expectNoWriting();
+  });
+
   it("uses the receipt revision in the shared outline and moves through its headings without changing the document", async () => {
     await mount();
     expect(api.calls.filter(({ operation }) => operation === "work.version.get")).toEqual([
@@ -136,6 +152,14 @@ describe("SubmittedWorkWorkspace", () => {
     expect(mode("check").getAttribute("aria-current")).toBe("page");
     await act(async () => { mode("read").click(); });
     expect(mode("read").getAttribute("aria-current")).toBe("page");
+    expectNoWriting();
+  });
+
+  it("shows how the work came about only here, on the submitted work: the facts column reads the summary of the submitted document", async () => {
+    await mount();
+    expect(host.querySelector("section[aria-label='Činjenice o radu']")).not.toBeNull();
+    expect(api.calls.filter(({ operation }) => operation === "projection.process-summary.post").map(({ input }) => input))
+      .toEqual([{ params: undefined, query: undefined, body: { documentId: RECEIPT.documentId } }]);
     expectNoWriting();
   });
 

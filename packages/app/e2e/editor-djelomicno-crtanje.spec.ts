@@ -135,6 +135,8 @@ test("typing and the keyboard work across the blocks of a long chapter", async (
   await page.keyboard.press("Control+End");
   await page.keyboard.type("Zadnji");
   await expect(editor.locator(":scope > p", { hasText: "Zadnji" })).toHaveCount(1);
+  await expect(editor.locator(":scope > p").last()).toHaveText(/Zadnji$/);
+  await expect(editor.locator(":scope > h1").first()).not.toContainText("Zadnji");
   await expect.poll(() => onScreen(page)).toBe(0);
 });
 
@@ -159,4 +161,43 @@ test("a narrower window draws the blocks again and settles on the new width", as
   await page.setViewportSize({ width: 400, height: 800 });
   await expect.poll(() => editor.locator(":scope > .long-chapter-placeholder").count(), { timeout: 30_000 }).toBeGreaterThan(PARAGRAPHS / 2);
   await expect.poll(() => onScreen(page)).toBe(0);
+});
+
+test("Shift extends to either end of the long chapter from the same caret", async ({ page }) => {
+  test.setTimeout(120_000);
+  const editor = await openLongDocument(page);
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("Ž🌿");
+  await expect(editor.locator(BLOCKS).last()).toHaveText(/Ž🌿$/u);
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.insertText("Č");
+  await expect(editor.locator(":scope > h1").first()).toHaveText("ČOgledni dugi rad");
+  await page.keyboard.press("Control+Shift+End");
+  await page.keyboard.press("Control+Shift+Home");
+  // The anchor is still just after Č. Replacing the reversed selection
+  // must leave the rest of the heading and all 400 paragraphs untouched.
+  await page.keyboard.insertText("Š");
+  await expect(editor.locator(":scope > h1").first()).toHaveText("ŠOgledni dugi rad");
+  await expect(editor.locator(BLOCKS)).toHaveCount(PARAGRAPHS);
+  await page.keyboard.press("Control+End");
+  await expect(editor.locator(BLOCKS).last()).toHaveText(/Ž🌿$/u);
+});
+
+test.describe("touch in a long chapter", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("a tap and text insertion keep the same paragraph through rotation", async ({ page }) => {
+    test.setTimeout(120_000);
+    const editor = await openLongDocument(page);
+    const paragraph = editor.locator(BLOCKS).first();
+    await paragraph.tap();
+    await page.keyboard.insertText("Žar🌿");
+    await expect(paragraph).toContainText("Žar🌿");
+    const before = await paragraph.textContent();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(paragraph).toHaveText(before!);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.keyboard.insertText("čćđ");
+    await expect(paragraph).toHaveText(before!.replace("Žar🌿", "Žar🌿čćđ"));
+    await expect(editor.locator(BLOCKS)).toHaveCount(PARAGRAPHS);
+  });
 });

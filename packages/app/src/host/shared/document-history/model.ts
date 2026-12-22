@@ -4,7 +4,7 @@
 // shown as a claim from the file, never as a fact. The contract for the import event (M8.0-S1,
 // M8.9) is still a proposal, so the port is the smallest shape the plan implies; a probe answer
 // stands in for it in the tests. This module makes no network call.
-import { formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 import { documentHistoryMessages as text } from "./messages.hr";
 
@@ -61,44 +61,44 @@ const LABELS: Readonly<Record<keyof FileClaims, string>> = {
 };
 
 // ED-PANEL-POVIJEST: the Zagreb wall clock, written like the versions above it ("20. studenoga 2026. u 11:21").
-const stamp = (iso: string): string => formatDateTime(iso, "hr") || iso;
+const stampOf = (iso: string, stamp: Stamp): string => stamp.dateTime(iso) || iso;
 
 const isDateKey = (k: keyof FileClaims): boolean => k === "createdAt" || k === "modifiedAt";
 
 /** Every claim line carries the "tvrdnja iz datoteke" mark in its text, so no reader can miss it. */
-export function claimLines(claims: FileClaims): readonly ClaimLine[] {
+export function claimLines(claims: FileClaims, stamp: Stamp = DEFAULT_STAMP): readonly ClaimLine[] {
   const lines: ClaimLine[] = [];
   for (const key of CLAIM_ORDER) {
     const raw = claims[key];
     if (raw === undefined || raw === null || raw === "") continue;
     if (key === "revisions" && !(Number.isInteger(raw) && (raw as number) >= 0)) continue;
-    const value = isDateKey(key) ? stamp(String(raw)) : String(raw);
+    const value = isDateKey(key) ? stampOf(String(raw), stamp) : String(raw);
     lines.push({ key, label: LABELS[key], value, text: text.claimOf(LABELS[key], value) });
   }
   return lines;
 }
 
-export function historyRow(record: ImportRecord): HistoryRow {
+export function historyRow(record: ImportRecord, stamp: Stamp = DEFAULT_STAMP): HistoryRow {
   return {
     id: record.id,
-    heading: text.importedAt(stamp(record.importedAt)),
+    heading: text.importedAt(stampOf(record.importedAt, stamp)),
     source: record.source === "pdf" ? text.sourcePdf : text.sourceDocx,
-    claims: claimLines(record.claims),
+    claims: claimLines(record.claims, stamp),
   };
 }
 
 /** Newest import first; the order is by time only, never by who is reading. */
-export function historyView(read: HistoryRead): HistoryView {
+export function historyView(read: HistoryRead, stamp: Stamp = DEFAULT_STAMP): HistoryView {
   if (read.kind !== "ready") return { kind: read.kind };
   if (read.imports.length === 0) return { kind: "empty" };
   const sorted = [...read.imports].sort((a, b) => Date.parse(b.importedAt) - Date.parse(a.importedAt));
-  return { kind: "ready", rows: sorted.map(historyRow) };
+  return { kind: "ready", rows: sorted.map((record) => historyRow(record, stamp)) };
 }
 
 /** Reads through the port; a failure is "unavailable", never a made-up value. */
-export async function loadHistory(port: DocumentHistoryPort, workId: string): Promise<HistoryView> {
+export async function loadHistory(port: DocumentHistoryPort, workId: string, stamp: Stamp = DEFAULT_STAMP): Promise<HistoryView> {
   try {
-    return historyView(await port.read(workId));
+    return historyView(await port.read(workId), stamp);
   } catch {
     return { kind: "unavailable" };
   }

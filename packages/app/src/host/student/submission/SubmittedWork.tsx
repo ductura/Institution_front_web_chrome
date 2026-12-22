@@ -11,6 +11,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "@/client/api";
 
+import { coreExtensionsFor } from "../../../../../editor-core/src/editor/schema";
 import { SheetLiterature, type LiteratureEditor } from "../../editor/bibliography/student/SheetLiterature";
 import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
@@ -49,6 +50,11 @@ function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
   });
 }
 
+/** A v5 list item's level as an indent; every other block is left as it was. */
+function levelStyle(b: SubmittedBlock): { "data-level"?: number; style?: { marginInlineStart: string } } {
+  return b.listLevel ? { "data-level": b.listLevel, style: { marginInlineStart: `${b.listLevel * 1.5}em` } } : {};
+}
+
 function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
   const out: ReactNode[] = [];
   for (let i = 0; i < blocks.length; i += 1) {
@@ -57,14 +63,14 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
       const items: SubmittedBlock[] = [];
       while (i < blocks.length && blocks[i]!.kind === "bullet") { items.push(blocks[i]!); i += 1; }
       i -= 1;
-      out.push(<ul key={items[0]!.id}>{items.map((item) => <li key={item.id}><Runs runs={item.runs} /></li>)}</ul>);
+      out.push(<ul key={items[0]!.id}>{items.map((item) => <li key={item.id} {...levelStyle(item)}><Runs runs={item.runs} /></li>)}</ul>);
     } else if (b.kind === "heading") {
       const H = (`h${Math.min(b.level + 1, 6)}`) as "h2";
       out.push(<H key={b.id}><Runs runs={b.runs} /></H>);
     } else if (b.kind === "quote") {
       out.push(<blockquote key={b.id}><Runs runs={b.runs} /></blockquote>);
     } else {
-      out.push(<p key={b.id}><Runs runs={b.runs} /></p>);
+      out.push(<p key={b.id} {...levelStyle(b)}>{b.number ? `${b.number} ` : null}<Runs runs={b.runs} /></p>);
     }
   }
   return out;
@@ -80,6 +86,7 @@ function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedE
     const editor = new Editor({
       element,
       extensions: source.extensions,
+      enableCoreExtensions: coreExtensionsFor(source.extensions),
       content: source.content as never,
       editable: false,
       injectCSS: false, // app/prosemirror.css

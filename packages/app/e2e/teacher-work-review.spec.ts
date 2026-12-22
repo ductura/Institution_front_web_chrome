@@ -1,24 +1,15 @@
 // WEB-NUZ-PG (NF-5 PG-1, PG-4, PG-10, PG-14): "Pregled rada" on next start, against a fake institution server.
 // Invented work, student and course only; no request leaves the browser.
-import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "./fixtures/test";
 
-import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
+import { assignmentId, documentId, profileBody, receiptPath, signed, studentId } from "./fixtures/confirmed-review";
 
 import { axe, setTheme } from "./a11y/check";
 import { reviewMessages as t } from "../src/host/teacher/work/review/messages.hr";
 import { rhythmMessages as rhythm } from "../src/host/teacher/review/rhythm/messages.hr";
 
-const vectors = JSON.parse(readFileSync(
-  new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
-)) as typeof ContractVectors;
-const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
-const profileBody = { ...profile, roles: ["teacher"] };
-const documentId = "rad-izmisljeni-pregled";
 const previousId = "rad-izmisljeni-prethodni";
-const assignmentId = "00000000-0000-4000-8000-0000000000a1";
-const studentId = "00000000-0000-4000-8000-0000000000e1";
 const review = `/aplikacija/nastavnik/rad/${documentId}/pregled`;
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -45,8 +36,9 @@ async function fakeServer(page: Page) {
         assignments: [{ id: assignmentId, title: "Lokalni mediji", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
           dueAt: "2026-11-30T22:59:00.000Z", currentVersion: 1, enrolledStudents: 12 }],
       }] } });
+      case receiptPath: return route.fulfill({ json: signed });
       case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: {
-        documentId, studentId, studentName: "Student A", assignmentId, state: "nije_predano", prevDocumentId: previousId, nextDocumentId: null,
+        documentId, studentId, studentName: "Student A", assignmentId, state: "predano", prevDocumentId: previousId, nextDocumentId: null,
       } });
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return route.fulfill({ json: { eligible: true } });
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
@@ -153,4 +145,62 @@ for (const width of [390, 1280]) {
       expect(scroll).toBeLessThanOrEqual(0);
     });
   }
+}
+
+test("keeps a deep-linked declaration tab in the strip across phone rotations", async ({ page }) => {
+  await fakeServer(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${review}?kartica=izjava`);
+  const active = page.getByRole("tab", { name: t.tabDeclaration });
+  await expect(active).toHaveAttribute("aria-selected", "true");
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => active.evaluate(element => {
+      const strip = element.closest('[role="tablist"]')!.getBoundingClientRect();
+      const tab = element.getBoundingClientRect();
+      return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
+    })).toBe(true);
+  }
+});
+
+for (const [width, tab, label] of [[320, "izjava", t.tabDeclaration], [1440, "podrijetlo", t.tabOrigin]] as const) {
+  test(`review waits for the receipt, then rechecks a returned work on ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fakeServer(page);
+    const work = `/aplikacija/nastavnik/rad/${documentId}`;
+    const reads: string[] = [];
+    page.on("request", req => {
+      const path = new URL(req.url()).pathname;
+      if (/\/(declaration-v2|origin-composition|process-summary|origin-thresholds|assistant-match)$/.test(path)) reads.push(path);
+    });
+    let state: "nije_predano" | "predano" | "ceka" = "nije_predano";
+    let confirmed = false;
+    await page.route(`**/api/v1/teacher/works/${documentId}`, route => route.fulfill({ json: {
+      documentId, studentId, studentName: "Student A", assignmentId, state, prevDocumentId: previousId, nextDocumentId: null,
+    } }));
+    await page.route("**" + receiptPath, route => route.fulfill({ json: confirmed ? signed : { state: "none" } }));
+    const retry = page.getByRole("button", { name: t.retry, exact: true });
+    const checkClosed = async () => {
+      await expect(page.getByText(t.awaitingReceipt, { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: t.textOpen })).toHaveAttribute("href", work);
+      await expect(page.locator("[data-review-print], [data-nf5], [role=tab]")).toHaveCount(0);
+    };
+    await page.goto(`${review}?kartica=${tab}`);
+    await checkClosed();
+    state = "ceka";
+    await page.reload();
+    await checkClosed();
+    state = "predano";
+    await page.reload();
+    await checkClosed();
+    expect(reads).toEqual([]);
+    confirmed = true;
+    await retry.click();
+    await expect(page.getByRole("tab", { name: label, exact: true })).toHaveAttribute("aria-selected", "true");
+    state = "nije_predano";
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await checkClosed();
+    await page.getByRole("link", { name: t.textOpen }).click();
+    await expect(page).toHaveURL(work);
+  });
 }

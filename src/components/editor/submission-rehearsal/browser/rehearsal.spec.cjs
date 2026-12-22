@@ -84,6 +84,26 @@ test("says what the server holds for the declaration, not this browser's own mar
   await expect(dialog.getByText(/^Potvrđena/)).toHaveCount(0);
 });
 
+test("says too few and too many words first, with the way to the text, and never as a stop (IDE-F3-WEB-PREDAJA-BLOK)", async ({ page }) => {
+  let wordRange = { min: 5000, max: null };
+  await page.route("**/api/v1/**", (route) => route.fulfill({
+    json: new URL(route.request().url()).pathname === declaration ? CONFIRMED : { wordRange },
+  }));
+  await page.goto(fixture);
+  const dialog = page.getByRole("dialog", { name: "Proba predaje" });
+  await page.getByRole("button", { name: "Proba predaje" }).click();
+  await expect(dialog.locator("[data-word-range=low]")).toContainText(/Premalo riječi\. Rad ima .+ riječi?, a zadatak traži najmanje 5\s000 riječi\. Nedostaje .+\. To ne zaustavlja predaju\./);
+  await dialog.getByRole("button", { name: "Dopuni tekst, Opseg", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".tiptap")).toBeFocused();
+  wordRange = { min: null, max: 10 };
+  await page.getByRole("button", { name: "Proba predaje" }).click();
+  await expect(dialog.locator("[data-word-range=high]")).toContainText("Previše riječi.");
+  await dialog.getByRole("button", { name: "Skrati tekst, Opseg", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".tiptap")).toBeFocused();
+});
+
 test("never says confirmed when the declaration cannot be read", async ({ page }) => {
   await page.route("**/api/v1/**", (route) => new URL(route.request().url()).pathname === declaration
     ? route.fulfill({ status: 503, json: { error: "unavailable", code: "unavailable", messageKey: "errors.x", status: 503, requestId: "00000000-0000-4000-8000-000000000000" } })
@@ -127,6 +147,9 @@ test("keeps the drawer on Escape and leaves it when jumping to the work", async 
   const opener = drawer.getByRole("button", { name: "Proba predaje" });
   const rehearsal = page.getByRole("dialog", { name: "Proba predaje" });
   await opener.click();
+  // ED-OGL-6: the sheet's close X stands first in the dialog, then the first place that blocks.
+  await page.keyboard.press("Tab");
+  await expect(rehearsal.locator(":scope > header").getByRole("button", { name: "Zatvori" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(rehearsal.getByRole("list", { name: "Blokira predaju" }).getByRole("button")).toBeFocused();
   await page.keyboard.press("Escape");

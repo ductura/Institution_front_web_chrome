@@ -2,7 +2,8 @@
 // the same dialog: the list "Poslane verzije", one version only for
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
-import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
+import { allTools } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -77,7 +78,12 @@ async function openHistory(page: Page) {
   } else {
     // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
     await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
-    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Prikaz ›/u }).press("Enter");
+    const palette = allTools(page);
+    await expect(palette.dialog).toBeVisible();
+    // "Prikaz" alone first matches Sadržaj ("prikaži ili sakrij"); the group's name narrows it to the bar's Prikaz.
+    await palette.search.fill("Prikaz alatna");
+    await expect(palette.list.getByRole("option", { name: "Prikaz", exact: true, selected: true })).toBeVisible();
+    await page.keyboard.press("Enter");
   }
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
 }
@@ -123,11 +129,13 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await setTheme(page, theme);
       await openHistory(page);
       await expect(dialog.getByRole("alert")).toHaveText("Verzije trenutačno nije moguće dohvatiti. Tekst na ovom uređaju je netaknut.");
+      // The error can arrive while the whole dialog is still fading in.
+      await settle(page);
       await axe(page, info, `work-history-error-${width}-${theme}`);
       const before = asked.length;
       answer.now = versions([]);
       await press(page, "Pokušaj ponovno");
-      await expect(dialog.getByText("Još nema verzija. Prva se pojavi nakon prvog spremanja rada.")).toBeVisible();
+      await expect(dialog.getByText("Nema poslanih verzija.")).toBeVisible();
       expect(asked.length).toBe(before + 1);
     });
   });
@@ -164,6 +172,7 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog");
     await expect(palette).toBeVisible();
+    await expect(palette.getByRole("combobox")).toHaveValue("");
     await page.keyboard.type("Povijest rada");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Poslane verzije" })).toBeVisible();

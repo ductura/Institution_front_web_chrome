@@ -12,7 +12,10 @@ describe("MI-POSTAVKE: rows of a level", () => {
     const network = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
     expect(network.length).toBeGreaterThan(0);
     expect(network.every((row) => row.key.startsWith("network."))).toBe(true);
-    expect(rowsOf(catalogue, "personal", OWN() as LevelValues).map((row) => row.key)).toEqual(["notifications.email", "display.reduced_motion"]);
+    const personal = rowsOf(catalogue, "personal", OWN() as LevelValues).map((row) => row.key);
+    expect(personal).toEqual(catalogue.keys.filter((definition) => (definition.levels as readonly string[]).includes("personal")).map((definition) => definition.key));
+    expect(personal).toEqual(expect.arrayContaining(["notifications.email", "display.reduced_motion"]));
+    expect(personal.some((key) => key.startsWith("network."))).toBe(false);
   });
 
   it("shows the level's own value with its bound, else the inherited value and its source", () => {
@@ -39,7 +42,12 @@ describe("MI-POSTAVKE: rows of a level", () => {
   });
 
   it("holds back the e-mail notifications (P-17) and keeps the rest", () => {
-    expect(shownRows(rowsOf(catalogue, "personal", OWN() as LevelValues)).map((row) => row.key)).toEqual(["display.reduced_motion"]);
+    const all = rowsOf(catalogue, "personal", OWN() as LevelValues);
+    const shown = shownRows(all).map((row) => row.key);
+    expect(all.some((row) => row.key.startsWith("notifications.email."))).toBe(true);
+    expect(shown.some((key) => key === "notifications.email" || key.startsWith("notifications.email."))).toBe(false);
+    expect(shown).toContain("display.reduced_motion");
+    expect(shown).toHaveLength(all.filter((row) => row.key !== "notifications.email" && !row.key.startsWith("notifications.email.")).length);
   });
 
   it("names every network key of the catalogue in Croatian, never as the raw key", () => {

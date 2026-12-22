@@ -11,6 +11,7 @@ import {
 export type CommandPaletteProps = {
   open: boolean;
   commands: readonly Command[];
+  contentClassName?: string | undefined;
   inputLabel?: string;
   placeholder?: string;
   /** The dialog's title and the name of its list; "Naredbe" by default. */
@@ -30,7 +31,7 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, commands, contentClassName, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -120,7 +121,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   return (
     <Dialog open={open} title={title} onClose={onClose} initialFocus={field}
       actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
-      <div className={styles.content}>
+      <div className={[styles.content, contentClassName].filter(Boolean).join(" ")}>
         <div className={styles.search}>
           <input onKeyDown={onKeyDown} ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
             aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}

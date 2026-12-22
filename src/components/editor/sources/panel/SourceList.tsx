@@ -8,10 +8,12 @@
 
 import { useContext, useId, useState, type ReactNode } from "react";
 
-import { SearchField } from "@ductura/ui";
+import { Dialog, SearchField } from "@ductura/ui";
 
+import { OglInfoBox, OglScope } from "@/components/editor/ogl-dialog/parts";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { QuietButton } from "../../panels/parts";
 import { SourceExtrasContext } from "./source-extras";
 import styles from "./SourceList.module.css";
 import { filterSources, splitByCitation, summarize, type ListedSource } from "./source-list";
@@ -32,9 +34,11 @@ type Props<T extends ListedSource> = {
   byChapter?: boolean;
   /** The host draws its own "Stanje literature" under the list (the prototype's one `srcMore`), so this summary is left out. */
   summaryElsewhere?: boolean;
+  /** The host's text for a work without sources (the sample's "Još nema spremljenih izvora."); the shared one by default. */
+  emptyText?: string;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -48,40 +52,34 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   // The prototype's `.rps` (right.js vSrc): the label in bold, the title under it, "n×" and "Citiraj" in one row; the row's
   // own actions ("Uredi", "Ukloni", the tag) are in what opens under it, as the prototype's `.rps-x`.
   const rowsOf = (rows: readonly T[]) => (
-    <div className={styles.rows}>
+    <div className={styles.sources}>
       {rows.map((item) => {
         const cut = item.entry.indexOf(". ");
         const head = cut > 0 ? item.entry.slice(0, cut) : item.entry;
         const rest = cut > 0 ? item.entry.slice(cut + 2) : "";
         const on = openRow === item.entry;
+        const kind = item.tag ? t.tags[item.tag] : t.kindFallback;
         return (
           // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
-          <div key={item.entry} className={styles.rps} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
-            <div className={styles.rpsRow}>
-              <button type="button" data-bare="" className={styles.rpsMain} aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>
-                <b>{head}</b>
-                {rest ? <span>{rest}</span> : null}
-              </button>
-              {item.uses ? <span className={styles.rpsN}>{item.uses}×</span> : null}
-              <button
-                type="button"
-                className={styles.cite}
-                aria-label={`${messagesHr.workspace.sources.cite}: ${item.entry}`}
+          // ED-OGL-5 (sample `sourcesPane`): a `section.source` card with the kind and the citation count, the name,
+          // the rest of the entry, "Umetni navod" and "Detalji"; the row's own actions open under "Detalji".
+          <section key={item.entry} className={styles.source} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
+            <small>{item.uses === undefined ? kind : `${kind}, ${t.uses(item.uses)}`}</small>
+            <h4>{head}</h4>
+            {rest ? <p>{rest}</p> : null}
+            <div className={styles.sourceActions}>
+              <QuietButton
+                icon="AtSign"
+                aria-label={`${t.insertCite}: ${item.entry}`}
                 aria-disabled={editable ? undefined : "true"}
                 // A script's click writes nothing (contract on #866).
                 onClick={(event) => { if (event.isTrusted) onCite(item); }}
               >
-                {messagesHr.workspace.sources.cite}
-              </button>
+                {t.insertCite}
+              </QuietButton>
+              <QuietButton icon="ChevronRight" aria-haspopup="dialog" onClick={() => setOpenRow(item.entry)}>{t.details}</QuietButton>
             </div>
-            {on ? (
-              <div className={styles.rpsX}>
-                {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
-                {rowActions?.(item)}
-                {item.id !== undefined ? extras.row?.(item.id) : null}
-              </div>
-            ) : null}
-          </div>
+          </section>
         );
       })}
     </div>
@@ -93,14 +91,38 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
     </section>
   );
 
+  // The sample's `srcDetails` window: what lay open under the row (kind, tag, the host's actions) is one sheet window; a click
+  // on one of the host's actions closes it first, as the sample's entries do, unless the action marks itself `data-keep-open`.
+  const detailed = openRow === null ? undefined : items.find((item) => item.entry === openRow);
+  const closeDetails = () => setOpenRow(null);
+  const detailsWindow = detailed ? (() => {
+    const cut = detailed.entry.indexOf(". ");
+    const head = cut > 0 ? detailed.entry.slice(0, cut) : detailed.entry;
+    const rest = cut > 0 ? detailed.entry.slice(cut + 2) : "";
+    const kind = detailed.tag ? t.tags[detailed.tag] : t.kindFallback;
+    return (
+      <Dialog open sheet title={t.details} onClose={closeDetails}>
+        <OglScope />
+        <OglInfoBox title={head}>{rest ? `${rest} ` : null}{detailed.uses === undefined ? kind : `${kind}, ${t.uses(detailed.uses)}`}</OglInfoBox>
+        <div className={styles.rpsX}
+          onClick={(event) => { if (!(event.target as Element).closest("[data-keep-open]")) closeDetails(); }}>
+          {detailed.tag ? <span className={styles.tag}>{t.tags[detailed.tag]}</span> : null}
+          {rowActions?.(detailed)}
+        </div>
+        {detailed.id !== undefined ? extras.row?.(detailed.id) : null}
+      </Dialog>
+    );
+  })() : null;
+
   return (
     <div className={styles.root}>
+      {detailsWindow}
       <div className={styles.toolbar}>
         <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint.replace("{n}", String(items.length))} value={query} onChange={setQuery} />
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
       {lead}
-      {items.length === 0 ? <p className="rail-empty">{t.none}</p> : shown.length === 0 ? <p className="rail-empty">{t.noMatch}</p> : byChapter && query.trim() === "" ? (
+      {items.length === 0 ? <p className="rail-empty">{emptyText ?? t.none}</p> : shown.length === 0 ? <p className="rail-empty">{t.noMatch}</p> : byChapter && query.trim() === "" ? (
         <>
           {here.length > 0 ? group("here", t.here, here) : <p className="rail-empty">{t.hereNone}</p>}
           {elsewhere.length > 0 ? (

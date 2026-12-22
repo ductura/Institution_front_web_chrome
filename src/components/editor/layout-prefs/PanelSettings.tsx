@@ -1,49 +1,70 @@
 "use client";
 
-import { Button, Checkbox, Dialog } from "@ductura/ui";
-import { useState, type SyntheticEvent } from "react";
+import { Dialog } from "@ductura/ui";
+import { useId, useRef, useState, type SyntheticEvent } from "react";
 
-import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
+import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { DEFAULT_SETTINGS, type PanelSize } from "../layout/layout-settings";
+import { OglIcon, OglNote, OglScope, oglStyles } from "../ogl-dialog/parts";
 import {
-  ALWAYS_SHOWN_GROUP, DEFAULT_PREFERENCES, groupOrder, LAYOUTS, LIST_SCOPES, partOrder, ROW_PARTS, rowShows, SUB_MODES, visibleGroups, withGroupMoved,
+  ALWAYS_SHOWN_GROUP, DEFAULT_PREFERENCES, groupOrder, RIGHT_GROUPS, type PanelGroup, LAYOUTS, LIST_SCOPES, partOrder, ROW_PARTS, rowShows, SUB_MODES, visibleGroups, withGroupMoved,
   withGroupShown, withPartMoved, withPartShown, withRowPart, withScope, withSubs,
   type LayoutPreferences, type Side,
 } from "./preferences";
-import styles from "../SidePanels.module.css";
+import { PRIKAZ_ITEM } from "./PrikazMenu";
+import styles from "./PanelSettings.module.css";
 import { layoutPrefsHr as words } from "./messages.hr";
+import { usePanelSettingsRequest } from "./panel-settings-request";
 
 const WIDTHS = ["narrow", "medium", "wide"] as const satisfies readonly PanelSize[];
 type Width = (typeof WIDTHS)[number];
 
-/** ED-DIZ (panel): one choice of a few as one segmented track, the chosen one raised (as the chapter's state). */
-function Choices<T extends string>({ legend, options, chosen, label, onPick }: {
-  legend: string; options: readonly T[]; chosen: string; label: (option: T) => string; onPick: (option: T) => void;
+/** The sample's `select()`: a .field, its label span over a native select, the same words as before. */
+function Choices<T extends string>({ legend, options, chosen, label, onPick, hint }: {
+  legend: string; options: readonly T[]; chosen: string; label: (option: T) => string; onPick: (option: T) => void; hint?: string;
 }) {
-  return <fieldset className={styles.choiceSet}>
-    <legend>{legend}</legend>
-    <div className={styles.seg}>
-      {options.map((option) => <button key={option} type="button" data-bare="" aria-pressed={option === chosen} onClick={() => onPick(option)}>
-        {label(option)}
-      </button>)}
-    </div>
-  </fieldset>;
+  const id = useId();
+  return <label className={oglStyles.field}>
+    <span id={`${id}-l`}>{legend}</span>
+    <select aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined} value={chosen}
+      onChange={(event) => { const next = options.find((option) => option === event.currentTarget.value); if (next !== undefined) onPick(next); }}>
+      {options.map((option) => <option key={option} value={option}>{label(option)}</option>)}
+    </select>
+    {hint && <small id={`${id}-h`} className={styles.fieldHint}>{hint}</small>}
+  </label>;
 }
 
-/** One row of an ordered list: its checkbox, then the small ↑ ↓. */
+/** The sample's `checkbox()`: label.check > input + span. */
+function Tick({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  return <label className={oglStyles.check}>
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.currentTarget.checked)} />
+    <span>{label}</span>
+  </label>;
+}
+
+/** One row of an ordered list (the sample's .settingLine): its checkbox, then the small arrows up and down (.ib.tiny). */
 function OrderRow({ label, checked, disabled, hint, first, last, onShown, onMove }: {
   label: string; checked: boolean; disabled?: boolean; hint?: string; first: boolean; last: boolean;
   onShown: (shown: boolean) => void; onMove: (by: -1 | 1) => void;
 }) {
-  return <div className={styles.partRow}>
-    <Checkbox label={label} checked={checked} disabled={disabled} hint={hint} onChange={(event) => onShown(event.currentTarget.checked)} />
-    <button type="button" data-bare="" aria-label={t.moveUp(label)} title={t.moveUp(label)} disabled={first} onClick={() => onMove(-1)}><span aria-hidden="true">↑</span></button>
-    <button type="button" data-bare="" aria-label={t.moveDown(label)} title={t.moveDown(label)} disabled={last} onClick={() => onMove(1)}><span aria-hidden="true">↓</span></button>
+  const id = useId();
+  return <div className={styles.line}>
+    <div>
+      <label className={oglStyles.check}>
+        <input type="checkbox" checked={checked} disabled={disabled} aria-describedby={hint ? id : undefined} onChange={(event) => onShown(event.currentTarget.checked)} />
+        <span>{label}</span>
+      </label>
+      {hint && <small id={id} className={styles.hint}>{hint}</small>}
+    </div>
+    <button type="button" className={styles.ib} aria-label={t.moveUp(label)} title={t.moveUp(label)} disabled={first} onClick={() => onMove(-1)}><OglIcon name="ArrowUp" size={16} /></button>
+    <button type="button" className={styles.ib} aria-label={t.moveDown(label)} title={t.moveDown(label)} disabled={last} onClick={() => onMove(1)}><OglIcon name="ArrowDown" size={16} /></button>
   </div>;
 }
 
-export function PanelSettings({ side, value, onChange, width, onWidth }: {
+export function PanelSettings({ side, value, onChange, width, onWidth, allowed = RIGHT_GROUPS, teacher = false }: {
+  allowed?: readonly PanelGroup[];
+  teacher?: boolean;
   side: Side;
   value: LayoutPreferences[Side];
   onChange: (value: LayoutPreferences[Side]) => void;
@@ -52,79 +73,93 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
   onWidth?: (width: Width, reset?: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  usePanelSettingsRequest(side, () => setOpen(true));
+  const opener = useRef<HTMLButtonElement>(null);
+  // The left opener sits in "Prikaz", a menu that closes when the dialog opens: focus goes back to "Prikaz" itself then.
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => {
+      const button = opener.current;
+      const menu = button?.closest<HTMLDetailsElement>("details[data-rail-view]");
+      if (menu) menu.open = false;
+      (menu?.querySelector("summary") ?? button)?.focus();
+    });
+  };
   const title = t.customize[side];
   const labels = t.variants[side];
   const density = <Choices legend={t.density} options={["airy", "dense"] as const} chosen={value.dense === true ? "dense" : "airy"}
     label={(d) => t.densities[d]} onPick={(d) => { const next = { ...value }; if (d === "dense") next.dense = true; else delete next.dense; onChange(next); }} />;
   const widths = width && onWidth ? <Choices legend={t.width} options={WIDTHS} chosen={width} label={(size) => t.widths[size]} onPick={onWidth} /> : null;
+  const mobile = side === "left"
+    ? <Choices legend={t.mobile} options={["same", "c", "a", "b"] as const} chosen={value.mobile}
+      label={(m) => m === "same" ? words.same : labels[m]} onPick={(next) => onChange({ ...value, mobile: next })} />
+    : <Choices legend={t.mobile} options={["same", ...LAYOUTS] as const} chosen={value.mobile}
+      label={(m) => m === "same" ? words.same : t.mobileRight[m]} onPick={(next) => onChange({ ...value, mobile: next })} />;
 
   return <>
-    <Button tone="quiet" aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}>
-      {side === "left" ? title : <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-        <path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />
-      </svg>}
-    </Button>
+    {side === "left"
+      // The entry of the "Prikaz" menu (ED-PRIKAZ): an item of the menu, in the sample's menu-action look.
+      ? <button ref={opener} type="button" role="menuitem" className={PRIKAZ_ITEM} aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}>
+        <OglIcon name="SlidersHorizontal" size={17} /><span>{title}</span>
+      </button>
+      : <button ref={opener} type="button" className={styles.ib} aria-haspopup="dialog" aria-label={title} title={title} onClick={() => setOpen(true)}>
+        <OglIcon name="SlidersHorizontal" size={20} />
+      </button>}
     {open && <div {...{ onCancel: (event: SyntheticEvent) => event.stopPropagation() }}
       onKeyDown={(event) => { if (event.defaultPrevented) event.stopPropagation(); }}>
-      <Dialog open title={title} onClose={() => setOpen(false)} actions={<>
-        <Button tone="quiet" onClick={() => {
-          onChange(DEFAULT_PREFERENCES[side]);
-          onWidth?.(DEFAULT_SETTINGS[side === "left" ? "rail" : "panel"], true);
-        }}>{t.reset}</Button>
-        <Button onClick={() => setOpen(false)}>{t.done}</Button>
-      </>}>
+      <Dialog open sheet wide title={title} onClose={close}>
+        <OglScope />
         <div className={styles.settings} data-panel-settings="">
-          <p className={styles.settingsNote}>{t.settingsNotes[side]}</p>
-          <fieldset className={styles.layoutChoices}>
-            <legend>{t.layout}</legend>
-            <div className={styles.layoutCards}>
-              {LAYOUTS.map((layout) => <button key={layout} type="button" data-bare="" aria-pressed={layout === value.layout}
-                onClick={() => onChange({ ...value, layout })}>
-                <strong>{labels[layout]}</strong><span>{t.descriptions[side][layout]}</span>
-              </button>)}
-            </div>
-          </fieldset>
-          {side === "left"
-            ? <Choices legend={t.mobile} options={["same", "c", "a", "b"] as const} chosen={value.mobile}
-              label={(m) => m === "same" ? words.same : labels[m]} onPick={(mobile) => onChange({ ...value, mobile })} />
-            : <Choices legend={t.mobile} options={["same", ...LAYOUTS] as const} chosen={value.mobile}
-              label={(m) => m === "same" ? words.same : t.mobileRight[m]} onPick={(mobile) => onChange({ ...value, mobile })} />}
-          {side === "right" && <Choices legend={t.listScope} options={LIST_SCOPES} chosen={value.scope ?? "chapter"}
-            label={(scope) => t.listScopes[scope]} onPick={(scope) => onChange(withScope(value, scope))} />}
-          {side === "left" && <fieldset className={styles.choiceSet}>
-            <legend>{t.row}</legend>
-            <div className={styles.rowParts}>
-              {ROW_PARTS.map((part) => <Checkbox key={part} label={words.rowParts[part]} checked={rowShows(value)[part]}
-                onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
+          <div className={oglStyles.grid2}>
+            <Choices legend={t.layout} options={LAYOUTS} chosen={value.layout} label={(layout) => labels[layout]}
+              hint={allowed.length < RIGHT_GROUPS.length && value.layout === "a" ? undefined : t.descriptions[side][value.layout]} onPick={(layout) => onChange({ ...value, layout })} />
+            {mobile}
+            {side === "right" && <Choices legend={t.listScope} options={LIST_SCOPES} chosen={value.scope ?? "chapter"}
+              label={(scope) => t.listScopes[scope]} onPick={(scope) => onChange(withScope(value, scope))} />}
+            {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "closed"}
+              label={(subs) => t.subModes[subs]} onPick={(subs) => onChange(withSubs(value, subs))} />}
+            {density}{widths}
+          </div>
+          {side === "left" && <fieldset className={styles.set}>
+            <legend className={oglStyles.group}>{t.row}</legend>
+            <div className={styles.grid}>
+              {ROW_PARTS.map((part) => <div key={part} className={styles.line}><Tick label={words.rowParts[part]} checked={rowShows(value)[part]}
+                onChange={(next) => onChange(withRowPart(value, part, next))} /></div>)}
             </div>
           </fieldset>}
-          {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "closed"}
-            label={(subs) => t.subModes[subs]} onPick={(subs) => onChange(withSubs(value, subs))} />}
-          <div className={styles.settingsPair}>{density}{widths}</div>
-          {side === "right" && <fieldset className={styles.choiceSet}>
-            <legend>{t.groupParts}</legend>
-            <div className={styles.partList}>
-              {groupOrder(value).map((group, index, order) => {
+          {side === "right" && <fieldset className={styles.set}>
+            <legend className={oglStyles.group}>{t.groupParts}</legend>
+            <div>
+              {groupOrder(value).filter(group => allowed.includes(group)).map((group, index, order) => {
                 const locked = group === ALWAYS_SHOWN_GROUP;
                 const shown = locked || !(value.hideGroups?.includes(group) ?? false);
-                return <OrderRow key={group} label={group === "work" ? t.workFull : t.groups[group]} checked={shown}
-                  disabled={locked || (shown && visibleGroups(value).length === 1)} hint={locked ? t.groupAlwaysShown : undefined}
+                const label = group === "work" && !teacher ? t.workFull : teacher && group === "comments" ? messagesHr.workspace.tabComments : t.groups[group];
+                return <OrderRow key={group} label={label} checked={shown}
+                  disabled={locked || (shown && visibleGroups(value).length === 1)} hint={locked && !teacher ? t.groupAlwaysShown : undefined}
                   first={index === 0} last={index === order.length - 1}
-                  onShown={(next) => onChange(withGroupShown(value, group, next))} onMove={(by) => onChange(withGroupMoved(value, group, by))} />;
+                  onShown={(next) => onChange(withGroupShown(value, group, next))} onMove={(by) => onChange(withGroupMoved(value, group, by, allowed))} />;
               })}
             </div>
           </fieldset>}
-          {side === "left" && <fieldset className={styles.choiceSet}>
-            <legend>{t.parts}</legend>
-            <div className={styles.partList}>
+          {side === "left" && <fieldset className={styles.set}>
+            <legend className={oglStyles.group}>{t.parts}</legend>
+            <div>
               {partOrder(value).map((part, index, order) => <OrderRow key={part} label={t.leftSections[part]}
                 checked={!(value.hideParts?.includes(part) ?? false)} first={index === 0} last={index === order.length - 1}
                 onShown={(next) => onChange(withPartShown(value, part, next))} onMove={(by) => onChange(withPartMoved(value, part, by))} />)}
             </div>
           </fieldset>}
+          <OglNote>{t.settingsNotes[side]}</OglNote>
+        </div>
+        <div className={oglStyles.foot}>
+          <button type="button" className={oglStyles.soft} onClick={() => {
+            onChange(DEFAULT_PREFERENCES[side]);
+            onWidth?.(DEFAULT_SETTINGS[side === "left" ? "rail" : "panel"], true);
+          }}>{t.reset}</button>
+          <button type="button" className={oglStyles.primary} onClick={close}><OglIcon name="Check" size={16} />{t.done}</button>
         </div>
       </Dialog>
     </div>}
   </>;
 }
+

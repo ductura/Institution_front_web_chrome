@@ -5,11 +5,16 @@
 import type { Editor } from "@tiptap/core";
 import { useCallback } from "react";
 
+import { changeSelectionCase } from "@/components/editor/commands/case-transform";
+import { moveParagraphInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { insertAcademicAtom } from "@/components/editor/footnotes/inline-atoms";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { convertBlock, insertHole } from "@/components/editor/toolbar-menu";
 import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover";
 
+import { claimAt } from "../claim-source/claim";
+import { claimSourceHr } from "../claim-source/messages.hr";
+import { requestClaimSource } from "../sources-mention/new-source-request";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
 import { prepareFootnoteText } from "../footnote/footnote-model";
@@ -58,6 +63,14 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         editor.chain().setTextSelection(to).focus().run();
         if (!requestCiteAtCaret(editor)) requestPanel("sources");
         return;
+      case "findSource": {
+        const claim = claimAt(editor.state);
+        if (claim === null) return toast(claimSourceHr.none, "error");
+        // The claim is selected, so a citation added from the dialog goes after it. No focus(): the dialog takes it.
+        editor.commands.setTextSelection({ from: claim.from, to: claim.to });
+        if (!requestClaimSource(claim.query)) toast(t.failed, "error");
+        return;
+      }
       case "toQuote":
         if (!convertBlock(editor, "quote")) toast(t.failed, "error");
         return;
@@ -82,6 +95,17 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         return;
       case "italic":
         editor.chain().focus().toggleItalic().run();
+        return;
+      case "caseUp":
+      case "caseLow":
+      case "caseFirst":
+        // ED-OGL-3 "Promijeni odabir": the letters change, the marks stay.
+        if (!changeSelectionCase(editor, id === "caseUp" ? "upper" : id === "caseLow" ? "lower" : "first")) toast(t.caseNothing, "error");
+        return;
+      case "moveParagraphUp":
+      case "moveParagraphDown":
+        // ED-OGL-3 "Pomakni odlomak": one cut and insert that keeps the block's id.
+        if (!moveParagraphInEditor(editor, id === "moveParagraphUp" ? "up" : "down")) toast(t.paragraphEdge, "error");
         return;
       case "cut":
       case "copy":

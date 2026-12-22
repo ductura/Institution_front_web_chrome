@@ -1,18 +1,22 @@
-/* ED-72: „Obrnuti nacrt” (prototip editor.css .ro, .rpm, .rpnh, .tag.warn). */
-.list { list-style: none; margin: 0; padding: 0; }
-.heading { display: block; margin: 12px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--ink-soft, var(--ink)); }
-.row {
-  display: block; inline-size: 100%; margin: 4px 0; padding: 3px 6px; border: 0; border-radius: 4px;
-  background: none; text-align: start; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer;
+/* ED-72: „Obrnuti nacrt”. WEB-PREGLED-KARTICE-OGLEDNI: in the sample paper's modal markup (ogledni-rad editor.css `.entry`
+   rows divided by var(--line), `.entry b` for the sentence, `small` for the line under it, `.chip` for the tag). */
+.list { list-style: none; margin: 4px 0 14px; padding: 0; }
+.list > li { border-bottom: 1px solid var(--line, var(--rule)); }
+.list > li:first-child { border-top: 1px solid var(--line, var(--rule)); }
+.heading { display: block; padding: 16px 6px 8px; font-size: 13.68px; font-weight: 550; color: var(--muted, var(--ink-soft, var(--ink))); }
+.list .row {
+  display: grid; gap: 4px; justify-content: start; justify-items: start; inline-size: 100%; margin: 0; padding: 12px 6px; border: 0; border-radius: 0;
+  background: none; text-align: start; font: inherit; font-size: 15.04px; font-weight: 540; line-height: 1.42;
+  color: var(--text, var(--ink)); cursor: pointer;
 }
-.row:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); }
-.row:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 1px; }
+.list .row:hover { color: var(--gold, var(--accent)); }
+.list .row:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: -2px; }
 .tag {
-  display: inline-block; margin-inline-start: 6px; padding: 0 6px; border: 1px solid var(--warn, currentColor);
-  border-radius: 10px; font-size: 11.5px; color: var(--warn, currentColor); vertical-align: 1px;
+  justify-self: start; padding: 3px 5px; border-radius: 5px; font: 500 12.48px var(--ui, inherit);
+  color: var(--exercise-danger, var(--warn, currentColor)); background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .meta {
-  display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block-start: 1px;
-  font-size: 11.5px; color: var(--ink-soft, var(--ink)); font-variant-numeric: tabular-nums;
+  display: flex; flex-wrap: wrap; gap: 4px 12px;
+  font-size: 13.12px; font-weight: 400; color: var(--muted, var(--ink-soft, var(--ink))); font-variant-numeric: tabular-nums;
 }
-.flag { color: var(--warn, currentColor); }
+.flag { color: var(--exercise-danger, var(--warn, currentColor)); }

@@ -20,6 +20,9 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import {
   deriveChapters,
+  NEUTRAL_CHAPTER_PROFILE,
+  SKIP_FRONT_BACK_CHAPTER_PROFILE,
+  type ChapterProfile,
   DOCUMENT_SCHEMA_VERSION,
   type CanonicalDocument,
   type DocumentNode,
@@ -52,7 +55,7 @@ function blockId(node: PmNode): string | null {
  * and text the projection reads, so no full canonical conversion runs per
  * transaction. A block without an id yet gets a key local to this call.
  */
-export function numberedHeadings(doc: PmNode): NumberedHeading[] {
+export function numberedHeadings(doc: PmNode, profile: ChapterProfile = NEUTRAL_CHAPTER_PROFILE): NumberedHeading[] {
   const nodes: DocumentNode[] = [];
   const headings: { id: string | null; pos: number; level: number }[] = [];
   doc.forEach((node, offset, index) => {
@@ -65,7 +68,7 @@ export function numberedHeadings(doc: PmNode): NumberedHeading[] {
       nodes.push({ type: "paragraph", id: id as NodeId, children: [] } as unknown as DocumentNode);
     }
   });
-  const outline = deriveChapters({ schemaVersion: DOCUMENT_SCHEMA_VERSION, nodes } as CanonicalDocument);
+  const outline = deriveChapters({ schemaVersion: DOCUMENT_SCHEMA_VERSION, nodes } as CanonicalDocument, profile);
   // deriveChapters keeps document order, one chapter per heading.
   return outline.chapters.map((chapter, i) => ({
     id: headings[i]!.id,
@@ -87,10 +90,12 @@ export function blockPosition(doc: PmNode, id: string): number | null {
 
 const chapterNumbersKey = new PluginKey<DecorationSet>("chapterNumbers");
 
-function decorate(doc: PmNode): DecorationSet {
+function decorate(doc: PmNode, profile: ChapterProfile): DecorationSet {
   return DecorationSet.create(
     doc,
-    numberedHeadings(doc).map(({ pos, number }) =>
+    numberedHeadings(doc, profile)
+      .filter(({ number }) => number !== "")
+      .map(({ pos, number }) =>
       Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { "data-chapter-number": number }),
     ),
   );
@@ -101,18 +106,25 @@ export function chapterNumbersOf(state: EditorState): DecorationSet {
   return chapterNumbersKey.getState(state) ?? DecorationSet.empty;
 }
 
-export const ChapterNumbers = Extension.create({
+export const ChapterNumbers = Extension.create<{ skipFrontBack: boolean }>({
   name: "chapterNumbers",
+  // skipFrontBack: the sample work's numbering, no number for declaration, contents, abstract, references
+  // and the like (ED-OGL-2). Off by default: submitted work, export and cross references keep numbering all.
+  addOptions() {
+    return { skipFrontBack: false };
+  },
   addProseMirrorPlugins() {
+    const profile = this.options.skipFrontBack ? SKIP_FRONT_BACK_CHAPTER_PROFILE : NEUTRAL_CHAPTER_PROFILE;
     return [
       new Plugin<DecorationSet>({
         key: chapterNumbersKey,
         state: {
-          init: (_config, state) => decorate(state.doc),
+          init: (_config, state) => decorate(state.doc, profile),
           apply: (tr, previous, _old, state) => {
             if (!tr.docChanged) return previous;
             // Typing in a block cannot change a chapter number: the decorations only move.
-            return changesPlainTextOnly(tr) ? previous.map(tr.mapping, tr.doc) : decorate(state.doc);
+            // A typed title can turn into front matter ("Sažetak"), so the skipping profile always reads again.
+            return changesPlainTextOnly(tr) && !this.options.skipFrontBack ? previous.map(tr.mapping, tr.doc) : decorate(state.doc, profile);
           },
         },
         props: {
@@ -122,3 +134,5 @@ export const ChapterNumbers = Extension.create({
     ];
   },
 });
+
+

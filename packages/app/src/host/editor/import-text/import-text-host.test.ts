@@ -48,7 +48,7 @@ describe("ImportTextHost", () => {
     const area = document.querySelector("textarea")!;
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
     await act(async () => { setter.call(area, "Prvi odlomak.\n\nDrugi odlomak."); area.dispatchEvent(new Event("input", { bubbles: true })); });
-    const submit = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Uvezi na kraj rada"))!;
+    const submit = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Umetni tekst"))!;
     await act(async () => { submit.click(); });
     expect(current!.getText()).not.toContain("Prvi odlomak");
     const box = document.querySelector<HTMLInputElement>("input[type=checkbox]")!;
@@ -87,7 +87,7 @@ describe("ImportTextHost", () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
     await act(async () => { setter.call(area, "Prvi odlomak."); area.dispatchEvent(new Event("input", { bubbles: true })); });
     await act(async () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
-    const submit = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Uvezi na kraj rada"))!;
+    const submit = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Umetni tekst"))!;
     await act(async () => { submit.click(); });
     expect(document.querySelector("textarea")).not.toBeNull();
     expect(document.querySelector("[role=alert]")!.textContent).toContain("nije umetnut");

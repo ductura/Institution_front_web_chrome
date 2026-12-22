@@ -3,6 +3,7 @@
 // institution, whatever the assignment's work type. Invented assignment, invented server.
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e81";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81";
@@ -10,7 +11,7 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page, assignment: Record<string, unknown>) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed81" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

@@ -15,6 +15,7 @@ import { announceImportConfirmed } from "../../shared/document-history/import-co
 import { editorContent } from "../import/import-model";
 import { insertImported } from "../import/insert-imported";
 import { connectGdocs, exportToGdocs, readGdocsStatus, type GdocsFailure, type GdocsStatus } from "./client";
+import { WorkRow } from "../work/review/WorkRow";
 import { gdocsHr as t } from "./messages.hr";
 
 type Api = NonNullable<Parameters<typeof readGdocsStatus>[0]>;
@@ -205,8 +206,8 @@ export function GdocsHost({ documentId, call, here }: Props) {
     <>
       <span role="status" className="sr-only">{done}</span>
       <div role="group" aria-label="Google Docs" data-gdocs="">
-        {writable && <Button tone="quiet" onClick={show("import")}>{t.importButton}</Button>}
-        <Button tone="quiet" onClick={show("export")}>{t.exportButton}</Button>
+        {writable && <WorkRow icon="FileDown" title={t.importButton} onClick={show("import")} />}
+        <WorkRow icon="CloudCheck" title={t.exportButton} onClick={show("export")} />
       </div>
       {open === "import" && (
         <Dialog open title={t.import.title} onClose={confirming ? () => undefined : close} actions={importActions}>

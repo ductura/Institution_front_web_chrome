@@ -23,6 +23,7 @@ export const mentorshipRequestText = {
   listTitle: "Moji zahtjevi",
   empty: "Još niste poslali nijedan zahtjev.",
   sentOn: "Poslano {date}",
+  withdrawnOn: "Povučeno {date}",
   decidedOn: "Odluka {date}",
   status: {
     requested: "Čeka odluku",
@@ -58,3 +59,5 @@ export const mentorshipRequestText = {
   retarget: "Zatraži drugog mentora",
   retargetNote: "Odaberite drugog nastavnika i pošaljite zahtjev.",
 } as const;
+
+export const refreshRequests = "Osvježi popis zahtjeva";

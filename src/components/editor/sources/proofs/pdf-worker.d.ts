@@ -1,5 +1,5 @@
 // pdf.js ships no types for its worker module; the proofs dialog only hands it over (pdf-pages.ts).
-declare module "pdfjs-dist/build/pdf.worker.mjs" {
+declare module "pdfjs-dist/legacy/build/pdf.worker.mjs" {
   export const WorkerMessageHandler: unknown;
 }
 

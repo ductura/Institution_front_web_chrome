@@ -41,3 +41,9 @@
   font: 13.5px / 1.45 var(--ff-ui);
 }
 .notice > p { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-editor-look], [data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .notice {
+    animation: notice-in var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+}
+@keyframes notice-in { from { opacity: .8; } }

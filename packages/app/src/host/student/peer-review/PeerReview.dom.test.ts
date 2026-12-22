@@ -92,7 +92,7 @@ describe("peer review in the browser", () => {
       expect(row).toContain(t.list.roundClosed);
       expect(row).not.toContain(t.list.pending);
       expect(row).not.toContain("·");
-      expect(row).toContain("20. prosinca 2026. u 11:00");
+      expect(row).toContain("20.12.2026. u 11:00");
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(403, "forbidden") }).call }));
       expect(host.querySelector("h1")!.textContent).toBe("Nemate pristup ovom prikazu");
       expect(host.querySelectorAll("h1")).toHaveLength(1);
@@ -120,6 +120,31 @@ describe("peer review in the browser", () => {
       expect(host.innerHTML).not.toContain(T1);
       expect(host.querySelector("[data-testid=peer-review-marks]")!.textContent).toContain(t.anonymousWork);
     });
+    it("fits the review above the keyboard and keeps the text after swiping down to cancel", async () => {
+      const viewport = Object.assign(new EventTarget(), { height: 640, offsetTop: 0, scale: 1 });
+      vi.stubGlobal("visualViewport", viewport);
+      vi.stubGlobal("matchMedia", () => ({ matches: true }));
+      try {
+        const { call, calls } = routes(() => ok({ reviewId: T1 }, 201));
+        await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+        await type(area("Struktura"), "Jasna struktura.");
+        await click(host.querySelector("button[type=submit]"));
+        Object.assign(viewport, { height: 310, offsetTop: 18 });
+        viewport.dispatchEvent(new Event("resize"));
+        const dialog = host.querySelector("dialog[open]")!;
+        expect(dialog.parentElement!.style.getPropertyValue("--visible-bottom")).toBe("328px");
+        await act(async () => {
+          for (const [type, clientY] of [["pointerdown", 10], ["pointerup", 100]] as const) {
+            dialog.querySelector("h2")!.dispatchEvent(Object.assign(new Event(type, { bubbles: true }),
+              { pointerId: 1, pointerType: "touch", isPrimary: true, clientX: 22, clientY }));
+          }
+        });
+        expect(host.querySelector("dialog[open]")).toBeNull();
+        expect(area("Struktura").value).toBe("Jasna struktura.");
+        expect(calls.some(c => c.id === "student.peer-review.post")).toBe(false);
+      } finally { vi.unstubAllGlobals(); }
+    });
+
     it("sends only after the confirmation, in the rubrics' order, and only the filled ones; success follows the answer", async () => {
       const { call, calls } = routes(() => ok({ reviewId: T1 }, 201));
       await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));

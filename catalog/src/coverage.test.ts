@@ -143,6 +143,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/rich/blocks/RichBlockTools.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/text-fixes/TextFixesPanel.tsx", // WEB-1103: not mounted yet; awaits the Pregled card mount.
   "editor/review/ReviewPanel.tsx", // WEB-1102: Pregled card, not mounted in the right panel yet; awaits its entry with the mount.
+  "editor/review/FindingList.tsx", // WEB-LEKTA-SAVJETI: subview of ReviewPanel (its findings list); exercised in ReviewPanel's tests, catalogued with ReviewPanel's entry.
   "editor/submission-rehearsal/SubmissionRehearsal.tsx", // WEB-1105: landed without a catalogue entry; awaits its lane.
   "editor/mentor/milestones/StagesCard.tsx", // WEB: landed without a catalogue entry; awaits its lane.
   "editor/find-replace/FindReplaceBar.tsx", // WEB-1605: needs a live editor; its FindBar is catalogued in @ductura/ui.
@@ -150,6 +151,9 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/ConflictDialog.tsx", // F4-EDI-R05: opens only for a work in CONFLICT, which needs a live evidence session; its Dialog and DiffView are catalogued in @ductura/ui.
   "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.
   "editor/student-milestones/StudentMilestones.tsx", // WEB-1521: not mounted yet (needs the mentor work context); awaits its entry with the mount.
+  "editor/ogl-dialog/parts.tsx", // ED-OGL: helper module, not a screen. Its lowercase file name can never match an exported component name, so the scan cannot take it; its pieces show inside the OglModal entry.
+  "editor/panels/icons.tsx", // ED-OGL: helper module (icon set), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its icons show inside the WorkHead entry.
+  "editor/panels/parts.tsx", // ED-OGL: helper module (panel pieces), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its pieces show inside the SaveStateDialog and WorkHead entries.
 ]);
 
 describe("every component has a catalogue entry with all five states (web.md §6 B5)", () => {

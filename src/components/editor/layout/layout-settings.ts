@@ -15,7 +15,7 @@ export const SHEET_MAX_WIDTH = 820;
  * With the narrow columns (248 + 300 px) and the stage's padding, the sheet is about 612 px narrower than the window
  * while both stand, and about 363 px narrower once the rail is a drawer: above 1410 and above 1160 it keeps 794 px.
  */
-export const BREAKPOINTS = { rail: 1090, panel: 1160, grid: 760, phone: 640 } as const;
+export const BREAKPOINTS = { rail: 1090, panel: 1160, grid: 760, phone: 760 } as const;
 
 /** STUD-3 (Ductura_Student): the true width of the sheet (A4 at 96 dpi); a narrower stage draws it scaled down to fit. */
 export const SHEET_TRUE_WIDTH = 794;

@@ -1,6 +1,10 @@
 /** Interface text of the student's bibliography tools (WEB-2132, INVENTAR-editor §2.4 tools.js and sources2.js). */
 export const bibliographyStudentHr = {
   heading: "Stanje literature",
+  // ED-OGL-7: the sample's "Uskladi literaturu" window; the list on the sheet builds itself, so nothing is written into the text.
+  syncNote: "Popis literature na papiru slaže se sam iz izvora rada, u odabranom stilu. Provjeri zapis svakog izvora i udvostručene zapise.",
+  syncUncited: "Nije citirano u tekstu.",
+  syncShow: "Pokaži popis na papiru",
   empty: "U radu još nema izvora.",
   summary: (total: number, cited: number, proofs: number) => `${total} izvora, citirano ${cited}, s potvrdom ${proofs}`,
   summaryNoProofs: (total: number, cited: number) => `${total} izvora, citirano ${cited}`,
@@ -112,5 +116,7 @@ export const bibliographyStudentHr = {
   sheetEmpty: "Popis se slaže sam iz navoda u tekstu.",
   sheetNote: (style: string, numbered: boolean) =>
     `Popis se slaže sam iz navoda u tekstu, stil: ${style}.${numbered ? " Brojevi idu redom kojim se izvori prvi put spominju." : ""}`,
+  returnNote: (number: number) => `Vrati se na bilješku ${number} u tekstu`,
+  noteChanged: "Raspored bilježaka se promijenio. Pokušajte ponovno.",
   sheetNotesLabel: "Bilješke",
 } as const;

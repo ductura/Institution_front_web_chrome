@@ -34,7 +34,7 @@ async function open(page: Page, answer: () => unknown) {
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await page.getByRole("tab", { name: "Pregled" }).click();
-  await page.getByText("Svi alati pregleda", { exact: true }).click();
+  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
   await page.getByRole("button", { name: "Upute", exact: true }).click();
   return () => reads;
 }
@@ -55,7 +55,7 @@ test("the published levels, the explanation, the date and the mark of a correcti
   await expect(levels.nth(1)).toContainText("Tema rada");
   await expect(levels.nth(1)).toContainText("Razina 3 od 3: Cjelovita");
   await expect(page.getByTestId("assessment-feedback")).toHaveText("Ogledno obrazloženje nastavnika.");
-  await expect(page.getByTestId("assessment-published")).toContainText("10. prosinca 2026.");
+  await expect(page.getByTestId("assessment-published")).toContainText("10.12.2026.");
   await expect(page.getByTestId("assessment-corrected")).toBeVisible();
   await expect(page.getByTestId("assessment-levels")).not.toContainText(/bod|%|zbroj/i);
   await axe(page, info, "procjena-objavljena");

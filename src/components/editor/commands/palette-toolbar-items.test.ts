@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
-// ED-CIJELI: the palette's Posebni znak, Pomoć u tekstu, Prvi koraci and Prilagodi (prototype toolbar2.js CMD).
+// ED-CIJELI: the palette's Posebni znak, Pomoć u tekstu, Vodič and Prilagodi (prototype toolbar2.js CMD).
 // Prilagodi asks the toolbar through its own event; the grey Pomoć u tekstu says why. Invented text.
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createEditorExtensionsV2 } from "@/editor";
+import { createEditorExtensionsV2, createEditorExtensionsV4 } from "@/editor";
 
 import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { TOOLBAR_REQUEST_EVENT } from "./toolbar-request";
 import { paletteActions } from "./palette";
 
-function editorWith(editable: boolean) {
-  return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
+function editorWith(editable: boolean, v4 = false) {
+  return new Editor({ element: document.createElement("div"), extensions: v4 ? createEditorExtensionsV4() : createEditorExtensionsV2(), editable, content: {
     type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb4" }, content: [{ type: "text", text: "Ogledni tekst." }] }] } });
 }
 const find = (editor: Editor, id: string) => paletteActions(editor as never, () => {}).find((a) => a.id === id);
@@ -19,6 +19,29 @@ const find = (editor: Editor, id: string) => paletteActions(editor as never, () 
 afterEach(() => { vi.useRealTimers(); });
 
 describe("palette toolbar items (ED-CIJELI)", () => {
+  it("offers a numbered list only in a supporting writable document and rechecks editability on use", () => {
+    const legacy = editorWith(true);
+    const current = editorWith(true, true);
+    try {
+      expect(find(legacy, "numberedList")).toBeUndefined();
+      const item = find(current, "numberedList")!;
+      expect(item.label).toBe("Numerirani popis");
+      expect(item.disabled).toBe(false);
+      item.run!();
+      expect(current.isActive("orderedItem")).toBe(true);
+      item.run!();
+      expect(current.isActive("paragraph")).toBe(true);
+      current.setEditable(false);
+      expect(find(current, "numberedList")).toBeUndefined();
+      item.run!();
+      expect(current.isActive("paragraph")).toBe(true);
+      expect(current.getText()).toBe("Ogledni tekst.");
+    } finally {
+      current.destroy();
+      legacy.destroy();
+    }
+  });
+
   it("lists the items, and Pomoć u tekstu asks for the writing help view once the palette has closed", () => {
     vi.useFakeTimers();
     const editor = editorWith(true);

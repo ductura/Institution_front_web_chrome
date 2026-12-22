@@ -1,0 +1,83 @@
+/**
+ * ED-OGL-3 §2.1: what the "Svi alati" dialog lists. The sample shows every command under its group (tools.js
+ * `palette`) and hides what the query does not match (`filterPalette`); ours adds the recent ones on top, the
+ * disabled entries with their reason, and the searched-only chapters and sources.
+ */
+import { foldSearch, searchMatcher, type Command } from "@ductura/ui";
+
+import { PALETTE_GROUPS } from "./palette-groups";
+import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
+
+/**
+ * Place of a command in the sample's own key order (tools.js palette), so each group lists as the sample does: our
+ * command that answers the entry, or the entry's own `sample:` id where none of ours does. Ours without a place go last.
+ */
+const SAMPLE_ORDER = new Map<string, number>(SAMPLE_COMMANDS.flatMap((entry, index) => [
+  [`${entry.group}|${sampleEntryId(entry)}`, index] as const,
+  ...(entry.ours ? [[`${entry.group}|${entry.ours}`, index] as const] : []),
+]));
+const place = (group: string, id: string) => SAMPLE_ORDER.get(`${group}|${id}`) ?? Number.MAX_SAFE_INTEGER;
+
+export const RECENT_KEY = "ductura-ck-recent";
+export const MAX_RECENT = 4;
+/** Chapters and sources are shown for a typed query only, and no more than this many, so a long work stays one screen. */
+export const MAX_SEARCH_ONLY = 20;
+
+export type ToolSection = { title: string; items: Command[]; recent?: true };
+
+const rank = (title: string) => {
+  const index = (PALETTE_GROUPS as readonly string[]).indexOf(title);
+  return index < 0 ? PALETTE_GROUPS.length : index;
+};
+
+/** Sections for a query: the recent ones first (empty query), then the groups in the sample's order. */
+export function toolSections(commands: readonly Command[], query: string, recent: readonly string[], recentTitle: string): ToolSection[] {
+  const typed = foldSearch(query).trim() !== "";
+  const match = searchMatcher(query);
+  let searchOnly = 0;
+  const shown = commands.filter((command) => {
+    if (command.searchOnly && !typed) return false;
+    if (!match(`${command.label} ${command.hint ?? ""} ${command.group}`)) return false;
+    return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
+  });
+  const byId = new Map(shown.map((command) => [command.id, command]));
+  const recents = typed ? [] : recent.map((id) => byId.get(id)).filter((command): command is Command => command !== undefined).slice(0, MAX_RECENT);
+  const taken = new Set(recents.map((command) => command.id));
+  const titles: string[] = [];
+  for (const command of shown) if (!taken.has(command.id) && !titles.includes(command.group)) titles.push(command.group);
+  titles.sort((a, b) => rank(a) - rank(b));
+  const sections: ToolSection[] = titles.map((title) => ({ title, items: shown.filter((command) => command.group === title && !taken.has(command.id)).sort((a, b) => place(title, a.id) - place(title, b.id)) }));
+  return recents.length > 0 ? [{ title: recentTitle, items: recents, recent: true }, ...sections] : sections;
+}
+
+/** Arrow keys over the runnable items; wraps; -1 when none can run. */
+export function stepTool(items: readonly Command[], from: number, step: 1 | -1): number {
+  const count = items.length;
+  for (let k = 1; k <= count; k++) {
+    const index = (((from + step * k) % count) + count) % count;
+    if (!items[index]?.disabled) return index;
+  }
+  return -1;
+}
+
+export function pushRecent(recent: readonly string[], id: string): string[] {
+  return [id, ...recent.filter((entry) => entry !== id)].slice(0, MAX_RECENT);
+}
+
+/** Remembered locally, under the key the shared palette used, so the student's recent commands carry over. */
+export function readRecent(): string[] {
+  try {
+    const value: unknown = JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string").slice(0, MAX_RECENT) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecent(recent: readonly string[]): void {
+  try {
+    globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(recent));
+  } catch {
+    /* no storage: the dialog still works */
+  }
+}

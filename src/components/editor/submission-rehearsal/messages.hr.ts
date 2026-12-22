@@ -13,6 +13,13 @@ export const rehearsalMessagesHr = {
   rangeTarget: "Traženi opseg: {range}.",
   missingWords: "Nedostaje {words}.",
   excessWords: "Višak: {words}.",
+  // IDE-F3-WEB-PREDAJA-BLOK: outside the range is said clearly and never holds the submission (Daniel 18. 12. 2026).
+  tooFewWords: "Premalo riječi",
+  tooManyWords: "Previše riječi",
+  lengthBefore: "Rad ima {words}, a zadatak traži {range}. {difference} To ne zaustavlja predaju.",
+  lengthSubmitted: "Predana verzija ima {words}, a zadatak traži {range}. {difference} Rad je predan.",
+  lengthOpen: "Dopuni tekst",
+  lengthOpenHigh: "Skrati tekst",
   abstract: "Sažetak",
   abstractHint: "Prijedlog: 150–300 riječi.",
   summary: "Summary",
@@ -65,6 +72,6 @@ export const rehearsalMessagesHr = {
   thesisFormsUnavailable: "Obrasci završnog rada se trenutačno ne mogu pročitati.",
   close: "Zatvori",
   open: "Otvori",
-  print: "Kako će izgledati ispis",
+  print: "Pregledaj izvoz",
   backToRehearsal: "Natrag na probu predaje",
 } as const;

@@ -118,6 +118,11 @@ export const VALIDATION_ERROR_CODES = [
   "IMAGE_LAYOUT_INVALID",
   "COVER_INVALID",
   "COVER_FIELD_INVALID",
+  // Document v5 (ED-OGL-POPISI), appended likewise.
+  "LIST_LEVEL_INVALID",
+  "PARAGRAPH_ALIGN_INVALID",
+  "PARAGRAPH_INDENT_INVALID",
+  "IMAGE_ALT_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

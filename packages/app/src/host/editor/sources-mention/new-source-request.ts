@@ -18,6 +18,11 @@ export function requestNewSource(target: EventTarget = document, identifier?: st
   return !target.dispatchEvent(new CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { identifier, prefill } }));
 }
 
+/** LM-N4-WEB "Traži izvor": the same dialog with the claim in its search field; false when nothing took it. */
+export function requestClaimSource(claim: string, target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new CustomEvent<{ claim: string }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { claim } }));
+}
+
 /** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, filled into the new source. */
 export type NewSourcePrefill = { author: string; year?: number };
 
@@ -53,4 +58,18 @@ export function openSourceEdit(sourceId: string, target: EventTarget = document)
   if (requestEditSource(sourceId, target)) return;
   requestPanel("sources", target);
   setTimeout(() => { requestEditSource(sourceId, target); }, 150);
+}
+
+export const IMPORT_SOURCES_REQUEST = "ductura:source-import-request";
+
+/** Asks the open Literatura list to open its "Uvezi izvore" dialog (BibTeX, RIS); false when no list is listening. */
+export function requestImportSources(target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new Event(IMPORT_SOURCES_REQUEST, { cancelable: true }));
+}
+
+/** The palette's "Uvoz izvora": opens the Literatura panel first when its list is not on the page yet, then asks again. */
+export function openImportSources(target: EventTarget = document): void {
+  if (requestImportSources(target)) return;
+  requestPanel("sources", target);
+  setTimeout(() => { requestImportSources(target); }, 150);
 }

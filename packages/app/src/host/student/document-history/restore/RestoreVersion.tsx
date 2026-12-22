@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button, DiffView } from "@ductura/ui";
 
+import { useRegion } from "../../../settings/region/use-region";
 import { diffParts, type CompareRead, type Version } from "../../time-machine/model";
 import { headRevision, restorableVersions, restoreVersion, type RestoreOutcome, type RestorePort } from "./model";
 import { restoreMessages as text } from "./messages.hr";
@@ -28,6 +29,7 @@ export default function RestoreVersion({
   /** The list is older than the server's head: the caller reads it again (PIL-D7-OBNOVA). */
   onStale?: () => void;
 }) {
+  const region = useRegion("hr");
   const [picked, setPicked] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,14 +84,14 @@ export default function RestoreVersion({
             {text.chooseLabel}
             <select value={picked} disabled={busy} onChange={(e) => { setPicked(e.target.value); setConfirming(false); setResult(null); }}>
               <option value="">{text.choose}</option>
-              {options.map((v) => <option key={v.revision} value={String(v.revision)}>{text.version(v.revision, v.savedMinute)}</option>)}
+              {options.map((v) => <option key={v.revision} value={String(v.revision)}>{text.version(v.revision, v.savedMinute, region)}</option>)}
             </select>
           </label>
           <Button disabled={picked === "" || busy} onClick={() => setConfirming(true)}>{text.action}</Button>
           {confirming ? (
             <div role="alertdialog" aria-labelledby="vrati-naslov">
               <h3 id="vrati-naslov">{text.confirmTitle}</h3>
-              {chosen ? <p><b>{text.version(chosen.revision, chosen.savedMinute)}</b></p> : null}
+              {chosen ? <p><b>{text.version(chosen.revision, chosen.savedMinute, region)}</b></p> : null}
               <p>{text.confirmBody}</p>
               {diff === null ? null : (
                 <section aria-label={text.diffTitle} data-restore-diff={diff.kind}>

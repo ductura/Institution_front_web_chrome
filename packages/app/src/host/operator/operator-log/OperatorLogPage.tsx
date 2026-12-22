@@ -20,11 +20,12 @@ const columns: DataTableColumn<LogRow>[] = [
   { id: "subject", sortValue: (row) => row.subject, header: t.subject, cell: (row) => row.subject },
 ];
 const actionOptions = Object.entries(t.actions).map(([value, label]) => ({ value, label }));
+const subjectOptions = Object.entries(t.subjects).map(([value, label]) => ({ value, label }));
 const problemText = { missing: t.periodMissing, order: t.periodOrder, long: t.periodLong } as const;
 
 type ListProps = { page: Page; filter: LogFilter; at: number; moreFailed: boolean; loadingOlder: boolean; onFilter: (next: Partial<LogFilter>) => void; onReset: () => void; onAt: (page: number) => void; onOlder: () => void };
 
-/** Filters (institution, action) and pages over the entries loaded so far. */
+/** Filters (institution, action, subject, person; ARH-E8 folded in the console log's) and pages over the entries loaded so far. */
 function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset, onAt, onOlder }: ListProps) {
   useReturnScroll();
   const tableVisit = useTableVisit("operator-actions");
@@ -36,6 +37,8 @@ function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset
       <div role="search" aria-label={t.filters}>
         <Select label={t.filterInstitution} placeholder={t.filterAll} options={institutionOptions(rows)} value={filter.institution} onChange={(event) => onFilter({ institution: event.target.value })} />
         <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
+        <Select label={t.filterSubject} placeholder={t.filterAll} options={subjectOptions} value={filter.subject} onChange={(event) => onFilter({ subject: event.target.value })} />
+        <TextField label={t.filterPerson} hint={t.filterPersonHint} value={filter.person} onChange={(event) => onFilter({ person: event.currentTarget.value })} />
         {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}
       </div>
       {matching.length === 0

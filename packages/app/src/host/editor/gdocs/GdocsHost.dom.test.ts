@@ -67,6 +67,11 @@ describe("GdocsHost", () => {
     await mount({ "gdocs.status.get": status(true, true) });
     expect(button("Uvezi iz Google Docsa")).toBeDefined();
     expect(button("Izvezi u Google Docs")).toBeDefined();
+    // ED-RAD-POPIS: each is a row of the Rad tab (icon, title, chevron) that can be focused.
+    expect(button("Uvezi iz Google Docsa")!.querySelectorAll("svg")).toHaveLength(2);
+    expect(button("Izvezi u Google Docs")!.querySelector("b")?.textContent).toBe("Izvezi u Google Docs");
+    button("Izvezi u Google Docs")!.focus();
+    expect(document.activeElement).toBe(button("Izvezi u Google Docs"));
     act(() => root.unmount()); root = createRoot(host);
     editor.value = { isDestroyed: false, isEditable: false };
     await mount({ "gdocs.status.get": status(true, true) });

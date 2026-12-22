@@ -16,15 +16,27 @@
  * was read; a failed read says so honestly and offers another try. Nothing
  * is written while the dialog only shows the difference.
  */
-import { Button, Dialog, DiffView } from "@ductura/ui";
+import { Dialog, DiffView } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import styles from "./ConflictDialog.module.css";
+
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { CONFLICT_DIALOG_EVENT } from "./save-state/save-state-store";
+import { saveStateHr } from "./save-state/save-state-view";
+import { OglEntry, OglInfoBox, OglScope, oglStyles } from "./ogl-dialog/parts";
 import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
+
+const valueOf = (field: string, value: string) => {
+  if (field === "align") {
+    if (value === "left" || value === "right" || value === "center" || value === "justify") return t.details[value];
+  }
+  return value || t.details.empty;
+};
 
 type Shown = { kind: "loading" } | ConflictShown;
 
@@ -34,6 +46,13 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+
+  // ED-OGL-6 §12: the top bar's "Spremanje" leads here on a conflict; opening only shows the difference, as the button does.
+  useEffect(() => {
+    const asked = (event: Event) => { event.preventDefault(); setError(undefined); setOpen(true); };
+    document.addEventListener(CONFLICT_DIALOG_EVENT, asked);
+    return () => document.removeEventListener(CONFLICT_DIALOG_EVENT, asked);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -67,37 +86,55 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         {t.open}
       </button>
       {/* Use the workspace's ink and surface together, independent of the sheet theme. */}
+      {/* ED-OGL-6 §12, styling only: the sample editor's `saveState` infoBox and `.preview`; behaviour unchanged. */}
       {open && createPortal(<Dialog
         open
+        sheet
+        wide
         title={t.title}
         dismissible={!working}
-        onClose={() => setOpen(false)}
-        error={error}
-        actions={(
-          <>
-            <Button onClick={() => void choose("server")} disabled={!ready || working}>{t.takeServer}</Button>
-            <Button onClick={() => void choose("mine")} disabled={!ready || working}>{t.keepLocal}</Button>
-            <Button onClick={() => setOpen(false)} disabled={working}>{t.cancel}</Button>
-          </>
-        )}
+        onClose={() => { if (!working) setOpen(false); }}
       >
-        <p>{t.intro}</p>
-        {shown.kind === "loading" ? <p role="status">{t.loading}</p> : null}
+        <OglScope />
+        <OglInfoBox title={saveStateHr.levels.conflict.title}>{t.intro}</OglInfoBox>
+        {shown.kind === "loading" ? <p role="status" className={oglStyles.note}>{t.loading}</p> : null}
         {shown.kind === "unavailable" ? (
-          <p role="alert">{t.unavailable} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+          <p role="alert" className={oglStyles.note}>{t.unavailable} <button type="button" className={oglStyles.quiet} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></p>
         ) : null}
         {shown.kind === "signed-out" ? (
-          <p role="alert">{t.signedOutRead} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+          <p role="alert" className={oglStyles.note}>{t.signedOutRead} <button type="button" className={oglStyles.quiet} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></p>
         ) : null}
         {shown.kind === "ready" ? (
           <>
-            <p>{t.diffHeading}</p>
-            <DiffView parts={shown.parts} />
-            <p>{t.takeServerHelp}</p>
-            <p>{t.keepLocalHelp}</p>
+            {shown.details.length > 0 && (
+              <>
+                <h3 className={oglStyles.group}>{t.details.title}</h3>
+                {shown.details.some((d) => d.field === "spacing") && <p className={oglStyles.note}>{t.details.key}</p>}
+                <ul className={styles.changes} tabIndex={0} aria-label={t.details.title}>
+                  {shown.details.map(({ block, field, local, server }) => (
+                    <li key={block + field}>
+                      <strong>{t.details.block} {block} · {t.details[field]}</strong>
+                      <p>{t.details.device} · <bdi>{valueOf(field, local)}</bdi></p>
+                      <p>{t.details.server} · <bdi>{valueOf(field, server)}</bdi></p>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {(shown.details.length === 0 || shown.parts.some((part) => part.kind !== "same")) && (
+              <>
+                <h3 className={oglStyles.group}>{t.diffHeading}</h3>
+                <div className={styles.preview}><DiffView parts={shown.parts} /></div>
+              </>
+            )}
           </>
         ) : null}
-        {working ? <p role="status">{t.working}</p> : null}
+        {/* ED-86: both choices stay visible, and cannot be made, until the server's version is read. */}
+        <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} onClick={() => void choose("server")} disabled={working || !ready} />
+        <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} onClick={() => void choose("mine")} disabled={working || !ready} />
+        {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
+        {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
+        {/* The sheet's own "Zatvori" in its head closes the dialog (not while a choice is being made); a second one in the foot would repeat it. */}
       </Dialog>, document.body)}
     </>
   );

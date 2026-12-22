@@ -6,6 +6,8 @@ import { Card, LinkArrow, ListRow, ListRows, Tag } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
+
 import { Marks, Denied, Lines, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dueLabel, mayWrite, taskStatus, workNumber } from "./model";
@@ -22,6 +24,7 @@ const defaultCall = (): Api => createApi();
  */
 export default function TasksPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`);
   const [read, setRead] = useState<Read<TasksView> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +65,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
               <ListRow
                 key={task.taskId}
                 name={t.list.workLabel.replace("{n}", String(workNumber(i)))}
-                meta={t.list.due.replace("{date}", dueLabel(task.dueAt))}
+                meta={t.list.due.replace("{date}", dueLabel(task.dueAt, region))}
                 status={(
                   <span data-testid="peer-review-task" data-state={task.state}>
                     <Tag tone={task.state === "pending" && view.state === "open" ? "open" : "neutral"}>{taskStatus(view, task)}</Tag>

@@ -90,8 +90,8 @@ function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: Live
  * picks the door by the role.
  */
 export default function LiveSessionsPage() {
-  const { role } = useHost();
-  const scope = scopeOf(role);
+  const { role, accounts } = useHost();
+  const scope = scopeOf(role, accounts);
   const [view, setView] = useState<LiveState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");

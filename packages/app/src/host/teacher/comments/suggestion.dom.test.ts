@@ -35,8 +35,9 @@ const S = "cccccccc-0000-4000-8000-000000000001";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ replayHref, missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+const render = async ({ replayHref, missing = false, draft = ANCHOR, revision = 3, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
   replayHref?: string;
+  revision?: number | null;
   omitCreated?: (threadId: string) => void;
   missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
@@ -46,7 +47,7 @@ const render = async ({ replayHref, missing = false, draft = ANCHOR, placed = []
     const panel = createElement(TeacherCommentsPanel, {
       documentId: "d1", replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
         { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
-      ], draft, revision: 3,
+      ], draft, revision,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
     });
     root!.render(omitCreated ? createElement(PlanContext.Provider,
@@ -80,6 +81,28 @@ beforeEach(() => { calls.suggestion.mockReset(); calls.revision.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
+  it("keeps the draft while the revision is unknown and publishes only on explicit retry after confirmation", async () => {
+    calls.revision.mockResolvedValue("ok");
+    const done = vi.fn();
+    await render({ onDraftDone: done });
+    await type(t.newLabel, "Pojasnite odabir.");
+    await chooseKind("must");
+    await render({ revision: null, onDraftDone: done });
+    await send();
+    expect(calls.revision).not.toHaveBeenCalled();
+    expect(calls.suggestion).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+    await render({ revision: 4, onDraftDone: done });
+    expect(field(t.newLabel).value).toBe("Pojasnite odabir.");
+    expect(category().value).toBe("must");
+    expect(calls.revision).not.toHaveBeenCalled();
+    await send();
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odabir.", ANCHOR, 4,
+      expect.any(Function), undefined, undefined, "must");
+    expect(calls.suggestion).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it("sends a comment without a proposal as before", async () => {
     calls.revision.mockResolvedValue("ok");
     const done = vi.fn();

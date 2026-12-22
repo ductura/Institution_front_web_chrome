@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// "Sigurnosne kopije" as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
+// "Što je novo" as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";

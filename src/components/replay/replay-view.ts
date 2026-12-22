@@ -128,8 +128,9 @@ export const characters = (text: string): number => Array.from(text).length;
 export const sourceLabel = (source: EvidenceSourceV4): string => t.sources[source];
 
 /** The server names the action, not the person or any quoted text. */
-export function annotationLabel({ restore, suggestion }: ReplayAnnotation = {}): string | null {
+export function annotationLabel({ restore, suggestion, studio }: ReplayAnnotation = {}): string | null {
   const labels = [];
+  if (studio) labels.push("Iz Studija");
   if (restore) labels.push(fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision }));
   if (suggestion) labels.push("Prihvaćen prijedlog nastavnika");
   return labels.length === 0 ? null : labels.join("; ");
@@ -370,10 +371,10 @@ export function runEditOf(history: readonly ParagraphHistoryEntry[], n: number, 
   if (last?.entry !== "change") return null;
   let first = last;
   // Consecutive indices can straddle a gap. Never highlight unobserved edits as part of this run.
-  while (i > 0 && !last.restore && !last.suggestion) {
+  while (i > 0 && !last.studio && !last.restore && !last.suggestion) {
     const previous = history[--i]!;
     if (previous.entry !== "change" || previous.index !== first.index - 1
-      || previous.source !== last.source || previous.restore || previous.suggestion) break;
+      || previous.source !== last.source || previous.studio || previous.restore || previous.suggestion) break;
     first = previous;
   }
   return editOf(first.before, last.after, shown);

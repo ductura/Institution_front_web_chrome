@@ -7,7 +7,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import {
-  addColumnAfter, addRowAfter, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
+  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
   setLandscape, setStripes, unmergeCell, type Cell, type Rect, type TableState,
 } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
@@ -99,8 +99,10 @@ export function canMergeRect(table: TableState, rect: Rect): boolean {
 /** The table after a bar action; the caret cell and the selected rectangle are the caller's. */
 export function tableAfter(table: TableState, action: TableAction, cell: Cell, rect: Rect): TableState {
   switch (action) {
+    case "rowBefore": return addRowBefore(table, cell.row);
     case "rowAdd": return addRowAfter(table, cell.row);
     case "rowDelete": return deleteRow(table, cell.row);
+    case "columnBefore": return addColumnBefore(table, cell.column);
     case "columnAdd": return addColumnAfter(table, cell.column);
     case "columnDelete": return deleteColumn(table, cell.column);
     case "header": return setHeader(table, !table.header);
@@ -123,4 +125,26 @@ export function writeTable(editor: Editor | null, table: TableState): boolean {
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
   });
+}
+
+/**
+ * ED-OGL-4 "Uredi tablicu": the table made `rows` x `columns` by adding or taking off the last rows and columns
+ * through the shared table-ops (merges and fills follow them). Null when an operation is refused on the way
+ * (fewer than one row or column, or past the cell limit).
+ */
+export function resizeTable(table: TableState, rows: number, columns: number): TableState | null {
+  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || columns < 1) return null;
+  let next = table;
+  const width = (t: TableState) => t.rows[0]?.length ?? 0;
+  while (next.rows.length !== rows) {
+    const step = next.rows.length > rows ? deleteRow(next, next.rows.length - 1) : addRowAfter(next, next.rows.length - 1);
+    if (step === next) return null;
+    next = step;
+  }
+  while (width(next) !== columns) {
+    const step = width(next) > columns ? deleteColumn(next, width(next) - 1) : addColumnAfter(next, width(next) - 1);
+    if (step === next) return null;
+    next = step;
+  }
+  return next;
 }

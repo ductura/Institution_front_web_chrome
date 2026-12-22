@@ -26,7 +26,9 @@ describe("reading prefs model (WEB-V20-PREF-CITANJE)", () => {
       "data-reading-width",
       "data-reading-line-height",
       "data-reading-letter-spacing",
+      "data-reading-paragraph-before",
       "data-reading-paragraph-gap",
+      "data-reading-density",
     ]);
   });
 

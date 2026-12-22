@@ -62,7 +62,7 @@ const render = async ({
 const pick = (text: string) =>
   ([...host!.querySelectorAll("[role=group] button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined) ?? null;
 const toggle = () => pick(t.along.button);
-const titles = () => [...host!.querySelectorAll("article header b")].map((b) => b.textContent);
+const titles = () => [...host!.querySelectorAll("article [data-card-quote]")].map((b) => b.textContent);
 
 beforeEach(() => {
   wide = true;
@@ -138,10 +138,10 @@ it("marks only a lost anchor and retains the comment actions and the jump to a p
     expect(card.querySelector("textarea")).not.toBeNull();
   }
   for (const card of cards.slice(0, 3)) {
-    expect(button(card, c.showInText)).toBeUndefined();
+    expect(card.querySelector("button[data-card-quote]")).toBeNull();
   }
 
-  await act(async () => { button(cards[3]!, c.showInText)!.click(); });
+  await act(async () => { cards[3]!.querySelector<HTMLButtonElement>("button[data-card-quote]")!.click(); });
   expect(onShow).toHaveBeenCalledExactlyOnceWith(moved.range);
 });
 
@@ -243,4 +243,41 @@ it("reveals collapsed answers and the quoted passage from the thread body, and r
   await click(t.reply);
   expect(input.value).toBe("Moja skica");
   expect(onShow).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the original and last two replies in view and preserves a draft when toggling earlier replies", async () => {
+  const onShow = vi.fn();
+  const first = PLACED[2]!;
+  const entry = { id: "c1", body: "Izvor?", role: "teacher", isOwn: true, createdWindow: "2026-11-20T10:00:00Z", deletedWindow: null } as const;
+  const comments = [
+    entry, { ...entry, id: "c2", role: "student" as const, body: "Prvi izvor.", isOwn: false },
+    { ...entry, id: "c3", body: "Dodaj godinu." },
+    { ...entry, id: "c4", role: "student" as const, body: "Godina je dodana.", isOwn: false },
+    { ...entry, id: "c5", body: "Hvala." },
+  ];
+  await render({ readOnly: false, onShow, placed: [{ ...first, thread: { ...first.thread, comments } }] });
+  const card = host!.querySelector("article")!;
+  const toggle = [...card.querySelectorAll("button")].find(button => button.textContent?.startsWith(t.showEarlier))!;
+  expect(toggle.textContent).toBe(t.showEarlier + " (2)");
+  expect(card.textContent).toContain("Izvor?");
+  expect(card.textContent).not.toContain("Prvi izvor.");
+  expect(card.textContent).toContain("Godina je dodana.");
+  expect(card.textContent).toContain("Hvala.");
+  const reply = () => [...card.querySelectorAll("button")].find(button => button.textContent === t.reply)!;
+  await act(async () => reply().click());
+  const input = card.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Još jedan izvor");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(card.textContent).toContain("Prvi izvor.");
+  expect(card.textContent).toContain("Dodaj godinu.");
+  expect(card.querySelectorAll('[data-role="student"]')).toHaveLength(2);
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(card.textContent).not.toContain("Prvi izvor.");
+  expect(input.value).toBe("Još jedan izvor");
+  expect(onShow).not.toHaveBeenCalled();
 });

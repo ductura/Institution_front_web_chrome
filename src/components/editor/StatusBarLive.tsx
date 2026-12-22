@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { useLocalSaveRead, useLocalStatus } from "./LocalDocument";
 import { levelAnnouncement, saveLevelOf, waitingText, type SaveLevel } from "./save-level";
+import { SaveStateMirror } from "./save-state/save-state-store";
+import { saveStateHr } from "./save-state/save-state-view";
 import StatusBar, { statusSaveOf } from "./StatusBar";
 
 /**
@@ -50,28 +52,46 @@ export default function StatusBarLive({
 }) {
   const status = useLocalStatus();
   const shown = length && liveWords ? { ...length, words: status.loading ? null : status.words } : length;
-  const { phase, state, receiptVerified } = useLocalSaveRead();
+  const { phase, state, receiptVerified, awaitingReply, localOnError } = useLocalSaveRead();
+  const waitingForReply = evidence && phase === "ready" && state === "ERROR" && awaitingReply;
   const save = online !== undefined && phase === "unavailable"
     ? { state: "ERROR", receiptSigned: false, blocked: false } as const
-    : statusSaveOf({ phase, state, receiptVerifiedHere: evidence && receiptVerified });
+    : statusSaveOf({ phase, state: waitingForReply ? "LOCAL_DURABLE" : state, receiptVerifiedHere: evidence && receiptVerified });
   const level = saveLevelOf(save, online);
-  const said = useLevelAnnouncement(level);
+  // The announcement groups typing and local saves to stay quiet between keystrokes.
+  // Never publish a device confirmation until the newest edit has actually been written.
+  const writing = level === "device" && (save?.state === "EDITING" || save?.state === "SAVING_LOCAL");
+  const said = useLevelAnnouncement(level, writing, localOnError === true);
   return (
-    <StatusBar save={save} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
+    <>
+    {/* ED-OGL-6 §12: the level, mirrored for the top bar's "Spremanje" dialog (display only). */}
+    <SaveStateMirror level={writing ? "writing" : level} blocked={save?.blocked === true} />
+    <StatusBar save={save} awaitingReply={waitingForReply} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
       afterSave={onRecorded && <button type="button" data-status-act="recorded" title={t.workspace.recordedOpen} aria-haspopup="dialog" onClick={onRecorded}>{t.workspace.recordedOpen}</button>}
       waiting={pending !== null && pending > 0 ? waitingText(pending) : null}>{children}</StatusBar>
+    </>
   );
 }
 
 /** The last change of level, as said; the level the page opens on is not announced. */
-function useLevelAnnouncement(level: SaveLevel | null): string | null {
+function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOnError: boolean): string | null {
   const lastRef = useRef<SaveLevel | null>(null);
+  const wasWriting = useRef(false);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
-    if (level === null) return;
-    const text = levelAnnouncement(lastRef.current, level);
+    if (writing) {
+      wasWriting.current = true;
+      setSaid(null);
+      return;
+    }
+    // A failed attempt is news even when the previous attempt also failed.
+    const text = wasWriting.current && level === "error"
+      ? t.workspace.saveLevel.error
+      : levelAnnouncement(lastRef.current, level);
+    wasWriting.current = false;
     lastRef.current = level;
-    if (text !== null) setSaid(text);
-  }, [level]);
-  return said;
+    if (text !== null || level === null) setSaid(text);
+  }, [level, writing]);
+  if (writing || level === null) return null;
+  return level === "error" && said && !localOnError ? saveStateHr.levels.error.body : said;
 }

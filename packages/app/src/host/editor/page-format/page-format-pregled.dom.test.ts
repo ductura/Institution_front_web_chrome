@@ -7,7 +7,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
 
 import { pagesMessages as t } from "@/components/editor/pages/messages.hr";
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
@@ -69,6 +69,9 @@ describe("Oblik stranice from Pregled", () => {
     // Read only: nothing to type into, only the close button.
     expect(dialog?.querySelectorAll("input, textarea, select")).toHaveLength(0);
     expect(dialog?.contains(document.activeElement)).toBe(true);
+    // Initial focus belongs above the ruler even on a short phone screen.
+    expect(document.activeElement).toBe(dialog?.querySelector("p"));
+    expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
 
     const close = [...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.textContent === t.close);
     if (!close) throw new Error("missing Zatvori");

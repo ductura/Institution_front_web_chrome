@@ -1,0 +1,31 @@
+.preview {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.preview summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding-block: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.preview summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.fields, .sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.fields p, .fields small { margin: 0; color: var(--ink-2); }
+.fields :is(select, input[type="text"], input:not([type]), button) { min-block-size: 44px; font-size: 1rem; }
+.fields button { white-space: normal; block-size: auto; }
+.sample {
+  margin: 0;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  padding: var(--space-3);
+  text-align: center;
+}
+.sample span { min-block-size: 1.45em; color: var(--ink-2); white-space: pre-wrap; }
+.sample strong { border-block: 1px solid var(--rule); padding-block: var(--space-4); }

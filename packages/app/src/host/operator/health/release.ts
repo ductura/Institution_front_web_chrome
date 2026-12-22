@@ -14,8 +14,6 @@ export function releaseView(data: ReleaseData): ReleaseView {
     { id: "tag", label: t.tag, value: tag ?? t.notReported },
     { id: "commit", label: t.commit, value: commit === null ? t.notReported : commit.slice(0, 7) },
     { id: "builtAt", label: t.builtAt, value: builtAt === null ? t.notReported : stamp.format(new Date(builtAt)) },
-    { id: "serverVersion", label: t.serverVersion, value: data.serverVersion },
-    { id: "apiVersion", label: t.apiVersion, value: data.apiVersion },
   ];
   return { rows, empty: tag === null && commit === null && builtAt === null };
 }

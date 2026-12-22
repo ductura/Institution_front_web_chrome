@@ -8,6 +8,8 @@ export const workText = {
   none: "Nemate rad u tijeku. Rad započnite na kartici zadatka.",
   toTasks: "Moji zadaci",
   due: "Rok",
+  /** STE-NAS-1: the change in a work since the student left it, e.g. "Od zadnjeg puta: +420 riječi, 2 nova komentara". */
+  sinceLast: "Od zadnjeg puta:",
   unavailable: "Prikaz trenutačno nije dostupan.",
   retry: "Pokušaj ponovno",
   /** E-7 `prazno`: the footer of a work not started yet. */

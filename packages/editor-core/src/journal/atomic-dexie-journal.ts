@@ -28,12 +28,12 @@
  * opened the database creates it on first use, even right after a logout.
  */
 import Dexie, { type DexieOptions, type Table } from "dexie";
-import { validateDocument, validateDocumentV4, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
-import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
+import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
+import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
 import { isEvidenceProfileIdV2 } from "../document/forensics/evidence-segment-v2";
 import { commitRequestFromTransaction } from "../serverSync/contract";
-import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "../document/document/revision-zero";
+import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../document/document/revision-zero";
 import { matchesWorkSchema, verifyWorkOpening, type VerifiedWorkOpening } from "../serverSync/work-opening";
 import { verifySlidesSnapshot } from "../slides/json";
 import { SLIDES_REVISION_ZERO_SHA256 } from "../slides/model";
@@ -279,9 +279,11 @@ function snapshotVerifierFor(work?: VerifiedWorkOpening) {
     };
   }
   // KR-V4-WEB: a v4 work's snapshots by the v4 reader alone; every other text work's reader refuses v4.
-  if (work?.schemaVersion === 4) {
+  // ED-OGL-POPISI: a v5 work's snapshots by the v5 reader alone, in the same way.
+  if (work?.schemaVersion === 4 || work?.schemaVersion === 5) {
+    const read = work.schemaVersion === 5 ? verifyDocumentSnapshotV5 : verifyDocumentSnapshotV4;
     return async (bytes: Uint8Array) => {
-      const checked = await verifyDocumentSnapshotV4(bytes);
+      const checked = await read(bytes);
       return checked.ok
         ? { ok: true as const, sha256: checked.sha256, document: checked.document as unknown as VersionedDocument }
         : { ok: false as const };
@@ -432,7 +434,7 @@ async function verifyOpening(documentId: string, opened: EvidenceOpening, work?:
 
 /** The revision zero hash of each schema: the proof `verifyWorkOpening` accepted for `work`. */
 const REVISION_ZERO_OF = {
-  1: REVISION_ZERO_SHA256, 2: REVISION_ZERO_V2_SHA256, 3: REVISION_ZERO_V3_SHA256, 4: REVISION_ZERO_V4_SHA256,
+  1: REVISION_ZERO_SHA256, 2: REVISION_ZERO_V2_SHA256, 3: REVISION_ZERO_V3_SHA256, 4: REVISION_ZERO_V4_SHA256, 5: REVISION_ZERO_V5_SHA256,
 } as const;
 
 /** The row `readVerifiedWork` verifies again: the answer `opening` checked under `work`. */
@@ -475,7 +477,7 @@ function wellFormedOpening(documentId: string, row: StoredOpening | undefined): 
       ? row.schemaVersion === 1 && row.revisionZeroHash === SHEET_REVISION_ZERO_SHA256
       : slides
       ? row.schemaVersion === 1 && row.revisionZeroHash === SLIDES_REVISION_ZERO_SHA256
-      : (row.schemaVersion === 1 || row.schemaVersion === 2 || row.schemaVersion === 3 || row.schemaVersion === 4) &&
+      : (row.schemaVersion === 1 || row.schemaVersion === 2 || row.schemaVersion === 3 || row.schemaVersion === 4 || row.schemaVersion === 5) &&
         row.revisionZeroHash === REVISION_ZERO_OF[row.schemaVersion]);
 }
 
@@ -620,6 +622,43 @@ export class AtomicDexieJournal {
     }
   }
 
+  /**
+   * NF-S-OFFLINE-WEB-2: the documents this person's journal holds on this device (a local copy or
+   * changes still to send), sorted, so a desk without a network can offer only works this device
+   * already has. The same peek as above: never creates the database, writes nothing, takes no lock.
+   * Only the given scope's database is read, so another person's journal on the same browser is
+   * never listed; a fenced (signed-out) journal, a missing one or unexpected stores list nothing.
+   */
+  static async peekDocumentIds(scopeHash: string, options?: DexieOptions): Promise<readonly string[]> {
+    const db = await openForPeek(scopeHash, options);
+    if (!db) return [];
+    try {
+      const names = new Set(Array.from(db.objectStoreNames));
+      if (!["snapshots", "pending", "meta"].every((name) => names.has(name))) return [];
+      const tx = db.transaction([...names], "readonly");
+      const keys = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T[]>): Promise<T[]> =>
+        !names.has(name) ? Promise.resolve([]) : new Promise<T[]>((resolve, reject) => {
+          const request = read(tx.objectStore(name));
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const [fence, snapshots, pending] = await Promise.all([
+        keys<JournalControl>("control", (store) => store.getAll()),
+        keys<IDBValidKey>("snapshots", (store) => store.getAllKeys()),
+        keys<{ documentId?: unknown }>("pending", (store) => store.getAll()),
+      ]);
+      if (fence.some((row) => row.key === "logout")) return [];
+      const ids = new Set<string>();
+      for (const key of snapshots) if (typeof key === "string" && validDocumentId(key)) ids.add(key);
+      for (const row of pending) {
+        if (typeof row?.documentId === "string" && validDocumentId(row.documentId)) ids.add(row.documentId);
+      }
+      return [...ids].sort();
+    } finally {
+      db.close();
+    }
+  }
+
   /** Requires an opaque 64-character lower-case SHA-256 hex principal scope. */
   constructor(scopeHash: string, options?: DexieOptions, journalOptions?: JournalOptions) {
     if (!/^[a-f0-9]{64}$/.test(scopeHash)) throw new JournalError("invalid_input");
@@ -646,11 +685,18 @@ export class AtomicDexieJournal {
    * not opened it yet cannot tell and creates it (see the contract above).
    */
   private async whileUsable<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.loggedOut()) throw new JournalError("logout_in_progress");
-    try {
-      return await operation();
-    } catch (error) {
-      throw this.failure(error, this.loggedOut());
+    for (let attempt = 0; ; attempt++) {
+      if (this.loggedOut()) throw new JournalError("logout_in_progress");
+      try {
+        return await operation();
+      } catch (error) {
+        // A persisted pagehide can close Dexie between scheduling and
+        // creating the IDB transaction. Only retry this pre-start failure
+        // once, with auto-open still enabled and no underlying open error.
+        if (attempt === 0 && error instanceof Error && error.name === Dexie.errnames.OpenFailed &&
+            !("inner" in error && error.inner != null) && !this.db.isOpen() && !this.db.hasFailed()) continue;
+        throw this.failure(error, this.loggedOut());
+      }
     }
   }
 
@@ -1017,6 +1063,8 @@ export class AtomicDexieJournal {
       // KR-V4-WEB: a v4 work takes only a v4 document; no other work takes one.
       : work?.schemaVersion === 4
       ? validateDocumentV4(document) as unknown as ReturnType<typeof validateDocument>
+      : work?.schemaVersion === 5
+      ? validateDocumentV5(document) as unknown as ReturnType<typeof validateDocument>
       : (work ? validateVersionedDocument : validateDocument)(document);
     if (!validDocumentId(documentId) || !canonicalUtc(savedAt) || !validSeq(expectedLocalSeq) ||
         !checked.ok || !["gap", "unsupported_step", "block_identity", "too_large"].includes(reason)) {

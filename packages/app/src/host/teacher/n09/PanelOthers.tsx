@@ -12,7 +12,7 @@ import panel from "./Panel.module.css";
 import type { Bookmarks } from "./bookmarks";
 
 const WORD_STEP = 400;
-const KIND_WORD: Record<WordKind, string> = { text: pm.wordKindText, paste: pm.wordKindPaste, delete: pm.wordKindDelete };
+const KIND_WORD: Record<WordKind, string> = { text: pm.wordKindText, studio: pm.kindStudio, paste: pm.wordKindPaste, delete: pm.wordKindDelete };
 
 /** Words of the work by session and paragraph; pasted ones are underlined, removed ones struck through, a click goes to the change. */
 export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRows[]; n: number | null; onJump: (index: number) => void }) {

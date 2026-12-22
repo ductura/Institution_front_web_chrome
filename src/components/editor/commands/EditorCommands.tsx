@@ -2,14 +2,20 @@
 
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditorState } from "@tiptap/react";
-import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
+import { Button, ShortcutsDialog } from "@ductura/ui";
 
+import { toggleFocusMode } from "../layout-prefs/focus-mode";
+import { requestPanel } from "../layout-prefs/open-panel";
+import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
+import { FindReplaceDialog } from "../find-replace/FindReplaceDialog";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
+import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { paletteActions } from "./palette";
+import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
@@ -56,6 +62,14 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         (studentStop ?? toolbar.current?.querySelector<HTMLElement>("[data-roving][tabindex='0']:enabled, [data-command-trigger]:enabled"))?.focus();
         return;
       }
+      // ED-OGL-3: Alt+M asks for a comment on the selected text, Alt+F switches the focus mode, as the palette does.
+      if (action === "comment" || action === "focus") {
+        if (dialog !== null || (action === "comment" && (!editor.isEditable || editor.state.selection.empty))) return;
+        event.preventDefault();
+        if (action === "focus") toggleFocusMode();
+        else { requestPanel("comments"); askComment(""); }
+        return;
+      }
       if (action === "find") {
         if (dialog !== null) return;
         event.preventDefault();
@@ -78,7 +92,22 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   useDialogRequest("palette", () => setDialog("palette"), !!editor);
   useDialogRequest("shortcuts", () => setDialog(requestShortcutList() ? null : "shortcuts"), !!editor);
 
-  const actions = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
+  const [findDialog, setFindDialog] = useState(false);
+  useDialogRequest("findReplace", () => setFindDialog(true), !!editor);
+
+  const own = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
+  // ED-SVI-ALATI: the bar's "⋯" opens this window, so what its Više listed stands here as one group (a name the palette
+  // already runs is not repeated, and one the palette lists as unavailable gives way to the bar's working tool of that
+  // name). It runs after the window has closed and given the focus back, as Više's entries did.
+  const named = (label: string) => label.toLocaleLowerCase("hr");
+  const bar = dialog === "palette" ? moreEntries() : [];
+  const barRuns = new Set(bar.filter((entry) => !entry.disabled).map((entry) => named(entry.label)));
+  const shown = own.filter((action) => !(action.disabled && barRuns.has(named(action.label))));
+  const runnable = new Set([named(t.palette), ...shown.filter((action) => !action.disabled).map((action) => named(action.label))]);
+  const actions = dialog === "palette" ? [...shown, ...bar.filter((entry) => !runnable.has(named(entry.label))).map((entry) => ({
+    id: `bar:${entry.id}`, label: entry.label, hint: entry.hint, disabled: entry.disabled, group: t.allTools.bar,
+    run: () => { setTimeout(entry.run, 0); },
+  }))] : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
   const closeFind = () => {
@@ -91,7 +120,9 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   return (
     <>
       <div className={styles.row} ref={toolbar} onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
+        // ED-OGL-15: Esc on the lit focus button leaves focus mode and keeps the focus on that button (EditorPanelLayout).
+        const onLitFocus = event.target instanceof Element && event.target.closest('[data-tool="focus"][data-focus-on]') !== null;
+        if (event.key === "Escape" && !event.defaultPrevented && !onLitFocus) editor?.view.focus();
       }}>
         <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>
           {typeof children === "function" ? children(commandTrigger, openPalette) : children}
@@ -99,8 +130,8 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         {typeof children !== "function" ? commandTrigger : null}
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
-      <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
-        placeholder={t.palettePlaceholder} onClose={close}
+      {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
+      <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false)} onClose={close} />
     </>

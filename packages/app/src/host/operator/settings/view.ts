@@ -76,7 +76,10 @@ export function labelOf(labels: Readonly<Record<string, string>>, key: string): 
  * for them would promise something that is not sent.
  */
 export const HELD_KEYS: readonly string[] = ["notifications.email"];
+/** The per-kind e-mail switches the catalogue now carries (notifications.email.rokovi, ...) are held for the same reason. */
+const HELD_PREFIXES: readonly string[] = ["notifications.email."];
+const isHeld = (key: string): boolean => HELD_KEYS.includes(key) || HELD_PREFIXES.some((prefix) => key.startsWith(prefix));
 
 export function shownRows(rows: readonly SettingRow[]): SettingRow[] {
-  return rows.filter((row) => !HELD_KEYS.includes(row.key));
+  return rows.filter((row) => !isHeld(row.key));
 }

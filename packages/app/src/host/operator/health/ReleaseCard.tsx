@@ -15,8 +15,9 @@ const columns: DataTableColumn<ReleaseRow>[] = [
   { id: "value", header: t.value, cell: (row) => row.value },
 ];
 
-/** OPR-VER-1: "Što je novo", the release the server runs (tag, commit, build time). States: loading, denied, error with a retry, empty, facts. */
-export default function ReleaseCard() {
+/** OPR-VER-1: "Što je novo", the release the server runs (tag, commit, build time). States: loading, denied, error, empty, facts.
+ * On Stanje sustava (`ownRetry={false}`) the page's one "Osvježi stanje" reads again, as for the backups. */
+export default function ReleaseCard({ ownRetry = true }: { ownRetry?: boolean } = {}) {
   const [state, setState] = useState<ReleaseState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -32,7 +33,7 @@ export default function ReleaseCard() {
     return (
       <>
         <Card title={t.title} level={2} error={t.unavailable} />
-        <Button onClick={retry}>{t.retry}</Button>
+        {ownRetry && <Button onClick={retry}>{t.retry}</Button>}
       </>
     );
   }

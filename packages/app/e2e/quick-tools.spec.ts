@@ -2,17 +2,18 @@
 // keeps the bottom dock while writing (the old "Brzi alati" bar is gone). Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool } from "./fixtures/bar-tool";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d31";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0031";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -67,16 +68,17 @@ test.describe("ED-31 on a wide screen", () => {
       return Math.min(1.32 * rem, Math.max(1.09 * rem, width * 0.0277));
     });
     await expect.poll(size).toBeCloseTo(base, 1);
+    // The sample steps the text size by 10 percent (app.js zoom:10).
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Veći tekst (100 %)" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await expect(page.getByText("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
-    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "110");
+    await expect(page.getByText("Tekst na zaslonu: 110 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
+    await expect.poll(size).toBeCloseTo(base * 1.1, 1);
     await page.reload();
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "110");
+    await expect.poll(size).toBeCloseTo(base * 1.1, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.*/);
@@ -107,8 +109,8 @@ test.describe("ED-31 on a phone", () => {
     await expect(page.locator("[data-student-dock]")).toBeVisible();
 
     await bar.getByRole("button", { name: "Više", exact: true }).click();
-    const more = (await page.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
-    for (const name of ["Navod", "Komentar", "Za provjeru"]) expect(more.some((n) => n.startsWith(name)), `${name} in Više`).toBe(true);
+    const more = (await allTools(page).list.getByRole("option").allInnerTexts()).map((n) => n.trim());
+    for (const name of ["Navod", "Komentar", "Mjesto za dopunu"]) expect(more.some((n) => n.startsWith(name) || (name === "Komentar" && n.startsWith("Komentiraj"))), `${name} in Svi alati`).toBe(true);
   });
 });
 
@@ -203,8 +205,10 @@ test.describe("Touch controls while writing a real student work", () => {
       await dock.locator('[data-dock="write"]').tap();
       await expect(editor).toBeFocused();
       await key("Umetni").tap();
-      await expect(page.getByRole("menu", { name: "Umetni" })).toBeInViewport({ ratio: 0.99 });
-      await expect(page.getByRole("menuitem", { name: /^Navod/ })).toBeInViewport();
+      // As in the sample work, Umetni opens its palette as a window.
+      const insert = page.getByRole("dialog", { name: "Umetni", exact: true });
+      await expect(insert).toBeInViewport({ ratio: 0.99 });
+      await expect(insert.getByRole("button", { name: /^Navod/ })).toBeInViewport();
       await page.keyboard.press("Escape");
       await editor.focus();
       await key("Svi alati").tap();
@@ -331,7 +335,7 @@ test.describe("Writing across the phone dock breakpoint", () => {
     expect(lines.slice(-501, -1)).toEqual(paragraphs);
   });
 
-  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
+  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ browserName, page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openEditor(page);
     const draft = "Urbani vrtovi";
@@ -370,13 +374,30 @@ test.describe("Writing across the phone dock breakpoint", () => {
       Object.defineProperty(window.visualViewport!, "offsetTop", { configurable: true, value: 133 });
     });
     await reachable(133, 301);
-    await expect.poll(() => editor.evaluate(field => {
+    await expect.poll(() => editor.evaluate((field, allowEmptyCaretRange) => {
       const selection = getSelection();
-      if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return false;
-      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return false;
+      const range = selection.getRangeAt(0);
+      let caret = range.getBoundingClientRect();
+      const anchor = selection.anchorNode;
+      if (allowEmptyCaretRange && !caret.height && anchor instanceof Element
+        && selection.anchorOffset === anchor.childNodes.length && anchor.lastChild instanceof Text) {
+        // WebKit can represent an end-of-paragraph caret as an element offset.
+        // Measure the directly preceding glyph, never skip invisible whitespace.
+        const text = anchor.lastChild;
+        const finalCharacter = Array.from(text.data).at(-1);
+        if (!finalCharacter || /\s/u.test(finalCharacter)) return false;
+        const character = document.createRange();
+        character.setStart(text, text.length - finalCharacter.length);
+        character.setEnd(text, text.length);
+        const boxes = Array.from(character.getClientRects());
+        const glyph = boxes[0];
+        if (boxes.length !== 1 || !glyph || glyph.height <= 0 || glyph.width <= 0) return false;
+        caret = glyph;
+      }
       const stage = field.closest("[data-work-scroll]")!.getBoundingClientRect();
       return caret.height > 0 && caret.top >= Math.max(133, stage.top) && caret.bottom <= Math.min(301, stage.bottom);
-    })).toBe(true);
+    }, browserName === "webkit")).toBe(true);
     // iPhone 15 after rotation: Safari also shrinks innerHeight (210 - 168 = 42).
     await page.evaluate(() => {
       Object.defineProperty(window, "innerHeight", { configurable: true, value: 210 });

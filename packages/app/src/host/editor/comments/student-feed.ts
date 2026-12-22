@@ -1,4 +1,5 @@
 import type { SessionMark } from "@/client/session-marks";
+import type { ResponseDraft } from "./StudentResponse";
 import type { Read } from "./model";
 import type { commentsPort } from "./port";
 
@@ -17,9 +18,14 @@ export const feedKey = (documentId: string, session: SessionMark | null) =>
 // after a confirmed write. Removing it releases the snapshot and resumes card polling.
 export function studentFeed() {
   let snapshot: PanelSnapshot | null = null;
+  // Private to this work page. Never publish unsent text to comment marks or persist it in storage.
+  let drafts: { key: string; values: Record<string, ResponseDraft> } | null = null;
   const listeners = new Set<() => void>();
   return {
     snapshot: () => snapshot,
+    readReplies: (key: string) => drafts?.key === key ? drafts.values : {},
+    keepReplies(key: string, values: Record<string, ResponseDraft>) { drafts = { key, values }; },
+    clearReplies() { drafts = null; },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

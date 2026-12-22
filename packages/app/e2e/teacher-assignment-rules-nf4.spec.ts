@@ -62,6 +62,7 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
     return route.fulfill(json({ lateSubmissionAllowed: false }));
   });
   await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
+  await page.locator("#zs-groups").click();
   await expect(page.getByRole("group", { name: "Grupe" })).toBeVisible();
   await checkAxe(page, info, "form");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -72,8 +73,10 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   // By keyboard: a group box is unticked with Space, the radios of the other choices are reached with Tab and arrows.
   await page.getByLabel("Grupa B").focus();
   await page.keyboard.press("Space");
+  await page.locator("#zs-3").click();
   await page.getByLabel("Samo sažimanje literature, uz izjavu").check();
   await page.getByLabel("Nisu dopušteni u ovom zadatku").check();
+  await page.locator("#zs-5").click();
   // F4-NAS-R01: late submission is a working choice, allowed at the start.
   await expect(page.getByLabel("Dopuštena (predaja se označi kao kasna)")).toBeChecked();
   await page.getByLabel("Nije dopuštena", { exact: true }).check();
@@ -93,6 +96,7 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
 test("NZ-3: no group ticked is refused with a sentence", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
+  await page.locator("#zs-groups").click();
   await page.getByLabel("Naslov zadatka").fill("Ogledni seminar");
   await page.getByLabel("Otvaranje").fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
@@ -121,6 +125,7 @@ test("F4-NAS-R01: the edit page reads the late rule and saves a change through t
     return route.fulfill(json({ lateSubmissionAllowed: false }));
   });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Pravila predaje" }).click();
   const panel = page.locator("div.card").filter({ has: page.getByRole("region", { name: "Pravila predaje" }) });
   await expect(panel.getByLabel("Dopuštena (predaja se označi kao kasna)")).toBeChecked();
   await expect(panel.getByLabel("Nije dopuštena")).toBeEnabled();
@@ -157,6 +162,7 @@ test("NZ-4: the edit page reads the switches, asks first and says saved only aft
   // F4-NAS-R01: here the late rule cannot be read (503), so only it stays disabled and says so.
   await page.route(`**/api/v1/teacher/assignments/${A1}/late-submission`, (route) => route.fulfill(json({ status: "unavailable" }, 503)));
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Pravila predaje" }).click();
   // The panel is the card around the section "Pravila predaje"; its button and note stand beside the section.
   const panel = page.locator("div.card").filter({ has: page.getByRole("region", { name: "Pravila predaje" }) });
   await expect(panel).toBeVisible();
@@ -204,6 +210,7 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // DIZ-POPR-NASTAVNIK: the students of an assignment are behind its card's chevron; open each, by keyboard.
   const chevrons = page.getByRole("button", { name: /^Pojedinosti zadatka: / });
+  await expect(chevrons).toHaveCount(COURSE.assignments.length);
   await expect(chevrons.first()).toBeVisible();
   for (let i = 0; i < (await chevrons.count()); i++) {
     await chevrons.nth(i).focus();
@@ -220,8 +227,10 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
   await page.setViewportSize({ width: 1280, height: 900 });
   await dialog.getByRole("button", { name: "Zabilježi iznimku" }).click();
   await expect(dialog.getByText("Odaberite razlog s popisa.")).toBeVisible();
-  await dialog.getByLabel("Razlog").selectOption("technical");
-  await dialog.getByLabel("Novi rok (po zagrebačkom vremenu)").fill("10. 1. 2099. 12:00");
+  await dialog.getByRole("combobox", { name: "Razlog", exact: true }).selectOption("technical");
+  const until = dialog.getByRole("textbox", { name: "Novi rok (po zagrebačkom vremenu)", exact: true });
+  await until.fill("10. 1. 2099. 12:00");
+  await expect(until).toHaveValue("10. 1. 2099. 12:00");
   await dialog.getByRole("button", { name: "Zabilježi iznimku" }).click();
   // The message stays on screen after the facts are read again (it is not part of the row that is mounted again).
   await expect(page.getByRole("status").filter({ hasText: "Zabilježeno: predaja je dopuštena do" })).toBeVisible();

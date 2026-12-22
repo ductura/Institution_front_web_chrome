@@ -72,6 +72,7 @@ const en = {
       actionLog: "Log of actions",
       problemReports: "Problem reports",
       institutionBranding: "Institution mark",
+      operatorActions: "Operator actions",
       facultySettings: "Faculty settings",
       milestoneTemplate: "Milestone template",
       originThresholds: "Thresholds per origin kind",
@@ -87,6 +88,7 @@ const en = {
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Tools",
       operatorSettings: "Settings",
+      editorRepair: "Lekta editor repair",
       operatorGuide: "Guide",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },

@@ -4,7 +4,7 @@
 .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .phrase {
   display: block; width: 100%; text-align: start; padding: 6px 10px; border: 0; border-radius: var(--radius-sm);
-  background: transparent; color: var(--ink); font-family: var(--ff-display); font-size: 15px; cursor: pointer;
+  background: transparent; color: var(--ink); font-family: var(--ff-ui); font-size: 15px; cursor: pointer;
 }
 .phrase:hover { background: var(--hover); }
 .phrase:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

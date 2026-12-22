@@ -1,0 +1,23 @@
+// STE-NOV-3: the text of "Povratne informacije" (the student's feedback through the versions of one work).
+export const feedbackHistoryText = {
+  title: "Povratne informacije",
+  intro: "Sve što je nastavnik napisao o ovom radu, po verzijama koje ste predali.",
+  loading: "Učitavanje povratnih informacija…",
+  unavailable: "Povratne informacije trenutačno nisu dostupne. To ne znači da ih nema.",
+  retry: "Pokušaj ponovno",
+  signedOut: "Prijava je istekla.",
+  signIn: "Prijavi se ponovno",
+  empty: "Rad još nije predan i nastavnik još nije poslao povratnu informaciju.",
+  version: "Verzija {n}, predana {date}",
+  afterDeadline: "Predano nakon roka.",
+  withdrawn: "Predaja povučena {date}.",
+  noFeedback: "Za ovu verziju još nema povratne informacije.",
+  beforeFirst: "Prije prve predaje",
+  returned: "Vraćeno na doradu {date}",
+  due: "Rok za doradu: {date}",
+  noDue: "Rok za doradu nije zadan.",
+  assessment: "Objavljena procjena {date}",
+  corrected: "Procjena je ispravljena.",
+  noComment: "Procjena je objavljena bez komentara.",
+  back: "Natrag na rad",
+} as const;
