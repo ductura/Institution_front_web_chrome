@@ -3,7 +3,8 @@
 // bounds mirror the contract's; the server checks everything again and stays the authority. Nothing is cut silently.
 export { base64Of, bytesOf, sha256Hex, sizeHr } from "../attachments/model";
 
-export const LIMITS = { bytes: 16 * 1024 * 1024, versions: 100, title: 200, summary: 500, fileName: 255 } as const;
+/** The contract's bounds: 16 MiB per file, 8 MiB per separate picture, 512 KiB per SVG in either place. */
+export const LIMITS = { bytes: 16 * 1024 * 1024, previewBytes: 8 * 1024 * 1024, svgBytes: 512 * 1024, versions: 100, title: 200, summary: 500, fileName: 255 } as const;
 
 export const FILE_TYPES = { dwg: "image/vnd.dwg", dxf: "image/vnd.dxf", svg: "image/svg+xml", pdf: "application/pdf", png: "image/png" } as const;
 export const PREVIEW_TYPES = { svg: "image/svg+xml", pdf: "application/pdf", png: "image/png" } as const;
@@ -74,19 +75,23 @@ export const extensionOf = (name: string): string => {
   return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
 };
 
-export type FileProblem = "noFile" | "emptyFile" | "tooLarge" | "type" | "fileName";
+/** A DWG or DXF is always sent with a picture; a PDF, PNG or SVG is its own picture and takes none (the server answers 422 otherwise). */
+export const needsPreview = (fileName: string): boolean => ["dwg", "dxf"].includes(extensionOf(fileName.trim()));
 
-function check(file: { readonly name: string; readonly size: number } | null, types: Record<string, string>): FileProblem | null {
+export type FileProblem = "noFile" | "emptyFile" | "tooLarge" | "svgTooLarge" | "type" | "fileName";
+
+function check(file: { readonly name: string; readonly size: number } | null, types: Record<string, string>, bytes: number): FileProblem | null {
   if (file === null) return "noFile";
   const name = file.name.trim();
   if (name === "" || name === "." || name === ".." || name.length > LIMITS.fileName || /[\\/]/.test(name) || /[\u0000-\u001f\u007f]/.test(name)) return "fileName";
   if (!(extensionOf(name) in types)) return "type";
   if (file.size === 0) return "emptyFile";
-  return file.size > LIMITS.bytes ? "tooLarge" : null;
+  if (extensionOf(name) === "svg" && file.size > LIMITS.svgBytes) return "svgTooLarge";
+  return file.size > bytes ? "tooLarge" : null;
 }
 
-export const fileProblem = (file: { readonly name: string; readonly size: number } | null): FileProblem | null => check(file, FILE_TYPES);
-export const previewProblem = (file: { readonly name: string; readonly size: number } | null): FileProblem | null => check(file, PREVIEW_TYPES);
+export const fileProblem = (file: { readonly name: string; readonly size: number } | null): FileProblem | null => check(file, FILE_TYPES, LIMITS.bytes);
+export const previewProblem = (file: { readonly name: string; readonly size: number } | null): FileProblem | null => check(file, PREVIEW_TYPES, LIMITS.previewBytes);
 
 export type FormProblem = "title" | "titleLong" | "summary" | "summaryLong";
 

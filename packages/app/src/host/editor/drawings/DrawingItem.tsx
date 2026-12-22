@@ -41,11 +41,14 @@ function Action({ look, busy = false, expanded, onClick, children }: { look: Ite
 function Preview({ drawing, version, preview, onSignedOut }: { drawing: Drawing; version: Version } & Pick<ItemProps, "preview" | "onSignedOut">) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"loading" | "none" | "image">("loading");
+  // The pages pass a new function on every render; the picture is read again only for another version.
+  const signedOut = useRef(onSignedOut);
+  useEffect(() => { signedOut.current = onSignedOut; }, [onSignedOut]);
   useEffect(() => {
     let live = true;
     const draw = async (): Promise<void> => {
       const read = await preview(version.versionId);
-      if (read.kind === "signedOut") { if (live) onSignedOut(); return; }
+      if (read.kind === "signedOut") { if (live) signedOut.current(); return; }
       const image = await previewImage(read, version);
       if (!live) return;
       if (image === null) return setState("none");
@@ -66,7 +69,7 @@ function Preview({ drawing, version, preview, onSignedOut }: { drawing: Drawing;
     setState("loading");
     draw().catch(() => { if (live) setState("none"); });
     return () => { live = false; };
-  }, [preview, version, onSignedOut]);
+  }, [preview, version]);
   return <>
     {state === "loading" && <p className={styles.message} role="status">{t.previewLoading}</p>}
     {state === "none" && <p className={styles.message} role="status">{t.previewNone}</p>}
@@ -84,7 +87,7 @@ export function DrawingItem({ drawing, file, preview, onSignedOut, look, action,
     if (busy !== null) return;
     setBusy(v.versionId);
     setNote(null);
-    const outcome = await saveOriginal(await file(v.versionId), save);
+    const outcome = await saveOriginal(await file(v.versionId), v, save);
     setBusy(null);
     if (outcome === "signedOut") return onSignedOut();
     if (outcome === "mismatch") setNote(t.downloadMismatch);

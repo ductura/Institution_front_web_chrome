@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { drawing, version } from "./fixtures";
-import { describe as form, fileProblem, latest, parseDrawing, parseDrawings, previewProblem } from "./model";
+import { describe as form, fileProblem, latest, needsPreview, parseDrawing, parseDrawings, previewProblem } from "./model";
 
 describe("drawings model", () => {
   it("reads a drawing with its versions and picks the newest by number", () => {
@@ -29,6 +29,17 @@ describe("drawings model", () => {
     expect(fileProblem({ name: "../a.dwg", size: 1 })).toBe("fileName");
     expect(previewProblem({ name: "a.dwg", size: 1 })).toBe("type");
     expect(previewProblem({ name: "a.png", size: 1 })).toBeNull();
+  });
+  it("holds the contract's bounds: 16 MiB a file, 8 MiB a separate picture, 512 KiB an SVG", () => {
+    const MIB = 1024 * 1024;
+    expect(fileProblem({ name: "a.pdf", size: 16 * MIB })).toBeNull();
+    expect(fileProblem({ name: "a.svg", size: MIB / 2 })).toBeNull();
+    expect(fileProblem({ name: "A.SVG", size: MIB / 2 + 1 })).toBe("svgTooLarge");
+    expect(previewProblem({ name: "a.pdf", size: 8 * MIB })).toBeNull();
+    expect(previewProblem({ name: "a.pdf", size: 8 * MIB + 1 })).toBe("tooLarge");
+    expect(previewProblem({ name: "a.svg", size: MIB / 2 + 1 })).toBe("svgTooLarge");
+    expect(previewProblem(null)).toBe("noFile");
+    expect(["a.dwg", "A.DXF ", "a.pdf", "a.png", "a.svg", "dwg"].map(needsPreview)).toEqual([true, true, false, false, false, false]);
   });
   it("requires a title for a new drawing and a note for a version, and never cuts a long one", () => {
     expect(form({ title: " ", summary: "", summaryRequired: false })).toEqual({ ok: false, problem: "title" });

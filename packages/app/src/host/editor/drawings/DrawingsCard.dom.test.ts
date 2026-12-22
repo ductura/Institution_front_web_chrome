@@ -73,9 +73,15 @@ const type = async (el: HTMLInputElement | null, value: string) => {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el!.dispatchEvent(new Event("input", { bubbles: true })); });
 };
 const pick = async (el: HTMLInputElement | null, file: File) => {
+  if (el === null) throw new Error("no file field");
   Object.defineProperty(el, "files", { value: [file], configurable: true });
   await act(async () => { el!.dispatchEvent(new Event("change", { bubbles: true })); });
 };
+const files = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>("input[type=file]")];
+/** A file of a given size without its bytes. */
+const sized = (name: string, size: number) => Object.defineProperty(new File(["x"], name), "size", { value: size });
+/** The main file and, for a DWG or DXF, the picture whose field appears after it. */
+const pickBoth = async (host: HTMLElement, main: File, picture = new File(["xyz"], "tlocrt.png")) => { await pick(files(host)[0] ?? null, main); await pick(files(host)[1] ?? null, picture); };
 const submit = async (host: HTMLElement) => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await settle(); };
 
 describe("Crteži card", () => {
@@ -140,6 +146,19 @@ describe("Crteži card", () => {
     expect(preview).not.toHaveBeenCalled();
   });
 
+  it("reads the open picture once, however often the page draws itself again with a new handler", async () => {
+    stubCanvas();
+    const { port } = fakePort([ready(pictured())]);
+    const preview = vi.fn(async () => pngRead());
+    const live = { ...port, preview };
+    const host = await mount(live);
+    await click(button(host, t.showPreview));
+    await act(async () => { root?.render(h(DrawingsCard, { assignmentId: ASSIGNMENT, port: live, onSignedOut: () => {} })); });
+    expect(host.querySelector("canvas")?.hidden).toBe(false);
+    await settle();
+    expect(preview).toHaveBeenCalledTimes(1);
+  });
+
   it("closes the window with its own button", async () => {
     const host = await mount(fakePort([ready(drawing())]).port);
     expect(host.querySelector("dialog")).not.toBeNull();
@@ -174,9 +193,7 @@ describe("Crteži card", () => {
     const { port, calls } = fakePort([ready(), ready(drawing())], [{ kind: "ok", drawing: drawing(), created: true }]);
     const host = await mount(port);
     await click(button(host, t.add));
-    const inputs = host.querySelectorAll<HTMLInputElement>("input[type=file]");
-    await pick(inputs[0]!, new File(["a,b"], "izmisljeni-tlocrt.dwg"));
-    await pick(inputs[1]!, new File(["xyz"], "tlocrt.png"));
+    await pickBoth(host, new File(["a,b"], "izmisljeni-tlocrt.dwg"));
     await type(field(host, t.form.titleField), "Tlocrt prizemlja");
     await submit(host);
     expect(calls.add).toEqual([[ASSIGNMENT, "Tlocrt prizemlja", null, { fileName: "izmisljeni-tlocrt.dwg", contentBase64: "YSxi", previewBase64: "eHl6" }]]);
@@ -188,16 +205,14 @@ describe("Crteži card", () => {
     const { port, calls } = fakePort([ready()]);
     const host = await mount(port);
     await click(button(host, t.add));
-    const inputs = host.querySelectorAll<HTMLInputElement>("input[type=file]");
-    await pick(inputs[0]!, new File(["x"], "skripta.exe"));
+    await pick(files(host)[0]!, new File(["x"], "skripta.exe"));
     await type(field(host, t.form.titleField), "Crtež");
     await submit(host);
     expect(host.textContent).toContain(t.errors.type);
-    await pick(inputs[0]!, new File(["a,b"], "a.dwg"));
-    await pick(inputs[1]!, new File(["x"], "b.dwg"));
+    await pickBoth(host, new File(["a,b"], "a.dwg"), new File(["x"], "b.dwg"));
     await submit(host);
     expect(host.textContent).toContain(t.errors.previewType);
-    await pick(inputs[1]!, new File(["xyz"], "b.png"));
+    await pick(files(host)[1]!, new File(["xyz"], "b.png"));
     await type(field(host, t.form.titleField), " ");
     await submit(host);
     expect(host.textContent).toContain(t.errors.title);
@@ -208,20 +223,91 @@ describe("Crteži card", () => {
     const { port, calls } = fakePort([ready(drawing()), ready(drawing())], [{ kind: "ok", drawing: drawing(), created: true }]);
     const host = await mount(port);
     await click(button(host, t.addVersion));
-    await pick(host.querySelector<HTMLInputElement>("input[type=file]"), new File(["a,b"], "izmisljeni-tlocrt.dwg"));
+    await pickBoth(host, new File(["a,b"], "izmisljeni-tlocrt.dwg"));
     await submit(host);
     expect(host.textContent).toContain(t.errors.summary);
     expect(calls.addVersion).toHaveLength(0);
     await type(field(host, t.form.summary), "Dodana kota");
     await submit(host);
-    expect(calls.addVersion).toEqual([[DRAWING, 2, "Dodana kota", { fileName: "izmisljeni-tlocrt.dwg", contentBase64: "YSxi", previewBase64: null }]]);
+    expect(calls.addVersion).toEqual([[DRAWING, 2, "Dodana kota", { fileName: "izmisljeni-tlocrt.dwg", contentBase64: "YSxi", previewBase64: "eHl6" }]]);
+  });
+
+  // work-drawings-v1, "Prijenos": a DWG or DXF without a picture is a 422, and so is a PDF, PNG or SVG with one.
+  it.each(["a.dwg", "A.DXF"])("asks for the picture of %s and sends nothing without it, for a drawing and for a version", async (name) => {
+    for (const open of [t.add, t.addVersion]) {
+      const { port, calls } = fakePort([ready(drawing())], [{ kind: "ok", drawing: drawing(), created: true }]);
+      const host = await mount(port);
+      await click(button(host, open));
+      expect(files(host)).toHaveLength(1);
+      await pick(files(host)[0]!, new File(["a,b"], name));
+      expect(field(host, t.form.preview)?.required).toBe(true);
+      if (open === t.add) await type(field(host, t.form.titleField), "Tlocrt");
+      await type(field(host, t.form.summary), "Dodana kota");
+      await submit(host);
+      expect(host.querySelector("form [role=alert]")?.textContent).toBe(t.errors.previewMissing);
+      expect([calls.add, calls.addVersion]).toEqual([[], []]);
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+    }
+  });
+
+  it.each(["a.pdf", "a.png", "a.svg"])("%s is its own picture: no field for one, and a picture chosen earlier is not sent", async (name) => {
+    const { port, calls } = fakePort([ready()], [{ kind: "ok", drawing: drawing(), created: true }]);
+    const host = await mount(port);
+    await click(button(host, t.add));
+    await pickBoth(host, new File(["a,b"], "a.dwg"));
+    await pick(files(host)[0]!, new File(["a,b"], name));
+    expect(field(host, t.form.preview) ?? null).toBeNull();
+    expect(files(host)).toHaveLength(1);
+    await type(field(host, t.form.titleField), "Tlocrt");
+    await submit(host);
+    expect(calls.add).toEqual([[ASSIGNMENT, "Tlocrt", null, { fileName: name, contentBase64: "YSxi", previewBase64: null }]]);
+  });
+
+  it("forgets the picture when the file changes to one without it and back", async () => {
+    const { port, calls } = fakePort([ready()]);
+    const host = await mount(port);
+    await click(button(host, t.add));
+    await pickBoth(host, new File(["a,b"], "a.dwg"));
+    await pick(files(host)[0]!, new File(["a,b"], "a.pdf"));
+    await pick(files(host)[0]!, new File(["a,b"], "a.dwg"));
+    await type(field(host, t.form.titleField), "Tlocrt");
+    await submit(host);
+    expect(host.textContent).toContain(t.errors.previewMissing);
+    expect(calls.add).toHaveLength(0);
+  });
+
+  it.each([
+    ["a picture over 8 MiB", sized("b.png", 8 * 1024 * 1024 + 1), t.errors.previewTooLarge],
+    ["an SVG picture over 512 KiB", sized("b.svg", 512 * 1024 + 1), t.errors.previewSvgTooLarge],
+    ["an empty picture", sized("b.png", 0), t.errors.previewEmpty],
+  ])("refuses %s before anything is sent and says so", async (_name, picture, text) => {
+    const { port, calls } = fakePort([ready()]);
+    const host = await mount(port);
+    await click(button(host, t.add));
+    await pickBoth(host, new File(["a,b"], "a.dwg"), picture);
+    await type(field(host, t.form.titleField), "Tlocrt");
+    await submit(host);
+    expect(host.querySelector("form [role=alert]")?.textContent).toBe(text);
+    expect(calls.add).toHaveLength(0);
+  });
+
+  it("refuses an SVG drawing over 512 KiB before anything is sent", async () => {
+    const { port, calls } = fakePort([ready()]);
+    const host = await mount(port);
+    await click(button(host, t.add));
+    await pick(files(host)[0]!, sized("a.svg", 512 * 1024 + 1));
+    await type(field(host, t.form.titleField), "Tlocrt");
+    await submit(host);
+    expect(host.querySelector("form [role=alert]")?.textContent).toBe(t.errors.svgTooLarge);
+    expect(calls.add).toHaveLength(0);
   });
 
   it("a conflict reloads the list and says so; another refusal keeps the form", async () => {
     const { port, calls } = fakePort([ready(drawing()), ready(drawing())], [{ kind: "refused", reason: "conflict" }]);
     const host = await mount(port);
     await click(button(host, t.addVersion));
-    await pick(host.querySelector<HTMLInputElement>("input[type=file]"), new File(["a,b"], "a.dwg"));
+    await pickBoth(host, new File(["a,b"], "a.dwg"));
     await type(field(host, t.form.summary), "Dodana kota");
     await submit(host);
     expect(calls.list).toBe(2);
@@ -232,7 +318,7 @@ describe("Crteži card", () => {
     act(() => root?.unmount());
     const host2 = await mount(other.port);
     await click(button(host2, t.addVersion));
-    await pick(host2.querySelector<HTMLInputElement>("input[type=file]"), new File(["a,b"], "a.dwg"));
+    await pickBoth(host2, new File(["a,b"], "a.dwg"));
     await type(field(host2, t.form.summary), "x");
     await submit(host2);
     expect(host2.textContent).toContain(t.errors.tooLargeServer);

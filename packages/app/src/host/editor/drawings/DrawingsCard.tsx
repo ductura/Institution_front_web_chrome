@@ -14,7 +14,7 @@ import { DrawingItem } from "./DrawingItem";
 import type { Save } from "./download";
 import styles from "./drawings.module.css";
 import { drawingsHr as t } from "./messages.hr";
-import { ACCEPT, LIMITS, PREVIEW_ACCEPT, base64Of, describe, fileProblem, nextVersion, previewProblem, type Drawing, type FileProblem } from "./model";
+import { ACCEPT, LIMITS, PREVIEW_ACCEPT, base64Of, describe, fileProblem, needsPreview, nextVersion, previewProblem, type Drawing, type FileProblem } from "./model";
 import { liveDrawingsPort, type DrawingsPort, type ListRead, type Upload, type WriteRefusal } from "./port";
 import { useShown } from "../attachments/use-shown";
 
@@ -39,7 +39,14 @@ const REFUSAL: Record<Exclude<WriteRefusal, "signedOut">, string> = {
   failed: t.errors.failed,
 };
 
-const fileText = (p: FileProblem, preview: boolean): string => (preview && p === "type" ? t.errors.previewType : t.errors[p]);
+const PREVIEW_TEXT: Record<FileProblem, string> = {
+  noFile: t.errors.previewMissing,
+  emptyFile: t.errors.previewEmpty,
+  tooLarge: t.errors.previewTooLarge,
+  svgTooLarge: t.errors.previewSvgTooLarge,
+  type: t.errors.previewType,
+  fileName: t.errors.previewFileName,
+};
 
 /** The card in the editor: its list is read once it is first on screen (useShown). */
 export function DrawingsCard(props: CardProps) {
@@ -125,6 +132,7 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
   const [summary, setSummary] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<File | null>(null);
+  const withPreview = file !== null && needsPreview(file.name);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileId = useId();
@@ -136,20 +144,26 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
   // The button that opened the form is gone with the list, so the first field takes the focus.
   useEffect(() => { form.current?.querySelector("input")?.focus(); }, []);
 
+  // A picture chosen for a DWG does not go with a PDF, PNG or SVG chosen after it.
+  const chooseFile = (next: File | null) => {
+    setFile(next);
+    if (next === null || !needsPreview(next.name)) setPreview(null);
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setError(null);
     const fp = fileProblem(file);
-    if (fp !== null) return setError(fileText(fp, false));
-    const pp = preview === null ? null : previewProblem(preview);
-    if (pp !== null) return setError(fileText(pp, true));
+    if (fp !== null) return setError(t.errors[fp]);
+    const pp = withPreview ? previewProblem(preview) : null;
+    if (pp !== null) return setError(PREVIEW_TEXT[pp]);
     const checked = describe({ title: adding ? title : null, summary, summaryRequired: !adding });
     if (!checked.ok) return setError(t.errors[checked.problem]);
     setBusy(true);
     let upload: Upload;
     try {
-      upload = { fileName: (file as File).name.trim(), contentBase64: await bytesOfFile(file as File), previewBase64: preview === null ? null : await bytesOfFile(preview) };
+      upload = { fileName: (file as File).name.trim(), contentBase64: await bytesOfFile(file as File), previewBase64: !withPreview || preview === null ? null : await bytesOfFile(preview) };
     } catch {
       setBusy(false);
       return setError(t.errors.read);
@@ -166,14 +180,14 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
       {adding && <OglField name={t.form.titleField}><input type="text" value={title} required disabled={busy} onChange={(e) => setTitle(e.currentTarget.value)} /></OglField>}
       <div className={`${oglStyles.field} ${styles.file}`}>
         <span><label htmlFor={fileId}>{t.form.file}</label></span>
-        <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`} onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
+        <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`} onChange={(e) => chooseFile(e.currentTarget.files?.[0] ?? null)} />
         <small className={oglStyles.note} id={`${fileId}-hint`}>{t.form.fileHint}</small>
       </div>
-      <div className={`${oglStyles.field} ${styles.file}`}>
+      {withPreview && <div className={`${oglStyles.field} ${styles.file}`}>
         <span><label htmlFor={previewId}>{t.form.preview}</label></span>
-        <FileInput id={previewId} accept={PREVIEW_ACCEPT} disabled={busy} aria-describedby={`${previewId}-hint`} onChange={(e) => setPreview(e.currentTarget.files?.[0] ?? null)} />
+        <FileInput id={previewId} accept={PREVIEW_ACCEPT} required disabled={busy} aria-describedby={`${previewId}-hint`} onChange={(e) => setPreview(e.currentTarget.files?.[0] ?? null)} />
         <small className={oglStyles.note} id={`${previewId}-hint`}>{t.form.previewHint}</small>
-      </div>
+      </div>}
       <OglField name={t.form.summary}><input type="text" value={summary} required={!adding} disabled={busy} aria-describedby={summaryId} onChange={(e) => setSummary(e.currentTarget.value)} /></OglField>
       <small className={oglStyles.note} id={summaryId}>{t.form.summaryHint}</small>
       <p className={oglStyles.error} role="alert">{error ?? ""}</p>

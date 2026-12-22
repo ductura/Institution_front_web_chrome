@@ -58,14 +58,16 @@ describe("drawings port", () => {
     const file = await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), contentBase64: "YSxi" }, sent)).file(V2);
     expect(sent[0]?.url).toBe(`http://ductura.test/api/v1/work-drawing-versions/${V2}/file`);
     const saved: { name: string; size: number }[] = [];
-    expect(await saveOriginal(file, (blob, name) => saved.push({ name, size: blob.size }))).toBe("saved");
+    expect(await saveOriginal(file, version(2), (blob, name) => saved.push({ name, size: blob.size }))).toBe("saved");
     expect(saved).toEqual([{ name: "izmisljeni-tlocrt.dwg", size: 3 }]);
     const tampered = await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), contentBase64: "YSxj" })).file(V2);
     const none: unknown[] = [];
-    expect(await saveOriginal(tampered, () => none.push(1))).toBe("mismatch");
+    expect(await saveOriginal(tampered, version(2), () => none.push(1))).toBe("mismatch");
+    // The same bytes under another version are not the original that was asked for.
+    expect(await saveOriginal(file, version(1), () => none.push(1))).toBe("mismatch");
     expect(none).toEqual([]);
-    expect(await saveOriginal({ kind: "unavailable" })).toBe("failed");
-    expect(await saveOriginal({ kind: "signedOut" })).toBe("signedOut");
+    expect(await saveOriginal({ kind: "unavailable" }, version(2))).toBe("failed");
+    expect(await saveOriginal({ kind: "signedOut" }, version(2))).toBe("signedOut");
     const preview = await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), previewBase64: "eHl6" }, sent)).preview(V2);
     expect(sent[1]?.url).toBe(`http://ductura.test/api/v1/work-drawing-versions/${V2}/preview`);
     // A PNG header of 4 by 3: the size is read before anything is decoded.
