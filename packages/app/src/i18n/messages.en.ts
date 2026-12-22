@@ -457,6 +457,7 @@ export const stageVersionsEn: StageVersionsText = {
       notFound: "The work or the file was not found.",
       expired: "The review has expired. Review the versions again.",
       unavailable: "Reading from the cloud is not available right now. You can upload a file.",
+      unknown: "It is not known whether the versions were read from the cloud. Try again: the same versions will not be read in twice.",
     },
   },
   notices: {
@@ -466,6 +467,7 @@ export const stageVersionsEn: StageVersionsText = {
     tooLarge: "The file is larger than 2 MB.",
     empty: "The file contains no text.",
     unreadable: "The file cannot be read.",
+    unknown: "It is not known whether the file was uploaded. Try again: the same file will not be uploaded twice.",
     notAllowed: "The work has been submitted, so new versions can no longer be uploaded.",
     expired: "The preview has expired. Upload the file again.",
     signedOut: "Your sign-in has expired. Please sign in again.",

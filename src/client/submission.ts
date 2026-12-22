@@ -39,6 +39,7 @@
  * the contract's.
  */
 
+import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import { browserTransport, createApi, errorBody, RESPONSES, type ApiOptions, type ApiResult } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 
@@ -88,7 +89,7 @@ export type SubmitInput = { readonly assignmentId: string; readonly documentId: 
 /** TODO(ugovor): the transport of a route that is not in the published contract yet. */
 export type LocalCall = (
   id: "student.submission.get" | "student.assignment-requirements.get" | "student.submission-notes.get" | "student.submission-notes.post",
-  input: { readonly params: { readonly assignmentId: string }; readonly body?: { readonly assignmentId: string; readonly text: string } },
+  input: { readonly params: { readonly assignmentId: string }; readonly body?: { readonly assignmentId: string; readonly text: string; readonly requestKey?: string } },
 ) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -391,12 +392,16 @@ export function readNotes(local: LocalCall, assignmentId: string): Promise<Read<
 /**
  * student.submission-notes.post (TODO(ugovor)): append only. Text that is
  * blank or over 600 characters is not sent (`greska` invalid), the same
- * outcome as the server's 422.
+ * outcome as the server's 422. The same text after a lost answer goes with the
+ * same requestKey (ARH-S9b), so the note is not added twice.
  */
 export async function addNote(
   local: LocalCall, assignmentId: string, text: string,
 ): Promise<Read<{ kind: "added"; note: SubmissionNote }>> {
   if (!matchesSchema(NOTE_TEXT, text) || text.trim() === "") return { kind: "greska", code: "invalid" };
   const call: Parameters<LocalCall> = ["student.submission-notes.post", { params: { assignmentId }, body: { assignmentId, text } }];
-  return readLocal(local, call, NOTE_ADDED, [200, 201], (body) => ({ kind: "added", note: (body as { note: SubmissionNote }).note }), true);
+  const keyed: LocalCall = (id, input) => answerWithKey(`student.submission-notes.post:${assignmentId}`, { text },
+    (requestKey) => local(id, { ...input, body: { assignmentId, text, requestKey } }),
+    { expected: (answer) => [200, 201].includes(answer.status) && matchesSchema(NOTE_ADDED, answer.body) });
+  return readLocal(keyed, call, NOTE_ADDED, [200, 201], (body) => ({ kind: "added", note: (body as { note: SubmissionNote }).note }), true);
 }

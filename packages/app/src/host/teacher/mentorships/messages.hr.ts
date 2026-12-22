@@ -118,6 +118,7 @@ export const mentorPlanText = {
     notFound: "Rad više nije dostupan.",
     invalid: "Etapa nije ispravna. Provjerite naziv i rok pa pokušajte ponovno.",
     unknown: "Nije poznato je li promjena zabilježena. Osvježite prikaz prije novog pokušaja. Ono što ste upisali je sačuvano.",
+    addUnknown: "Nije poznato je li etapa dodana. Pokušajte ponovno: ista se etapa neće dodati dvaput. Ono što ste upisali je sačuvano.",
   },
   agreed: {
     title: "Dogovoreno na konzultacijama",
