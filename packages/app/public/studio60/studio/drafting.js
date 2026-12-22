@@ -119,21 +119,28 @@ function alternatives(c){
     ${blocks.map(b=>pairRow(c,d,u,b)).join('')}
   </div>`;
 }
+const privateGoals=c=>c.privateReview&&c.teacher&&!c.imported;
 function pledges(c){
-  const [d,u]=state(c),b=current(c,u),can=student(c),selected=d.pledges.find(a=>a.id===u.edit?.id);
+  const [d,u]=state(c),b=current(c,u),personal=privateGoals(c),can=student(c)||personal,selected=d.pledges.find(a=>a.id===u.edit?.id);
   if(!b)return empty(c.privateReview&&c.teacher&&!c.imported?'Za usporedbu najave i nalaza potreban je tekst rada.':'Dodaj odlomak u uvod pa poveži najavu s nalazom.');
   const complete=p=>p.closed&&[p.start,p.finding,p.end].every(id=>by(c,id));
   const open=d.pledges.filter(p=>!complete(p)),list=u.onlyOpen?open:d.pledges;
   const refs=[['start','Najava u uvodu','Flag'],['finding','Nalaz','ChartNoAxesColumn'],['end','Zaključak','CheckCheck']];
   const draft=u.edit?.draft||selected||{start:b.id};
+  const choices=k=>{
+    const options=opts(c,k!=='start'?'Još nije povezano':'');
+    if(personal&&draft[k]&&!by(c,draft[k]))options[draft[k]]='Odlomak više nije dostupan';
+    return options;
+  };
   return `<div class="df-zone d-stack">
+    ${personal?'<p class="d-note">Veze su privatne. Tekst rada ostaje neizmijenjen.</p>':''}
     <div class="d-between">${row(status('Otvoreno · '+open.length),status('Zatvoreno · '+(d.pledges.length-open.length),true),btn('only-open',u.onlyOpen?'Prikaži sve':'Samo otvoreno','Filter','quiet'))}
       ${can&&!u.edit?btn('new-goal','Poveži najavu','Plus','primary'):''}</div>
     ${can&&u.edit?`<div class="d-card d-stack df-edit">
       ${field('df-name','Najava ili istraživačko pitanje',draft.name||'','Što se u uvodu najavljuje?','text','maxlength="400"')}
-      ${refs.map(([k,t])=>`<div>${select('df-'+k,t,opts(c,k!=='start'?'Još nije povezano':''),draft[k]||'')}
+      ${refs.map(([k,t])=>`<div>${select('df-'+k,t,choices(k),draft[k]||'')}
         <div class="df-preview d-quote" data-hint="${k}">${h(by(c,draft[k])?.text)}</div></div>`).join('')}
-      ${row(btn('save-goal','Spremi veze','Link2','primary'),btn('cancel','Odustani','X','quiet'))}
+      ${row(btn('save-goal',personal?'Spremi privatno':'Spremi veze','Link2','primary'),btn('cancel','Odustani','X','quiet'))}
     </div>`:''}
     ${list.map(p=>`<section class="d-card d-stack">
       <div class="d-between"><h2>${h(p.name)}</h2>${status(complete(p)?'Zatvoreno':'Otvoreno',!!complete(p))}</div>
@@ -285,7 +292,7 @@ function parkTarget(c,item){
 function action(c,command,el){
   if(!command.startsWith('df-'))return;
   const [d,u]=state(c),id=el.dataset.id,cmd=command.slice(3),b=by(c,id),goal=d.pledges.find(q=>q.id===id);
-  const item=d.shelf.find(x=>x.id===id);
+  const item=d.shelf.find(x=>x.id===id),personal=privateGoals(c),canLink=student(c)||personal;
   const confirm=(kind,key=id)=>u.confirm?.kind===kind&&u.confirm.id===key;
   const stop=msg=>c.toast(msg);
   const redraw=(msg,seek)=>{delete u.confirm;u.seek=seek;if(c.privateReview&&!msg)return c.redraw();c.refresh(msg)};
@@ -296,12 +303,43 @@ function action(c,command,el){
       if(b){c.pick(b.id);return c.go(cmd==='map'?'map':'defense',{block:b.id})}
       return;
     case 'glossary':return c.go('glossary');
-    case 'cancel':delete u.edit;return redraw();
+    case 'cancel':
+      if(personal&&u.confirm?.kind==='remove-goal')return redraw();
+      if(personal&&u.edit)u.goalDrafts?.delete(u.edit.id);
+      delete u.edit;return redraw();
     case 'whole':u.whole=!u.whole;return redraw();
     case 'diff':u.diff=!u.diff;return redraw();
     case 'only-open':u.onlyOpen=!u.onlyOpen;return redraw();
     case 'item':if(item){u.item=item.id;return redraw(undefined,'extract')}return;
     case 'past':u.past=!u.past;delete u.item;return redraw();
+    case 'new-goal':case 'edit-goal':
+      if(!canLink||cmd==='edit-goal'&&!goal)return;
+      u.edit={id:goal?.id,draft:personal?u.goalDrafts?.get(goal?.id):undefined};
+      return redraw(undefined,'edit');
+    case 'save-goal':{
+      if(!u.edit||!canLink)return;
+      const patch=Object.fromEntries(['name','start','finding','end'].map(k=>[k,get(c,k)]));
+      if(!patch.name||!by(c,patch.start))return stop('Upiši najavu i odaberi odlomak iz uvoda.');
+      const parts=[patch.start,patch.finding,patch.end].filter(Boolean);
+      if(parts.some(id=>!by(c,id))||new Set(parts).size!==parts.length)return stop('Odaberi različite odlomke za uvod, nalaz i zaključak.');
+      const old=d.pledges.find(p=>p.id===u.edit.id);
+      if(old){
+        if(['start','finding','end','name'].some(k=>old[k]!==patch[k]))old.closed=false;
+        Object.assign(old,patch);
+      }else d.pledges.unshift({id:c.uid(),...patch,closed:false});
+      if(personal)u.goalDrafts?.delete(u.edit.id);
+      delete u.edit;u.onlyOpen=false;return redraw(personal?'Veze su spremljene privatno.':'Najava je spremljena.');
+    }
+    case 'remove-goal':
+      if(goal&&personal){u.confirm={kind:cmd,id};u.seek='confirm';return c.redraw()}
+      if(goal&&student(c))return request('remove-goal');
+      return;
+    case 'delete-goal':
+      if(!goal||!confirm('remove-goal')||!canLink)return;
+      d.pledges=d.pledges.filter(p=>p.id!==goal.id);
+      if(personal)u.goalDrafts?.delete(goal.id);
+      if(!personal||u.edit?.id===goal.id)delete u.edit;
+      return redraw('Najava je uklonjena. Odlomci ostaju u radu.');
     case 'resolve':{
       if(!goal||c.imported)return;
       if(![goal.start,goal.finding,goal.end].every(key=>by(c,key)))return stop('Poveži sva tri odlomka.');
@@ -353,25 +391,6 @@ function action(c,command,el){
       const saved=writePair(c,d,u,b);saved.base=value;saved.applied=p.pick;
       record(c,'Student je primijenio inačicu '+p.pick,id);c.pick(id);return redraw('Odlomak je ažuriran.');
     }
-    case 'new-goal':case 'edit-goal':
-      u.edit={id:goal?.id};return redraw(undefined,'edit');
-    case 'save-goal':{
-      if(!u.edit)return;
-      const patch=Object.fromEntries(['name','start','finding','end'].map(k=>[k,get(c,k)]));
-      if(!patch.name||!by(c,patch.start))return stop('Upiši najavu i odaberi odlomak iz uvoda.');
-      const parts=[patch.start,patch.finding,patch.end].filter(Boolean);
-      if(parts.some(id=>!by(c,id))||new Set(parts).size!==parts.length)return stop('Odaberi različite odlomke za uvod, nalaz i zaključak.');
-      const old=d.pledges.find(p=>p.id===u.edit.id);
-      if(old){
-        if(['start','finding','end','name'].some(k=>old[k]!==patch[k]))old.closed=false;
-        Object.assign(old,patch);
-      }else d.pledges.unshift({id:c.uid(),...patch,closed:false});
-      delete u.edit;u.onlyOpen=false;return redraw('Najava je spremljena.');
-    }
-    case 'remove-goal':if(goal)return request('remove-goal');return;
-    case 'delete-goal':
-      if(!goal||!confirm('remove-goal'))return;
-      d.pledges=d.pledges.filter(p=>p.id!==goal.id);delete u.edit;return redraw('Najava je uklonjena. Odlomci ostaju u radu.');
     case 'save-language':{
       const v=u.language||d.language;
       if(!v.hr.trim()&&!v.en.trim()&&!d.language.hr&&!d.language.en)return stop('Najprije upiši sažetak.');
@@ -461,6 +480,11 @@ function mount(c){
         const n=c.blocks.indexOf(b)+1;
         u.review.set(id,{side:get(c,'side-'+n),text:root.querySelector('#df-note-'+n).value});
       }
+    }
+    if(privateGoals(c)&&u.edit&&f.closest('.df-edit')){
+      const draft=Object.fromEntries(['name','start','finding','end'].map(k=>[k,root.querySelector('#df-'+k).value]));
+      u.edit.draft=draft;
+      (u.goalDrafts??=new Map()).set(u.edit.id,draft);
     }
     if(!student(c))return;
     if(f.dataset.lang){

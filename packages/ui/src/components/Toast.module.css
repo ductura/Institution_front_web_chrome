@@ -65,24 +65,23 @@
   max-width: calc(100vw - 32px);
 }
 
-/* A toast rises 8 px into place from its foot, 220 ms (DIZAJN-PRAVILA §1); in the flow of a page it only fades. */
+/* Keep inline messages and urgent errors in place. Never delay their live announcements. */
 @media (prefers-reduced-motion: no-preference) {
-  :global(:root:not([data-editor-look])) .toast {
-    transform-origin: 50% 100%;
-    animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  :global(:root:not([data-editor-look], [data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .toast {
+    animation: toast-fade var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
   }
 
-  :global(:root:not([data-editor-look])) .inline .toast {
-    animation-name: toast-fade;
+  :global(:root:not([data-editor-look], [data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .region:not(.inline) .toast:not([data-tone="error"]) {
+    animation-name: toast-in;
   }
 }
 
 @keyframes toast-in {
-  from { opacity: 0; translate: 0 8px; scale: 0.97; }
+  from { opacity: .6; translate: 0 5px; }
 }
 
 @keyframes toast-fade {
-  from { opacity: 0; }
+  from { opacity: .8; }
 }
 
 /* The text says it is an error; the edge only points at it. */

@@ -4,7 +4,8 @@ import type { TermsCall } from "./model";
 import { hostOf, confirmProposal, parseProposal, readProposals, rejectProposal, groupedHash } from "./proposals";
 
 import { proposal } from "./proposals.fixture";
-const answer = (status: number, body: unknown = {}): TermsCall => async () => (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" });
+import { stubCall } from "../../shared/api-call-stub";
+const answer = (status: number, body: unknown = {}): TermsCall => stubCall<TermsCall>(async () => (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" }));
 
 describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: parsing", () => {
   it("accepts a complete proposal and a written window with its parent", () => {
@@ -52,7 +53,7 @@ describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: decisions", () => {
   });
   it("sends the id as the path parameter and no body", async () => {
     const seen: unknown[] = [];
-    await rejectProposal(async (op, input) => { seen.push(op, input); return { ok: true, status: 204, body: null }; }, id);
+    await rejectProposal(stubCall<TermsCall>(async (op, input) => { seen.push(op, input); return { ok: true, status: 204, body: null }; }), id);
     expect(seen).toEqual(["institution.faculty-exam-term-proposals.reject.post", { params: { proposalId: id } }]);
   });
 });

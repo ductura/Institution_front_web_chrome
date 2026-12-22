@@ -193,3 +193,45 @@ describe("ED-86: shownFor, the dialog's view of the server's version as it was r
     expect(shown.kind).toBe("ready");
   });
 });
+
+describe("v5 conflict details", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const imageId = "22222222-2222-4222-8222-222222222222";
+  const draft = (text = "Dva sata", paragraph = {}, image = {}) => ({
+    schemaVersion: 5, sources: [], nodes: [
+      { type: "paragraph", id, children: [{ type: "text", text, marks: [] }], ...paragraph },
+      { type: "image", id: imageId, widthPercent: 50, align: "center", landscape: false, ...image },
+    ],
+  });
+  const compare = (server: ReturnType<typeof draft>, device = draft()) => {
+    const shown = shownFor(server as never, device as never);
+    if (shown.kind !== "ready") throw new Error("expected ready");
+    return shown;
+  };
+  it("shows alignment and indent relative to paragraph defaults", () => {
+    expect(compare(draft(undefined, { align: "center", indent: 2 })).details).toEqual([
+      { block: 1, field: "align", local: "left", server: "center" },
+      { block: 1, field: "indent", local: "0", server: "2" },
+    ]);
+  });
+  it("matches a moved image by id and keeps both its width and alternative text", () => {
+    const server = draft(undefined, {}, { widthPercent: 75, alt: "Karta" });
+    server.nodes.reverse();
+    expect(compare(server).details).toEqual([
+      { block: 2, field: "width", local: "50%", server: "75%" },
+      { block: 2, field: "alt", local: "", server: "Karta" },
+    ]);
+  });
+  it("distinguishes spaces even if the word comparison has no changes", () => {
+    const shown = compare(draft("Dva  sata"));
+    expect(shown.parts.every((part) => part.kind === "same")).toBe(true);
+    expect(shown.details).toEqual([{ block: 1, field: "spacing", local: "Dva·sata", server: "Dva··sata" }]);
+  });
+  it("keeps the existing word comparison and skips unrelated blocks", () => {
+    const server = draft("Tri sata", { indent: 2 });
+    server.nodes[0]!.id = "33333333-3333-4333-8333-333333333333";
+    expect(compare(server).parts.map((part) => part.kind)).toEqual(["added", "removed", "same"]);
+    expect(compare(server).details).toEqual([]);
+    expect(compare(draft()).details).toEqual([]);
+  });
+});

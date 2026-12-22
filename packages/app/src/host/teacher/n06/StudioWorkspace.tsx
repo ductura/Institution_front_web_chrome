@@ -151,6 +151,16 @@ export default function StudioWorkspace(props: Props) {
       window.removeEventListener("beforeunload", warn);
     };
   }, [sync]);
+  // The app theme can change while Studio is open (e.g. "system" follows the OS).
+  useEffect(() => {
+    if (!visible) return;
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      channel.current?.postMessage({ type: "studio-theme", theme: root.dataset.theme });
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, [visible]);
   useEffect(() => {
     const modal = dialog.current;
     if (!modal) return;

@@ -1,0 +1,133 @@
+.version {
+  container: version / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.toolbar p { margin: 0; }
+.identity { min-width: 0; flex: 1 1 16rem; }
+.identity span { display: block; color: var(--ink-2); font: 450 var(--fs-sm)/1.45 var(--ff-ui); }
+.identity strong { display: block; margin-top: 3px; font: 550 1.1rem/1.35 var(--ff-ui); }
+.jump { border-block: 1px solid var(--rule-2); }
+.jump summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink);
+  font-weight: 550;
+}
+.jump summary::-webkit-details-marker { display: none; }
+.jump summary::after { content: "+"; color: var(--accent); font-size: 1.2rem; }
+.jump[open] summary::after { content: "−"; }
+.jump nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: 0 16px; padding-block-end: 8px; }
+.jump a { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); text-decoration: none; }
+.jump a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; color: var(--ink); }
+.version :is([tabindex="-1"],h2) { scroll-margin-block-start: 88px; }
+.version :is(input,textarea,select,fieldset,form,section,aside,label,legend,button) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.version :is(button,legend) { white-space: normal; }
+.editor > form { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.editor > form > aside { position: static; }
+.editor :is(section,aside) > h2, .notice h2 {
+  margin: 0 0 12px;
+  font: 480 1.6rem/1.18 var(--ff-display);
+  letter-spacing: -.025em;
+}
+.editor section > p { margin: 0 0 18px; color: var(--ink-2); }
+.editor fieldset > div { min-width: 0; }
+.editor fieldset > label { grid-template-columns: minmax(0,1fr); }
+.editor fieldset label:has(input[type="checkbox"]) { align-items: center; }
+.editor fieldset > fieldset { border-top: 1px solid var(--rule-2); padding-block-start: 14px; }
+.editor fieldset > fieldset > legend { padding-inline-end: 12px; }
+.editor :is(input:not([type="checkbox"]),textarea) { border-radius: var(--radius-control); border-color: var(--field-rule); background: var(--field); }
+.editor textarea { resize: vertical; line-height: 1.5; }
+.editor aside dl > div { padding-block-start: 14px; border-top: 1px solid var(--rule-2); }
+.editor aside dd p { margin: 4px 0; }
+.editor aside dd p:nth-of-type(odd) { font-size: var(--fs-sm); color: var(--ink-2); }
+.editor aside button[type="submit"] { margin-top: 14px; min-height: 44px; }
+.notice { display: grid; gap: 14px; }
+.notice :is(p,dl,dd) { margin: 0; }
+.notice dl { margin-top: 12px; }
+.notice dl > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3fr); gap: 16px; border-top: 1px solid var(--rule-2); padding-block: 12px; }
+.notice dt { color: var(--ink-2); }
+.settings { min-width: 0; border-top: 1px solid var(--rule-2); }
+.settings > details { border-bottom: 1px solid var(--rule-2); }
+.settings > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  list-style: none;
+  gap: 12px;
+  color: var(--ink);
+  font-weight: 550;
+  cursor: pointer;
+}
+.settings > details > summary::-webkit-details-marker { display: none; }
+.settings > details > summary::after { content: "+" / ""; font: 500 1.25rem var(--ff-ui); color: var(--accent); }
+.settings > details[open] > summary::after { content: "−" / ""; }
+.settings > details > div { padding-block: 12px 24px; }
+.toolbar > p { color: var(--ink-2); }
+.toolbar > a { display: inline-flex; min-height: 44px; align-items: center; }
+.version summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.editor > form > section { border-bottom: 0; padding-bottom: 0; }
+.editor > form > aside { border-bottom: 0; }
+.editor > form > section > h2 { font-size: 1.3rem; margin-bottom: 6px; }
+.editor > form > section > fieldset > :is(label, div > label) { font-weight: 450; }
+.editor > form > section > fieldset > label textarea { min-height: 72px; }
+.editor fieldset > p { margin: 0; }
+.editor details fieldset { gap: 12px; }
+.editor details p { margin: 0; }
+@container version (min-width: 790px) {
+  .editor > form { grid-template-columns: minmax(0, 1.8fr) minmax(0,1fr); gap: 6%; }
+  .editor > form > aside { position: sticky; top: 84px; box-shadow: -1px 0 var(--rule-2); padding-inline-start: 4cqi; }
+}
+@container version (max-width: 520px) {
+  .editor fieldset > div, .notice dl > div { grid-template-columns: minmax(0,1fr); }
+  .notice dl > div { gap: 4px; }
+  .editor aside button[type="submit"] { inline-size: 100%; }
+  .version :is(input,select,textarea) { font-size: max(16px,1rem); }
+}
+/* Mentoring assignments have their own plan and do not render this section. */
+.settings > details:has(> [id="medurokovi"]:empty),
+.version:has([id="medurokovi"]:empty) .jump a[href="#medurokovi"],
+.version > [id="medurokovi"]:not(:empty) + .unavailable { display: none; }
+
+.version[data-task-step] .identity :is(span,strong) { display: inline; font: inherit; color: var(--ink-2); }
+.identity span::after { content: " / "; }
+.editor > form > section > :is(h2,p:first-of-type) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.editor > form > section > fieldset { gap: 14px; }
+.editor > form > section > fieldset > label { gap: 5px; }
+.editor > form > section > fieldset textarea { min-block-size: 4.6rem; field-sizing: content; max-block-size: 15rem; }
+.editor aside button[hidden] { display: none; }
+.editor > form > aside > p { line-height: 1.5; }
+@container version (min-width: 790px) {
+  .editor > form { grid-template-columns: minmax(0,1.58fr) minmax(0,1fr); }
+  .settings { width: 57.56%; }
+}
+.toolbar .jump { border: none; }
+.toolbar .jump[open] { flex: 1 0 100%; }
+.toolbar .jump summary { gap: 8px; }

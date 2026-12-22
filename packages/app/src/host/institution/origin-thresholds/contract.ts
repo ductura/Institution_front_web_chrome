@@ -7,19 +7,19 @@
 // administrator may read or change them; the server answers 403 to anyone else.
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
 import { ORIGIN_KINDS, type OriginKind } from "../../teacher/provenance/origin";
+import type { ApiCall } from "../../shared/api-call";
 
 export { ORIGIN_KINDS, type OriginKind };
 
 export const STRICTNESS = ["hard", "soft"] as const;
 export type Strictness = (typeof STRICTNESS)[number];
+const isStrictness = (value: string): value is Strictness => (STRICTNESS as readonly string[]).includes(value);
 
 export type OriginThreshold = { readonly origin: OriginKind; readonly thresholdPercent: number; readonly strictness: Strictness };
 
 export type ThresholdOperation = "institution.origin-thresholds.get" | "institution.origin-threshold.put" | "institution.origin-threshold.delete";
-export type ThresholdCall = (
-  id: ThresholdOperation,
-  input: { readonly params: Readonly<Record<string, string>> | undefined; readonly query: undefined; readonly body: unknown },
-) => Promise<{ ok: true; status: number; body?: unknown } | { ok: false; status: number; code: string }>;
+/** The generated client narrowed to these three operations (ARH-G2): createApi() is one as it is. */
+export type ThresholdCall = ApiCall<ThresholdOperation>;
 
 /** Why the thresholds could not be read; the page names each with its own text, never a raw server code. */
 export type ReadRefusal = "signedOut" | "denied" | "unavailable";
@@ -75,7 +75,7 @@ const writeRefusal = ({ status, code }: { status: number; code: string }): Write
 /** The thresholds the faculty wrote, in the order of ORIGIN_KINDS; an answer outside the contract is unusable as a whole. */
 export async function readThresholds(call: ThresholdCall): Promise<ThresholdsRead> {
   try {
-    const result = await call("institution.origin-thresholds.get", { params: undefined, query: undefined, body: undefined });
+    const result = await call("institution.origin-thresholds.get", { params: undefined, query: {}, body: undefined });
     if (!result.ok) return { kind: readRefusal(result.status) };
     if (result.status !== 200 || !matchesSchema(READ_SCHEMA, result.body)) return { kind: "unavailable" };
     const rows = (result.body as { thresholds: OriginThreshold[] }).thresholds;
@@ -90,7 +90,7 @@ export async function readThresholds(call: ThresholdCall): Promise<ThresholdsRea
 /** Sets the threshold of one kind. An invalid percent or strictness is refused here, before anything is sent. */
 export async function putThreshold(call: ThresholdCall, origin: OriginKind, typedPercent: string, strictness: string): Promise<ThresholdWrite> {
   const thresholdPercent = parsePercent(typedPercent);
-  if (thresholdPercent === null || !(STRICTNESS as readonly string[]).includes(strictness) || !ORIGIN_KINDS.includes(origin)) return { kind: "notSent" };
+  if (thresholdPercent === null || !isStrictness(strictness) || !ORIGIN_KINDS.includes(origin)) return { kind: "notSent" };
   try {
     const result = await call("institution.origin-threshold.put", { params: { origin }, query: undefined, body: { thresholdPercent, strictness } });
     if (!result.ok) return { kind: writeRefusal(result) };

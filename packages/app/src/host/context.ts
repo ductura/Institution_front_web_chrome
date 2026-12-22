@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-import type { SessionRole } from "../../../../src/client/api.ts";
+import type { AccountKind } from "../../../../src/client/api.ts";
 import type { ShellRole } from "../../../../src/components/index.ts";
 
 import type { Base } from "../bases";
@@ -21,7 +21,7 @@ export type HostValue = {
   readonly displayName?: string | null;
   readonly institution: string | null;
   readonly institutionSlug?: string | null;
-  readonly accounts?: readonly SessionRole[];
+  readonly accounts?: readonly AccountKind[];
 };
 
 export const HostContext = createContext<HostValue | null>(null);

@@ -106,12 +106,15 @@ export const leftHr = {
     addInRail: "+ Teza ili istraživačko pitanje",
     railTitle: "Jedna rečenica: što rad tvrdi ili pita?",
     edit: "Uredi tezu",
+    save: "Spremi",
+    cancel: "Odustani",
     hint: "Vidite samo Vi; ne ulazi u tekst ni izvoz.",
     empty: "Pitanje rada nije zapisano.",
   },
   title: { none: "Rad još nema naslova." },
   requirements: {
     heading: "Opseg poglavlja",
+    close: "Zatvori",
     met: "u opsegu",
     below: (min: number) => `još najmanje ${min}`,
     above: (max: number) => `iznad ${max}`,
@@ -137,7 +140,7 @@ export const leftHr = {
   stash: {
     stashSelection: "Odloži označeni tekst",
     selectFirst: "Označite tekst u poglavlju da ga odložite.",
-    empty: "Označite tekst i odaberite „Odloži” u izborniku Više.",
+    empty: "Označite tekst i odaberite „Odloži” uz odabrani tekst ili u prozoru Svi alati.",
     restore: "Vrati u tekst",
     remove: "Obriši",
     stashed: "Tekst je odložen.",
@@ -190,8 +193,8 @@ export const leftHr = {
     notes: "Bilješke",
     history: "Povijest",
   },
-  /** STUD-2: the faculty card; it opens the student's works. */
-  faculty: (title: string) => `${title}, moji radovi`,
+  /** STUD-2: the faculty card opens the student's works or the teacher's courses. */
+  faculty: (title: string, destination = "moji radovi") => `${title}, ${destination}`,
   /** STUD-2 (coordinator 13. 12., no dots): the card's second line, "<kind>, <course>", or whichever of the two is known. */
   facultySub: (kind?: string, program?: string) => [kind, program].filter(Boolean).join(", "),
   deadlines: {

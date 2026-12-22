@@ -19,6 +19,17 @@ describe("the table of contents on the sheet, like Word's", () => {
     expect(html.indexOf(">Uvod<")).toBeLessThan(html.indexOf(">Literatura<"));
   });
 
+  it.each(["Literatura", "  LITERATURA  "])("distinguishes the generated list from the chapter %s without dropping its page", (title) => {
+    const html = renderToStaticMarkup(createElement(SheetTocBox, {
+      lines: [{ key: "bib-heading", number: "6", title, level: 2 }],
+      onSelect: () => {}, headingAt: () => 100, pageOf: () => 11,
+    }));
+    expect(html).toContain(`>${title}</span>`);
+    expect(html).toContain(">11</span>");
+    expect(html).toContain(">Popis izvora</span>");
+    expect(html.match(/<button/g)).toHaveLength(2);
+  });
+
   it("gives each heading a dot leader and its page number when the sheet is paged", () => {
     const at = new Map([["h1", 5], ["h2", 40]]);
     const html = renderToStaticMarkup(createElement(SheetTocBox, {

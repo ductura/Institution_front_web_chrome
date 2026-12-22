@@ -96,11 +96,22 @@ export function plan(files, timings, count, tests = {}) {
   }
   const expected = units.map(([u]) => u).sort();
   const load = Array.from({ length: count }, () => 0);
+  const estimates = Array(count).fill(0);
   const shards = Array.from({ length: count }, () => []);
   units.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   for (const [unit, cost] of units) {
     let best = 0;
     for (let i = 1; i < count; i++) if (load[i] < load[best]) best = i;
+    // Avoid concentrating the uncertainty of unmeasured specs on one runner.
+    // Prefer fewer estimates only among shards within half a unit of the minimum.
+    if (!valid(timings[unit.split(SEP)[0]])) {
+      const limit = load[best] + cost / 2;
+      for (let i = 0; i < count; i++) {
+        if (load[i] <= limit && (estimates[i] < estimates[best] ||
+            (estimates[i] === estimates[best] && load[i] < load[best]))) best = i;
+      }
+      estimates[best]++;
+    }
     shards[best].push(unit);
     load[best] += cost;
   }

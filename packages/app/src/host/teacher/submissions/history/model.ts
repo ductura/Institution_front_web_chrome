@@ -1,4 +1,4 @@
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { HistoryEvent, HistoryRead, SettingOutcome } from "./contract";
 import { historyText as t } from "./messages.hr";
 
@@ -12,7 +12,7 @@ export function eventText(event: HistoryEvent): string {
   if (event.kind === "withdrawal") return t.withdrawn;
   return event.afterDeadline === true ? `${t.submitted} ${t.afterDeadline}` : t.submitted;
 }
-export const eventTime = (event: HistoryEvent): string => formatDateTimeHr(event.at);
+export const eventTime = (event: HistoryEvent, stamp: Stamp = DEFAULT_STAMP): string => stamp.dateTime(event.at);
 
 export function failureMessage(read: HistoryRead): string {
   return read.kind === "greska" ? t.notFound : t.unavailable;

@@ -3,8 +3,9 @@
 // shown once); new recovery codes wait for the extra confirmation. axe on every screen. Invented people and codes only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const SECRET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const URI = `otpauth://totp/Ductura?secret=${SECRET}&issuer=Ductura&algorithm=SHA1&digits=6&period=30`;
 const CODES = ["ABCD-EFGH-IJKL-MNOP", "QRST-UVWX-YZ23-4567", "AAAA-BBBB-CCCC-DDDD", "EEEE-FFFF-GGGG-HHHH", "IIII-JJJJ-KKKK-LLLL",

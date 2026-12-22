@@ -111,10 +111,18 @@
   function getSet(s,u){return s.sets.find(d=>d.id===u.sid)||s.sets[0];}
   function pick(u,sid,r,c){Object.assign(u,{sid,r,c,importing:false,remove:false});}
   const label=(d,r,c)=>d.headers[c]+' · '+(c&&d.rows[r][0]||'redak '+(r+1));
+  // A named group and two count columns, never a guess based on column position alone.
+  function activityColumns(d){
+    if(d.headers.length!==3)return;
+    const names=d.headers.map(lower),total=names.indexOf('ukupno'),active=names.indexOf('aktivni');
+    if(total<1||active<1)return;
+    const count=value=>/^\d+$/.test(value)&&numeric(value)&&Number.isSafeInteger(Number(value));
+    if(d.rows.every(r=>r[0].trim()&&count(r[total])&&count(r[active])))return {total,active};
+  }
   function cell(d,u){
     if(!numeric(d.rows[u.r]?.[u.c])){
       u.r=d.rows.findIndex(row=>row.some(numeric));
-      u.c=d.id==='groups'?2:d.rows[u.r]?.findIndex(numeric);
+      u.c=activityColumns(d)?.active??d.rows[u.r]?.findIndex(numeric);
     }
     return d.rows[u.r]?.[u.c];
   }
@@ -152,7 +160,9 @@
     const {s,u}=state(ctx),empty=initial(ctx,s,u);if(empty)return empty;
     const d=getSet(s,u),ls=links(ctx,s).filter(a=>a.d===d),w=allow(ctx);
     const atts=[...new Set([...d.blocks,...ls.map(a=>a.link.pid)])];
-    const chart=d.id==='groups'?`<div class="ev-plot">${d.rows.map(([name,total,active])=>{
+    const columns=activityColumns(d);
+    const chart=columns?`<div class="ev-plot">${d.rows.map(r=>{
+      const name=r[0],total=r[columns.total],active=r[columns.active];
       const pct=Number(total)>0?Number(active)/Number(total)*100:NaN;
       return `<div class="ev-legend"><span>${h(name)}</span><strong>${h(active)} / ${h(total)}</strong><span>${Number.isFinite(pct)?pct.toLocaleString('hr',{maximumFractionDigits:1})+' %':'—'}</span></div><div class="ev-track"><i style="width:${Math.min(100,pct||0)}%"></i></div>`;
     }).join('')}</div>`:'';
@@ -205,13 +215,18 @@
       problems.push(row(label(d,a.r,a.c),t?'U tekstu je '+t.raw+', a u tablici '+v+'.':'Broj više nije moguće jednoznačno pronaći.',see(d.id,a.r,a.c)));
     }
     const group=s.sets.find(d=>d.id==='groups'),sample=s.sets.find(d=>d.id==='sample');
-    if(group){
-      group.rows.forEach(([name,total,active],i)=>{
-        if(+active>+total)problems.push(row(name,'Aktivnih ima više nego sudionika u skupini.',see(group.id,i,2)));
+    for(const d of s.sets){
+      const columns=activityColumns(d);
+      if(!columns)continue;
+      d.rows.forEach((r,i)=>{
+        if(+r[columns.active]>+r[columns.total])problems.push(row(r[0],'Aktivnih ima više nego sudionika u skupini.',see(d.id,i,columns.active)));
       });
+    }
+    // Only the example declares a relationship between the two data sets.
+    if(group){
       const sum=group.rows.reduce((n,r)=>n+Number(r[1]),0);
       if(sample&&sum!==+sample.rows[0][1])problems.push(row('Veličina uzorka','Zbroj skupina je '+sum+', a u uzorku je '+sample.rows[0][1]+'.',see(sample.id,0,1)));
-      if(group.rows[0][1]!==group.rows[1][1]&&find(ctx,'j')?.text.includes('jednako velikoj'))problems.push(row('Usporedba skupina','U tekstu piše „jednako velikoj”, ali skupine imaju različit broj sudionika.',see(group.id,1,1)));
+      if(group.rows.length>=2&&group.rows[0][1]!==group.rows[1][1]&&find(ctx,'j')?.text.includes('jednako velikoj'))problems.push(row('Usporedba skupina','U tekstu piše „jednako velikoj”, ali skupine imaju različit broj sudionika.',see(group.id,1,1)));
     }
     if(sample)sample.rows.slice(1).forEach(([name,total],i)=>{
       if(+total>+sample.rows[i][1])problems.push(row(name,'Broj je veći od pripadajuće skupine.',see(sample.id,i+1,1)));

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, Select, formatDate, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, Select, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -9,6 +9,7 @@ import { downloadBlob } from "../../../../../../../src/components/editor/Earlier
 
 import { messagesHr as app } from "../../../../../../../locales/hr.ts";
 import { useHost } from "../../../context";
+import { useRegion } from "../../../settings/region/use-region";
 import { DeniedState, LoadAlert } from "../../../states/States";
 import { thesisReportMessages as t } from "./messages.hr";
 import { asYearFilter, cellText, isEmptyReport, yearOptions, type Cell, type Report, type StageRow, type TermRow, type TypeRow, type YearRow } from "./model";
@@ -26,6 +27,7 @@ const show = (cell: Cell) => cellText(cell, t);
  */
 export default function ThesisReportPage({ title = t.title }: { title?: string }) {
   const { base, role } = useHost();
+  const region = useRegion("hr");
   const [year, setYear] = useState("");
   const [years, setYears] = useState<readonly string[]>([]);
   const [report, setReport] = useState<Report | null>(null);
@@ -83,7 +85,7 @@ export default function ThesisReportPage({ title = t.title }: { title?: string }
   ];
   const termColumns: DataTableColumn<TermRow>[] = [
     { id: "name", header: t.terms.name, cell: (r) => r.name, rowHeader: true },
-    { id: "startsOn", header: t.terms.startsOn, cell: (r) => formatDate(`${r.startsOn}T12:00:00`, "hr") },
+    { id: "startsOn", header: t.terms.startsOn, cell: (r) => region.date(`${r.startsOn}T12:00:00`) },
     { id: "works", header: t.terms.works, cell: (r) => show(r.works) },
     { id: "defended", header: t.terms.defended, cell: (r) => show(r.defended) },
   ];

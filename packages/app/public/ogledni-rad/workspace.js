@@ -138,6 +138,8 @@ function indexDoc(){
    let title=n.textContent.trim()||'Bez naslova',key=sectionKey(title);
    ref=key==='refs';
    let num='';if(n.tagName==='H2'){k=0;subs=0;if(!['declaration','toc','cover','abstract','keywords','refs'].includes(key)&&!key.startsWith('extra-')){j++;num=j+'.'}}else if(n.tagName==='H3'){subs=0;num=j+'.'+(++k)+'.'}else num=j+'.'+k+'.'+(++subs)+'.';
+   // Imported titles can already contain the generated prefix, e.g. “1. Uvod”.
+   if(num&&title.startsWith(num+' '))num='';
    n.dataset.num=num;n.dataset.outline=key;
    arr.push({n,key,id:n.id,name:title,num,words:0,depth:+n.tagName[1]-2})
   }else if(arr.length&&n.dataset.generated!=='toc')arr.at(-1).words+=words(n.textContent)

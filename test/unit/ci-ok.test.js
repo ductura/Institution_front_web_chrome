@@ -212,6 +212,13 @@ test('workflow_run is limited to the post-deploy mobile check', () => {
   assert.ok(mobile.jobs.gate.steps[0].run.includes('.head.repo.full_name == $repo'));
   assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-replay'));
   const device = mobile.jobs.mobile.steps.at(-1);
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-notifications'));
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-notifications'"));
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-teacher'));
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-teacher'"));
+  assert.ok(mobile.jobs.player.steps.some(step => step.run?.includes("inputs.device == 'iphone-teacher'") && step.run.includes('build.mjs teacher')));
+  assert.equal(device.env.TEACHER_ONLY, "${{ inputs.device == 'iphone-teacher' }}");
+  assert.equal(device.env.NOTIFICATIONS_ONLY, "${{ inputs.device == 'iphone-notifications' }}");
   assert.equal(device.env.REPLAY_ONLY, "${{ inputs.device == 'iphone-replay' }}");
   assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-editor'));
   assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('samsung-editor'));
@@ -221,7 +228,7 @@ test('workflow_run is limited to the post-deploy mobile check', () => {
   assert.equal(device.env.EDITOR_ONLY, "${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}");
   assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-editor'"));
   assert.ok(mobile.jobs.gate.steps[0].run.includes('$DEVICE" == iphone-replay'));
-  assert.equal(device.env.STAGING_URL, "${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}");
+  assert.equal(device.env.STAGING_URL, "${{ inputs.device != 'iphone-teacher' && inputs.device != 'iphone-notifications' && inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}");
   assert.equal(mobile.jobs.mobile.steps[0].with.ref, '${{ github.sha }}');
   assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-replay'"));
   assert.equal(mobile.jobs.mobile.if, "needs.gate.outputs.run == 'true'");
@@ -338,7 +345,7 @@ test('changes: app-build equals app and client implies ui, for every case', () =
   }
 });
 
-// sistem runs on a pull request that changes the editor host, e2e/sistem/,
+// sistem runs on a pull request that changes the editor, e2e/sistem/,
 // its config, real server callers, and public authentication. A logout-only
 // change must exercise the actual stack, not only mocked browser APIs.
 const sistemCases = [
@@ -348,6 +355,24 @@ const sistemCases = [
   [['e2e/sistem/a.sistem.ts'], 'true'],
   [['playwright.sistem.config.ts'], 'true'],
   [['packages/app/src/host/editor/a.tsx'], 'true'],
+  [['packages/editor-core/src/sync/drain.ts'], 'true'],
+  [['packages/editor-core/package.json'], 'true'],
+  [['packages/editor-core/tsconfig.json'], 'true'],
+  [['src/components/editor/EditorPageWork.tsx'], 'true'],
+  [['src/components/teacher/LiveText.tsx'], 'true'],
+  [['src/components/teacher/LiveWorkFrame.tsx'], 'true'],
+  [['src/components/teacher/LiveWorkView.tsx'], 'true'],
+  [['src/components/teacher/TeacherComments.tsx'], 'true'],
+  [['src/components/teacher/comments/consultation.ts'], 'true'],
+  [['src/components/teacher/comment-place.ts'], 'true'],
+  [['src/components/teacher/selection.ts'], 'true'],
+  [['packages/app/app/(host)/student/radni-prostor/[assignmentId]/page.tsx'], 'true'],
+  [['packages/app/app/(host)/student/radni-prostor/[assignmentId]/predaja/potvrda/page.tsx'], 'true'],
+  [['packages/app/app/(host)/nastavnik/rad/[id]/page.tsx'], 'true'],
+  [['packages/app/app/(host)/nastavnik/rad/[id]/reprodukcija/page.tsx'], 'true'],
+  [['packages/editor-core/README.md'], 'false'],
+  [['packages/app/app/(host)/nastavnik/radionice/page.tsx'], 'false'],
+  [['src/components/teacher/AssignmentOverview.tsx'], 'false'],
   [['src/client/api.ts'], 'true'],
   [['src/client/logout-request.ts'], 'true'],
   [['src/client/session.ts'], 'true'],

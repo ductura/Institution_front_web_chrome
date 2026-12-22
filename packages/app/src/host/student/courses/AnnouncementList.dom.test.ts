@@ -103,3 +103,35 @@ describe("AnnouncementList (student)", () => {
     expect(host.querySelectorAll('[data-testid="objava"]')).toHaveLength(2);
   });
 });
+
+describe("student announcement links", () => {
+  const cursor = row(3).announcementId;
+  afterEach(() => window.history.replaceState(null, "", "/"));
+  it("finds an older announcement and stops paging as soon as the heading is focused", async () => {
+    window.history.replaceState(null, "", "#objava-" + row(1).announcementId);
+    const { read, host } = await mount([ready([row(3)], cursor), ready([row(1)], row(1).announcementId)]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(document.activeElement?.textContent).toBe("Naslov 1");
+    expect(more(host)).toBeDefined();
+    await act(async () => {
+      window.history.replaceState(null, "", "#objava-" + row(3).announcementId);
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    expect(document.activeElement?.textContent).toBe("Naslov 3");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+  it("keeps the existing items on error and retries only on request", async () => {
+    window.history.replaceState(null, "", "#objava-" + row(1).announcementId);
+    const { host, read } = await mount([ready([row(3)], cursor), { kind: "unavailable" }, ready([row(1)])]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(host.querySelector("h3")?.textContent).toBe("Naslov 3");
+    await act(async () => more(host)!.click());
+    expect(document.activeElement?.textContent).toBe("Naslov 1");
+  });
+  it("stops a cursor loop and describes a missing post", async () => {
+    window.history.replaceState(null, "", "#objava-" + row(1).announcementId);
+    const { read } = await mount([ready([row(3)], cursor), ready([], cursor)]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(document.activeElement?.textContent).toContain("Tražena obavijest");
+  });
+});

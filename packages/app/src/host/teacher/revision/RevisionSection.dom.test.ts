@@ -79,7 +79,7 @@ describe("doradaBanner of an open request", () => {
   it("F4-NAS-R16: names the deadline of the work's open return next to the request; none without a return", async () => {
     frame.due = { round: 1, dueAt: "2026-11-20T22:59:00.000Z" };
     await show(portWith(() => [request("open")], async () => "ok").port);
-    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, rok 20.11.2026. u 23:59");
     act(() => root?.unmount()); host?.remove();
     frame.due = { round: 1, dueAt: null };
     await show(portWith(() => [request("open")], async () => "ok").port);
@@ -213,8 +213,17 @@ it("updates the active work after a student's response and closes the outdated w
     const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog);
     await act(async () => { root!.render(h(RevisionSection, {
       documentId: "d1", current: () => true, port, onChanged, children: slots,
-      liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano", receipt: null },
+      liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano", receipt: null,
+        revisionDue: { round: 1, dueAt: "2026-11-20T22:59:00.000Z" } },
     })); });
+    const details = host.querySelector<HTMLDetailsElement>("details.banner")!;
+    const summary = details.querySelector("summary")!;
+    expect(details.open).toBe(false);
+    expect(summary.textContent).toContain(t.stateTitle(t.states.open));
+    expect(summary.textContent).toContain("20.11.2026. u 23:59");
+    expect(summary.textContent).not.toContain(INSTRUCTION);
+    summary.click();
+    expect(details.open).toBe(true);
     await click(t.withdraw);
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(button(t.withdrawConfirm)).not.toBeNull();
@@ -222,6 +231,11 @@ it("updates the active work after a student's response and closes the outdated w
     latest = { ...request("responded", answered), rowSeq: 5 };
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(list).toHaveBeenCalledTimes(3);
+    expect(host.querySelector("details.banner")).toBe(details);
+    expect(details.open).toBe(true);
+    expect(summary.textContent).toContain(t.stateTitle(t.states.responded));
+    summary.click();
+    expect(details.open).toBe(false);
     expect(button(t.withdrawConfirm)).toBeNull();
     expect(button(t.withdraw)).toBeNull();
     expect(withdraw).not.toHaveBeenCalled();
@@ -283,5 +297,96 @@ describe("Reviewing the student's revision", () => {
     expect(button(t.accept)).toBeNull();
     expect(host!.querySelector('p[role="alert"]')).toBeNull();
     expect(port.accept).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("returning the displayed submission", () => {
+  const first = "00000000-0000-4000-8000-000000000022";
+  const second = "00000000-0000-4000-8000-000000000023";
+  const due = "2099-12-01";
+  async function setup(outcome: ActionOutcome) {
+    const { port } = portWith(() => [], async () => "ok");
+    const create = vi.fn(async () => outcome);
+    port.create = create;
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const current = () => true;
+    const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog,
+      h("button", { onClick: () => s.prepare?.({ instruction: INSTRUCTION, due }) }, "Plan"));
+    const render = async (id: string, visibleSubmissionId: string | null = id) => {
+      await act(async () => root!.render(h(RevisionSection, {
+        documentId: "d1", current, port, children: slots, visibleSubmissionId,
+        liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano",
+          receipt: { submissionId: id, version: 3, record: "continuous", afterDeadline: false, dueAt: "", submittedAt: "" } },
+      })));
+    };
+    return { render, create };
+  }
+
+  it("locks the deadline and closes an open calendar until a delayed 409 preserves the draft", async () => {
+    const { render, create } = await setup("ok");
+    let finish!: (outcome: ActionOutcome) => void;
+    create.mockReturnValueOnce(new Promise<ActionOutcome>((resolve) => { finish = resolve; }));
+    await render(first);
+    await click("Plan");
+    const picker = () => dialog()!.querySelector<HTMLButtonElement>(`button[aria-label="${t.dateChoose}"]`)!;
+    const field = () => dialog()!.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+    const deadline = field().value;
+    expect(deadline).toContain("2099");
+    await act(async () => { picker().click(); });
+    expect(dialog()?.querySelector('[role="grid"]')).not.toBeNull();
+    await click(t.send);
+    expect(field().disabled).toBe(true);
+    expect(picker().disabled).toBe(true);
+    expect(dialog()?.querySelector('[role="grid"]')).toBeNull();
+    await act(async () => { finish("conflict"); });
+    expect(dialog()?.textContent).toContain(t.receiptChanged);
+    expect(field().value).toBe(deadline);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(button(t.send)?.disabled).toBe(true);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("binds a plan to its original receipt and keeps the instruction after a conflict", async () => {
+    const { render, create } = await setup("conflict");
+    await render(first);
+    await click("Plan");
+    await click(t.send);
+    expect(create).toHaveBeenCalledExactlyOnceWith("d1", {
+      instruction: INSTRUCTION, dueAt: "2099-12-01T22:59:00.000Z", expectedSubmissionId: first,
+    });
+    expect(dialog()?.textContent).toContain(t.receiptChanged);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(button(t.send)?.disabled).toBe(true);
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(host!.textContent).not.toContain(t.sent);
+  });
+
+  it("never retargets the open request even when the new submission has the same revision", async () => {
+    const { render, create } = await setup("ok");
+    await render(first);
+    await click("Plan");
+    expect(button(t.send)?.disabled).toBe(false);
+    await render(second);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(button(t.send)?.disabled).toBe(true);
+    await click(t.send);
+    expect(create).not.toHaveBeenCalled();
+    await click(t.cancel);
+    await click("Plan");
+    await click(t.send);
+    expect(create).toHaveBeenCalledExactlyOnceWith("d1", expect.objectContaining({ expectedSubmissionId: second }));
+    expect(dialog()).toBeNull();
+  });
+
+  it("blocks an unconfirmed target instead of binding a later receipt silently", async () => {
+    const { render, create } = await setup("ok");
+    await render(first, null);
+    await click(t.ask);
+    expect(button(t.send)?.disabled).toBe(true);
+    await render(first);
+    expect(button(t.send)?.disabled).toBe(true);
+    expect(create).not.toHaveBeenCalled();
   });
 });

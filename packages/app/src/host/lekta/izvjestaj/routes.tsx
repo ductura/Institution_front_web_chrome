@@ -9,7 +9,7 @@ export default function IzvjestajRoute() {
   const { base, page, role } = useHost();
   return (
     <section className="page" data-role={role ?? undefined}>
-      <IzvjestajPage title={page.label} toolsHref={appHref(base, "/student/lektini-alati")} />
+      <IzvjestajPage title={page.label} toolsHref={appHref(base, "/student/lektini-alati")} continueInDuctura />
     </section>
   );
 }

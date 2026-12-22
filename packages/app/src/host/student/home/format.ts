@@ -1,14 +1,14 @@
-import { formatDate, formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 /** A moment as the shared format writes it (Figma S-02, VIZ-LJUSKA point 7): "30. studenoga 2026. u 23:59", Zagreb time whatever zone runs the code. */
-export function protoDateTime(iso: string): string {
+export function protoDateTime(iso: string, stamp: Stamp = DEFAULT_STAMP): string {
   // An unreadable instant is left out, never shown as the raw ISO text (DIZ S-02 A6).
-  return formatDateTime(iso, "hr");
+  return stamp.dateTime(iso);
 }
 
 /** Today as the hero shows it in the shared format: "5. studenoga 2026." */
-export function protoToday(at: Date): string {
-  return formatDate(at, "hr");
+export function protoToday(at: Date, stamp: Stamp = DEFAULT_STAMP): string {
+  return stamp.date(at);
 }
 const zagrebShort = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

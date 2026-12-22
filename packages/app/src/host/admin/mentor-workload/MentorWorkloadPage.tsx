@@ -2,7 +2,7 @@
 
 import { useTableVisit } from "../../shared/useTableVisit";
 import { useReturnScroll } from "../../shared/return-state";
-import { Card, DataTable, PageFrame, formatDateTime, type DataTableColumn } from "@ductura/ui";
+import { Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -10,6 +10,7 @@ import { goToSignIn } from "@/client/api";
 
 import { messagesHr as app } from "../../../../../../locales/hr.ts";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { DeniedState, LoadAlert } from "../../states/States";
 import { mentorWorkloadMessages as t } from "./messages.hr";
 import { nameText, type MentorLoad, type Workload } from "./model";
@@ -24,6 +25,7 @@ type Status = "loading" | "ready" | "signedOut" | "denied" | "unavailable";
  */
 export default function MentorWorkloadPage({ title = t.title }: { title?: string }) {
   const { base, role } = useHost();
+  const region = useRegion("hr");
   const [workload, setWorkload] = useState<Workload | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +64,7 @@ export default function MentorWorkloadPage({ title = t.title }: { title?: string
         {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
         {status === "ready" && workload !== null && (
           <>
-            <p>{t.asOf.replace("{when}", formatDateTime(workload.asOf, "hr"))}</p>
+            <p>{t.asOf.replace("{when}", region.dateTime(workload.asOf))}</p>
             <DataTable {...tableVisit} summaryColumn="awaiting"
               searchText={(r) => nameText(r.name, t.unnamed)}
               columnPicker={{ scope: "mentor-workload", optional: ["mentees"] }}

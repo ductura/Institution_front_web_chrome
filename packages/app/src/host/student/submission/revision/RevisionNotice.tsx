@@ -13,7 +13,7 @@ import { readRevisionRequest, type RevisionCall, type RevisionRead } from "./con
 import styles from "./RevisionNotice.module.css";
 import { revisionText as t } from "./messages.hr";
 
-const defaultCall = () => createApi() as unknown as RevisionCall;
+const defaultCall = () => createApi();
 
 export type RevisionNoticeProps = {
   readonly assignmentId: string;

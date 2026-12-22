@@ -129,10 +129,12 @@ export function visibleGroups(value: LayoutPreferences[Side]): PanelGroup[] {
 }
 
 /** The side with one right group moved one place up (-1) or down (1); the default order leaves no key. */
-export function withGroupMoved(value: LayoutPreferences[Side], group: PanelGroup, step: -1 | 1): LayoutPreferences[Side] {
+export function withGroupMoved(value: LayoutPreferences[Side], group: PanelGroup, step: -1 | 1, allowed: readonly PanelGroup[] = RIGHT_GROUPS): LayoutPreferences[Side] {
   const order = groupOrder(value);
   const from = order.indexOf(group);
-  const to = from + step;
+  let to = from + step;
+  // Skip unavailable entries without changing their positions in the saved order.
+  while (to >= 0 && to < order.length && !allowed.includes(order[to]!)) to += step;
   if (from === -1 || to < 0 || to >= order.length) return value;
   [order[from], order[to]] = [order[to]!, order[from]!];
   const next: LayoutPreferences[Side] = { ...value, groups: order };

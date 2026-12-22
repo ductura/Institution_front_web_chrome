@@ -1,0 +1,32 @@
+// NTE-NOV-3: texts of "Analitika rubrike". Counts of works per level only: no points, sum, average, grade or name.
+const works = (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "rad" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "rada" : "radova");
+
+export const rubricAnalyticsMessages = {
+  title: "Analitika rubrike",
+  titleOf: (assignment: string) => `Analitika rubrike: ${assignment}`,
+  lead: "Koliko je predanih radova na kojoj razini svakog kriterija. Razine nemaju bodove i ne tvore zbroj ni ocjenu. Studenti se ne navode i ne uspoređuju.",
+  loading: "Učitavam rubriku i oznake razina…",
+  unavailable: "Analitika rubrike trenutačno nije dostupna.",
+  retry: "Pokušaj ponovno",
+  notTeacher: "Ovu stranicu vidi samo nastavnik kolegija.",
+  notFoundTitle: "Zadatak nije pronađen",
+  notFoundBody: "Ovaj zadatak ne postoji ili nije zadatak vašeg kolegija.",
+  noRubricTitle: "Zadatak nema rubriku",
+  noRubricBody: "Rubriku dodajete u postavkama zadatka. Analitika se prikazuje kad radovi imaju oznake razina.",
+  groupLabel: "Grupa",
+  allGroups: "Svi studenti kolegija",
+  group: (name: string) => `Grupa ${name}`,
+  submitted: (n: number) => `Predano: ${n} ${works(n)}.`,
+  unread: (n: number) => `Oznake za ${n} ${works(n)} nije bilo moguće učitati i nisu ubrojene.`,
+  otherVersion: (n: number) => `${n} ${works(n)} označeno je prema ranijoj inačici rubrike i nisu ubrojeni.`,
+  noSubmitted: "U ovoj grupi još nema predanih radova.",
+  criteriaHeading: "Raspodjela po kriteriju",
+  levelCount: (label: string, n: number) => `${label}: ${n} ${works(n)}`,
+  notMarked: (n: number) => `Bez oznake: ${n} ${works(n)}`,
+  weakestHeading: "Najslabiji kriterij grupe",
+  weakestNone: "Nijedan rad nije označen prvom razinom, pa nema najslabijeg kriterija.",
+  weakest: (criterion: string, label: string, n: number, of: number) => `${criterion}: najviše radova na razini „${label}” (${n} od ${of} označenih).`,
+  weakestTie: "Više kriterija ima jednako mnogo radova na prvoj razini.",
+  backToGroup: "Natrag na pregled grupe",
+  backToRoster: "Natrag na popis studenata",
+} as const;

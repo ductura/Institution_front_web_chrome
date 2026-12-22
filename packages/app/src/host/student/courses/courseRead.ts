@@ -1,6 +1,7 @@
 // KOL-WEB-STRANICA (Daniel 6. 12., variant b): the course page of a student, over student.course.get. The read
 // never throws: an answer is the page, a failure one of the shared states. The labels here turn the contract's
 // values into the page's Croatian; every value the source does not state stays null and its line is left out.
+import type { ApiCall } from "../../shared/api-call";
 import { coursePageText as t } from "./messages.hr";
 
 export type Semester = "winter" | "summer" | "full_year";
@@ -24,10 +25,7 @@ export type PassingRules = {
 export type CoursePageBody = { course: CourseHeader; assignments: CourseAssignment[]; passingRules: PassingRules | null };
 
 /** What the read needs of createApi(): one route, its answers only. */
-export type CoursePageCall = (
-  id: "student.course.get",
-  input: { params: { courseId: string }; query: undefined; body: undefined },
-) => Promise<{ ok: true; status: 200; body: CoursePageBody } | { ok: false; status: number }>;
+export type CoursePageCall = ApiCall<"student.course.get">;
 
 export type CoursePageRead =
   | { kind: "ready"; page: CoursePageBody }
@@ -50,10 +48,7 @@ export async function readCoursePage(getCall: () => CoursePageCall, courseId: st
 /** DIZ-KOLEGIJ-STRANICA: one required title of the course, as the page shows it (title bold, the rest muted). */
 export type LiteratureItem = { id: string; title: string; detail: string | null };
 
-export type LiteratureCall = (
-  id: "student.course-literature.get",
-  input: { params: { courseId: string }; query: undefined; body: undefined },
-) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+export type LiteratureCall = ApiCall<"student.course-literature.get">;
 
 type Author = { kind?: unknown; family?: unknown; given?: unknown; name?: unknown };
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);

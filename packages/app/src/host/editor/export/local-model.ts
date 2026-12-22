@@ -1,0 +1,87 @@
+// LM-E1-WEB: what the local .docx and the local print page read from a work in the same way: heading numbers,
+// cross reference texts, list numbers, footnote and citation order. Pure; no browser and no server.
+import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters.ts";
+import type {
+  CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, VersionedDocument,
+} from "../../../../../editor-core/src/document/document/index.ts";
+import type { TexCitations } from "../stem/latex";
+import { localExportText as t } from "./messages.hr";
+
+/** Any accepted canonical document: v1 to v3 are a subset of the v4 node shapes. */
+export type ExportDocument = CanonicalDocumentV4Plus | VersionedDocument;
+
+export type Labels = {
+  /** Heading numbers by block id, as the editor draws them. */
+  readonly headings: ReadonlyMap<string, string>;
+  /** The number of a table, image, formula, code block or box, by block id. */
+  readonly numbers: ReadonlyMap<string, number>;
+  /** The text a cross reference to a block shows. */
+  readonly references: ReadonlyMap<string, string>;
+};
+
+export const nodesOf = (doc: ExportDocument): readonly DocumentNodeV4[] => doc.nodes as readonly DocumentNodeV4[];
+export const sourcesOf = (doc: ExportDocument): readonly DocumentSource[] => ("sources" in doc ? doc.sources : []);
+
+export function labelsOf(doc: ExportDocument): Labels {
+  const headings = new Map<string, string>();
+  const numbers = new Map<string, number>();
+  const references = new Map<string, string>();
+  for (const chapter of deriveChapters(doc as VersionedDocument).chapters) {
+    headings.set(chapter.blockId, chapter.number);
+    references.set(chapter.blockId, `${t.chapter} ${chapter.number}`);
+  }
+  const counts = new Map<string, number>();
+  const prefixes = { table: t.table, image: t.figure, codeBlock: t.listing, formula: "" } as const;
+  for (const node of nodesOf(doc)) {
+    const key = node.type === "box" ? node.kind : node.type in prefixes ? node.type : null;
+    if (key === null || key === "proof") continue;
+    const number = (counts.get(key) ?? 0) + 1;
+    counts.set(key, number);
+    numbers.set(node.id, number);
+    const prefix = node.type === "box" ? t.boxes[node.kind as keyof typeof t.boxes] : prefixes[node.type as keyof typeof prefixes];
+    references.set(node.id, node.type === "formula" ? `(${number})` : `${prefix} ${number}`);
+  }
+  return { headings, numbers, references };
+}
+
+export type ListPlace = { readonly ordered: boolean; readonly level: number; readonly number: number } | null;
+
+/** Each block's place in a list, numbered as `orderedListNumbers` of editor-core numbers it. */
+export function listPlaces(doc: ExportDocument): ListPlace[] {
+  const counters = [0, 0, 0];
+  return nodesOf(doc).map((node) => {
+    if (node.type !== "orderedItem" && node.type !== "bulletItem") {
+      counters.fill(0);
+      return null;
+    }
+    const level = doc.schemaVersion === 5 ? (node.level ?? 0) : 0;
+    counters.fill(0, level + 1);
+    counters[level] = node.type === "orderedItem" ? counters[level]! + 1 : 0;
+    return { ordered: node.type === "orderedItem", level, number: counters[level]! };
+  });
+}
+
+/** Citations in the order of the text, and which sources the work cites. */
+export function citer(doc: ExportDocument, citations: TexCitations) {
+  const sources = new Map(sourcesOf(doc).map((s) => [s.id as string, s]));
+  const cited = new Set<string>();
+  return {
+    inText(sourceId: string, locator?: string): string | null {
+      const source = sources.get(sourceId);
+      if (source === undefined) return null;
+      cited.add(sourceId);
+      return citations.inText(source, locator);
+    },
+    /** The list of literature, only what was cited, in the style's order. */
+    entries(): string[] {
+      return citations.order(sourcesOf(doc).filter((s) => cited.has(s.id))).map((s) => citations.entry(s));
+    },
+  };
+}
+
+export const xmlSafe = (s: string): string =>
+  // Characters XML 1.0 cannot hold become U+FFFD: visible, never silently dropped.
+  s.replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "\uFFFD")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export const SAFE_LINK = /^(?:https?:\/\/|mailto:)/i;

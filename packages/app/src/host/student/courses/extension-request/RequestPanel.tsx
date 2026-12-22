@@ -1,15 +1,17 @@
 "use client";
 
 // NF-S-PRODULJ-WEB: the student's request for a longer deadline ("Zatraži produljenje" by a task's deadline, in
-// the course and on the desk) or for a late submission ("Zatraži kasnu predaju", on the step that closed). The
-// state comes from student.deadline-requests.get through the port; a success is said only after the server's
+// the course and on the desk) or for a late submission ("Zatraži kasnu predaju", on the step that closed). ARH-E1:
+// an extension is read and filed through student.extension-request(s) with a reason from the closed list (N-13); a
+// late submission and a withdrawal stay on student.deadline-request(s), which the extension contract lacks. The
+// state comes through the port; a success is said only after the server's
 // answer (B-6), and a request that waits can be withdrawn. No mark of suspicion or penalty (PRODUCT section 5).
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button, DateTimeInput, TextArea } from "@ductura/ui";
+import { Button, DateTimeInput, Select, TextArea } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import {
-  fileDeadlineRequest, latestRequest, pendingRequest, readStudentRequests, withdrawDeadlineRequest,
+  EXTENSION_REASONS, fileDeadlineRequest, latestRequest, pendingRequest, readRequestsOf, withdrawDeadlineRequest,
   type FileOutcome, type RequestDraft, type StudentDeadlineRequest, type StudentRequestKind, type WithdrawOutcome,
 } from "../../../../../../../src/client/student-deadline-requests";
 import type { Read } from "../../../../../../../src/client/submission";
@@ -21,13 +23,14 @@ export type RequestsRead = Read<{ kind: "ready"; requests: readonly StudentDeadl
 
 /** The three calls the panel makes; the server's by default, a recorded one in tests. */
 export type RequestPort = {
-  readonly read: (assignmentId: string) => Promise<RequestsRead>;
+  /** The requests of one kind: an extension from the extension contract, a late submission from the old list. */
+  readonly read: (assignmentId: string, kind: StudentRequestKind) => Promise<RequestsRead>;
   readonly file: (assignmentId: string, draft: RequestDraft) => Promise<FileOutcome>;
   readonly withdraw: (assignmentId: string, requestId: string) => Promise<WithdrawOutcome>;
 };
 
 export const serverPort: RequestPort = {
-  read: (id) => readStudentRequests(createApi(), id),
+  read: (id, kind) => readRequestsOf(createApi(), id, kind),
   file: (id, draft) => fileDeadlineRequest(createApi(), id, draft),
   withdraw: (id, requestId) => withdrawDeadlineRequest(createApi(), id, requestId),
 };
@@ -51,6 +54,7 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
   const [form, setForm] = useState(false);
   const [due, setDue] = useState("");
   const [reason, setReason] = useState("");
+  const [reasonId, setReasonId] = useState("");
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState<"send" | "withdraw" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -61,9 +65,9 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
 
   const load = useCallback(async () => {
     setRead(null);
-    const answer = await port.read(assignmentId);
+    const answer = await port.read(assignmentId, kind);
     if (live.current) setRead(answer);
-  }, [assignmentId, port]);
+  }, [assignmentId, kind, port]);
   useEffect(() => { void load(); }, [load]);
 
   const title = kind === "late_exception" ? t.titleLate : t.titleExtension;
@@ -74,7 +78,7 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
 
   async function send() {
     if (busy !== null) return;
-    const made = draftFrom({ kind, due, reason, dueAt, now: now ?? Date.now() });
+    const made = draftFrom({ kind, due, reason, reasonId, dueAt, now: now ?? Date.now() });
     if ("problem" in made) return setProblem(made.problem);
     setProblem(null);
     setBusy("send");
@@ -83,13 +87,14 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
     setBusy(null);
     if (outcome.kind === "poslano") {
       setNote({ tone: "status", bold: t.sent, rest: t.sentRest });
-      setForm(false); setDue(""); setReason("");
+      setForm(false); setDue(""); setReason(""); setReasonId("");
       onChanged?.();
       void load();
     } else if (outcome.kind === "session-expired") {
       setNote({ tone: "alert", bold: t.signedOut, rest: null });
     } else if (outcome.kind === "greska") {
       if (outcome.code === "already_open") { setNote({ tone: "status", bold: t.alreadyOpen, rest: t.alreadyOpenRest }); setForm(false); void load(); }
+      else if (outcome.code === "not_open") setNote({ tone: "alert", bold: t.notOpen, rest: null });
       else if (outcome.code === "not_found") setNote({ tone: "alert", bold: t.notFound, rest: null });
       else setNote({ tone: "alert", bold: t.refused, rest: t.refusedRest });
     } else {
@@ -155,6 +160,11 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
               aria-describedby={`${fieldId}-rok-hint`} aria-invalid={problem === "needDue" || problem === "dueNotLater" || problem === "dueNotFuture" || undefined} />
             <p className={styles.requestMeta} id={`${fieldId}-rok-hint`}>{t.dueHint}</p>
           </div>
+          {kind === "extension" && (
+            <Select label={t.reasonKindField} placeholder={t.reasonKindPlaceholder} value={reasonId}
+              options={EXTENSION_REASONS.map((value) => ({ value, label: t.reasonKinds[value] }))}
+              onChange={(e) => setReasonId(e.target.value)} aria-invalid={problem === "needReasonId" || undefined} />
+          )}
           <TextArea label={t.reasonField} hint={t.reasonHint} value={reason} rows={3} onChange={(e) => setReason(e.target.value)}
             invalid={problem === "needReason" || problem === "reasonTooLong" || problem === "reasonBad"} />
           <p className={styles.requestMeta}>{t.medical}</p>

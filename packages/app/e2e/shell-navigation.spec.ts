@@ -187,7 +187,7 @@ test("global search stays inside the visible area above the phone keyboard", asy
 
 test("the operator can reach every role filter without panning on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
-  await otvori(page, { name: "Aktivne sesije", path: "/operater/aktivne-sesije", role: "network_engineer" }, "puno");
+  await otvori(page, { name: "Aktivne sesije", path: "/operater/aktivne-sesije", role: "operator" }, "puno");
   const roles = page.getByRole("group", { name: "Uloga", exact: true });
   const students = roles.getByRole("button", { name: "Studenti" });
   await expect(students).toBeVisible();

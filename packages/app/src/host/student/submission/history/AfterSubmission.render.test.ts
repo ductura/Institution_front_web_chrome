@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// NF-3 PR-13, PR-15 on step 5: the withdrawal card with its reason and next step, and "Moje predaje",
+// NF-3 PR-13, PR-15 on step 5: the withdrawal section with its reason and next step, and "Moje predaje",
 // on one read of the history. Invented data only.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -9,6 +9,7 @@ import vectors from "../../../../../../../src/client/migration-contract-vectors.
 import { ASSIGNMENT, fakeWithdrawServer } from "../withdraw/fake-port";
 import AfterSubmission from "./AfterSubmission";
 import type { HistoryCall } from "./contract";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const saved = vi.fn();
 vi.mock("../../../../../../../src/components/editor/EarlierDraft", () => ({ downloadBlob: (...args: unknown[]) => saved(...args) }));
@@ -22,7 +23,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 const HISTORY = (vectors as { route: string; name: string; response: { body: unknown } }[])
   .find((v) => v.route === "student.submission-history.get" && v.name === "history")!.response.body as { events: unknown[] };
-const history = (body: unknown): HistoryCall => async () => ({ ok: true, status: 200, body });
+const history = (body: unknown): HistoryCall => stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body }));
 const NO_EVENTS = { withdrawalAllowed: true, dueAt: "2099-12-20T22:59:00.000Z", events: [] };
 
 let root: Root | null = null;
@@ -89,6 +90,9 @@ describe("Moje predaje (PR-15)", () => {
     expect(items.map((li) => li.querySelector("p")?.textContent)).toEqual(["Predaja 2, 20. 12. 2026. u 23:05", "Predaja 1, 20. 12. 2026. u 22:14"]);
     expect(items[0]!.textContent).toContain("Trenutno važeća predaja.");
     expect(items[0]!.closest("#povijest-predaja")?.getAttribute("tabindex")).toBe("-1");
+    const heading = items[0]!.closest("section")!.querySelector("h2")!;
+    expect(heading.textContent).toBe("Moje predaje");
+    expect(heading.parentElement!.getAttribute("aria-labelledby")).toBe(heading.id);
     expect(items[0]!.getAttribute("aria-current")).toBe("true");
     expect(items[1]!.hasAttribute("aria-current")).toBe(false);
     expect(items[0]!.textContent).toContain("Verzija teksta V9");

@@ -12,6 +12,7 @@ import { beforeSubmission, useDeclarationGate } from "../../../../../../src/comp
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readProofRequests, selectedLabel, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
 import { statusHostHr as t } from "./messages.hr.ts";
+import { PageJump } from "./PageJump";
 import { trailingDebounce } from "../trailing-debounce.ts";
 
 /**
@@ -67,6 +68,7 @@ export function StatusExtras() {
   const selected = selectedLabel(useSelectedWords());
   if (places === null) return null;
   return <>
+    {editor && <PageJump editor={editor} />}
     {places === 0 ? <span>{t.noHoles}</span> : <ReviewPlaces editor={editor} />}
     {selected && <span>{selected}</span>}
   </>;

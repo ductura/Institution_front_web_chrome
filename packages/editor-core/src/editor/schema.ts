@@ -32,6 +32,7 @@ import Text from "@tiptap/extension-text";
 import { PluginKey } from "@tiptap/pm/state";
 
 import { blockMarkerRule, markerRemoval } from "./block-marker";
+import { breakHistory, writingEnter } from "./text-block";
 import { OrderedItem } from "../lists/ordered-item";
 import { BulletItem } from "./bullet-item";
 import { Citation } from "./citation";
@@ -53,6 +54,7 @@ import {
   Sub,
   Sup,
   Table,
+  V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
 import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike } from "./extensions-v5";
 import { FindReplaceHistory } from "./find-replace";
@@ -68,6 +70,11 @@ const Underline = Mark.create({
 });
 
 export { NODE_ID_ATTRIBUTE };
+
+/** Only schemas with the provenance mark own the name of Tiptap's paste emitter. */
+export function coreExtensionsFor(extensions: Extensions) {
+  return extensions.includes(Paste) ? V4_CORE_EXTENSIONS : true;
+}
 
 /** HTML attribute the node id is serialised to when Tiptap renders/parses. */
 export const NODE_ID_HTML_ATTRIBUTE = "data-node-id";
@@ -200,12 +207,13 @@ const MarkedHeading = Heading.extend({
   },
 
   addProseMirrorPlugins() {
-    return [markerRemoval(headingMarkerKey)];
+    return [markerRemoval(headingMarkerKey), breakHistory()];
   },
 
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
+      Enter: () => writingEnter(this.editor),
       // Tiptap's undoInputRule cannot take back a marker removed in a
       // transaction of its own, so an empty heading becomes a paragraph
       // first (same id); only the next Backspace joins.

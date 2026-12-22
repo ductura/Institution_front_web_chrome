@@ -30,7 +30,7 @@ const formatDate = new Intl.DateTimeFormat("hr-HR", {
   timeZone: "Europe/Zagreb",
 });
 
-function docxFileName(title: string) {
+export function docxFileName(title: string) {
   const name = title.trim().replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").replace(/[. ]+$/u, "");
   return `${name || "rad"}.docx`;
 }

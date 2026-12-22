@@ -68,12 +68,14 @@ describe("the thin components", () => {
   });
 
   it("shows the grade export's heading for any course id, an unknown one too", () => {
-    for (const id of ["11111111-1111-4111-8111-111111111111", "nema-takvog", ""]) {
+    const real = globalThis.fetch;
+    globalThis.fetch = (() => new Promise(() => undefined)) as typeof fetch; // NF-N-ISVU-OCJ-WEB: the screen reads the students; the read stays pending
+    try { for (const id of ["11111111-1111-4111-8111-111111111111", "nema-takvog", ""]) {
       const out = show("/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", "teacher", createElement(IsvuGradesRoute, { courseId: id }));
       expect(out.querySelector("h1")?.textContent).toBe("Izvoz ocjena u ISVU (probni izvor)");
       act(() => root!.unmount());
       el!.remove();
-    }
+    } } finally { globalThis.fetch = real; }
   });
 
   // WEB-V22-STUDOMAT-ULAZ replaced the body (outside its paths, intentional): the page says only "Preusmjeravanje"; behaviour is in studomat-entry.dom.test.ts.

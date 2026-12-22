@@ -14,6 +14,7 @@ import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop
 import { StudentReplayLink } from "../StudentReplayLink";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { claimSourceHr } from "../claim-source/messages.hr";
 
 import { cssZoomOf } from "@ductura/ui";
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
@@ -172,6 +173,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
                 onClick={() => { setMoreOpen(false); selectUnit(editor, unit); }}>{t.units[unit]}</button>
             );
           })}
+          <button type="button" data-act="findSource" onClick={() => { setMoreOpen(false); setShown(null); run("findSource"); }}>{claimSourceHr.action}</button>
         </div>
       )}
     </div>,

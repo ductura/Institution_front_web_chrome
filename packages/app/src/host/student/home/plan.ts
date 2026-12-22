@@ -1,7 +1,7 @@
 /**
- * FUN-MOJ-PLAN: "Moj plan", a student's own steps for one task. Pure logic over a plain list, plus load and save
- * in this browser's localStorage. Nothing of it goes to the server; a blocked store keeps the steps for this visit
- * only. Finishing the steps never means the work is submitted.
+ * FUN-MOJ-PLAN: "Moj plan", a student's own steps for one task. Pure logic over a plain list. The plan is kept on the
+ * server (plan-store.ts, STU-PLAN-WEB); loadSteps and saveSteps below are the browser store it was kept in before,
+ * which plan-store reads once to send its steps up. Finishing the steps never means the work is submitted.
  */
 /** `day` is the date the student plans to work on the step, `YYYY-MM-DD`; it never moves the task's deadline. */
 export type Step = { readonly id: string; readonly text: string; readonly done: boolean; readonly day?: string };
@@ -28,7 +28,6 @@ export const planKey = (taskId: string) => `${PLAN_KEY_PREFIX}${taskId}`;
 
 /** The steps of this visit when the store refuses them. */
 const visit = new Map<string, string>();
-export const isTemporaryPlan = (taskId: string): boolean => visit.has(planKey(taskId));
 
 /** Reads a saved value defensively: anything that is not a list of {id, text, done} is dropped. */
 export function parseSteps(raw: string | undefined): Step[] {

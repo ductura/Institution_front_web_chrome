@@ -107,6 +107,25 @@ describe("document v4 consumers", () => {
     expect(canonicalMarksV4(["imported", "italic", "bold", "bold"])).toEqual(["bold", "italic", "imported"]);
   });
 
+  it("isolates empty marks, string marks, attribute marks and inline atoms from the caller", () => {
+    const doc = clone();
+    const original = canonicalizeJcs(doc);
+    const copy = normalizeDocumentV4(doc);
+    const heading = copy.nodes[0];
+    const paragraph = copy.nodes[1];
+    if (heading.type !== "heading" || paragraph.type !== "paragraph") throw new Error("Unexpected fixture");
+    const [first, second] = paragraph.children;
+    const formula = paragraph.children.at(-1);
+    if (first.type !== "text" || second.type !== "text" || formula?.type !== "inlineFormula") throw new Error("Unexpected runs");
+    const highlight = second.marks.find(mark => typeof mark !== "string" && mark.type === "highlight");
+    if (!highlight || typeof highlight === "string" || highlight.type !== "highlight") throw new Error("Missing highlight");
+    heading.children[0].marks.push("italic");
+    first.marks.push("underline");
+    highlight.color = "#abcdef";
+    formula.tex = "x";
+    expect(canonicalizeJcs(doc)).toBe(original);
+  });
+
   it("restores one empty paragraph for a document without blocks", () => {
     const empty = normalizeDocumentV4({ schemaVersion: 4, nodes: [], sources: [] }, () => "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
     expect(empty.nodes).toHaveLength(1);
