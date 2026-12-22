@@ -38,6 +38,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "student: moji zadaci", path: "/student/moji-zadaci", role: "student" },
   { name: "student: moji kolegiji", path: "/student/moji-kolegiji", role: "student" },
   { name: "student: moji radovi", path: "/student/moji-radovi", role: "student" },
+  { name: "student: brisanje radova", path: "/student/moji-radovi/brisanje", role: "student" },
   { name: "student: radni prostor", path: "/student/nastavi-pisati", role: "student" },
   { name: "student: zahtjev za mentorstvo", path: "/student/zahtjev-za-mentorstvo", role: "student" },
   { name: "student: dnevnik prakse", path: "/student/dnevnik-prakse", role: "student" },

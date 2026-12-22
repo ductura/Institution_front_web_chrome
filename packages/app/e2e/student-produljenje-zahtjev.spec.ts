@@ -1,9 +1,9 @@
 // NF-S-PRODULJ-WEB: the student asks for a longer deadline on the page of the course, the teacher approves it on the
 // inbox of the task, and the student then sees the answer and the new deadline. A request is "poslan" only after the
 // server's answer, a waiting one can be withdrawn, and the form has no violation (axe, WCAG 2.2 AA). ARH-E1: the request
-// is filed, read and decided through the extension contract with the student's reason (N-13); only the withdrawal stays
-// on the old route, which the extension contract lacks. The server is faked and keeps the state the requests change;
-// every person, course and id is invented.
+// is filed, read, withdrawn and decided through the extension contract with the student's reason (N-13) and its kind:
+// after the deadline the same panel asks for a late submission. No old deadline-requests route is called. The server is
+// faked and keeps the state the requests change; every person, course and id is invented.
 import AxeBuilder from "@axe-core/playwright";
 
 import { expect, test, type Page } from "./fixtures/test";
@@ -18,18 +18,15 @@ const EXT = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0dc1";
 const NAME = "Ogledni kolegij zahtjeva";
 const TITLE = "Ogledni esej";
 const DUE = "2099-12-15T22:59:00.000Z";
+const PAST_DUE = "2020-12-15T22:59:00.000Z";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 type State = {
-  role: "student" | "teacher"; requests: Record<string, unknown>[]; dueAt: string; filed: unknown[]; withdrawn: string[]; refuseFiling: boolean;
+  role: "student" | "teacher"; requests: Record<string, unknown>[]; dueAt: string; filed: unknown[]; withdrawn: string[]; refuseFiling: boolean; loseAnswer: boolean;
   decided: unknown[]; oldCalls: string[];
 };
-/** The old list's shape of a request held in the extension shape (one table on the server). */
-const old = (r: Record<string, unknown>) => ({ id: r.id, kind: "extension", proposedAt: r.proposedAt, reason: r.note, state: r.state,
-  response: r.response, createdAt: r.createdAt, decidedAt: r.decidedAt });
-
 async function server(page: Page): Promise<State> {
-  const state: State = { role: "student", requests: [], dueAt: DUE, filed: [], withdrawn: [], refuseFiling: false, decided: [], oldCalls: [] };
+  const state: State = { role: "student", requests: [], dueAt: DUE, filed: [], withdrawn: [], refuseFiling: false, loseAnswer: false, decided: [], oldCalls: [] };
   const course = () => ({
     course: { courseId: COURSE, name: NAME, academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [],
       links: { syllabus: null, merlin: null, studomat: null, examTerms: null }, source: null, retrievedAt: null },
@@ -49,26 +46,27 @@ async function server(page: Page): Promise<State> {
   }
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill(json({ kinds: [] })));
 
-  // The student's requests: an extension through the extension contract (ARH-E1).
+  // The student's requests of both kinds: the list, the filing and the withdrawal of the extension contract (ARH-E1).
+  await page.route(`**/api/v1/student/assignments/${A1}/extension-requests-v2`, (route) => route.fulfill(json({ requests: state.requests })));
   await page.route(`**/api/v1/student/assignments/${A1}/extension-requests`, async (route) => {
-    if (route.request().method() === "GET") return route.fulfill(json({ requests: state.requests }));
-    const body = route.request().postDataJSON() as { reasonId: string; note: string; proposedAt: string };
+    const body = route.request().postDataJSON() as { reasonId: string; note: string; proposedAt: string; kind: string };
     state.filed.push(body);
     if (state.refuseFiling) return route.fulfill(json({ error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid", status: 422, requestId: REQ }, 422));
-    const made = { id: REQ, reasonId: body.reasonId, note: body.note, proposedAt: body.proposedAt, state: "pending", response: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null };
+    const made = { id: REQ, kind: body.kind, reasonId: body.reasonId, note: body.note, proposedAt: body.proposedAt, state: "pending", response: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null };
     state.requests = [made];
+    if (state.loseAnswer) return route.fulfill(json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503, requestId: REQ }, 503));
     return route.fulfill(json({ request: made }, 201));
   });
-  // The old list and filing are not called for an extension any more; a call is recorded so the test can say so.
-  await page.route(`**/api/v1/student/assignments/${A1}/deadline-requests`, async (route) => {
-    state.oldCalls.push(`${route.request().method()} student deadline-requests`);
-    return route.fulfill(json({ requests: state.requests.map(old) }));
-  });
-  await page.route(`**/api/v1/student/assignments/${A1}/deadline-requests/${REQ}`, async (route) => {
+  await page.route(`**/api/v1/student/assignments/${A1}/extension-requests/${REQ}`, (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
     state.withdrawn.push(REQ);
     state.requests = state.requests.map((r) => ({ ...r, state: "withdrawn" }));
-    // The old route answers in its own shape (kind, reason), as the server does for every request in the table.
-    return route.fulfill(json({ request: old(state.requests[0]!) }));
+    return route.fulfill(json({ request: state.requests[0] }));
+  });
+  // The old routes are not called any more, by either role; a call is recorded so the tests can say so.
+  await page.route(/\/api\/v1\/(student|teacher)\/assignments\/[^/]+\/deadline-requests/, (route) => {
+    state.oldCalls.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.fulfill(json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503, requestId: REQ }, 503));
   });
 
   // The teacher's side, as far as this flow needs it.
@@ -86,22 +84,15 @@ async function server(page: Page): Promise<State> {
     ? route.fulfill(json({ extensions: state.dueAt === DUE ? [] : [{ id: EXT, scope: "one", studentId: S1, previousDueAt: DUE, dueAt: state.dueAt, reasonId: "justified", createdBy: TEACHER, createdAt: "2026-12-10T10:00:00.000Z" }] }))
     : route.fallback());
   await page.route(`**/api/v1/teacher/assignments/${A1}/late-exceptions`, (route) => route.fulfill(json({ exceptions: [] })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
-    ...r, studentId: S1, decidedBy: null, extensionId: null })) })));
-  // The old list still names the extension request (one table); the inbox keeps only its late submissions.
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
-    ...old(r), studentId: S1, decidedBy: null, recordId: null })) })));
-  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests/${REQ}/decision`, (route) => {
-    state.oldCalls.push("POST teacher deadline-request decision");
-    return route.fulfill(json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503, requestId: REQ }, 503));
-  });
+  await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests-v2`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
+    ...r, studentId: S1, decidedBy: null, extensionId: null, exceptionId: null })) })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/extension-requests/${REQ}/decision`, async (route) => {
     state.decided.push(route.request().postDataJSON());
     const found = state.requests[0] as { proposedAt: string };
     const decided = { ...found, state: "approved", response: "Dogovoreno.", decidedAt: "2026-12-10T10:00:00.000Z" };
     state.requests = [decided];
     state.dueAt = found.proposedAt;
-    return route.fulfill(json({ request: { ...decided, studentId: S1, decidedBy: TEACHER, extensionId: EXT } }));
+    return route.fulfill(json({ request: { ...decided, studentId: S1, decidedBy: TEACHER, extensionId: EXT, exceptionId: null } }));
   });
   return state;
 }
@@ -111,9 +102,9 @@ async function axe(page: Page, include: string) {
   expect(results.violations.map((v) => v.id)).toEqual([]);
 }
 
-async function openCourse(page: Page) {
+async function openCourse(page: Page, opener = "Zahtjev za produljenje roka") {
   await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
-  await page.getByRole("button", { name: `Zahtjev za produljenje roka: ${TITLE}` }).click();
+  await page.getByRole("button", { name: `${opener}: ${TITLE}` }).click();
   return page.getByTestId("produljenje-panel");
 }
 
@@ -136,7 +127,7 @@ test("the student asks, the teacher approves, the student sees the answer and th
   await expect(panel.getByTestId("produljenje-stanje")).toContainText("Zahtjev čeka odgovor nastavnika.");
   expect(state.filed).toHaveLength(1);
   // The student's reason reaches the server (N-13), with the note and the proposed deadline.
-  expect(state.filed[0]).toMatchObject({ reasonId: "technical", note: "Ogledni razlog: bolest u obitelji." });
+  expect(state.filed[0]).toMatchObject({ kind: "extension", reasonId: "technical", note: "Ogledni razlog: bolest u obitelji." });
 
   state.role = "teacher";
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
@@ -148,16 +139,16 @@ test("the student asks, the teacher approves, the student sees the answer and th
   await inbox.getByLabel("Razlog odobrenja").selectOption("justified");
   await inbox.getByRole("button", { name: "Odobri" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
-  expect(state.decided).toEqual([{ decision: "approve", reasonId: "justified" }]);
+  expect(state.decided).toEqual([{ decision: "approve", reasonId: "justified", kind: "extension" }]);
 
   state.role = "student";
   const again = await openCourse(page);
   await expect(again.getByTestId("produljenje-stanje")).toContainText("Zahtjev je odobren.");
   await expect(again.getByTestId("produljenje-stanje")).toContainText("Dogovoreno.");
-  // The new deadline is the one the student proposed (the day depends on the zone the browser runs in).
-  await expect(again.getByTestId("produljenje-stanje")).toContainText(/2[01]\. prosinca 2099\./);
-  await expect(page.getByText(/Rok 2[01]\. prosinca 2099\./).first()).toBeVisible();
-  expect(state.oldCalls.filter((c) => c.startsWith("POST"))).toEqual([]);
+  // The new deadline is the one the student proposed on the Zagreb clock, whatever zone the browser runs in.
+  await expect(again.getByTestId("produljenje-stanje")).toContainText("20. prosinca 2099. u 23:59");
+  await expect(page.getByText(/Rok 20\. prosinca 2099\./).first()).toBeVisible();
+  expect(state.oldCalls).toEqual([]);
 });
 
 test("a waiting request is withdrawn, and 'withdrawn' appears only after the server answered", async ({ page }) => {
@@ -169,6 +160,77 @@ test("a waiting request is withdrawn, and 'withdrawn' appears only after the ser
   await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je povučen.");
   await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toBeVisible();
   expect(state.withdrawn).toEqual([REQ]);
+  expect(state.oldCalls).toEqual([]);
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`after the deadline the student asks for a late submission and withdraws it, ${theme}`, async ({ page }) => {
+    const state = await server(page);
+    state.dueAt = PAST_DUE;
+    const panel = await openCourse(page, "Zahtjev za kasnu predaju");
+    await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Zatraži kasnu predaju" }).click();
+    await panel.getByLabel("Do kada želite predati").fill("20. 12. 2099. 23:59");
+    await panel.getByLabel("Vrsta razloga").selectOption("technical");
+    await panel.getByLabel("Razlog", { exact: true }).fill("Ogledni razlog.");
+    await axe(page, '[data-testid="produljenje-panel"]');
+    await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+    await expect(panel.getByTestId("produljenje-stanje")).toContainText("Zahtjev čeka odgovor nastavnika.");
+    expect(state.filed).toHaveLength(1);
+    expect(state.filed[0]).toMatchObject({ kind: "late_exception", reasonId: "technical", note: "Ogledni razlog." });
+    await axe(page, '[data-testid="produljenje-panel"]');
+    await panel.getByRole("button", { name: "Povuci zahtjev" }).click();
+    await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je povučen.");
+    await expect(panel.getByRole("button", { name: "Zatraži kasnu predaju" })).toBeVisible();
+    expect(state.withdrawn).toEqual([REQ]);
+    expect(state.oldCalls).toEqual([]);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`after the deadline the teacher's answer to the extension stays, under its own name, ${theme}`, async ({ page }) => {
+    const state = await server(page);
+    state.dueAt = PAST_DUE;
+    state.requests = [{ id: REQ, kind: "extension", reasonId: "technical", note: "Ogledni razlog.", proposedAt: "2020-12-20T22:59:00.000Z", state: "declined",
+      response: "Ogledni odgovor: rok ostaje isti.", createdAt: "2020-12-10T09:00:00.000Z", decidedAt: "2020-12-11T09:00:00.000Z" }];
+    const panel = await openCourse(page, "Zahtjev za kasnu predaju");
+    await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    await expect(page.getByRole("region", { name: "Zahtjev za produljenje roka" })).toBeVisible();
+    await expect(panel.getByTestId("produljenje-stanje")).toContainText("Ogledni odgovor: rok ostaje isti.");
+    await expect(panel.getByRole("button", { name: "Zatraži kasnu predaju" })).toBeVisible();
+    await axe(page, '[data-testid="produljenje-panel"]');
+  });
+}
+
+test("by keyboard, a request whose answer was lost: the check ends the doubt and the focus stays in the panel", async ({ page }) => {
+  const state = await server(page);
+  state.loseAnswer = true;
+  const panel = await openCourse(page);
+  await panel.getByRole("button", { name: "Zatraži produljenje" }).press("Enter");
+  await expect(panel.getByLabel("Predloženi rok")).toBeFocused();
+  await panel.getByLabel("Predloženi rok").fill("20. 12. 2099. 23:59");
+  await panel.getByLabel("Vrsta razloga").selectOption("technical");
+  await panel.getByLabel("Razlog", { exact: true }).fill("Ogledni razlog.");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).press("Enter");
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Nije poznato je li zahtjev zabilježen.");
+  await panel.getByRole("button", { name: "Provjeri stanje" }).press("Enter");
+  await expect(panel.getByTestId("produljenje-stanje")).toContainText("Zahtjev čeka odgovor nastavnika.");
+  await expect(panel.getByTestId("produljenje-poruka")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Pošalji zahtjev" })).toHaveCount(0);
+  await expect(panel).toBeFocused();
+  await panel.getByRole("button", { name: "Povuci zahtjev" }).press("Enter");
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je povučen.");
+  await expect(panel).toBeFocused();
+  // The same data again are a new request, with a key of their own.
+  state.loseAnswer = false;
+  await fillForm(panel, "20. 12. 2099. 23:59", "Ogledni razlog.");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je poslan.");
+  const keys = state.filed.map((f) => (f as { requestKey: string }).requestKey);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(state.oldCalls).toEqual([]);
 });
 
 test("a refused request is not 'sent' and the form stays; a date before the deadline never leaves the page", async ({ page }) => {

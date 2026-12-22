@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
 import { app, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { createFreshAssignment, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -88,8 +88,8 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: 'Ogledni seminar o vrtovima ' + suffix, title: 'Ogledni kišni vrt ' + suffix,
     });
-    await signInDemoStudent(student, 'demo-student-12');
-    const path = await enrolAndStartWork(student, code, assignmentId);
+    await signInUnenrolledStudent(student);
+    const path = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     const opening = 'Kišni vrt kratko';
     const offline = ' zadržava vodu.';
     const original = opening + offline;

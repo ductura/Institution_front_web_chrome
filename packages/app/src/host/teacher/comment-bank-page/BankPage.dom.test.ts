@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
 import { FAKE_BANK, fakeCommentBankPort } from "../comment-bank/fake-port";
-import type { BankEntry, CommentBankPort } from "../comment-bank/model";
+import { commentBankMessages } from "../comment-bank/messages.hr";
+import { entryStart, type BankEntry, type CommentBankPort } from "../comment-bank/model";
 import BankPage from "./BankPage";
 import { bankPageMessages as t } from "./messages.hr";
 
@@ -36,10 +37,37 @@ describe("BankPage", () => {
   };
   const button = (host: ParentNode, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name);
 
+  /** Edit and remove live behind the row's "Više" button; they open in the row, under the button. */
+  const choose = async (host: ParentNode, scope: ParentNode, name: string) => {
+    await click(button(scope, t.more));
+    await click(button(scope, name));
+  };
+
   it("lists the bank with the exact count n od 200", async () => {
     const host = await mount(fakeCommentBankPort());
     expect(rows(host)).toHaveLength(3);
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("3 od 200");
+  });
+  it("keeps edit and remove behind Više in the row itself, remove last behind a line, and Esc returns the focus", async () => {
+    const host = await mount(fakeCommentBankPort());
+    const row = host.querySelector<HTMLElement>('[data-testid="banka-unos"]')!;
+    const more = button(row, t.more)!;
+    const panel = document.getElementById(more.getAttribute("aria-controls")!)!;
+    expect(row.contains(panel)).toBe(true);
+    expect(more.getAttribute("aria-label")).toBe(t.moreFor(entryStart(FAKE_BANK[0]!.body)));
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.closest("[inert]")).not.toBeNull();
+    await act(async () => { more.focus(); more.click(); });
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.closest("[inert]")).toBeNull();
+    expect([...panel.children].map((i) => i.textContent)).toEqual([t.edit, t.remove]);
+    expect([...panel.children].map((i) => i.hasAttribute("data-danger"))).toEqual([false, true]);
+    await act(async () => { button(panel, t.remove)!.focus(); });
+    await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(panel.closest("[inert]")).not.toBeNull();
+    expect(document.activeElement).toBe(more);
+    await choose(host, row, t.edit);
+    expect(document.activeElement).toBe(host.querySelector("textarea"));
   });
   it("filters by search and kind, and says no match instead of empty", async () => {
     const host = await mount(fakeCommentBankPort());
@@ -72,12 +100,12 @@ describe("BankPage", () => {
     };
     await select("categoryFilter", "citation");
     expect(rows(host)).toEqual([FAKE_BANK[0]!.body]);
-    await click(button(host, t.edit));
+    await choose(host, host, t.edit);
     expect(host.querySelector<HTMLSelectElement>('select[name="category"]')!.value).toBe("citation");
     await type(host.querySelector("textarea"), "Dodajte izvor.");
     await click(button(host, t.saveEntry));
     expect(rows(host)).toEqual(["Dodajte izvor."]);
-    await click(button(host, t.edit));
+    await choose(host, host, t.edit);
     await select("category", "");
     await click(button(host, t.saveEntry));
     expect(rows(host)).toHaveLength(0);
@@ -87,18 +115,48 @@ describe("BankPage", () => {
   it("edits an entry only after the server confirmed", async () => {
     const inner = fakeCommentBankPort();
     const host = await mount({ ...inner, update: async () => ({ kind: "rejected" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit);
     await type(host.querySelector("textarea"), "Promijenjeni tekst.");
     await click(button(host, t.saveEntry));
     expect(rows(host)).not.toContain("Promijenjeni tekst.");
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
+  it("keeps the entry's text as the row's title while it is edited", async () => {
+    const host = await mount(fakeCommentBankPort());
+    const row = host.querySelector<HTMLElement>('[data-testid="banka-unos"]')!;
+    await choose(host, row, t.edit);
+    expect(row.querySelector("textarea")).not.toBeNull();
+    expect(row.querySelector('[data-testid="banka-tekst"]')?.textContent).toBe(FAKE_BANK[0]!.body);
+    expect(button(row, t.more)).toBeUndefined();
+  });
+  it("drops the last message when a form or another action opens", async () => {
+    const host = await mount(fakeCommentBankPort());
+    const at = (n: number) => host.querySelectorAll<HTMLElement>('[data-testid="banka-unos"]')[n]!;
+    const message = () => host.querySelector('[data-testid="banka-poruka"]');
+    for (const open of [() => choose(host, at(1), t.edit), () => choose(host, at(1), t.remove), () => click(button(host, t.add))]) {
+      await choose(host, at(0), t.edit);
+      await click(button(at(0), t.saveEntry));
+      expect(message()).not.toBeNull();
+      await open();
+      expect(message()).toBeNull();
+      const cancel = button(host.querySelector("dialog[open]") ?? host, t.cancel);
+      await click(cancel);
+    }
+  });
+  it("shows the gold arrow on no quiet action that only opens a menu", async () => {
+    // The server that knows sharing sends both fields; without them the action is not offered.
+    const entries = FAKE_BANK.map((entry) => ({ ...entry, sharedCourseId: null, mine: true }));
+    const host = await mount({ ...fakeCommentBankPort(entries), courses: async () => ({ kind: "ready", courses: [] }) });
+    const arrow = '[class*="arrow"]';
+    expect(button(host, commentBankMessages.share)!.querySelector(arrow)).not.toBeNull();
+    expect(button(host, t.more)!.querySelector(arrow)).toBeNull();
+  });
   it("removes only after the confirmation, and the cancel removes nothing", async () => {
     const host = await mount(fakeCommentBankPort());
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.cancel));
     expect(rows(host)).toHaveLength(3);
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(2);
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("2 od 200");
@@ -106,7 +164,7 @@ describe("BankPage", () => {
   it("an entry that is gone (404 on edit) is dropped and said", async () => {
     const inner = fakeCommentBankPort();
     const host = await mount({ ...inner, update: async () => ({ kind: "gone" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.edit);
     await click(button(host, t.saveEntry));
     expect(rows(host)).toHaveLength(2);
     expect(host.querySelector('[data-testid="banka-poruka"]')?.textContent).toContain("više ne postoji");
@@ -116,14 +174,17 @@ describe("BankPage", () => {
     let reads = 0;
     const gone: BankEntry[] = FAKE_BANK.slice(1) as BankEntry[];
     const host = await mount({ ...inner, read: async () => (reads++ === 0 ? { kind: "ready", entries: FAKE_BANK } : { kind: "ready", entries: gone }), remove: async () => ({ kind: "rejected" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(2);
-    expect(host.querySelector('[data-testid="banka-poruka"]')?.textContent).toBe(t.stale);
+    // Said, and read out, at the row that took its place.
+    const next = host.querySelectorAll('[data-testid="banka-unos"]')[0]!;
+    expect(next.querySelector('[data-testid="banka-poruka"]')?.textContent).toBe(t.goneFor(entryStart(FAKE_BANK[0]!.body)));
+    expect(document.activeElement?.textContent).toBe(gone[0]!.body);
   });
   it("a remove the server did not confirm leaves the entry listed", async () => {
     const host = await mount({ ...fakeCommentBankPort(), remove: async () => ({ kind: "unknown" }) });
-    await click(button(host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove));
+    await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(3);
     expect(host.querySelector('[role="alert"]')).not.toBeNull();

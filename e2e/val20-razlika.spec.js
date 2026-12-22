@@ -13,6 +13,7 @@ import { expect, test } from '@playwright/test';
 import { axe } from './support/axe.js';
 import { app, webOrigin } from './sistem/stog.ts';
 import { dismissGuide, signInDemoStudent } from './sistem/student.ts';
+import { signInOtherStudent } from './sistem/svjez-zadatak.ts';
 
 const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 const KEY = 'ductura.reading.v1';
@@ -181,7 +182,7 @@ if (process.env.DUCTURA_STOG === '1') {
       const otherContext = await browser.newContext({ baseURL: webOrigin });
       try {
         const other = await otherContext.newPage();
-        await signInDemoStudent(other, 'demo-student-12');
+        await signInOtherStudent(browser, other);
         const foreign = await other.request.get(`/api/v1/student/assignments/${assignmentId}/text-check-config`);
         const missing = await other.request.get('/api/v1/student/assignments/00000000-0000-4000-8000-000000000000/text-check-config');
         // A foreign and an unknown id answer the same way: nothing tells the student the foreign one exists.
