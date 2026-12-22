@@ -5,6 +5,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import type { Transaction } from "@tiptap/pm/state";
 
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
@@ -70,6 +71,7 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [viaMore, setViaMore] = useState(false);
+  useEscLayer(open, () => setOpen(false), { popover: true, returnTo: () => anchor.current });
   const total = waiting(counts);
   const rows = sendRows(counts);
   const go = (id: CounterId) => { setOpen(false); jumpToNext(editor, id); };

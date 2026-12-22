@@ -22,6 +22,8 @@ export type BarChartProps = {
   names?: "all" | "ends";
   /** A wide chart spans the whole card row. */
   wide?: boolean;
+  /** On a page of flat rows the chart has no panel: only the drawing and its title. */
+  flat?: boolean;
   level?: 2 | 3;
 };
 
@@ -37,7 +39,7 @@ const GAP = 2;
  * bars are one measure. The drawing is decoration for a screen reader; the same numbers stand in the
  * table under it, which a sighted reader opens with "Prikaži podatke" when the bars carry no numbers.
  */
-export function BarChart({ title, bars, format, labels, ceiling, values = false, names = "all", wide = false, level = 3 }: BarChartProps) {
+export function BarChart({ title, bars, format, labels, ceiling, values = false, names = "all", wide = false, flat = false, level = 3 }: BarChartProps) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
   const Title = level === 2 ? "h2" : "h3";
@@ -54,7 +56,7 @@ export function BarChart({ title, bars, format, labels, ceiling, values = false,
   const display = (value: Reading) => (value === null ? labels.none : format(value));
 
   return (
-    <figure className={styles.figure} data-wide={wide || undefined}>
+    <figure className={styles.figure} data-wide={wide || undefined} data-flat={flat || undefined}>
       <figcaption><Title id={id} className={styles.title}>{title}</Title></figcaption>
       <svg className={styles.plot} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false" onPointerLeave={() => setAt(null)}>
         {ticksOf(axisTop).map((tick) => {

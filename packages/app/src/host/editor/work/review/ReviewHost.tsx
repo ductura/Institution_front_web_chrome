@@ -13,7 +13,7 @@ import SendRevisionDialog from "../../../../../../../src/components/editor/revis
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
 import { readMyChanges, type MyChangesRead } from "../../comments/my-changes.tsx";
-import { CompareWithDialog } from "../../../../../../../src/components/editor/diff/SubmissionComparisonDialogs.tsx";
+import { SubmissionCompareDialog } from "../../compare/SubmissionCompareDialog";
 import type { ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
 import type { OglGlyph } from "../../../../../../../src/components/editor/ogl-dialog/glyphs.ts";
 
@@ -55,8 +55,8 @@ export function useRound(documentId: string): RoundView {
  * "Pošalji doradu" for the student, "Vrati na doradu" for the teacher, and the
  * comparison. An action the port does not carry says it is unavailable.
  */
-export function RevisionActionsHost({ documentId, role, today, replayHref, submissionId, port = LIVE_PORT }: {
-  documentId: string; role: "student" | "teacher"; today: string; submissionId?: string; replayHref?: string | undefined; port?: RevisionPort;
+export function RevisionActionsHost({ documentId, assignmentId, role, today, replayHref, submissionId, port = LIVE_PORT }: {
+  documentId: string; /** Tells whether the last submission still waits for its receipt. */ assignmentId?: string; role: "student" | "teacher"; today: string; submissionId?: string; replayHref?: string | undefined; port?: RevisionPort;
 }) {
   const view = useRound(documentId);
   const [dialog, setDialog] = useState<"send" | "return" | "compare" | null>(null);
@@ -105,7 +105,7 @@ export function RevisionActionsHost({ documentId, role, today, replayHref, submi
         <ReturnForRevisionDialog key={target.expectedSubmissionId} documentId={documentId} today={today} open={dialog === "return"} onClose={close}
         post={async (body) => target.expectedSubmissionId === submissionId && port.returnForRevision
           ? port.returnForRevision({ ...body, expectedSubmissionId: target.expectedSubmissionId }) : 409} onSent={() => { close(); setDone(t.returned); }} />}
-      {dialog === "compare" && <CompareWithDialog client={client} documentId={documentId} replayHref={replayHref} title={t.compareTitle} onClose={close} />}
+      {dialog === "compare" && <SubmissionCompareDialog client={client} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} />}
     </section>
   );
 }

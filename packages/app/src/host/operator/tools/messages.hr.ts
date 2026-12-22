@@ -4,8 +4,10 @@ import type { RefusedReason } from "./read";
 /** Interface text of "Alati za dijagnostiku i popravak" (MI-ALATI-WEB). No person is named; only IDs and numbers. */
 export const toolsMessages = {
   title: "Alati za dijagnostiku i popravak",
-  lead: "Provjereni postupci za dijagnostiku i popravak. Prije svake radnje tražimo potvrdu, a svaka se radnja upisuje u trag ispod. Prikazuju se samo oznake i tehnički podaci.",
+  lead: "Provjereni postupci za dijagnostiku i popravak. Prije svake radnje tražimo potvrdu, a svaka se radnja upisuje u trag uz taj alat. Prikazuju se samo oznake i tehnički podaci.",
   listTitle: "Alati",
+  details: "Pojedinosti",
+  toolRows: "podaci i radnja",
   unavailable: "Alate trenutačno nije moguće učitati. Pokušajte ponovno.",
   notOffered: "Poslužitelj još ne nudi alate za dijagnostiku i popravak. Kad ih ponudi, pojavit će se ovdje.",
   forbidden: "Ovaj račun nema pravo pokretati alate za dijagnostiku i popravak.",
@@ -51,10 +53,12 @@ export const toolsMessages = {
   cacheLabels: { session_idle_limits: "Ograničenja neaktivnosti sesija" } satisfies Record<CacheName, string>,
   entries: (n: number) => `ispražnjeno unosa: ${n}`,
   trailTitle: "Trag pokretanja",
-  trailTable: "Pokretanja alata u vašoj ustanovi, najnovija prva",
-  trailEmpty: "Još nijedan alat nije pokrenut.",
-  trailTruncated: "Prikazano je zadnjih 100 pokretanja; starija su u tragu na poslužitelju.",
-  columns: { started: "Početak", tool: "Alat", actor: "Oznaka računa", outcome: "Ishod", count: "Broj", runId: "Oznaka pokretanja" },
+  trailTable: (name: string) => `Pokretanja alata „${name}” u vašoj ustanovi, najnovija prva`,
+  trailEmpty: "Ovaj alat još nije pokrenut.",
+  trailNotAmongShown: "Među zadnjih 100 pokretanja nema ovog alata.",
+  lastRun: "Zadnje pokretanje",
+  trailTruncated: "Prikazano je zadnjih 100 pokretanja svih alata; starija su u tragu na poslužitelju.",
+  columns: { started: "Početak", actor: "Oznaka računa", outcome: "Ishod", count: "Broj", runId: "Oznaka pokretanja" },
   outcomes: { completed: "završeno", failed: "nije uspjelo", open: "nije završeno" },
   countOf: {
     connection_check: (n: number) => `baza koje ne odgovaraju: ${n}`,

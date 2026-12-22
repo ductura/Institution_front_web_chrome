@@ -28,6 +28,7 @@ let host: HTMLElement | null = null;
 const calls: { method: string; body: unknown }[] = [];
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 const text = () => host!.textContent ?? "";
+const preview = () => [...host!.querySelectorAll("h2")].find((h) => h.textContent === t.previewTitle)!.parentElement!.textContent ?? "";
 const status = () => host!.querySelector('[role="status"][aria-live="polite"]')!;
 const alert = () => host!.querySelector('p[role="alert"]')!;
 
@@ -215,6 +216,47 @@ describe("Znak ustanove", () => {
     expect(alert().textContent).toBe(t.problems.sourceUrl);
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
     expect(await violations()).toEqual([]);
+  });
+
+  it("OP-EKRAN-ZNAK: pregled prati obrazac dok se piše i ne šalje ništa, axe čist", async () => {
+    stub(() => Response.json(none));
+    await mount();
+    expect(preview()).toContain(t.previewNone);
+    expect(preview()).toContain(t.previewNoName);
+    await type(t.label, "ERF");
+    await type(t.nameHr, "Probno sveučilište");
+    await type(t.nameEn, "Sample University");
+    expect(preview()).toContain("ERF");
+    expect(preview()).toContain("Probno sveučilište");
+    expect(host!.querySelector('dd [lang="en"]')?.textContent).toBe("Sample University");
+    expect(preview()).toContain(t.previewUnsaved);
+    expect(preview()).not.toContain(t.previewNone);
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("OP-EKRAN-ZNAK: označeno uklanjanje odmah miče spremljenu sliku iz pregleda, a odznačeno je vraća", async () => {
+    stub(() => Response.json(withLogo));
+    await mount();
+    const box = host!.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { box.click(); });
+    expect(host!.querySelector("img")).toBeNull();
+    expect(preview()).toContain(t.previewRemoving);
+    expect(preview()).toContain("DEMO");
+    await act(async () => { box.click(); });
+    expect(host!.querySelector("img")?.getAttribute("src")).toBe(withLogo.logo.url);
+    expect(preview()).toContain(t.previewSaved);
+  });
+
+  it("OP-EKRAN-ZNAK: nakon spremanja polja i pregled pokazuju ono što drži poslužitelj", async () => {
+    stub(() => Response.json(none), () => Response.json({ ...none, shortLabel: "ERF", universityNameHr: "Ogledno sveučilište" }));
+    await mount();
+    await type(t.label, "  ERF  ");
+    await type(t.nameHr, "  Ogledno sveučilište ");
+    await submit();
+    expect((host!.querySelector("input[maxlength='6']") as HTMLInputElement).value).toBe("ERF");
+    expect(preview()).toContain(t.previewSaved);
+    expect(preview()).not.toContain(t.previewUnsaved);
   });
 
   it("spremljena slika se ne može tiho izgubiti: uz nju se traži nova slika ili izričito spremanje bez nje", async () => {
