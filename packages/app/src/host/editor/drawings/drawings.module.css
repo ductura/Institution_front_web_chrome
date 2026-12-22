@@ -18,3 +18,5 @@
 :global(:root[data-editor-look]) .form .file input[type=file] { width: 1px; padding: 0; border: 0; }
 /* .field makes its spans blocks with the look of a label; the span of the file input keeps the package's row and gap. */
 :global(:root[data-editor-look]) .form .file > span:has(> input[type=file]) { display: flex; margin: 0; font-size: inherit; font-weight: inherit; }
+/* The heading of the form stands apart from the label of its first field. */
+:global(:root[data-editor-look]) .form > h3:first-child { margin-block-end: 16px; }
