@@ -63,6 +63,13 @@ describe("cards and panels on the ground are glass (VIZ-STAKLO 4/5)", () => {
     expect(value(decls(CARD, '.card[aria-disabled="true"]'), "background")).toBe("var(--well)");
   });
 
+  it("makes the Card opaque with the person's higher contrast, at the weight of .card, so the flat section and the disabled card still win", () => {
+    const more = ':where(:global(html[data-display-contrast="more"])) .card';
+    expect(value(decls(CARD, more), "background")).toBe("var(--card)");
+    expect(CARD.indexOf(more)).toBeGreaterThan(CARD.indexOf("\n.card {"));
+    expect(CARD.indexOf(more)).toBeLessThan(CARD.indexOf('.card[aria-disabled="true"]'));
+  });
+
   it("makes the Card the opaque paper card on the writer's white sheet, whose ink is dark", () => {
     // The light sheet redefines --card and the ink but not --raised, so the shell's glass would be dark under dark ink.
     expect(value(decls(CARD, ':global(.sheet[data-sheet-theme="light"]) .card'), "background")).toBe("var(--card)");

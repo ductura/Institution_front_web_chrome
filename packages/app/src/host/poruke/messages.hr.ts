@@ -65,7 +65,7 @@ export const porukeMessages = {
     groups: "Grupe kolegija",
     groupsHint: "Odabir grupe označava sve njezine studente.",
     wholeCourse: "Svi studenti kolegija",
-    groupOf: (course: string, group: string) => `${course} · ${group}`,
+    groupOf: (course: string, group: string) => `${course}, ${group}`,
     groupMembers: (n: number) => (n === 1 ? "1 student" : `Studenata: ${n}`),
     chosen: (n: number) => (n === 0 ? "Nije odabran nijedan primatelj." : n === 1 ? "Odabran je 1 primatelj." : `Odabranih primatelja: ${n}`),
     titleLabel: "Naslov grupnog razgovora (neobavezno)",

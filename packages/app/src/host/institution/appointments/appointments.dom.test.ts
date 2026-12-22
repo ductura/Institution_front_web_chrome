@@ -42,14 +42,14 @@ afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; root
 
 type Answer = Response | Promise<Response> | undefined;
 /** Mounts the panel over the usual server; `extra` answers first. Records what was written. */
-async function mount(extra: (path: string, method: string) => Answer = () => undefined) {
+async function mount(extra: (path: string, method: string, query: URLSearchParams) => Answer = () => undefined) {
   const writes: { path: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
-    const path = new URL(req.url, "http://localhost").pathname;
+    const { pathname: path, searchParams } = new URL(req.url, "http://localhost");
     const body = await req.text();
     if (req.method === "POST" && path.includes("/admin/people/")) writes.push({ path, body: JSON.parse(body) });
-    const own = extra(path, req.method);
+    const own = extra(path, req.method, searchParams);
     if (own !== undefined) return own;
     if (path.endsWith("/institution/admin/appointments")) return Response.json(ENTRIES);
     if (path.endsWith("/auth/second-factor")) return Response.json(factor({ confirmed: true }));
@@ -148,6 +148,84 @@ describe("administrators and network engineers", () => {
     expect(shown[1]).toContain(t.unnamed);
     expect(shown[1]).toContain(t.picker.reason.nameless);
     expect(await violations()).toEqual([]);
+  });
+
+  const offered = () => [...personSelect().options].map((o) => o.value).filter((value) => value !== "");
+  const idOf = (n: number) => `66666666-6666-4666-8666-${String(n).padStart(12, "0")}`;
+  const crowd = Array.from({ length: 99 }, (_, n) => person(idOf(n), { givenName: "Osoba", familyName: `Broj${n}` }, ["teacher"]));
+  const firstPage = [person(TEACHER, eva, ["teacher"]), ...crowd];
+
+  it("offers nobody until the last page is read, and then finds the same name on it", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    await mount((path, _method, query) => {
+      if (!path.endsWith("/users")) return undefined;
+      return query.get("page") === "1" ? Response.json({ users: firstPage, page: 1, total: 102 }) : new Promise((done) => { answer = done; });
+    });
+    await click(t.appointAdmin);
+    expect(offered()).toEqual([]);
+    expect(dialog().textContent).toContain(t.picker.progress.replace("{loaded}", "100").replace("{total}", "102"));
+    expect(dialog().textContent).not.toContain(t.picker.none);
+    expect(await violations()).toEqual([]);
+    await act(async () => { answer(Response.json({ users: [person(OTHER, eva, ["teacher"]), person(idOf(99), ana, ["teacher"])], page: 2, total: 102 })); });
+    await settle();
+    expect(offered()).toHaveLength(100);
+    expect(offered()).toContain(idOf(99));
+    expect(offered()).not.toContain(TEACHER);
+    expect(offered()).not.toContain(OTHER);
+    expect(dialog().textContent).toContain(t.picker.reason.twin);
+  });
+
+  it("offers nobody after a failed page, and the next try goes on from it", async () => {
+    const pages: string[] = [];
+    let down = true;
+    await mount((path, _method, query) => {
+      if (!path.endsWith("/users")) return undefined;
+      pages.push(query.get("page")!);
+      if (query.get("page") === "1") return Response.json({ users: firstPage, page: 1, total: 101 });
+      return down ? new Response(null, { status: 503 }) : Response.json({ users: [person(OTHER, eva, ["teacher"])], page: 2, total: 101 });
+    });
+    await click(t.appointAdmin);
+    expect(offered()).toEqual([]);
+    expect(dialog().textContent).toContain(t.picker.unavailable);
+    down = false;
+    await click(t.retry, dialog());
+    expect(pages).toEqual(["1", "2", "2"]);
+    expect(offered()).toHaveLength(99);
+    expect(offered()).not.toContain(TEACHER);
+  });
+
+  it.each([
+    ["the total changes between two pages", [person(OTHER, ana, ["teacher"])], 102],
+    ["fewer people came than the total says", [person(TEACHER, eva, ["teacher"])], 101],
+  ])("reads from the start again when %s", async (_case, second, total) => {
+    const pages: string[] = [];
+    await mount((path, _method, query) => {
+      if (!path.endsWith("/users")) return undefined;
+      pages.push(query.get("page")!);
+      if (query.get("page") === "1") return Response.json({ users: firstPage, page: 1, total: 101 });
+      return Response.json(pages.length === 2 ? { users: second, page: 2, total } : { users: [person(OTHER, ana, ["teacher"])], page: 2, total: 101 });
+    });
+    await click(t.appointAdmin);
+    expect(offered()).toEqual([]);
+    expect(dialog().textContent).toContain(t.picker.unavailable);
+    await click(t.retry, dialog());
+    expect(pages).toEqual(["1", "2", "1", "2"]);
+    expect(offered()).toHaveLength(101);
+  });
+
+  it("counts many people who cannot be told apart and lists them once the search is narrower", async () => {
+    const pairs = Array.from({ length: 12 }, (_, n) => person(idOf(n), { givenName: "Osoba", familyName: `Par${"abcdef"[n % 6]}` }, ["teacher"]));
+    await mount((path) => (path.endsWith("/users") ? Response.json({ users: pairs, page: 1, total: 12 }) : undefined));
+    await click(t.appointAdmin);
+    expect(dialog().textContent).toContain(t.picker.blockedMany.replace("{count}", "12"));
+    expect(dialog().querySelectorAll("li")).toHaveLength(0);
+    const search = dialog().querySelector<HTMLInputElement>("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "para");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(dialog().querySelectorAll("li")).toHaveLength(1);
+    expect(offered()).toEqual([]);
   });
 
   it("sends a signed-out read of people to the sign-in", async () => {

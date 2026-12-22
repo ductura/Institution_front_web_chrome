@@ -15,7 +15,7 @@ const conversation = (id: string, memberIds: string[], extra: Partial<Conversati
   createdAt: "2026-12-14T09:00:00.000Z", memberIds, lastMessage: null, unreadCount: 0, ...extra,
 });
 const message = (id: string, at: string, senderId = ANA): Message => ({ messageId: `00000000-0000-4000-8000-0000000000e${id}`, conversationId: conversation("1", []).conversationId, senderId, body: "Dobar dan.", createdAt: at });
-const directory: Directory = new Map([[ANA, { id: ANA, name: "Ana Anić", detail: "Student · Ogledni kolegij" }], [BORNA, { id: BORNA, name: "Borna Borić", detail: null }]]);
+const directory: Directory = new Map([[ANA, { id: ANA, name: "Ana Anić", detail: "Student, Ogledni kolegij" }], [BORNA, { id: BORNA, name: "Borna Borić", detail: null }]]);
 
 describe("selfIdOf", () => {
   it("takes the id the server gave back for the caller first", () => {
@@ -66,9 +66,9 @@ describe("courseGroupsOf", () => {
       { id: "k2", name: "Prazan kolegij", students: [] },
     ]);
     expect(groups.map((g) => [g.label, g.memberIds])).toEqual([
-      ["Ogledni kolegij · Grupa A", [BORNA]],
-      ["Ogledni kolegij · Grupa B", [ANA]],
-      ["Ogledni kolegij · Svi studenti kolegija", [ANA, BORNA, CVITA]],
+      ["Ogledni kolegij, Grupa A", [BORNA]],
+      ["Ogledni kolegij, Grupa B", [ANA]],
+      ["Ogledni kolegij, Svi studenti kolegija", [ANA, BORNA, CVITA]],
     ]);
   });
 });

@@ -1,0 +1,21 @@
+/* The wrapper adds no box of its own, so the shell lays out as if it were not here. */
+.page { display: contents; }
+/* Kept laid out while covered (the package hides [hidden] with !important): display none would lose every scroll position under the confirmation. */
+.page[hidden] { display: contents !important; }
+/* Every element by itself: browsers make a modal dialog visible again whatever it would inherit, and it would stay drawn under the confirmation. */
+.page[hidden] * { visibility: hidden !important; }
+/* The confirmation takes the whole window, as it does at sign-in; it is a screen, not a card over the page. */
+.cover {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: inherit;
+  background: var(--ambient), var(--ground);
+}
