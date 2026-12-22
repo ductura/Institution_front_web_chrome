@@ -192,6 +192,16 @@ describe("Znak ustanove", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("nepoznat ishod spremanja ne tvrdi da znak nije spremljen, a unos ostaje", async () => {
+    stub(() => Response.json(none), () => Response.json({ error: "unavailable" }, { status: 503 }));
+    await mount();
+    await type(t.label, "DEMO");
+    await submit();
+    expect(status().textContent).toContain("Nije potvrđeno je li znak spremljen");
+    expect(status().textContent).not.toContain("nije spremljen");
+    expect([...host!.querySelectorAll("input")].some((input) => input.value === "DEMO")).toBe(true);
+  });
+
   it("prazna ili predugačka oznaka i adresa izvora bez https se ne šalju", async () => {
     stub(() => Response.json(none));
     await mount();
