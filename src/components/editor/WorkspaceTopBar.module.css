@@ -350,6 +350,8 @@
 /* Below 641 px the phone's own cloud (.cloud) stands in its place. */
 @media (max-width: 640px) {
   .one .cloud ~ .acts .savedChip { display: none; }
+  /* 5 px before the eye, as in the sample: the shell's empty slot between them adds no gap. */
+  .one .cloud { margin-inline-end: -6px; }
 }
 /* The teacher's bar has no cloud: its state ("U pisanju") stays in sight down to the narrowest phones. */
 @media (max-width: 382px) {
@@ -365,7 +367,7 @@
 /* ED-OGL-6 §12: the save chip as the sample's `saveState` button (.saved), opening "Spremanje". */
 .chipBtn { margin: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; min-block-size: 39px; }
 /* The sample's `.saved .icon { color: var(--green) }` and its gold `--btn` on "Predaj rad" (theme.css, both themes). */
-:root[data-editor-look] .one .savedChip:not([data-save="err"]) svg, :root[data-editor-look] .one .savedChip:not([data-save="err"]) svg * { stroke: var(--ogl-green); }
+:root[data-editor-look] .one :is(.savedChip:not([data-save="err"]), .cloud:not([data-cloud="err"])) :is(svg, svg *) { stroke: var(--ogl-green); }
 :root[data-editor-look] .one .acts .pri { background-color: var(--ogl-btn); }
 :root[data-editor-look] .one .acts .pri:hover { background-color: var(--ogl-btn-hover); }
 .chipBtn:hover { color: var(--ink, inherit); }

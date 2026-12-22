@@ -169,6 +169,7 @@
 /* The sample's phone row (mobile.css 24-26): 36 x 38 px side by side. The 3 px of transparent border keep 44 px to touch. */
 @media (max-width: 640px) {
   :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool] { box-sizing: border-box; inline-size: 36px; min-inline-size: 36px; padding: 0; border-block: 3px solid transparent; background-clip: padding-box; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-tool="focus"] { inline-size: 36px; min-inline-size: 36px; }
   :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="zoom-reset"] { inline-size: auto; }
   :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { inline-size: auto; padding-inline: 6px; gap: 4px; }
 }
