@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { bodyOf, sendSkupno, type SkupnoCall, type SkupnoRequest } from "./contract";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const S1 = "00000000-0000-4000-8000-000000000001";
 const S2 = "00000000-0000-4000-8000-000000000002";
@@ -9,8 +10,8 @@ const KEY = "00000000-0000-4000-8000-0000000000ff";
 const extend: SkupnoRequest = { op: "extend", assignmentId: A, requestKey: KEY, ids: [S1, S2], dueAt: "2026-12-20T22:59:00.000Z", reasonId: "justified" };
 const publish: SkupnoRequest = { op: "publish", assignmentId: A, requestKey: KEY, ids: ["d1", "d2"] };
 const ext = (studentId: string) => ({ id: "00000000-0000-4000-8000-0000000000e1", scope: "one", studentId, previousDueAt: "2026-12-01T10:00:00.000Z", dueAt: "2026-12-20T22:59:00.000Z", reasonId: "justified", createdBy: S1, createdAt: "2026-12-02T10:00:00.000Z" });
-const answer = (body: unknown, status = 200): SkupnoCall => vi.fn(async () => ({ ok: true as const, status, body }));
-const fail = (status: number, code = "x"): SkupnoCall => vi.fn(async () => ({ ok: false as const, status, code }));
+const answer = (body: unknown, status = 200): SkupnoCall => vi.fn(stubCall<SkupnoCall>(async () => ({ ok: true as const, status, body })));
+const fail = (status: number, code = "x"): SkupnoCall => vi.fn(stubCall<SkupnoCall>(async () => ({ ok: false as const, status, code })));
 
 describe("bodyOf", () => {
   it("sends the routes' bodies", () => {

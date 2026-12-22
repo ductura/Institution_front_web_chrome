@@ -81,7 +81,7 @@ describe("the place form on the data retention page", () => {
     ["a refused hold (403)", refusal(403), t.errors.forbidden],
     ["an unknown subject (404)", refusal(404), t.errors.missingSubject],
     ["refused values (422)", refusal(422), t.errors.invalid],
-    ["no answer", () => { throw new TypeError("offline"); }, t.errors.unavailable],
+    ["no answer", () => { throw new TypeError("offline"); }, t.errors.placeUnconfirmed],
   ])("%s says why and keeps the entry", async (_name, given, message) => {
     answer = given;
     await place();

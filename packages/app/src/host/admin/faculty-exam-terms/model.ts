@@ -3,6 +3,8 @@
 // withdrawal and a new entry). The checks mirror the contract so a bad day or an inverted range never leaves the page;
 // the server still answers 422 for any it would refuse, and that is shown as a refusal, not as a saved period.
 import type { Lang } from "../../editor/left/faculty-exam-terms";
+import type { ListRead } from "../../shared/actions/action-list";
+import { settleWrite } from "../../shared/actions/write-outcome";
 import type { ApiCall } from "../../shared/api-call";
 
 export type Kind = "regular" | "preterm" | "extraordinary";
@@ -43,40 +45,25 @@ export type TermsCall = ApiCall<
 >;
 
 export type AdminTerm = { termId: string; parentTermId: string | null; name: string; startsOn: string; endsOn: string | null; kind: Kind | null; granularity: "period" | "written_window"; sourceUrl: string; scopeNote: string | null };
-export type AdminList = { kind: "ready"; terms: AdminTerm[] } | { kind: "denied" | "signedOut" | "unavailable" };
 
-export async function readAdminTerms(call: TermsCall): Promise<AdminList> {
+export async function readAdminTerms(call: TermsCall): Promise<ListRead<AdminTerm[]>> {
   try {
     const r = await call("institution.faculty-exam-terms.second.get", { params: undefined, query: {}, body: undefined });
     if (!r.ok) return { kind: r.status === 401 ? "signedOut" : r.status === 403 ? "denied" : "unavailable" };
     const terms = (r.body as { terms?: unknown }).terms;
-    return r.status === 200 && Array.isArray(terms) ? { kind: "ready", terms: terms as AdminTerm[] } : { kind: "unavailable" };
+    return r.status === 200 && Array.isArray(terms) ? { kind: "ok", value: terms as AdminTerm[] } : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }
 }
 
-export type Saved = { kind: "saved" } | { kind: "refused"; status: number } | { kind: "unavailable" };
+/** 201 is saved, also when the same period was already there. */
+export const saveTerm = (call: TermsCall, body: TermBody) =>
+  settleWrite(() => call("institution.faculty-exam-terms.second.post", { params: undefined, query: undefined, body }), { expected: (r) => r.status === 201 });
 
-/** 201 is saved (also when the same period was already there); 409 and 422 are refusals the page names; nothing else counts as saved. */
-export async function saveTerm(call: TermsCall, body: TermBody): Promise<Saved> {
-  try {
-    const r = await call("institution.faculty-exam-terms.second.post", { params: undefined, query: undefined, body });
-    if (r.ok && r.status === 201) return { kind: "saved" };
-    return !r.ok && (r.status === 409 || r.status === 422 || r.status === 403 || r.status === 401) ? { kind: "refused", status: r.status } : { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
-
-export async function withdrawTerm(call: TermsCall, termId: string): Promise<boolean> {
-  try {
-    const r = await call("institution.faculty-exam-terms.delete", { params: { termId }, query: undefined, body: undefined });
-    return r.ok && r.status === 204;
-  } catch {
-    return false;
-  }
-}
+/** Only 204 is a withdrawal. */
+export const withdrawTerm = (call: TermsCall, termId: string) =>
+  settleWrite(() => call("institution.faculty-exam-terms.delete", { params: { termId }, query: undefined, body: undefined }), { expected: (r) => r.status === 204 });
 
 export const KIND_LABEL: Record<Lang, Record<Kind, string>> = {
   hr: { regular: "Redovni rok", preterm: "Predrok", extraordinary: "Izvanredni rok" },
@@ -88,14 +75,19 @@ export const MESSAGES_HR = {
   lead: "Ispitno razdoblje fakulteta s krajem i vrstom. Nije rok predaje rada. Zapis se ne mijenja: ispravak je povlačenje i novi unos.",
   name: "Naziv", startsOn: "Početak", endsOn: "Završetak (uključen)", kind: "Vrsta", kindPlaceholder: "Odaberite vrstu…",
   sourceUrl: "Izvor (https)", scopeNote: "Napomena o primjeni (nije automatsko pravo na ispit)",
-  add: "Dodaj ispitni rok", cancel: "Odustani", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
+  add: "Dodaj ispitni rok", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
   unknownEnd: "završetak nije evidentiran",
   problems: {
     name: "Upišite naziv do 120 znakova.", startsOn: "Upišite postojeći datum početka.", endsOn: "Upišite postojeći datum završetka.",
     order: "Završetak ne smije biti prije početka.", kind: "Odaberite vrstu.", sourceUrl: "Upišite https poveznicu na izvor.",
     scopeNote: "Napomena smije imati najviše 500 znakova.",
   } as Record<Problem, string>,
-  saved: "Ispitni rok je upisan.", conflict: "Isti rok već postoji s drugim krajem, vrstom ili izvorom. Povucite ga pa upišite ispravljeni.",
+  saved: "Ispitni rok je upisan.", saveUnconfirmed: "Nije potvrđeno je li rok upisan. Provjerite popis pa po potrebi pokušajte ponovno: isti rok neće se upisati dvaput.", conflict: "Isti rok već postoji s drugim krajem, vrstom ili izvorom. Povucite ga pa upišite ispravljeni.",
   rejected: "Poslužitelj je odbio unos. Provjerite datume i izvor.", forbidden: "Ispitne rokove upisuje samo administrator ustanove.",
-  signedOut: "Prijava je istekla. Prijavite se ponovno.", unavailable: "Unos nije uspio. Pokušajte ponovno.", withdrawFailed: "Povlačenje nije uspjelo.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  listUnavailable: "Upisani rokovi trenutačno se ne mogu učitati.", retry: "Pokušaj ponovno",
+  withdrawTitle: "Povući ispitni rok?", withdrawBody: (name: string) => `Rok „${name}” više neće vrijediti za cijeli fakultet.`,
+  withdrawConfirm: "Povuci za fakultet", withdrawCancel: "Zadrži rok",
+  withdrawn: (name: string) => `Rok „${name}” je povučen.`, withdrawGone: "Rok više ne postoji ili je već povučen.",
+  withdrawUnconfirmed: (name: string) => `Nije potvrđeno je li rok „${name}” povučen. Provjerite popis pa po potrebi pokušajte ponovno.`,
 };

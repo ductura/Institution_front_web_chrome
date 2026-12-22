@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { commentBankPortFor, draftCommentsPortFor } from "./port";
-import { publishDraftGroup, publishMessage, removeBankEntry, saveBankEntry, saveDraftComment, updateBankEntry, visibleToStudent } from "./model";
+import { fakeCommentBankPort } from "./fake-port";
+import { publishDraftGroup, publishMessage, recordUse, removeBankEntry, saveBankEntry, saveDraftComment, updateBankEntry, visibleToStudent } from "./model";
 
 const WORK = "d1";
 const C1 = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
@@ -224,5 +225,35 @@ describe("comment bank port (WEB-1704)", () => {
     const refused = commentBankPortFor(() => stub({ "teacher.courses.get": () => ({ ok: false, status: 503 }) }));
     expect(await refused.courses?.()).toEqual({ kind: "unavailable" });
     expect(await commentBankPortFor(() => stub({})).courses?.()).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("a use of a bank entry (ARH-E7)", () => {
+  it("is counted by one bodyless call that names the entry", async () => {
+    const calls: unknown[] = [];
+    const port = commentBankPortFor(() => (async (id: string, input: unknown) => {
+      calls.push([id, input]);
+      return { ok: true, status: 200, body: { id: C1, useCount: 1, lastUsedAt: null } };
+    }) as never);
+    await port.used!(C1);
+    expect(calls).toEqual([["teacher.comment-bank-use.post", { params: { entryId: C1 }, query: undefined, body: undefined }]]);
+  });
+
+  it("never fails and is not sent again when the server refuses or cannot be reached", async () => {
+    for (const status of [401, 404, 429, 503]) {
+      const log: string[] = [];
+      const port = commentBankPortFor(() => stub({ "teacher.comment-bank-use.post": () => ({ ok: false, status }) }, log));
+      await expect(port.used!(C1)).resolves.toBeUndefined();
+      expect(log).toHaveLength(1);
+    }
+    await expect(commentBankPortFor(() => stub({})).used!(C1)).resolves.toBeUndefined();
+  });
+
+  it("does not reach the caller when a port has no counting, throws or rejects", async () => {
+    const base = fakeCommentBankPort();
+    expect(() => recordUse(base, C1)).not.toThrow();
+    expect(() => recordUse({ ...base, used: () => { throw new Error("no") } }, C1)).not.toThrow();
+    expect(() => recordUse({ ...base, used: () => Promise.reject(new Error("no")) }, C1)).not.toThrow();
+    await new Promise((done) => setTimeout(done));
   });
 });
