@@ -1,0 +1,17 @@
+import { useMemo } from "react";
+
+import "katex/dist/katex.min.css";
+import styles from "./FormulaDialog.module.css";
+import { renderTex } from "./render.ts";
+import { HOLE } from "./templates.ts";
+
+/** A quantity with a blank is not a number yet, so its macro would show as source; draw its two parts instead. */
+export const drawable = (tex: string): string => tex.replace(/\\SI\{([^{}]*)\}\{([^{}]*)\}/g, (all, number: string, unit: string) =>
+  number.includes(HOLE) || unit.includes(HOLE) ? `{${number}}\\,\\mathrm{${unit}}` : all);
+
+/** A small drawing of a shape or a ready formula; its name stands beside it, so it is hidden from screen readers. */
+export function FormulaMath({ tex }: { tex: string }) {
+  const html = useMemo(() => renderTex(drawable(tex), true).html, [tex]);
+  // KaTeX output with trust off (render.ts).
+  return <span className={`${styles.math} ${styles.drawing}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
+}
