@@ -259,6 +259,9 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision"))).toEqual([]);
   await decide.getByLabel(tm.commentLabel).fill("Ogledni komentar: suziti temu.");
   await decide.getByRole("button", { name: tm.returnForRework }).click();
+  // The decision leaves only after the confirmation.
+  expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision"))).toEqual([]);
+  await page.getByRole("dialog", { name: tm.returnTitle }).getByRole("button", { name: tm.returnConfirm }).click();
   await expect(decide.getByText(tm.states.returned).first()).toBeVisible();
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision")).map((s) => s.body))
     .toEqual([{ version: 1, decision: "returned", comment: "Ogledni komentar: suziti temu." }]);
@@ -274,6 +277,7 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   // 4. The mentor approves; the student's form is locked.
   await mentorPanel(page, w);
   await mentorTopic(page).getByRole("button", { name: tm.approve }).click();
+  await page.getByRole("dialog", { name: tm.approveTitle }).getByRole("button", { name: tm.approveConfirm }).click();
   await expect(mentorTopic(page).getByText(tm.states.approved).first()).toBeVisible();
   await studentPanel(page, w);
   await expect(studentTopic(page).getByTestId("topic-approved")).toHaveText(ts.approvedLocked);
