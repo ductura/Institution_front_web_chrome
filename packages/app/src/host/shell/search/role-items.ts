@@ -37,7 +37,7 @@ async function users(add: Add) {
 
 async function teacher(add: Add, stamp: Stamp) {
   const call = createApi();
-  const result = await readTeacherCourses(call as unknown as TeacherCoursesCall);
+  const result = await readTeacherCourses(call);
   if (result.kind !== "ready") throw new Error(result.kind);
   for (const course of result.courses) {
     add("course:" + course.id, course.name, "Kolegiji", yearLabel(course.academicYear),

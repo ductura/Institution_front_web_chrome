@@ -6,6 +6,9 @@
 
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { settleWrite, type AnyAnswer, type WriteOutcome } from "../shared/actions/write-outcome";
+import { invalidInput } from "./reads";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The contract's own bounds of a group name: 1 to 80 characters, no space at either end. */
@@ -24,30 +27,23 @@ export function groupName(raw: string): string | null {
   return name.length === 0 || [...name].length > MAX_GROUP_NAME ? null : name;
 }
 
-const refused = (status: number): GroupOutcome => {
-  if (status === 401) return "unauthorized";
-  if (status === 403) return "forbidden";
-  return [400, 413, 415, 422].includes(status) ? "invalid" : "unknown";
+const said = (outcome: WriteOutcome<AnyAnswer>): GroupOutcome => {
+  if (outcome.kind !== "refused") return outcome.kind === "done" ? "ok" : "unknown";
+  if (outcome.status === 401) return "unauthorized";
+  if (outcome.status === 403) return "forbidden";
+  return invalidInput(outcome.status) ? "invalid" : "unknown";
 };
 
 export async function createCourseGroup(courseId: string, rawName: string, options: ApiOptions = {}): Promise<GroupOutcome> {
   const name = groupName(rawName);
   if (name === null || !UUID.test(courseId)) return "invalid";
-  try {
-    const result = await createApi(options)("institution.course-groups.post", { params: { courseId }, query: undefined, body: { name } });
-    return result.ok ? "ok" : refused(result.status);
-  } catch {
-    return "unknown";
-  }
+  return said(await settleWrite(() => createApi(options)("institution.course-groups.post", { params: { courseId }, query: undefined, body: { name } })));
 }
 
 export async function assignGroupTeacher(groupId: string, teacherId: string, options: ApiOptions = {}): Promise<GroupOutcome> {
   if (!UUID.test(groupId) || !UUID.test(teacherId)) return "invalid";
-  try {
-    const result = await createApi(options)("institution.course-group-teachers.post", { params: { groupId }, query: undefined, body: { teacherId } });
-    if (!result.ok) return refused(result.status);
-    return result.body.assigned ? "ok" : "unknown";
-  } catch {
-    return "unknown";
-  }
+  return said(await settleWrite(
+    () => createApi(options)("institution.course-group-teachers.post", { params: { groupId }, query: undefined, body: { teacherId } }),
+    { expected: ({ body }) => body.assigned },
+  ));
 }

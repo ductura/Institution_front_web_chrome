@@ -131,7 +131,8 @@
   :global(body):has(.wrap) { --ambient: linear-gradient(transparent, transparent); }
 }
 @media (min-width: 768px) and (prefers-reduced-transparency: no-preference) {
-  .wrap { --glass-card: color-mix(in srgb, var(--card) 56%, transparent); }
+  /* With the person's higher contrast the cards stay opaque (prototype.css). */
+  :global(:root:not([data-display-contrast="more"])) .wrap { --glass-card: color-mix(in srgb, var(--card) 56%, transparent); }
   .wrap::before {
     content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none;
     background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);

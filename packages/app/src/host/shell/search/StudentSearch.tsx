@@ -31,13 +31,13 @@ export type SearchReads = {
 const HISTORY_LIMIT = 5;
 
 const contractReads = (): SearchReads => ({
-  assignments: () => readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]),
+  assignments: () => readMyAssignments(createApi()),
   inbox: contractInbox(),
   works: async () => {
     const reply = await createApi()("student.assignment-work.get", { params: undefined, query: undefined, body: undefined });
     return new Map(reply.ok ? reply.body.assignments.map(a => [a.assignmentId, a.workState] as const) : []);
   },
-  history: () => createApi() as unknown as HistoryCall,
+  history: () => (id, input) => createApi()(id, { params: { assignmentId: input.params?.assignmentId ?? "" }, query: undefined, body: undefined }),
 });
 
 type Status = { kind: "idle" | "loading" | "unavailable" } | { kind: "ready"; data: SearchIndex };

@@ -3,6 +3,8 @@
  * does (text2.js; INVENTAR "Čisti tekst"). It works anywhere on the page, not only in the text, and for a student
  * who can write; it never takes a key a dialog or a text field of another part has already handled.
  */
+import { editorShortcutsOn } from "@/components/editor/commands/shortcut-settings";
+
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
 
 type KeyLike = { key: string; altKey: boolean; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; defaultPrevented?: boolean; isComposing?: boolean };
@@ -18,7 +20,7 @@ export function isCleanKey(event: KeyLike & { code?: string }, mac = IS_MAC): bo
 /** Listens on the page for the chord; `toggle` runs once per press. Returns the way to stop. */
 export function listenCleanKey(toggle: () => void, target: Pick<Document, "addEventListener" | "removeEventListener"> = document): () => void {
   const onKey = (event: KeyboardEvent) => {
-    if (!isCleanKey(event)) return;
+    if (!isCleanKey(event) || !editorShortcutsOn()) return;
     event.preventDefault();
     toggle();
   };

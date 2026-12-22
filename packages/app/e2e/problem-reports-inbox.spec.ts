@@ -51,6 +51,12 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   await page.getByRole("button", { name: new RegExp(`^${t.markResolved}`) }).first().click();
   await expect(page.getByText(/je promijenjeno/)).toBeVisible();
   await page.getByRole("button", { name: new RegExp(`^${t.escalate}`) }).first().click();
+  // An incident is seen by others, so nothing is sent before the confirmation.
+  const dialog = page.getByRole("dialog", { name: t.confirmTitle });
+  await expect(dialog).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(await serious(page)).toEqual([]);
+  await dialog.getByRole("button", { name: t.confirmConfirm }).click();
   await expect(page.getByText(/je eskalirana u incident/)).toBeVisible();
   expect(posts.map((p) => p.path)).toEqual([expect.stringMatching(/\/problem-reports\/.*\/status$/), "/api/v1/ops/incidents"]);
   expect(JSON.stringify(posts[1]!.body)).not.toContain("Ogledni opis");

@@ -14,6 +14,7 @@ import { SHORTCUT_LIST_EVENT, shortcutListGroups } from "./shortcut-definitions"
 import { opensEditorShortcutList } from "./shortcut-key";
 import { shortcutGroupsForPlatform } from "../../shared/platform/shortcut-platform";
 import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
+import { useShortcutSettings } from "../../shell/shortcuts/use-shortcut-settings";
 
 /**
  * ED-T2: whether the page's editor holds the v4 document (the numbered item and the link mark), read when the list
@@ -27,6 +28,8 @@ export function pageEditorIsV4(root: ParentNode = document): boolean {
 
 export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   const device = useShortcutPlatform();
+  // The person's settings: the list shows only what fires under them, and follows a saved change at once.
+  const { settings } = useShortcutSettings();
   // The text editor already treats Apple mobile keyboards as Mac for its platform-specific commands.
   const platform = device === "apple-mobile" ? "macos" : device;
   const [open, setOpen] = useState(false);
@@ -57,7 +60,7 @@ export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   }, [toggle]);
   return (
     <>
-      <ShortcutListDialog open={open} groups={shortcutGroupsForPlatform(platform, (mac) => shortcutListGroups(editable, mac, v4, underline))} onClose={() => setOpen(false)} />
+      <ShortcutListDialog open={open} groups={shortcutGroupsForPlatform(platform, (mac) => shortcutListGroups(editable, mac, v4, underline, settings))} onClose={() => setOpen(false)} />
     </>
   );
 }

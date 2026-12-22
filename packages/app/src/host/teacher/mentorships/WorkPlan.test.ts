@@ -11,6 +11,7 @@ import { OpenMentorshipCard } from "./OpenMentorshipCard";
 import type { OpenCall } from "./open-mentorship";
 import { PlanActions } from "./PlanActions";
 import type { PlanCall } from "./plan-actions";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no <dialog> methods; the shared Dialog opens it as modal.
@@ -96,10 +97,10 @@ describe("OpenMentorshipCard (MK-7, F4-MEN-R01)", () => {
 });
 
 describe("PlanActions (MK-6)", () => {
-  function setup(answers: Awaited<ReturnType<PlanCall>>[]) {
+  function setup(answers: LooseReply[]) {
     const sent: unknown[] = [];
     let changed = 0;
-    const call = () => (async (_id, input) => { sent.push(input.body); return answers.shift()!; }) as PlanCall;
+    const call = () => stubCall<PlanCall>(async (_id, input) => { sent.push(input.body); return answers.shift()!; });
     return { sent, changed: () => changed, node: h(PlanActions, { documentId: DOC, onChanged: () => { changed++; }, onSignedOut: () => {}, call }) };
   }
 

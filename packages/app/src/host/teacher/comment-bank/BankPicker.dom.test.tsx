@@ -143,3 +143,29 @@ describe("BankPicker", () => {
     expect(document.activeElement).toBe(modal ? button("Spremi komentar") : opener);
   });
 });
+
+describe("a use counted by the picker (ARH-E7)", () => {
+  it("is counted once for the inserted entry, and not for opening or closing the bank", async () => {
+    const used = vi.fn(async () => undefined);
+    await show({ ...fakeCommentBankPort(), used });
+    await click(t.pickerOpen);
+    await act(async () => { document.body.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(used).not.toHaveBeenCalled();
+    if (!document.body.querySelector("dialog[open]")) await click(t.pickerOpen);
+    await click(t.pickerInsert, 1);
+    expect(used.mock.calls).toEqual([[FAKE_BANK[1]!.id]]);
+  });
+
+  it.each([
+    ["rejects", () => Promise.reject(new Error("no"))],
+    ["throws", () => { throw new Error("no"); }],
+    ["never answers", () => new Promise<void>(() => {})],
+  ] as const)("does not disturb the insertion when counting %s", async (_name, used) => {
+    await show({ ...fakeCommentBankPort(), used });
+    await click(t.pickerOpen);
+    await click(t.pickerInsert, 0);
+    expect(field()).toBe(FAKE_BANK[0]!.body);
+    expect(document.body.querySelector("dialog[open]")).toBeNull();
+    expect(document.body.querySelector("[role=alert]")).toBeNull();
+  });
+});

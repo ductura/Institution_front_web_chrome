@@ -82,6 +82,8 @@ describe("zadane postavke korisnika: spremanje", () => {
   it("prekid mreže i nečitljiv uspjeh nisu potvrda", async () => {
     await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unconfirmed" });
     await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => new Response("not json", { status: 200 }) })).resolves.toEqual({ kind: "unconfirmed" });
+    // Declared JSON that does not parse has no status of its own, and is just as unknown.
+    await expect(saveUserDefault(rowOf(), 2, false, { baseUrl, fetchImpl: async () => new Response("{", { status: 200, headers: { "content-type": "application/json" } }) })).resolves.toEqual({ kind: "unconfirmed" });
   });
   it("izmjena se prepoznaje po vrijednosti i zaključavanju", () => {
     expect(isChanged(rowOf(), null, false)).toBe(false);

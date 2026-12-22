@@ -5,10 +5,12 @@
 // Nothing here counts or bills repairs: switching it on is part of the plan or contract between the owner and the faculty.
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { settleWrite } from "../../shared/actions/write-outcome";
+
 export type Faculty = { readonly slug: string; readonly displayName: string; readonly enabled: boolean; readonly changedAt: string | null };
 export type RepairRead = { kind: "ready"; faculties: readonly Faculty[] } | { kind: "signedOut" | "forbidden" | "unavailable" };
 export type RepairState = RepairRead | { kind: "loading" };
-export type RefusedReason = "forbidden" | "invalid" | "unavailable";
+export type RefusedReason = "forbidden" | "invalid";
 /** A change counts only when the server confirmed it with 204; everything short of that is "unconfirmed", never done. */
 export type RepairAnswer = { kind: "confirmed" } | { kind: "refused"; reason: RefusedReason } | { kind: "unconfirmed" };
 
@@ -55,15 +57,12 @@ export async function readRepair(options?: ApiOptions): Promise<RepairRead> {
 
 export async function setRepair(slug: string, enabled: boolean, options?: ApiOptions): Promise<RepairAnswer> {
   if (!SLUG.test(slug)) return { kind: "refused", reason: "invalid" };
-  try {
-    const answer = await createApi(options)("app-admin.lekta-editor-repair.put", { params: { slug }, query: undefined, body: { enabled } });
-    if (answer.ok) return answer.status === 204 ? { kind: "confirmed" } : { kind: "unconfirmed" };
+  const outcome = await settleWrite(() => createApi(options)("app-admin.lekta-editor-repair.put", { params: { slug }, query: undefined, body: { enabled } }), { expected: (answer) => answer.status === 204 });
+  if (outcome.kind === "done") return { kind: "confirmed" };
+  if (outcome.kind === "refused") {
     // 403 `forbidden` is the refusal of the account; any other 403 is the mutation guard (origin) and never reads as done.
-    if (answer.status === 403 && answer.code === "forbidden") return { kind: "refused", reason: "forbidden" };
-    if (answer.status === 422) return { kind: "refused", reason: "invalid" };
-    if (answer.status === 503) return { kind: "refused", reason: "unavailable" };
-  } catch {
-    return { kind: "unconfirmed" };
+    if (outcome.status === 403 && outcome.code === "forbidden") return { kind: "refused", reason: "forbidden" };
+    if (outcome.status === 422) return { kind: "refused", reason: "invalid" };
   }
   return { kind: "unconfirmed" };
 }

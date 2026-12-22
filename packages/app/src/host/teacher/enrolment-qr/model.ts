@@ -1,7 +1,7 @@
 // NTE-KOD-2: the QR code of a freshly issued enrolment code, without React or a network call.
 // The code is the one the issuing answer returned (A-8: it is never read back); the QR holds the link
-// of the student's enrolment page with `?kod=`, which that page already reads (student/enrol/code.ts).
-import { cleanCode, CODE_RAW_MAX, extractEnrolCode } from "../../student/enrol/code";
+// of the student's enrolment page with `?kod=`, which that page already reads (shared/enrol-code.ts).
+import { cleanCode, CODE_RAW_MAX, extractEnrolCode } from "../../shared/enrol-code";
 import { qrPath } from "../../account/qr";
 
 export const ENROL_PATH = "/student/upis-u-kolegij";

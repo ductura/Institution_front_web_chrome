@@ -316,6 +316,81 @@ describe("buildReplayTimeline (DAN-344 §4, D-143)", () => {
   });
 });
 
+describe("buildReplayTimeline checks every event though it compares digests together (ARH-R1)", () => {
+  const typed = (n: number): Edit[] =>
+    Array.from({ length: n }, () => ({ edit: (tr: Transform) => void tr.insert(17, schema.text("x")) }));
+  type Events = { beforeDocumentHash: string; afterDocumentHash: string; steps: { from: number; to: number }[] }[];
+
+  /** The record with segment `at` changed and every later segment sealed again, so chain and head verify. */
+  const reseal = (r: ReturnType<typeof record>, at: number, change: (events: Events) => void) => {
+    const segments: string[] = [];
+    let previous: string | null = null;
+    for (const [i, text] of r.segments.entries()) {
+      const segment = JSON.parse(text) as Record<string, unknown>;
+      if (i === at) change(segment.events as Events);
+      segment.predecessorSegmentHash = previous;
+      const payload = canonicalizeJcs(segment as JcsJsonValue);
+      segments.push(payload);
+      previous = sha(payload);
+    }
+    return { segments, head: { segmentHash: previous!, segmentCount: segments.length } };
+  };
+  /** Event `n` records a hash its text does not have, and the event after it begins from that same hash. */
+  const wrongAt = (n: number) => (events: Events) => {
+    events[n]!.afterDocumentHash = sha("drugi dokument");
+    events[n + 1]!.beforeDocumentHash = sha("drugi dokument");
+  };
+
+  it("refuses a wrong hash in the middle of a segment, though its links, its end and the chain are right", async () => {
+    const r = record(start, [
+      { at: "10:00", events: typed(3) },
+      { at: "10:01", events: typed(100) },
+      { at: "10:02", events: typed(3) },
+    ]);
+    expect((await build(r, reseal(r, 1, () => {}))).ok).toBe(true);
+    for (const [at, n] of [[0, 0], [0, 1], [1, 0], [1, 30], [1, 31], [1, 32], [1, 98], [2, 1]] as const) {
+      expect(await build(r, reseal(r, at, wrongAt(n))), `segment ${at}, event ${n}`)
+        .toStrictEqual({ ok: false, reason: "document_mismatch" });
+    }
+  });
+
+  it("names the first failure of the record: a wrong hash before a step that fails", async () => {
+    const r = record(start, [{ at: "10:00", events: typed(4) }]);
+    const failing = (events: Events) => {
+      events[2]!.steps[0]!.from = 900;
+      events[2]!.steps[0]!.to = 900;
+    };
+    expect(await build(r, reseal(r, 0, failing))).toStrictEqual({ ok: false, reason: "step_failed" });
+    expect(await build(r, reseal(r, 0, (events) => {
+      wrongAt(0)(events);
+      failing(events);
+    }))).toStrictEqual({ ok: false, reason: "document_mismatch" });
+  });
+
+  it("does not run a long segment to its end before it compares", async () => {
+    const r = record(start, [{ at: "10:00", events: typed(500) }]);
+    let run = 0;
+    const counted = { ...steps, steps: (document: PmNode, event: Parameters<typeof steps.steps>[1]) => (run++, steps.steps(document, event)) };
+    const result = await buildReplayTimeline(input(r, reseal(r, 0, wrongAt(3))), counted);
+    expect(result).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    expect(run).toBeLessThan(50);
+  });
+
+  it("never takes the end of a segment from reused text, and refuses when reused text is wrong or refuses", async () => {
+    const r = record(start, [{ at: "10:00", events: typed(3) }, { at: "10:01", events: typed(1) }]);
+    const seen: PmNode[] = [];
+    const watched = { ...steps, canonicalText: (document: PmNode) => (seen.push(document), steps.canonicalText!(document)) };
+    expect((await buildReplayTimeline(input(r), watched)).ok).toBe(true);
+    expect(seen).toHaveLength(2);
+    for (const end of r.ends) expect(seen.map((document) => jcs(server.load(steps.toCanonical(document))))).not.toContain(jcs(end));
+
+    const wrong = { ...steps, canonicalText: (document: PmNode) => `${steps.canonicalText!(document)} ` };
+    expect(await buildReplayTimeline(input(r), wrong)).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    const refusing = { ...steps, canonicalText: () => { throw new Error("invalid_document"); } };
+    expect(await buildReplayTimeline(input(r), refusing)).toStrictEqual({ ok: false, reason: "step_failed" });
+  });
+});
+
 describe("buildReplayTimeline on a long work (ARH-R1)", () => {
   /** The position just before the end of top-level block `i` of `doc`. */
   const endOf = (doc: PmNode, i: number) => {
