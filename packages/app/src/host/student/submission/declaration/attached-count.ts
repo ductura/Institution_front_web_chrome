@@ -1,5 +1,5 @@
 // F4-PRE-R02: how many of the student's Asistent conversations go with the declaration, for step 3, step 4
-// and PD-3. Read from the server (declaration-v2 and the assistant's list), never from this browser.
+// and PD-3. Read from the server (declaration-v3 and the assistant's list), never from this browser.
 // When either read fails the count is unknown (null), which the steps say rather than claiming "none attached".
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { readConversations, readSecond } from "../../../../../../../src/client/declaration-attachments.ts";

@@ -6,7 +6,7 @@
 // Invented people, documents and receipts only; the signature is the contract vector's
 // placeholder (the browser does not check it, P-4).
 
-/** What submission.submit-third.post answers in this run (default: the work is submitted). */
+/** What submission.submit-fourth.post answers in this run (default: the work is submitted). */
 export const ISHODI_PREDAJE = ["predano", "nije-otvoreno", "odbijeno", "vec-zatrazeno", "izjava", "nepoznato"] as const;
 export type IshodPredaje = (typeof ISHODI_PREDAJE)[number];
 
@@ -31,7 +31,7 @@ function vektor(vectors: readonly Vector[], route: string, name: string): Record
 }
 
 export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: string }, ishod: IshodPredaje, sada: string) {
-  const potvrda = vektor(vectors, "submission.submit-third.post", "submitted").receipt as Record<string, any>;
+  const potvrda = vektor(vectors, "submission.submit-fourth.post", "submitted").receipt as Record<string, any>;
   const povlacenje = vektor(vectors, "student.submission-withdrawal.post", "withdrawn").receipt as Record<string, any>;
   const state = {
     receipt: null as Record<string, any> | null,
@@ -78,7 +78,7 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
     state.receipt = receipt;
     state.events.push({ kind: "submission", id: submissionId, attempt: state.attempt, submissionId, revision,
       at: new Date(sada).toISOString(), afterDeadline: receipt.payload.afterDeadline, receipt });
-    return { status: 200, body: { status: "submitted", receipt } };
+    return { status: 200, body: { status: "submitted", receipt, message: null } };
   }
 
   function withdraw(): Odgovor {
@@ -104,7 +104,7 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
     if (operation === "work.submission-acceptance.get" && current && current.documentId === documentId) {
       return { status: 200, body: { submissionId: current.submissionId, revision: current.revision, acceptedAt: null } };
     }
-    if (operation === "submission.submit-third.post") return submit(body);
+    if (operation === "submission.submit-fourth.post") return submit(body);
     if (operation === "student.submission-withdrawal.post") return assignmentId === t1.id ? withdraw() : undefined;
     if (operation === "evidence.open.post") {
       const opened = vektor(vectors, "evidence.open.post", "opened-after-commit");
@@ -112,8 +112,8 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
     }
     if (assignmentId !== t1.id) return undefined;
     switch (operation) {
-      // The step reads declaration-v2 (the extract has it); the confirmed declaration is the same text.
-      case "student.declaration-second.get": return { status: 200, body: declaration() };
+      // The step reads declaration-v3 (the extract has it); the confirmed declaration is the same text.
+      case "student.declaration-third.get": return { status: 200, body: declaration() };
       case "student.submission.get":
         if (state.receipt !== null) return { status: 200, body: { state: "potvrdeno", receipt: state.receipt } };
         return { status: 200, body: state.ceka === null ? { state: "none" } : { state: "ceka", revision: state.ceka, requestedAt: mikro(sada) } };
