@@ -126,6 +126,16 @@
   --glass-raised: color-mix(in srgb, var(--raised) 88%, transparent);
   --glass-card: color-mix(in srgb, var(--card) 76%, transparent);
   --radius-glass: 14px;
+  /*
+   * The modal dialog (Daniel 21 Dec 2026, variant B): a near-black glass of its own, clearly darker than
+   * the grey popovers, with a brighter top edge. In the light theme it stays the paper glass.
+   * 82 % keeps --ink-3 at 4.5:1 even over the white sheet (floating-glass.test.ts).
+   */
+  --dialog-ground: #151514;
+  --dialog-base: color-mix(in srgb, var(--dialog-ground) 82%, transparent);
+  --dialog-fill: linear-gradient(165deg, #ffffff14, #ffffff03 38%, #ffffff00);
+  --dialog-rim: #ffffff24;
+  --dialog-sheen: inset 0 1px 0 #ffffff3d, inset 0 0 40px #ffffff08;
   /* The light fields behind everything, in the logo's gold and blue. */
   --ambient:
     radial-gradient(48vw 48vw at 8% -6%, #c8aa6e38, transparent 70%),
@@ -145,6 +155,11 @@
   --glass-rim: #2424221c;
   --glass-sheen: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a;
   --glass-float: 0 40px 80px -40px #24242247;
+  --dialog-ground: var(--raised);
+  --dialog-base: var(--glass-raised);
+  --dialog-fill: var(--glass-fill);
+  --dialog-rim: var(--glass-rim);
+  --dialog-sheen: var(--glass-sheen);
   --ambient:
     radial-gradient(48vw 48vw at 8% -6%, #c8aa6e24, transparent 70%),
     radial-gradient(42vw 42vw at 100% 30%, #8fb0e01f, transparent 70%),
@@ -166,6 +181,8 @@
     --glass-panel: var(--chrome);
     --glass-raised: var(--raised);
     --glass-card: var(--card);
+    --dialog-base: var(--dialog-ground);
+    --dialog-fill: linear-gradient(transparent, transparent);
     --ambient: linear-gradient(transparent, transparent);
   }
 }
@@ -192,6 +209,8 @@
   --glass-panel: var(--chrome);
   --glass-raised: var(--raised);
   --glass-card: var(--card);
+  --dialog-base: var(--dialog-ground);
+  --dialog-fill: linear-gradient(transparent, transparent);
   --ambient: linear-gradient(transparent, transparent);
 }
 
