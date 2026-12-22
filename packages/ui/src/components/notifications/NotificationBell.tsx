@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 
+import { formatTime } from "../../i18n/format";
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import { reducedMotion } from "../../theme/display";
 import { RailArt } from "../side-shell/rail-art";
@@ -202,8 +203,8 @@ const SNOOZE_MS = 3_600_000;
 const MAX_TIMER_MS = 2_147_483_647;
 const OWN_SAID_MS = 2500;
 
-/** The hour and minute a snoozed line comes back, in the person's local time. */
-const timeOf = (at: number) => new Intl.DateTimeFormat("hr-HR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
+/** The hour and minute a snoozed line comes back, on the Zagreb clock, like every other time in the bell. */
+const timeOf = (at: number) => formatTime(at);
 
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
