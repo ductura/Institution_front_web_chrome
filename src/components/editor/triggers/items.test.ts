@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { getSchema } from "@tiptap/core";
+
+import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms";
-import { moveItem, triggerAt, triggerItems, type Source } from "./items";
+import { blockedHere, moveItem, triggerAt, triggerItems, type Source } from "./items";
 import { editorTriggersHr } from "./messages.hr";
 
 describe("editor triggers", () => {
@@ -93,5 +96,30 @@ describe("editor triggers", () => {
     const items = triggerItems({ mode: "slash", query: "", from: 0, to: 1 }, [], {}, vi.fn());
     expect(items.find(({ id }) => id === "formula")?.hint).toBe("u svom retku (uključuje se u Dodacima editora)");
     expect(items.find(({ id }) => id === "prijelom")?.hint).toBe("novi list u Wordu (sada nije dostupno)");
+  });
+});
+
+describe("a command where the caret stands", () => {
+  const schema = getSchema(createEditorExtensionsV4());
+  const text = { type: "text", text: "Ogledni redak" };
+  const at = (block: object, pos = 1) => schema.nodeFromJSON({ type: "doc", content: [block] }).resolve(pos);
+  const plain = at({ type: "paragraph", content: [text] });
+  const formula = at({ type: "paragraph", content: [text, { type: "inlineFormula", attrs: { tex: "x" } }] });
+  const box = at({ type: "box", attrs: { kind: "definition" }, content: [{ type: "paragraph", content: [text] }] }, 2);
+
+  it("offers every block in a plain paragraph", () => {
+    for (const id of ["naslov", "poglavlje", "potpoglavlje", "citat", "tekst", "numerirano", "popis"] as const) expect(blockedHere(id, plain), id).toBeNull();
+  });
+
+  it("greys a heading in a paragraph with a formula and says why", () => {
+    const [heading] = triggerItems({ mode: "slash", query: "naslov", from: 0, to: 7 }, [], {}, vi.fn(), formula);
+    expect(heading).toMatchObject({ id: "naslov", disabled: true });
+    expect(heading?.hint).toContain(editorTriggersHr.textOnly);
+    expect(blockedHere("popis", formula)).toBeNull();
+  });
+
+  it("greys a change of the block in a box, and keeps the inserts", () => {
+    for (const id of ["naslov", "citat", "numerirano", "popis"] as const) expect(blockedHere(id, box), id).toBe(editorTriggersHr.inBox);
+    for (const id of ["provjera", "tekst"] as const) expect(blockedHere(id, box), id).toBeNull();
   });
 });

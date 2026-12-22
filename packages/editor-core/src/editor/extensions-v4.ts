@@ -169,10 +169,20 @@ function flatListTab(editor: Editor): boolean {
   return (type.name === "bulletItem" || type.name === "orderedItem") && !("level" in attrs);
 }
 
+/**
+ * The document holds no line break inside a paragraph, and Shift+Enter did nothing: the words on its two sides grew
+ * together. It answers as Enter, by the same handlers, so the step it writes is the one Enter writes.
+ */
+function plainEnter(editor: Editor): boolean {
+  const { view } = editor;
+  const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  return view.someProp("handleKeyDown", (handle) => handle(view, enter) || undefined) === true;
+}
+
 /** The v4 paragraph: the Tiptap paragraph with `variantGroup` (§2.1). */
 export const ParagraphV4 = Paragraph.extend({
   addKeyboardShortcuts() {
-    return { ...this.parent?.(), Tab: () => flatListTab(this.editor) };
+    return { ...this.parent?.(), Tab: () => flatListTab(this.editor), "Shift-Enter": () => plainEnter(this.editor) };
   },
   transformPastedHTML(html) {
     const { empty, $from } = this.editor.state.selection;
@@ -464,8 +474,10 @@ function insertBlockAtom(commands: Editor["commands"], type: BlockAtomType, fiel
     commands.insertContent({ type, attrs: blockAtomToAttrs(node) }) &&
     commands.command(({ tr }) => {
       const { $to } = tr.selection;
-      // Last in its parent: an empty paragraph after it, as a horizontal rule gets.
-      if (!$to.nodeAfter) tr.insert($to.pos, tr.doc.type.schema.nodes.paragraph!.create());
+      // Last in its parent, or before a block that holds no running text (another atom, a box, code): an empty paragraph
+      // after it, so that what is typed next stays here. The nearest text could be anywhere, the title of the work too.
+      const next = $to.nodeAfter;
+      if (!next || (!$to.parent.isTextblock && (!next.isTextblock || next.type.spec.code))) tr.insert($to.pos, tr.doc.type.schema.nodes.paragraph!.create());
       tr.setSelection(Selection.near(tr.doc.resolve($to.pos), 1));
       return true;
     })
