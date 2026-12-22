@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
+import { trackManuscriptEntry } from "../../../../../../src/components/editor/manuscript-entry";
 import { useSheetTheme } from "../../../../../../src/components/shell/useSheetTheme";
 import { skicaText as t } from "./messages.hr";
 import { SkicaSaver, type SaveState } from "./saver.ts";
@@ -68,6 +69,8 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
     // "update", not "transaction": the ids the editor gives to blocks as it opens are no edit, and must not save over another tab.
     editor.on("update", () => own.changed());
 
+    const stopEntry = trackManuscriptEntry(editor.view.dom);
+
     // Back in this tab with nothing unsaved: show what another tab saved meanwhile, instead of a conflict on the next key.
     const refresh = async () => {
       if (!own.clean) return;
@@ -93,6 +96,7 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("beforeunload", ask);
+      stopEntry();
       void own.flush();
       editor.destroy();
     };

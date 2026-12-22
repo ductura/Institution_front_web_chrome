@@ -19,6 +19,14 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await page.keyboard.type("Prva misao.");
   await expect(page.getByText(t.saved, { exact: true })).toBeVisible();
 
+  // No frame around the text while writing; coming back by keyboard shows a cue in the margin.
+  await expect(text).toHaveCSS("outline-style", "none");
+  await expect(text).toHaveCSS("box-shadow", "none");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(text).toBeFocused();
+  await expect(text).not.toHaveCSS("box-shadow", "none");
+
   await page.reload();
   await expect(text).toContainText("Prva misao.");
   await expect(page.getByLabel(t.titleLabel)).toHaveValue("Bilješke za esej");
