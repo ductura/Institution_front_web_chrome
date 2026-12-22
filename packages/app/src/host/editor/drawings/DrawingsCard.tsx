@@ -3,14 +3,16 @@
 // WEB-PRILOG-CRTEZ-VERZIJE: the "Crteži" card of the editor (Rad tab). The student adds a drawing, adds a new version
 // of one (expectedVersion; 409 conflict reloads the list), sees the versions with the preview image and saves the
 // original (DWG). Writes wait for the server's answer; once the work is submitted the card only shows.
-import { ActionRow, Button, Dialog, FileInput, PageState, TextField } from "@ductura/ui";
+import { FileInput } from "@ductura/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api.ts";
+import { OglButton, OglField, OglFoot, OglModal, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 
 import { WorkRow } from "../work/review/WorkRow";
 import { DrawingItem } from "./DrawingItem";
 import type { Save } from "./download";
+import styles from "./drawings.module.css";
 import { drawingsHr as t } from "./messages.hr";
 import { ACCEPT, LIMITS, PREVIEW_ACCEPT, base64Of, describe, fileProblem, nextVersion, previewProblem, type Drawing, type FileProblem } from "./model";
 import { liveDrawingsPort, type DrawingsPort, type ListRead, type Upload, type WriteRefusal } from "./port";
@@ -68,42 +70,43 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   if (read === null) return row(t.loading);
   if (read.kind === "unavailable") return <>
     {row(t.unavailable, () => setDialog(true))}
-    {dialog && <Dialog open title={t.title} onClose={() => setDialog(false)}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Dialog>}
+    {dialog && <OglModal title={t.title} error={t.unavailable} onClose={() => setDialog(false)}><OglButton kind="soft" onClick={reload}>{t.retry}</OglButton></OglModal>}
   </>;
   if (read.kind === "signedOut") return row(t.signedOut);
   if (read.kind === "notFound") return row(t.notFound);
 
   const { drawings } = read;
   const done = (text: string) => { setMode({ kind: "closed" }); setNotice(text); reload(); };
-  const body = (
+  // The form takes the window over: the list and the form are never one under the other.
+  const list = (
     <>
-      <p className="meta">{readOnly ? t.readOnly : t.lead}</p>
-      {notice !== null && <p className="meta" role="status">{notice}</p>}
-      {drawings.length === 0 ? <p className="note">{readOnly ? t.emptyReadOnly : t.empty}</p> : (
-        <ul aria-label={t.title}>
-          {drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={signedOut} save={save}
-            action={!readOnly && mode.kind === "closed" && d.versions.length < LIMITS.versions
-              ? <Button tone="quiet" size="small" onClick={() => { setNotice(null); setMode({ kind: "version", drawing: d }); }}>{t.addVersion}</Button> : undefined} />)}
+      <p className={oglStyles.note}>{readOnly ? t.readOnly : t.lead}</p>
+      {notice !== null && <p role="status">{notice}</p>}
+      {drawings.length === 0 ? <p className={oglStyles.empty}>{readOnly ? t.emptyReadOnly : t.empty}</p> : (
+        <ul className={styles.list} aria-label={t.title}>
+          {drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={signedOut} look="editor" save={save}
+            action={!readOnly && d.versions.length < LIMITS.versions
+              ? <OglButton kind="soft" onClick={() => { setNotice(null); setMode({ kind: "version", drawing: d }); }}>{t.addVersion}</OglButton> : undefined} />)}
         </ul>
       )}
-      {!readOnly && mode.kind === "closed" && drawings.length < 50 && <Button tone="secondary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</Button>}
-      {!readOnly && mode.kind !== "closed" && (
-        <DrawingForm key={mode.kind === "version" ? mode.drawing.drawingId : "add"} mode={mode} onCancel={() => setMode({ kind: "closed" })}
-          onSubmit={async (form, upload) => {
-            const result = mode.kind === "version"
-              ? await port.addVersion(mode.drawing.drawingId, nextVersion(mode.drawing), form.summary ?? "", upload)
-              : await port.add(assignmentId, form.title ?? "", form.summary, upload);
-            if (result.kind === "ok") { done(mode.kind === "add" && !result.created ? t.existing : t.saved); return null; }
-            if (result.reason === "signedOut") { signedOut(); return null; }
-            if (result.reason === "conflict" || result.reason === "alreadySubmitted") { done(REFUSAL[result.reason]); return null; }
-            return REFUSAL[result.reason];
-          }} />
-      )}
+      {!readOnly && drawings.length < 50 && <OglFoot><OglButton kind="primary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</OglButton></OglFoot>}
     </>
+  );
+  const body = readOnly || mode.kind === "closed" ? list : (
+    <DrawingForm key={mode.kind === "version" ? mode.drawing.drawingId : "add"} mode={mode} onCancel={() => setMode({ kind: "closed" })}
+      onSubmit={async (form, upload) => {
+        const result = mode.kind === "version"
+          ? await port.addVersion(mode.drawing.drawingId, nextVersion(mode.drawing), form.summary ?? "", upload)
+          : await port.add(assignmentId, form.title ?? "", form.summary, upload);
+        if (result.kind === "ok") { done(mode.kind === "add" && !result.created ? t.existing : t.saved); return null; }
+        if (result.reason === "signedOut") { signedOut(); return null; }
+        if (result.reason === "conflict" || result.reason === "alreadySubmitted") { done(REFUSAL[result.reason]); return null; }
+        return REFUSAL[result.reason];
+      }} />
   );
   return <>
     {row(t.count(drawings.length), () => setDialog(true))}
-    {dialog && <Dialog open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
+    {dialog && <OglModal wide title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</OglModal>}
   </>;
 }
 
@@ -126,8 +129,12 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
   const [busy, setBusy] = useState(false);
   const fileId = useId();
   const previewId = useId();
+  const summaryId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  // The button that opened the form is gone with the list, so the first field takes the focus.
+  useEffect(() => { form.current?.querySelector("input")?.focus(); }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -154,21 +161,26 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate aria-label={adding ? t.form.addTitle : t.form.versionTitle}>
-      <h4>{adding ? t.form.addTitle : `${t.form.versionTitle}: ${mode.drawing.title}`}</h4>
-      {adding && <TextField label={t.form.titleField} value={title} required disabled={busy} onChange={(e) => setTitle(e.currentTarget.value)} />}
-      <label htmlFor={fileId}>{t.form.file}</label>
-      <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`} onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
-      <p className="meta" id={`${fileId}-hint`}>{t.form.fileHint}</p>
-      <label htmlFor={previewId}>{t.form.preview}</label>
-      <FileInput id={previewId} accept={PREVIEW_ACCEPT} disabled={busy} aria-describedby={`${previewId}-hint`} onChange={(e) => setPreview(e.currentTarget.files?.[0] ?? null)} />
-      <p className="meta" id={`${previewId}-hint`}>{t.form.previewHint}</p>
-      <TextField label={t.form.summary} hint={t.form.summaryHint} value={summary} required={!adding} disabled={busy} onChange={(e) => setSummary(e.currentTarget.value)} />
-      {error !== null && <p className="meta" role="alert">{error}</p>}
-      <ActionRow>
-        <Button type="submit" busy={busy} busyLabel={t.form.saving}>{t.form.save}</Button>
-        <Button type="button" tone="quiet" disabled={busy} onClick={onCancel}>{t.form.cancel}</Button>
-      </ActionRow>
+    <form ref={form} onSubmit={(e) => void submit(e)} noValidate aria-label={adding ? t.form.addTitle : t.form.versionTitle}>
+      <h3>{adding ? t.form.addTitle : `${t.form.versionTitle}: ${mode.drawing.title}`}</h3>
+      {adding && <OglField name={t.form.titleField}><input type="text" value={title} required disabled={busy} onChange={(e) => setTitle(e.currentTarget.value)} /></OglField>}
+      <div className={oglStyles.field}>
+        <span><label htmlFor={fileId}>{t.form.file}</label></span>
+        <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`} onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
+        <small className={oglStyles.note} id={`${fileId}-hint`}>{t.form.fileHint}</small>
+      </div>
+      <div className={oglStyles.field}>
+        <span><label htmlFor={previewId}>{t.form.preview}</label></span>
+        <FileInput id={previewId} accept={PREVIEW_ACCEPT} disabled={busy} aria-describedby={`${previewId}-hint`} onChange={(e) => setPreview(e.currentTarget.files?.[0] ?? null)} />
+        <small className={oglStyles.note} id={`${previewId}-hint`}>{t.form.previewHint}</small>
+      </div>
+      <OglField name={t.form.summary}><input type="text" value={summary} required={!adding} disabled={busy} aria-describedby={summaryId} onChange={(e) => setSummary(e.currentTarget.value)} /></OglField>
+      <small className={oglStyles.note} id={summaryId}>{t.form.summaryHint}</small>
+      <p className={oglStyles.error} role="alert">{error ?? ""}</p>
+      <OglFoot>
+        <OglButton kind="quiet" disabled={busy} onClick={onCancel}>{t.form.cancel}</OglButton>
+        <button type="submit" className={oglStyles.primary} disabled={busy}>{busy ? t.form.saving : t.form.save}</button>
+      </OglFoot>
     </form>
   );
 }

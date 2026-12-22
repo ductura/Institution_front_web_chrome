@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 // WEB-PRILOG-CRTEZ-VERZIJE: the "Crteži" card over a fake port: list with versions, add a drawing (file + preview image),
 // add a version with expectedVersion, a conflict that reloads, refusals, the original saved, and the read-only card.
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DrawingsCard } from "./DrawingsCard";
 import { MentorDrawings } from "./DrawingsReview";
-import { ASSIGNMENT, DRAWING, STUDENT, drawing, version } from "./fixtures";
+import { ASSIGNMENT, DRAWING, STUDENT, V2, drawing, version } from "./fixtures";
 import { drawingsHr as t } from "./messages.hr";
-import type { Drawing } from "./model";
+import type { Drawing, Version } from "./model";
 import type { BytesRead, DrawingsPort, ListRead, WriteResult } from "./port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,11 +19,25 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 let root: Root | undefined;
 // jsdom has no SubtleCrypto; the card checks every file and preview against its SHA-256.
 beforeEach(() => { vi.stubGlobal("crypto", webcrypto); });
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const ready = (...drawings: Drawing[]): ListRead => ({ kind: "ready", drawings });
 const okFile: BytesRead = { kind: "ok", version: version(2), base64: "YSxi" };
 const okPreview: BytesRead = { kind: "ok", version: version(2), base64: "eHl6" };
+
+// A real one-pixel PNG: the size is read from its header before anything is decoded.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const withPng = (n: number): Version => version(n, { preview: { mediaType: "image/png", byteSize: PNG.length, sha256: createHash("sha256").update(PNG).digest("hex"), sameAsFile: false } });
+const pictured = () => drawing({ versions: [withPng(1), withPng(2)] });
+const pngRead = (over: Partial<Extract<BytesRead, { kind: "ok" }>> = {}): BytesRead => ({ kind: "ok", version: withPng(2), base64: PNG.toString("base64"), ...over });
+/** jsdom decodes and draws nothing; the e2e test drawings-preview.spec.ts reads the real pixels. */
+function stubCanvas() {
+  const draws: unknown[] = [];
+  const closed: unknown[] = [];
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 7, height: 3, close: () => { closed.push(1); } }));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: (...args: unknown[]) => { draws.push(args); } } as never);
+  return { draws, closed };
+}
 
 function fakePort(reads: ListRead[], writes: WriteResult[] = []) {
   const calls = { list: 0, add: [] as unknown[][], addVersion: [] as unknown[][] };
@@ -76,12 +90,61 @@ describe("Crteži card", () => {
     expect(button(host, t.addVersion)).toBeDefined();
   });
 
-  it("shows the preview image from the exported image only when its bytes match", async () => {
+  it("draws the preview image on a canvas only when its bytes match, and hides it again", async () => {
+    const { draws, closed } = stubCanvas();
+    const { port } = fakePort([ready(pictured())]);
+    const asked: string[] = [];
+    const host = await mount({ ...port, preview: async (id) => { asked.push(id); return pngRead(); } });
+    expect(button(host, t.showPreview)?.getAttribute("aria-expanded")).toBe("false");
+    await click(button(host, t.showPreview));
+    const picture = host.querySelector("canvas")!;
+    expect([picture.hidden, picture.getAttribute("role"), picture.getAttribute("aria-label")]).toEqual([false, "img", t.previewAlt("Tlocrt prizemlja", 2)]);
+    expect([picture.width, picture.height, draws.length, closed.length, asked]).toEqual([7, 3, 1, 1, [V2]]);
+    // The policy of the page (img-src 'self') blocks a data: or blob: address, and style-src 'self' an inline style.
+    expect(host.querySelector("img")).toBeNull();
+    expect(host.querySelector("[data-work-drawing] [style]")).toBeNull();
+    await click(button(host, t.hidePreview));
+    expect(host.querySelector("canvas")).toBeNull();
+    expect(button(host, t.hidePreview)).toBeUndefined();
+  });
+
+  it.each([
+    ["other bytes of the same length", (): BytesRead => { const bytes = Buffer.from(PNG); bytes[bytes.length - 1]! ^= 1; return pngRead({ base64: bytes.toString("base64") }); }],
+    ["bytes of another length", (): BytesRead => pngRead({ base64: PNG.subarray(0, -1).toString("base64") })],
+    ["the preview of another version", (): BytesRead => pngRead({ version: { ...withPng(1) } })],
+    ["no answer", (): BytesRead => ({ kind: "failed" })],
+  ])("draws nothing for %s", async (_name, read) => {
+    const { draws } = stubCanvas();
+    const host = await mount({ ...fakePort([ready(pictured())]).port, preview: async () => read() });
+    await click(button(host, t.showPreview));
+    expect(draws).toHaveLength(0);
+    expect(host.querySelector("canvas")?.hidden).toBe(true);
+    expect(host.textContent).toContain(t.previewNone);
+  });
+
+  it("draws nothing when a matching file is not a picture", async () => {
+    const { draws } = stubCanvas();
     const host = await mount(fakePort([ready(drawing())]).port);
     await click(button(host, t.showPreview));
-    await settle();
-    expect(host.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,eHl6");
-    expect(host.querySelector("img")?.getAttribute("alt")).toBe(t.previewAlt("Tlocrt prizemlja", 2));
+    expect(draws).toHaveLength(0);
+    expect(host.textContent).toContain(t.previewNone);
+  });
+
+  it.each(["image/svg+xml", "application/pdf"] as const)("offers only the original for a preview of type %s and never asks for its bytes", async (mediaType) => {
+    const preview = vi.fn(async () => okPreview);
+    const v = version(1, { preview: { ...version(1).preview, mediaType } });
+    const host = await mount({ ...fakePort([ready(drawing({ versions: [v] }))]).port, preview });
+    expect(button(host, t.showPreview)).toBeUndefined();
+    expect(host.textContent).toContain(t.previewNone);
+    expect(button(host, t.download)).toBeDefined();
+    expect(preview).not.toHaveBeenCalled();
+  });
+
+  it("closes the window with its own button", async () => {
+    const host = await mount(fakePort([ready(drawing())]).port);
+    expect(host.querySelector("dialog")).not.toBeNull();
+    await click(host.querySelector<HTMLButtonElement>('dialog button[aria-label="Zatvori"]') ?? undefined);
+    expect(host.querySelector("dialog")).toBeNull();
   });
 
   it("shows unavailable with a retry, not an empty list", async () => {

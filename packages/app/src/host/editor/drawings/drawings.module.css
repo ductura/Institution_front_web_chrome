@@ -1,0 +1,16 @@
+/* WEB-PRILOG-CRTEZ-VERZIJE: only the layout of the list, the same in the editor's window and on the mentor's page.
+   Colours come from the tokens; there are lines between the drawings, never boxes around them. */
+.list { list-style: none; margin: 0; padding: 0; }
+.item + .item { margin-block-start: 20px; padding-block-start: 20px; border-block-start: 1px solid var(--rule); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 4px; }
+.meta { margin: 0 0 12px; color: var(--ink-3); font-size: .87rem; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.message { margin: 12px 0 0; }
+/* A drawing is dark lines on paper, often on a transparent ground: the paper stays white in the dark theme too. */
+.picture { display: block; max-width: 100%; max-height: 60vh; margin-block-start: 14px; background: white; border-radius: 2px; }
+.picture[hidden] { display: none; }
+.history { margin-block-start: 16px; }
+.history > summary { width: fit-content; padding-block: 6px; font-weight: 550; cursor: pointer; }
+.versions { list-style: none; margin: 10px 0 0; padding: 0; }
+.version + .version { margin-block-start: 18px; padding-block-start: 18px; border-block-start: 1px solid var(--rule); }
+.version .actions { margin-block-start: 14px; }

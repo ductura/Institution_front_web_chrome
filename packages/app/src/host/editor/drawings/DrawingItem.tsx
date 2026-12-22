@@ -2,10 +2,13 @@
 
 // WEB-PRILOG-CRTEZ-VERZIJE: one drawing as everyone sees it (student, mentor): the title, the newest version with its
 // preview image (from the exported image the version carries), the history of versions and the original to save.
-import { ActionRow, Button, Details, KeyValueList, Tag } from "@ductura/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { Button, KeyValueList, Tag } from "@ductura/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { previewUrl, saveOriginal, type Save } from "./download";
+import { OglButton } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+
+import { drawable, previewImage, saveOriginal, type Save } from "./download";
+import styles from "./drawings.module.css";
 import { drawingsHr as t } from "./messages.hr";
 import { latest, sizeHr, type Drawing, type Version } from "./model";
 import type { BytesRead } from "./port";
@@ -15,6 +18,8 @@ export type ItemProps = {
   readonly file: (versionId: string) => Promise<BytesRead>;
   readonly preview: (versionId: string) => Promise<BytesRead>;
   readonly onSignedOut: () => void;
+  /** The editor's window has the buttons of the ogledni rad; the mentor's page has those of the package. */
+  readonly look: "editor" | "page";
   /** The student's "Nova verzija" while the work is open; absent elsewhere. */
   readonly action?: ReactNode;
   readonly save?: Save;
@@ -26,27 +31,53 @@ const momentHr = (iso: string): string => {
     : new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" }).format(at);
 };
 
-/** The preview of one version: an image when the browser can show it, otherwise a plain sentence. */
-function Preview({ drawing, version, preview, onSignedOut }: { drawing: Drawing; version: Version } & Pick<ItemProps, "preview" | "onSignedOut">) {
-  const [state, setState] = useState<{ readonly kind: "loading" } | { readonly kind: "none" } | { readonly kind: "image"; readonly url: string }>({ kind: "loading" });
-  useEffect(() => {
-    let live = true;
-    setState({ kind: "loading" });
-    void preview(version.versionId).then(async (read) => {
-      if (read.kind === "signedOut") { if (live) onSignedOut(); return; }
-      const url = await previewUrl(read);
-      if (live) setState(url === null ? { kind: "none" } : { kind: "image", url });
-    });
-    return () => { live = false; };
-  }, [preview, version.versionId, onSignedOut]);
-  if (state.kind === "loading") return <p className="meta" role="status">{t.previewLoading}</p>;
-  if (state.kind === "none") return <p className="note">{t.previewNone}</p>;
-  return <img src={state.url} alt={t.previewAlt(drawing.title, version.version)} style={{ maxWidth: "100%" }} />;
+function Action({ look, busy = false, expanded, onClick, children }: { look: ItemProps["look"]; busy?: boolean; expanded?: boolean; onClick: () => void; children: string }) {
+  return look === "editor"
+    ? <OglButton kind="soft" aria-busy={busy || undefined} aria-expanded={expanded} onClick={onClick}>{busy ? t.downloading : children}</OglButton>
+    : <Button tone="secondary" size="small" busy={busy} busyLabel={t.downloading} aria-expanded={expanded} onClick={onClick}>{children}</Button>;
 }
 
-export function DrawingItem({ drawing, file, preview, onSignedOut, action, save }: ItemProps) {
+/** The preview of one version drawn on a canvas: the page's policy allows no `data:` or `blob:` address for an <img>. */
+function Preview({ drawing, version, preview, onSignedOut }: { drawing: Drawing; version: Version } & Pick<ItemProps, "preview" | "onSignedOut">) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [state, setState] = useState<"loading" | "none" | "image">("loading");
+  useEffect(() => {
+    let live = true;
+    const draw = async (): Promise<void> => {
+      const read = await preview(version.versionId);
+      if (read.kind === "signedOut") { if (live) onSignedOut(); return; }
+      const image = await previewImage(read, version);
+      if (!live) return;
+      if (image === null) return setState("none");
+      const bitmap = await createImageBitmap(image);
+      try {
+        const target = canvas.current;
+        const context = target?.getContext("2d") ?? null;
+        if (!live) return;
+        if (target === null || context === null) return setState("none");
+        target.width = bitmap.width;
+        target.height = bitmap.height;
+        context.drawImage(bitmap, 0, 0);
+        setState("image");
+      } finally {
+        bitmap.close();
+      }
+    };
+    setState("loading");
+    draw().catch(() => { if (live) setState("none"); });
+    return () => { live = false; };
+  }, [preview, version, onSignedOut]);
+  return <>
+    {state === "loading" && <p className={styles.message} role="status">{t.previewLoading}</p>}
+    {state === "none" && <p className={styles.message} role="status">{t.previewNone}</p>}
+    <canvas ref={canvas} className={styles.picture} hidden={state !== "image"} role="img" aria-label={t.previewAlt(drawing.title, version.version)} />
+  </>;
+}
+
+export function DrawingItem({ drawing, file, preview, onSignedOut, look, action, save }: ItemProps) {
   const newest = latest(drawing);
-  const [shown, setShown] = useState<Version | null>(null);
+  // One picture at a time: under the newest version ("newest") or under a version of the history (its id).
+  const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const download = async (v: Version) => {
@@ -60,37 +91,38 @@ export function DrawingItem({ drawing, file, preview, onSignedOut, action, save 
     else if (outcome === "failed") setNote(t.downloadFailed);
   };
   const history = [...drawing.versions].sort((a, b) => b.version - a.version);
+  const version = (v: Version, place: string, extra?: ReactNode) => <>
+    <div className={styles.actions}>
+      {drawable(v) && <Action look={look} expanded={shown === place} onClick={() => setShown(shown === place ? null : place)}>{shown === place ? t.hidePreview : t.showPreview}</Action>}
+      <Action look={look} busy={busy === v.versionId} onClick={() => void download(v)}>{t.download}</Action>
+      {extra}
+    </div>
+    {!drawable(v) && <p className={styles.message}>{t.previewNone}</p>}
+    {shown === place && <Preview drawing={drawing} version={v} preview={preview} onSignedOut={onSignedOut} />}
+  </>;
   return (
-    <li data-work-drawing={drawing.drawingId}>
-      <p><strong>{drawing.title}</strong> <Tag>{t.versions(drawing.versions.length)}</Tag></p>
-      <p className="meta">{t.versionLabel(newest.version)} · {newest.file.fileName} · {sizeHr(newest.file.byteSize)} · {momentHr(newest.createdAt)}</p>
-      {shown === null
-        ? <Button tone="secondary" size="small" onClick={() => setShown(newest)}>{t.showPreview}</Button>
-        : <Preview drawing={drawing} version={shown} preview={preview} onSignedOut={onSignedOut} />}
-      <Details summary={t.history}>
-        <ul aria-label={`${t.history}: ${drawing.title}`}>
+    <li className={styles.item} data-work-drawing={drawing.drawingId}>
+      <p className={styles.head}><strong>{drawing.title}</strong> <Tag>{t.versions(drawing.versions.length)}</Tag></p>
+      <p className={styles.meta}>{t.versionLabel(newest.version)} · {newest.file.fileName} · {sizeHr(newest.file.byteSize)} · {momentHr(newest.createdAt)}</p>
+      {version(newest, "newest", action)}
+      {note !== null && <p className={styles.message} role="alert">{note}</p>}
+      <details className={styles.history}>
+        <summary>{t.history}</summary>
+        <ul className={styles.versions} aria-label={`${t.history}: ${drawing.title}`}>
           {history.map((v) => (
-            <li key={v.versionId} data-work-drawing-version={v.version}>
-              <p><strong>{t.versionLabel(v.version)}</strong>{v.version === newest.version ? <> <Tag>{t.latest}</Tag></> : null}</p>
+            <li key={v.versionId} className={styles.version} data-work-drawing-version={v.version}>
+              <p className={styles.head}><strong>{t.versionLabel(v.version)}</strong>{v.version === newest.version ? <> <Tag>{t.latest}</Tag></> : null}</p>
               <KeyValueList items={[
                 { id: "note", label: t.form.summary, value: v.summary ?? t.noNote },
                 { id: "file", label: t.original, value: `${v.file.fileName} · ${sizeHr(v.file.byteSize)}` },
                 { id: "at", label: t.addedAt, value: momentHr(v.createdAt) },
                 { id: "sha", label: t.fingerprint, value: <code>{v.file.sha256}</code> },
               ]} />
-              <ActionRow>
-                <Button tone="secondary" size="small" onClick={() => setShown(v)}>{t.showPreview}</Button>
-                <Button tone="secondary" size="small" busy={busy === v.versionId} busyLabel={t.downloading} onClick={() => void download(v)}>{t.download}</Button>
-              </ActionRow>
+              {version(v, v.versionId)}
             </li>
           ))}
         </ul>
-      </Details>
-      <ActionRow>
-        <Button tone="secondary" size="small" busy={busy === newest.versionId} busyLabel={t.downloading} onClick={() => void download(newest)}>{t.download}</Button>
-        {action}
-      </ActionRow>
-      {note !== null && <p className="meta" role="alert">{note}</p>}
+      </details>
     </li>
   );
 }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DrawingItem } from "./DrawingItem";
 import type { Save } from "./download";
+import styles from "./drawings.module.css";
 import { drawingsHr as t } from "./messages.hr";
 import { liveMentorPort, type ListRead, type MentorPort } from "./port";
 
@@ -30,8 +31,8 @@ export function MentorDrawings({ assignmentId, studentId, onSignedOut, port: giv
         : read.kind === "signedOut" ? <p className="note" role="status">{t.signedOut}</p>
         : read.kind === "notFound" ? <p className="note" role="status">{t.notFound}</p>
         : read.drawings.length === 0 ? <p className="note">{t.emptyReadOnly}</p>
-        : <ul aria-label={t.mentorTitle}>
-          {read.drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={onSignedOut} save={save} />)}
+        : <ul className={styles.list} aria-label={t.mentorTitle}>
+          {read.drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={onSignedOut} look="page" save={save} />)}
         </ul>}
     </Card>
   );

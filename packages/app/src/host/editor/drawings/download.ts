@@ -1,10 +1,10 @@
-// WEB-PRILOG-CRTEZ-VERZIJE: saving the original of one version (the DWG). The bytes come from work.work-drawing-file.get
-// (the server verified them); the browser checks them once more against the version's SHA-256 and saves nothing that
-// does not match.
-import { imageAddress } from "../../../../../../src/client/image-preview.ts";
+// WEB-PRILOG-CRTEZ-VERZIJE: the bytes of one version. The original (the DWG) comes from work.work-drawing-file.get and the
+// preview image from work.work-drawing-preview.get; the server verified both. The browser checks them once more against
+// the version's size and SHA-256, and neither saves nor shows anything that does not match.
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 
-import { bytesOf, sha256Hex } from "./model";
+import { fitsToDraw } from "../image/image-size";
+import { bytesOf, sha256Hex, type Version } from "./model";
 import type { BytesRead } from "./port";
 
 export type SaveOutcome = "saved" | "signedOut" | "mismatch" | "failed";
@@ -26,11 +26,14 @@ export async function saveOriginal(read: BytesRead, save: Save = downloadBlob): 
   }
 }
 
-/** The preview as an address for an <img>, only when its bytes match the version's digest; otherwise null. */
-export async function previewUrl(read: BytesRead): Promise<string | null> {
-  if (read.kind !== "ok") return null;
+/** Only a PNG is drawn in the page. An SVG is somebody else's document and a PDF needs a reader; both stay in the original. */
+export const drawable = (version: Version): boolean => version.preview.mediaType === "image/png";
+
+/** The PNG of the preview, only when its bytes match the version that was asked for and its size may be decoded; otherwise null. */
+export async function previewImage(read: BytesRead, asked: Version): Promise<Blob | null> {
+  if (read.kind !== "ok" || !drawable(asked) || read.version.versionId !== asked.versionId) return null;
   const bytes = bytesOf(read.base64);
-  if (bytes === null || bytes.length !== read.version.preview.byteSize) return null;
-  if ((await sha256Hex(bytes)) !== read.version.preview.sha256) return null;
-  return imageAddress(bytes, read.version.preview.mediaType);
+  if (bytes === null || bytes.length !== asked.preview.byteSize) return null;
+  if ((await sha256Hex(bytes)) !== asked.preview.sha256 || !fitsToDraw(bytes)) return null;
+  return new Blob([new Uint8Array(bytes)], { type: "image/png" });
 }
