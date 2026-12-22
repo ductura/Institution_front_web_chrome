@@ -42,7 +42,7 @@
 .signs button { min-height: 46px; padding: 0; font-family: var(--serif, Georgia, serif); font-size: 20px; }
 .ready button { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 10px 8px 12px; text-align: left; font-size: 13.68px; color: var(--sub); }
 .ready .drawing { overflow: hidden; padding-block: 3px; color: var(--text); font-size: 15px; }
-.ready .drawing :global(.katex) > :global(.katex-mathml) { text-align: left; }
+.ready .drawing math { width: max-content; margin-inline: 0; }
 :is(.shapes, .signs, .ready) button:hover { background: var(--exercise-field); color: var(--gold); }
 
 .label { color: var(--muted); font-size: 13.12px; }
@@ -101,11 +101,12 @@
 }
 @media (max-width: 480px) {
   .shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .bar:not([data-empty]) { flex-wrap: wrap; row-gap: 0; padding-bottom: 4px; }
+  .bar:not([data-empty]) { flex-wrap: wrap; row-gap: 4px; padding-block: 6px 4px; }
   .bar > span:first-child:not(.edits) { flex: 1 0 100%; text-align: center; }
 }
 @media (max-width: 760px) and (pointer: coarse) {
-  .bar button, .signs button, .stepper button, .switch, .choice select, :is(.tabs, .parts, .units) button, .source summary { min-height: 44px; }
+  /* Over the sheet's 40 px rule for every button (ogl-dialog.module.css). */
+  :global(:root[data-editor-look][data-editor-look] dialog[aria-modal="true"][aria-labelledby]) :is(.bar button, .signs button, .stepper button, .switch, .choice select, .tabs button, .parts button, .units button, .source summary) { min-height: 44px; }
   .source summary { line-height: 36px; }
   .stepper button { width: 44px; }
 }

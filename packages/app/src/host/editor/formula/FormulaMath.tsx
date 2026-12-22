@@ -9,9 +9,13 @@ import { HOLE } from "./templates.ts";
 export const drawable = (tex: string): string => tex.replace(/\\SI\{([^{}]*)\}\{([^{}]*)\}/g, (all, number: string, unit: string) =>
   number.includes(HOLE) || unit.includes(HOLE) ? `{${number}}\\,\\mathrm{${unit}}` : all);
 
+/** KaTeX writes the bars of a determinant or an absolute value as characters that fonts do not stretch; the plain bars do. */
+export const stretchBars = (html: string): string =>
+  html.replace(/<mo fence="true">([∣∥])<\/mo>/g, (_, bar: string) => `<mo fence="true" stretchy="true">${bar === "∣" ? "|" : "‖"}</mo>`);
+
 /** A small drawing of a shape or a ready formula; its name stands beside it, so it is hidden from screen readers. */
 export function FormulaMath({ tex }: { tex: string }) {
-  const html = useMemo(() => renderTex(drawable(tex), true).html, [tex]);
+  const html = useMemo(() => stretchBars(renderTex(drawable(tex), true).html), [tex]);
   // KaTeX output with trust off (render.ts).
   return <span className={`${styles.math} ${styles.drawing}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 }

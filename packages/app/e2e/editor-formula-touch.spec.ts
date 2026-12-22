@@ -1,0 +1,145 @@
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import type { Locator } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "heading") node.level = 2;
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
+
+async function openWork(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    if (path.endsWith("/profile-tools")) return route.fulfill({ json: { tools: ["formula"] } });
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+/** Share of the element's pixels that stand out from its background: 0 when a drawing has the background's colour, is clipped or is hidden. */
+async function ink(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const png = (await target.screenshot({ animations: "disabled" })).toString("base64");
+  return page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+    canvas.drawImage(bitmap, 0, 0);
+    const { data: px } = canvas.getImageData(0, 0, bitmap.width, bitmap.height);
+    const light = (i: number) => px[i]! * 0.299 + px[i + 1]! * 0.587 + px[i + 2]! * 0.114;
+    // The most common lightness is the background.
+    const counts = new Array<number>(256).fill(0);
+    for (let i = 0; i < px.length; i += 4) counts[Math.round(light(i))]!++;
+    const ground = counts.indexOf(Math.max(...counts));
+    let seen = 0;
+    for (let i = 0; i < px.length; i += 4) if (Math.abs(light(i) - ground) > 90) seen++;
+    return seen / (px.length / 4);
+  }, png);
+}
+
+test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+
+for (const [label, digits, tex] of [
+  ["razlomak", "12", "\\frac{1}{2}"],
+  ["matrica 2×2", "1234", "\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}"],
+] as const) {
+  test(`360 px: complete ${label} by touch without Tab`, async ({ page }) => {
+    const editor = await openWork(page);
+    await editor.locator("p").first().tap();
+    const dock = page.locator('[data-student-dock=""]');
+    await dock.getByRole("button", { name: "Umetni", exact: true }).tap();
+    // The sample's Umetni opens as a dialog of buttons; the block formula, not "Formula unutar retka".
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
+    const field = dialog.getByRole("textbox", { name: /^Zapis/u, includeHidden: true });
+    const next = dialog.getByRole("button", { name: "Sljedeće polje" });
+    const save = dialog.getByRole("button", { name: "Spremi" });
+    if (label.startsWith("matrica")) await dialog.getByRole("tab", { name: "Matrice i sustavi", exact: true }).tap();
+    await dialog.getByRole("button", { name: label, exact: true }).tap();
+    for (const [index, digit] of Array.from(digits).entries()) {
+      await expect(save).toBeDisabled();
+      if (index > 0) {
+        expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await next.tap();
+      }
+      const place = dialog.locator("[data-place]").nth(index);
+      await expect(place).toBeFocused();
+      await expect(place).toHaveValue("");
+      await page.keyboard.insertText(digit);
+    }
+    await expect(next).toHaveCount(0);
+    await expect(field).toHaveValue(tex);
+    await expect(save).toBeEnabled();
+    if (digits.length === 4) {
+      await expect(dialog.locator(".katex-html")).toBeHidden();
+      const cells = dialog.locator("math mtd");
+      await expect(cells).toHaveCount(4);
+      const positions = await cells.evaluateAll(items => items.map(el => {
+        const { top, bottom, left, right, width, height } = el.getBoundingClientRect();
+        return { top, bottom, left, right, width, height };
+      }));
+      for (const box of positions) {
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.height).toBeGreaterThan(0);
+      }
+      expect(positions[0]!.right).toBeLessThanOrEqual(positions[1]!.left);
+      expect(positions[0]!.bottom).toBeLessThanOrEqual(positions[2]!.top);
+    }
+    await save.tap();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => editor.locator("[data-formula]").evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute("data-tex")))).toContain(tex);
+  });
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`every drawing in the formula window can be seen (${colorScheme})`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem("ductura.theme", theme), colorScheme);
+    const editor = await openWork(page);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    await editor.locator("p").first().tap();
+    await page.locator('[data-student-dock=""]').getByRole("button", { name: "Umetni", exact: true }).tap();
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
+    for (const tab of ["Osnovno", "Matrice i sustavi", "Gotove"]) {
+      await dialog.getByRole("tab", { name: tab, exact: true }).tap();
+      const tiles = dialog.getByRole("tabpanel").locator("button:has(math)");
+      expect(await tiles.count()).toBeGreaterThan(0);
+      for (const tile of await tiles.all()) {
+        const math = tile.locator("math");
+        expect((await math.boundingBox())!.height).toBeGreaterThan(8);
+        expect(await ink(page, math), await tile.innerText()).toBeGreaterThan(0.01);
+      }
+    }
+    await dialog.getByRole("button", { name: "Standardna devijacija", exact: true }).tap();
+    expect(await ink(page, dialog.locator("math").first())).toBeGreaterThan(0.01);
+  });
+}

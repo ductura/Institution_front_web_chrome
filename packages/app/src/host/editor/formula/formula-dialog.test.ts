@@ -7,9 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { READY_FORMULAS, SIGN_GROUPS, TABS, isShapeTab, offerTex, offersOf, signsOf } from "./catalogue.ts";
 import { FormulaDialog, type FormulaDialogProps } from "./FormulaDialog.tsx";
+import { stretchBars } from "./FormulaMath.tsx";
 import { MAX_FORMULA_TEX_CODE_POINTS, MAX_INLINE_FORMULA_TEX_CODE_POINTS } from "./limits.ts";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr as t } from "./messages.hr.ts";
+import { renderTex } from "./render.ts";
 import { applyTemplate, hasHoles, nextHole } from "./templates.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,6 +52,14 @@ const typeIn = async (el: HTMLTextAreaElement | HTMLInputElement, value: string)
 };
 const type = (value: string) => typeIn(field(), value);
 const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
+
+describe("bars of a determinant and an absolute value", () => {
+  it.each(["\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}", "\\left| x \\right|"])("grow with their content: %s", (tex) => {
+    const html = stretchBars(renderTex(tex, true).html);
+    expect(html.match(/<mo fence="true" stretchy="true">\|<\/mo>/g)).toHaveLength(2);
+    expect(html).not.toContain('<mo fence="true">∣</mo>');
+  });
+});
 
 describe("formula dialog", () => {
   it("the preview follows the typed text", async () => {
