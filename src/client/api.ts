@@ -548,13 +548,13 @@ export const browserTransport: typeof fetch = (input, init) => fetch(input, init
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */
 export function shownVersionsApi(
-  hash: string, submitted: boolean, receive: (value: string | null) => void, options: ApiOptions = {},
+  hash: string, submitted: boolean, receive: (value: string | null, capability: string | null) => void, options: ApiOptions = {},
 ) {
   const fetchImpl: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set("ductus-shown-state", (submitted ? "submitted:" : "live:") + hash);
     const response = await (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
-    receive(response.headers.get("ductus-shown-revision"));
+    receive(response.headers.get("ductus-shown-revision"), response.headers.get("ductus-comment-state"));
     return response;
   };
   return createApi({ ...options, fetchImpl });
