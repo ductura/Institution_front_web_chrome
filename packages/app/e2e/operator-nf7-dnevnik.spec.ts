@@ -105,7 +105,7 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
       const reports = page.getByRole("listitem").filter({ hasText: /^Prijava br\. \d+/ });
       // A click can miss while the menu is still unfolding, or land before the page has hydrated (seen under load).
-      // Try again until the flat table stands; the trigger is a toggle, so an open menu is not clicked shut.
+      // Try again until the flat list stands; the trigger is a toggle, so an open menu is not clicked shut.
       const grouping = page.getByRole("button", { name: /^Grupiranje:/ });
       await expect(async () => {
         if ((await grouping.getAttribute("aria-expanded")) !== "true") await grouping.click();

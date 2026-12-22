@@ -107,38 +107,41 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const rows = rowsOf(list);
   if (rows.length === 0) return null;
 
+  // The dialogs are siblings of the card: the card gives its children margins, which would move a centred dialog.
   return (
-    <section aria-label={t.heading}>
-      <h2 ref={rows.some((row) => row.id === reviewed) ? undefined : focus.ref} tabIndex={-1}>{t.heading}</h2>
-      <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
-        <ul>
-          {rows.map((row) => {
-            const entry = states.get(row.id.toLowerCase());
-            const review: Review = { row, revisionId: entry?.submittedRevisionId ?? null };
-            const unsent = drafts.get(row.id.toLowerCase())?.comment.trim() ?? "";
-            return (
-            <li key={row.id}>
-              <h3 ref={row.id === reviewed ? focus.ref : undefined} tabIndex={-1}>{row.title}</h3>
-              {row.description !== "" && <p>{row.description}</p>}
-              <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
-              <Stage entry={entry} />
-              {/* The stage can no longer be returned from here; the written note stays readable. */}
-              {unsent !== "" && entry?.state !== "submitted" && entry?.revisionComment !== unsent ? <p data-testid="stage-unsent">{t.unsentComment(unsent)}</p> : null}
-              {entry?.state === "submitted" ? (
-                <>
-                  <Button aria-label={t.approveFor(row.title)} disabled={reviewing !== null} onClick={() => setApproving(review)}>{t.approve}</Button>
-                  <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(review)}>{t.askRevision}</Button>
-                </>
-              ) : null}
-              <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
-              <StageVersions milestoneId={row.id} stage={row.title} level={4} />
-            </li>
-            );
-          })}
-        </ul>
-      </WorkVersions>
-      {notice !== null && <p role="alert">{notice.text}{reviewed !== null && drafts.has(reviewed.toLowerCase()) ? ` ${t.draftKept}` : ""}</p>}
-      {notice?.reload === true && <Button tone="quiet" onClick={() => { setNotice(null); void load(); }}>{t.reload}</Button>}
+    <>
+      <section aria-label={t.heading}>
+        <h2 ref={rows.some((row) => row.id === reviewed) ? undefined : focus.ref} tabIndex={-1}>{t.heading}</h2>
+        <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
+          <ul>
+            {rows.map((row) => {
+              const entry = states.get(row.id.toLowerCase());
+              const review: Review = { row, revisionId: entry?.submittedRevisionId ?? null };
+              const unsent = drafts.get(row.id.toLowerCase())?.comment.trim() ?? "";
+              return (
+              <li key={row.id}>
+                <h3 ref={row.id === reviewed ? focus.ref : undefined} tabIndex={-1}>{row.title}</h3>
+                {row.description !== "" && <p>{row.description}</p>}
+                <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
+                <Stage entry={entry} />
+                {/* The stage can no longer be returned from here; the written note stays readable. */}
+                {unsent !== "" && entry?.state !== "submitted" && entry?.revisionComment !== unsent ? <p data-testid="stage-unsent">{t.unsentComment(unsent)}</p> : null}
+                {entry?.state === "submitted" ? (
+                  <>
+                    <Button aria-label={t.approveFor(row.title)} disabled={reviewing !== null} onClick={() => setApproving(review)}>{t.approve}</Button>
+                    <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(review)}>{t.askRevision}</Button>
+                  </>
+                ) : null}
+                <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
+                <StageVersions milestoneId={row.id} stage={row.title} level={4} />
+              </li>
+              );
+            })}
+          </ul>
+        </WorkVersions>
+        {notice !== null && <p role="alert">{notice.text}{reviewed !== null && drafts.has(reviewed.toLowerCase()) ? ` ${t.draftKept}` : ""}</p>}
+        {notice?.reload === true && <Button tone="quiet" onClick={() => { setNotice(null); void load(); }}>{t.reload}</Button>}
+      </section>
       {approving !== null && (
         <Dialog open title={t.approveTitle(approving.row.title)} onClose={() => setApproving(null)} dismissible={reviewing === null}
           actions={<>
@@ -157,7 +160,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
         onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}
         onGone={() => { setEditing(null); void load(); }} />}
-    </section>
+    </>
   );
 }
 

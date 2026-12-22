@@ -5,6 +5,7 @@ import { skipGuide } from "./fixtures/guide";
 import { openWorkFolds } from "./fixtures/folds";
 import { exercisePublicationHr as teacher } from "../src/host/teacher/work/rubric/messages.hr";
 import { publishedExerciseRubricHr as student } from "../src/host/student/rubric/messages.hr";
+import { workMilestonesMessages as stages } from "../src/host/teacher/work-milestones/messages.hr";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { me } from "./fixtures/me";
 import { submitted, submittedWork } from "./fixtures/submitted-work";
@@ -97,6 +98,56 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
     { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, expectedSubmissionId: submitted.submissionId },
     { rubricVersion: 4, selectedLevels, feedback: FEEDBACK, expectedSubmissionId: submitted.submissionId },
   ]);
+});
+
+/** A confirmation stands in the middle of the window, no taller than its content needs. */
+async function expectCentred(page: Page) {
+  const box = await page.locator("dialog[open]").evaluate((dialog) => {
+    const { left, right, top, bottom, height } = dialog.getBoundingClientRect();
+    const inner = Math.max(...[...dialog.children].map((child) => child.getBoundingClientRect().bottom));
+    return { across: Math.abs(left - (innerWidth - right)), down: Math.abs(top - (innerHeight - bottom)), slack: bottom - inner, height };
+  });
+  expect(box.across).toBeLessThanOrEqual(2);
+  expect(box.down).toBeLessThanOrEqual(2);
+  expect(box.slack).toBeLessThan(48);
+  expect(box.height).toBeLessThan(500);
+}
+
+// Below 760 px the work opens as the mobile review, where a dialog fills the screen on purpose.
+for (const width of [1440, 1050]) test(`potvrde objave i etape stoje u sredini prozora (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" }); // The entrance moves the dialog a few pixels.
+  await teacherRoutes(page, true);
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) => route.fulfill({ json: { version: 3, criteria } }));
+  const stage = { id: "00000000-0000-4000-8000-000000000103", title: "Ogledni nacrt", description: "", dueAt: DUE };
+  await page.route("**/api/v1/**/milestones", (route) => route.fulfill({ json: { milestones: [{ ...stage, state: "open" }] } }));
+  await page.route("**/api/v1/**/milestone-states", (route) => route.fulfill({ json: { milestones: [{
+    ...stage, state: "submitted", everSubmitted: true, submittedRevisionId: 1, submittedAt: "2026-10-18T10:00:00.000Z",
+    revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null,
+  }] } }));
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  // Up to 1050 px the tools of a submitted work stand in a drawer, which the teacher opens first.
+  if (width <= 1050) await page.getByRole("button", { name: "Sadržaj i alati" }).click();
+  await openWorkFolds(page);
+
+  const form = page.getByRole("region", { name: teacher.heading });
+  await form.getByLabel(teacher.feedback).fill(FEEDBACK);
+  await form.getByRole("button", { name: teacher.publish }).click();
+  await expectCentred(page);
+  await page.getByRole("dialog").getByRole("button", { name: teacher.cancel }).click();
+
+  for (const [open, title] of [
+    [stages.approveFor(stage.title), stages.approveTitle(stage.title)],
+    [stages.askRevisionFor(stage.title), stages.revisionTitle(stage.title)],
+    [stages.changeFor(stage.title), stages.dialogTitle(stage.title)],
+  ] as const) {
+    await page.getByRole("button", { name: open }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog).toBeVisible();
+    await expectCentred(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je ponovno provjeriti", async ({ page }) => {

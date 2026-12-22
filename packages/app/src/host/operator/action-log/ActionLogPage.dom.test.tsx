@@ -34,7 +34,7 @@ async function show(next: () => Promise<Response>) {
 }
 const text = () => host!.textContent ?? "";
 const rowsCount = () => host!.querySelectorAll("ul li").length;
-const timeline = () => host!.querySelector("[role='group'][aria-label]");
+const timeline = () => host!.querySelector(`[role='group'][aria-label="${t.table}"]`);
 const click = async (label: string) => { await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); };
 const set = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -50,7 +50,7 @@ describe("ActionLogPage", () => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     await act(async () => { root!.render(h(ActionLogPage)); });
-    expect(host.querySelector("[role='group'][aria-label]")).toBeNull();
+    expect(timeline()).toBeNull();
     expect(host.querySelector("[aria-busy='true']")).not.toBeNull();
   });
 

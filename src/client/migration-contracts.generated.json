@@ -145197,169 +145197,6 @@
       ]
     }
   },
-  "teacher.work-rubric-mark-for-draft.put": {
-    "path": "/api/v1/teacher/works/{documentId}/rubric/{criterionId}/draft",
-    "method": "PUT",
-    "params": {
-      "type": "object",
-      "required": [
-        "documentId",
-        "criterionId"
-      ],
-      "properties": {
-        "documentId": {
-          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
-          "type": "string"
-        },
-        "criterionId": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "body": {
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "level",
-        "note"
-      ],
-      "properties": {
-        "level": {
-          "anyOf": [
-            {
-              "const": 0,
-              "type": "number"
-            },
-            {
-              "const": 1,
-              "type": "number"
-            },
-            {
-              "const": 2,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "note": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "maxLength": 2000,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      }
-    },
-    "responses": {
-      "200": {
-        "description": "the saved mark",
-        "headers": {
-          "cache-control": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": {
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "criterionId",
-                "level",
-                "note"
-              ],
-              "properties": {
-                "criterionId": {
-                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
-                  "type": "string"
-                },
-                "level": {
-                  "anyOf": [
-                    {
-                      "const": 0,
-                      "type": "number"
-                    },
-                    {
-                      "const": 1,
-                      "type": "number"
-                    },
-                    {
-                      "const": 2,
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "note": {
-                  "anyOf": [
-                    {
-                      "minLength": 1,
-                      "maxLength": 2000,
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "errors": {
-      "400": [
-        "content_length_invalid",
-        "content_length_mismatch",
-        "body_stream_error",
-        "invalid_json"
-      ],
-      "401": [
-        "unauthorized"
-      ],
-      "403": [
-        "origin_missing",
-        "origin_mismatch",
-        "cross_site",
-        "forbidden"
-      ],
-      "404": [
-        "not_found"
-      ],
-      "408": [
-        "body_timeout"
-      ],
-      "409": [
-        "conflict"
-      ],
-      "413": [
-        "body_too_large"
-      ],
-      "415": [
-        "unsupported_media_type"
-      ],
-      "422": [
-        "invalid_input"
-      ],
-      "503": [
-        "unavailable"
-      ]
-    }
-  },
   "institution.legal-addendum-proposals.get": {
     "path": "/api/v1/institution/legal-addendum/proposals",
     "method": "GET",
@@ -145658,6 +145495,169 @@
       ],
       "408": [
         "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.work-rubric-mark-for-draft.put": {
+    "path": "/api/v1/teacher/works/{documentId}/rubric/{criterionId}/draft",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "criterionId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "criterionId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "level",
+        "note"
+      ],
+      "properties": {
+        "level": {
+          "anyOf": [
+            {
+              "const": 0,
+              "type": "number"
+            },
+            {
+              "const": 1,
+              "type": "number"
+            },
+            {
+              "const": 2,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the saved mark",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "criterionId",
+                "level",
+                "note"
+              ],
+              "properties": {
+                "criterionId": {
+                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                  "type": "string"
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "const": 0,
+                      "type": "number"
+                    },
+                    {
+                      "const": 1,
+                      "type": "number"
+                    },
+                    {
+                      "const": 2,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
       ],
       "413": [
         "body_too_large"
