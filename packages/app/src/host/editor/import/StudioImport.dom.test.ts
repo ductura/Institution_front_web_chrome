@@ -67,7 +67,7 @@ describe("Studio import into the open work", () => {
     api.read.mockResolvedValue([block, picture]);
     await choose();
     const text = by("fieldset").textContent!;
-    expect(text).toContain("Navedeno: iz AI alata · <b>Primjer alata</b>, 22. pro 2026.");
+    expect(text).toContain("Navedeno: iz AI alata, <b>Primjer alata</b>, 22. prosinca 2026. u 11:15");
     expect(text).toContain("Prvi redak\n<img src=x> https://primjer.hr");
     expect(text).toContain("Upit nije sačuvan.");
     expect(text).toContain("Podatak o AI alatu nije čitljiv.");

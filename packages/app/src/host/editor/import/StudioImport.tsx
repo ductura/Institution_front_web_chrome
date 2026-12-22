@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { studioAi } from "./studio-ai";
 import { readStudioFile, type StudioBlock } from "./studio-package";
 import { confirmStudioImport, type StudioTransfer } from "./studio-client";
@@ -55,7 +56,7 @@ function Picture({ block }: { block: StudioBlock }) {
 function BlockPreview({ block }: { block: StudioBlock }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <details onToggle={(e) => setExpanded(e.currentTarget.open)}>
+    <details className={styles.preview} onToggle={(e) => setExpanded(e.currentTarget.open)}>
       <summary aria-label={t.preview + " · " + block.title}>{t.preview}</summary>
       {expanded && (block.kind === "text" || block.kind === "code"
         ? <pre>{previewText(block)}</pre>
@@ -71,7 +72,7 @@ function AiStatement({ block }: { block: StudioBlock }) {
   return (
     <div className={styles.ai}>
       {ai.rows.map((row, i) => <div key={i}>
-        <small>{t.ai} · <bdi>{row.tool}</bdi>, <time dateTime={row.at}>{t.aiAt(row.at)}</time></small>
+        <small>{t.ai}, <bdi>{row.tool}</bdi>, <time dateTime={row.at}>{formatDateTimeHr(row.at)}</time></small>
         {row.prompt ? <details>
           <summary>{t.aiPrompt}</summary>
           <pre>{row.prompt}</pre>

@@ -15,7 +15,6 @@ export const studioHr = {
   model: "Uz 3D snimku može se poslati i izvorni model.",
   code: "Uz kôd se šalje i priložena datoteka IPYNB.",
   ai: "Navedeno: iz AI alata",
-  aiAt: (at: string) => new Date(at).toLocaleString("hr-HR", { dateStyle: "medium", timeStyle: "short" }),
   aiPrompt: "Upit koji je složio Studio",
   aiNoPrompt: "Upit nije sačuvan.",
   aiUnreadable: "Podatak o AI alatu nije čitljiv.",
