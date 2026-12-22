@@ -50,7 +50,7 @@ export function DraftForm({ draft, onChange, problem, busy }: {
   const here = (p: Problem, index: number | null) => (problem?.problem === p && problem.index === index ? text.problem[p] : undefined);
   return (
     <div data-testid="questionnaire-form" className={styles.fields}>
-      <TextField label={text.fieldTitle} value={draft.title} maxLength={400} disabled={busy}
+      <TextField label={text.fieldTitle} value={draft.title} disabled={busy}
         error={here("title", null)} onChange={(e) => onChange({ ...draft, title: e.currentTarget.value })} />
       {problem?.problem === "count" && <LoadAlert body={text.problem.count} />}
       {draft.questions.map((q, index) => (
@@ -59,7 +59,7 @@ export function DraftForm({ draft, onChange, problem, busy }: {
           <Select label={text.fieldKind} value={q.kind} disabled={busy}
             options={KINDS.map((kind) => ({ value: kind, label: text.kinds[kind] }))}
             onChange={(e) => setQuestion(index, { kind: e.currentTarget.value as Kind })} />
-          <TextArea label={text.fieldText} value={q.text} rows={2} maxLength={1000} disabled={busy}
+          <TextArea label={text.fieldText} value={q.text} rows={2} disabled={busy}
             error={here("text", index)} onChange={(e) => setQuestion(index, { text: e.currentTarget.value })} />
           {(q.kind === "single" || q.kind === "multiple") && (
             <TextArea label={text.fieldOptions} hint={text.fieldOptionsHint} value={q.options} rows={4} disabled={busy}

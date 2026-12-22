@@ -112,6 +112,19 @@ describe("questionnaire panel", () => {
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === text.retry)).toBe(false);
   });
 
+  it("keeps a title over the limit as typed, says why, and sends nothing", async () => {
+    const create = vi.fn(async () => ready(full("draft")));
+    await show(fake({ create, list: async () => ready([]) }));
+    await click(text.newQuestionnaire);
+    // The native limit would cut the text silently and count an emoji as two.
+    expect(field(text.fieldTitle).maxLength).toBe(-1);
+    await type(field(text.fieldTitle), "🌱".repeat(201));
+    await click(text.save);
+    expect(host!.textContent).toContain(text.problem.title);
+    expect(field(text.fieldTitle).value).toBe("🌱".repeat(201));
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("creates a questionnaire only with a valid draft and sends the contract body", async () => {
     const create = vi.fn(async () => ready(full("draft")));
     await show(fake({ create, list: async () => ready([]) }));

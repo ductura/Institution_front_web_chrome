@@ -61,10 +61,10 @@ export const questionnaireMessages = {
   save: "Spremi upitnik",
   discard: "Odustani",
   problem: {
-    title: "Upišite naslov upitnika (najviše 400 znakova).",
+    title: "Upišite naslov upitnika (najviše 200 znakova).",
     count: "Upitnik mora imati od 1 do 40 pitanja.",
-    text: "Upišite tekst pitanja (najviše 1000 znakova).",
-    options: "Zatvoreno pitanje treba od 2 do 20 različitih odgovora (najviše 240 znakova svaki).",
+    text: "Upišite tekst pitanja (najviše 500 znakova).",
+    options: "Zatvoreno pitanje treba od 2 do 20 različitih odgovora (najviše 120 znakova svaki).",
     scale: "Ljestvica ide od najmanje do veće cijele vrijednosti između 0 i 10.",
   },
   manualTitle: (title: string): string => `Ručni unos odgovora: ${title}`,
