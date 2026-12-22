@@ -78,3 +78,21 @@ test("nova nezaštićena interpolacija koja nije objašnjena pada", async () => 
   const k = await zaslon({ objasnjeno: [] });
   assert.match(provjeri(k, "z").greske.join("\n"), /nova nezaštićena interpolacija: app\.js: o\.ime/);
 });
+
+test("odredišta koja razmiču relativnu putanju su greška", async () => {
+  Object.assign(izvorne, { "p/i.html": '<script src="d/b.js"></script>', "p/d/b.js": "" });
+  try {
+    const k = await zaslon({ datoteke: [{ iz: ".", u: "app" }, { iz: "d", u: "drugdje" }] });
+    assert.match(slozi(k, "z").greske.join("\n"), /i\.html učitava d\/b\.js po relativnoj putanji/);
+  } finally { delete izvorne["p/i.html"]; delete izvorne["p/d/b.js"]; }
+});
+
+test("CSP nalaz pada dok nije objašnjen ili dopušten uz razlog", async () => {
+  Object.assign(izvorne, { "p/s.js": "el.innerHTML = '<b style=\"top:1px\"></b>';" });
+  try {
+    assert.match(provjeri(await zaslon(), "z").greske.join("\n"), /CSP blokira: s\.js/);
+    assert.deepEqual(provjeri(await zaslon({ csp: { dopusta: ["style"], razlog: "vlastita politika" } }), "z").greske, []);
+    await assert.rejects(zaslon({ csp: { dopusta: ["style"] } }), /treba razlog/);
+    await assert.rejects(zaslon({ csp: { dopusta: ["eval"], razlog: "x" } }), /smije imati samo/);
+  } finally { delete izvorne["p/s.js"]; }
+});
