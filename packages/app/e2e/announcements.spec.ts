@@ -36,7 +36,7 @@ test("the administrator writes, previews, confirms and sees the notice listed, w
   expect(posts).toEqual([]);
   await page.getByRole("button", { name: "Pošalji obavijest" }).click();
   await expect(page.getByText("Broj primatelja: 12.")).toBeVisible();
-  expect(posts).toEqual([{ audience: "teachers", title: "Ogledna obavijest", body: "Tekst obavijesti za probu." }]);
+  expect(posts).toEqual([{ audience: "teachers", title: "Ogledna obavijest", body: "Tekst obavijesti za probu.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   await expect(page.getByRole("cell", { name: "Ogledna obavijest" })).toBeVisible();
   expect(await serious(page)).toEqual([]);
 });
