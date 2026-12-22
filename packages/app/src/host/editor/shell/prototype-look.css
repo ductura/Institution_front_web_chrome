@@ -457,6 +457,13 @@
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]:not(:hover, :focus-visible, :active) {
   background: transparent; border-color: transparent; box-shadow: none;
 }
+/* The student's own work, as the sample's tool row: `.toolbelt .ib` 34 px, `.toolEnd .ib` 35 px and 1 px after its neighbour,
+   36 px tall, and the quiet `--sub` also while the side is open. A coarse pointer keeps the 44 px target. */
+@media (pointer: fine) and (min-width: 761px) {
+  :root[data-editor-look] [data-above-sheet] button[data-side-toggle][data-work-toggle] { inline-size: 35px; block-size: 36px; margin-inline-start: -1px; }
+  :root[data-editor-look] [data-above-sheet] button[data-side-toggle="left"][data-work-toggle] { inline-size: 34px; margin-inline-start: 0; }
+}
+:root[data-editor-look] [data-above-sheet] button[data-side-toggle][data-work-toggle][aria-expanded="true"]:not(:hover) { color: var(--ink-2); }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle] > svg { display: none; }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;

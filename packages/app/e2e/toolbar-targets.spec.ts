@@ -62,7 +62,7 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   const bar = await sizes(row.locator("button, select"));
   // The style button, Više and Fokus remain available even when history moves into Više. ED-OGL-12: the style control
   // is the sample's button named by the current style ("Tekst" here), opening Stil odlomka.
-  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Tekst", "Više"]));
+  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Tekst", "Svi alati i naredbe"]));
   await expect(row.locator('button[data-toolbar-action="block"]')).toBeVisible();
   await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
   await expect.poll(() => row.evaluate((el) => {
@@ -74,13 +74,13 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
     };
   })).toEqual({ wraps: false, overflow: false });
   expect(bar.filter((s) => s.width < 43.5 || s.height < 43.5)).toEqual([]);
-  await row.getByRole("button", { name: "Više", exact: true }).click();
+  await row.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
   const palette = allTools(page);
   await expect(palette.dialog).toBeVisible();
   // A folded tool of the editing group is still there to use.
   if (!bar.some((b) => b.name === "Poništi")) await expect(palette.list.getByRole("option", { name: /^Poništi/u }).first()).toBeVisible();
   // Izvezi is folded on a phone and opens its own menu from Svi alati.
-  await palette.list.getByRole("option", { name: /^Izvezi\b/u }).first().click();
+  await palette.list.getByRole("option", { name: /^Izvoz rada\b/u }).first().click();
   await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();
   const items = await sizes(page.getByRole("menu", { name: "Izvezi", exact: true }).getByRole("menuitem"));
   expect(items.length).toBeGreaterThan(0);
@@ -88,7 +88,7 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
 
 test("phone Više opens by keyboard, restores focus on Escape, closes outside and runs Find", async ({ page }) => {
   await openEditor(page, 390);
-  const more = page.locator("[data-student-tools]").getByRole("button", { name: "Više", exact: true });
+  const more = page.locator("[data-student-tools]").getByRole("button", { name: "Svi alati i naredbe", exact: true });
   const palette = allTools(page);
   const menu = palette.dialog;
   await expect(more).toHaveAttribute("aria-haspopup", "dialog");
@@ -96,7 +96,7 @@ test("phone Više opens by keyboard, restores focus on Escape, closes outside an
   await expect(menu).toBeVisible();
   await expect(palette.search).toBeVisible();
   await expect(palette.list.getByRole("option", { name: "Naredbe", exact: true })).toHaveCount(0);
-  await expect(palette.list.getByRole("option", { name: /^Traži\b/u }).first()).toBeVisible();
+  await expect(palette.list.getByRole("option", { name: /^Pronađi/u }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
@@ -108,9 +108,9 @@ test("phone Više opens by keyboard, restores focus on Escape, closes outside an
   await page.mouse.click(sheet.x + sheet.width / 2, sheet.y / 2);
   await expect(menu).toBeHidden();
   await more.press("Enter");
-  // The search field has focus; the first match of "Traži" is highlighted and Enter runs it.
-  await palette.search.fill("Traži");
-  await expect(palette.list.getByRole("option", { name: "Traži", exact: true, selected: true })).toBeVisible();
+  // The search field has focus; the first match of "Pronađi" is highlighted and Enter runs it.
+  await palette.search.fill("Pronađi");
+  await expect(palette.list.getByRole("option", { name: /^Pronađi/u, selected: true })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(menu).toBeHidden();
   await expect(page.locator("[data-find-replace]").getByRole("searchbox")).toBeFocused();
@@ -123,14 +123,14 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
   for (const width of [768, 1100, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(toolbar.getByRole("button", { name: "Kurziv", exact: true })).toHaveCount(0);
-    const more = toolbar.getByRole("button", { name: "Više", exact: true });
+    const more = toolbar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
     await more.click();
     const list = allTools(page).list;
     await expect(list.getByRole("option", { name: /^Kurziv\b/u }).first()).toBeVisible();
     // The palette itself replaces Naredbe. It must not offer a recursive command.
     await expect(allTools(page).search).toBeVisible();
     if (!(await page.locator("button[data-tool=export]").isVisible())) {
-      await expect(list.getByRole("option", { name: /^Izvezi\b/u }).first()).toBeVisible();
+      await expect(list.getByRole("option", { name: /^Izvoz rada\b/u }).first()).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
@@ -140,14 +140,14 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
 test("a row tool folded into Više still opens from there, under Više", async ({ page }) => {
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
-  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  const more = toolbar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
   await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeVisible();
   await expect(page.locator('header button[data-tool-bar="focus"]')).toHaveCount(0);
   const folded = await page.locator("[data-student-tools] [data-folded]").evaluateAll((tools) => tools.map((t) => t.getAttribute("data-tool")));
   // Izvezi (28) folds before any writing tool, so at this width it is in Više.
   expect(folded).toEqual(expect.arrayContaining(["export"]));
   await more.click();
-  await allTools(page).list.getByRole("option", { name: /^Izvezi\b/u }).first().click();
+  await allTools(page).list.getByRole("option", { name: /^Izvoz rada\b/u }).first().click();
   const view = page.getByRole("menu", { name: "Izvezi", exact: true });
   await expect(view).toBeVisible();
   // It opens under Više (kept inside the window), not at the corner of the page where the folded button has no box.
@@ -159,14 +159,14 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await allTools(page).list.getByRole("option", { name: /^Traži\b/u }).first().click();
+  await allTools(page).list.getByRole("option", { name: /^Pronađi/u }).first().click();
   await expect(page.getByRole("searchbox", { name: "Traži…" })).toBeVisible();
 });
 
 test("Pomoć folded into Više opens its own menu under Više, and its items work", async ({ page }) => {
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
-  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  const more = toolbar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
   // Where Pomoć folds depends on the fonts' widths, and below 641 px the phone bar hides it: widen the row's tools
   // until the bar has folded Pomoć into Više.
   const helpTool = page.locator('[data-student-tools] > [data-tool="help"]');
@@ -274,7 +274,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await editor.getByText("„Primjer citata”", { exact: true }).click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
-  await core.getByRole("button", { name: "Više", exact: true }).click();
+  await core.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
   const list = allTools(page).list;
   await expect(list.getByRole("option", { name: /^(?:Komentar|Komentiraj)\b/u }).first()).toBeEnabled();
   await expect(list.getByRole("option", { name: /^Numerirani popis\b/u }).first()).toBeEnabled();
@@ -314,7 +314,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await expect(focus).toBeFocused();
 
   if (await page.locator("button[data-tool=commands]").isVisible()) await page.locator("button[data-tool=commands]").click();
-  else await core.getByRole("button", { name: "Više", exact: true }).click();
+  else await core.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
   const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
   await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
   await search.fill("docx");

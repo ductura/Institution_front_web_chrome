@@ -77,12 +77,15 @@ async function openHistory(page: Page) {
     await view.press("Enter");
   } else {
     // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
-    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
+    await page.getByRole("toolbar").first().getByRole("button", { name: "Svi alati i naredbe", exact: true }).press("Enter");
     const palette = allTools(page);
     await expect(palette.dialog).toBeVisible();
-    // "Prikaz" alone first matches Sadržaj ("prikaži ili sakrij"); the group's name narrows it to the bar's Prikaz.
-    await palette.search.fill("Prikaz alatna");
-    await expect(palette.list.getByRole("option", { name: "Prikaz", exact: true, selected: true })).toBeVisible();
+    // The group's name narrows the list to Pogled, where the bar's Prikaz stands after the sample's own commands.
+    await palette.search.fill("Prikaz pogled");
+    await expect(palette.list.getByRole("option", { selected: true })).toHaveCount(1);
+    const prikaz = palette.list.getByRole("option", { name: "Prikaz", exact: true });
+    for (let i = 0; i < 20 && (await prikaz.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("ArrowDown");
+    await expect(prikaz).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
   }
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();

@@ -3,7 +3,8 @@
 import { pluralHr } from "@/lib/i18n/hr";
 
 export const toolbarBehaviourHr = {
-  more: "Više",
+  // The sample's name of the row's "⋯" (workspace.js renderTools).
+  more: "Svi alati i naredbe",
   underline: "Podcrtano",
   strike: "Precrtano",
   sub: "Indeks",
