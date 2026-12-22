@@ -315,3 +315,59 @@ describe("buildReplayTimeline (DAN-344 §4, D-143)", () => {
     }
   });
 });
+
+describe("buildReplayTimeline on a long work (ARH-R1)", () => {
+  /** The position just before the end of top-level block `i` of `doc`. */
+  const endOf = (doc: PmNode, i: number) => {
+    let pos = 0;
+    for (let k = 0; k < i; k++) pos += doc.child(k).nodeSize;
+    return pos + doc.child(i).nodeSize - 1;
+  };
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  // 3000 one-letter events, round-robin into the three blocks, in 30 segments: invented filler only.
+  const plans: SegmentPlan[] = Array.from({ length: 30 }, (_, s) => ({
+    at: `1${Math.floor(s / 10)}:${String((s % 10) * 5).padStart(2, "0")}`,
+    events: Array.from({ length: 100 }, (_, e) => {
+      const n = s * 100 + e;
+      return { edit: (tr: Transform) => void tr.insert(endOf(tr.doc, n % 3), schema.text(letters[n % 26]!)) };
+    }),
+  }));
+
+  it("reads each block's history from its own changes only, the same as filtering every change", async () => {
+    const r = record(start, plans);
+    const timeline = await build(r);
+    if (!timeline.ok) throw new Error(timeline.reason);
+    const { changes } = timeline;
+    expect(changes).toHaveLength(3000);
+    const ids = [A, B, C, D];
+    const expected = new Map(ids.map((id) => [id, changes.filter((c) => c.blockIds.includes(id)).map((c) => c.index)]));
+
+    // Count every read of a change's blocks while all histories are read: filtering would read N per block (B×N).
+    let reads = 0;
+    for (const change of changes) {
+      const blockIds = change.blockIds;
+      Object.defineProperty(change, "blockIds", { get: () => (reads++, blockIds) });
+    }
+    const histories = new Map(ids.map((id) => [id, timeline.blockHistory(id)]));
+    expect(reads).toBeLessThanOrEqual(changes.length);
+
+    const finalBlocks = blocksOf(timeline.documentAt(changes.length));
+    for (const [i, id] of ids.entries()) {
+      const history = histories.get(id)!;
+      expect(history.map((h) => h.index)).toStrictEqual(expected.get(id));
+      if (id === D) {
+        expect(history).toStrictEqual([]);
+        continue;
+      }
+      expect(history).toHaveLength(1000);
+      // Each change's text follows the one before it, letter by letter, and ends in the block's final text.
+      expect(history[0]!.before).toBe(blocksOf(timeline.documentAt(0))[i]?.content?.[0]?.text);
+      for (const [k, h] of history.entries()) {
+        if (k > 0) expect(h.before).toBe(history[k - 1]!.after);
+        expect(h.removed).toBe("");
+        expect(h.inserted).toBe(letters[(h.index - 1) % 26]);
+      }
+      expect(history.at(-1)!.after).toBe(finalBlocks[i]?.content?.[0]?.text);
+    }
+  }, 60_000);
+});

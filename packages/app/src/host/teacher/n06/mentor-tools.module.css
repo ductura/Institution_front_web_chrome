@@ -1,0 +1,13 @@
+.open {
+  display:flex; align-items:center; gap:9px; width:100%; min-height:44px;
+  padding:8px 10px; margin-block:6px; border:1px solid var(--rule-2, var(--line));
+  background:transparent; color:inherit; border-radius:10px; cursor:pointer;
+  font:500 .9rem/1.35 var(--ff-ui, sans-serif); text-align:left;
+}
+.open svg:first-child { color:var(--accent, var(--gold)); }
+.open svg:last-child { margin-inline-start:auto; }
+.open:hover { background:var(--hover); }
+.scope { display:contents; }
+.scope[data-editor-look] > dialog[open][aria-modal="true"] { display:flex; flex-direction:column; overflow:clip; }
+.scope[data-editor-look] > dialog[open] > header + div { min-height:0; overflow:auto; overscroll-behavior:contain; }
+.scope[data-editor-look] button { min-height:44px; }

@@ -12,7 +12,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -54,7 +54,9 @@ async function openWork(page: Page, width: number) {
 const row = (page: Page) => page.locator("[data-student-tools]");
 // The bar's own Više (a phone also shows "Brzi alati" with a Više of its own); it is drawn only while a tool lives in it.
 const moreButton = (page: Page) => row(page).locator('[data-toolbar-action="more"]');
-const moreMenu = (page: Page) => page.getByRole("menu", { name: "Više", exact: true });
+// "⋯" opens the "Svi alati" palette; what the bar folds is listed there (group "Alatna traka") as options.
+const moreMenu = (page: Page) => allTools(page).dialog;
+const moreOption = (page: Page, name: RegExp) => allTools(page).list.getByRole("option", { name }).first();
 const horizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -70,18 +72,18 @@ test.describe("customising the toolbar", () => {
     const italic = row(page).getByRole("button", { name: "Kurziv", exact: true });
     await expect(italic).toBeVisible();
 
-    await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
+    await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
     const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
     const italicRow = dialog.getByRole("listitem").filter({ has: page.getByText("Kurziv", { exact: true }) });
     await expect(italicRow.getByRole("button", { name: "Na traci" })).toHaveAttribute("aria-pressed", "true");
     await italicRow.getByRole("button", { name: "Na traci" }).click();
-    await expect(italicRow.getByRole("button", { name: "U izborniku Više" })).toHaveAttribute("aria-pressed", "false");
+    await expect(italicRow.getByRole("button", { name: "U prozoru Svi alati" })).toHaveAttribute("aria-pressed", "false");
     await dialog.getByRole("button", { name: "Gotovo" }).click();
     await expect(dialog).toHaveCount(0);
 
     await expect(italic).toHaveCount(0);
     await moreButton(page).click();
-    await expect(moreMenu(page).getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
+    await expect(moreOption(page, /^Kurziv\b/u)).toBeVisible();
     await page.keyboard.press("Escape");
 
     await page.reload();
@@ -91,7 +93,7 @@ test.describe("customising the toolbar", () => {
     await expect(italic).toHaveCount(0);
 
     // "Vrati zadano" puts the tool back on the bar.
-    await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
+    await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
     await dialog.getByRole("button", { name: "Vrati zadano" }).click();
     await dialog.getByRole("button", { name: "Gotovo" }).click();
     await expect(italic).toBeVisible();
@@ -102,7 +104,7 @@ test.describe("customising the toolbar", () => {
     const wrap = row(page).locator("[data-look]").first();
     await expect(wrap).toHaveAttribute("data-look", "both");
 
-    await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
+    await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
     const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
     const look = dialog.getByRole("group", { name: "Izgled gumba" });
     await look.getByRole("button", { name: "Riječi", exact: true }).click();
@@ -124,7 +126,11 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
   const dialog = page.getByRole("dialog", { name: "Prikaz i čitanje" });
-  await dialog.getByRole("combobox", { name: "Razmak redaka" }).selectOption({ label: "Veći" });
+  await dialog.getByRole("combobox", { name: "Prored" }).selectOption({ label: "1,9" });
+  const before = dialog.getByRole("combobox", { name: "Prije odlomka" });
+  const after = dialog.getByRole("combobox", { name: "Poslije odlomka" });
+  await before.selectOption({ label: "6 pt" });
+  await after.selectOption({ label: "12 pt" });
   await dialog.getByRole("combobox", { name: "Font teksta rada" }).selectOption({ label: "Za disleksiju" });
   await expect(html).toHaveAttribute("data-reading-line-height", "relaxed");
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
@@ -137,7 +143,11 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
+  await expect(before).toHaveValue("6");
+  await expect(after).toHaveValue("12");
   await dialog.getByRole("button", { name: "Vrati na zadano" }).click();
+  await expect(before).toHaveValue("standard");
+  await expect(after).toHaveValue("standard");
   await expect(html).toHaveAttribute("data-reading-line-height", "standard");
   await expect(html).toHaveAttribute("data-reading-font", "standard");
 });
@@ -152,8 +162,8 @@ for (const width of [400, 768]) {
       await moreButton(page).click();
       const menu = moreMenu(page);
       await expect(menu).toBeVisible();
-      await expect(menu.getByRole("menuitem", { name: /^Prilagodi alatnu traku\b/u })).toBeVisible();
-      await expect(menu.getByRole("menuitem", { name: /^Prikaz i čitanje\b/u })).toBeVisible();
+      await expect(moreOption(page, /^Prilagodi (?:alatnu traku|alate)\b/u)).toBeVisible();
+      await expect(moreOption(page, /^Postavke čitanja\b|^Prikaz i čitanje\b/u)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
       await expect(moreButton(page)).toBeFocused();
@@ -184,7 +194,7 @@ for (const width of [400, 768]) {
       expect(await allBold()).toBe(false);
 
       await moreButton(page).click();
-      await moreMenu(page).getByRole("menuitem", { name: /^Podebljano\b/u }).click();
+      await moreOption(page, /^Podebljano\b/u).click();
       await expect.poll(allBold).toBe(true);
       await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
     });

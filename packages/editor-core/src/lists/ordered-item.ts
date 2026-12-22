@@ -16,7 +16,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-import { markerRemoval, markerToBlock } from "../editor/text-block";
+import { markerRemoval, markerToBlock, textBlockEnter } from "../editor/text-block";
 import { changesPlainTextOnly } from "../editor/text-only-edit";
 import { orderedListNumbers } from "./numbering";
 
@@ -75,18 +75,7 @@ export function markerToOrderedItem(tr: Transaction, from: number, to: number, i
 
 /** Enter in an item: the next item; on an empty one a paragraph. */
 export function orderedItemEnter(editor: Editor): boolean {
-  const { state } = editor;
-  const { $from, empty } = state.selection;
-  const item = state.schema.nodes[ORDERED_ITEM];
-  if (!empty || !item || $from.parent.type !== item) return false;
-  if ($from.parent.content.size === 0) return editor.commands.setNode("paragraph");
-  if ($from.parentOffset < $from.parent.content.size) return false;
-  const marks = state.storedMarks ?? $from.marks();
-  return editor.commands.command(({ tr, dispatch }) => {
-    // The new item has no id: the identity plugin gives it its own.
-    if (dispatch) tr.split($from.pos, 1, [{ type: item }]).ensureMarks(marks).scrollIntoView();
-    return true;
-  });
+  return textBlockEnter(editor, ORDERED_ITEM);
 }
 
 /** Backspace at the start of an item: a paragraph with the same text. */

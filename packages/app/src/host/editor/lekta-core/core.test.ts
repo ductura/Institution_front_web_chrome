@@ -106,7 +106,7 @@ describe("consistency", () => {
 describe("runCore", () => {
   it("collects every area and counts the deviations", () => {
     const report = runCore(doc(h("Uvod"), p("Kratak tekst.")), { wordMin: 100, wordMax: null, requiredSections: ["Uvod", "Zaključak"] });
-    expect(new Set(report.findings.map((f) => f.area))).toEqual(new Set(["headings", "sections", "scope", "contents", "elements", "consistency"]));
+    expect(new Set(report.findings.map((f) => f.area))).toEqual(new Set(["headings", "sections", "scope", "contents", "elements", "consistency", "references"]));
     expect(report.deviations).toBe(2);
   });
 });

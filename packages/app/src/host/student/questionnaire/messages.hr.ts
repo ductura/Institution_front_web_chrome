@@ -6,6 +6,8 @@ export const questionnaireText = {
   lead: "Upitnici kolegija u koje ste upisani, dok su otvoreni.",
   back: "Natrag na zadatke",
   anonymityNotice: "Odgovori se ne povezuju s Vašim imenom. Poslužitelj samo bilježi da ste upitnik ispunili, kako ga ne biste ispunili dvaput.",
+  fromNotification: "Iz obavijesti",
+  noLongerOpen: "Upitnik iz obavijesti više nije na popisu otvorenih upitnika.",
   loading: "Učitavanje upitnika…",
   loadingForm: "Učitavanje obrasca…",
   unavailable: "Upitnici trenutačno nisu dostupni. Pokušajte ponovno.",

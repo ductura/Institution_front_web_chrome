@@ -33,9 +33,11 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
   const click = async (el: Element | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
   // DIZ-KARTICE-STUDENTI: the removal and the return sit behind the card's named chevron.
-  const chevron = () => document.querySelector(`button[aria-label="${t.actionsFor("Ana Šarić")}"]`);
+  const chevron = () => [...document.querySelectorAll("button[aria-expanded]")].find(b => b.textContent?.startsWith(t.actionsPrefix + " Ana Šarić")) ?? null;
   const openCard = async () => {
     expect(button(t.remove)).toBeUndefined();
+    expect(chevron()?.hasAttribute("aria-labelledby")).toBe(false);
+    expect(chevron()?.textContent).toContain(t.noWorks);
     await click(chevron() ?? undefined);
     expect(chevron()?.getAttribute("aria-expanded")).toBe("true");
   };

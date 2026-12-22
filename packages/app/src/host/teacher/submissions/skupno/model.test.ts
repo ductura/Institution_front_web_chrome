@@ -9,8 +9,8 @@ import { skupnoMessages as text } from "./messages.hr";
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const people: readonly Subject[] = [
-  { key: "c", name: "Šime Čović", studentId: ID(3), documentId: "doc-c" },
-  { key: "a", name: "Ana Babić", studentId: ID(1), documentId: "doc-a" },
+  { key: "c", name: "Šime Čović", studentId: ID(3), documentId: "doc-c", submissionRevision: 7 },
+  { key: "a", name: "Ana Babić", studentId: ID(1), documentId: "doc-a", submissionRevision: null },
   { key: "b", name: "Bruno Ćurić", studentId: null, documentId: null },
 ];
 const KEY = "00000000-0000-4000-8000-0000000000ff";
@@ -48,8 +48,11 @@ describe("plan and request", () => {
     expect(requestOf("return", ASSIGNMENT, KEY, back, { ...EMPTY_DRAFT, comment: "  ", revisionDue: "2026-12-20T23:59" })).toBeNull();
     expect(requestOf("return", ASSIGNMENT, KEY, back, { ...EMPTY_DRAFT, comment: "Dopunite zaključak.", revisionDue: "" })).toBeNull();
     expect(requestOf("return", ASSIGNMENT, KEY, back, { ...EMPTY_DRAFT, comment: "x".repeat(2001), revisionDue: "2026-12-20T23:59" })).toBeNull();
-    expect(requestOf("return", ASSIGNMENT, KEY, back, { ...EMPTY_DRAFT, comment: "Dopunite zaključak.", revisionDue: "2026-12-20T23:59" }))
-      .toMatchObject({ op: "return", comment: "Dopunite zaključak.", revisionDueAt: "2026-12-20T22:59:00.000Z" });
+    expect(requestOf("return", ASSIGNMENT, KEY, back, { ...EMPTY_DRAFT, comment: "Dopunite zaključak.", revisionDue: "2026-12-20T23:59" }, [ID(7), null]))
+      .toMatchObject({ op: "return", expectedSubmissionIds: [ID(7), null], comment: "Dopunite zaključak.", revisionDueAt: "2026-12-20T22:59:00.000Z" });
+    const complete = { ...EMPTY_DRAFT, comment: "Dopunite zaključak.", revisionDue: "2026-12-20T23:59" };
+    expect(requestOf("return", ASSIGNMENT, KEY, back, complete, [null, ID(7)])).toBeNull();
+    expect(requestOf("return", ASSIGNMENT, KEY, back, complete)).toBeNull();
     expect(requestOf("publish", ASSIGNMENT, KEY, planOf("publish", []), EMPTY_DRAFT)).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
-// WEB-V20-NACIN-CITANJA: what the controls show. The four fields of the reading preferences that change the look of the
+// WEB-V20-NACIN-CITANJA: what the controls show. The fields of the reading preferences that change the look of the
 // sheet (the font belongs to WEB-V20-FONT-DISLEKSIJA); each is a closed set of steps taken from the preferences model.
 import { DEFAULT_READING_PREFS, READING_STEPS, isStep, type ReadingPrefKey, type ReadingPrefs } from "../../shared/reading-prefs";
 import { readingModeHr } from "./messages.hr";
 
-export const READING_MODE_FIELDS = ["width", "lineHeight", "letterSpacing", "paragraphGap"] as const satisfies readonly ReadingPrefKey[];
+export const READING_MODE_FIELDS = ["width", "lineHeight", "letterSpacing", "paragraphBefore", "paragraphGap"] as const satisfies readonly ReadingPrefKey[];
 export type ReadingModeField = (typeof READING_MODE_FIELDS)[number];
 
 export interface ReadingModeGroup {
@@ -31,5 +31,5 @@ export function emitStep<K extends ReadingModeField>(field: K, value: string, on
   if (step !== null) onChange(field, step);
 }
 
-/** True when the four sheet fields are at their default (the font is not this task's and does not count). */
+/** True when the sheet fields are at their default (the font is not this task's and does not count). */
 export const readingModeIsDefault = (prefs: ReadingPrefs): boolean => READING_MODE_FIELDS.every((f) => prefs[f] === DEFAULT_READING_PREFS[f]);

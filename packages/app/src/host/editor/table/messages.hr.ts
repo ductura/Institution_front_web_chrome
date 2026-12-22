@@ -1,5 +1,11 @@
 // ED-84: tekstovi tablice (izbornik Umetni i dijalog), prema prototipu (dijalog „Tablica”, features.js).
 export const tableHr = {
+  previewTitle: "Pregled širine stupaca",
+  previewHint: "Povucite razdjelnike ili koristite strelice. Širine vrijede samo za pregled.",
+  columnSize: (n: number) => `Širina stupca ${n}`,
+  share: (value: number) => value.toLocaleString("hr-HR", { maximumFractionDigits: 2 }) + " %",
+  equal: "Izjednači stupce",
+  previewClose: "Zatvori pregled",
   insert: "Tablica…",
   dialogTitle: "Tablica",
   dialogHint: "Naslov ide iznad tablice, izvor ispod nje.",
@@ -21,6 +27,10 @@ export const tableHr = {
   cancel: "Odustani",
   disabledSchema: "Tablica traži rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
+  chooseRange: "Odaberi raspon",
+  cancelRange: "Odustani od raspona",
+  currentCell: (row: number, column: number) => `Redak ${row}, stupac ${column}`,
+  rangeStatus: (rows: number, columns: number) => rows * columns === 1 ? "Dodirnite zadnju ćeliju." : `Raspon ${rows} × ${columns}`,
   barCell: (row: number, column: number) => `Odabrana ćelija: ${row}. redak, ${column}. stupac. Kliknite drugu ćeliju za odabir.`,
   barRefused: "Dokument ne prihvaća ovu izmjenu tablice. Ništa nije promijenjeno.",
   cellRefused: "Dokument ne prihvaća ovaj tekst u ćeliji. Vraćen je prijašnji tekst.",

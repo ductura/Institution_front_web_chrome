@@ -7,7 +7,9 @@ export const codeBlockHr = {
   language: "Jezik",
   languageNone: "Bez jezika",
   languageNames: {
-    c: "C, C++, C#", html: "HTML", java: "Java", javascript: "JavaScript", python: "Python", r: "R", sql: "SQL",
+    // C++ has its own language (`cpp`); `c` covers C and C# (document schema v4, §4.2).
+    c: "C, C#", cpp: "C++", html: "HTML", java: "Java", javascript: "JavaScript", matlab: "MATLAB", python: "Python",
+    r: "R", sql: "SQL", verilog: "Verilog", vhdl: "VHDL",
   },
   caption: "Naslov ispisa (neobavezno)",
   captionCounter: (length: number, max: number) => `${length} od ${max} znakova`,

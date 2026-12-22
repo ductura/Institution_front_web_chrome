@@ -39,7 +39,7 @@ describe("publication model", () => {
     expect(previewRows(RUBRIC, input)).toEqual([{ title: "Argument", level: "Početna" }, { title: "Stil", level: "Izvrsna" }]);
   });
   it("dates read in Zagreb time and an unreadable instant is null", () => {
-    expect(publishedDate("2026-12-13T23:30:00.000Z")).toMatch(/14\.\s*12\.\s*2026/);
+    expect(publishedDate("2026-12-13T23:30:00.000Z")).toMatch(/14\.\s*prosinca\s*2026/);
     expect(publishedDate("nije datum")).toBeNull();
   });
   it("texts name no grade, sum or ranking", () => {
@@ -55,7 +55,7 @@ const SENT = { id: "p1", rubricVersion: 1, selectedLevels: [{ criterionId: "k1",
 describe("publishAssessment", () => {
   it("is published only when the answer repeats what was sent", async () => {
     const call = callOf(ok(SENT));
-    expect(await publishAssessment(call, "d1", INPUT)).toEqual({ kind: "published", publishedAt: SENT.publishedAt, replaces: null });
+    expect(await publishAssessment(call, "d1", INPUT)).toEqual({ kind: "published", id: "p1", publishedAt: SENT.publishedAt, replaces: null });
     expect(call.mock.calls[0]![1]).toMatchObject({ params: { documentId: "d1" }, body: INPUT });
     expect((await publishAssessment(callOf(ok({ ...SENT, feedback: "Drugi" })), "d1", INPUT)).kind).toBe("unavailable");
     expect((await publishAssessment(callOf(ok({ ...SENT, selectedLevels: [] })), "d1", INPUT)).kind).toBe("unavailable");

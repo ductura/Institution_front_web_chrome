@@ -5,18 +5,19 @@
 // the history of versions. After approval the form is locked. The mentor's side is another task.
 import { useRef, useState } from "react";
 
-import { Button, Notice, TextArea, TextField, formatDate } from "@ductura/ui";
+import { Button, Notice, TextArea, TextField } from "@ductura/ui";
 
+import { useRegion } from "../../settings/region/use-region";
 import { createApi } from "../../../../../../src/client/api";
 import type { SectionViewProps, ThesisSectionDef } from "../model";
 import { canPropose, draftProblem, length, proposeTopic, SUMMARY_MAX, TITLE_MAX, type Outcome } from "./actions";
 import { topicStudentHr as t } from "./messages.hr";
 import { readTopic, type Call, type Topic } from "./read";
 
-const when = (iso: string) => formatDate(iso, "hr");
 export const say = (o: Outcome) => (o === "saved" ? t.saved : t[o]);
 
 export function TopicStudentView({ documentId, role, value: first, reload, call = createApi() }: SectionViewProps<Topic> & { call?: Call }) {
+  const region = useRegion("hr");
   const [value, setValue] = useState(first);
   const [title, setTitle] = useState(first.current?.title ?? "");
   const [summary, setSummary] = useState(first.current?.summary ?? "");
@@ -58,7 +59,7 @@ export function TopicStudentView({ documentId, role, value: first, reload, call 
       {value.current !== null && (
         <div data-testid="topic-current">
           <h4>{t.currentHeading}</h4>
-          <p><strong>{value.current.title}</strong> <small>{t.versionLabel} {value.current.version}, {when(value.current.proposedAt)}</small></p>
+          <p><strong>{value.current.title}</strong> <small>{t.versionLabel} {value.current.version}, {region.date(value.current.proposedAt)}</small></p>
           {value.current.summary !== "" && <p>{value.current.summary}</p>}
         </div>
       )}
@@ -76,7 +77,7 @@ export function TopicStudentView({ documentId, role, value: first, reload, call 
       <h4>{t.historyHeading}</h4>
       {value.history.length === 0 ? <p>{t.noHistory}</p> : (
         <ul>{value.history.map((h) => (
-          <li key={h.version} data-testid={`topic-v${h.version}`}>{t.versionLabel} {h.version}: {h.title} <small>({when(h.proposedAt)})</small></li>
+          <li key={h.version} data-testid={`topic-v${h.version}`}>{t.versionLabel} {h.version}: {h.title} <small>({region.date(h.proposedAt)})</small></li>
         ))}</ul>
       )}
       <p><small>{t.note}</small></p>

@@ -1198,8 +1198,9 @@ button.brand {
   outline-offset: -2px;
 }
 
-/* The magnet holds the rail at 232: the thread thickens and turns gold. */
-.handle[data-snap="true"]::after {
+/* The magnet holds the rail at 232 while it is dragged: the thread thickens and turns gold.
+   At rest the thread stays thin and grey, never a gold line along the page (Daniel 19. 12.). */
+.shell[data-dragging="true"] .handle[data-snap="true"]::after {
   left: 4px;
   width: 4px;
   background: var(--rail-gold);

@@ -2,26 +2,39 @@
  * Mentorship requests for the teacher (WEB-30; N-16, B-6, P-6).
  *
  * teacher.mentorship-requests.get lists the open requests;
- * teacher.mentorship-request-decision.post approves or declines one. The
- * decision is `odluceno` only after the server's answer names the same
- * request and decision (B-6): no success before that. A reason goes only with
+ * mentorship.request-approve.post and mentorship.request-decline.post
+ * (ARH-E2) approve or decline one. The decision is `odluceno` only after the
+ * server's answer names the same request and its new state (B-6): no success
+ * before that. A reason goes only with
  * `decline`, at most 600 characters (proposal, as PD-4); a reason with
  * `approve`, a blank or a longer one is not sent. Until P-6 the reason is
  * kept by the server only and never shown to the student.
  *
- * Both routes are in the migration contract in the server's shape (LOK-WEB-5,
+ * The routes are in the migration contract in the server's shape (LOK-WEB-5,
  * openapi v1): the list names the student by given and family name (or not at
- * all) and carries no title; the decision answer repeats the decision and, for
- * an approval, gives the new mentorship's id. The caller passes the transport
+ * all) and carries no title; the decision answer names the request, its state
+ * and, for an approval, the new mentorship's id.
+ *
+ * Idempotency: the contract has no Idempotency-Key header for these routes;
+ * the key is the request id in the path. A repeated approval of the same
+ * request answers 200 with the same mentorship (vector "approved-again"), so a
+ * retry after a lost answer sends the same id and records nothing twice; a
+ * repeated decline answers 409, which drops the request and reads the list
+ * again. The caller passes the transport
  * (`MentorshipCall`): the page gives the contract client, tests a fake.
  */
 
 import { matchesSchema, type Schema } from "./schema-check";
 import type { Read } from "./submission";
 
+export type DecisionRoute = "mentorship.request-approve.post" | "mentorship.request-decline.post";
 export type MentorshipCall = (
-  id: "teacher.mentorship-requests.get" | "teacher.mentorship-request-decision.post",
-  input: { readonly params: undefined; readonly query: undefined; readonly body?: DecisionInput },
+  id: "teacher.mentorship-requests.get" | DecisionRoute,
+  input: {
+    readonly params: { readonly requestId: string } | undefined;
+    readonly query: undefined;
+    readonly body?: { readonly reason?: string };
+  },
 ) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
 
 export type MentorshipRequest = {
@@ -53,7 +66,7 @@ const closed = (properties: Record<string, Schema>): Schema =>
 const WORK_TYPES = ["bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"];
 const DECISION = { anyOf: [{ const: "approve" }, { const: "decline" }] } as const;
 
-// openapi v1: teacher.mentorship-requests.get and teacher.mentorship-request-decision.post.
+// openapi v1: teacher.mentorship-requests.get, mentorship.request-approve.post and mentorship.request-decline.post.
 const REQUESTS: Schema = closed({
   requests: {
     type: "array",
@@ -65,7 +78,8 @@ const REQUESTS: Schema = closed({
     }),
   },
 });
-const DECIDED: Schema = { anyOf: [closed({ decision: { const: "approve" }, mentorshipId: UUID }), closed({ decision: { const: "decline" } })] };
+const APPROVED: Schema = closed({ requestId: UUID, state: { const: "approved" }, mentorshipId: UUID });
+const DECLINED: Schema = closed({ requestId: UUID, state: { const: "declined" } });
 type WireRequest = Omit<MentorshipRequest, "studentName"> & { student: { givenName: string; familyName: string } | null };
 const REASON = { type: "string", minLength: 1, maxLength: REASON_MAX } as const;
 
@@ -93,24 +107,24 @@ export function decisionSendable(input: DecisionInput): boolean {
   return input.decision === "decline" && matchesSchema(REASON, input.reason) && input.reason.trim() !== "";
 }
 
-/** teacher.mentorship-request-decision.post. Never throws. */
+/** mentorship.request-approve.post or mentorship.request-decline.post. Never throws. */
 export async function decideMentorshipRequest(call: MentorshipCall, input: DecisionInput): Promise<DecisionOutcome> {
   if (!decisionSendable(input)) return { kind: "greska", code: "invalid" };
-  const body: DecisionInput = input.reason === undefined
-    ? { requestId: input.requestId, decision: input.decision }
-    : { requestId: input.requestId, decision: input.decision, reason: input.reason };
+  const { requestId, decision } = input;
+  const params = { requestId };
   try {
-    const result = await call("teacher.mentorship-request-decision.post", { params: undefined, query: undefined, body });
+    const result = decision === "approve"
+      ? await call("mentorship.request-approve.post", { params, query: undefined })
+      : await call("mentorship.request-decline.post", { params, query: undefined, body: input.reason === undefined ? {} : { reason: input.reason } });
     if (result.ok) {
-      if (result.status !== 200 || !matchesSchema(DECIDED, result.body)) return UNKNOWN;
-      // The answer names no request; the same decision as the one sent is the success.
-      const answer = result.body as { decision: Decision };
-      return answer.decision === body.decision ? { kind: "odluceno", requestId: body.requestId, decision: answer.decision } : UNKNOWN;
+      if (result.status !== 200 || !matchesSchema(decision === "approve" ? APPROVED : DECLINED, result.body)) return UNKNOWN;
+      // The answer names the request: another request's answer is no success.
+      return (result.body as { requestId: string }).requestId === requestId ? { kind: "odluceno", requestId, decision } : UNKNOWN;
     }
     if (result.status === 401) return { kind: "session-expired" };
-    // The server has no 404: another teacher's or an unknown request is a 409 like a decided one.
     if (result.status === 409) return { kind: "vec-odluceno" };
     if (result.status === 422) return { kind: "greska", code: "invalid" };
+    // 404 (unknown or another teacher's request), 403, 408, 503, a rejected input: the decision may be recorded or not.
     return UNKNOWN;
   } catch {
     return UNKNOWN;

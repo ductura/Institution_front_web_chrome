@@ -17,9 +17,9 @@ import styles from "./Rail.module.css";
 
 type Point = { at: number; index: number; mark: RailMark };
 
-const KINDS: readonly RailMarkKind[] = ["paste", "delete", "replace", "restore", "suggestion"];
-const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete: r.legendDelete, replace: r.legendReplace, restore: r.legendRestore, suggestion: r.legendSuggestion };
-const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace!, restore: styles.restore!, suggestion: styles.suggestion! };
+const KINDS: readonly RailMarkKind[] = ["paste", "delete", "replace", "restore", "suggestion", "studio"];
+const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete: r.legendDelete, replace: r.legendReplace, restore: r.legendRestore, suggestion: r.legendSuggestion, studio: r.legendStudio };
+const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace!, restore: styles.restore!, suggestion: styles.suggestion!, studio: styles.studio! };
 const SHORT_BELOW_PX = 56;
 const TRACK_H = 32;
 const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(x, high));
@@ -303,7 +303,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, changes =
       )}
       <div className={styles.strip}>
         <div className={styles.legend} role="group" aria-label={r.legendLabel}>
-          {KINDS.filter((kind) => kind !== "restore" && kind !== "suggestion" || points.some((p) => hasRailKind(p.mark, kind))).map((kind) => (
+          {KINDS.filter((kind) => kind !== "studio" && kind !== "restore" && kind !== "suggestion" || points.some((p) => hasRailKind(p.mark, kind))).map((kind) => (
             <button key={kind} type="button" className={styles.lgbtn} aria-expanded={legend === kind} aria-haspopup="true"
               onClick={() => { setLegend(legend === kind ? null : kind); setOpened(null); setPreview(null); }}>
               <i aria-hidden="true" className={`${styles.dot} ${DOT[kind]}`} />{LEGEND_NAME[kind]}

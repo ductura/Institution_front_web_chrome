@@ -1,0 +1,84 @@
+import { LIST_LEVELS, MAX_PARAGRAPH_INDENT } from "../document/document/schema";
+
+// Word puts numbering in a generated span and the actual depth on the paragraph.
+// Keep an unrecognised marker as text instead of guessing at the author's words.
+function listItem(p: HTMLElement): boolean {
+  const match = /(?:^|;)\s*mso-list:\s*l\d+\s+level(\d+)\b/iu.exec(p.getAttribute("style") ?? "");
+  if (!match) return false;
+  const marker = Array.from(p.querySelectorAll("span[style]")).find((span) =>
+    /(?:^|;)\s*mso-list:\s*ignore\s*(?:;|$)/iu.test(span.getAttribute("style") ?? ""));
+  if (!marker) return false;
+  const label = marker.textContent.trim();
+  const bullet = /^[•·●○◦▪■–—\-\uf0b7\uf0a7o]$/u.test(label);
+  // Word's alphabetic pattern can repeat the letter after z (aa, bb, ...).
+  // Only accept repeated letters, not arbitrary words in an ignored marker.
+  if (!bullet && !/^(?:\d+(?:\.\d+)*|([a-z])\1*|[ivxlcdm]+)[.)]$/iu.test(label)) return false;
+  marker.remove();
+  p.setAttribute("data-block", bullet ? "bullet-item" : "ordered-item");
+  p.setAttribute("data-level", String(Math.min(Math.max(0, Number(match[1]) - 1), LIST_LEVELS[LIST_LEVELS.length - 1]!)));
+  return true;
+}
+
+function paragraph(p: HTMLElement) {
+  const heading = /(?:^|\s)MsoHeading([123])(?:\s|$)/iu.exec(p.className);
+  if (heading) {
+    const node = p.ownerDocument.createElement("h" + heading[1]);
+    while (p.firstChild) node.appendChild(p.firstChild);
+    p.replaceWith(node);
+    return;
+  }
+  if (listItem(p)) return;
+  if (/(?:^|\s)Mso(?:Intense)?Quote(?:\s|$)/iu.test(p.className)) p.setAttribute("data-block", "quote");
+  const alignment = p.style.textAlign || p.getAttribute("align")?.toLowerCase();
+  if (alignment && ["center", "justify", "right"].includes(alignment)) p.setAttribute("data-align", alignment);
+  // Only an exact multiple of a standard quarter-inch left indent. A first-line
+  // or hanging indent is a different setting and must not shift a whole block.
+  const margin = /^([\d.]+)(in|pt|cm|px)$/u.exec(p.style.marginLeft);
+  if (margin && !p.style.textIndent) {
+    const unit = { in: 0.25, pt: 18, cm: 0.635, px: 24 }[margin[2]!];
+    if (!unit) return;
+    const value = Number(margin[1]) / unit;
+    if (Number.isInteger(value) && value >= 1 && value <= MAX_PARAGRAPH_INDENT) p.setAttribute("data-indent", String(value));
+  }
+}
+
+/** Normalise Word's clipboard dialect before the normal schema, id and source
+ * checks. Never dispatch a second edit or interpret Office objects as work ids. */
+export function wordPaste(html: string, emptyParagraph: boolean): string {
+  if (html.length > 2_000_000 || !/(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html)) return html;
+  // Template contents are inert. Only the resulting string goes to ProseMirror.
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const root = template.content;
+  if (root.querySelector("[data-pm-slice], table, pre") || !root.querySelector("p, h1, h2, h3")) return html;
+  root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
+  // Raw Word images have no verified attachment. Leave an explicit text
+  // marker at the original position, in the same paste and undo step.
+  for (const image of root.querySelectorAll("img, svg, v\\:imagedata")) {
+    const label = (image.getAttribute("alt") || image.getAttribute("aria-label") || image.querySelector("title")?.textContent || "")
+      .replace(/\s+/gu, " ").trim();
+    image.replaceWith(label ? `[Slika nije umetnuta – ${label}]` : "[Slika nije umetnuta]");
+  }
+  root.querySelectorAll("title").forEach((el) => el.remove());
+  for (const el of root.querySelectorAll<HTMLElement>("*")) {
+    for (const attribute of Array.from(el.attributes)) {
+      if (!["style", "class", "align", "href", "lang"].includes(attribute.name)) el.removeAttribute(attribute.name);
+    }
+    if (el.tagName === "P") paragraph(el);
+    if (el.tagName === "SPAN") {
+      const vertical = el.style.verticalAlign;
+      if (vertical === "super" || vertical === "sub") {
+        const tag = el.ownerDocument.createElement(vertical === "super" ? "sup" : "sub");
+        el.replaceWith(tag);
+        tag.append(el);
+      }
+    }
+  }
+  // With an empty destination keep the first block's style. In the middle of
+  // a sentence retain the ordinary open slice, so surrounding text stays put.
+  const first = root.querySelector("p, h1, h2, h3");
+  if (emptyParagraph && first && !root.querySelector("ul, ol, blockquote")) {
+    first.setAttribute("data-pm-slice", "0 0 []");
+  }
+  return template.innerHTML;
+}

@@ -346,6 +346,12 @@
   margin-top: 28px;
 }
 
+/* ARH-B1a: the course-code card sits between two paragraphs of the unconfirmed screen. */
+.state .enrol {
+  margin: 24px 0 8px;
+  text-align: left;
+}
+
 .state .aai {
   margin-top: 20px;
 }

@@ -4,8 +4,10 @@ function download(data,suffix,type,stem=work.name){
  const name=stem.replace(/[^\p{L}\d_ -]/gu,'').trim().slice(0,84)+suffix;
  window.ducturaExerciseFiles.downloadBlob(data instanceof Blob?data:new Blob([data],{type}),name);
 }
-function printable(){
+function printable(asSections=false){
  const root=htmlNode(clipboardHTML(work.html));
+ // Detect the introduction before adding visible chapter numbers, just as layoutPages does.
+ const intro=[...root.children].find(n=>n.matches('h2')&&experience.isIntro(n.textContent));
  for(const el of $$('h2,h3,h4',root)){
   if(el.dataset.num)el.prepend(document.createTextNode(el.dataset.num+' '));
   if(el.dataset.outline==='toc'){
@@ -15,8 +17,36 @@ function printable(){
  }
  const inst=school(profile()).n;
  const title=`<h1>${esc(work.name)}</h1><p>${esc(work.author)} · ${esc(types[work.kind])}</p>`;
- root.insertAdjacentHTML('afterbegin',work.fields.cover?`<p>${esc(inst)}</p>${title}<p>Mentor · ${esc(work.mentor)}</p><p>${esc(work.fields.place||'')}</p><p data-page="1"></p>`:title);
- return root
+ const header=work.fields.cover?`<p>${esc(inst)}</p>${title}<p>Mentor · ${esc(work.mentor)}</p><p>${esc(work.fields.place||'')}</p>`:title;
+ if(!asSections){
+  root.insertAdjacentHTML('afterbegin',header+(work.fields.cover?'<p data-page="1"></p>':''));
+  return root
+ }
+ // The screen's measured gaps are not printed. Both exports share only the structural breaks.
+ const {numberStart,romanFront,numberPosition}=experience.numberingFor(work.profile);
+ const sections=[],prefix=[...htmlNode(header).children];
+ const content=[];
+ const mark=n=>n?.hasAttribute?.('data-page');
+ for(const n of root.childNodes){
+  if(n.nodeType!==1&&!n.textContent.trim())continue;
+  // layoutPages merges consecutive manual breaks and the break following a cover.
+  if(mark(n)&&(mark(content.at(-1))||(!content.length&&work.fields.cover)))continue;
+  content.push(n)
+ }
+ function add(nodes,format){
+  // A manual page break immediately before Uvod coincides with the section break.
+  if(mark(nodes.at(-1)))nodes.pop();
+  if(nodes.length)sections.push({nodes,format})
+ }
+ const all=numberStart==='all';
+ const start=all?0:intro?content.indexOf(intro):content.length;
+ const front=content.slice(0,start),body=content.slice(start);
+ if(work.fields.cover)add(prefix,all?'decimal':null);
+ else if(all||intro&&start===0)body.unshift(...prefix);
+ else front.unshift(...prefix);
+ add(front,romanFront?'upperRoman':null);
+ add(body,'decimal');
+ return {sections,numberPosition}
 }
 // The exercise stores JPEG bytes in its tab only. Restore canvas pixels after
 // loading a saved draft, undoing or preparing the separate print document.
@@ -30,13 +60,22 @@ async function drawExerciseImages(root){
  }));
 }
 async function pagePrint(){
- const target=$('#printRoot'),f=form(),root=printable();
- target.replaceChildren(...root.childNodes);await drawExerciseImages(target);const notes=$$('[data-foot]',target);
- if(notes.length)target.insertAdjacentHTML('beforeend','<h3>Bilješke</h3>'+notes.map((n,i)=>'<p>'+(i+1)+'. '+esc(n.dataset.foot)+'</p>').join(''));
+ const target=$('#printRoot'),f=form(),{sections,numberPosition}=printable(true);
+ const corner=numberPosition==='right'?'right':'center';
+ target.replaceChildren();
+ const rules=sections.map(({format,nodes},i)=>{
+  const div=document.createElement('div'),page='ducturaPart'+i;
+  div.style.page=page;div.append(...nodes);target.append(div);
+  // Each counter advances on its own physical pages, including natural text overflow.
+  const counter=format==='decimal'?'ducturaBody':'ducturaFront';
+  return format?'@page '+page+'{counter-increment:page '+counter+';@bottom-'+corner+'{content:counter('+counter+','+(format==='decimal'?'decimal':'upper-roman')+')}}':''
+ });
+ await drawExerciseImages(target);const notes=$$('[data-foot]',target);
+ if(notes.length)target.lastElementChild.insertAdjacentHTML('beforeend','<h3>Bilješke</h3>'+notes.map((n,i)=>'<p>'+(i+1)+'. '+esc(n.dataset.foot)+'</p>').join(''));
  Object.assign(target.style,{fontFamily:f.font,fontSize:f.size+'pt',lineHeight:f.spacing,textAlign:f.justify?'justify':'left'});
  const pageSheet=new CSSStyleSheet();
  const centimeters=values=>values.map(n=>Number(n)+'cm').join(' ');
- pageSheet.replaceSync('@media print{@page{size:'+centimeters(f.paper)+';margin:'+centimeters(f.margins)+'}}');
+ pageSheet.replaceSync('@media print{@page{size:'+centimeters(f.paper)+';margin:'+centimeters(f.margins)+'}#printRoot>div+div{break-before:page}'+rules.join('')+'}');
  document.adoptedStyleSheets=[...document.adoptedStyleSheets,pageSheet];
  closeModal(false);
  const cleanup=()=>{document.adoptedStyleSheets=document.adoptedStyleSheets.filter(sheet=>sheet!==pageSheet)};
@@ -44,7 +83,7 @@ async function pagePrint(){
  try{print()}catch(error){cleanup();throw error}
 }
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',D='http://schemas.openxmlformats.org/drawingml/2006/',HEADER='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-function buildOffice(root,f){
+function buildOffice({sections,numberPosition},f){
  const z=[],ns=`xmlns:w="${W}" xmlns:r="${R}" xmlns:a="${D}main" xmlns:wp="${D}wordprocessingDrawing" xmlns:pic="${D}picture"`;
  function part(name,content,options){
   const data=options?.base64?Uint8Array.from(atob(content),ch=>ch.charCodeAt(0)):new TextEncoder().encode(content);
@@ -91,10 +130,22 @@ function buildOffice(root,f){
   let align=({left:'left',center:'center',right:'right',justify:'both'})[n.style?.textAlign]||'';
   return paragraph(run(n),lev,align,n.tagName==='BLOCKQUOTE'?'<w:ind w:left="540" w:right="540"/>':'')
  }
- const body=[...root.childNodes].map(block).join('');
- part('word/document.xml',HEADER+`<w:document ${ns}><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="${footer}"/><w:pgSz w:w="${cm(f.paper[0])}" w:h="${cm(f.paper[1])}"/><w:pgMar ${["top","right","bottom","left"].map((edge,index)=>`w:${edge}="${[t,r,b,l][index]}"`).join(" ")} w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+ const paper=`<w:pgSz w:w="${cm(f.paper[0])}" w:h="${cm(f.paper[1])}"/><w:pgMar ${["top","right","bottom","left"].map((edge,index)=>`w:${edge}="${[t,r,b,l][index]}"`).join(" ")} w:header="567" w:footer="567" w:gutter="0"/>`;
+ const body=sections.map(({nodes,format},i)=>{
+  const restart=sections[i-1]?.format===format?'':' w:start="1"';
+  const ref=format?`<w:footerReference w:type="default" r:id="${footer}"/>`:'';
+  const numbers=format?`<w:pgNumType w:fmt="${format}"${restart}/>`:'';
+  const section=`<w:sectPr>${ref}<w:type w:val="nextPage"/>${paper}${numbers}</w:sectPr>`;
+  const content=nodes.map(block).join('');
+  if(i===sections.length-1)return content+section;
+  // The preceding paragraph owns the break. A table needs a paragraph after it.
+  if(!content.endsWith('</w:p>'))return content+'<w:p><w:pPr><w:spacing w:line="1" w:lineRule="exact"/>'+section+'</w:pPr></w:p>';
+  const last=content.lastIndexOf('</w:pPr>');
+  return content.slice(0,last)+section+content.slice(last)
+ }).join('');
+ part('word/document.xml',HEADER+`<w:document ${ns}><w:body>${body}</w:body></w:document>`);
  part('word/styles.xml',HEADER+`<w:styles ${ns}><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:rFonts w:ascii="${xml(f.font)}" w:hAnsi="${xml(f.font)}"/><w:sz w:val="${Math.round(f.size*2)}"/><w:lang w:val="hr-HR"/></w:rPr></w:style>${[1,2,3,4].map(i=>`<w:style w:type="paragraph" w:styleId="Heading${i}"><w:name w:val="heading ${i}"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="${i-1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${Math.round(f.size*2)+(5-i)*3}"/></w:rPr></w:style>`).join('')}</w:styles>`);
- part('word/footer1.xml',HEADER+`<w:ftr ${ns}>${paragraph('<w:fldSimple w:instr="PAGE"/>',0,'center')}</w:ftr>`);
+ part('word/footer1.xml',HEADER+`<w:ftr ${ns}>${paragraph('<w:fldSimple w:instr="PAGE"/>',0,numberPosition)}</w:ftr>`);
  if(notes.length){
   rel('footnotes','footnotes.xml');
   part('word/footnotes.xml',HEADER+`<w:footnotes ${ns}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>${notes.map((s,i)=>`<w:footnote w:id="${i+1}">${paragraph('<w:r><w:footnoteRef/></w:r>'+textRun(' '+s))}</w:footnote>`).join('')}</w:footnotes>`)
@@ -105,7 +156,7 @@ function buildOffice(root,f){
  return z
 }
 async function exportDoc(){
- try{const bytes=await window.ducturaExerciseFiles.writeZip(buildOffice(printable(),form()));const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});download(blob,'.docx');closeModal(false);toast('Word dokument pripremljen za preuzimanje.')}catch{warn('Izvoz nije uspio. Pokušaj spremiti tekst rada.')}
+ try{const bytes=await window.ducturaExerciseFiles.writeZip(buildOffice(printable(true),form()));const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});download(blob,'.docx');closeModal(false);toast('Word dokument pripremljen za preuzimanje.')}catch{warn('Izvoz nije uspio. Pokušaj spremiti tekst rada.')}
 }
 async function fileText(file){
  if(file.size>5e6)throw Error('Za primjer odaberi datoteku do 5 MB.');

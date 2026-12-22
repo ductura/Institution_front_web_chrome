@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Button, Card, SegmentedControl } from "@ductura/ui";
 
+import { useRegion } from "../../../settings/region/use-region";
 import { BULK_FORMATS, type BulkCall, type BulkFormat, type BulkLink } from "./contract";
 import { bulkText as t } from "./messages.hr";
 import { mayFollow, msUntilExpiry, requestFailure, viewOf } from "./model";
@@ -23,6 +24,7 @@ export default function BulkDownload(
   { call, assignmentId, now = () => new Date(), onSignedOut }: { call: BulkCall; assignmentId: string; now?: () => Date; onSignedOut?: () => void },
 ) {
   const port = useMemo(() => bulkPort(call, () => onSignedOut?.()), [call, onSignedOut]);
+  const region = useRegion("hr");
   const [format, setFormat] = useState<BulkFormat>("pdf");
   const [state, setState] = useState<{ assignmentId: string; link: BulkLink; started: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,7 +101,7 @@ export default function BulkDownload(
     setTick((n) => n + 1);
   }
 
-  const view = link === null ? null : viewOf(link, now());
+  const view = link === null ? null : viewOf(link, now(), region);
   const started = view?.kind === "ready" && current?.started === true;
   const status = busy ? t.requesting : view?.kind === "ready" ? (started ? t.started : t.ready) : view?.kind === "expired" ? t.expired : "";
   return (

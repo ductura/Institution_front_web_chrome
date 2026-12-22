@@ -12,6 +12,7 @@ import { exitCopyHr } from "./messages.hr";
 import { copyStorage, keepExitCopy } from "./recovery";
 import { InputRhythmHost } from "./InputRhythmHost";
 import { InputTraceHost } from "../input-trace/InputTraceHost";
+import { PmDevToolsHost } from "../pm-devtools/PmDevToolsHost";
 import { SignOutSlot } from "./SignOutSlot";
 
 export function EditorSessionControls({ scope, session, assignmentId, documentId }: {
@@ -27,6 +28,8 @@ export function EditorSessionControls({ scope, session, assignmentId, documentId
     {documentId === undefined ? null : <InputRhythmHost documentId={documentId} />}
     {/* WEB-TRAG-DEV: the console input trace, development build with the flag only; nothing is sent. */}
     {documentId === undefined ? null : <InputTraceHost />}
+    {/* ED-PM-DEVTOOLS: the ProseMirror inspector, development build with the flag only. */}
+    {documentId === undefined ? null : <PmDevToolsHost />}
     <LocalLogout
       buttonClassName={styles.signOut}
       action={LOGOUT_PATH}

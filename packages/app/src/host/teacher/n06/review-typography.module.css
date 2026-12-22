@@ -1,0 +1,39 @@
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 12px 10px;
+  margin-bottom: 16px;
+}
+div.fields label { min-width: 0; margin-top: 0; }
+div.fields select {
+  appearance: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 8px;
+  text-overflow: ellipsis;
+}
+@media (min-width: 310px) and (max-width: 375px) {
+  .fields { grid-template-columns: minmax(0, 1fr) 120px; }
+  div.fields label { font-size: .85rem; }
+  div.fields select { padding-inline: 4px; }
+}
+
+@media screen {
+  .text[data-review-font="Newsreader"] { --review-face: Newsreader, "Ductura Display", Georgia, serif; }
+  .text[data-review-font="Georgia"] { --review-face: Georgia, serif; }
+  .text[data-review-font="Times New Roman"] { --review-face: "Times New Roman", Times, serif; }
+  .text[data-review-font="Instrument"] { --review-face: Instrument, "Ductura UI", sans-serif; }
+  .text[data-review-font="Arial"] { --review-face: Arial, sans-serif; }
+  .text[data-review-line="1.35"] { --review-leading: 1.35; }
+  .text[data-review-line="1.5"] { --review-leading: 1.5; }
+  .text[data-review-line="1.67"] { --review-leading: 1.67; }
+  .text[data-review-line="1.85"] { --review-leading: 1.85; }
+  .text[data-review-line="2"] { --review-leading: 2; }
+
+  .text[data-review-font] :is(p, li, blockquote, h1, h2, h3, h4, h5, h6)[data-node-id] {
+    font-family: var(--review-face);
+  }
+  .text[data-review-line] :is(p, li, blockquote)[data-node-id] {
+    line-height: var(--review-leading);
+  }
+}

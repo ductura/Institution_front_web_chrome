@@ -18,6 +18,11 @@ export function requestNewSource(target: EventTarget = document, identifier?: st
   return !target.dispatchEvent(new CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { identifier, prefill } }));
 }
 
+/** LM-N4-WEB "Traži izvor": the same dialog with the claim in its search field; false when nothing took it. */
+export function requestClaimSource(claim: string, target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new CustomEvent<{ claim: string }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { claim } }));
+}
+
 /** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, filled into the new source. */
 export type NewSourcePrefill = { author: string; year?: number };
 

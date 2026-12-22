@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // ED-112: the layout answers Ctrl+\ and the palette's request, wide (the rail) and narrow (its drawer).
-import { act, useState, type ReactNode } from "react";
+import { act, useContext, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 // The outline is independent of panel visibility. Keep the real right panel so
 // these checks also catch a hidden group's contents being unmounted.
 vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Ogledna struktura</nav> }));
+import { FocusModeState, requestFocusMode, toggleFocusMode } from "./focus-mode";
 import { requestPanel } from "./open-panel";
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
@@ -123,6 +124,58 @@ it("keeps a header note in its own chrome row at a narrow width", () => {
   expect(note.parentElement?.getAttribute("data-focus")).toBe("true");
   press({ key: "Escape" });
   expect(note.parentElement?.getAttribute("data-focus")).toBe("false");
+});
+
+describe("EditorPanelLayout: focus mode (ED-OGL-15)", () => {
+  /** What the toolbar's focus button reads: the layout's state where it is drawn. */
+  function Probe() {
+    return <span data-probe={useContext(FocusModeState) ? "on" : "off"} />;
+  }
+  function mountWithProbe(student: boolean) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => root.render(<EditorPanelLayout header={<span>Ogledni kolegij</span>} tools={<Probe />} status={null} focusInTools
+      title="Ogledni seminar" toolsInHeader={student} leftSections={student ? { workTitle: "Ogledni seminar" } : undefined}>
+      <p>Ogledni tekst.</p>
+    </EditorPanelLayout>));
+  }
+  const probe = () => document.querySelector("[data-probe]")?.getAttribute("data-probe");
+  const exitButton = () => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Izađi iz načina fokusa");
+
+  it("the work layout keeps its tool row, with no separate exit, and one switch turns focus on and the next off", () => {
+    width = 1440;
+    mountWithProbe(true);
+    act(() => toggleFocusMode());
+    expect(document.querySelector('[data-work-experience][data-focus="true"] > [data-editor-tools]')).not.toBeNull();
+    expect(probe()).toBe("on");
+    expect(exitButton()).toBeUndefined();
+    act(() => toggleFocusMode());
+    expect(document.querySelector('[data-focus="true"]')).toBeNull();
+    expect(probe()).toBe("off");
+  });
+
+  it("a plain request only turns it on, a named one sets it, and the layouts that hide the row keep their exit", () => {
+    width = 1440;
+    mountWithProbe(false);
+    act(() => requestFocusMode());
+    act(() => requestFocusMode());
+    expect(document.querySelector('[data-focus="true"]')).not.toBeNull();
+    expect(exitButton()).toBeDefined();
+    act(() => requestFocusMode(document, false));
+    expect(document.querySelector('[data-focus="true"]')).toBeNull();
+  });
+
+  it("Esc leaves focus mode first and marks the key as taken, so reading mode stays for the next Esc", () => {
+    width = 1440;
+    mountWithProbe(true);
+    act(() => requestFocusMode());
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => { document.dispatchEvent(escape); });
+    expect(escape.defaultPrevented).toBe(true);
+    expect(probe()).toBe("off");
+  });
 });
 
 describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
@@ -303,6 +356,11 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     expect(reply.value).toBe("Ogledni neposlani odgovor");
   });
 
+  it("follows the sample work's thresholds: phone up to 760 px, right column from 921 px", async () => {
+    const { WORK_EXPERIENCE_BREAKPOINTS } = await import("../experience/work-experience");
+    expect(WORK_EXPERIENCE_BREAKPOINTS).toMatchObject({ panel: 920, phone: 760 });
+  });
+
   it("moves the work panel into a drawer at 920 px", () => {
     width = 920;
     mount(undefined, true);
@@ -311,5 +369,61 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     act(() => toggle.click());
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector("dialog[open] textarea")).not.toBeNull();
+  });
+});
+
+describe("EditorPanelLayout: host restrictions take precedence over preferences", () => {
+  function teacher(at: number) {
+    width = at;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    roots.push(root);
+    return (sources: boolean) => act(() => root.render(
+      <EditorPanelLayout title="Ogledni seminar" header={null} tools={<span>Čitanje</span>} toolsInHeader
+        readOnly status={null} leftSections={{ workTitle: "Ogledni seminar" }}
+        rightGroups={sources ? ["comments", "sources", "review", "work"] : ["comments", "review", "work"]}
+        rightSections={{ mentorTab: false, comments: <DraftReply /> }}>
+        <p>Ogledni tekst.</p>
+      </EditorPanelLayout>));
+  }
+
+  const settings = () => document.querySelectorAll<HTMLButtonElement>('button[aria-label="Prilagodi desni panel"]');
+
+  it("offers one settings button outside teacher comments and only configurable groups", () => {
+    writePreferences({ ...DEFAULT_PREFERENCES, right: { ...DEFAULT_PREFERENCES.right, groups: ["comments", "sources", "review", "work", "assistant"] } });
+    teacher(1440)(false);
+    expect(settings()).toHaveLength(1);
+    act(() => settings()[0]!.click());
+    const dialog = document.querySelector("[data-panel-settings]")!;
+    expect(dialog.textContent).toContain("Komentari");
+    expect(dialog.textContent).not.toContain("Izvori");
+    expect(dialog.textContent).not.toContain("Pomoćnik");
+    expect(dialog.textContent).not.toContain("predaja");
+    act(() => dialog.querySelector<HTMLButtonElement>('[aria-label="Pomakni dolje: Komentari"]')!.click());
+    expect(readPreferences().right.groups).toEqual(["review", "sources", "comments", "work", "assistant"]);
+  });
+
+  it("removes a withdrawn group from both docks and keeps the selected tab and dock in sync", () => {
+    const render = teacher(320);
+    render(true);
+    act(() => requestPanel("sources"));
+    expect(document.querySelector('dialog [data-dock="sources"][aria-current="true"]')).not.toBeNull();
+    render(false);
+    expect(document.querySelector('[data-dock="sources"]')).toBeNull();
+    expect(document.querySelector('dialog [data-dock="mentor"][aria-current="true"]')).not.toBeNull();
+    expect(document.querySelector('dialog [aria-selected="true"]')?.id).toBe("right-tab-comments");
+    expect(settings()).toHaveLength(1);
+  });
+
+  it("ignores unsupported requests without opening the drawer, but allows a hidden permitted group", () => {
+    writePreferences({ ...DEFAULT_PREFERENCES, right: { ...DEFAULT_PREFERENCES.right, hideGroups: ["review"] } });
+    teacher(390)(false);
+    act(() => requestPanel("assistant"));
+    act(() => requestPanel("sources"));
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    act(() => requestPanel("review"));
+    expect(document.querySelector('dialog [aria-selected="true"]')?.id).toBe("right-tab-review");
+    expect(readPreferences().right.hideGroups).toEqual(["review"]);
   });
 });

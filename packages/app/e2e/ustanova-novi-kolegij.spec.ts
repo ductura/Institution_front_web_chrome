@@ -4,13 +4,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE = "11111111-1111-4111-8111-111111111111";
 const GROUP_A = "22222222-2222-4222-8222-222222222222";
 const GROUP_B = "55555555-5555-4555-8555-555555555555";
 const T1 = "33333333-3333-4333-8333-333333333333";
 const T2 = "44444444-4444-4444-8444-444444444444";
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const ana = { givenName: "Ana", familyName: "Ogledna" };
 
 type Fake = { posts: unknown[]; reply?: { status: number; body: unknown }; made: boolean };

@@ -13,6 +13,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { diffImages } from "./diff.ts";
 import { buildReport, type ReportRow } from "./html.ts";
 import { captureName, referencePath, SCREENS, THEMES, WIDTHS, type ReportScreen } from "./screens.ts";
+import { me } from "../fixtures/me";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => JSON.parse(readFileSync(join(here, path), "utf8")) as unknown;
@@ -27,8 +28,8 @@ const BODIES: Readonly<Record<string, unknown>> = {
   "teacher/mentorships": teacher["teacher.mentorships.get"],
 };
 const ME: Readonly<Record<ReportScreen["role"], unknown>> = {
-  student: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } },
-  teacher: { roles: ["teacher"], institutionName: INSTITUTION },
+  student: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } }),
+  teacher: me({ roles: ["teacher"], institution: { displayName: INSTITUTION } }),
 };
 
 const referenceRoot = resolve(process.env.DUCTURA_REFERENCES ?? join(here, "../../../../docs/design/reference"));

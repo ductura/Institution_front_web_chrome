@@ -147,3 +147,11 @@
  .d30 .wt-stage .d-row:has(.wt-actions){gap:4px}
  .d30 .wt-stage .d-row:has(.wt-actions)>.d-btn{padding-inline:2px;gap:4px;font-size:.82rem;letter-spacing:-.012em}
 }
+@media (max-width:940px), (pointer:coarse){
+ .d30 .wt-controls :is(.d-btn,.wt-grip),.d30 .wt-card .wt-controls :is(.d-btn,.wt-grip){min-width:44px;min-height:44px}
+ .d30 .wt-parthead{padding:5px;grid-template-columns:minmax(0,1fr);container:part / inline-size}
+ .d30 .wt-parthead .wt-controls{gap:0}
+ @container part (width < 132px){
+  .d30 .wt-parthead .wt-controls .wt-grip{width:100%}
+ }
+}

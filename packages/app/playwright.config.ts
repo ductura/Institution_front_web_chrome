@@ -38,10 +38,10 @@ export default defineConfig({
     // NF-S-OFFLINE-WEB-1: no shell worker under page.route fakes (e2e/fixtures/shell-worker.ts).
     ...BLOCK_SHELL_WORKER,
     // The first-visit guide of the student home (Guide.tsx) covers the page until it is closed; a spec that is
-    // not about it starts as a student who has closed it. Guide.dom.test.ts covers the guide itself.
+    // not about it starts as a user who has closed it (the student's, the teacher's and the administrator's, ZAJ-2). Guide.dom.test.ts and FirstVisit.dom.test.ts cover the guides.
     storageState: {
       cookies: [],
-      origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: "ductura.home.v1", value: JSON.stringify({ intro: "done" }) }] }],
+      origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: "ductura.home.v1", value: JSON.stringify({ intro: "done", "intro-teacher": "done", "intro-admin": "done" }) }] }],
     },
   },
   webServer: {

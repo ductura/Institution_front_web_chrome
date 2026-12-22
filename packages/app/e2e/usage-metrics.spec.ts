@@ -3,8 +3,9 @@
 // before any read. Invented numbers only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const ROLES = ["institution_admin", "network_engineer", "mentor", "teacher", "student", "none"];
 const count = (n: number | null) => n;
 const metrics = (over: { zero?: boolean } = {}) => ({

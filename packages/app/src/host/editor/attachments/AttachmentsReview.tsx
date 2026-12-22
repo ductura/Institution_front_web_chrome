@@ -12,6 +12,8 @@ import type { Save } from "./download";
 import { attachmentsHr as t } from "./messages.hr";
 import type { Attachment, Package } from "./model";
 import type { FileRead, ListRead } from "./port";
+import type { Stamp } from "../../settings/region/region";
+import { useRegion } from "../../settings/region/use-region";
 
 export type ReviewProps = {
   readonly title: string;
@@ -22,18 +24,18 @@ export type ReviewProps = {
   readonly save?: Save;
 };
 
-const momentHr = (iso: string): string => {
+const momentHr = (iso: string, dateTime: Stamp["dateTime"]): string => {
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? iso
-    : new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" }).format(at);
+  return Number.isNaN(at.getTime()) ? iso : dateTime(at);
 };
 
-function packageLine(p: Package): string {
-  if (p.state === "confirmed") return p.submittedAt === null ? t.package.confirmed("") : t.package.confirmed(momentHr(p.submittedAt));
+function packageLine(p: Package, dateTime: Stamp["dateTime"]): string {
+  if (p.state === "confirmed") return p.submittedAt === null ? t.package.confirmed("") : t.package.confirmed(momentHr(p.submittedAt, dateTime));
   return p.state === "pending" ? t.package.pending : t.package.none;
 }
 
 export function AttachmentsReview({ title, load, file, onSignedOut, level = 2, save }: ReviewProps) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<ListRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -59,7 +61,7 @@ export function AttachmentsReview({ title, load, file, onSignedOut, level = 2, s
         : read.kind === "notFound" ? <p className="note" role="status">{t.notFound}</p>
         : <div data-research-package={read.listing.submission.state}>
           <Sub>{t.package.title}</Sub>
-          <p className="note" role="status">{packageLine(read.listing.submission)}</p>
+          <p className="note" role="status">{packageLine(read.listing.submission, region.dateTime)}</p>
           {read.listing.submission.manifestSha256 !== null && <KeyValueList items={[
             { id: "manifest", label: t.package.manifest, value: <code>{read.listing.submission.manifestSha256}</code> },
           ]} />}

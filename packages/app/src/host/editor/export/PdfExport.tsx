@@ -7,8 +7,11 @@ import { Button } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { docxFileName } from "../../../../../../src/components/editor/print-export/docx-download/DocxDownload";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { PdfPagePreview } from "./PdfPagePreview";
+import styles from "./PdfExport.module.css";
 import { pdfFileName } from "./contract";
 import { pdfExportText as t } from "./messages.hr";
 import { readPdf, type PdfCall, type PdfResult } from "./pdf";
@@ -29,16 +32,27 @@ const FAILURE: Partial<Record<Shown["kind"], string>> = {
   unavailable: t.unavailable,
 };
 
-export default function PdfExport({ assignmentId, version, here, call = defaultCall }: {
+type Props = {
   assignmentId: string;
   /** The server exports the submitted or the last saved revision of this work; `versionId` names no other. */
   version: PdfExportVersion;
   /** The path of the screen, for the way back after sign-in. */
   here: string;
   call?: () => PdfCall;
-}) {
+};
+
+export default function PdfExport(props: Props) {
+  // A preview belongs to this open dialog and work, never to the next version.
+  const key = JSON.stringify([props.assignmentId, props.version.documentId, props.version.versionId]);
+  return <PdfActions key={key} {...props} />;
+}
+
+function PdfActions({ assignmentId, version, here, call = defaultCall }: Props) {
   const { base } = useHost();
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
+  const [preview, setPreview] = useState(false);
+  const [notice, setNotice] = useState("");
+  const pending = useRef(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -46,33 +60,73 @@ export default function PdfExport({ assignmentId, version, here, call = defaultC
     return () => { mounted.current = false; };
   }, []);
 
-  async function start() {
-    setShown({ kind: "loading" });
-    const result = await readPdf(call(), assignmentId, version.documentId);
-    if (!mounted.current) return;
-    if (result.kind === "signed-out") {
-      goToSignIn(appHref(base, here));
+  function download(result: Extract<PdfResult, { kind: "ready" }>, kind: "pdf" | "word") {
+    try {
+      if (kind === "pdf") {
+        downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), pdfFileName(version.title));
+        setNotice(t.done);
+      } else if (result.docx) {
+        const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        downloadBlob(new Blob([result.docx], { type }), docxFileName(version.title));
+        setNotice(t.wordDone);
+      }
+    } catch {
+      setNotice(t.downloadFailed);
+    }
+  }
+
+  async function request(action: "preview" | "pdf") {
+    if (pending.current) return;
+    if (shown.kind === "ready") {
+      if (action === "preview") setPreview((open) => !open);
+      else download(shown, "pdf");
       return;
     }
-    if (result.kind === "ready") downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), pdfFileName(version.title));
-    setShown(result);
+    pending.current = true;
+    setPreview(action === "preview");
+    setShown({ kind: "loading" });
+    try {
+      const result = await readPdf(call(), assignmentId, version.documentId);
+      if (!mounted.current) return;
+      if (result.kind === "signed-out") {
+        goToSignIn(appHref(base, here));
+        return;
+      }
+      setShown(result);
+      if (result.kind === "ready" && action === "pdf") download(result, "pdf");
+    } catch {
+      if (mounted.current) setShown({ kind: "unavailable" });
+    } finally {
+      pending.current = false;
+    }
   }
 
   const failure = FAILURE[shown.kind];
+  const expanded = preview && shown.kind === "ready";
   return (
-    <div>
-      <Button onClick={() => void start()} disabled={shown.kind === "loading"}>
-        {failure === undefined ? t.start : t.retry}
-      </Button>
-      {shown.kind === "loading" ? <p role="status">{t.loading}</p> : null}
-      {failure !== undefined ? <p role="alert">{failure}</p> : null}
-      {shown.kind === "ready" ? (
-        <div role="status">
-          <p>{t.done}</p>
-          {shown.pdfA ? <p><strong>{t.pdfA}</strong> {t.pdfAExplain}</p> : <p>{t.plain}</p>}
-          <p>{t.fingerprint(shown.sha256.slice(0, 12))}</p>
+    <div className={styles.export}>
+      <p>{t.source}</p>
+      <div className={styles.controls}>
+        <Button onClick={() => void request("preview")} aria-expanded={expanded} disabled={shown.kind === "loading"}>
+          {expanded ? t.hide : failure && preview ? t.retry : t.preview}
+        </Button>
+        <Button tone="quiet" onClick={() => void request("pdf")} disabled={shown.kind === "loading"}>
+          {failure && !preview ? t.retry : t.start}
+        </Button>
+        {shown.kind === "ready" && shown.docx && (
+          <Button tone="quiet" onClick={() => download(shown, "word")}>{t.pairedWord}</Button>
+        )}
+      </div>
+      {shown.kind === "loading" && <p role="status">{t.loading}</p>}
+      {failure && <p role="alert">{failure}</p>}
+      {shown.kind === "ready" && <>
+        <div className={styles.status} role="status">
+          {notice && <p>{notice}</p>}
+          <p>{shown.docx && <strong>{t.pairedNote} </strong>}{t.cached}</p>
+          <p>{shown.pdfA ? <><strong>{t.pdfA}</strong> {t.pdfAExplain}</> : t.plain} {t.fingerprint(shown.sha256.slice(0, 12))}</p>
         </div>
-      ) : null}
+        {preview && <PdfPagePreview bytes={shown.bytes} />}
+      </>}
     </div>
   );
 }

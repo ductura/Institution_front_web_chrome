@@ -11,12 +11,14 @@ import { CoverDialog } from "@/components/editor/pages/CoverDialog";
 import { applyCover, coverDraftOf, readCover, sheetHasCover } from "@/components/editor/pages/cover-v4";
 import { fontText, numbersText, spacingText } from "@/components/editor/pages/format-text";
 import type { PageFormat } from "@/components/editor/pages/page-format";
+import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import type { RulesRead } from "../format-check/format-rules-port";
 import { requestPregledView, requestPregledWholeWork } from "../right/pregled-view";
 import { canCiteAfterSelection } from "../sources-mention/mention-model";
 import { insertSourceAction, openSourceEdit } from "../sources-mention/new-source-request";
+import { applyFormatAction, formatActions, pageChecks, type Fix } from "./format-actions";
 import { lektaCheck } from "./lekta-check";
 import styles from "./LektaDialog.module.css";
 
@@ -32,8 +34,12 @@ type Props = {
 
 export function LektaDialog({ editor, writable, schemaVersion, format, read, onClose }: Props) {
   const [view, setView] = useState<View>("home");
+  const [feedback, setFeedback] = useState("");
+  const [limit, setLimit] = useState(4);
+  const pages = useMemo(() => pageChecks(format, read), [format, read]);
   const rules = useDialogOffered("rules");
   const doc = useSettledDoc(editor);
+  const fixes = useMemo(() => doc ? formatActions(doc, read) : [], [doc, read]);
   const check = useMemo(() => doc && lektaCheck(doc, read), [doc, read]);
   if (!doc || !check || editor.isDestroyed) return null;
   const editable = writable && editor.isEditable;
@@ -41,7 +47,12 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
   const cover = readCover(editor);
   const canSource = editable && !!editor.schema.nodes.citation && Array.isArray(doc.attrs.sources);
   const canCite = canSource && canCiteAfterSelection(editor.state);
-  const back = () => setView("home");
+  const back = () => { setFeedback(""); setLimit(4); setView("home"); };
+  const fixOne = (fix: Fix) => {
+    const done = editable && applyFormatAction(editor, doc, read, fix);
+    setFeedback(done ? `Ispravljen je odlomak ${fix.block}. Promjenu možeš poništiti u uređivaču.`
+      : "Rad ili pravila su se promijenili. Ponovno otvori provjeru.");
+  };
   const finish = () => {
     onClose();
     requestAnimationFrame(() => { if (!editor.isDestroyed && !document.querySelector("dialog[open]")) editor.view.focus(); });
@@ -52,7 +63,7 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
       const done = applyCover(editor, draft);
       return done === "set" || done === "unchanged";
     }} onClose={back} />;
-  if (view === "format") return <PageFormatDialog format={format} onClose={back} />;
+  if (view === "format") return <PageFormatDialog format={format} onClose={back}><SectionPreview editor={editor} /></PageFormatDialog>;
 
   const row = (id: string, label: string, detail: string, run: () => void, disabled = false) => (
     <button type="button" className={styles.row} data-bare="" data-lekta={id} disabled={disabled} onClick={run}>
@@ -64,7 +75,7 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
   );
   const sourceLine = `U radu: ${check.sources} · Citirano: ${check.used}`;
   const hasRules = read?.kind === "ready";
-  const note = read === null ? "Učitavam pravila zadatka." : !hasRules ? "Pravila zadatka trenutačno nisu dostupna."
+  const note = read === null ? "Učitavam pravila zadatka" : !hasRules ? "Pravila zadatka trenutačno nisu dostupna"
     : "Provjera trenutačnog teksta prema pravilima zadatka";
   const home = view === "home" || view === "cover";
   return (
@@ -94,10 +105,25 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
         </>}
         {view === "check" && <>
           <h3>Usklađenost</h3>
-          <p>{note}</p>
+          <p>{note}. Provjera ne zaustavlja predaju.</p>
+          {feedback && <p role="status">{feedback}</p>}
+          {fixes.length > 0 && <>
+            <h3>Prijedlozi za oblikovanje ({fixes.length})</h3>
+            {fixes.slice(0, limit).map((fix) => <div key={fix.kind + fix.pos}>
+              {row(fix.kind, fix.kind === "heading" ? "Primijeni stil poglavlja" : "Poravnaj obostrano",
+                `Odlomak ${fix.block} · ${fix.label}`, () => fixOne(fix), !editable)}
+            </div>)}
+            {limit < fixes.length && <Button tone="quiet" onClick={() => setLimit((n) => n + 4)}>Prikaži još</Button>}
+          </>}
           {check.lines.map((l) => <p key={l.id} data-lekta-result={l.id}><strong>{l.label} · {l.state}</strong><br />{l.detail}</p>)}
           {check.minimum > 0 && row("sourceCount", "Citirani izvori", `${check.used} od najmanje ${check.minimum} različitih izvora`, () => setView("sources"))}
           {hasRules && check.lines.length === 0 && !check.minimum && <p>Nema dodatnih provjera opsega i poglavlja za ovaj zadatak.</p>}
+          {pages.length > 0 && <details className={styles.profile}>
+            <summary>Oblik stranice · {pages.filter((p) => p.actual === p.required).length}/{pages.length} podudaranja</summary>
+            <p>Usporedba postavki rada s pravilima zadatka. Izvezenu datoteku provjeri zasebno.</p>
+            {pages.map((item) => <p key={item.label}><strong>{item.label}</strong> · {item.actual === item.required
+              ? `${item.actual} (odgovara)` : `u radu ${item.actual}, propisano ${item.required}`}</p>)}
+          </details>}
           {row("review", "Pregledaj cijeli rad", "Pronađi mjesta u tekstu koja treba provjeriti.", () => {
             onClose(); requestPanel("review"); requestPregledView("provjere"); requestPregledWholeWork();
           })}

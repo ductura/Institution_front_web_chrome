@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 
 import styles from "../shell/ogl-dialog.module.css";
 import { TableBar, type TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
-import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText, setHeader, setHeaderFill, setLandscape, setStripes, unmergeCell, canMergeText, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText, setHeader, setHeaderFill, setLandscape, setStripes, unmergeCell, canMergeText, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { insertBlocksHr as t } from "./messages.hr.ts";
 
 /** ED-CIJELI (rich.js table fills): the soft fills the sheet offers, as #rrggbb. */
@@ -36,8 +36,10 @@ export function TableDialog({ initial, editing, onApply, onClose }: Props) {
     rowSpan: Math.abs(anchor.row - at.row) + 1, columnSpan: Math.abs(anchor.column - at.column) + 1 };
   const canMerge = rect.rowSpan * rect.columnSpan >= 2 && canMergeText(table, rect);
   const act = (action: TableAction) => {
-    if (action === "rowAdd") edit(addRowAfter(table, at.row));
+    if (action === "rowBefore") edit(addRowBefore(table, at.row));
+    else if (action === "rowAdd") edit(addRowAfter(table, at.row));
     else if (action === "rowDelete") edit(deleteRow(table, at.row));
+    else if (action === "columnBefore") edit(addColumnBefore(table, at.column));
     else if (action === "columnAdd") edit(addColumnAfter(table, at.column));
     else if (action === "columnDelete") edit(deleteColumn(table, at.column));
     else if (action === "header") edit(setHeader(table, !table.header));

@@ -1,4 +1,5 @@
 import type { CommentThread } from "@/client/comments";
+import { commentsHr } from "./editor/comments/messages.hr";
 
 // Only these explicit prompts enter Studio. The server supplies authorship.
 // Never use the body (including a copied prompt) to infer a speaker's identity.
@@ -27,11 +28,13 @@ export function discussionTopic(thread: CommentThread) {
   if (!thread.anchor || !first?.isOwn || first.role !== "teacher" || !first.body || first.deletedWindow) return null;
   const kind = topicKind(first.body);
   if (!kind) return null;
-  const replies: { role: "student" | "teacher"; body: string }[] = [];
+  // A deleted reply stays in the thread as a marked entry (state + text from messages.hr), so
+  // components only read `deleted` and never infer it from an empty body.
+  const replies: { role: "student" | "teacher"; body: string; deleted: boolean }[] = [];
   for (const entry of rest) {
-    if (!entry.body || entry.deletedWindow) continue;
     if ((entry.role === "student" && !entry.isOwn) || (entry.role === "teacher" && entry.isOwn)) {
-      replies.push({ role: entry.role, body: entry.body });
+      if (entry.deletedWindow) replies.push({ role: entry.role, body: commentsHr.deleted, deleted: true });
+      else if (entry.body) replies.push({ role: entry.role, body: entry.body, deleted: false });
     }
   }
   return {
@@ -43,6 +46,6 @@ export function discussionTopic(thread: CommentThread) {
 
 export function discussionReply(topic: NonNullable<ReturnType<typeof discussionTopic>>, body: unknown) {
   if (topic.closed || typeof body !== "string") return null;
-  if (topic.kind === "understanding" && !topic.replies.some(r => r.role === "student")) return null;
+  if (topic.kind === "understanding" && !topic.replies.some(r => r.role === "student" && !r.deleted)) return null;
   return body.trim().normalize("NFC");
 }

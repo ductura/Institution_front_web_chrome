@@ -11,9 +11,11 @@
 //   teacher may read (up to the current one).
 // `current()` is asked before each request: once the session has ended
 // nothing is sent (F-093).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { readTimeMachineVersions, type TimeMachineVersion, type VersionsResult } from "../../../../../../src/client/time-machine";
+import { readLiveState, type LiveRead } from "../../../../../../src/client/live-reader";
+import { readShownVersions, type ShownVersions } from "../../../../../../src/client/shown-versions";
+import type { TimeMachineVersion } from "../../../../../../src/client/time-machine";
 
 /** The revision on screen from one page of versions; null when none can be named. */
 export function shownRevision(versions: readonly TimeMachineVersion[], submitted: boolean): number | null {
@@ -21,7 +23,8 @@ export function shownRevision(versions: readonly TimeMachineVersion[], submitted
   return shown?.revision ?? null;
 }
 
-export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
+type SnapshotCheck = (id: string, hash: string) => Promise<LiveRead>;
+export type VersionsRead = (documentId: string, hash: string, submitted: boolean) => Promise<ShownVersions>;
 
 /**
  * Reads the shown revision again whenever the text on screen changes (`hash`).
@@ -30,25 +33,78 @@ export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
  */
 export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
-  read: VersionsRead = readTimeMachineVersions,
+  read: VersionsRead = readShownVersions, check: SnapshotCheck = readLiveState,
 ): number | null {
-  const [shown, setShown] = useState<{ key: string; revision: number | null } | null>(null);
-  // The text hash is part of the key: a revision read for other text is never kept for this one.
-  const key = `${submitted ? "submitted" : "live"}:${documentId}:${hash ?? ""}`;
+  const [shown, setShown] = useState<{ key: symbol; revision: number | null } | null>(null);
+  // Distinguish two visits to identical bytes, even if the intermediate
+  // request is still in flight, or the view was temporarily disabled.
+  const key = useMemo(() => Symbol(), [documentId, hash, submitted, enabled]);
   // Asked at the time of the request and of the answer, never a reason to read again.
-  const calls = useRef({ current, read });
-  calls.current = { current, read };
+  const calls = useRef({ current, read, check });
+  calls.current = { current, read, check };
   useEffect(() => {
-    const { current: alive, read: versions } = calls.current;
+    const { current: alive, read: versions, check: confirm } = calls.current;
     if (!enabled || hash === null || !alive()) return;
     let live = true;
-    void versions(documentId).then((result) => {
-      if (!live || !calls.current.current()) return;
-      // A failed read keeps the last revision of the same text (kind, work and hash); other text starts unknown.
-      setShown((last) => result.kind === "ready" ? { key, revision: shownRevision(result.versions, submitted) }
-        : last?.key === key ? last : { key, revision: null });
-    });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const active = () => live && calls.current.current();
+    let waiting = false;
+    const delays = [1500, 5000, 15000, 30000];
+    const retryLater = (snapshot: string, attempt: number) => {
+      waiting = true;
+      if (attempt < delays.length) timer = setTimeout(() => { void resolve(snapshot, attempt + 1); }, delays[attempt]);
+    };
+    async function resolve(snapshot: string, attempt: number) {
+      waiting = false;
+      if (!active()) return;
+      const result = await versions(documentId, snapshot, submitted);
+      if (!active()) return;
+      if (result.kind !== "ready") {
+        setShown(null);
+        if (result.kind === "unavailable") retryLater(snapshot, attempt);
+        return;
+      }
+      if (result.confirmedRevision !== undefined) {
+        setShown({ key, revision: result.confirmedRevision });
+        if (result.confirmedRevision === null) retryLater(snapshot, attempt);
+        return;
+      }
+      const revision = shownRevision(result.versions, submitted);
+      // A newer publication can overtake the versions request before the next
+      // poll. Revalidate the displayed ETag after reading the list. A held
+      // submission is immutable and may still be on screen after a return.
+      if (!submitted && revision !== null) {
+        const state = await confirm(documentId, snapshot);
+        if (!active()) return;
+        const same = state.kind === "unchanged" || (state.kind === "state" && state.hash === snapshot);
+        if (!same || state.submitted) {
+          setShown(null);
+          if (state.kind === "unavailable") retryLater(snapshot, attempt);
+          return;
+        }
+      }
+      setShown({ key, revision });
+    }
+    const resume = () => {
+      if (!waiting || !active()) return;
+      clearTimeout(timer);
+      void resolve(hash, 0);
+    };
+    // Mobile browsers can restore a background tab without a focus or online event.
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") resume();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", resume);
+    window.addEventListener("focus", resume);
+    void resolve(hash, 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("focus", resume);
+    };
   }, [documentId, hash, submitted, enabled, key]);
   return enabled && shown?.key === key ? shown.revision : null;
 }

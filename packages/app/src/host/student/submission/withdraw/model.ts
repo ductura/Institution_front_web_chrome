@@ -1,4 +1,4 @@
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import { atOf } from "../steps/time";
 import { readWithdrawalState, withdrawSubmission, type WithdrawalReceipt, type WithdrawalState, type WithdrawCall, type WithdrawOutcome } from "./contract";
 import { withdrawText as t } from "./messages.hr";
@@ -76,8 +76,8 @@ export function withdrawView(state: WithdrawalState, ctx: WithdrawContext): With
   return { kind: "closed", reason: t.closed };
 }
 
-export function receiptLine(receipt: WithdrawalReceipt): string {
-  const date = formatDateTimeHr(receipt.withdrawnAt);
+export function receiptLine(receipt: WithdrawalReceipt, stamp: Stamp = DEFAULT_STAMP): string {
+  const date = stamp.dateTime(receipt.withdrawnAt);
   return receipt.revision === null ? t.receiptLineNoRevision.replace("{date}", date) : t.receiptLine.replace("{revision}", String(receipt.revision)).replace("{date}", date);
 }
 

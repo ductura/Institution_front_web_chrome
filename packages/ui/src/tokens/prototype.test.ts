@@ -114,6 +114,14 @@ describe("prototype.css: glass tokens (VIZ-STAKLO-1)", () => {
     expect(light).toMatch(/--ambient:\n\s+radial-gradient\(48vw 48vw at 8% -6%, #c8aa6e24/);
   });
 
+  it("gives the dialog its paper glass in the light theme and an opaque ground without transparency or with more contrast", () => {
+    const light = rule(LAYER, LIGHT);
+    expect(token(light, "--dialog-ground")).toBe("var(--raised)");
+    for (const name of ["fill", "rim", "sheen"]) expect(token(light, `--dialog-${name}`)).toBe(`var(--glass-${name})`);
+    expect(token(light, "--dialog-base")).toBe("var(--glass-raised)");
+    expect(LAYER.match(/--dialog-base: var\(--dialog-ground\);\n\s+--dialog-fill: linear-gradient\(transparent, transparent\);/g)).toHaveLength(2);
+  });
+
   it("keeps bars and floating surfaces 88 % of their colour, cards and panels on the ground only clearer", () => {
     const root = rule(LAYER, DARK);
     expect(["--glass-bar", "--glass-raised", "--glass-panel", "--glass-card"].map((name) => percent(token(root, name)))).toEqual([0.88, 0.88, 0.78, 0.76]);

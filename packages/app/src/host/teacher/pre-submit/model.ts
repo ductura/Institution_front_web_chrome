@@ -1,6 +1,6 @@
 // Pure rules of the N-07 "Prije predaje" panel and the fallback ("zamjenski") state (WEB-2156).
 // Only what the server states is shown; a fact it does not give is said as unavailable, never invented (B-6).
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import type { VersionedDocument } from "../../../../../editor-core/src/document/document";
 import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters";
 import { buildElements } from "../text-elements/model";
@@ -21,11 +21,11 @@ export type PreSubmit = {
 
 const characters = (n: number): string => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "znak" : "znakova"}`;
 
-export function preSubmit(summary: SummaryFacts): PreSubmit {
+export function preSubmit(summary: SummaryFacts, stamp: Stamp = DEFAULT_STAMP): PreSubmit {
   const { listed, listedAboveCharacters } = summary.pastes;
   return {
     pasted: {
-      rows: listed.map((p) => `${formatDateTimeHr(p.at.from)}, ${characters(p.characters)}`),
+      rows: listed.map((p) => `${stamp.dateTime(p.at.from)}, ${characters(p.characters)}`),
       none: listed.length === 0 ? text.pastedNone(characters(listedAboveCharacters)) : null,
     },
     form: text.formNotRun,
@@ -38,9 +38,9 @@ export function preSubmit(summary: SummaryFacts): PreSubmit {
  */
 export type Fallback = { readonly kind: "unfinished"; readonly requestedAt: string } | { readonly kind: "unavailable" };
 
-export const fallbackText = (fallback: Fallback): { readonly title: string | null; readonly body: string } =>
+export const fallbackText = (fallback: Fallback, stamp: Stamp = DEFAULT_STAMP): { readonly title: string | null; readonly body: string } =>
   fallback.kind === "unfinished"
-    ? { title: text.fallbackTitle, body: text.fallbackBody(formatDateTimeHr(fallback.requestedAt)) }
+    ? { title: text.fallbackTitle, body: text.fallbackBody(stamp.dateTime(fallback.requestedAt)) }
     : { title: null, body: text.fallbackUnavailable };
 
 /** Shown for a submitted work whose receipt is not signed yet or could not be read; never for a confirmed receipt. */

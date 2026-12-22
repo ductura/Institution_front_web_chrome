@@ -37,7 +37,34 @@ type Target = keyof typeof PREFIX;
 const labelOf = (type: Target, id: string): string => `${PREFIX[type]}:${id}`;
 
 const BOX_ENV = { definition: "definicija", theorem: "teorem", lemma: "lema", corollary: "korolar", example: "primjer", remark: "napomena", proof: "proof" } as const;
-const LISTING = { c: "C", html: "HTML", java: "Java", javascript: "JavaScript", python: "Python", r: "R", sql: "SQL" } as const;
+// The listings package's own language names (KOD-JEZICI-WEB: C++, MATLAB, Verilog and VHDL are listings built-ins too).
+const LISTING = {
+  c: "C", cpp: "C++", html: "HTML", java: "Java", javascript: "JavaScript", matlab: "Matlab", python: "Python", r: "R",
+  sql: "SQL", verilog: "Verilog", vhdl: "VHDL",
+} as const;
+
+const LISTING_END = "\\end{lstlisting}";
+/** Characters that may open an escape to LaTeX in a listing; the first one the code does not use is taken. */
+const ESCAPE_CHARS = ["`", "@", "|", "!", "?"] as const;
+
+/**
+ * A code block as a listing. The code is written as it is; only a line that would end the listing early
+ * (`\end{lstlisting}` in the code) writes its backslash through an escape character the code does not use.
+ */
+function listing(label: string, caption: string | undefined, language: keyof typeof LISTING | undefined, code: string): string {
+  const options = [`label={${label}}`];
+  if (caption) options.push(`caption={${texEscape(caption)}}`);
+  if (language) options.push(`language=${LISTING[language]}`);
+  let body = code;
+  if (code.includes(LISTING_END)) {
+    const escape = ESCAPE_CHARS.find((c) => !code.includes(c));
+    if (escape !== undefined) {
+      options.push(`escapechar=${escape}`);
+      body = code.split(LISTING_END).join(`${escape}\\textbackslash{}${escape}end{lstlisting}`);
+    }
+  }
+  return `\\begin{lstlisting}[${options.join(",")}]\n${body}\n\\end{lstlisting}`;
+}
 
 type Ctx = {
   readonly sources: ReadonlyMap<string, DocumentSource>;
@@ -137,11 +164,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "bulletItem":
     case "orderedItem": return `\\item ${inline(node.children, ctx)}`;
     case "formula": return formulaBlock(node.id, node.tex);
-    case "codeBlock": {
-      const caption = node.caption ? `,caption={${texEscape(node.caption)}}` : "";
-      const lang = node.language ? `,language=${LISTING[node.language]}` : "";
-      return `\\begin{lstlisting}[label={${labelOf("codeBlock", node.id)}}${caption}${lang}]\n${plain(node.children)}\n\\end{lstlisting}`;
-    }
+    case "codeBlock": return listing(labelOf("codeBlock", node.id), node.caption ?? undefined, node.language ?? undefined, plain(node.children));
     case "box": {
       const env = BOX_ENV[node.kind];
       const body = node.children.map((p) => inline(p.children, ctx)).join("\n\n");
@@ -152,6 +175,9 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "image": return image(node, ctx);
   }
 }
+
+const LISTING_CROATIAN =
+  "\\lstset{literate={č}{{\\v{c}}}1 {ć}{{\\'c}}1 {š}{{\\v{s}}}1 {ž}{{\\v{z}}}1 {đ}{{\\dj}}1 {Č}{{\\v{C}}}1 {Ć}{{\\'C}}1 {Š}{{\\v{S}}}1 {Ž}{{\\v{Z}}}1 {Đ}{{\\DJ}}1}";
 
 /** The whole `.tex` text of a work. */
 export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
@@ -202,6 +228,8 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     "\\newtheorem{primjer}{Primjer}",
     "\\newtheorem{napomena}{Napomena}",
     "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true,numbers=left,captionpos=b}",
+    // KOD-JEZICI-WEB: listings reads bytes, so Croatian letters in a comment or a string are written as accents.
+    ...(body.some((line) => line.startsWith("\\begin{lstlisting}") && /[čćšžđČĆŠŽĐ]/.test(line)) ? [LISTING_CROATIAN] : []),
     `\\title{${texEscape(opts.title || m.latex.untitled)}}`,
     `\\author{${authorLine}}`,
     `\\date{${cover?.date ? texEscape(cover.date) : ""}}`,

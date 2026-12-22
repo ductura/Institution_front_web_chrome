@@ -30,3 +30,13 @@
 .calendarButton:disabled { cursor: not-allowed; color: var(--ink-3); }
 /* Daniel 17. 12.: the calendar opens in the flow under the field and pushes the form down, it does not cover it. */
 .popover { margin-block-start: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) :is(.fileButton, .calendarButton) {
+    transition: scale var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .fileNative:enabled:not([aria-disabled="true"]) + .fileButton:active,
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .calendarButton:enabled:active {
+    scale: .97;
+  }
+}

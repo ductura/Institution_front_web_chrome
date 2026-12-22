@@ -3,6 +3,7 @@
 import { AI_PURPOSES } from "../../../src/components/teacher/assignment-create";
 import { axe as checkAxe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "6c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6c1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -33,9 +34,9 @@ const EXTENSIONS = [
 ];
 
 async function teacher(page: Page, version: Record<string, unknown> = VERSION) {
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.request().method() === "GET" ? route.fulfill(json(version)) : route.fallback());
   await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(json({
@@ -58,6 +59,7 @@ test("the teacher can switch practice feedback on and off in assignment editing"
     return route.fulfill({ json: { enabled } });
   });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
   const box = page.getByRole("checkbox", { name: "Dopusti povratnu informaciju Asistenta" });
   const save = page.getByRole("button", { name: "Spremi postavku povratne informacije" });
   const saved = page.getByText("Postavka je spremljena na poslužitelju.", { exact: true });
@@ -69,12 +71,14 @@ test("the teacher can switch practice feedback on and off in assignment editing"
   await expect(saved).toBeVisible();
   await expect(save).toBeDisabled();
   await page.reload();
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
   await expect(box).toBeChecked();
   await box.uncheck();
   await save.click();
   await expect(saved).toBeVisible();
   await expect(save).toBeDisabled();
   await page.reload();
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
   await expect(box).toBeVisible();
   await expect(box).not.toBeChecked();
   expect(writes).toEqual([{ enabled: true }, { enabled: false }]);
@@ -89,6 +93,7 @@ test("ordinary assignments have no practice feedback configuration", async ({ pa
     return route.fulfill({ json: { enabled: false } });
   });
   await page.goto("/aplikacija/nastavnik/zadatak/" + A1 + "/uredi");
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
   await expect(page.getByRole("region", { name: "Ovako će student vidjeti obavijest" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Dopusti povratnu informaciju Asistenta" })).toHaveCount(0);
   expect(requests).toBe(0);
