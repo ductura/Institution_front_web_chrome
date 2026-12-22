@@ -426,7 +426,7 @@ export type ProtocolVersion = "1" | "2";
  * (`errorBody`): the extract declares no error schema, so the caller checks its shape
  * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
  */
-export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "evidence.commit-four.post"]);
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "submission.submit-fourth.post", "evidence.commit-four.post"]);
 
 /**
  * ED-D-VEZA: migration routes whose answers are, by the extract's summary, those of a package route (SRV #1314:
