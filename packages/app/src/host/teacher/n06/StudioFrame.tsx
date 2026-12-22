@@ -176,6 +176,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   useEffect(() => {
     if (!selection || preview || focus) return;
+    // The new comment form lives in the rail's comments tab; a selection brings that tab forward.
+    setTab("comments");
     if (narrow) setDrawer("right");
     panel.current?.querySelector("form[aria-labelledby]")?.scrollIntoView?.({ block: "nearest" });
   }, [selection, narrow, preview, focus]);
@@ -206,6 +208,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     close();
     setFocus(false);
     setPreview(false);
+    setTab("comments");
     if (narrow) setDrawer("right");
     focusComment.current = true;
     return true;

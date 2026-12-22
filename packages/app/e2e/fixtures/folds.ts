@@ -7,6 +7,13 @@ import { workFrameMessages as text } from "../../src/host/teacher/n06/messages.h
 export async function openWorkFolds(page: Page, groups: readonly string[] = [text.foldTools]): Promise<void> {
   for (const name of groups) {
     const summary = page.locator("details > summary").filter({ hasText: name });
+    await summary.waitFor({ state: "attached" });
+    // On a submitted work the review tools sit in a tab of the rail; the teacher first picks that tab.
+    const panel = page.locator("[role=tabpanel]").filter({ has: summary });
+    if (await panel.count() && await panel.first().isHidden()) {
+      const tab = await panel.first().getAttribute("aria-labelledby");
+      if (tab) await page.locator(`[id="${tab}"]`).click();
+    }
     await summary.waitFor({ state: "visible" });
     const open = await summary.evaluate((node) => (node.parentElement as HTMLDetailsElement).open);
     if (!open) await summary.click();
