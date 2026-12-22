@@ -387,9 +387,6 @@ importers:
       '@types/react':
         specifier: 19.3.4
         version: 19.3.4
-      '@typescript/native':
-        specifier: npm:typescript@7.0.2
-        version: typescript@7.0.2
       dexie:
         specifier: 4.4.7
         version: 4.4.7
@@ -400,8 +397,8 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
       typescript:
-        specifier: npm:@typescript/typescript6@6.0.2
-        version: '@typescript/typescript6@6.0.2'
+        specifier: 7.0.2
+        version: 7.0.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
