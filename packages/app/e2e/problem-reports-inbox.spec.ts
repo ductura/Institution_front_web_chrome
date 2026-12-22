@@ -38,7 +38,7 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   await expect(page.getByRole("button", { name: "Proširi sve" })).toBeVisible();
   await grouping.click();
   await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
-  const cards = page.getByRole("heading", { level: 3, name: /^Prijava br\. \d+$/ });
+  const cards = page.getByRole("listitem").filter({ hasText: /^Prijava br\. \d+/ });
   await expect(cards).toHaveCount(3);
   await page.getByLabel(t.filterCategory).selectOption("technical");
   await expect(cards).toHaveCount(2);
@@ -56,3 +56,4 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   expect(JSON.stringify(posts[1]!.body)).not.toContain("Ogledni opis");
   expect(await serious(page)).toEqual([]);
 });
+

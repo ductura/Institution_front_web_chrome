@@ -1,0 +1,17 @@
+/* OP-EKRAN-ALATI: every tool is a section (heading, sentence, flat rows with a thin line); no boxes. */
+.tool { display: grid; gap: var(--space-3, 12px); padding-block-end: var(--space-4, 16px); }
+.tool > * { margin: 0; }
+.heading { margin: 0; font-family: var(--font-serif, inherit); font-size: var(--text-lg, 1.25rem); color: var(--ink); }
+.subheading { margin: var(--space-2, 8px) 0 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.what { color: var(--ink-2, var(--ink)); max-inline-size: 70ch; }
+.empty { color: var(--ink-2, var(--ink)); }
+.result { display: grid; gap: var(--space-2, 8px); }
+.result > * { margin: 0; }
+
+/* A value on the right of its row; long values (a run mark) break instead of widening the page. */
+.value { color: var(--ink); font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: anywhere; }
+.word { color: var(--ink-2, var(--ink)); font-weight: 600; text-align: end; }
+@media (max-width: 640px) { .value, .word { text-align: start; } }
+
+/* The facts of a trail row, each on its own line under the date, labelled in words. */
+.facts { display: grid; gap: 2px; overflow-wrap: anywhere; }

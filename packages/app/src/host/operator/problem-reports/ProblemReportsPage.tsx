@@ -1,7 +1,7 @@
 "use client";
 
 import { Grouped } from "../../shared/Grouped";
-import { ActionRow, Button, Card, DataTable, Details, PageFrame, SectionPanel, Select, StatTile, Tag, type DataTableColumn } from "@ductura/ui";
+import { ActionRow, Button, Card, DataTable, Details, ListRow, ListRows, PageFrame, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -59,34 +59,36 @@ export default function ProblemReportsPage() {
   }
 
   const nameOf = (row: ReportRow) => t.reportName.replace("{n}", String(row.n)).replace("{when}", date.format(new Date(row.createdAt)));
-  const reportCard = (row: ReportRow) => {
+  const reportRow = (row: ReportRow) => {
     const next: ReportStatus = row.status === "received" ? "resolved" : "received";
     const action = next === "resolved" ? t.markResolved : t.markReceived;
     const name = nameOf(row);
     return (
-      <Card key={row.reference} title={t.cardTitle.replace("{n}", String(row.n))} level={3}>
-        <p>
-          <Tag tone={row.status === "received" ? "accent" : "neutral"}>{t.stateNames[row.status]}</Tag>{" "}
-          <Tag>{row.category}</Tag>
-        </p>
-        <p>
-          {t.received} <time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time>. {t.routedTo}: {row.handler}.
-        </p>
-        <p className={css.description}>{row.description}</p>
-        <ActionRow>
-          <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${action}: ${name}`} onClick={() => void change(row.reference, name, next)}>
-            {action}
-          </Button>
-          {row.status === "received" && (
-            <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${t.escalate}: ${name}`} onClick={() => void escalate(row, name)}>
-              {t.escalate}
+      <ListRow
+        key={row.reference}
+        name={<>{t.cardTitle.replace("{n}", String(row.n))} <span className={css.category}>{row.category}</span></>}
+        meta={
+          <>
+            <span className={css.line}>{t.received} <time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time>. {t.routedTo}: {row.handler}.</span>
+            <span className={css.description}>{row.description}</span>
+          </>
+        }
+        status={<Tag tone={row.status === "received" ? "accent" : "neutral"}>{t.stateNames[row.status]}</Tag>}
+        action={
+          <ActionRow>
+            <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${action}: ${name}`} onClick={() => void change(row.reference, name, next)}>
+              {action}
             </Button>
-          )}
-        </ActionRow>
-      </Card>
+            {row.status === "received" && (
+              <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${t.escalate}: ${name}`} onClick={() => void escalate(row, name)}>
+                {t.escalate}
+              </Button>
+            )}
+          </ActionRow>
+        }
+      />
     );
   };
-
   const shown = new Set(view.kind === "ready" ? filterReports(view.data.reports, filter).map((r) => r.reference) : []);
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-7">
@@ -104,27 +106,26 @@ export default function ProblemReportsPage() {
           ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
           : (
             <>
-              <div className={css.tiles}>
-                {countByState(view.data.reports).map((tile) => (
-                  <StatTile key={tile.status} level={2} title={t.tileTitles[tile.status]} value={String(tile.count)}
-                    detail={view.data.truncated ? t.tileTruncated : undefined} />
-                ))}
-              </div>
-              <SectionPanel title={t.reportsTitle}>
+              <h2 className={css.heading}>{t.reportsTitle}</h2>
+              <p className={css.line} data-e2="report-counts">
+                {countByState(view.data.reports).map((tile) => `${t.tileTitles[tile.status]}: ${tile.count}`).join(", ")}
+                {view.data.truncated ? ` (${t.tileTruncated})` : ""}
+              </p>
+              <div className={css.panel}>
                 <div role="group" aria-label={t.filtersTitle} className={css.filters}>
                   <Select label={t.filterCategory} options={categoryOptions} value={filter.category} onChange={(event) => setFilter({ ...filter, category: parseChoice(event.target.value, categoryOptions) })} />
                   <Select label={t.filterState} options={stateOptions} value={filter.status} onChange={(event) => setFilter({ ...filter, status: parseChoice(event.target.value, stateOptions) })} />
                 </div>
                 <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(view.data.reports.length))}</p>
                 {shown.size === 0
-                  ? <Card title={t.filteredEmptyTitle} level={3} center empty={t.filteredEmptyBody} />
+                  ? <p role="status" className={css.line}>{t.filteredEmptyTitle}. {t.filteredEmptyBody}</p>
                   : <Grouped scope="admin-reports" label="Po statusu" items={reportRows(view.data.reports).filter(row=>shown.has(row.reference))}
                       by={row=>t.stateNames[row.status]} alternative={{label:"Po vrsti zahtjeva",by:row=>row.category}}>
-                      {items => <div className={css.reports}>{items.map(reportCard)}</div>}
+                      {items => <ListRows label={t.reportsTitle}>{items.map(reportRow)}</ListRows>}
                     </Grouped>}
                 {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
                 <p>{t.privacy}</p>
-              </SectionPanel>
+              </div>
             </>
           ))}
         <Details summary={t.routingTitle}>
@@ -135,3 +136,4 @@ export default function ProblemReportsPage() {
     </section>
   );
 }
+

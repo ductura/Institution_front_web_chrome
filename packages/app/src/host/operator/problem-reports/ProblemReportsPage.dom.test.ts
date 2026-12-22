@@ -45,10 +45,10 @@ async function mount() {
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
 
 const text = () => host!.textContent ?? "";
-const cards = () => [...host!.querySelectorAll("h3")].filter((h) => /^Prijava br\. \d+$/.test(h.textContent ?? "")).map((h) => h.closest("section")!);
+const cards = () => [...host!.querySelectorAll("li")].filter((li) => /^Prijava br\. \d+/.test(li.textContent ?? ""));
 const rows = () => cards().length;
-/** The number on the tile of one state. */
-const tile = (title: string) => [...host!.querySelectorAll("figure")].find((f) => f.querySelector("h2")?.textContent === title)?.querySelector("p")?.textContent;
+/** The number of one state, read from the one quiet counts line. */
+const tile = (title: string) => new RegExp(`${title}: (\\d+)`).exec(host!.querySelector("[data-e2=report-counts]")?.textContent ?? "")?.[1];
 const button = (label: string) => [...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(label));
 const selects = () => [...host!.querySelectorAll("select")];
 const choose = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };
@@ -117,7 +117,7 @@ describe("Prijave problema: pretinac operatera", () => {
     expect(tile(t.tileTitles.resolved)).toBe("2");
   });
 
-  it("kartica nosi stanje riječju, a opis je čisti tekst; kraćeni popis to kaže i na pločicama", async () => {
+  it("redak nosi stanje riječju, a opis je čisti tekst; kraćeni popis to kaže i u retku brojeva", async () => {
     stub(() => Response.json({ truncated: true, reports: [{ ...report(1, "course", "received"), description: "<img src=x> prvi redak\ndrugi" }] }));
     await mount();
     const [card] = cards();
@@ -151,3 +151,4 @@ describe("Prijave problema: pretinac operatera", () => {
     await audit();
   });
 });
+

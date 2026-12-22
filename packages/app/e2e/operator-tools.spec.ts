@@ -1,6 +1,6 @@
 // MI-ALATI-WEB over a fake institution server (page.route); invented data only.
 // The tools page opens for the network engineer and the faculty's administrator (Daniel 10. 12.), and for
-// nobody else. OP-EKRAN-ALATI: one card per tool with its confirmation and its own trail; a server without the
+// nobody else. OP-EKRAN-ALATI: one section of flat rows per tool with its confirmation and its own trail; a server without the
 // routes (404) is said so.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
@@ -48,7 +48,7 @@ const CATALOGUE = [
 ];
 
 for (const width of [1440, 1250, 1050, 400]) {
-  test(`OP-EKRAN-ALATI: a card per tool, a confirmed run and the card's trail at ${width}px`, async ({ page }, info) => {
+  test(`OP-EKRAN-ALATI: a section per tool, a confirmed run and the tool's trail at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await fakeServer(page, ["network_engineer"]);
     let runs = [OLD];
@@ -71,10 +71,10 @@ for (const width of [1440, 1250, 1050, 400]) {
     await dialog.getByRole("button", { name: "Provjeri vezu" }).click();
     await expect(dialog).toBeHidden();
     expect(sent).toEqual([{ confirm: true }]);
-    await expect(card.getByRole("rowheader")).toHaveCount(1);
+    await expect(card.getByRole("list", { name: /^Pokretanja alata/ }).getByRole("listitem")).toHaveCount(1);
     await expect(card.getByText("Zadnje pokretanje")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Čišćenje predmemorije", exact: true }).getByRole("rowheader")).toHaveCount(1);
-    // The page itself does not scroll sideways; a wide trail scrolls inside its card.
+    await expect(page.getByRole("region", { name: "Čišćenje predmemorije", exact: true }).getByRole("list", { name: /^Pokretanja alata/ }).getByRole("listitem")).toHaveCount(1);
+    // The page itself does not scroll sideways; a long value breaks inside its row.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(await serious(page)).toEqual([]);
     await page.screenshot({ path: info.outputPath(`alati-${width}.png`), fullPage: true });

@@ -69,8 +69,8 @@ const confirmIn = async (label: string) => {
   await act(async () => { target.click(); });
   await settle();
 };
-// Only real runs have a row header; a tool without runs shows its empty line.
-const trailRows = () => host!.querySelectorAll("tbody th").length;
+// Only real runs are rows of a trail list; a tool without runs shows its empty line.
+const trailRows = () => host!.querySelectorAll('ul[aria-label^="Pokretanja alata"] > li').length;
 const audit = async () => {
   const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
   expect(r.violations.map((v) => v.id)).toEqual([]);
@@ -84,7 +84,7 @@ describe("Alati za dijagnostiku i popravak", () => {
     await audit();
   });
 
-  it("trag je u kartici svog alata, a zadnje pokretanje i ishod pišu riječima", async () => {
+  it("trag je u odjeljku svog alata, a zadnje pokretanje i ishod pišu riječima", async () => {
     const newest = run("connection_check", { runId: RUN_ID });
     await mount(null, source(() => ({ status: 200, body: list([newest, OLD_RUN]) }), () => ({ status: 0 })).value);
     const card = (name: string) => [...host!.querySelectorAll("section[aria-labelledby]")].find((c) => c.querySelector("h2")?.textContent === name)!;
@@ -92,11 +92,11 @@ describe("Alati za dijagnostiku i popravak", () => {
     expect(check.textContent).toContain(t.lastRun);
     expect(check.textContent).toContain(t.outcomes.completed);
     expect(check.textContent).not.toContain(OLD_RUN.runId);
-    expect(check.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(check.querySelectorAll('ul[aria-label^="Pokretanja alata"] > li')).toHaveLength(1);
     const clear = card(t.tools.cache_clear.name);
     expect(clear.textContent).toContain(t.outcomes.open);
     expect(clear.textContent).toContain(OLD_RUN.runId);
-    expect(card(t.tools.stuck_job_restart.name).querySelector("table")).toBeNull();
+    expect(card(t.tools.stuck_job_restart.name).querySelector('ul[aria-label^="Pokretanja alata"]')).toBeNull();
     await audit();
   });
 

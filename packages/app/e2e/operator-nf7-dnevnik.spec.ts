@@ -83,7 +83,7 @@ for (const width of [390, 1280]) {
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
       await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
-      const log = page.getByRole("list", { name: "Radnje administratora i mrežnih inženjera" });
+      const log = page.getByRole("group", { name: "Radnje administratora i mrežnih inženjera" });
       await expect(log.getByRole("listitem")).toHaveCount(2);
       await expect(log.getByRole("listitem").first()).toContainText("Uloga potvrđena");
       expect(await serious(page)).toEqual([]);
@@ -103,14 +103,14 @@ for (const width of [390, 1280]) {
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-      const reports = page.getByRole("heading", { level: 3, name: /^Prijava br\. \d+$/ });
+      const reports = page.getByRole("listitem").filter({ hasText: /^Prijava br\. \d+/ });
       // A click that lands before the page has hydrated is lost (seen under CI load): choose again until the flat list stands.
       await expect(async () => {
         await page.getByRole("button", { name: /^Grupiranje:/ }).click();
         await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
         await expect(reports).toHaveCount(2, { timeout: 2000 });
       }).toPass({ timeout: 15_000 });
-      await expect(page.getByRole("region", { name: "Prijava br. 1", exact: true })).toContainText("Ogledni opis prijave 2");
+      await expect(page.getByRole("listitem").filter({ hasText: /^Prijava br\. 1\b/ })).toContainText("Ogledni opis prijave 2");
       await page.getByText("Tko rješava koju prijavu", { exact: true }).click();
       const routing = page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" });
       await expect(routing.getByRole("row", { name: /Račun i uloge/ })).toContainText("administrator fakulteta vaša");
@@ -197,7 +197,7 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   }));
   await answer(page, LOG, 200, { entries: many, truncated: false });
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
-  const log = page.getByRole("list", { name: "Radnje administratora i mrežnih inženjera" });
+  const log = page.getByRole("group", { name: "Radnje administratora i mrežnih inženjera" });
   await expect(log.getByRole("listitem")).toHaveCount(25);
   await expect(page.getByText("Prikazano 1–25 od 30")).toBeVisible();
   await expect(log).toContainText("Ogledna Osoba 26 (administrator fakulteta)");
@@ -230,7 +230,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
-  await expect(page.getByRole("list", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
   await page.goto("/aplikacija/ustanova/prijave-problema");
@@ -255,7 +255,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
   await page.goto("/aplikacija/ustanova/prijave-problema");
   await page.getByRole("button", { name: /^Grupiranje:/ }).click();
   await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
-  const row = page.getByRole("region", { name: "Prijava br. 1", exact: true });
+  const row = page.getByRole("listitem").filter({ hasText: /^Prijava br\. 1\b/ });
   await expect(row).toContainText("zaprimljeno");
   status = 403;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();
@@ -365,3 +365,4 @@ test("OA-6: the server's 409 is the same warning, and the student is then refuse
   expect(seen.posts).toBe(1);
   expect(await serious(page)).toEqual([]);
 });
+

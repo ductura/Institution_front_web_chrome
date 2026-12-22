@@ -2,7 +2,7 @@
 
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useAppearance } from "../../settings/display/Appearance";
-import { BarChart, Button, Card, PageFrame, SegmentedControl, Select, TextField } from "@ductura/ui";
+import { BarChart, Button, Card, ListRow, ListRows, PageFrame, SegmentedControl, Select, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -11,7 +11,19 @@ import { actionLogMessages as t } from "./messages.hr";
 import { readActionLog, type ActionLogState } from "./read";
 import { actionsPerDay, CHART_DAYS, filterRows, isFiltering, NO_FILTER, pageOf, rowsOf, type ActionFilter, type ActionRow } from "./view";
 
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
+const clock = new Intl.DateTimeFormat("hr-HR", { timeStyle: "short", timeZone: "Europe/Zagreb" });
+const dayHeading = new Intl.DateTimeFormat("hr-HR", { dateStyle: "full", timeZone: "Europe/Zagreb" });
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb" });
+/** The page's rows in runs of one Zagreb day, in the order given (newest first). */
+function groupByDay(rows: readonly ActionRow[]) {
+  const groups: { key: string; items: ActionRow[] }[] = [];
+  for (const row of rows) {
+    const key = dayKey.format(new Date(row.at));
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.items.push(row); else groups.push({ key, items: [row] });
+  }
+  return groups;
+}
 const count = (value: number) => String(value);
 /** A multiple of four, so that the four steps of the axis are whole actions. */
 const axisTop = (bars: readonly { value: number }[]) => Math.max(1, Math.ceil(Math.max(0, ...bars.map((bar) => bar.value)) / 4)) * 4;
@@ -86,7 +98,8 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
           {truncated && <p className={styles.note}>{t.partNote}</p>}
         </div>
       )}
-      <Card title={t.entriesTitle} level={2}>
+      <section className={styles.entries} aria-labelledby="action-log-entries">
+        <h2 id="action-log-entries" className={styles.heading}>{t.entriesTitle}</h2>
         <div role="search" aria-label={t.filters} className={styles.filters}>
           <div className={styles.roles}>
             <span aria-hidden="true">{t.filterRole}</span>
@@ -94,27 +107,42 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
               <SegmentedControl slide label={t.filterRole} options={roleOptions} value={filter.role} onChange={(role) => onFilter({ role })} />
             </div>
           </div>
-          <div className={styles.fields}>
-            <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
-            <TextField label={t.filterName} hint={t.filterNameHint} value={filter.name} onChange={(event) => onFilter({ name: event.target.value })} />
-          </div>
-          {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}
+          <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
+          <TextField label={t.filterName} hint={t.filterNameHint} value={filter.name} onChange={(event) => onFilter({ name: event.target.value })} />
+          {isFiltering(filter) && <Button type="button" tone="secondary" onClick={onReset}>{t.filterReset}</Button>}
         </div>
         {matching.length === 0
-          ? <Card title={t.noMatchTitle} level={3} empty={t.noMatchBody} />
+          ? (
+            <div role="status" className={styles.none}>
+              <h3 className={styles.day}>{t.noMatchTitle}</h3>
+              <p className={styles.note}>{t.noMatchBody}</p>
+            </div>
+          )
           : (
             <>
-              <ol className={styles.timeline} aria-label={t.table}>
-                {view.items.map((row: ActionRow) => (
-                  <li key={row.id}>
-                    <time dateTime={row.at}>{date.format(new Date(row.at))}</time>
-                    <span className={styles.action}>{row.action}</span>
-                    <span className={styles.who}>{t.actor}: {row.actor}</span>
-                    {row.subject !== t.noSubject && <span className={styles.who}>{t.subject}: {row.subject}</span>}
-                  </li>
+              <div role="group" aria-label={t.table}>
+                {groupByDay(view.items).map((group) => (
+                  <section key={group.key} aria-labelledby={`action-day-${group.key}`} className={styles.group}>
+                    <h3 id={`action-day-${group.key}`} className={styles.day}>{dayHeading.format(new Date(group.items[0].at))}</h3>
+                    <ListRows>
+                      {group.items.map((row: ActionRow) => (
+                        <ListRow
+                          key={row.id}
+                          name={row.action}
+                          meta={(
+                            <>
+                              <span className={styles.who}>{t.actor}: {row.actor}</span>
+                              {row.subject !== t.noSubject && <span className={styles.who}>{t.subject}: {row.subject}</span>}
+                            </>
+                          )}
+                          status={<time className={styles.time} dateTime={row.at}>{clock.format(new Date(row.at))}</time>}
+                        />
+                      ))}
+                    </ListRows>
+                  </section>
                 ))}
-              </ol>
-              <p role="status">{t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(view.total))}</p>
+              </div>
+              <p role="status" className={styles.note}>{t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(view.total))}</p>
               {view.pages > 1 && (
                 <nav aria-label={t.paging} className={styles.paging}>
                   <Button type="button" disabled={view.page === 1} onClick={() => onPage(view.page - 1)}>{t.previous}</Button>
@@ -124,9 +152,9 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
               )}
             </>
           )}
-        {truncated && <p>{t.truncated.replace("{count}", String(entries.length))}</p>}
-        <p>{t.privacy}</p>
-      </Card>
+        {truncated && <p className={styles.note}>{t.truncated.replace("{count}", String(entries.length))}</p>}
+        <p className={styles.note}>{t.privacy}</p>
+      </section>
     </>
   );
 }

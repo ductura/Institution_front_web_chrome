@@ -4,8 +4,9 @@ import type { RefusedReason } from "./read";
 /** Interface text of "Alati za dijagnostiku i popravak" (MI-ALATI-WEB). No person is named; only IDs and numbers. */
 export const toolsMessages = {
   title: "Alati za dijagnostiku i popravak",
-  lead: "Provjereni postupci za dijagnostiku i popravak. Prije svake radnje tražimo potvrdu, a svaka se radnja upisuje u trag na kartici alata. Prikazuju se samo oznake i tehnički podaci.",
+  lead: "Provjereni postupci za dijagnostiku i popravak. Prije svake radnje tražimo potvrdu, a svaka se radnja upisuje u trag uz taj alat. Prikazuju se samo oznake i tehnički podaci.",
   listTitle: "Alati",
+  toolRows: "podaci i radnja",
   unavailable: "Alate trenutačno nije moguće učitati. Pokušajte ponovno.",
   notOffered: "Poslužitelj još ne nudi alate za dijagnostiku i popravak. Kad ih ponudi, pojavit će se ovdje.",
   forbidden: "Ovaj račun nema pravo pokretati alate za dijagnostiku i popravak.",

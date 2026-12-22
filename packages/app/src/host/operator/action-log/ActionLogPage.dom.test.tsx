@@ -31,8 +31,8 @@ async function show(next: () => Promise<Response>) {
   await act(async () => {});
 }
 const text = () => host!.textContent ?? "";
-const rowsCount = () => host!.querySelectorAll("ol li").length;
-const timeline = () => host!.querySelector("ol");
+const rowsCount = () => host!.querySelectorAll("ul li").length;
+const timeline = () => host!.querySelector("[role='group'][aria-label]");
 const click = async (label: string) => { await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); };
 const set = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -48,7 +48,7 @@ describe("ActionLogPage", () => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     await act(async () => { root!.render(h(ActionLogPage)); });
-    expect(host.querySelector("ol")).toBeNull();
+    expect(host.querySelector("[role='group'][aria-label]")).toBeNull();
     expect(host.querySelector("[aria-busy='true']")).not.toBeNull();
   });
 
@@ -103,9 +103,9 @@ describe("ActionLogPage", () => {
     expect(text()).toContain("Stranica 1 od 2");
   });
 
-  it("vremenska lista: najnovija radnja je prva, subjekt samo kad ga poslužitelj da", async () => {
+  it("popis po danima: najnovija radnja je prva, subjekt samo kad ga poslužitelj da", async () => {
     await show(async () => Response.json({ truncated: false, entries: [entry(1), entry(3, { actorName: "Ana Ogledna", action: "role_confirmed", subjectRole: "teacher" })] }));
-    const items = [...host!.querySelectorAll("ol li")].map((li) => li.textContent ?? "");
+    const items = [...host!.querySelectorAll("ul li")].map((li) => li.textContent ?? "");
     expect(items[0]).toContain(`${t.subject}: nastavnik`);
     expect(items[1]).not.toContain(t.subject);
     expect(host!.querySelector("figure")?.textContent).toContain(t.perDay);
