@@ -29,6 +29,8 @@ export const editorCommandsHr = {
   caseLow: "Promijeni odabir: mala slova",
   caseFirst: "Promijeni odabir: Početno veliko slovo",
   history: "Povijest rada",
+  replay: "Reprodukcija",
+  replayHint: "nova kartica",
   insertHint: "umetni",
   citeHint: "umetni iz izvora",
   newSourceHint: "dodaj i citiraj",
@@ -64,7 +66,7 @@ export const editorCommandsHr = {
   rules: "Zahtjevi rada",
   rulesHint: "pravila fakulteta i stil citiranja",
   compare: "Usporedba teksta",
-  compareHint: "promjene od zadnjeg slanja",
+  compareHint: "razlike između dviju predaja",
   firstSteps: "Vodič",
   firstStepsHint: "obilazak sučelja",
   customise: "Prilagodi alatnu traku",
@@ -96,7 +98,5 @@ export const editorCommandsHr = {
     empty: "Nema rezultata.",
     close: "Zatvori",
     recent: "Nedavno",
-    // ED-SVI-ALATI: what the bar's Više listed (the folded tools and the bar's own extras).
-    bar: "Alatna traka",
   },
 } as const;

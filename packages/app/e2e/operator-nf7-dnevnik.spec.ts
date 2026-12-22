@@ -103,9 +103,9 @@ for (const width of [390, 1280]) {
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
       await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
-      const log = page.getByRole("table", { name: "Radnje administratora, referade i operatera" });
-      await expect(log.getByRole("row")).toHaveCount(3);
-      await expect(log.getByRole("row").nth(1)).toContainText("Uloga potvrđena");
+      const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
+      await expect(log.getByRole("listitem")).toHaveCount(2);
+      await expect(log.getByRole("listitem").first()).toContainText("Uloga potvrđena");
       expect(await serious(page)).toEqual([]);
 
       // The three pages sit in the rail's "Ostalo", which is open on one of them; none leads to its old /operater address.
@@ -123,16 +123,17 @@ for (const width of [390, 1280]) {
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-      const reports = page.getByRole("table", { name: "Prijave problema" });
+      const reports = page.getByRole("listitem").filter({ hasText: /^Prijava br\. \d+/ });
       // A click can miss while the menu is still unfolding, or land before the page has hydrated (seen under load).
-      // Try again until the flat table stands; the trigger is a toggle, so an open menu is not clicked shut.
+      // Try again until the flat list stands; the trigger is a toggle, so an open menu is not clicked shut.
       const grouping = page.getByRole("button", { name: /^Grupiranje:/ });
       await expect(async () => {
         if ((await grouping.getAttribute("aria-expanded")) !== "true") await grouping.click();
         await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click({ timeout: 2000 });
-        await expect(reports.getByRole("row")).toHaveCount(3, { timeout: 2000 });
+        await expect(reports).toHaveCount(2, { timeout: 2000 });
       }).toPass({ timeout: 15_000 });
-      await expect(reports.getByRole("row").nth(1)).toContainText("Ogledni opis prijave 2");
+      await expect(page.getByRole("listitem").filter({ hasText: /^Prijava br\. 1\b/ })).toContainText("Ogledni opis prijave 2");
+      await page.getByText("Tko rješava koju prijavu", { exact: true }).click();
       const routing = page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" });
       await expect(routing.getByRole("row", { name: /Račun i uloge/ })).toContainText("administrator fakulteta vaša");
       await expect(routing.getByRole("row", { name: /Tehnički problem/ })).not.toContainText("vaša");
@@ -220,14 +221,14 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   }));
   const asked = await serveLog(page, many);
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
-  const log = page.getByRole("table", { name: "Radnje administratora, referade i operatera" });
-  await expect(log.getByRole("row")).toHaveCount(26);
+  const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
+  await expect(log.getByRole("listitem")).toHaveCount(25);
   await expect(page.getByText("Prikazano 1–25 od 30")).toBeVisible();
   await expect(log).toContainText("Ogledna Osoba 26 (administrator fakulteta)");
   expect(await serious(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Sljedeća stranica" }).click();
-  await expect(log.getByRole("row")).toHaveCount(6);
+  await expect(log.getByRole("listitem")).toHaveCount(5);
   await expect(page.getByText("Stranica 2 od 2")).toBeVisible();
 
   // One character asks for one more and changes nothing; the server is asked from the second one on.
@@ -238,10 +239,10 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   await page.getByLabel("Ime izvršitelja").fill("djuro");
   await expect(page.getByText("Nema radnji za odabrane filtre")).toBeVisible();
   await page.getByLabel("Ime izvršitelja").fill("duro cakic");
-  await expect(log.getByRole("row")).toHaveCount(2);
+  await expect(log.getByRole("listitem")).toHaveCount(1);
   await expect(log).toContainText("Đuro Čakić (operater)");
   await page.getByRole("button", { name: "Očisti filtre" }).click();
-  await page.getByLabel("Uloga izvršitelja").selectOption("operator");
+  await page.getByRole("group", { name: "Uloga izvršitelja" }).getByRole("button", { name: "Operater" }).click();
   await expect(page.getByText(/Prikazano 1–10 od 10/)).toBeVisible();
   expect(await serious(page)).toEqual([]);
 });
@@ -253,31 +254,27 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
     action: n === 59 ? "hold_placed" : "rule_published", subjectRole: null, outcome: "completed", actorName: `Ogledna Osoba ${n}`,
   })));
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
-  const log = page.getByRole("table", { name: "Radnje administratora, referade i operatera" });
+  const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
   await expect(page.getByText("Prikazano 1–25 od 60")).toBeVisible();
   // The count and the pages keep the card's own gap; a wrapper around them would lose it.
   const gaps = await page.getByRole("navigation", { name: "Stranice dnevnika radnji" }).evaluate((nav) => {
-    const note = nav.previousElementSibling!, count = note.previousElementSibling!, table = count.previousElementSibling!;
+    const count = nav.previousElementSibling!, list = count.previousElementSibling!;
     const box = (el: Element) => el.getBoundingClientRect();
-    return [box(count).top - box(table).bottom, box(note).top - box(count).bottom, box(nav).top - box(note).bottom];
+    return [box(count).top - box(list).bottom, box(nav).top - box(count).bottom];
   });
   for (const gap of gaps) expect(measuredGap(gap)).toBeGreaterThanOrEqual(8);
   await expectSpacedPager(page, "Stranice dnevnika radnji");
-  // Over one server page the columns do not sort, and the page says why.
-  const note = page.getByText("Najnovije radnje su prve. Za razvrstavanje suzite popis filtrima.");
-  await expect(note).toBeVisible();
   const next = page.getByRole("button", { name: "Sljedeća stranica" });
   await next.click();
   await expect(page.getByText("Prikazano 26–50 od 60")).toBeVisible();
   await next.click();
   await expect(page.getByText("Prikazano 51–60 od 60")).toBeVisible();
-  await expect(log.getByRole("row")).toHaveCount(11);
+  await expect(log.getByRole("listitem")).toHaveCount(10);
   await expect(log).toContainText("Ogledna Osoba 59");
   expect(await serious(page)).toEqual([]);
 
   await page.getByLabel("Radnja", { exact: true }).selectOption("hold_placed");
   await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
-  await expect(note).toHaveCount(0);
   await expect(log).toContainText("Ogledna Osoba 59");
 });
 
@@ -292,7 +289,7 @@ for (const width of [400, 1440]) {
       at: `2026-12-${String(20 - n).padStart(2, "0")}T09:00:00.000Z`, actorRole: "institution_admin", action, subjectRole: null, outcome: "completed", actorName: "Ogledna Osoba",
     })));
     await page.goto("/aplikacija/ustanova/dnevnik-radnji");
-    const log = page.getByRole("table", { name: "Radnje administratora, referade i operatera" });
+    const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
     await expect(log).toContainText("Postavka kolegija promijenjena");
     await expect(log).toContainText("Druga zabilježena radnja");
     await expect(page.locator("main")).not.toContainText("brand_new_kind");
@@ -338,7 +335,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
-  await expect(page.getByRole("table", { name: "Radnje administratora, referade i operatera" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Radnje administratora, referade i operatera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
   await page.goto("/aplikacija/ustanova/prijave-problema");
@@ -366,7 +363,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
   await page.goto("/aplikacija/ustanova/prijave-problema");
   await page.getByRole("button", { name: /^Grupiranje:/ }).click();
   await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
-  const row = page.getByRole("table", { name: "Prijave problema" }).getByRole("row").nth(1);
+  const row = page.getByRole("listitem").filter({ hasText: /^Prijava br\. 1\b/ });
   await expect(row).toContainText("zaprimljeno");
   status = 403;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();

@@ -73,7 +73,7 @@ async function studentSlots(page: Page, width: number) {
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   if (width <= 640) {
-    await page.getByRole("button", { name: "Bočni panel" }).focus();
+    await page.locator('[data-student-dock=""] [data-dock="mentor"]').focus();
     await page.keyboard.press("Enter");
   }
   const tab = page.getByRole("tab", { name: /^Rad/ });

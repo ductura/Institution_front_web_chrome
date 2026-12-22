@@ -59,7 +59,7 @@ describe("useFormulaHost", () => {
     expect(api().availability.enabled).toBe(true);
     await act(async () => { api().open("block"); });
     await type("\\frac{a}{b}");
-    await act(async () => { button("Spremi")!.click(); });
+    await act(async () => { button("Potvrdi")!.click(); });
     const found: string[] = [];
     editor!.state.doc.descendants((n) => { if (n.type.name === "formula") found.push(String(n.attrs.tex)); });
     expect(found).toEqual(["\\frac{a}{b}"]);
@@ -69,7 +69,7 @@ describe("useFormulaHost", () => {
     const { api } = await render(4, ["formula"]);
     await act(async () => { api().open("inline"); });
     await type("x".repeat(1001));
-    expect(button("Spremi")?.hasAttribute("disabled")).toBe(true);
+    expect(button("Potvrdi")?.hasAttribute("disabled")).toBe(true);
     expect(editor!.getJSON()).toEqual(expect.objectContaining({ content: [expect.objectContaining({ type: "paragraph" })] }));
     expect(JSON.stringify(editor!.getJSON())).not.toContain("inlineFormula");
   });
@@ -100,7 +100,7 @@ describe("useFormulaHost", () => {
     expect(api().chem.enabled).toBe(true);
     await act(async () => { api().openChem(); });
     expect(document.querySelector("textarea")!.value).toBe("\\ce{H2SO4}");
-    await act(async () => { button("Spremi")!.click(); });
+    await act(async () => { button("Potvrdi")!.click(); });
     const found: string[] = [];
     editor!.state.doc.descendants((n) => { if (n.type.name === "inlineFormula") found.push(String(n.attrs.tex)); });
     expect(found).toEqual(["\\ce{H2SO4}"]);

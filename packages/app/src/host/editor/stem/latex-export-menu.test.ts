@@ -131,6 +131,8 @@ describe("style and address", () => {
     expect(latexStyleOf({ kind: "loading" })).toEqual({ kind: "loading" });
     expect(latexStyleOf({ kind: "error" })).toEqual({ kind: "failed" });
     expect(latexStyleOf(null).kind).toBe("ready");
+    expect(latexStyleOf({ kind: "fallback", id: "fpzg", style: citationStyleOf("fpzg")! })).toEqual({ kind: "failed" });
+    expect(latexStyleOf({ kind: "footnote", style: citationStyleOf("fpzg")! }).kind).toBe("ready");
     const style = citationStyleOf("ieee")!;
     expect(latexStyleOf({ kind: "style", id: "ieee", style })).toEqual({ kind: "ready", style });
   });

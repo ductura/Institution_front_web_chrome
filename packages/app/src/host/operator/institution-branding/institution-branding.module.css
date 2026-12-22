@@ -1,5 +1,32 @@
+/* Layout only: the preview stands above the form, and beside it where there is room for both. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.side,
+.main {
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }
+  .main { grid-area: 1 / 1; }
+  .side { grid-area: 1 / 2; position: sticky; top: var(--space-4); }
+}
+
 .preview {
   display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.figure {
+  display: grid;
+  justify-items: start;
   gap: var(--space-2);
   margin: 0;
 }

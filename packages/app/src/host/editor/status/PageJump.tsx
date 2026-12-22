@@ -31,7 +31,8 @@ function read(editor: Editor) {
 }
 
 /** Scroll the reading surface, leaving the student's selection, undo stack and journal untouched. */
-export function PageJump({ editor }: { editor: Editor }) {
+/** `bare`: no button of its own (the sample's status bar has none); the window opens from the tool row's "Idi na stranicu". */
+export function PageJump({ editor, bare = false }: { editor: Editor; bare?: boolean }) {
   const select = useRef<HTMLSelectElement>(null);
   const [previous, setPrevious] = useState<ReadingPlace | null>(null);
   const [dialog, setDialog] = useState<{ parts: Part[]; options: ReturnType<typeof optionOf>[]; key: string; changed?: boolean } | null>(null);
@@ -86,8 +87,8 @@ export function PageJump({ editor }: { editor: Editor }) {
     </Dialog>;
   // The phone hides the status bar. A toolbar request must open outside its hidden ancestors.
   return <>
-    <button type="button" aria-haspopup="dialog" data-status-act="page"
-      onClick={() => { setFromToolbar(false); open(); }}>{t.title}</button>
-    {modal && fromToolbar ? createPortal(modal, document.body) : modal}
+    {bare ? null : <button type="button" aria-haspopup="dialog" data-status-act="page"
+      onClick={() => { setFromToolbar(false); open(); }}>{t.title}</button>}
+    {modal && (fromToolbar || bare) ? createPortal(modal, document.body) : modal}
   </>;
 }

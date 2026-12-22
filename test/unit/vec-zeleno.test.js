@@ -22,7 +22,7 @@ const OTHER = 'f'.repeat(40);
 // The ui part `checks` with both src/client steps, as GitHub's jobs API lists them.
 const clientSteps = (conclusion) => [{ name: 'Install', conclusion: 'success' }, ...CLIENT_STEPS.map((n) => ({ name: `${n} (x)`, conclusion }))];
 const ALL_JOBS = [
-  'changes', 'build', 'test', 'ui (checks)', 'ui (unit 1/3)', 'preglednik (behaviour 1/3)', 'preglednik (axe)', 'app (1/6)', 'app (6/6)', 'sistem / sistem', 'ci-ok',
+  'changes', 'build', 'test', 'ui (checks)', 'ui (unit 1/3)', 'preglednik (behaviour 1/3)', 'preglednik (axe)', 'app (1/6)', 'app (6/6)', 'sistem / sistem (1/3)', 'sistem / sistem (2/3)', 'sistem / sistem (3/3)', 'ci-ok',
 ].map((name) => ({ name, conclusion: 'success', ...(name === 'ui (checks)' ? { steps: clientSteps('success') } : {}) }));
 const NO_CLIENT_JOBS = ALL_JOBS.map((j) => (j.name === 'ui (checks)' ? { ...j, steps: clientSteps('skipped') } : j));
 const M = '9'.repeat(40);
@@ -88,12 +88,17 @@ test('without a trusted run the path outputs stay exactly as they are', () => {
   assert.deepEqual(decide(docs, [{ run: goodRun, jobs: ALL_JOBS }]).outputs, docs, 'never turns a job on or off beyond the paths');
 });
 
-test('only the green groups go off: a red sistem runs again and keeps the build', () => {
-  const jobs = ALL_JOBS.map((j) => (j.name === 'sistem / sistem' ? { ...j, conclusion: 'failure' } : j));
-  const { outputs } = decide(ALL_ON, [{ run: goodRun, jobs }]);
-  assert.equal(outputs.sistem, 'true');
-  assert.equal(outputs.build, 'true');
-  assert.equal(outputs.app, 'false');
+// CI-SISTEM-DIJELOVI-WEB: the system pass is three jobs; one that did not succeed runs all of them again.
+test('only the green groups go off: one red part of sistem runs sistem again and keeps the build', () => {
+  for (const part of ['1/3', '2/3', '3/3']) {
+    for (const conclusion of ['failure', 'cancelled', 'skipped']) {
+      const jobs = ALL_JOBS.map((j) => (j.name === `sistem / sistem (${part})` ? { ...j, conclusion } : j));
+      const { outputs } = decide(ALL_ON, [{ run: goodRun, jobs }]);
+      assert.equal(outputs.sistem, 'true', `${part} ${conclusion}`);
+      assert.equal(outputs.build, 'true');
+      assert.equal(outputs.app, 'false');
+    }
+  }
 });
 
 test('ui stays on when the src/client checks are needed but GitHub does not report both of them green there', () => {

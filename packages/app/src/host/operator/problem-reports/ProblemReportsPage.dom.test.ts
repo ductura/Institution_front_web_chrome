@@ -50,7 +50,10 @@ async function mount() {
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
 
 const text = () => host!.textContent ?? "";
-const rows = () => [...host!.querySelectorAll("table")].filter((table) => table.querySelector("caption")?.textContent === t.table).reduce((n, table) => n + table.querySelectorAll("tbody tr").length, 0);
+const cards = () => [...host!.querySelectorAll("li")].filter((li) => /^Prijava br\. \d+/.test(li.textContent ?? ""));
+const rows = () => cards().length;
+/** The number of one state, read from the one quiet counts line. */
+const tile = (title: string) => new RegExp(`${title}: (\\d+)`).exec(host!.querySelector("[data-e2=report-counts]")?.textContent ?? "")?.[1];
 const button = (label: string) => [...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(label));
 const selects = () => [...host!.querySelectorAll("select")];
 const choose = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };
@@ -65,6 +68,11 @@ describe("Prijave problema: pretinac operatera", () => {
     const calls = stub(ok);
     await mount();
     expect(rows()).toBe(3);
+    expect(tile(t.tileTitles.received)).toBe("2");
+    expect(tile(t.tileTitles.resolved)).toBe("1");
+    const routing = host!.querySelector("details")!;
+    expect(routing.open).toBe(false);
+    expect(routing.querySelector("summary")!.textContent).toBe(t.routingTitle);
     const [category, state] = selects();
     await choose(category!, "technical");
     expect(rows()).toBe(2);
@@ -152,6 +160,19 @@ describe("Prijave problema: pretinac operatera", () => {
     await settle();
     expect(text()).toContain("je promijenjeno");
     expect(button(t.markResolved)).toHaveLength(1);
+    expect(tile(t.tileTitles.received)).toBe("1");
+    expect(tile(t.tileTitles.resolved)).toBe("2");
+  });
+
+  it("redak nosi stanje riječju, a opis je čisti tekst; kraćeni popis to kaže i u retku brojeva", async () => {
+    stub(() => Response.json({ truncated: true, reports: [{ ...report(1, "course", "received"), description: "<img src=x> prvi redak\ndrugi" }] }));
+    await mount();
+    const [card] = cards();
+    expect(card!.textContent).toContain(t.stateNames.received);
+    expect(card!.textContent).toContain("<img src=x> prvi redak\ndrugi");
+    expect(card!.querySelector("img")).toBeNull();
+    expect(host!.textContent).toContain(t.tileTruncated);
+    await audit();
   });
 
   it("promjena uspije, a popis se ne osvježi: ishod ostaje, ista promjena se ne nudi ponovno dok popis nije svjež", async () => {
@@ -207,3 +228,4 @@ describe("Prijave problema: pretinac operatera", () => {
     await audit();
   });
 });
+

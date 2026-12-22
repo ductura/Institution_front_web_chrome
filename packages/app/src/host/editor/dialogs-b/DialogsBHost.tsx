@@ -7,7 +7,9 @@ import { OglButton, OglCheck, OglField, OglFoot, OglModal } from "@/components/e
 import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestFocusMode } from "../../../../../../src/components/editor/layout-prefs/focus-mode.ts";
 import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useScopeNote, useSelectionWords } from "../../../../../../src/components/editor/stats-note.ts";
 import { withSelfNote } from "../assist";
+import { selectedLabel } from "../status/status-model";
 import { docParts } from "../ogl-alati/doc-parts";
 import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
@@ -30,6 +32,9 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
   const counted = parts ? countWorkWords(parts.blocks, parts.footnotes) : null;
   const words = counted?.words ?? fallbackWords;
   const characters = counted?.chars ?? 0;
+  // The sample's status bar carries neither the assignment's scope nor the selection; the window says them (stats-note).
+  const scope = useScopeNote();
+  const selected = useSelectionWords();
   const go = (pos: number) => {
     onClose();
     if (!editor || editor.isDestroyed) return;
@@ -41,6 +46,8 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
       <div className={styles.box}>
         <strong>{t.stats.headline(nf.format(words))}</strong>
         <span>{t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}</span>
+        {scope === null ? null : <span>{scope}</span>}
+        {selectedLabel(selected) === null ? null : <span>{selectedLabel(selected)}</span>}
       </div>
       <p className={styles.note}><Glyph d={INFO} />{t.stats.note}</p>
       <ul className={styles.list}>

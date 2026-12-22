@@ -21,7 +21,7 @@ import ActionLogPage from "./ActionLogPage";
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-type Entry = { at: string; actorRole: string; action: string; subjectRole: null; outcome: string; actorName: string | null };
+type Entry = { at: string; actorRole: string; action: string; subjectRole: string | null; outcome: string; actorName: string | null };
 const entry = (n: number, over: Record<string, unknown> = {}): Entry => ({
   at: `2026-11-${String(10 + (n % 15)).padStart(2, "0")}T${String(8 + Math.floor(n / 15)).padStart(2, "0")}:00:00.000Z`,
   actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: `Osoba ${n}`, ...over,
@@ -53,8 +53,10 @@ async function show(next: Answer) {
   await settle();
 }
 const text = () => host!.textContent ?? "";
-const rowsCount = () => host!.querySelectorAll("tbody tr").length;
-const click = async (label: string) => { await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); await settle(); };
+const rowsCount = () => host!.querySelectorAll("ul li").length;
+const timeline = () => host!.querySelector(`[role='group'][aria-label="${t.table}"]`);
+const button = (label: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!;
+const click = async (label: string) => { await act(async () => { button(label).click(); }); await settle(); };
 const set = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true })); });
@@ -70,21 +72,21 @@ describe("ActionLogPage", () => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     await act(async () => { root!.render(h(ActionLogPage)); });
-    expect(host.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     expect(host.querySelector("[aria-busy='true']")).not.toBeNull();
   });
 
   it("prazno: kaže da nema radnji i nema filtara", async () => {
     await show(log([]));
     expect(text()).toContain(t.emptyTitle);
-    expect(host!.querySelector("form")).toBeNull();
+    expect(host!.querySelector("[role='search']")).toBeNull();
   });
 
   it("greška: poruka i ponovni pokušaj čita opet", async () => {
     let calls = 0;
     await show(async (url) => (calls++ === 0 ? Response.json({ error: "unavailable" }, { status: 503 }) : log([entry(1)])(url)));
     expect(text()).toContain(t.unavailable);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     await click(t.retry);
     expect(rowsCount()).toBe(1);
   });
@@ -92,7 +94,7 @@ describe("ActionLogPage", () => {
   it.each([401, 403])("odbijeno %s: kaže da nema ovlasti, bez tablice i bez ponovnog pokušaja", async (status) => {
     await show(async () => Response.json({ error: "forbidden" }, { status }));
     expect(text()).toContain(t.denied);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(false);
   });
 
@@ -100,14 +102,14 @@ describe("ActionLogPage", () => {
     await show(log([entry(1, { actorName: "Ana Primjerić" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })]));
     expect(text()).toContain("Ana Primjerić (administrator fakulteta)");
     expect(rowsCount()).toBe(2);
-    await set(field(t.filterRole), "operator");
+    await click(t.roleChoices.operator);
     expect(rowsCount()).toBe(1);
-    await set(field(t.filterRole), "");
+    await click(t.filterAll);
     await set(field(t.filterName), "primjeric");
     expect(rowsCount()).toBe(1);
     await set(field(t.filterName), "nitko");
     expect(text()).toContain(t.noMatchTitle);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(timeline()).toBeNull();
     await click(t.filterReset);
     expect(rowsCount()).toBe(2);
   });
@@ -156,9 +158,9 @@ describe("ActionLogPage", () => {
     expect(host!.innerHTML).not.toContain("brand_new_kind");
     await set(field(t.filterAction), "course_setting_changed");
     expect(rowsCount()).toBe(1);
-    expect(host!.querySelector("tbody")!.textContent).toContain("Postavka kolegija promijenjena");
+    expect(timeline()!.textContent).toContain("Postavka kolegija promijenjena");
     await set(field(t.filterAction), "");
-    expect(host!.querySelector("tbody")!.textContent).toContain(t.actions.other);
+    expect(timeline()!.textContent).toContain(t.actions.other);
   });
 
   it("ARH-S9d: filtar nudi sve imenovane vrste, i one kojih nema na stranici, a ne nudi općenitu", async () => {
@@ -175,17 +177,20 @@ describe("ActionLogPage", () => {
     let release = (_: Response) => {};
     let asked: URL | null = null;
     answer = (url) => new Promise<Response>((done) => { asked = url; release = done; });
-    const role = field(t.filterRole);
+    const role = button(t.roleChoices.institution_admin);
     role.focus();
-    await set(role, "institution_admin");
-    expect(host!.querySelector("table")!.getAttribute("aria-busy")).toBe("true");
+    await click(t.roleChoices.institution_admin);
+    expect(host!.querySelector("[aria-busy='true']")!.textContent).toBe(t.loading);
+    expect(timeline()).toBeNull();
+    // The chart above the filters stays, so the filter in use does not move.
+    expect(host!.querySelector("figure")).not.toBeNull();
     expect(text()).not.toContain("Ana Primjerić");
     expect(document.activeElement).toBe(role);
     const page = await log([entry(1, { actorName: "Ana Primjerić" })])(asked!);
     await act(async () => { release(page); });
     await settle();
     expect(text()).toContain("Ana Primjerić");
-    expect(document.activeElement).toBe(field(t.filterRole));
+    expect(document.activeElement).toBe(button(t.roleChoices.institution_admin));
   });
 
   it("ARH-S9d: zakašnjeli odgovor starog filtra ne zamjenjuje novi", async () => {
@@ -202,19 +207,19 @@ describe("ActionLogPage", () => {
     const older = await log(both)(urls[0]!);
     await act(async () => { waiting[0]!(older); });
     await settle();
-    expect(host!.querySelector("tbody")!.textContent).toContain(t.actions.hold_placed);
-    expect(host!.querySelector("tbody")!.textContent).not.toContain(t.actions.rule_published);
+    expect(timeline()!.textContent).toContain(t.actions.hold_placed);
+    expect(timeline()!.textContent).not.toContain(t.actions.rule_published);
   });
 
   it("ARH-S9d: greška pri promjeni filtra ostavlja filtre, a ponovni pokušaj čita isti filtar", async () => {
     const good = log([entry(1), entry(2, { actorRole: "operator" })]);
     await show(good);
     answer = async () => Response.json({ error: "unavailable" }, { status: 503 });
-    await set(field(t.filterRole), "operator");
+    await click(t.roleChoices.operator);
     expect(text()).toContain(t.unavailable);
+    expect(host!.querySelector("figure")).toBeNull();
     expect(text()).not.toContain(t.noMatchTitle);
-    expect(field(t.filterRole).value).toBe("operator");
-    answer = good;
+    expect(button(t.roleChoices.operator).getAttribute("aria-pressed")).toBe("true");
     // A second failure must not drop the focus to the page either.
     answer = async () => Response.json({ error: "unavailable" }, { status: 503 });
     await click(t.retry);
@@ -236,23 +241,6 @@ describe("ActionLogPage", () => {
     expect(calls).toBe(2);
     expect(rowsCount()).toBe(10);
     expect(text()).toContain("Prikazano 51–60 od 60");
-  });
-
-  it("ARH-S9d: iznad 50 radnji piše zašto nema razvrstavanja; do 50 ga ima i rečenice nema", async () => {
-    const sorting = () => host!.querySelectorAll("thead button").length;
-    const entries = Array.from({ length: 51 }, (_, n) => entry(n, n === 0 ? { action: "hold_placed" } : {}));
-    await show(log(entries));
-    expect(sorting()).toBe(0);
-    expect(text()).toContain(t.newestFirst);
-    await click(t.next);
-    expect(text()).toContain(t.newestFirst);
-    // The filter leaves exactly 50.
-    await set(field(t.filterAction), "rule_published");
-    expect(text()).toContain("od 50");
-    expect(sorting()).toBeGreaterThan(0);
-    expect(text()).not.toContain(t.newestFirst);
-    await set(field(t.filterName), "nitko");
-    expect(text()).not.toContain(t.newestFirst);
   });
 
   it("ARH-S9d: kad se dnevnik skrati, stranica koje više nema vraća na prvu", async () => {
@@ -283,6 +271,27 @@ describe("ActionLogPage", () => {
   it("ARH-S9d: vrsta koja nije kod (slobodan tekst) i dalje je izvan ugovora", async () => {
     await show(log([entry(1, { action: "Ana Ogledna" })]));
     expect(text()).toContain(t.unavailable);
+  });
+
+  it("popis po danima: najnovija radnja je prva, subjekt samo kad ga poslužitelj da", async () => {
+    await show(log([entry(1), entry(3, { actorName: "Ana Ogledna", action: "role_confirmed", subjectRole: "teacher" })]));
+    const items = [...host!.querySelectorAll("ul li")].map((li) => li.textContent ?? "");
+    expect(items[0]).toContain(`${t.subject}: nastavnik`);
+    expect(items[1]).not.toContain(t.subject);
+    expect(host!.querySelector("figure")?.textContent).toContain(t.perDay);
+    expect(text()).not.toContain(t.partNote);
+  });
+
+  it("graf prati filtre, a uz više od jedne stranice poslužitelja kaže da su rubni dani možda nepotpuni", async () => {
+    // One entry of the 51 has another kind, so that filter leaves exactly 50.
+    await show(log(Array.from({ length: 51 }, (_, n) => entry(n, n === 0 ? { action: "hold_placed" } : {}))));
+    expect(text()).toContain(t.partNote);
+    await set(field(t.filterAction), "rule_published");
+    expect(text()).toContain("od 50");
+    expect(host!.querySelector("figure")).not.toBeNull();
+    expect(text()).not.toContain(t.partNote);
+    await set(field(t.filterName), "nitko");
+    expect(host!.querySelector("figure")).toBeNull();
   });
 
   it("odgovor sa studentskim poljem izvan ugovora je 'nedostupno', ne prikaz", async () => {

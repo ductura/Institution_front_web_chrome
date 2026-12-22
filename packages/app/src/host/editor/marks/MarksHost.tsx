@@ -15,6 +15,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { adviceRanges } from "../hints/HintsHost";
@@ -297,6 +298,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // Prototype acad.js 46: a click on a link says where it goes, with "Otvori", "Uredi" and "Ukloni poveznicu".
   const [linkPick, setLinkPick] = useState<{ rect: ClickRect; href: string; from: number; to: number } | null>(null);
   const [linkEdit, setLinkEdit] = useState<{ from: number; to: number; href: string } | null>(null);
+  useEscLayer(pick !== null, () => setPick(null), { popover: true, returnTo: () => anchor.current });
+  useEscLayer(linkPick !== null, () => setLinkPick(null), { popover: true, returnTo: () => anchor.current });
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
   // ED-126: "Procjena stranica u rubu" from the view menu.
   const [pagesOn, setPagesOn] = useState(false);

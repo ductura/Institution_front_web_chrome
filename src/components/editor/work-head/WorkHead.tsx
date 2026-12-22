@@ -11,7 +11,7 @@ import { dialogOffered, requestDialog } from "../commands/dialog-request";
 import { goToStudentPage } from "../commands/palette-sample-a";
 import { requestSampleA, useSampleAOffered } from "../commands/sample-a-request";
 import { requestSubmitDialog } from "../commands/submit-dialog-event";
-import { requestWorkHistory, workHistoryOffered } from "../commands/work-history-event";
+import { requestWorkCompare, requestWorkHistory, workHistoryOffered } from "../commands/work-history-event";
 import { OGL_GLYPHS, type OglGlyph } from "../ogl-dialog/glyphs";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { InnerTitle, TitleRow } from "../panels/parts";
@@ -77,7 +77,7 @@ export function WorkHead({ assignmentId, title, readOnly = false }: WorkHeadProp
     { id: "planner", icon: "Target", run: () => { setOpen("planner"); } },
     { id: "history", icon: "History", run: history, hint: t.needsPage },
     { id: "changes", icon: "GitCompare", run: door(toolbarActionOffered("diff"), () => { requestToolbarAction("diff"); }), hint: t.needsPage },
-    { id: "compare", icon: "Columns2", run: history, hint: t.needsPage },
+    { id: "compare", icon: "Columns2", run: door(workHistoryOffered(), () => { requestWorkCompare(); }), hint: t.needsPage },
     { id: "origin", icon: "FileClock", run: () => { setOpen("origin"); } },
     { id: "minutes", icon: "NotebookPen", run: () => { setOpen("minutes"); } },
     { id: "templates", icon: "BookCopy", run: () => { setOpen("templates"); } },
