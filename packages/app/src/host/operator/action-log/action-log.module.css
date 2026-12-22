@@ -1,0 +1,87 @@
+/* OP-EKRAN-DNEVNIK: layout only; the card, the fields, the capsule and the chart are @ductura/ui's. */
+.filters {
+  display: grid;
+  gap: var(--space-4, 16px);
+  justify-items: start;
+}
+
+.roles {
+  display: grid;
+  gap: var(--space-1, 4px);
+  justify-items: start;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* A narrow screen scrolls the capsule inside itself, never the page. */
+.capsule {
+  display: flex;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  padding: var(--space-1, 4px);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+  gap: var(--space-4, 16px);
+  inline-size: 100%;
+}
+
+/* One action per row, newest first; a hairline between rows, no coloured edge. */
+.timeline {
+  list-style: none;
+  margin: var(--space-4, 16px) 0;
+  padding: 0;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(11rem, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1, 4px) var(--space-4, 16px);
+  padding-block: var(--space-3, 12px);
+  border-block-end: 1px solid var(--rule);
+}
+
+.timeline li:last-child { border-block-end: 0; }
+
+.timeline time {
+  grid-row: span 3;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.action { font-weight: 600; }
+
+.who {
+  grid-column: 2;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+
+.chart {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin-block-start: var(--space-4, 16px);
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 640px) {
+  .timeline li { grid-template-columns: minmax(0, 1fr); }
+  .timeline time { grid-row: auto; }
+  .who { grid-column: 1; }
+}
