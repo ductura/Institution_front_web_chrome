@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PAGES, PROBLEM_REPORTS, type Page } from "../../../routes";
 import { HostContext } from "../../context";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { problemReportsMessages as t } from "./messages.hr";
 import ProblemReportsPage from "./ProblemReportsPage";
 
@@ -23,6 +24,8 @@ const report = (n: number, category: "technical" | "account" | "course", status:
   createdAt: `2026-12-0${n}T09:00:00.000Z`, status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
 });
 const demo = { truncated: false, reports: [report(1, "technical", "received"), report(2, "account", "received"), report(3, "technical", "resolved")] };
+const changed = { reference: "PR-00000000A2", status: "resolved", statusChangedAt: "2026-12-05T08:00:00.000Z" };
+const resolved = { ...demo, reports: demo.reports.map((r) => (r.reference === changed.reference ? { ...r, ...changed } : r)) };
 const incident = { incidentId: "0b0d7a52-1111-4222-8333-444455556666", institutionId: null, alarmId: null, state: "investigating", publicMessage: null, openedAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-12-01T09:00:00.000Z", resolvedAt: null };
 
 /** Answers each request by method and path; records "METHOD path". */
@@ -83,26 +86,28 @@ describe("Prijave problema: pretinac operatera", () => {
     await click(t.escalate);
     expect(calls).toEqual(["GET /api/v1/problem-reports"]);
     expect(text()).toContain(t.confirmTitle);
-    await click(t.confirmCancel);
+    await click(actionsHr.cancel);
     expect(calls).toEqual(["GET /api/v1/problem-reports"]);
     await escalate();
-    expect(calls).toEqual(["GET /api/v1/problem-reports", "POST /api/v1/ops/incidents"]);
+    expect(calls).toEqual(["GET /api/v1/problem-reports", "POST /api/v1/ops/incidents", "GET /api/v1/problem-reports"]);
     expect(text()).toContain("je eskalirana u incident");
     expect(document.activeElement?.textContent).toContain("je eskalirana u incident");
     expect(rows()).toBe(3);
+    expect(button(t.escalate)).toHaveLength(2);
   });
 
   it("odbijena i neuspjela eskalacija ne javljaju uspjeh", async () => {
     stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({}, { status: 403 }));
     await mount();
     await escalate();
-    expect(text()).toContain("Nemate ovlasti za otvaranje incidenta");
+    expect(host!.querySelector("dialog[open] [role='alert']")?.textContent).toContain(actionsHr.refused.denied);
     expect(text()).not.toContain("je eskalirana");
     act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
     stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 500 }));
     await mount();
     await escalate();
-    expect(host!.querySelector("dialog [role='alert']")?.textContent).toContain("Nije potvrđeno je li incident");
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+    expect(document.activeElement?.textContent).toContain(actionsHr.unconfirmed);
     expect(text()).not.toContain("je eskalirana");
     expect(text()).not.toContain("nije otvoren");
   });
@@ -111,9 +116,10 @@ describe("Prijave problema: pretinac operatera", () => {
     stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({ error: "unavailable" }, { status: 503 }));
     await mount();
     await click(t.markResolved);
-    expect(text()).toContain("Nije potvrđeno je li stanje prijave");
-    expect(text()).not.toContain("nije promijenjeno");
-    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+    expect(text()).toContain(actionsHr.unconfirmed);
+    expect(text()).not.toContain("nije upisana");
+    expect(text()).not.toContain("je promijenjeno");
+    expect(document.activeElement?.querySelector("[role='status']")?.textContent).toBe(actionsHr.unconfirmed);
     expect(button(t.markResolved)).toHaveLength(2);
   });
 
@@ -125,22 +131,57 @@ describe("Prijave problema: pretinac operatera", () => {
     await mount();
     await click(t.markResolved);
     expect(text()).toContain("više ne postoji");
-    expect(text()).not.toContain("Popis je ponovno učitan");
+    expect(text()).not.toContain(actionsHr.reloaded);
     expect(rows()).toBe(3);
-    expect(text()).toContain(t.rereadFailed);
-    await click(t.refresh);
-    expect(text()).not.toContain(t.rereadFailed);
+    expect(text()).toContain(actionsHr.stale);
+    await click(actionsHr.reload);
+    expect(text()).not.toContain(actionsHr.stale);
     expect(rows()).toBe(3);
   });
 
   it("promjena stanja pokazuje novo stanje tek nakon odgovora", async () => {
-    stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({ reference: "PR-00000000A2", status: "resolved", statusChangedAt: "2026-12-05T08:00:00.000Z" }));
+    let written = false;
+    stub((key) => {
+      if (key.startsWith("GET")) return Response.json(written ? resolved : demo);
+      written = true;
+      return Response.json(changed);
+    });
     await mount();
     expect(button(t.markResolved)).toHaveLength(2);
     await act(async () => { button(t.markResolved)[0]!.click(); });
     await settle();
     expect(text()).toContain("je promijenjeno");
     expect(button(t.markResolved)).toHaveLength(1);
+  });
+
+  it("promjena uspije, a popis se ne osvježi: ishod ostaje, ista promjena se ne nudi ponovno dok popis nije svjež", async () => {
+    let reads = 0;
+    const calls = stub((key) => {
+      if (!key.startsWith("GET")) return Response.json(changed);
+      reads += 1;
+      return reads === 1 ? Response.json(demo) : reads === 2 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json(resolved);
+    });
+    await mount();
+    await click(t.markResolved);
+    expect(text()).toContain("je promijenjeno");
+    expect(text()).toContain(actionsHr.stale);
+    expect(rows()).toBe(3);
+    expect(button(t.markResolved)).toHaveLength(1);
+    expect(button(t.markReceived)).toHaveLength(1);
+    await click(actionsHr.reload);
+    expect(button(t.markResolved)).toHaveLength(1);
+    expect(button(t.markReceived)).toHaveLength(2);
+    expect(calls.filter((key) => key.startsWith("POST"))).toHaveLength(1);
+  });
+
+  it("403 zbog drugog koraka ne govori da nema prava, ni za promjenu ni za eskalaciju", async () => {
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({ error: "forbidden", reason: "second_factor_required" }, { status: 403 }));
+    await mount();
+    await click(t.markResolved);
+    expect(text()).toContain(actionsHr.refused.secondFactor);
+    await escalate();
+    expect(host!.querySelector("dialog[open] [role='alert']")?.textContent).toContain(actionsHr.refused.secondFactor);
+    expect(text()).not.toContain("Nemate");
   });
 
   it("stanja: učitavanje, prazno, greška i odbijeno nisu isto što i 'nema podataka'", async () => {
