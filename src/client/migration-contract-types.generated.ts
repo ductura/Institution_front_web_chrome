@@ -114,6 +114,7 @@
 // institution.admin-actions-second.page.get, institution.operator-actions-second.get, ops.operator-actions-second.get (every kind of action the log holds, new) from Institution_server 08f0bf2f (API 1.433.0). No page reads them yet.
 // Faza 3: work.review-second.post from Institution_server 7e5e10678 (API 1.430.0).
 // ARH-C1: teacher.work-rubric-mark-for-draft.put from Institution_server 08f0bf2f (API 1.433.0).
+// student.text-check-config.get (description of citationStyle) from Institution_server f22aa131 (API 1.435.0). The shape of the answer is unchanged.
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
