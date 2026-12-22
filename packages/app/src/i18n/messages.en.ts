@@ -324,6 +324,12 @@ export const exercisePublicationEn = {
   published: "Feedback published.",
   conflict: "The criteria have changed. Reload them before publishing.",
   unavailable: "Feedback publication is unavailable right now. Please try again.",
+  unconfirmed: "It is not confirmed whether the student can see the feedback. Reload the page before publishing again.",
+  confirmTitle: "What the student will see",
+  confirmNoLevels: "No levels.",
+  confirmNoText: "No feedback text.",
+  confirmSend: "Publish to the student",
+  cancel: "Cancel",
   invalid: "Check the selected levels and the feedback text.",
   signedOut: "Your sign-in has expired. Sign in again.",
   notFound: "Feedback publication is no longer available for this work.",
@@ -494,6 +500,7 @@ export const interviewSuggestEn: InterviewSuggestMessages = {
   notFound: "The work was not found.",
   failed: "The suggestion is not available right now. Try again or add a question yourself.",
   saveFailed: "The question was not saved on the server. Try again.",
+  saveUnconfirmed: "It is not confirmed whether the question was saved on the server. Check the list of questions before you try again.",
 };
 
 export const publishedAssessmentEn = {

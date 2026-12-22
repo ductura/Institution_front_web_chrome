@@ -38,7 +38,7 @@ type Mode =
 type Feedback = { error: boolean; label: string } | null;
 
 const failureText = (kind: Failure): string =>
-  kind === "signedOut" ? text.signedOut : kind === "notFound" ? text.notFound : text.unavailable;
+  kind === "signedOut" ? text.signedOut : kind === "notFound" ? text.notFound : kind === "unconfirmed" ? text.unconfirmed : text.unavailable;
 
 /** The form of one draft: title and questions, nothing is sent until "Spremi upitnik". */
 export function DraftForm({ draft, onChange, problem, busy }: {
@@ -224,7 +224,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       const result = id === null ? await port.create(courseId, checked.value) : await port.change(id, checked.value);
       if (result.kind !== "ready") {
         if (result.kind === "signedOut") onSignedOut();
-        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : text.saveUnavailable });
+        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : result.kind === "unconfirmed" ? text.unconfirmed : text.saveUnavailable });
         return;
       }
       setMode({ kind: "list" });

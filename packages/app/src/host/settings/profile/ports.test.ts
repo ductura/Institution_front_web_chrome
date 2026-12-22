@@ -35,7 +35,7 @@ describe("stanje (profile.presence)", () => {
   });
   it("odbijanje i pad su zasebna stanja; krivu riječ u odgovoru ne prikazuje kao stanje", async () => {
     expect(await presencePort({ baseUrl: base, fetchImpl: answering(vector("profile.presence.put", "unauthorized")) }).save("busy")).toEqual({ kind: "signedOut" });
-    expect(await presencePort({ baseUrl: base, fetchImpl: answering(vector("profile.presence.put", "unavailable")) }).save("busy")).toEqual({ kind: "failed" });
+    expect(await presencePort({ baseUrl: base, fetchImpl: answering(vector("profile.presence.put", "unavailable")) }).save("busy")).toEqual({ kind: "unconfirmed" });
     expect(await presencePort({ baseUrl: base, fetchImpl: answering({ status: 200, contentType: "application/json", body: { status: "online" } }) }).save("busy")).toEqual({ kind: "saved", status: "online" });
     expect(presenceOf("offline")).toBeUndefined();
     expect(presenceOf(undefined)).toBeUndefined();
@@ -77,7 +77,7 @@ describe("slika (me.profile-photo)", () => {
     expect(sent[0]).toMatchObject({ method: "PUT", url: `${base}/api/v1/me/profile-photo`, body: JSON.stringify({ imageBase64: "iVBORw0KGgo=" }) });
     expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.put", "svg-refused")) }).save("PHN2Zz4=")).toEqual({ kind: "refused" });
     expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.put", "not-an-image")) }).save("aGVsbG8=")).toEqual({ kind: "refused" });
-    expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.put", "unavailable")) }).save("iVBORw0KGgo=")).toEqual({ kind: "failed" });
+    expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.put", "unavailable")) }).save("iVBORw0KGgo=")).toEqual({ kind: "unconfirmed" });
     expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.put", "unauthorized")) }).save("iVBORw0KGgo=")).toEqual({ kind: "signedOut" });
   });
   it("briše sliku; 401 i 503 nisu uspjeh", async () => {
@@ -85,6 +85,6 @@ describe("slika (me.profile-photo)", () => {
     expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.delete", "removed"), sent) }).remove()).toEqual({ kind: "removed" });
     expect(sent[0]).toMatchObject({ method: "DELETE", url: `${base}/api/v1/me/profile-photo` });
     expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.delete", "unauthorized")) }).remove()).toEqual({ kind: "signedOut" });
-    expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.delete", "unavailable")) }).remove()).toEqual({ kind: "failed" });
+    expect(await photoPort({ baseUrl: base, fetchImpl: answering(vector("me.profile-photo.delete", "unavailable")) }).remove()).toEqual({ kind: "unconfirmed" });
   });
 });

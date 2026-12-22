@@ -74,7 +74,7 @@ describe("AssessmentPublication", () => {
     await act(async () => { button("Objavi studentu")!.click(); });
     await settle();
     expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("nije potvrđena");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li objava zapisana");
   });
 
   it("a text over the limit is refused with a message and nothing is sent", async () => {

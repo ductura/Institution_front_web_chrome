@@ -7,6 +7,7 @@ import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "@/components/shell/nav";
 
 import { useHost } from "../../context";
+import { writeOutcome } from "../../shared/actions/write-outcome";
 import { declarationQuestionHr as t } from "./messages.hr";
 
 type Call = ReturnType<typeof createApi>;
@@ -15,7 +16,7 @@ type Call = ReturnType<typeof createApi>;
 export const DECLARATION_QUESTION_MAX_CHARS = 500;
 
 export type QuestionProblem = "tooLong" | "invalid";
-export type QuestionOutcome = "saved" | "none" | "signedOut" | "invalid" | "failed";
+export type QuestionOutcome = "saved" | "none" | "signedOut" | "invalid" | "failed" | "unconfirmed";
 export type QuestionRead = { kind: "ready"; question: string | null } | { kind: "signedOut" | "unavailable" };
 
 const codePoints = (text: string) => Array.from(text).length;
@@ -57,10 +58,11 @@ export async function saveQuestion(call: Call, assignmentId: string, text: strin
   if (checkQuestion(text) !== null) return "invalid";
   try {
     const result = await call("teacher.declaration-question.put", { params: { assignmentId }, query: undefined, body: { question } });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : result.status === 422 ? "invalid" : "failed";
-    return result.body.question === question ? "saved" : "failed";
+    return result.body.question === question ? "saved" : "unconfirmed";
   } catch {
-    return "failed";
+    return "unconfirmed";
   }
 }
 
@@ -111,7 +113,7 @@ export function QuestionLive({ assignmentId, client }: { assignmentId: string; c
     setBusy(false);
     if (outcome === "signedOut") return goToSignIn(appHref(base, here));
     if (outcome === "saved") { const next = normalizeQuestion(text) ?? ""; setSaved(next); setText(next); setNote({ tone: "status", text: t.live.saved }); return; }
-    setNote({ tone: "alert", text: outcome === "invalid" ? t.live.invalid : t.live.notSaved });
+    setNote({ tone: "alert", text: outcome === "invalid" ? t.live.invalid : outcome === "unconfirmed" ? t.live.unconfirmed : t.live.notSaved });
   }
 
   if (read === null) return <p role="status" className="meta">{t.live.loading}</p>;

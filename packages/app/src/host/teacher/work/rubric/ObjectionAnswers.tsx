@@ -78,6 +78,7 @@ export function ObjectionAnswers({ documentId, call, correctedPublicationId, onS
       case "invalid": patch(o.id, { busy: false, message: { tone: "alert", body: t.invalid } }); break;
       case "signedOut": patch(o.id, { busy: false, message: { tone: "alert", body: t.signedOut } }); onSessionEnd?.(); break;
       case "forbidden": case "notFound": setList({ kind: outcome.kind }); break;
+      case "unconfirmed": patch(o.id, { busy: false, message: { tone: "alert", body: t.unconfirmed } }); break;
       default: patch(o.id, { busy: false, message: { tone: "alert", body: t.failed } });
     }
   };

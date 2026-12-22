@@ -32,6 +32,12 @@ export const exercisePublicationHr = {
   published: "Objava je potvrđena.",
   conflict: "Kriteriji su izmijenjeni. Ponovno ih učitajte prije objave.",
   unavailable: "Objava trenutačno nije dostupna. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno vidi li student objavu. Prije nove objave osvježite stranicu.",
+  confirmTitle: "Što će student vidjeti",
+  confirmNoLevels: "Bez razina.",
+  confirmNoText: "Bez povratne informacije.",
+  confirmSend: "Objavi studentu",
+  cancel: "Odustani",
   invalid: "Provjerite odabrane razine i tekst povratne informacije.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
@@ -62,7 +68,8 @@ export const assessmentPublicationHr = {
   working: "Objava je u tijeku.",
   conflict: "Kriteriji su u međuvremenu izmijenjeni. Ponovno učitajte kriterije prije objave.",
   invalid: "Provjerite odabrane razine i tekst obrazloženja.",
-  unavailable: "Objava nije potvrđena na poslužitelju. Pokušajte ponovno.",
+  unavailable: "Objava nije zapisana na poslužitelju. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li objava zapisana na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
 } as const;
@@ -134,4 +141,5 @@ export const objectionAnswerHr = {
   conflict: "Stanje prigovora se promijenilo. Prikaz je osvježen; provjerite pa pokušajte ponovno.",
   invalid: "Provjerite tekst odgovora: ne smije biti prazan ni predug. Ispravak mora biti novija objava ovog rada.",
   failed: "Odgovor nije zabilježen na poslužitelju. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li odgovor zabilježen na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
 } as const;

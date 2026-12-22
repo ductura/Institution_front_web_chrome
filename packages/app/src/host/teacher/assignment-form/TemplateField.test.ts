@@ -34,15 +34,17 @@ describe("saveTemplate (teacher.assignment-template.put)", () => {
     const call = callOf(() => ({ ok: true, status: 200, body: { useInstitutionTemplate: true, version: 3 } }));
     expect(await saveTemplate(call, "a1", true)).toBe("saved");
     expect(call).toHaveBeenCalledWith("teacher.assignment-template.put", { params: { assignmentId: "a1" }, query: undefined, body: { useInstitutionTemplate: true } });
-    expect(await saveTemplate(callOf(() => ({ ok: true, status: 200, body: { useInstitutionTemplate: true, version: null } })), "a1", true)).toBe("failed");
-    expect(await saveTemplate(callOf(() => ({ ok: true, status: 200, body: { useInstitutionTemplate: false, version: null } })), "a1", true)).toBe("failed");
+    expect(await saveTemplate(callOf(() => ({ ok: true, status: 200, body: { useInstitutionTemplate: true, version: null } })), "a1", true)).toBe("unconfirmed");
+    expect(await saveTemplate(callOf(() => ({ ok: true, status: 200, body: { useInstitutionTemplate: false, version: null } })), "a1", true)).toBe("unconfirmed");
   });
   it("maps refusals: 401, 409, someone else's assignment (404) and a thrown call", async () => {
     const refuse = (status: number) => callOf(() => ({ ok: false, status, code: "x" }));
     expect(await saveTemplate(refuse(401), "a1", true)).toBe("signedOut");
     expect(await saveTemplate(refuse(409), "a1", true)).toBe("conflict");
     expect(await saveTemplate(refuse(404), "other", true)).toBe("failed");
-    expect(await saveTemplate(callOf(() => { throw new Error("offline"); }), "a1", true)).toBe("failed");
+    expect(await saveTemplate(callOf(() => { throw new Error("offline"); }), "a1", true)).toBe("unconfirmed");
+    expect(await saveTemplate(refuse(503), "a1", true)).toBe("unconfirmed");
+    expect(await saveTemplate(refuse(429), "a1", true)).toBe("failed");
   });
 });
 

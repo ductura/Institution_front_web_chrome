@@ -98,7 +98,10 @@ describe("port", () => {
     expect(await answer(409)).toBe("conflict");
     expect(await answer(422)).toBe("invalid");
     expect(await answer(401)).toBe("signedOut");
-    expect(await answer(500)).toBe("unavailable");
+    expect(await answer(429)).toBe("unavailable");
+    expect(await answer(500)).toBe("unconfirmed");
+    const lost = transport(() => { throw new TypeError("network"); });
+    expect(await exclusionsPort({ baseUrl: ORIGIN, fetchImpl: lost }).restore(DOCUMENT, ACTIVE.exclusionId, "x")).toBe("unconfirmed");
   });
 
   it("posts the restoration with its own text to the exclusion's route", async () => {

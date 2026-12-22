@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // WEB-V16-TEMA-MENTOR: the mentor's decision on a thesis topic. Invented data only.
 import { act, createElement as h } from "react";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,9 @@ import { parseTopic, readTopic, type Call, type TopicValue } from "./read";
 import { section, TopicMentorView } from "./section";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no modal dialog.
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 
 const v = (version: number) => ({ version, title: `Ogledna tema ${version}`, summary: "Ogledni sažetak.", proposedAt: "2026-03-01T10:00:00Z" });
 const wire = (state: TopicValue["state"] = "proposed", version = 2) => ({
@@ -62,6 +66,11 @@ describe("rules", () => {
     expect(await decide(call, "d7", "mentor", topic("approved", 3), "returned", "  Suziti temu. ")).toBe("saved");
     expect(call).toHaveBeenLastCalledWith("work.thesis-topic-decision.post", { params: { documentId: "d7" }, query: undefined, body: { version: 3, decision: "returned", comment: "Suziti temu." } });
   });
+  it("only a sure refusal says 'not written'; an answer that does not tell is unknown", async () => {
+    const answers = [[{ status: 429, code: "x" }, "refused"], [{ status: 413, code: "x" }, "refused"], [{ status: 0, code: "client_rejected" }, "refused"],
+      [{ status: 0, code: "unexpected" }, "unknown"], [{ status: 503, code: "x" }, "unknown"]] as const;
+    for (const [answer, out] of answers) expect(await decide(fake(() => ({ ok: false, ...answer })), "d1", "mentor", topic(), "approved", "")).toBe(out);
+  });
   it("server answers map to messages: 403, 404, 409 (stale version), 422 and a thrown call", async () => {
     for (const [status, out] of [[401, "signedOut"], [403, "forbidden"], [404, "notFound"], [409, "conflict"], [422, "invalid"], [500, "unknown"]] as const) {
       expect(await decide(fake(() => fail(status)), "d1", "mentor", topic(), "approved", "")).toBe(out);
@@ -90,6 +99,13 @@ function type(el: HTMLElement, value: string) {
   });
 }
 
+/** Opens the question and confirms it. */
+const decideWith = async (el: HTMLElement, open: string, confirm: string) => {
+  await act(async () => { button(el, open)!.click(); });
+  await act(async () => { button(el, confirm)!.click(); });
+  await flush();
+};
+
 describe("view", () => {
   it("the student sees the topic and its history but has no controls", () => {
     const el = mount("student", topic(), fake(() => ok(wire())));
@@ -109,16 +125,14 @@ describe("view", () => {
   it("a decision on an old version (409) refreshes the view to the newer version", async () => {
     const call = fake((id) => (id === "work.thesis-topic-decision.post" ? fail(409) : ok(wire("proposed", 3))));
     const el = mount("mentor", topic("proposed", 2), call);
-    await act(async () => { button(el, topicMentorHr.approve)!.click(); });
-    await flush();
+    await decideWith(el, topicMentorHr.approve, topicMentorHr.approveConfirm);
     expect(el.textContent).toContain(topicMentorHr.conflict);
     expect(el.textContent).toContain("Ogledna tema 3");
   });
   it("a decision answered with 404 reloads the section so the frame can hide it", async () => {
     const reload = vi.fn();
     const el = mount("mentor", topic(), fake(() => fail(404)), reload);
-    await act(async () => { button(el, topicMentorHr.approve)!.click(); });
-    await flush();
+    await decideWith(el, topicMentorHr.approve, topicMentorHr.approveConfirm);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(el.textContent).toContain(topicMentorHr.notFound);
   });
@@ -128,11 +142,40 @@ describe("view", () => {
     const el = mount("mentor", topic("approved", 2), call);
     expect(button(el, topicMentorHr.approve)).toBeUndefined();
     type(el, "Suziti temu.");
-    await act(async () => { button(el, topicMentorHr.returnApproved)!.click(); });
-    await flush();
+    await decideWith(el, topicMentorHr.returnApproved, topicMentorHr.returnConfirm);
     expect(el.textContent).toContain(topicMentorHr.saved);
     expect(el.textContent).toContain(topicMentorHr.states.returned);
     expect(el.querySelector("[data-testid=topic-controls]")).toBeNull();
+  });
+  it("approving and returning send nothing before the question is confirmed, and nothing when it is cancelled", async () => {
+    const call = fake(() => ok(wire("proposed")));
+    const el = mount("mentor", topic(), call);
+    type(el, "Suziti temu.");
+    for (const [open, title] of [[topicMentorHr.approve, topicMentorHr.approveTitle], [topicMentorHr.returnForRework, topicMentorHr.returnTitle]] as const) {
+      await act(async () => { button(el, open)!.click(); });
+      expect(el.querySelector("dialog")?.textContent).toContain(title);
+      await act(async () => { button(el, topicMentorHr.cancel)!.click(); });
+      expect(el.querySelector("dialog")).toBeNull();
+    }
+    expect(call).not.toHaveBeenCalled();
+  });
+  it("when the read after a decision fails, the message and the last view stay; the view can be read again", async () => {
+    let down = true;
+    const reload = vi.fn();
+    const approved = { ...wire("approved"), decision: { version: 1, decision: "approved", comment: null, decidedAt: "2026-03-05T09:00:00Z" } };
+    const call = fake((id) => (id === "work.thesis-topic-decision.post" ? ok({}) : down ? fail(503) : ok(approved)));
+    const el = mount("mentor", topic(), call, reload);
+    await decideWith(el, topicMentorHr.approve, topicMentorHr.approveConfirm);
+    expect(el.textContent).toContain(topicMentorHr.saved);
+    expect(el.textContent).toContain("Ogledna tema 1");
+    expect(el.textContent).toContain(actionsHr.stale);
+    expect(reload).not.toHaveBeenCalled();
+    down = false;
+    await act(async () => { button(el, actionsHr.reload)!.click(); });
+    await flush();
+    expect(el.textContent).not.toContain(actionsHr.stale);
+    expect(el.textContent).toContain(topicMentorHr.states.approved);
+    expect(el.textContent).toContain(topicMentorHr.saved);
   });
 });
 
