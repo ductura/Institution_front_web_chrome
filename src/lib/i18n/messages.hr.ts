@@ -1244,7 +1244,7 @@ export const hr = {
       note: "Zadnja prijava preko AAI@EduHr dala im je pravo nastavnika. Uloga počinje tek kad je potvrdite.",
       empty: "Nitko ne čeka potvrdu uloge.",
       emptyNote: "Osoba se pojavi ovdje nakon prijave preko AAI@EduHr koja joj da pravo nastavnika na ovoj ustanovi.",
-      revokedOn: "uloga opozvana",
+      revokedOn: "Uloga opozvana",
     },
     confirmed: {
       heading: "Potvrđeni nastavnici",

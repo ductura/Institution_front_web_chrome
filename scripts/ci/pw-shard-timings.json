@@ -218,6 +218,7 @@
   "e2e/teacher-work.spec.ts": 160800,
   "e2e/toolbar-targets.spec.ts": 44433,
   "e2e/usage-metrics.spec.ts": 14567,
+  "e2e/ustanova-imenovanja.spec.ts": 6200,
   "e2e/ustanova-novi-kolegij.spec.ts": 35767,
   "e2e/val15-razlika.spec.ts": 56833,
   "e2e/val16-razlika.spec.ts": 68967,
