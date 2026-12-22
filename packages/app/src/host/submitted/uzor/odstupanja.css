@@ -1,0 +1,4 @@
+/* Svijetla tema iz #2914: glavni gumb nije zlatan. */
+:root[data-theme=light]{--btn:var(--cta-fill);--btn-hover:var(--cta-fill-hover);--btn-text:var(--cta-fill-ink)}
+/* Razdjelnik u zaglavlju: ista siva crta 1 px, kao pozadina umjesto lijevog obruba (crta-lint). */
+.fr-brand i{width:1px;background:var(--line2)}
