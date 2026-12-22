@@ -16,7 +16,7 @@ import { appHref } from "../../../../../src/components/shell/nav.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
 import { editorWorkRead, frameFailureOf } from "../../../../../src/components/editor/EditorPage.read.ts";
 import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.tsx";
-import { browserOfflineDeps, frameOf, offlineFrame, rememberFrame } from "../../../../../src/components/editor/offline-open.ts";
+import { browserOfflineDeps, forgetFrame, frameOf, offlineFrame, rememberFrame } from "../../../../../src/components/editor/offline-open.ts";
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
@@ -24,9 +24,10 @@ import { StudentReplayLink } from "../editor/StudentReplayLink";
 import WorkspaceTopBar, { TopBarEndSlot } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
-import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
+import { openingView, type StudentView } from "../editor/opening/opening-view";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
-import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
+import { WorksDialog } from "./works-dialog/WorksDialog";
+import { editorFrame, frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
 import { PracticeBadge, SaveState } from "@ductura/ui";
@@ -119,11 +120,11 @@ import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, mo
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
 const openStyleDialog = () => { requestSampleA("style"); };
-const UNREACHED = { ok: false, status: 0 } as const;
+const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
-  if (variant === "predano") {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
+  if (variant === "submission") {
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
@@ -132,7 +133,7 @@ function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: strin
     );
   }
   // WEB-2105: E-7 `prazno`: the empty sheet with its placeholder, and the way to start (the server decides).
-  if (variant === "prazno") {
+  if (variant === "start") {
     return (
       <>
         <SheetNote>{workText.notStarted}</SheetNote>
@@ -142,7 +143,7 @@ function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: strin
     );
   }
   // S-07 (E4): the read failed: the cause in a role=alert frame in the error colour, "Pokušaj ponovno" under it.
-  if (variant === "greska") {
+  if (variant === "unavailable") {
     return (
       <>
         <SheetAlert><p>{t.student.unavailable}</p></SheetAlert>
@@ -197,30 +198,36 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     if (attempt > 0) setShown({ kind: "loading" });
     const here = appHref(base, `/student/radni-prostor/${assignmentId}`);
     void (async () => {
-      const client = withMentoredAssignments(createApi());
-      const [assignmentsAnswer, workAnswer, wordRange] = await Promise.all([
+      const client = createApi();
+      const [courses, mentored, workAnswer, wordRange] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
+        client("student.mentored-assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
         readWordRange(assignmentId),
       ]);
       if (!live) return;
       // ED-OFFLINE-OTVORI: no network at all, so a work this person already opened here mounts from its kept frame.
       const offline = browserOfflineDeps();
-      const kept = frameFailureOf(assignmentsAnswer, workAnswer) === "offline" ? offlineFrame(assignmentId, offline) : null;
+      const source = frameSource(assignmentId, courses, mentored, workAnswer);
+      const assignmentsAnswer = source.assignments;
+      const kept = source.offline ? editorFrame(offlineFrame(assignmentId, offline)) : null;
       const assignments = kept === null ? assignmentsAnswer : { ok: true, status: 200, body: kept.assignments } as const;
       const work = kept === null ? workAnswer : { ok: true, status: 200, body: kept.work } as const;
-      const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
+      const read = editorWorkRead(assignmentId, assignments, work, { refusals: true });
       if (read.kind === "ready" && kept === null && assignmentsAnswer.ok && workAnswer.ok) {
         rememberFrame(assignmentId, frameOf(assignmentId, assignmentsAnswer.body, workAnswer.body), offline);
+      } else if (source.notice || source.submitted || read.kind === "signedOut" || read.kind === "denied" || read.kind === "notFound") {
+        // A later total outage must not reopen an obsolete in-progress frame.
+        forgetFrame(assignmentId, offline);
       }
       if (read.kind === "signedOut") return goToSignIn(here);
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst" || (read.kind === "unavailable" && source.notice)) return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       // Design alignment 27. 11. 2026. (A3): a 403 is not a read error; the heading and the way back to one's own space.
       if (read.kind === "denied") {
         return setShown({ kind: "page", node: <div className="page"><DeniedState title={t.access.deniedTitle} backLabel={t.access.backToOwn} backHref={appHref(base, "/")} /></div> });
       }
-      const frame = workspaceFrame(read, undefined, { kind: "ready", wordRange });
+      const frame = openingView({ role: "student", read, wordRange });
       const useBeforeCount = beforeSubmissionFor(assignmentId);
       const title = read.kind === "ready" ? read.title : null;
       setName(title);
@@ -231,16 +238,16 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
         context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska" || frame.variant === "prazno"}
-        inertReason={frame.variant === "prazno" ? workText.notStarted : undefined} compact={frame.variant === "puno"}
+        readOnly={frame.view === "submission"} inert={frame.view === "unavailable" || frame.view === "start"}
+        inertReason={frame.view === "start" ? workText.notStarted : undefined} compact={frame.view === "draft"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
-        useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
+        useBeforeCount={frame.view === "draft" ? useBeforeCount : undefined} />;
       // WEB-2136: "samo naslovi" and panel widths, only where the panels are (the full editor). ED-MENTOR-POGLED:
       // the mentor's view is the top bar's "Mentor" on this page, not a separate route.
-      const studentReplay = frame.variant === "puno" && kind === "text" && !spreadsheet && kept === null
+      const studentReplay = frame.view === "draft" && kind === "text" && !spreadsheet && kept === null
         ? `${here}/reprodukcija` : undefined;
-      const topBar = frame.variant !== "greska" && kind === "text" && !spreadsheet
-        ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}>
+      const topBar = frame.view !== "unavailable" && kind === "text" && !spreadsheet
+        ? <ShellView editable={frame.view === "draft"} historyAvailable={frame.view === "draft"}>
             <TopBarEndSlot.Provider value={studentReplay ? <StudentReplayLink href={studentReplay} /> : null}>
               {bar}
             </TopBarEndSlot.Provider>
@@ -255,13 +262,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
       // WEB-V14-SHEET-PAGE: a spreadsheet work (`workKind ?? documentKind`) opens the grid; the slides branch below is unchanged.
-      if (read.kind === "ready" && frame.variant === "puno" && spreadsheet) {
+      if (read.kind === "ready" && frame.view === "draft" && spreadsheet) {
         return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
-      if (read.kind === "ready" && frame.variant === "puno" && kind !== "text") {
+      if (read.kind === "ready" && frame.view === "draft" && kind !== "text") {
         return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
-      if (read.kind === "ready" && frame.variant === "puno") {
+      if (read.kind === "ready" && frame.view === "draft") {
         const feed = studentFeed();
         // Only a fresh answer for this assignment can enable live publishing.
         // A kept offline frame lets the student keep writing, never grants consent.
@@ -344,7 +351,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               workKind: workKindLabel(read.workType),
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} workId={assignmentId} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
-              faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
+              faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi"),
+                works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/upis-u-kolegij")}
+                  hrefOf={(id) => appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`)} /> } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
@@ -367,7 +376,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost />
-              <ImportHost documentId={documentId} />
+              <ImportHost key={documentId} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
@@ -383,20 +392,23 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           </ChapterReads.Provider>,
         });
       }
-      if (read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet) {
+      if (read.kind === "ready" && frame.view === "start" && kind === "text" && !spreadsheet) {
         return setShown({ kind: "page", node: <StartWorkWorkspace assignmentId={assignmentId} base={base} title={read.title}
           byline={{ kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }}
           header={topBar} headerNote={practiceNote} onOpened={() => setAttempt((n) => n + 1)}
           range={frame.range} profile={institutionSlug ? institutionSlug.toUpperCase() : null} /> });
       }
-      const submission = frame.variant === "predano"
+      const submission = frame.view === "submission"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         : null;
       if (!live) return;
-      if (submission?.kind === "session-expired") return goToSignIn(here);
+      if (submission?.kind === "session-expired") {
+        forgetFrame(assignmentId, offline);
+        return goToSignIn(here);
+      }
       const receipt = submission?.kind === "potvrdeno" ? submission.receipt.payload : undefined;
       const submittedAt = receipt?.requestedAt === undefined ? null : momentHr(receipt.requestedAt);
-      if (frame.variant === "predano" && kind === "text" && !spreadsheet) {
+      if (frame.view === "submission" && kind === "text" && !spreadsheet) {
         return setShown({ kind: "page", node: <SubmittedWorkWorkspace assignmentId={assignmentId}
           documentId={receipt?.documentId} revision={receipt?.revision} base={base} title={title ?? t.workspace.title}
           byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution,
@@ -426,19 +438,19 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             course={read.kind === "ready" ? read.course : null}
             title={title}
             topBar={topBar}
-            heading={frame.variant === "predano"}
-            banner={<>{practiceNote}{frame.variant === "predano"
+            heading={frame.view === "submission"}
+            banner={<>{practiceNote}{frame.view === "submission"
               ? <SubmittedBanner assignmentId={assignmentId} base={base} lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />
-              : frame.variant === "greska" ? null : <OfflineBanner />}</>}
-            stand={frame.variant === "greska" ? <ErrorCard failure={frameFailureOf(assignments, work)} onRetry={() => setAttempt((n) => n + 1)} /> : undefined}
-            status={frame.variant === "greska"
+              : frame.view === "unavailable" ? null : <OfflineBanner />}</>}
+            stand={frame.view === "unavailable" ? <ErrorCard failure={frameFailureOf(assignments, work)} onRetry={() => setAttempt((n) => n + 1)} /> : undefined}
+            status={frame.view === "unavailable"
               ? <FrameStatus chip={<SaveState state="ERROR" label={workText.errorStatus} />} />
-              : frame.variant === "prazno"
+              : frame.view === "start"
                 ? <FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={workText.newWork} />} length={length} withNet />
-                : frame.variant === "predano" && submittedAt !== null
+                : frame.view === "submission" && submittedAt !== null
                   ? <FrameStatus chip={<SaveState state="SYNCED" label={workText.submittedStatus.replace("{at}", submittedAt)} />} note={t.workspace.readOnly} length={length} />
-                  : <StatusBar save={null} readOnly={frame.variant === "predano"} length={length} />}
-            aside={frame.variant === "predano" && <>
+                  : <StatusBar save={null} readOnly={frame.view === "submission"} length={length} />}
+            aside={frame.view === "submission" && <>
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
@@ -448,7 +460,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
           >
-            {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
+            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
           </EditorPage>
         ),
       });

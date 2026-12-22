@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createFakeNotificationSettings, DEFAULT_NOTIFICATION_SETTINGS, parseNotificationSettings, unavailableNotificationSettings } from "./notification-settings";
 
 describe("notification settings", () => {
-  it("are unavailable in the app until the server has their route, and nothing is saved", async () => {
+  it("do not save through an unavailable port", async () => {
     expect(await unavailableNotificationSettings.read()).toEqual({ kind: "unavailable" });
     expect(await unavailableNotificationSettings.save(DEFAULT_NOTIFICATION_SETTINGS)).toEqual({ kind: "failed" });
   });
@@ -22,6 +22,9 @@ describe("notification settings", () => {
   });
 
   it.each([
+    [{ ...DEFAULT_NOTIFICATION_SETTINGS, deadline: false }],
+    [{ ...DEFAULT_NOTIFICATION_SETTINGS, deadline: true, mentorship: "yes" }],
+    [{ ...DEFAULT_NOTIFICATION_SETTINGS, deadline: true, email: false }],
     [null], ["on"], [{ comment: true }], [{ comment: true, assignmentVersion: true, submission: "yes" }],
     [{ comment: true, assignmentVersion: true, submission: true, email: true }],
   ])("refuse %j", (value) => {

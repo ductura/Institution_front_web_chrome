@@ -24,3 +24,14 @@
 }
 
 .note { margin: 0; color: var(--ink-2); text-align: center; text-wrap: balance; }
+
+.list > li[data-from-notification] {
+  scroll-margin-block: 5rem;
+}
+
+.source {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-weight: 400;
+}

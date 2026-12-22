@@ -79,6 +79,14 @@ describe("submitConfirmed (INT-16)", () => {
     }
   });
 
+  it("does not submit the old revision as latest unless the student explicitly chooses it next", async () => {
+    const d = deps({ answers: ["latest", "confirmed"], sendLatest: async () => V7 });
+    await submitConfirmed(V7, d);
+    expect(d.ask).toHaveBeenNthCalledWith(2, V7, true);
+    expect(d.submitRevision).toHaveBeenCalledExactlyOnceWith(V7);
+    expect(d.ask.mock.invocationCallOrder[1]!).toBeLessThan(d.submitRevision.mock.invocationCallOrder[0]!);
+  });
+
   it("going back from the warning submits nothing", async () => {
     const d = deps({ answers: [null] });
     expect(await submitConfirmed(V7, d)).toEqual({ kind: "cancelled" });
@@ -98,6 +106,28 @@ describe("waitForLatest (INT-16)", () => {
     expect(latest).toEqual(V8);
     expect(read).toHaveBeenCalledTimes(1);
     expect(clock).toBe(2_000);
+  });
+
+  it("an unreadable queue after choosing latest never submits the previous revision", async () => {
+    const read = vi.fn(async () => V7);
+    const d = deps({ answers: ["latest", null], sendLatest: confirmed => waitForLatest(confirmed, {
+      hasNewer: async () => { throw new Error("blocked"); }, readConfirmed: read,
+      sleep: async () => {}, now: () => 0, limitMs: 0, everyMs: 1_000,
+    }) });
+    expect(await submitConfirmed(V7, d)).toEqual({ kind: "cancelled" });
+    expect(read).not.toHaveBeenCalled();
+    expect(d.ask).toHaveBeenNthCalledWith(2, V7, true);
+    expect(d.submitRevision).not.toHaveBeenCalled();
+  });
+
+  it("waits for a higher confirmed revision even after the queue clears", async () => {
+    let clock = 0;
+    const latest = await waitForLatest(V7, {
+      hasNewer: async () => false, readConfirmed: async () => clock === 0 ? V7 : V8,
+      sleep: async ms => { clock += ms; }, now: () => clock, limitMs: 1_000, everyMs: 1_000,
+    });
+    expect(latest).toEqual(V8);
+    expect(clock).toBe(1_000);
   });
 
   it("gives null once the limit has passed", async () => {

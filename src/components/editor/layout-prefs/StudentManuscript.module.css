@@ -4,8 +4,20 @@
 .mast, .byline { display: none; }
 
 @media screen {
+  /* The default UI and its matching presets use Instrument Sans. Preserve other user-selected families. */
+  :global(html:is([data-face="Ductura"], [data-face="Newsreader"], [data-face="Instrument Sans"])) .frame :global([data-editor-chrome]) {
+    --ff-ui: Instrument, "Segoe UI", sans-serif;
+    font-family: var(--ff-ui);
+  }
+  .paper:global(.sheet):not([data-paged]) { --ff-manuscript: Newsreader, Georgia, serif; }
   .frame[data-focus="true"] { --work-paper-width: var(--work-focus-paper-width); }
-  .frame :global(main):has(> .paper:not([data-paged])) { padding: 0 var(--work-stage-padding); }
+  /* Use the same screen area before the A4 engine measures the page. Print
+     and the faculty's margins inside the sheet keep their own geometry. */
+  .frame :global(main):has(> .paper) { padding: 0 var(--work-stage-padding); }
+  .frame :global([data-work-scroll]) > .paper[data-paged] {
+    max-width: var(--work-paper-width);
+    margin-inline: auto;
+  }
   .frame :global([data-work-scroll]):has(> .paper:not([data-paged])) {
     container-type: inline-size;
     overscroll-behavior: contain;
@@ -75,7 +87,13 @@
   }
   .byline .details { flex-basis: 100%; min-width: 0; }
   .byline span + span { margin-inline-start: 9px; }
+  /* Match #writing in the exercise. The live editor disables injected
+     ProseMirror styles, so normal whitespace would collapse typed spaces. */
+  .frame .paper:not([data-paged]) :global(.ProseMirror.manuscript) {
+    white-space: pre-wrap;
+  }
   .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    color: var(--work-ink);
     font-family: var(--writing, var(--ff-manuscript));
     font-size: calc(clamp(1.09rem, 2.77cqw, 1.32rem) * var(--tz, 1));
     min-height: 30vh;
@@ -180,7 +198,7 @@
 /* The defaults follow the sample at desktop and tablet widths. A reader's
    explicit width presets keep their fixed dimensions. */
 @media screen {
-  .frame.autoColumns:has(.paper:not([data-paged])) {
+  .frame.autoColumns:has(.paper) {
     --rail-w: var(--work-rail-width) !important;
     --panel-w: var(--work-panel-width) !important;
   }

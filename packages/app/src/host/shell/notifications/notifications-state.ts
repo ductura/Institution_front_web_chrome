@@ -56,7 +56,12 @@ export type Deadlines = ReadonlyMap<string, { readonly title: string; readonly d
 export type WithdrawnAssignments = ReadonlySet<string>;
 
 const day = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric" });
-const zagrebDay = (iso: string) => day.format(new Date(iso));
+/** The Zagreb day as the archive writes it ("18. 1. 2027."): no leading zero, whatever the engine pads. */
+const zagrebDay = (iso: string) => {
+  const p: Record<string, string> = {};
+  for (const part of day.formatToParts(new Date(iso))) p[part.type] = part.value;
+  return `${Number(p.day)}. ${Number(p.month)}. ${p.year}.`;
+};
 
 const clock = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", hour: "2-digit", minute: "2-digit" });
 
@@ -105,7 +110,11 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     when: stamp.dateTime(n.createdAt),
     read: n.readAt !== null,
     href: hrefOf(n),
+    // Different questionnaires, placements or works can share a landing page.
+    subject: JSON.stringify([n.kind, n.targetId, n.studentId]),
     kind: kindOf[n.kind],
+    // An icon does not make these items members of a different server mute group.
+    ...(n.kind === "retention_warning" || n.kind === "course_announcement" ? { canMute: false } : {}),
     archivable: n.archivable,
     at: n.createdAt,
     time: timeOf(n.createdAt),

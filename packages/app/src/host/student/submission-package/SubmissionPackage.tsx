@@ -7,8 +7,8 @@ import { Button, Card } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { PACKAGE_KIND, requestPackageLink, type PackageCall, type PackageKind, type PackageLink } from "./contract";
 import { portablePackageText, submissionPackageText } from "./messages.hr";
 
@@ -21,6 +21,7 @@ export default function SubmissionPackage(
   // The registrar's package by default; the portfolio asks for the verifiable package (WEB-1807).
   const t = kind === "package" ? portablePackageText : submissionPackageText;
   const { base } = useHost();
+  const region = useRegion("hr");
   const [link, setLink] = useState<{ submissionId: string; link: PackageLink } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export default function SubmissionPackage(
         <>
           <p role="status">{t.ready}</p>
           <a href={current.href} download>{t.download}</a>
-          <p>{t.expiresAt} {formatDateTimeHr(current.expiresAt)}.</p>
+          <p>{t.expiresAt} {region.dateTime(current.expiresAt)}.</p>
         </>
       ) : (
         <>

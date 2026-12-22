@@ -28,11 +28,11 @@ function unmount() {
   host = null;
 }
 
-function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean; archive?: NotificationArchive; archivable?: boolean } = {}) {
+function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean; archive?: NotificationArchive; archivable?: boolean; canMute?: boolean } = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/student/radni-prostor/a", kind: "comment" as const, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
+  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/student/radni-prostor/a", kind: "comment" as const, canMute: extra.canMute ?? true, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
   const entries = extra.two === true ? [first, { ...first, id: "b", text: "Drugi komentar", href: "/student/radni-prostor/b" }] : [first];
   act(() => root!.render(
     <NotificationBell entries={entries} unread={entries.length} status="ready" labels={labels} onOpenEntry={() => {}} defaultOpen
@@ -57,6 +57,34 @@ describe("NotificationBell archive", () => {
     expect(document.activeElement).toBe(document.querySelector('[role="dialog"] h2'));
     expect(document.body.textContent).toContain("Novi komentar na radu");
     expect(document.body.textContent).not.toContain(labels.noneRead);
+  });
+
+  it("returns keyboard focus to the row after dismissing its options", () => {
+    mount();
+    const more = button("Mogućnosti: Novi komentar na radu");
+    act(() => more.click());
+    button(labels.muteKind.comment).focus();
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.activeElement).toBe(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("links expanded related entries to their toggle and undoes the entire group", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const item = { read: false, href: "/x", when: "3. 11.", kind: "comment" as const };
+    const entries = [{ ...item, id: "a", text: "Noviji" }, { ...item, id: "b", text: "Stariji" }];
+    act(() => root!.render(<NotificationBell entries={entries} unread={2} status="ready" labels={labels} defaultOpen onOpenEntry={() => {}} />));
+    const expand = button(labels.showRest(1));
+    act(() => expand.click());
+    expect(document.getElementById(expand.getAttribute("aria-controls")!)?.textContent).toContain("Stariji");
+    act(() => button(labels.hideOne).click());
+    expect(views()).toContain("Arhivirano (2)");
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toContain(labels.count(2));
+    act(() => button("Poništi").click());
+    expect(views()).toContain("Arhivirano (0)");
+    expect(document.body.textContent).toContain("Stariji");
   });
 
   it("moves a line to its own view and takes it back with Poništi", () => {
@@ -110,6 +138,19 @@ describe("NotificationBell archive", () => {
       };
       return { calls, archive };
     };
+
+    it("keeps an icon-only kind visible and never unmutes unrelated entries when restored", () => {
+      const muted = new Set(["comment"] as const);
+      mount({ archive: store({ muted }).archive, canMute: false });
+      expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
+      expect(document.querySelector('[aria-label="Mogućnosti: Novi komentar na radu"]')).toBeNull();
+      unmount();
+      const { calls, archive } = store({ muted, archived: new Set(["a"]) });
+      mount({ archive, canMute: false });
+      act(() => button(/^Arhivirano/).click());
+      act(() => button(labels.restore).click());
+      expect(calls).toEqual(["restore a"]);
+    });
 
     it("asks the host to archive, snooze and mute, and keeps the line until the host confirms", () => {
       const { calls, archive } = store();
@@ -317,6 +358,21 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     expect(views()).toEqual(["Sve", "Nepročitane (2)", "Pročitane", "Odgođeno (0)", "Arhivirano (0)"]);
   });
 
+  it("keeps the compact filters named, counted and selectable when their words are hidden", () => {
+    mountHarness();
+    act(() => button(`Odgodi 1 h: ${A}`).click());
+    act(() => button(`Arhiviraj: ${B}`).click());
+    for (const word of ["Odgođeno (1)", "Arhivirano (1)"]) {
+      const choice = button(word);
+      expect(choice.getAttribute("aria-label")).toBe(word);
+      expect(choice.title).toBe(word);
+      expect(choice.querySelector('[aria-hidden="true"][data-count="1"] svg')).toBeTruthy();
+      act(() => choice.click());
+      expect(choice.getAttribute("aria-pressed")).toBe("true");
+      expect(button("Sve").getAttribute("aria-pressed")).toBe("false");
+    }
+  });
+
   it("marks a line read, says so, and keeps the focus on that line", async () => {
     mountHarness();
     act(() => button(`Pročitano: ${A}`).click());
@@ -347,6 +403,19 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     expect(views()[3]).toBe("Odgođeno (0)");
     expect(status()).toBe("Odgođena obavijest se vratila.");
     expect(document.body.textContent).toContain(B);
+  });
+
+  it("keeps undo available while focused and expires it after moving away", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mountHarness();
+    act(() => button(`Arhiviraj: ${A}`).click());
+    const undo = button("Poništi");
+    act(() => undo.focus());
+    act(() => { vi.advanceTimersByTime(7000); });
+    expect(document.activeElement).toBe(undo);
+    act(() => undo.blur());
+    act(() => { vi.advanceTimersByTime(7000); });
+    expect(undo.isConnected).toBe(false);
   });
 
   it("archives with Poništi that takes it back", () => {

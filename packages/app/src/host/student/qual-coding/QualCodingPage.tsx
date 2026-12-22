@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Card, Dialog, PageFrame, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, PageFrame, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -210,7 +211,7 @@ function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shar
         <TextArea label={t.codeDescription} value={draft.description} busy={busy} error={fieldError("description")} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
         <p><Button type="submit" busy={busy}>{busy ? t.codeAdding : t.codeAdd}</Button></p>
       </form>
-      <Dialog
+      <StudentConfirmation
         open={asking !== null} title={t.confirmCodeTitle} dismissible={!busy} onClose={() => setAsking(null)}
         actions={asking === null ? null : (
           <>
@@ -220,7 +221,7 @@ function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shar
         )}
       >
         {asking !== null && <p>{t.confirmCodeBody.replace("{name}", asking.name)}</p>}
-      </Dialog>
+      </StudentConfirmation>
     </Card>
   );
 }

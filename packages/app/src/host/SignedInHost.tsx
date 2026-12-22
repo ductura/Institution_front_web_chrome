@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { StudentMutes, muteQueue } from "./shell/notifications/student-settings";
+import { Suspense, useMemo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
-import { appHref, HOW_IT_WORKS_HREF, homeHref, navFor } from "../../../../src/components/shell/nav.ts";
+import { appHref, HOW_IT_WORKS_HREF, homeHref } from "../../../../src/components/shell/nav.ts";
 import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
-import { goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
+import { accountsOf, goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
-import { barFor, browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, type Page } from "../routes";
+import { barFor, browserRoute, parentOf, placesFor, publicPage, resolve, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
 import { isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
@@ -22,22 +23,29 @@ import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
+import { FirstVisit } from "./teacher/first-visit/FirstVisit";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
+import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
+import { isUnconfirmed } from "./signin/unconfirmed";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
-import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
+import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
+import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { AppearanceButton } from "./settings/display/Appearance";
+import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
 import { startRedirect } from "./shell/start-page";
 import { useStartPage } from "./shell/use-start-page";
 import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
+import { useActiveSpace } from "./shell/active-space/use-active-space";
+import { SpaceSwitch } from "./shell/active-space/SpaceSwitch";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -55,6 +63,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   navigate: (to: string, replace?: boolean) => void;
   children: ReactNode;
 }) {
+  const openSearch = useRef<(() => void) | null>(null);
   const [session, setSession] = useState<SessionRead | null>(null);
   const keepsSignIn = signedOutPage !== null;
   const catalogues = useLocale();
@@ -76,19 +85,22 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
   const visits = useVisits(signedIn);
-  const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
   const person = signedIn === null ? null : { role: signedIn.role ?? "", institutionSlug, displayName: signedIn.displayName ?? null };
   const pinsStore = person === null ? null : pinsKey(person);
   // The same opaque person keeps the bell's archive apart on a shared computer.
   const owner = person === null ? undefined : personKey(person);
+  const accounts = signedIn === null ? [] : accountsOf(signedIn);
+  // ARH-B3: the active space (one of the person's roles) leads the navigation and the menu; ROLE_ORDER only picks the default.
+  const { space: role, spaces, choose } = useActiveSpace(owner, signedIn?.roles ?? null, route, institutionSlug, accounts);
+  const mutes = useMemo(() => role === "student" ? muteQueue() : null, [owner, role]);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
-  const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles, institutionSlug);
+  const resolved = signedIn === null ? null : resolve(route, role, accounts, institutionSlug);
   // Figma 7. 12.: the operator's pages, and the two it shares with the faculty, carry the operator's bar.
-  const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
+  const bar = barFor(screenRoute, role, accounts);
 
   // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
   const frameRole = role === "student" || role === "teacher" ? role : null;
@@ -96,6 +108,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const face = useOwnFace(signedIn !== null && !standalone);
   // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
   const secondFactor = useSecondFactorGate(signedIn !== null);
+  useRememberWorkspace(visits, role === "student" && resolved?.kind === "page" && secondFactor.gate === "pass" ? screenRoute : null);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -115,14 +128,18 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
   useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
   useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
+  // NF-S-OFFLINE-WEB-2: from a cold start without a network, the person of this device writes on in the works it already opened.
+  const offlineStart = useOfflineStart(session?.kind === "unavailable" && session.noRole !== true && !keepsSignIn, route);
 
   if (session === null) return route === "/" && !keepsSignIn
     ? <InstitutionLoading context={null} locale={catalogues.locale} />
     : <RouteLoading label={hostText.loading} />;
   if (signedOutPage !== null && session.kind !== "signedIn") return <>{signedOutPage}</>;
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
-  if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
+  // ARH-B1a: no role yet (403 today, empty roles after ARH-B1b): the code reads the session again once it holds.
+  if (session.kind === "unavailable" && isUnconfirmed(session)) return <NoRoleScreen onEnrolled={load} />;
   if (session.kind === "unavailable") {
+    if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load} />;
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }
   if (resolved?.kind === "redirect") {
@@ -132,6 +149,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
   if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
   if (secondFactor.gate !== "pass") return <SecondFactorScreen gate={secondFactor.gate} recheck={secondFactor.recheck} />;
+  // A shelled public page ("Kako Ductura radi") stays open to a person without a role.
+  if (!keepsSignIn && isUnconfirmed(session)) return <NoRoleScreen onEnrolled={load} />;
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side
@@ -140,13 +159,16 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     // The teacher's work view owns Ctrl/Cmd+K for "Pronađi u radu".
     const ownsSearch = here?.path === "/nastavnik/rad/[id]";
     const shellText = shellMessagesFor(t, role);
-    const places = navFor(bar, shellText);
+    const places = placesFor(bar, shellText, accounts);
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
-      <EditorSignOutSlot>
+      <StudentMutes value={mutes}><EditorSignOutSlot>
+        {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
+        {bar !== null && !ownsSearch && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
         <WithPins>{(pins) => (
         <SideShell
           role={role}
@@ -175,9 +197,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
             ...guideLink(role, link, catalogues.app.pages),
           ]}
-          help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
-            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /></>}
+          help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
+            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
@@ -185,13 +207,14 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           narrow={narrow}
           fixedScale={keepsWindowScale(screenRoute)}
         >
+          {(role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts>
             : role === "teacher" && here ? <TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk> : body}
         </SideShell>
         )}</WithPins>
-      </EditorSignOutSlot>
+      </EditorSignOutSlot></StudentMutes>
     );
   };
 
@@ -213,14 +236,14 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
-        <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
+        <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>
     );
   }
   return (
     <ReturnContext value={visits}>
       <PinsProvider storeKey={pinsStore}>
-        {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+        {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
       </PinsProvider>
     </ReturnContext>
   );

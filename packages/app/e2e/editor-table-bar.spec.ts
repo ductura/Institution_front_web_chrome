@@ -84,6 +84,51 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await expect(rowsOf(page, index)).toHaveCount(before + 1);
 });
 
+test.describe("Mobile column-width preview", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const width of [320, 390, 430]) {
+    test(`preview stays operable at ${width}px and never changes the table`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const editor = await openWork(page);
+      const table = editor.locator('[data-atom="table"]').first();
+      const contents = () => table.locator("tr").evaluateAll(rows => rows.map(row =>
+        Array.from(row.querySelectorAll("td, th"), cell => ({
+          text: cell.textContent,
+          colspan: cell.getAttribute("colspan"),
+          rowspan: cell.getAttribute("rowspan"),
+          style: cell.getAttribute("style"),
+        })),
+      ));
+      const before = await contents();
+      await cellOf(page, 0, 2, 0).tap();
+      const commits: string[] = [];
+      page.on("request", request => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/evidence/commit") commits.push(request.url());
+      });
+      const title = "Pregled širine stupaca";
+      await bar(page).getByRole("button", { name: title, exact: true }).tap();
+      const preview = page.getByRole("dialog", { name: title, exact: true });
+      const slider = preview.getByRole("slider", { name: "Širina stupca 1", exact: true });
+      await expect(slider).toHaveAttribute("aria-valuenow", "100");
+      await expect.poll(() => slider.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return rect.width >= 44 && rect.height >= 44 && element.contains(hit);
+      })).toBe(true);
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveAttribute("aria-valuenow", "101");
+      await page.setViewportSize({ width: 844, height: width });
+      await expect(preview).toBeVisible();
+      await expect(slider).toHaveAttribute("aria-valuenow", "101");
+      await preview.getByRole("button", { name: "Zatvori pregled", exact: true }).tap();
+      await expect(preview).toBeHidden();
+      await expect.poll(contents).toEqual(before);
+      expect(commits).toEqual([]);
+    });
+  }
+});
+
 test("the cell bar merges a chosen rectangle and splits it again", async ({ page }) => {
   await openWork(page);
   // The fixture table: rows 0 to 2, three columns; row 1 columns 0 and 1 are already merged, row 2 is free.

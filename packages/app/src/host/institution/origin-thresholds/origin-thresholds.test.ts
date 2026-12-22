@@ -4,6 +4,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { PAGES, resolve, type Page } from "../../../routes";
 import { deleteThreshold, parsePercent, putThreshold, readThresholds, type ThresholdCall } from "./contract";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 import { DEMO_THRESHOLDS, fakeThresholdServer } from "./fake-port";
 import { thresholdMessages as t } from "./messages.hr";
 import { checkDraft } from "./OriginThresholdsPage";
@@ -41,7 +42,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   });
 
   it("claims a write neither done nor undone unless the server said so", async () => {
-    const answer = (result: Awaited<ReturnType<ThresholdCall>>): ThresholdCall => async () => result;
+    const answer = (result: LooseReply): ThresholdCall => stubCall<ThresholdCall>(async () => result);
     const both = async (call: ThresholdCall) => [(await putThreshold(call, "typed", "20", "soft")).kind, (await deleteThreshold(call, "typed")).kind];
     // The server's own refusals: nothing was written.
     expect(await both(fakeThresholdServer({ status: 401 }).call)).toEqual(["signedOut", "signedOut"]);
@@ -121,7 +122,7 @@ describe("PIL-P1-PRAGOVI-ADMIN over the real client (createApi, contract extract
       sent.push({ method: request.method, url: request.url, body: request.method === "GET" || request.method === "DELETE" ? null : await request.text() });
       return replies.shift()!;
     }) as typeof fetch;
-    const call = createApi({ baseUrl: "https://izmisljeni.example", fetchImpl }) as unknown as ThresholdCall;
+    const call = createApi({ baseUrl: "https://izmisljeni.example", fetchImpl });
     expect((await readThresholds(call)).kind).toBe("ready");
     expect(await putThreshold(call, "assistant_match", "8", "hard")).toEqual({ kind: "saved" });
     expect(await deleteThreshold(call, "assistant_match")).toEqual({ kind: "saved" });

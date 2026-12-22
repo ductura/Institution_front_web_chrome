@@ -283,6 +283,7 @@ test("reload during settings keeps the confirmed assignment without replaying wr
   });
 
   await fillForm(page);
+  await page.locator("#zs-5").click();
   await page.getByRole("radio", { name: form.submitRules.lateDenied, exact: true }).check();
   try {
     await publish(page);
@@ -338,6 +339,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
     if (delayVerification && sessionReads > 1) await heldProfile;
     return profile;
   });
+  await page.locator("#zs-5").click();
   await page.getByRole("radio", { name: form.submitRules.lateDenied, exact: true }).check();
 
   const confirmed = page.getByText(facts.checkedPublished, { exact: true });

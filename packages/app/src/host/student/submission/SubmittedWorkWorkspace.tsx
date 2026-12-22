@@ -9,6 +9,7 @@ import { replayLink } from "../../teacher/n09/entry";
 import replay from "../../submitted/replay.module.css";
 import { SheetNote } from "@/components/editor/EditorPage";
 import { WorkspaceDocument } from "@/components/editor/experience/WorkspaceDocument";
+import { useSubmittedMentorPreview } from "@/components/editor/experience/mentor-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { StudentWorkFrame } from "../work/StudentWorkFrame";
 import StudentFacts, { StudentTimeline, useStudentSummary } from "./StudentFacts";
@@ -16,15 +17,23 @@ import { SubmittedWork } from "./SubmittedWork";
 import { submittedWorkHr } from "./submitted-work.messages.hr";
 
 /** The receipt's snapshot supplies the outline; this workspace never opens a writing journal. */
-export function SubmittedWorkWorkspace({ assignmentId, documentId, revision, banner, status, ...frame }: Omit<ComponentProps<typeof StudentWorkFrame>, "children" | "readOnly" | "toolbarIntro" | "status"> & {
+type SubmittedProps = Omit<ComponentProps<typeof StudentWorkFrame>, "children" | "readOnly" | "toolbarIntro" | "status"> & {
   assignmentId: string;
   documentId: string | undefined;
   revision: number | undefined;
   banner: ReactNode;
   status: ReactNode | ((words: number | null) => ReactNode);
-}) {
+};
+
+export function SubmittedWorkWorkspace(props: SubmittedProps) {
+  // A new receipt must not inherit the previous text, word count or preview while it loads.
+  return <ReceiptWorkspace key={JSON.stringify([props.assignmentId, props.documentId, props.revision])} {...props} />;
+}
+
+function ReceiptWorkspace({ assignmentId, documentId, revision, banner, status, ...frame }: SubmittedProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [words, setWords] = useState<number | null>(null);
+  useSubmittedMentorPreview(words === null ? undefined : documentId, revision);
   // ED-MENTOR-POGLED: how the work came about (timeline, facts) is shown only here, on the submitted work.
   const summary = useStudentSummary(documentId ?? null);
   const replayHref = appHref(frame.base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/reprodukcija`);

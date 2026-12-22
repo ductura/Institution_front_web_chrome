@@ -1,9 +1,10 @@
 "use client";
 
 import { Button, Dialog } from "@ductura/ui";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
-import { OglScope, oglStyles } from "../ogl-dialog/parts";
+import { OglIcon, OglScope, oglStyles } from "../ogl-dialog/parts";
 import { VersionComparison, type VersionComparisonProps } from "./VersionComparison";
 import { comparisonHr as t } from "./messages.hr";
 import styles from "./SubmissionComparisonDialogs.module.css";
@@ -39,15 +40,34 @@ function RoundSection({ title, read, children, action }: { title: string; read: 
   </section>;
 }
 
+// Keep the sheet independent of the teacher drawer's width, colour and inert state.
+function ComparisonSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null);
+  const previous = useRef(title);
+  useEffect(() => {
+    if (previous.current === title) return;
+    previous.current = title;
+    const container = body.current?.parentElement;
+    if (container) {
+      container.scrollTop = 0;
+      container.closest("dialog")?.querySelector<HTMLButtonElement>("header button")?.focus({ preventScroll: true });
+    }
+  }, [title]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div data-editor-look="" className={styles.scope}>
+      <Dialog open sheet wide title={title} onClose={onClose} closeLabel={t.close}>
+        <OglScope />
+        <div ref={body} className={styles.sheet}>{children}</div>
+      </Dialog>
+    </div>, document.body);
+}
+
 export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, ...props }: Props) {
-  const close = useRef<HTMLButtonElement>(null);
   const isRound = mode === "round" && round !== undefined;
   if (mode === null || (mode === "round" && !round)) return null;
   const title = isRound ? t.roundNumber(round.number) : t.submissions;
-  // ED-OGL-6: the sample editor's sheet (#modal, `compare`): the same reads and actions in its frame.
-  return <Dialog open sheet wide title={title} onClose={onClose} closeLabel={t.close}>
-    <OglScope />
-    <div className={styles.sheet}>
+  return <ComparisonSheet title={title} onClose={onClose}>
     {isRound && <h3>{t.whatsNew}</h3>}
     <VersionComparison {...props} mode={isRound ? "round" : "submissions"} />
     {isRound && <>
@@ -72,34 +92,30 @@ export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, .
           <p><strong>{round.summary.origin.aiPct} %</strong> {t.oAi}</p>
         </>}
       </RoundSection>
-      <button type="button" className={oglStyles.soft} onClick={() => { close.current?.focus(); onCompare(); }}>{t.submissions}</button>
+      <button type="button" className={oglStyles.soft} onClick={onCompare}><OglIcon name="Columns2" size={16} />{t.submissions}</button>
     </>}
     <div className={oglStyles.foot}>
       {isRound && round.sendBack && <button type="button" className={oglStyles.soft} onClick={() => { onClose(); round.sendBack?.(); }}>{t.sendBack}</button>}
-      <button ref={close} type="button" className={isRound ? oglStyles.primary : oglStyles.quiet} onClick={onClose}>{isRound ? t.roundOk : t.close}</button>
+      <button type="button" className={isRound ? oglStyles.primary : oglStyles.quiet} onClick={onClose}>{isRound ? t.roundOk : t.close}</button>
     </div>
-    </div>
-  </Dialog>;
+  </ComparisonSheet>;
 }
 
 /** "Usporedi s …" (mode "with") in the same sample sheet as the round and submissions dialogs. */
 export function CompareWithDialog({ title, onClose, ...props }: Omit<Props, "mode" | "onClose" | "onCompare" | "round"> & { title: string; onClose: () => void }) {
-  return <Dialog open sheet wide title={title} onClose={onClose} closeLabel={t.close}>
-    <OglScope />
-    <div className={styles.sheet}>
-      <VersionComparison {...props} mode="with" />
-      <div className={oglStyles.foot}>
-        <button type="button" className={oglStyles.quiet} onClick={onClose}>{t.close}</button>
-      </div>
+  return <ComparisonSheet title={title} onClose={onClose}>
+    <VersionComparison {...props} mode="with" />
+    <div className={oglStyles.foot}>
+      <button type="button" className={oglStyles.quiet} onClick={onClose}>{t.close}</button>
     </div>
-  </Dialog>;
+  </ComparisonSheet>;
 }
 
 export function SubmissionComparisonActions(props: Omit<Props, "mode" | "onClose" | "onCompare">) {
   const [mode, setMode] = useState<Props["mode"]>(null);
   return <>
-    <Button tone="quiet" onClick={() => setMode("submissions")}>{t.submissions}</Button>
-    {props.round && <Button tone="quiet" onClick={() => setMode("round")}>{t.round}</Button>}
+    <Button tone="quiet" aria-haspopup="dialog" onClick={() => setMode("submissions")}>{t.submissions}</Button>
+    {props.round && <Button tone="quiet" aria-haspopup="dialog" onClick={() => setMode("round")}>{t.round}</Button>}
     <SubmissionComparisonDialogs {...props} mode={mode} onClose={() => setMode(null)} onCompare={() => setMode("submissions")} />
   </>;
 }

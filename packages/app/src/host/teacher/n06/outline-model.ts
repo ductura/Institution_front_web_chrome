@@ -1,3 +1,6 @@
+import { deriveChapters } from "../../../../../editor-core/src/document/document/chapters";
+import type { NodeId } from "../../../../../editor-core/src/document/document/schema";
+
 // PRIKAZ-RADA-GRAF: the structure of the work, the headings of the text on screen in their order and level, as the
 // teacher view on the public page shows it. Pure; reads only the document the live reader already holds.
 export type OutlineEntry = { readonly id: string; readonly level: 1 | 2 | 3; readonly text: string };
@@ -26,4 +29,12 @@ export function outlineOf(document: unknown): readonly OutlineEntry[] {
   };
   walk(document.nodes as readonly unknown[]);
   return out;
+}
+
+/** Match the student's chapter numbering while keeping the live document's stable destinations. */
+export function readerHeadings(entries: readonly OutlineEntry[]) {
+  const nodes = entries.map(({ id, level }) => ({ type: "heading" as const, id: id as NodeId, level, children: [] }));
+  return deriveChapters({ schemaVersion: 1, nodes }).chapters.map(({ blockId, level, number }, pos) => ({
+    id: blockId, level, number, title: entries[pos]!.text, pos,
+  }));
 }

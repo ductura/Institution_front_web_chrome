@@ -19,3 +19,22 @@
 .preview del {
   background: #da806b4d;
 }
+
+.changes {
+  list-style: none;
+  padding: 0;
+  max-block-size: min(36dvh, 20rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.changes li {
+  border-block-end: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  padding-block: .6rem;
+}
+
+.changes p {
+  margin-block: .25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

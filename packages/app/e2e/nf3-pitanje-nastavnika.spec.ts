@@ -164,6 +164,7 @@ for (const width of [390, 1280]) {
       await page.route(`**/api/v1/institution/courses/${K1}/groups`, (route) => route.fulfill({ json: { groups: [] } }));
       await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
       await setTheme(page, theme);
+      await page.locator("#zs-3").click();
       const field = page.getByLabel("Pitanje studentu uz izjavu (nije obavezno)");
       await expect(field).toBeEnabled();
       await expect(page.getByText("Do 500 znakova.", { exact: false })).toBeVisible();

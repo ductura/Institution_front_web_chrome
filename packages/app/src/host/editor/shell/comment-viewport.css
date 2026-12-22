@@ -1,0 +1,26 @@
+/* A reply is inside the drawer, a new comment may have its own native modal.
+   Only the surface currently fitted to the soft keyboard has this attribute. */
+:is(dialog[open], [data-review-drawer])[data-comment-viewport] {
+  position: fixed !important;
+  top: var(--comment-top) !important;
+  bottom: auto !important;
+  margin-block: 0 !important;
+  max-height: var(--comment-height) !important;
+}
+:is(dialog[data-drawer-side], [data-review-drawer])[data-comment-viewport] {
+  height: var(--comment-height) !important;
+}
+[data-comment-viewport] [data-studio-comments] > :is(:first-child, :last-child) {
+  position: static;
+}
+[data-comment-viewport="short"] [data-student-dock="sheet"] {
+  display: none !important;
+}
+[data-comment-viewport="short"] textarea:focus {
+  min-height: 48px !important;
+  max-height: 64px !important;
+}
+
+:root[data-editor-look] [data-comment-viewport] [data-panel-scroll] .mentor-tab__foot {
+  position: static;
+}

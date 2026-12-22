@@ -7,7 +7,7 @@
 import { Editor, Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
 
 import type { Extensions } from "@tiptap/core";
 
@@ -142,7 +142,7 @@ export function ReadOnlySheetText({ document, marks, onRange, label, insideReade
 
   // The selection is read from the editor's positions, so an atom's drawn label never counts as text; the page's own
   // DOM reading of the selection (selectedRange) is not reached.
-  const select = (event: MouseEvent | KeyboardEvent) => {
+  const select = (event: MouseEvent | KeyboardEvent | TouchEvent) => {
     if (!onRange) return;
     event.stopPropagation();
     if (!editor || editor.isDestroyed) return;
@@ -158,7 +158,7 @@ export function ReadOnlySheetText({ document, marks, onRange, label, insideReade
   };
 
   return (
-    <div className="editor-surface" data-readonly-sheet="" onMouseUp={select} onKeyUp={select}>
+    <div className="editor-surface" data-readonly-sheet="" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>
       <div ref={host} />
       {editor && <CitationLabels editor={editor} />}
     </div>

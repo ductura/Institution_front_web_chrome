@@ -1,6 +1,6 @@
 // NF-N-SKUPNO-WEB: the three bulk actions of the teacher over a selection. Server operations (contract extract):
 //   teacher.deadline-extension-some.post  { scope: "some", requestKey, studentIds, dueAt, reasonId }
-//   teacher.returns-for-revision.post     { requestKey, documentIds, comment, revisionDueAt }
+//   teacher.returns-for-revision.post     { requestKey, documentIds, expectedSubmissionIds, comment, revisionDueAt }
 //   teacher.comments-publish.post         { requestKey, documentIds }
 // Each answers 200 with one item per id, in the order asked: done, or skipped with a reason. A state is shown only
 // from such an answer (B-6): an answer that does not name every id asked, in order, proves nothing and reads as
@@ -22,14 +22,14 @@ const ROUTES = {
 } as const;
 
 export type SkupnoCall = (
-  id: (typeof ROUTES)[SkupnoOp],
+  id: (typeof ROUTES)[SkupnoOp] | "teacher.assignment-submission-ids.post",
   input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
 ) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
 
 /** What the teacher asked for; `ids` are student ids for "extend" and work ids for the other two. */
 export type SkupnoRequest =
   | { readonly op: "extend"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly dueAt: string; readonly reasonId: SkupnoReason }
-  | { readonly op: "return"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly comment: string; readonly revisionDueAt: string }
+  | { readonly op: "return"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly expectedSubmissionIds: readonly (string | null)[]; readonly comment: string; readonly revisionDueAt: string }
   | { readonly op: "publish"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[] };
 
 export type SkippedReason = "not_later" | "not_submitted" | "no_drafts";
@@ -64,9 +64,12 @@ export function bodyOf(request: SkupnoRequest): Record<string, unknown> | null {
     return { scope: "some", requestKey, studentIds: ids, dueAt: request.dueAt, reasonId: request.reasonId };
   }
   if (request.op === "return") {
+    const targets = request.expectedSubmissionIds;
+    if (!Array.isArray(targets) || targets.length !== ids.length || Array.from(targets).some((id) =>
+      id !== null && (typeof id !== "string" || !UUID.test(id) || id !== id.toLowerCase()))) return null;
     const comment = request.comment.trim();
     if (comment.length < 1 || comment.length > COMMENT_MAX || Number.isNaN(Date.parse(request.revisionDueAt))) return null;
-    return { requestKey, documentIds: ids, comment, revisionDueAt: request.revisionDueAt };
+    return { requestKey, documentIds: ids, expectedSubmissionIds: targets, comment, revisionDueAt: request.revisionDueAt };
   }
   return { requestKey, documentIds: ids };
 }
@@ -81,6 +84,7 @@ function parse(request: SkupnoRequest, body: unknown): readonly ItemResult[] | n
     const id = idOf(item, request.op);
     if (id.toLowerCase() !== request.ids[i]!.toLowerCase()) return null;
     const asked = request.ids[i]!;
+    if (request.op === "return" && request.expectedSubmissionIds[i] === null && item.outcome !== "skipped") return null;
     if (item.outcome === "skipped") parsed.push({ id: asked, outcome: "skipped", reason: item.reason as SkippedReason });
     else parsed.push(typeof item.published === "number" ? { id: asked, outcome: "done", published: item.published } : { id: asked, outcome: "done" });
   }

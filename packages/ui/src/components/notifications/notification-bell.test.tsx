@@ -108,6 +108,14 @@ describe("NotificationBell panel", () => {
   });
 });
 describe("bundleEntries (one card per thing)", () => {
+  it("keeps actions separate when a destination is shared by unrelated subjects or archive support differs", () => {
+    const line = { kind: "questionnaire", href: "/student/upitnici", read: false, subject: "q1" };
+    const groups = bundleEntries([
+      { ...line, id: "a" }, { ...line, id: "b", subject: "q2" },
+      { ...line, id: "c", archivable: false }, { ...line, id: "d", archivable: true },
+    ]);
+    expect(groups.map(b => [b.head.id, ...b.rest.map(e => e.id)])).toEqual([["a", "d"], ["b"], ["c"]]);
+  });
   it("puts the lines of the same kind and link together in order, read only when all are", () => {
     const list = [
       { id: "a", read: false, href: "/student/radni-prostor/1", kind: "comment" },

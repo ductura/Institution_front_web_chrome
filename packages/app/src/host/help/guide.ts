@@ -2,6 +2,7 @@
 // functions; the page is HelpGuidePage.tsx. A guide only explains pages that exist: its links are checked
 // against the routes (guide.test.ts) and every label it quotes against the catalogue of its page.
 import type { ShellRole } from "../../../../../src/components/index.ts";
+import { GUIDE_AGAIN } from "../../../../../src/components/shell/nav.ts";
 
 /** A page of the app a section points to; `href` is the app's own path, without the base. */
 export type GuideLink = { readonly href: string; readonly label: string };
@@ -20,6 +21,8 @@ export type Guide = { readonly title: string; readonly lead: string; readonly gr
 
 export const TEACHER_GUIDE = "/nastavnik/upute";
 export const ADMIN_GUIDE = "/ustanova/upute";
+const TEACHER_HOME = "/nastavnik/moji-kolegiji";
+const ADMIN_HOME = "/ustanova/pregled";
 
 /** The guide of a shell role, for the rail's foot; a student has the public help and the first-visit guide instead. */
 export function guideHref(role: ShellRole | null): string | null {
@@ -28,13 +31,18 @@ export function guideHref(role: ShellRole | null): string | null {
   return null;
 }
 
-/** The names of the two guides in the interface language (the app's page catalogue). */
-export type GuideNames = { readonly teacherGuide: string; readonly adminGuide: string };
+/** The names of the guides in the interface language (the app's page catalogue); `guideAgain` is the student's first-visit guide shown once more. */
+export type GuideNames = { readonly teacherGuide: string; readonly adminGuide: string; readonly guideAgain: string };
+
+/** STE-NOV-4: the student's first-visit guide once more, the same address as "Ponovi vodič" in "Ostalo". */
+export const STUDENT_GUIDE_AGAIN = `/student/moji-zadaci?${GUIDE_AGAIN}=1`;
 
 /** The rail's foot link to the role's guide (none without a guide), its href made by the host's `link`. */
 export function guideLink(role: ShellRole | null, link: (path: string) => string, names: GuideNames): readonly GuideLink[] {
-  if (role === "teacher") return [{ href: link(TEACHER_GUIDE), label: names.teacherGuide }];
-  if (role === "admin") return [{ href: link(ADMIN_GUIDE), label: names.adminGuide }];
+  // ZAJ-2: the teacher's and the administrator's first-visit tour once more, on their own home.
+  if (role === "teacher") return [{ href: link(TEACHER_GUIDE), label: names.teacherGuide }, { href: link(`${TEACHER_HOME}?${GUIDE_AGAIN}=1`), label: names.guideAgain }];
+  if (role === "admin") return [{ href: link(ADMIN_GUIDE), label: names.adminGuide }, { href: link(`${ADMIN_HOME}?${GUIDE_AGAIN}=1`), label: names.guideAgain }];
+  if (role === "student") return [{ href: link(STUDENT_GUIDE_AGAIN), label: names.guideAgain }];
   return [];
 }
 

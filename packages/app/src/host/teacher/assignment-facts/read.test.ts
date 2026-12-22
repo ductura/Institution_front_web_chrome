@@ -13,6 +13,11 @@ const R2 = "00000000-0000-4000-8000-0000000000b2";
 const R3 = "00000000-0000-4000-8000-0000000000b3";
 const REQUEST = { studentId: S1, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: "Ogledni razlog.", response: null,
   decidedBy: null, createdAt: "2026-11-05T09:00:00.000Z", decidedAt: null, recordId: null };
+// ARH-E1: an extension request is read through the extension contract, a late submission through the old list.
+const R4 = "00000000-0000-4000-8000-0000000000b4";
+const EXT = { studentId: S1, reasonId: "technical", note: "Ogledni razlog.", proposedAt: "2026-11-20T22:59:00.000Z", response: null,
+  decidedBy: null, createdAt: "2026-11-05T09:00:00.000Z", decidedAt: null, extensionId: null };
+const noExtensions: Answer = { ok: true, status: 200, body: { requests: [] } };
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const fake = (answers: Record<string, Answer | Error>): FactsCall =>
@@ -39,8 +44,12 @@ describe("readCourseFacts (WEB-2145)", () => {
         { studentId: S1, givenName: "Student", familyName: "A", groupName: null, submitted: true, requestedMinute: "2026-11-01T10:00:00.000Z", afterDeadline: false, evidenceRecord: "with_gaps" },
       ] } },
       "teacher.deadline-extensions.get": { ok: true, status: 200, body: { extensions: [] } },
+      "teacher.extension-requests.get": { ok: true, status: 200, body: { requests: [
+        { ...EXT, id: R1, state: "pending" }, { ...EXT, id: R3, state: "approved" },
+      ] } },
+      // The old list also names extension requests (one table); only its late submissions count, so R1 is not counted twice.
       "teacher.deadline-requests.get": { ok: true, status: 200, body: { requests: [
-        { ...REQUEST, id: R1, state: "pending" }, { ...REQUEST, id: R2, state: "pending" }, { ...REQUEST, id: R3, state: "approved" },
+        { ...REQUEST, id: R1, state: "pending" }, { ...REQUEST, id: R2, kind: "late_exception", state: "pending" }, { ...REQUEST, id: R4, kind: "late_exception", state: "declined" },
       ] } },
     });
     const read = await readCourseFacts(call, "k-a", [{ id: T1, dueAt: DUE }]);
@@ -55,13 +64,13 @@ describe("readCourseFacts (WEB-2145)", () => {
   });
 
   it("a failed request read is null (said as unavailable), never zero", async () => {
-    const call = fake({ "teacher.course-students.get": roster([student(S1, "A", "submitted", "doc-1")]), "teacher.deadline-requests.get": { ok: false, status: 503, code: "unavailable" } });
+    const call = fake({ "teacher.course-students.get": roster([student(S1, "A", "submitted", "doc-1")]), "teacher.extension-requests.get": noExtensions, "teacher.deadline-requests.get": { ok: false, status: 503, code: "unavailable" } });
     const read = await readCourseFacts(call, "k-a", [{ id: T1, dueAt: DUE }]);
     expect(read.kind === "ready" ? read.reads.get(T1)?.openRequests : undefined).toBeNull();
   });
 
   it("no open request is zero", async () => {
-    const call = fake({ "teacher.course-students.get": roster([student(S1, "A", "submitted", "doc-1")]), "teacher.deadline-requests.get": { ok: true, status: 200, body: { requests: [] } } });
+    const call = fake({ "teacher.course-students.get": roster([student(S1, "A", "submitted", "doc-1")]), "teacher.extension-requests.get": noExtensions, "teacher.deadline-requests.get": { ok: true, status: 200, body: { requests: [] } } });
     const read = await readCourseFacts(call, "k-a", [{ id: T1, dueAt: DUE }]);
     expect(read.kind === "ready" ? read.reads.get(T1)?.openRequests : undefined).toBe(0);
   });

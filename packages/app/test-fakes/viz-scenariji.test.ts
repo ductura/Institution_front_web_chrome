@@ -21,7 +21,7 @@ describe("VIZ scenarios of the fake server", () => {
     for (const scenarij of SCENARIJI) {
       // One server per scenario: the role is only an argument of answer(), and each build parses the whole contract.
       const server = generatedServer(scenarij);
-      for (const role of [null, "student", "network_engineer"] as const) {
+      for (const role of [null, "student", "network_engineer", "operator"] as const) {
         const r = server.answer(role, "GET", "/api/v1/app-state");
         expect(r, `${scenarij} ${role}`).not.toBe("hang");
         expect((r as Answer).status, `${scenarij} ${role}`).toBe(200);

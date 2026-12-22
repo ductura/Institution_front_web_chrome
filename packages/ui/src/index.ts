@@ -20,6 +20,7 @@ export { EntryScreen, type EntryPhase, type EntryScreenProps } from "./component
 export { ErrorScreen, type ErrorScreenProps } from "./components/ErrorScreen";
 export { PanelTabs, TabCount, type PanelTab, type PanelTabsProps } from "./components/PanelTabs";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/segmented/SegmentedControl";
+export { ListControls, type ListControlsProps, type ListSort } from "./components/list-controls/ListControls";
 export { PortableRecordCard, type PortableRecordCardProps, type PortableRecordLabels, type PortableRecordState } from "./components/portable-record";
 export { Popover, type PopoverProps } from "./components/popover";
 export { SourceForm, type SourceFormAction, type SourceFormProps } from "./components/source-form/SourceForm";

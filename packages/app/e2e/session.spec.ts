@@ -13,7 +13,7 @@ import { expect, test, type Page, type Route } from "./fixtures/test";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const INSTITUTION = "Ogledni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
-  vectors: { name: string; response: { body: unknown } }[];
+  vectors: { name: string; response: { body: { courses: { assignments: { id: string; title: string }[] }[] } } }[];
 };
 const ready = assignments.vectors.find((v) => v.name === "ready")!.response.body;
 // Bodies of the teacher.courses.get "courses" and teacher.mentorships.get "works" vectors of @ductura/test-fakes 3.0.1.
@@ -135,7 +135,8 @@ test("a student lands on Moji zadaci with the institution's name, without consol
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji zadaci");
-  await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
+  const task = ready.courses[0]!.assignments[0]!;
+  await expect(page.locator(`[data-return-row="${task.id}"]`).getByText(task.title, { exact: true })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);
@@ -233,13 +234,18 @@ test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page
   expect(seen.logoutKinds).toEqual(["fetch", "document"]);
 });
 
-test("a 403 from /me shows the no-role card with Odjava, not the retry screen (E-1 bezuloge)", async ({ page }) => {
+test("a 403 from /me shows the unconfirmed card with a course code and Odjava, not the retry screen (ARH-B1a)", async ({ page }) => {
   const seen = await fakeServer(page, { status: 403, body: { code: "forbidden" } });
   await page.goto("/aplikacija/student/moji-zadaci");
-  const card = page.getByRole("status").filter({ hasText: "Prijava je uspjela" });
-  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Prijava je uspjela");
-  await expect(card).toContainText("Ovaj račun još nema dodijeljenu ulogu, pa se Vaš prostor ne može otvoriti.");
-  await expect(card).toContainText("Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.");
+  const card = page.getByRole("region", { name: "Uloga još nije potvrđena" });
+  await expect(card.getByRole("heading", { level: 2, name: "Uloga još nije potvrđena" })).toBeVisible();
+  await expect(card).toContainText("Prijava sustavom AAI@EduHr je uspjela, ali Vaš račun još nema potvrđenu ulogu u ustanovi.");
+  await expect(card).toContainText("upišite se u kolegij kodom koji ste dobili od nastavnika");
+  await expect(card).toContainText("Vaša uloga čeka potvrdu administratora ustanove.");
+  await expect(card.getByRole("textbox")).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveAttribute("placeholder", "KOD-KOLEGIJA");
+  await expect(page.getByRole("link", { name: "Pokušaj ponovno" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   await axe(page);
   await card.getByRole("button", { name: "Odjava", exact: true }).click();
   await page.getByRole("dialog", { name: "Odjava" }).getByRole("button", { name: "Odjavi se" }).click();

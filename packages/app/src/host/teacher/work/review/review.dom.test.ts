@@ -102,7 +102,7 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     // The page frame holds the context as the line under the one h1.
     expect(el.querySelector("h1 + p")?.textContent).toBe("Kolegij A, zadatak „Lokalni mediji”");
     expect(el.querySelector("h1")?.textContent).toBe("Student A, Esej „Lokalni mediji”");
-    expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30. studenoga 2026.");
+    expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30.11.2026.");
     expect(el.querySelector("[data-review-grade]")?.textContent).toContain(t.gradeExternal);
     const tabs = [...el.querySelectorAll('[role="tab"]')];
     expect(tabs.map((tab) => tab.textContent)).toEqual([t.tabText, t.tabSummary, t.tabOrigin, t.tabReplay, t.tabCompare, t.tabDeclaration]);
