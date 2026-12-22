@@ -16,3 +16,7 @@
     font-size: 1.15em;
   }
 }
+/* The sheet's 40 px rule for every button (ogl-dialog.module.css) stays; this one is pressed between blanks by touch. */
+@media (max-width: 760px) and (pointer: coarse) {
+  :global(:root[data-editor-look][data-editor-look] dialog[aria-modal="true"][aria-labelledby]) .nextBlank { min-height: 44px; }
+}

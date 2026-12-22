@@ -105,7 +105,7 @@ export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose 
           onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
         <small className={styles.note}>{t.counter(limit.length, limit.max)}</small></label>
       {holes && (
-        <Button type="button" tone="quiet" onMouseDown={event => event.preventDefault()}
+        <Button type="button" tone="quiet" className={previewStyles.nextBlank} onMouseDown={event => event.preventDefault()}
           onClick={() => { if (field.current) selectBlank(field.current); }}>
           {t.nextBlank}
         </Button>
