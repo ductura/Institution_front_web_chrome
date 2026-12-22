@@ -240,7 +240,8 @@ function conversationRefsOf(draft: StudentState["draft"]): PutBody["ai"]["attach
  * The next whole draft on top of `state`, or null when the server gives nothing to write on
  * (no current form or revision, or the work is submitted). The change replaces only its parts;
  * the draft's conversation attachments are carried on unchanged (declaration-v3), and `recorded`
- * is not part of the body at all: the server keeps it.
+ * is not part of the body at all: the server keeps it. A held `reflection` is carried on as it is, because the
+ * server drops the one a write leaves out; a server without the field gives none, so none is sent.
  */
 export function nextDraft(state: StudentState, change: Change): PutBody | null {
   const form = state.currentForm;
@@ -258,6 +259,7 @@ export function nextDraft(state: StudentState, change: Change): PutBody | null {
     ai: { use: ai.use, declaredTools: ai.declaredTools, attachments: conversationRefsOf(draft), externalAttachmentIds: ai.externalAttachmentIds },
     confirm: change.confirm ?? false,
     ...(answer === undefined ? {} : { questionAnswer: answer }),
+    ...(typeof state.reflection === "string" ? { reflection: state.reflection } : {}),
   };
 }
 

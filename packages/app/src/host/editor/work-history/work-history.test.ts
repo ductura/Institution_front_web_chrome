@@ -91,6 +91,7 @@ describe("WorkHistoryHost", () => {
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Ogledni odlomak verzije 3.");
+    expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
     await act(async () => { back.click(); });
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
@@ -111,11 +112,65 @@ describe("WorkHistoryHost", () => {
     await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
+    expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.showText);
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.back);
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
     expect(el.querySelectorAll("[data-work-history] li button")).toHaveLength(3);
+  });
+
+  it("links a selected submission by its revision, not its order or timestamp", async () => {
+    const port = fakeTimeMachinePort([version("submission", 17), version("checkpoint", 34)]);
+    const read = vi.spyOn(port, "version");
+    const el = await mount(createElement(WorkHistoryDialog, {
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, client: noComparison,
+    }));
+    await settle();
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => { el.querySelectorAll<HTMLButtonElement>("[data-work-history] li button")[1]!.click(); });
+    await settle();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith("dok-1", 17);
+    const link = el.querySelector("[data-work-history] a");
+    expect(link?.textContent).toBe(t.replayVersion);
+    expect(link?.getAttribute("href")).toBe("/r?iz=history&verzija=17");
+  });
+
+  it.each(["text", "comparison"])("withholds the version link when the %s read returns another revision", async mode => {
+    const port = fakeTimeMachinePort();
+    const mismatch = await port.version("dok-1", 1);
+    vi.spyOn(port, "version").mockResolvedValue(mismatch);
+    const el = await mount(createElement(WorkHistoryDialog, {
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, client: noComparison,
+      ...(mode === "comparison" ? { readCurrent: () => ({ kind: "ready" as const, blocks: [] }) } : {}),
+    }));
+    await settle();
+    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
+    await settle();
+    expect(el.querySelector("[role=alert]")?.textContent).toBe(mode === "comparison" ? t.compareCurrentFailed : t.textFailed);
+    expect(el.querySelector("[data-work-history] a")).toBeNull();
+  });
+
+  it("ignores an earlier read of the same version after leaving and reopening its view", async () => {
+    const port = fakeTimeMachinePort();
+    const saved = await port.version("dok-1", 3);
+    let finish!: (value: typeof saved) => void;
+    vi.spyOn(port, "version").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce({ kind: "signedOut" });
+    const el = await mount(createElement(WorkHistoryDialog, {
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, client: noComparison,
+    }));
+    await settle();
+    const first = () => el.querySelector<HTMLButtonElement>("[data-work-history] li button")!;
+    await act(async () => { first().click(); });
+    expect(el.querySelector("[data-work-history] a")).toBeNull();
+    await act(async () => { [...el.querySelectorAll("button")].find(b => b.textContent === t.back)!.click(); });
+    await act(async () => { first().click(); });
+    await act(async () => { finish(saved); });
+    expect(el.querySelector("[role=alert]")?.textContent).toBe(t.signedOut);
+    expect(el.querySelector("[data-work-history] a")).toBeNull();
   });
 
   it("still offers replay when there are no versions yet", async () => {

@@ -10,6 +10,7 @@ import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../..
 import { VersionComparison } from "../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import { historyReplayLink } from "../../teacher/n09/entry";
 import { comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import { workHistoryHr as t } from "./messages.hr";
 import { compareWithCurrent, onlyChangedParts, type CurrentComparison } from "./compare-current";
@@ -100,25 +101,28 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     // The text replaces the comparison. Back must return to the list even
     // when the comparison's version read is still in flight.
     setCompared(null);
-    setShown({ row, text: "loading" });
+    const pending: Shown = { row, text: "loading" };
+    setShown(pending);
     let text: Text;
     try {
       const read = await port.version(documentId, row.revision);
-      text = read.kind === "ready" ? versionText(read.document) : read.kind === "signedOut" ? "signedOut" : "failed";
+      text = read.kind === "ready" && read.revision === row.revision ? versionText(read.document)
+        : read.kind === "signedOut" ? "signedOut" : "failed";
     } catch {
       text = "failed";
     }
-    setShown((now) => (now?.row.revision === row.revision ? { row, text } : now));
+    setShown((now) => (now === pending ? { row, text } : now));
   };
 
   // The old text comes from the version route, the current one from the editor; both are read when asked.
   const compare = async (row: HistoryRow) => {
     if (readCurrent === undefined) return;
-    setCompared({ row, result: "loading" });
+    const pending: Compared = { row, result: "loading" };
+    setCompared(pending);
     let result: Compared["result"];
     try {
       const read = await port.version(documentId, row.revision);
-      if (read.kind !== "ready") result = read.kind === "signedOut" ? "signedOut" : "failed";
+      if (read.kind !== "ready" || read.revision !== row.revision) result = read.kind === "signedOut" ? "signedOut" : "failed";
       else {
         const old = versionText(read.document);
         const current = readCurrent();
@@ -127,11 +131,17 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     } catch {
       result = "failed";
     }
-    setCompared((now) => (now?.row.revision === row.revision ? { row, result } : now));
+    setCompared((now) => (now === pending ? { row, result } : now));
   };
 
   // Replay reads the writing record independently of the saved versions list.
   const replay = <a className={`${o.soft} ${styles.link}`} href={replayHref}><OglIcon name="CirclePlay" />{t.replay}</a>;
+  // Only the verified replay can map a saved revision to a change. Pass the
+  // selected revision, never its position in the list, text or saved minute.
+  const replayVersion = (row: HistoryRow) => {
+    const href = historyReplayLink(replayHref, row.revision);
+    return href === null ? null : <a className={`${o.soft} ${styles.link}`} href={href}><OglIcon name="CirclePlay" />{t.replayVersion}</a>;
+  };
   // The header's X closes the dialog; the sample's buttons (retry, back) sit in the body's own foot, not in a Dialog footer.
   const back = (to: () => void) => <button type="button" className={o.quiet} onClick={to}><OglIcon name="History" />{t.back}</button>;
 
@@ -151,7 +161,10 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           : shown !== null ? (
             <>
               <VersionTextView shown={shown} />
-              <div className={o.foot}>{back(() => setShown(null))}</div>
+              <div className={o.foot}>
+                {back(() => setShown(null))}
+                {typeof shown.text !== "string" && shown.text.kind === "ready" && replayVersion(shown.row)}
+              </div>
             </>
           )
           : compared !== null ? (
@@ -160,6 +173,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
               <div className={o.foot}>
                 {back(() => setCompared(null))}
                 <button type="button" className={o.soft} onClick={() => void show(compared.row)}><OglIcon name="FileText" />{t.showText}</button>
+                {typeof compared.result !== "string" && replayVersion(compared.row)}
               </div>
             </>
           )
