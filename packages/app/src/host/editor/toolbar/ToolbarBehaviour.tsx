@@ -18,6 +18,10 @@ import { cssZoomOf } from "@ductura/ui";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
+import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { AllToolsDialog } from "../../../../../../src/components/editor/commands/AllTools";
+import { editorCommandsHr } from "../../../../../../src/components/editor/commands/messages.hr";
+import { offerMoreEntries, type MoreEntry } from "./more-entries";
 import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
 
@@ -334,7 +338,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const wrap = useRef<HTMLDivElement>(null);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
-  const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
+  const [ownTools, setOwnTools] = useState(false);
   // The context button ("Popis ▾" in a list) takes room in the row while it is shown: when it comes or goes the bar
   // folds again from none, so a tool it pushed into Više comes back once it is gone.
   const contextModel = contextButton(place, editable);
@@ -348,12 +352,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const rowFolded = fit ? [...new Set([...folded.filter((id) => id.startsWith("row:")), ...forcedRow])] : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
     // ED-CIJELI: the prototype's `#tbMore` is three dots with its small ▾ (toolbar2.js 79).
-    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "menu",
+    // ED-SVI-ALATI (Daniel 20. 12.): as in the sample, it opens "Svi alati"; Više's entries stand there as their own group.
+    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "dialog",
     onSelect: () => {
-      const button = wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`);
-      button?.focus();
-      const b = button?.getBoundingClientRect();
-      setMoreAt(b ? { x: b.left, y: b.bottom } : { x: 0, y: 0 });
+      wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`)?.focus();
+      // Work with no editor on the page (not started, submitted, signed out) has no palette host: the bar shows its own entries.
+      if (!requestDialog("palette")) setOwnTools(true);
     },
   }] };
   const drawn = [...arranged.groups, moreGroup];
@@ -413,30 +417,26 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
 
   // The navigation tabs and status bar are hidden throughout the dock's range.
   const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches;
-  const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
-    ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly })) : []),
-    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
+  // ED-SVI-ALATI (Daniel 20. 12.): what Više listed, each entry with its own action, read when "Svi alati" opens.
+  const readMore = (): MoreEntry[] => [
+    ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly, run: () => onPhoneMore?.(m.id) })) : []),
+    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled, run: () => a.onSelect() })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
     ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
       // A wrapper (the help menu) is named by its title and is a menu through the button inside it.
       id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? (tool instanceof HTMLButtonElement ? null : tool.getAttribute("title")) ?? tool.textContent ?? "").replace(/ ?▾$/, ""),
       hint: (tool.getAttribute("aria-haspopup") ?? tool.querySelector("[aria-haspopup]")?.getAttribute("aria-haspopup")) === "menu" ? "›" : undefined,
       disabled: (tool as HTMLButtonElement).disabled,
+      // A wrapper (the help menu) opens its own menu at "⋯"; clicking the box itself would do nothing.
+      run: () => { if (tool instanceof HTMLButtonElement) tool.click(); else tool.dispatchEvent(new Event(OPEN_FROM_MORE)); },
     })),
-    { id: "reading-settings", label: readingSettingsHr.menu },
-    { id: "customise", label: t.customise },
+    { id: "reading-settings", label: readingSettingsHr.menu, run: () => setReadingOpen(true) },
+    { id: "customise", label: t.customise, run: () => setCustomising(true) },
   ];
-  const closeMore = () => setMoreAt(null);
-  const selectMore = (id: string) => {
-    closeMore();
-    if (id.startsWith("phone:")) return onPhoneMore?.(id.slice(6));
-    if (id === "customise") return setCustomising(true);
-    if (id === "reading-settings") return setReadingOpen(true);
-    const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
-    // A wrapper (the help menu) opens its own menu at Više; clicking the box itself would do nothing.
-    if (rowTool) return rowTool instanceof HTMLButtonElement ? rowTool.click() : void rowTool.dispatchEvent(new Event(OPEN_FROM_MORE));
-    arranged.more.find((a) => a.id === id)?.onSelect();
-  };
+  const readLatest = useRef(readMore);
+  readLatest.current = readMore;
+  useEffect(() => offerMoreEntries(() => readLatest.current()), []);
+  const ownEntries = ownTools ? readMore() : [];
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
 
   useEffect(() => {
@@ -452,12 +452,13 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-show-more={arranged.more.length + rowFolded.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
       {context}
-      <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
-        label={t.more} onClose={closeMore} onSelect={selectMore} />
       {tip}
       <ReadingSettingsDialog open={readingOpen} store={readingStore()} onClose={() => setReadingOpen(false)} />
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
+    <AllToolsDialog open={ownTools} onClose={() => setOwnTools(false)}
+      commands={ownEntries.map(({ id, label: name, hint, disabled }) => ({ id: `bar:${id}`, label: name, hint, disabled, group: editorCommandsHr.allTools.bar }))}
+      onRun={(id) => { const entry = ownEntries.find((e) => `bar:${e.id}` === id); if (entry) setTimeout(entry.run, 0); }} />
     {overflowTools}
     </>
   );

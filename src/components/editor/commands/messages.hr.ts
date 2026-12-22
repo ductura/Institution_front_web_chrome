@@ -96,5 +96,7 @@ export const editorCommandsHr = {
     empty: "Nema rezultata.",
     close: "Zatvori",
     recent: "Nedavno",
+    // ED-SVI-ALATI: what the bar's Više listed (the folded tools and the bar's own extras).
+    bar: "Alatna traka",
   },
 } as const;

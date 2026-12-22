@@ -4,6 +4,7 @@
 // signed in the test with a key made there.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { pickAllTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { evidenceExportText as t, exportCheckText as c } from "../src/host/student/evidence/messages.hr";
@@ -60,8 +61,7 @@ async function openEvidence(page: Page) {
   const exportMenu = page.getByRole("button", { name: "Izvezi ▾" });
   if (await exportMenu.isVisible()) await exportMenu.click();
   else {
-    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).click();
-    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+    await pickAllTool(page, /^Izvezi\b/u);
   }
   await page.getByRole("menuitem", { name: /^Preuzmi svoju evidenciju/u }).click();
   const dialog = page.getByRole("dialog", { name: t.start });
