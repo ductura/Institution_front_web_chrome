@@ -100,35 +100,38 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
     });
   };
 
-  return <section aria-label={t.heading}>
-    <h2>{t.heading}</h2>
-    <p>{t.help}</p>
-    {criteria.map((criterion) => <OptionGroup key={criterion.id}
-      legend={criterion.title}
-      name={`exercise-publication-${criterion.id}`}
-      value={String(selections.get(criterion.id) ?? "none")}
-      disabled={busy || answer === "signedOut" || answer === "notFound"}
-      options={[
-        ...criterion.levels.map(({ label, descriptor }, index) => ({
-          value: String(index), label: descriptor === "" ? label : `${label} — ${descriptor}`,
-        })),
-        { value: "none", label: t.skip },
-      ]}
-      onChange={(value) => select(criterion.id, value)}
-    />)}
-    <TextArea label={t.feedback} rows={3} maxLength={FEEDBACK_MAX} value={feedback}
-      disabled={busy || answer === "signedOut" || answer === "notFound"}
-      onChange={(event) => {
-        setFeedback(event.target.value);
-        if (answer !== "conflict") setAnswer(null);
-      }} />
-    <Button type="button" disabled={!canSend} onClick={() => setConfirming(true)}>{t.publish}</Button>
-    {busy && <p role="status">{t.working}</p>}
-    {normalized === undefined && <LoadAlert body={t.invalid} />}
-    {answer !== null && <div ref={focus.ref} tabIndex={-1}>
-      {answer === "published" ? <p role="status">{t.published}</p> : <LoadAlert body={messageOf(t, answer)}
-        retry={answer === "conflict" ? { label: t.retry, onRetry: reload } : undefined} />}
-    </div>}
+  // The confirmation is a sibling of the card: the card gives its children margins, which would move a centred dialog.
+  return <>
+    <section aria-label={t.heading}>
+      <h2>{t.heading}</h2>
+      <p>{t.help}</p>
+      {criteria.map((criterion) => <OptionGroup key={criterion.id}
+        legend={criterion.title}
+        name={`exercise-publication-${criterion.id}`}
+        value={String(selections.get(criterion.id) ?? "none")}
+        disabled={busy || answer === "signedOut" || answer === "notFound"}
+        options={[
+          ...criterion.levels.map(({ label, descriptor }, index) => ({
+            value: String(index), label: descriptor === "" ? label : `${label} — ${descriptor}`,
+          })),
+          { value: "none", label: t.skip },
+        ]}
+        onChange={(value) => select(criterion.id, value)}
+      />)}
+      <TextArea label={t.feedback} rows={3} maxLength={FEEDBACK_MAX} value={feedback}
+        disabled={busy || answer === "signedOut" || answer === "notFound"}
+        onChange={(event) => {
+          setFeedback(event.target.value);
+          if (answer !== "conflict") setAnswer(null);
+        }} />
+      <Button type="button" disabled={!canSend} onClick={() => setConfirming(true)}>{t.publish}</Button>
+      {busy && <p role="status">{t.working}</p>}
+      {normalized === undefined && <LoadAlert body={t.invalid} />}
+      {answer !== null && <div ref={focus.ref} tabIndex={-1}>
+        {answer === "published" ? <p role="status">{t.published}</p> : <LoadAlert body={messageOf(t, answer)}
+          retry={answer === "conflict" ? { label: t.retry, onRetry: reload } : undefined} />}
+      </div>}
+    </section>
     <Dialog open={confirming} title={t.confirmTitle} initialFocus={safe} dismissible={!busy} onClose={() => { if (!busy) setConfirming(false); }}
       actions={<>
         <Button ref={safe} tone="secondary" disabled={busy} onClick={() => setConfirming(false)}>{t.cancel}</Button>
@@ -141,5 +144,5 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
         })}</ul>}
       <p>{normalized ?? t.confirmNoText}</p>
     </Dialog>
-  </section>;
+  </>;
 }

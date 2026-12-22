@@ -89,30 +89,33 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const rows = rowsOf(list);
   if (rows.length === 0) return null;
 
+  // The dialogs are siblings of the card: the card gives its children margins, which would move a centred dialog.
   return (
-    <section aria-label={t.heading}>
-      <h2 ref={rows.some((row) => row.id === reviewed) ? undefined : focus.ref} tabIndex={-1}>{t.heading}</h2>
-      <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
-        <ul>
-          {rows.map((row) => (
-            <li key={row.id}>
-              <h3 ref={row.id === reviewed ? focus.ref : undefined} tabIndex={-1}>{row.title}</h3>
-              {row.description !== "" && <p>{row.description}</p>}
-              <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
-              <Stage entry={states.get(row.id.toLowerCase())} />
-              {states.get(row.id.toLowerCase())?.state === "submitted" ? (
-                <>
-                  <Button aria-label={t.approveFor(row.title)} disabled={reviewing !== null} onClick={() => setApproving(row)}>{t.approve}</Button>
-                  <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
-                </>
-              ) : null}
-              <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
-              <StageVersions milestoneId={row.id} stage={row.title} level={4} />
-            </li>
-          ))}
-        </ul>
-      </WorkVersions>
-      {notice !== null && <p role="alert">{notice}</p>}
+    <>
+      <section aria-label={t.heading}>
+        <h2 ref={rows.some((row) => row.id === reviewed) ? undefined : focus.ref} tabIndex={-1}>{t.heading}</h2>
+        <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
+          <ul>
+            {rows.map((row) => (
+              <li key={row.id}>
+                <h3 ref={row.id === reviewed ? focus.ref : undefined} tabIndex={-1}>{row.title}</h3>
+                {row.description !== "" && <p>{row.description}</p>}
+                <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
+                <Stage entry={states.get(row.id.toLowerCase())} />
+                {states.get(row.id.toLowerCase())?.state === "submitted" ? (
+                  <>
+                    <Button aria-label={t.approveFor(row.title)} disabled={reviewing !== null} onClick={() => setApproving(row)}>{t.approve}</Button>
+                    <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
+                  </>
+                ) : null}
+                <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
+                <StageVersions milestoneId={row.id} stage={row.title} level={4} />
+              </li>
+            ))}
+          </ul>
+        </WorkVersions>
+        {notice !== null && <p role="alert">{notice}</p>}
+      </section>
       {approving !== null && (
         <Dialog open title={t.approveTitle(approving.title)} onClose={() => setApproving(null)} dismissible={reviewing === null}
           actions={<>
@@ -129,7 +132,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
         onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}
         onGone={() => { setEditing(null); void load(); }} />}
-    </section>
+    </>
   );
 }
 
