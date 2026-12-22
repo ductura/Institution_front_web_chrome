@@ -4,13 +4,13 @@
 // One form: the target (the whole course, or one group; on a group's page that group), title, text, then a preview
 // before sending. The list changes only after the server confirmed the post (B-6). A signed-out answer keeps the
 // text and offers AAI@EduHr sign-in; an answer that does not prove the post says so and does not resend by itself.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { AnnouncementList, type AnnouncementsReader } from "../../../student/courses/AnnouncementList";
 import { MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
-import { EMPTY_DRAFT, problemOf, releasePosted, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
+import { EMPTY_DRAFT, problemOf, releasePosted, saysOneOf, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
 import { newAnnouncementText as t } from "./messages.hr";
 import ui from "./CourseAnnouncements.module.css";
 
@@ -65,10 +65,30 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
   const live = useRef(true);
   // Which announcements the list has shown; undefined while nothing was read, so nothing is claimed about repeats.
   const shownIds = useRef<ReadonlySet<string> | undefined>(undefined);
+  const listed = useRef<readonly Announcement[]>([]);
+  /** What the composer now offers for sending; `ready` once a group's page knows its group. */
+  const offered = useRef({ draft, ready: false });
+  /** The announcement the warning is about: it is not known whether it was posted. */
+  const lost = useRef<Draft | null>(null);
+  const closePosted = useCallback(() => {
+    setNote({ tone: "status", bold: t.posted, rest: t.postedRest });
+    setOpen(false); setPreviewing(false); setDraft(EMPTY_DRAFT); setProblem(null);
+  }, [setDraft]);
+  // The list shows an announcement whose answer was lost: it is posted, so the composer must not offer it again. A draft changed since stays.
+  const settleLost = useCallback(() => {
+    if (!offered.current.ready) return;
+    const posted = releasePosted(courseId, listed.current);
+    if (posted.length === 0) return;
+    const known = lost.current !== null && saysOneOf(lost.current, posted);
+    if (known) { lost.current = null; setSignedOut(false); }
+    if (saysOneOf(offered.current.draft, posted)) closePosted();
+    else if (known) setNote({ tone: "status", bold: t.posted, rest: t.postedRest });
+  }, [closePosted, courseId]);
   const noteShown = useCallback((announcements: readonly Announcement[]) => {
-    releasePosted(courseId, announcements);
+    listed.current = announcements;
     shownIds.current = new Set([...(shownIds.current ?? []), ...announcements.map((a) => a.announcementId)]);
-  }, [courseId]);
+    settleLost();
+  }, [settleLost]);
   const opener = useRef<HTMLButtonElement>(null);
   const id = useId();
   const surface = useRef<HTMLElement>(null);
@@ -115,6 +135,10 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
   const effective: Draft = fixed === undefined ? draft : { ...draft, groupId: fixed.id };
   const targetName = effective.groupId === "" ? t.wholeCourse : t.groupOption(groups?.find((g) => g.id === effective.groupId)?.name ?? groupName ?? "");
 
+  const ready = groupName === undefined || groups !== undefined;
+  useLayoutEffect(() => { offered.current = { draft: effective, ready }; });
+  useEffect(() => { if (ready) settleLost(); }, [ready, settleLost]);
+
   const goSignIn = () => (signIn ?? (() => goToSignIn(typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`)))();
 
   const titleInvalid = problem === "needTitle" || problem === "titleTooLong";
@@ -140,13 +164,14 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     if (busy || groupPageBlocked || missingTarget) return;
     setBusy(true);
     onBusyChange?.(true);
+    lost.current = null;
     const outcome = await port.post(courseId, effective, shownIds.current).catch(() => ({ kind: "unknown" } as const));
     if (!live.current) return;
     setBusy(false);
     onBusyChange?.(false);
+    if (outcome.kind === "unknown" || ("unconfirmed" in outcome && outcome.unconfirmed)) lost.current = effective;
     if (outcome.kind === "posted") {
-      setNote({ tone: "status", bold: t.posted, rest: t.postedRest });
-      setOpen(false); setPreviewing(false); setDraft(EMPTY_DRAFT); setProblem(null);
+      closePosted();
       setVersion((n) => n + 1);
     } else if (outcome.kind === "signedOut") {
       setSignedOut(true);
@@ -155,7 +180,7 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     else if (outcome.kind === "notFound") setNote({ tone: "alert", bold: t.notFound, rest: outcome.unconfirmed ? t.forbiddenUnknownRest : null });
     else if (outcome.kind === "invalid") { setNote({ tone: "alert", bold: t.invalid, rest: outcome.unconfirmed ? t.forbiddenUnknownRest : null }); setPreviewing(false); }
     else { setNote({ tone: "alert", bold: t.unknown, rest: t.unknownRest }); setVersion((n) => n + 1); }
-  }, [busy, courseId, effective, groupPageBlocked, missingTarget, port, onBusyChange]);
+  }, [busy, closePosted, courseId, effective, groupPageBlocked, missingTarget, port, onBusyChange]);
 
   const groupNames = new Map((groups ?? []).map((g) => [g.id, g.name] as const));
   const options = [{ value: "", label: t.wholeCourse }, ...(groups ?? []).map((g) => ({ value: g.id, label: t.groupOption(g.name) }))];

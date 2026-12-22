@@ -3,7 +3,7 @@
 import { Button, Details, TextArea } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { readWorkMessages, sendWorkMessage, type WorkMessage } from "@/client/work-messages";
+import { readWorkMessages, sendWorkMessage, settleShownMessages, type WorkMessage } from "@/client/work-messages";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 
 import { useMentorRead, type MentorAccess } from "../milestones/useMentorRead";
@@ -20,6 +20,8 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
+  /** Texts whose answer was lost and that no list has shown since. */
+  const lost = useRef(new Set<string>());
   const messages = data?.messages ?? [];
   // ED-CIJELI D12: what the other side wrote after this reader last opened the list; read once per mount.
   const [seenAt] = useState(() => readMessagesSeen(access.documentId, role));
@@ -27,6 +29,9 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
 
   // ED-CIJELI D12: the count beside the Mentor tab (prototype radBadge); leaves with the list.
   useReportGroupCount("work", fresh.size);
+
+  // Lost before this panel was opened again: once the list shows it, the same text is a new message.
+  useEffect(() => { if (data) settleShownMessages(access.documentId, data.messages, role); }, [data, access.documentId, role]);
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -37,19 +42,31 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
     inFlight.current = true;
     setSending(true);
     setError(undefined);
-    const result = await sendWorkMessage(access.documentId, text).catch(() => null);
+    const result = await sendWorkMessage(access.documentId, text, undefined, messages).catch(() => null);
+    // Not known whether it was written: a 5xx or no answer, or a refusal after an earlier attempt like that.
+    const unknown = !result || (!result.ok && (result.unconfirmed === true || result.status === 0 || result.status >= 500));
+    if (unknown) lost.current.add(text);
+    else if (result.ok) lost.current.delete(text);
+    // The list says whether a lost message was written; if it cannot be read, the next press repeats the same message.
+    const list = lost.current.size > 0 && result?.status !== 401 && access.current() ? await readWorkMessages(access.documentId).catch(() => null) : null;
     inFlight.current = false;
     if (!access.current()) return;
     setSending(false);
+    const settled = list?.ok ? settleShownMessages(access.documentId, list.body.messages, role) : [];
+    for (const one of settled) lost.current.delete(one);
     if (result?.ok) {
       const saved = result.body;
-      setData((list) => list && { messages: list.messages.some(({ id }) => id === saved.id) ? list.messages : [...list.messages, saved] });
+      setData((now) => now && { messages: now.messages.some(({ id }) => id === saved.id) ? now.messages : [...now.messages, saved] });
       setDraft("");
     } else if (result?.status === 401) {
       access.onSessionEnd();
+    } else if (settled.includes(text)) {
+      // It was sent and the list shows it: left in the field, the next press would write it again. A text changed since stays.
+      setDraft((now) => (now.trim() === text ? "" : now));
     } else {
-      setError(result?.status === 422 || result?.status === 413 ? t.rejected : t.failed);
+      setError(!unknown && (result.status === 422 || result.status === 413) ? t.rejected : t.failed);
     }
+    if (list?.ok) setData(list.body);
   };
 
   // ED-CIJELI D12 (mentor2.js det(..., !!nNew)): the section opens by itself once when there is something new; the reader's own toggling wins after that.
