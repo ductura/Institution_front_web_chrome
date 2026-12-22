@@ -7,7 +7,7 @@ export const sampleAHr = {
     noLink: "Nije dostupno na ovoj stranici",
     cursor: "Postavi kursor u rad",
     modeRead: "Čitanje daje ljuska rada",
-    panels: "Otvara se iz Prikaza i čitanja",
+    panels: "Otvara se na stranici rada",
   },
   style: {
     title: "Stil odlomka",

@@ -2,7 +2,7 @@
 // is kept here, so the shared list of dialog names grows by one entry only.
 import { requestDialog } from "./dialog-request.ts";
 
-export type OglView = "outline" | "seams" | "terms" | "holes";
+export type OglView = "outline" | "seams" | "terms" | "holes" | "helpWriting";
 
 let wanted: OglView = "outline";
 

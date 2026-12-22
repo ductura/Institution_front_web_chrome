@@ -5,7 +5,8 @@
 import { useMemo } from "react";
 import type { Editor } from "@tiptap/core";
 
-import { OglEmpty, OglEntry, OglInfoBox, OglModal } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { OglEmpty, OglInfoBox, OglModal } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { OglRow } from "../ogl-naredbe-b/OglRow";
 import { DEFENSE_INTRO, promptFor } from "./defense-prompts";
 import { guidanceHr as t } from "./guidance.messages.hr";
 
@@ -32,7 +33,7 @@ export function DefenseDialog({ editor, onClose }: { editor: Editor; onClose: ()
     <OglModal title={t.defense} wide onClose={onClose} closeLabel={t.close}>
       <OglInfoBox title={DEFENSE_INTRO.title} body={DEFENSE_INTRO.body} />
       {heads.length === 0 ? <OglEmpty>{t.noHeadings}</OglEmpty> : heads.map((h) => (
-        <OglEntry key={h.pos} data-entry={`go:${h.pos}`} icon="Lightbulb" title={h.text} small={promptFor(h.text)} onClick={() => go(h.pos)} />
+        <OglRow key={h.pos} data-entry={`go:${h.pos}`} icon="Lightbulb" title={h.text} small={promptFor(h.text)} onClick={() => go(h.pos)} />
       ))}
     </OglModal>
   );

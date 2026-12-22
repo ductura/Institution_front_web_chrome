@@ -62,8 +62,7 @@ export function sampleDoorsA(editor: Editor, later: (fn?: () => void) => (() => 
     editWork: { hint: text.hint.needsServer, disabled: true },
     // The shell's reading view and the panel layout belong to the steps ED-OGL-1 (ljuska) and ED-OGL-7 (alati).
     "mode:read": modeButton("Čitanje") ? { run: later(() => { modeButton("Čitanje")?.click(); }) } : { hint: text.hint.modeRead, disabled: true },
-    // "Prilagodi panele" (ed/ogl-alati PanelsDialog) is opened from the reading dialog, which has no id of its own: go there.
-    panels: dialogOffered("reading") ? { run: later(() => { requestDialog("reading"); }), hint: text.hint.panels } : { hint: text.hint.panels, disabled: true },
+    panels: dialogOffered("panels") ? { run: later(() => { requestDialog("panels"); }) } : { hint: text.hint.panels, disabled: true },
     role: teacher ? { run: later(() => { teacher.click(); }) } : { hint: text.hint.noLink, disabled: true },
   };
 }

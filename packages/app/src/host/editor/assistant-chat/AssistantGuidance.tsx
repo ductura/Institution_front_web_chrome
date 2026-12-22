@@ -10,7 +10,6 @@ import type { Editor } from "@tiptap/core";
 import { InfoBox, Note } from "../../../../../../src/components/editor/panels/parts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestOglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
-import { requestHelpView } from "../../../../../../src/components/editor/help/help-request.ts";
 import { instructionsOf, useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { useChapterScope } from "../comments/chapter-scope";
 import { ReadAloudDialog } from "../read-aloud/ReadAloudDialog";
@@ -48,7 +47,7 @@ export function AssistantGuidance({ editor, assignmentId }: { editor: Editor | n
     terms: () => requestOglView("terms"),
     shape: () => requestDialog("shape"),
     readAloud: () => setDialog("voice"),
-    helpWriting: () => requestHelpView("writing"),
+    helpWriting: () => requestOglView("helpWriting"),
     holes: () => requestOglView("holes"),
     notes: () => requestDialog("notes"),
     defense: () => setDialog("defense"),
