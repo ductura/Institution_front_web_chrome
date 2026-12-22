@@ -69,6 +69,7 @@ if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKA
         '@/domain/citation': fileURLToPath(new URL('../packages/editor-core/src/document/citation', import.meta.url)),
         '@/domain/json': fileURLToPath(new URL('../packages/editor-core/src/document/json', import.meta.url)),
         '@/domain/collaboration': fileURLToPath(new URL('../packages/editor-core/src/document/collaboration', import.meta.url)),
+        '@/domain/forensics': fileURLToPath(new URL('../packages/editor-core/src/document/forensics', import.meta.url)),
         '@': fileURLToPath(new URL('../src', import.meta.url)),
       } },
       server: { host: '127.0.0.1', port: 0, ws: false, watch: null, fs: { strict: false } },

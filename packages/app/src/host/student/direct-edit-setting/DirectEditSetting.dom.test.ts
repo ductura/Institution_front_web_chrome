@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import DirectEditSetting from "./DirectEditSetting";
-import { directEditSettingMessages as text } from "./messages.hr";
-import type { DirectEditPort, DirectEditWrite } from "./model";
+import { directEditSettingMessages as text } from "../../shared/direct-edit-setting/messages.hr";
+import type { DirectEditPort, DirectEditWrite } from "../../shared/direct-edit-setting/model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

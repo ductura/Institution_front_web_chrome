@@ -6,11 +6,13 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { openEscLayer } from "@/components/editor/esc-layers";
 import { createReadAloud, type ReadAloudController, type ReadAloudState } from "./controller";
 import { docRangeOf, readAloudPlugin, READ_ALOUD_KEY, setReadHighlight, sourceOfScope, type ReadScope, type ReadSource } from "./highlight";
 import type { ReadAloudHost as SpeechHost } from "./support";
 import { readAloudHr as t } from "./messages.hr";
 import { readAloudRate } from "../reading-settings/rate-store";
+import { useStudentToast } from "../../student/toast/StudentToasts";
 import { getVoiceURI } from "../ogl-alati/voice-store";
 
 type EditorLike = Parameters<typeof sourceOfScope>[0] extends infer S
@@ -18,7 +20,8 @@ type EditorLike = Parameters<typeof sourceOfScope>[0] extends infer S
   : never;
 
 export type ReadNotice = keyof typeof t.status | null;
-export type ReadSnapshot = { state: ReadAloudState; notice: ReadNotice; voiceFallback: boolean };
+/** `refused` counts the attempts turned down for lack of a local voice, so each one is shown again. */
+export type ReadSnapshot = { state: ReadAloudState; notice: ReadNotice; refused: number };
 
 export type EditorReading = {
   read(scope: ReadScope): boolean;
@@ -34,10 +37,11 @@ export function createEditorReading(editor: EditorLike, speech: SpeechHost = glo
   const listeners = new Set<() => void>();
   let notice: ReadNotice = null;
   let source: ReadSource | null = null;
-  let snap: ReadSnapshot = { state: "idle", notice: null, voiceFallback: false };
+  let refused = 0;
+  let snap: ReadSnapshot = { state: "idle", notice: null, refused };
   const emit = () => {
-    const next: ReadSnapshot = { state: controller.state, notice, voiceFallback: controller.voiceFallback };
-    if (next.state !== snap.state || next.notice !== snap.notice || next.voiceFallback !== snap.voiceFallback) {
+    const next: ReadSnapshot = { state: controller.state, notice, refused };
+    if (next.state !== snap.state || next.notice !== snap.notice || next.refused !== snap.refused) {
       snap = next;
       listeners.forEach((l) => l());
     }
@@ -57,7 +61,7 @@ export function createEditorReading(editor: EditorLike, speech: SpeechHost = glo
     },
   }, speech, undefined, getVoiceURI);
   notice = controller.state === "unsupported" ? "unsupported" : null;
-  snap = { state: controller.state, notice, voiceFallback: false };
+  snap = { state: controller.state, notice, refused };
 
   return {
     read(scope) {
@@ -69,11 +73,16 @@ export function createEditorReading(editor: EditorLike, speech: SpeechHost = glo
         emit();
         return false;
       }
+      const previous = source;
       source = next;
       notice = null;
       controller.setRate(readAloudRate()); // the speed chosen in "Prikaz i čitanje"
       const started = controller.start(next.text);
-      if (!started) { source = null; notice = "noText"; }
+      if (!started) {
+        source = previous;
+        notice = controller.voiceMissing ? "noVoice" : "noText";
+        if (controller.voiceMissing) refused += 1;
+      }
       emit();
       return started;
     },
@@ -94,7 +103,7 @@ export function readingOf(editor: object & EditorLike): EditorReading {
   return found;
 }
 
-const IDLE: ReadSnapshot = { state: "idle", notice: null, voiceFallback: false };
+const IDLE: ReadSnapshot = { state: "idle", notice: null, refused: 0 };
 
 export function useEditorReading(editor: (object & EditorLike) | null): ReadSnapshot {
   return useSyncExternalStore(
@@ -114,25 +123,31 @@ type Bindable = EditorLike & {
 /** Text of the live region for a snapshot. */
 export function statusText(snap: ReadSnapshot): string {
   const text = snap.notice ? t.status[snap.notice] : snap.state === "reading" ? t.status.reading : snap.state === "paused" ? t.status.paused : "";
-  return snap.voiceFallback && snap.state !== "idle" ? `${text} ${t.status.voiceFallback}` : text;
+  return text;
 }
 
-/** Registers the highlight plugin, Escape and the stop-on-edit; returns the cleanup. Escape that another control already used (menu, dialog) is not ours. */
-export function bindReading(editor: Bindable, reading: EditorReading, target: Pick<EventTarget, "addEventListener" | "removeEventListener">): () => void {
+/**
+ * Registers the highlight plugin, Escape and the stop-on-edit; returns the cleanup. A reading is a background layer of
+ * Escape while it runs or is paused, so an Escape that another control already used (menu, dialog) is not ours.
+ */
+export function bindReading(editor: Bindable, reading: EditorReading, openLayer: typeof openEscLayer = openEscLayer): () => void {
   editor.registerPlugin(readAloudPlugin());
   const active = () => { const state = reading.snapshot().state; return state === "reading" || state === "paused"; };
-  const onKey = (event: Event) => {
-    const key = event as KeyboardEvent;
-    if (key.key === "Escape" && !key.defaultPrevented && active()) reading.stop();
+  let layer: (() => void) | null = null;
+  const onState = () => {
+    if (active()) layer ??= openLayer(() => reading.stop(), { background: true, returnTo: false });
+    else { layer?.(); layer = null; }
   };
+  const unsubscribe = reading.subscribe(onState);
+  onState();
   // The read positions are those of the text when reading began: an edit ends the reading instead of highlighting stale text.
   const onUpdate = () => { if (active()) reading.stop(); };
-  target.addEventListener("keydown", onKey);
   editor.on("update", onUpdate);
   return () => {
-    target.removeEventListener("keydown", onKey);
     editor.off("update", onUpdate);
     reading.stop();
+    unsubscribe();
+    layer?.();
     if (!editor.isDestroyed) editor.unregisterPlugin(READ_ALOUD_KEY);
   };
 }
@@ -141,10 +156,15 @@ export function ReadAloudHost() {
   const editor = useLocalEditor();
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    return bindReading(editor as never, readingOf(editor as never), document);
+    return bindReading(editor as never, readingOf(editor as never));
   }, [editor]);
   const snap = useEditorReading((editor as never) ?? null);
+  // The missing voice is also a toast, so it is seen and not only heard: it stays until it is closed.
+  const toast = useStudentToast();
+  useEffect(() => {
+    if (snap.refused > 0) toast(t.status.noVoice, "error");
+  }, [snap.refused, toast]);
   if (!editor || editor.isDestroyed) return null;
-  // One polite live region: the screen reader hears the state, nothing else is drawn here.
+  // One polite live region: the screen reader hears the state.
   return <span role="status" aria-live="polite" data-read-aloud-status="">{statusText(snap)}</span>;
 }

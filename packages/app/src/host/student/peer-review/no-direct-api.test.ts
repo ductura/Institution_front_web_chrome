@@ -11,6 +11,8 @@ describe("no direct API in the peer-review screens", () => {
     const dir = import.meta.dirname;
     const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => join(dir, f));
     expect(files.length).toBeGreaterThanOrEqual(6);
+    // The answers both roles tell apart live in shared/; they are held to the same rule.
+    files.push(join(dir, "../../shared/api-outcome.ts"));
     for (const file of files) expect({ file, hit: FORBIDDEN.test(readFileSync(file, "utf8")) }).toEqual({ file, hit: false });
   });
 });

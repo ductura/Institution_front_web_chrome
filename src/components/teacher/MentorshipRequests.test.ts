@@ -4,6 +4,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import type { ApiResult, Input } from "@/client/api";
 import type { MentorshipCall, MentorshipRequest } from "@/client/mentorship-requests";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -53,12 +54,15 @@ describe("reasonToSend", () => {
 });
 
 // A synthetic transport: records each call and gives the answer it was set up with.
-function transport(answer: Awaited<ReturnType<MentorshipCall>> | Error) {
+type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
+/** An invented answer, also one the contract forbids, in the place of the route's own. */
+const typed = <Id extends Parameters<MentorshipCall>[0]>(answer: Answer) => answer as ApiResult<Id>;
+function transport(answer: Answer | Error) {
   const calls: Parameters<MentorshipCall>[] = [];
-  const call: MentorshipCall = async (...args) => {
+  const call: MentorshipCall = async <Id extends Parameters<MentorshipCall>[0]>(...args: [Id, Input<Id>]) => {
     calls.push(args);
     if (answer instanceof Error) throw answer;
-    return answer;
+    return typed<Id>(answer);
   };
   return { call, calls };
 }
@@ -95,11 +99,11 @@ describe("submitDecision over a synthetic transport (B-6, ARH-E2)", () => {
   it("a retry after a broken connection sends the same request id and shows the catalog message each time", async () => {
     const calls: Parameters<MentorshipCall>[] = [];
     let attempt = 0;
-    const call: MentorshipCall = async (...args) => {
+    const call: MentorshipCall = async <Id extends Parameters<MentorshipCall>[0]>(...args: [Id, Input<Id>]) => {
       calls.push(args);
       attempt += 1;
       if (attempt === 1) throw new TypeError("Failed to fetch");
-      return { ok: true, status: 200, body: approved };
+      return typed<Id>({ ok: true, status: 200, body: approved });
     };
     const { seen, deps: d } = deps(call);
     expect(await submitDecision(d, ONE, "approve")).toEqual({ tone: "alert", text: t.unknown, drop: false });

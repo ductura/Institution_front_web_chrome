@@ -9,6 +9,8 @@
 // "nepoznato". The same requestKey is sent again on a retry, so a repeated send does not repeat the action.
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
+import type { Input } from "@/client/api";
+import type { ApiCall } from "../../../shared/api-call";
 
 export type SkupnoOp = "extend" | "return" | "publish";
 export const SKUPNO_REASONS = ["justified", "technical", "agreement"] as const;
@@ -23,10 +25,7 @@ const ROUTES = {
   publish: "teacher.comments-publish.post",
 } as const;
 
-export type SkupnoCall = (
-  id: (typeof ROUTES)[SkupnoOp] | "teacher.assignment-submission-ids.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type SkupnoCall = ApiCall<(typeof ROUTES)[SkupnoOp] | "teacher.assignment-submission-ids.post">;
 
 /** What the teacher asked for; `ids` are student ids for "extend" and work ids for the other two. */
 export type SkupnoRequest =
@@ -56,14 +55,18 @@ const schemaOf = (op: SkupnoOp): Schema =>
 /** The id each item of an answer is about (studentId or documentId). */
 const idOf = (item: Record<string, unknown>, op: SkupnoOp): string => String(op === "extend" ? item.studentId : item.documentId);
 
+type ExtendBody = Input<typeof ROUTES.extend>["body"];
+type ReturnBody = Input<typeof ROUTES.return>["body"];
+type PublishBody = Input<typeof ROUTES.publish>["body"];
+
 /** The body of a request, or null when it cannot be sent as it stands. */
-export function bodyOf(request: SkupnoRequest): Record<string, unknown> | null {
+export function bodyOf(request: SkupnoRequest): ExtendBody | ReturnBody | PublishBody | null {
   const { ids, requestKey } = request;
   if (!UUID.test(requestKey) || ids.length < 1 || ids.length > SKUPNO_MAX || new Set(ids).size !== ids.length) return null;
   if (request.op === "extend") {
     if (!INSTANT.test(request.dueAt) || !(SKUPNO_REASONS as readonly string[]).includes(request.reasonId)) return null;
     if (!ids.every((id) => UUID.test(id))) return null;
-    return { scope: "some", requestKey, studentIds: ids, dueAt: request.dueAt, reasonId: request.reasonId };
+    return { scope: "some", requestKey, studentIds: [...ids], dueAt: request.dueAt, reasonId: request.reasonId };
   }
   const targets = request.expectedSubmissionIds;
   if (!Array.isArray(targets) || targets.length !== ids.length || Array.from(targets).some((id) =>
@@ -71,9 +74,9 @@ export function bodyOf(request: SkupnoRequest): Record<string, unknown> | null {
   if (request.op === "return") {
     const comment = request.comment.trim();
     if (comment.length < 1 || comment.length > COMMENT_MAX || Number.isNaN(Date.parse(request.revisionDueAt))) return null;
-    return { requestKey, documentIds: ids, expectedSubmissionIds: targets, comment, revisionDueAt: request.revisionDueAt };
+    return { requestKey, documentIds: [...ids], expectedSubmissionIds: [...targets], comment, revisionDueAt: request.revisionDueAt };
   }
-  return { requestKey, documentIds: ids, expectedSubmissionIds: targets };
+  return { requestKey, documentIds: [...ids], expectedSubmissionIds: [...targets] };
 }
 
 /** Success only from a 200 answer that names every id asked, in the order asked (B-6). */
@@ -93,11 +96,19 @@ function parse(request: SkupnoRequest, body: unknown): readonly ItemResult[] | n
   return parsed;
 }
 
+/** One route per body, so each body is checked against its own operation of the contract. */
+function post(call: SkupnoCall, assignmentId: string, body: ExtendBody | ReturnBody | PublishBody) {
+  const params = { assignmentId };
+  if ("scope" in body) return call(ROUTES.extend, { params, query: undefined, body });
+  if ("comment" in body) return call(ROUTES.return, { params, query: undefined, body });
+  return call(ROUTES.publish, { params, query: undefined, body });
+}
+
 export async function sendSkupno(call: SkupnoCall, request: SkupnoRequest): Promise<SkupnoOutcome> {
   const body = bodyOf(request);
   if (body === null || !UUID.test(request.assignmentId)) return { kind: "greska", code: "invalid" };
   try {
-    const result = await call(ROUTES[request.op], { params: { assignmentId: request.assignmentId }, body });
+    const result = await post(call, request.assignmentId, body);
     if (result.ok) {
       const items = result.status === 200 ? parse(request, result.body) : null;
       return items === null ? UNKNOWN : { kind: "odgovor", items };

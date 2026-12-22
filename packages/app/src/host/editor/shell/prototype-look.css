@@ -155,6 +155,24 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="focus"], [data-tool="focus"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/focus.svg"); mask-image: url("./tool-icons/focus.svg"); }
 /* ED-OGL-15: in focus mode the same button leaves it, with the sample's Minimize (workspace.js:99). */
 :root[data-editor-look] [data-editor-chrome] [data-tool="focus"][data-focus-on]::before { -webkit-mask-image: url("./tool-icons/focus-exit.svg"); mask-image: url("./tool-icons/focus-exit.svg"); }
+/* ED-OGL-15: the reading view's row (ReadingTools): the sample's FileClock, Minus and Plus (vendor/icons.js), "Pregled rada" with
+   its arrow as the `.format` button, and the size as a word ("100 %", `.textZoom`). */
+:root[data-editor-look] [data-editor-chrome] button[data-tool="history"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/history.svg"); mask-image: url("./tool-icons/history.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-out"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/zoom-out.svg"); mask-image: url("./tool-icons/zoom-out.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-in"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/zoom-in.svg"); mask-image: url("./tool-icons/zoom-in.svg"); }
+:root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { gap: 10px; padding-inline: 9px; }
+:root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"]::after {
+  content: ""; flex: none; inline-size: 13px; block-size: 13px; background: currentColor; -webkit-mask: url("./tool-icons/chevron-down.svg") center / 13px no-repeat; mask: url("./tool-icons/chevron-down.svg") center / 13px no-repeat;
+}
+:root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: .87rem; font-weight: 550; color: var(--ink-2); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"][data-reading-tool]::before { content: none; }
+/* The sample's phone row (mobile.css 24-26): 36 x 38 px side by side. The 3 px of transparent border keep 44 px to touch. */
+@media (max-width: 640px) {
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool] { box-sizing: border-box; inline-size: 36px; min-inline-size: 36px; padding: 0; border-block: 3px solid transparent; background-clip: padding-box; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-tool="focus"] { inline-size: 36px; min-inline-size: 36px; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="zoom-reset"] { inline-size: auto; }
+  :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"] { inline-size: auto; padding-inline: 6px; gap: 4px; }
+}
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
@@ -457,6 +475,13 @@
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]:not(:hover, :focus-visible, :active) {
   background: transparent; border-color: transparent; box-shadow: none;
 }
+/* The student's own work, as the sample's tool row: `.toolbelt .ib` 34 px, `.toolEnd .ib` 35 px and 1 px after its neighbour,
+   36 px tall, and the quiet `--sub` also while the side is open. A coarse pointer keeps the 44 px target. */
+@media (pointer: fine) and (min-width: 761px) {
+  :root[data-editor-look] [data-above-sheet] button[data-side-toggle][data-work-toggle] { inline-size: 35px; block-size: 36px; min-block-size: 0; margin-inline-start: -1px; }
+  :root[data-editor-look] [data-above-sheet] button[data-side-toggle="left"][data-work-toggle] { inline-size: 34px; margin-inline-start: 0; }
+}
+:root[data-editor-look] [data-above-sheet] button[data-side-toggle][data-work-toggle][aria-expanded="true"]:not(:hover) { color: var(--ink-2); }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle] > svg { display: none; }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
@@ -933,6 +958,16 @@
   }
   :root[data-editor-look] aside [data-rail-foot] [data-foot-meter] { background: var(--rule); }
   :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0 0 0 4px; }
+  /* Every part of the scrolling column lies inside its padded box (the sample's #left, padding-inline var(--pad)): nothing in it
+     may be wider than the box. The shared Details body is a grid whose single `auto` track grows to the widest min-content
+     (a select, a long word), which pushed the sections past the box and into the column's edge; the body is a block here and
+     its children may shrink. */
+  :root[data-editor-look] aside [data-rail-scroll] > *,
+  :root[data-editor-look] aside [data-rail-sections] > *,
+  :root[data-editor-look] aside [data-rail-sections] details > * { min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
+  :root[data-editor-look] aside [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > div { display: block; }
+  :root[data-editor-look] aside [data-rail-sections] :is(select, input, textarea) { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }
+  :root[data-editor-look] aside [data-rail-sections] :is(p, li, small, b, span) { overflow-wrap: anywhere; }
 }
 @media (min-width: 1091px) and (max-height: 820px) {
   :root[data-editor-look] aside .outline__head { margin-block: 10px 6px; }

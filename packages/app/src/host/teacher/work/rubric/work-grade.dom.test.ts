@@ -9,7 +9,7 @@ import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
 import type { LiveSubmission, ShownSubmission, SubmissionTarget } from "../shown-submission";
 import { WorkGrade } from "./WorkGrade";
 import { workGradeHr as t } from "./messages.hr";
-import type { Call } from "./work-grade-port";
+import type { Call } from "../../../shared/work-grade/work-grade-port";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

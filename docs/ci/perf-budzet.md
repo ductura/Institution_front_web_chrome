@@ -1,6 +1,6 @@
 # Proračun brzine kao vrata (CI-PERF-BUDZET)
 
-Zadatak: Daniel 13. 12. 2026. („brutalnije”, t. 1). Na svakom vlaku sistemski prolaz mjeri brzinu editora na stvarnom stogu. Ako mjerenje prijeđe proračun, pada posao `sistem`, a s njim i `ci-ok`.
+Zadatak: Daniel 13. 12. 2026. („brutalnije”, t. 1). Na svakom vlaku sistemski prolaz mjeri brzinu editora na stvarnom stogu. Ako mjerenje prijeđe proračun, pada dio `sistem (3/3)`, s njim cijeli posao `sistem`, a tako i `ci-ok`.
 
 ## Što se mjeri
 
@@ -14,7 +14,7 @@ Zadatak: Daniel 13. 12. 2026. („brutalnije”, t. 1). Na svakom vlaku sistemsk
    - samo za informaciju, bez praga: `unosP50Ms` i `obradaP95Ms` (Event Timing, obrada događaja tipke).
    - `kalibracijaMs`: brzina runnera. Na praznoj stranici istog preglednika mjeri se stalni komad posla na glavnoj niti (sortiranje, dijeljenje teksta, izrada i raspored odlomaka), kao medijan pet krugova.
    - `otvaranjeNormMs` i `unosP95NormMs`: otvaranje i p95 unosa preračunati na referentni runner, na kojem kalibracija traje 100 ms (`mjera × 100 / kalibracijaMs`). **Pragovi vrijede za ove dvije mjere.**
-4. Za svaku mjeru uzima se **medijan** triju ponavljanja. Šum se bilježi kao raspon triju vrijednosti podijeljen medijanom (`sum`). Sve to ide u `test-results/sistem/perf-budzet.json` (artifact `sistem`).
+4. Za svaku mjeru uzima se **medijan** triju ponavljanja. Šum se bilježi kao raspon triju vrijednosti podijeljen medijanom (`sum`). Sve to ide u `test-results/sistem/perf-budzet.json` (artifact `sistem-3`, prije 22. 12. 2026. `sistem`).
 
 Test sam provjerava samo da je mjerenje potpuno: dokument ima barem 93 % od 15 000 riječi, izmjereno je barem 90 % utipkanih znakova, a i tekst i tipkanje stižu na poslužitelj. Proračun provjerava sljedeći korak.
 
@@ -22,7 +22,7 @@ Zašto preračun: prvih pet zelenih runova istog koda razlikovalo se oko 1,5 put
 
 ## Vrata
 
-Korak „Proračun brzine (CI-PERF-BUDZET)” u `sistem.yml`:
+Korak „Proračun brzine (CI-PERF-BUDZET)” u `sistem.yml`, samo u dijelu 3/3, u kojem radi `perf-budzet.sistem.ts` (`scripts/ci/sistem-dijelovi.mjs`):
 
 ```sh
 node scripts/ci/perf-budzet.mjs provjeri test-results/sistem/perf-budzet.json e2e/sistem/perf-budzet.json
@@ -39,9 +39,9 @@ Prag je medijan zadnjih 5 zelenih runova uvećan za 20 % i zaokružen naviše na
 Ponovni izračun (npr. kad namjerna promjena trajno promijeni brzinu):
 
 ```sh
-# perf-budzet.json iz artifacta `sistem` zadnjih 5 zelenih runova sistema na bazi
+# perf-budzet.json iz artifacta `sistem-3` (stariji runovi: `sistem`) zadnjih 5 zelenih runova sistema na bazi
 for id in <run1> <run2> <run3> <run4> <run5>; do
-  gh run download "$id" -n sistem -D "perf/$id"
+  gh run download "$id" -n sistem-3 -D "perf/$id" || gh run download "$id" -n sistem -D "perf/$id"
 done
 node scripts/ci/perf-budzet.mjs pragovi e2e/sistem/perf-budzet.json $(find perf -path '*test-results/sistem/perf-budzet.json') > novi.json
 ```

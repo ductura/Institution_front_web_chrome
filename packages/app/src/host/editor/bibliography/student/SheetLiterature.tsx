@@ -27,7 +27,7 @@ export type LiteratureEditor = {
 };
 
 /** "Literatura": one hanging-indent line per cited source, or the sentence that the list builds itself. */
-export function SheetBibliographyBox({ entries, styleName }: { entries: readonly StyledEntry[]; styleName: string }) {
+export function SheetBibliographyBox({ entries, styleName, unavailable = null }: { entries: readonly StyledEntry[]; styleName: string; /** Why the institution's style is not the one shown, or null. */ unavailable?: string | null }) {
   const numbered = entries.some((entry) => entry.number !== undefined);
   return (
     // tabIndex -1: "Pokaži popis na papiru" (ED-OGL-7) moves the focus here, not to the page.
@@ -36,7 +36,7 @@ export function SheetBibliographyBox({ entries, styleName }: { entries: readonly
       {entries.length === 0
         ? <p className={styles.note}>{t.sheetEmpty}</p>
         : entries.map((entry) => <p key={entry.sourceId} className={styles.entry}>{entry.text}</p>)}
-      <p className={styles.note}>{t.sheetNote(styleName, numbered)}</p>
+      <p className={styles.note}>{unavailable === null ? t.sheetNote(styleName, numbered) : t.sheetNoteWithout(unavailable)}</p>
     </section>
   );
 }
@@ -120,7 +120,7 @@ export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { j
   const styleName = shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
   return <>
     {notes ? <SheetFootnotesBox list={notes} jump={readOnly ? undefined : jump} /> : null}
-    <SheetBibliographyBox entries={out.entries} styleName={styleName} />
+    <SheetBibliographyBox entries={out.entries} styleName={styleName} unavailable={shown.footnote ? null : shown.note} />
   </>;
 }
 

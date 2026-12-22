@@ -23,7 +23,6 @@ import { submissionsMessages as text } from "./messages.hr";
 import { clientSubmissionsPort, signInReturn, workHref } from "./port";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useStudentNames } from "./names";
-import type { TeacherCall } from "../../../../../../src/client/teacher-reads.ts";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
@@ -32,20 +31,19 @@ import { objavaPort } from "./objava/port";
 export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
   const signIn = useCallback(() => goToSignIn(signInReturn(base, assignmentId)), [base, assignmentId]);
-  // The casts as in the other host pages (Merlin, N-01): createApi is generic over every operation id,
-  // each call type names only the operations its module reads; the client checks each answer against the contract.
+  // One client for every port: each call type names only the operations its module reads, and createApi fits each as it is.
   const call = useMemo(() => createApi(), []);
-  const port = useMemo(() => clientSubmissionsPort(call as unknown as SubmissionsCall, signIn), [call, signIn]);
-  const history = useMemo(() => clientHistoryCall(call as unknown as HistoryTransport), [call]);
-  const skupno = useMemo(() => skupnoPort(call as unknown as SkupnoCall, signIn), [call, signIn]);
-  const objava = useMemo(() => objavaPort(call as unknown as Parameters<typeof objavaPort>[0], signIn), [call, signIn]);
-  const names = useStudentNames(call as unknown as TeacherCall, assignmentId, signIn);
+  const port = useMemo(() => clientSubmissionsPort(call, signIn), [call, signIn]);
+  const history = useMemo(() => clientHistoryCall(call), [call]);
+  const skupno = useMemo(() => skupnoPort(call, signIn), [call, signIn]);
+  const objava = useMemo(() => objavaPort(call, signIn), [call, signIn]);
+  const names = useStudentNames(call, assignmentId, signIn);
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
-  const grade = useGradeRead(call as unknown as GradeCall, assignmentId, signIn);
+  const grade = useGradeRead(call, assignmentId, signIn);
   return (
     <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
       <GradeGate read={grade.read} onRetry={grade.retry}>
-        <BulkDownload call={call as unknown as BulkCall} assignmentId={assignmentId} onSignedOut={signIn} />
+        <BulkDownload call={call} assignmentId={assignmentId} onSignedOut={signIn} />
         {/* NF-N-IZVOZ-WEB: the status of every student of this assignment as CSV or Excel, with the personal-data note. */}
         <ExportActions scope="assignment" id={assignmentId} label={text.pageTitle} noteId="predaje-izvoz-napomena" />
       </GradeGate>

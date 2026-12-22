@@ -8,6 +8,12 @@ export function requestWorkHistory(target: EventTarget = document): boolean {
   return !target.dispatchEvent(new Event(WORK_HISTORY_EVENT, { cancelable: true }));
 }
 
+export const WORK_COMPARE_EVENT = "ductura:work-compare";
+/** ED-OGL-26: asks the same host for the comparison of two submissions (the sample's `compare`); false when no host took it. */
+export function requestWorkCompare(target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new Event(WORK_COMPARE_EVENT, { cancelable: true }));
+}
+
 let hosts = 0;
 /** A host that can answer (its document is known) says so; the returned function takes it back. */
 export function offerWorkHistory(): () => void {

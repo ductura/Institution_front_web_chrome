@@ -3,8 +3,8 @@ import { expect, it, vi } from "vitest";
 
 import { createApi } from "@/client/api";
 
+import { saveWorkGrade } from "../../../shared/work-grade/work-grade-port";
 import { saveMark, type Call } from "./port";
-import { saveWorkGrade } from "./work-grade-port";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 type Answer = "lost" | number;

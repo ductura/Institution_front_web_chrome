@@ -5,10 +5,14 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { READY_FORMULAS, SIGN_GROUPS, TABS, isShapeTab, offerTex, offersOf, signsOf } from "./catalogue.ts";
 import { FormulaDialog, type FormulaDialogProps } from "./FormulaDialog.tsx";
+import { stretchBars } from "./FormulaMath.tsx";
 import { MAX_FORMULA_TEX_CODE_POINTS, MAX_INLINE_FORMULA_TEX_CODE_POINTS } from "./limits.ts";
+import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr as t } from "./messages.hr.ts";
-import { FORMULA_TEMPLATES, applyTemplate, hasHoles, nextHole } from "./templates.ts";
+import { renderTex } from "./render.ts";
+import { applyTemplate, hasHoles, nextHole } from "./templates.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no modal <dialog>: open/close just toggle the attribute.
@@ -32,15 +36,30 @@ async function render(props: Partial<FormulaDialogProps> = {}) {
 }
 
 const field = () => document.querySelector("textarea")!;
-const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === label)!;
+/** The accessible name: a drawn shape on a button is hidden from it. */
+const nameOf = (el: Element) => el.getAttribute("aria-label")
+  ?? Array.from(el.childNodes).filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("");
+const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => nameOf(b) === label)!;
+const source = () => document.querySelector("details")!;
+const place = (key: string) => document.querySelector<HTMLInputElement>(`[data-place="${key}"]`)!;
+const status = () => document.querySelector("[role=status]")?.textContent;
 const preview = () => document.querySelector(`[aria-label="${t.previewLabel}"]`)!;
-const type = async (value: string) => {
+const typeIn = async (el: HTMLTextAreaElement | HTMLInputElement, value: string) => {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), value);
-    field().dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
+const type = (value: string) => typeIn(field(), value);
 const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
+
+describe("bars of a determinant and an absolute value", () => {
+  it.each(["\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}", "\\left| x \\right|"])("grow with their content: %s", (tex) => {
+    const html = stretchBars(renderTex(tex, true).html);
+    expect(html.match(/<mo fence="true" stretchy="true">\|<\/mo>/g)).toHaveLength(2);
+    expect(html).not.toContain('<mo fence="true">∣</mo>');
+  });
+});
 
 describe("formula dialog", () => {
   it("the preview follows the typed text", async () => {
@@ -60,23 +79,52 @@ describe("formula dialog", () => {
     await click(button(t.templateNames.fraction));
     expect(field().value).toBe("\\frac{□}{□}");
     expect(button(t.confirm).disabled).toBe(true);
-    expect(document.querySelector("[role=alert]")?.textContent).toBe(t.holes);
+    expect(status()).toBe(t.blanks(2));
+    expect(document.querySelector("[role=alert]")).toBeNull();
     await click(button(t.confirm));
     expect(onConfirm).not.toHaveBeenCalled();
     await type("\\frac{1}{2}");
     expect(button(t.confirm).disabled).toBe(false);
   });
 
-  it("every template is offered and its example renders", async () => {
+  it("every shape is offered on its tab and renders once its fields are filled", async () => {
     await render();
-    for (const template of FORMULA_TEMPLATES) {
-      await type("");
-      await click(button(t.templateNames[template.id as keyof typeof t.templateNames]));
-      expect(field().value).toBe(template.tex);
-      await type(template.example);
-      expect(button(t.confirm).disabled, template.id).toBe(false);
+    for (const tab of TABS.filter(isShapeTab)) {
+      await click(button(t.tabs[tab]));
+      for (const offer of offersOf(tab)) {
+        if (field().value) await click(button(t.clear));
+        await click(button(t.templateNames[offer.id]));
+        expect(field().value).toBe(offerTex(offer));
+        expect(preview().hasAttribute("data-ok"), `${offer.id} with blanks`).toBe(true);
+        expect(button(t.confirm).disabled).toBe(true);
+        const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("[data-place]"));
+        expect(document.activeElement, offer.id).toBe(inputs[0]);
+        for (const input of inputs) await typeIn(input, input.dataset.place === "unit" ? "m" : "2");
+        expect(button(t.confirm).disabled, offer.id).toBe(false);
+      }
     }
   });
+
+  it("every letter, sign and ready formula renders", async () => {
+    await render();
+    await click(button(t.tabs.signs));
+    for (const group of SIGN_GROUPS) {
+      expect(document.querySelector(`[role=group][aria-label="${t.signGroups[group]}"]`)).not.toBeNull();
+      for (const sign of signsOf(group)) {
+        if (field().value) await click(button(t.clear));
+        await click(button(t.signNames[sign.id]));
+        expect(field().value).toBe(sign.tex);
+        expect(button(t.confirm).disabled, sign.id).toBe(false);
+      }
+    }
+    await click(button(t.tabs.ready));
+    for (const [id, tex] of READY_FORMULAS) {
+      await type("");
+      await click(button(t.readyNames[id]));
+      expect(field().value).toBe(tex);
+      expect(button(t.confirm).disabled, id).toBe(false);
+    }
+  }, 20_000);
 
   it("over the limit turns confirming off; the limit is 1000 inline and 4000 as a block", async () => {
     const { onConfirm } = await render();
@@ -172,7 +220,8 @@ describe("formula dialog sessions and Tab", () => {
     expect(field().value).toBe("□+□");
     await type("a+b");
     expect(button("Next blank")).toBeUndefined();
-    expect(button("Save").disabled).toBe(false);
+    expect(button("Close")).toBeTruthy();
+    expect(button(formulaDialogEn.confirm).disabled).toBe(false);
   });
 
   it("Tab on a blank selects it and keeps the focus in the field", async () => {
@@ -185,6 +234,202 @@ describe("formula dialog sessions and Tab", () => {
     expect(tab.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(field());
     expect([field().selectionStart, field().selectionEnd]).toEqual([6, 7]);
+  });
+});
+
+describe("fields and settings of a part", () => {
+  it("a field writes into the formula, and an unfinished brace does not lose the fields", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    await typeIn(place("num"), "x^{");
+    expect(field().value).toBe("\\frac{x^{}{□}");
+    await typeIn(place("num"), "x^{2}");
+    await typeIn(place("den"), "3");
+    expect(field().value).toBe("\\frac{x^{2}}{3}");
+    expect(status()).toBe("");
+  });
+
+  it("a shape goes into the field being filled in, and the parts lead back out", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    await click(button(t.templateNames.root));
+    expect(field().value).toBe("\\frac{\\sqrt{□}}{□}");
+    expect(document.activeElement).toBe(place("body"));
+    await typeIn(place("body"), "a");
+    await click(button(t.nextBlank));
+    expect(document.activeElement).toBe(place("den"));
+    expect(place("num").value).toBe("\\sqrt{a}");
+    await click(button(`2. ${t.shapeNames.root.toLowerCase()}`));
+    expect(place("body").value).toBe("a");
+  });
+
+  it("settings change the shape, keep what is written and remember a hidden field", async () => {
+    await render();
+    await click(button(t.tabs.matrices));
+    await click(button(t.templateNames.matrix));
+    await typeIn(place("1x1"), "7");
+    await typeIn(place("1x2"), "8");
+    await click(button(t.controls.fewer(t.controls.cols)));
+    expect(field().value).toBe("\\begin{pmatrix} 7 \\\\ □ \\end{pmatrix}");
+    await click(button(t.controls.more(t.controls.cols)));
+    expect(field().value).toBe("\\begin{pmatrix} 7 & 8 \\\\ □ & □ \\end{pmatrix}");
+  });
+
+  it("undo takes back a step, typing in one place counts as one", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    await typeIn(place("num"), "a");
+    await typeIn(place("num"), "ab");
+    await click(button(t.undo));
+    expect(field().value).toBe("\\frac{□}{□}");
+    await click(button(t.undo));
+    expect(field().value).toBe("");
+    // Nothing is left to take back: the buttons go away and the focus stays in the dialog.
+    expect(button(t.undo)).toBeUndefined();
+    expect(document.activeElement).toBe(button(t.tabs.basic));
+  });
+
+  it("after undo the next sign goes into the part that is shown, and the last undo keeps the focus", async () => {
+    await render({ initialTex: "\\frac{a}{b}" });
+    await click(button(t.tabs.signs));
+    await act(async () => { place("den").focus(); });
+    await click(button(t.signNames.pm));
+    await act(async () => { button(t.undo).focus(); });
+    await click(button(t.undo));
+    expect(field().value).toBe("\\frac{a}{b}");
+    expect(button(t.undo).disabled).toBe(true);
+    expect(document.activeElement?.closest("[data-shape-fields]")).not.toBeNull();
+    await click(button(t.signNames.pm));
+    expect(field().value).toMatch(/^\\frac\{.*\\pm.*\}$/);
+    await typeIn(place("num"), "c");
+    await click(button(t.undo));
+    await click(button(t.signNames.pm));
+    expect(place("num").value).toContain("\\pm");
+  });
+
+  it("the last step of a size keeps the focus and does nothing more", async () => {
+    await render({ initialTex: "\\begin{pmatrix} 1 & 2 \\end{pmatrix}" });
+    const fewer = button(t.controls.fewer(t.controls.cols));
+    fewer.focus();
+    await click(fewer);
+    expect(fewer.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(fewer);
+    const before = field().value;
+    await click(fewer);
+    expect(field().value).toBe(before);
+  });
+
+  it("a formula with an empty place can still be changed and saved", async () => {
+    await render({ initialTex: "{}^{2}" });
+    await typeIn(place("sup"), "3");
+    expect(field().value).toBe("{}^{3}");
+    expect(button(t.confirm).disabled).toBe(false);
+  });
+
+  it("per cent is drawn before the number is written", async () => {
+    await render({ initialTex: "\\SI{□}{m}" });
+    await click(button("%"));
+    expect(document.body.textContent).not.toContain(t.broken);
+    await typeIn(place("number"), "5");
+    expect(button(t.confirm).disabled).toBe(false);
+  });
+
+  it("continuing after a part writes behind it", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    await click(button(t.continueAfter));
+    await click(button(t.tabs.signs));
+    await click(button(t.signNames.pm));
+    expect(field().value).toBe("\\frac{□}{□}\\pm ");
+  });
+
+  it("only a new formula offers its place; a calculation cannot go into a sentence", async () => {
+    const { onConfirm } = await render({ canChoosePlace: true, initialTex: "" });
+    await type("\\begin{align*} F &= 1 \\end{align*}");
+    const inline = Array.from(document.querySelectorAll<HTMLInputElement>("[type=radio]"))[1]!;
+    await click(inline);
+    expect(document.querySelector("[role=alert]")?.textContent).toBe(t.blockOnly);
+    expect(button(t.confirm).disabled).toBe(true);
+    await type("a");
+    await click(button(t.confirm));
+    expect(onConfirm).toHaveBeenCalledWith({ kind: "inline", tex: "a" });
+    act(() => root!.unmount());
+    mount!.remove();
+    await render({ initialTex: "a" });
+    expect(document.querySelector("[type=radio]")).toBeNull();
+  });
+
+  it("an empty dialog shows the drawing and the tiles, with the text closed", async () => {
+    await render();
+    expect(source().open).toBe(false);
+    expect(button(t.undo)).toBeUndefined();
+    expect(button(t.clear)).toBeUndefined();
+    expect(document.querySelector("[data-place]")).toBeNull();
+    expect(document.querySelector("[data-formula-into]")).toBeNull();
+  });
+
+  it("the fields come before the tiles, and a line says where a tile goes", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    expect(source().open).toBe(false);
+    const tabs = document.querySelector("[role=tablist]")!;
+    expect(place("num").compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tabs.compareDocumentPosition(source()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const into = () => document.querySelector("[data-formula-into]")!.textContent;
+    expect(into()).toBe(t.intoField(t.fields.fraction!.num!.label));
+    await act(async () => { place("den").focus(); });
+    expect(into()).toBe(t.intoField(t.fields.fraction!.den!.label));
+    await click(button(t.continueAfter));
+    expect(into()).toBe(t.intoFormula);
+  });
+
+  it("the text opens when no field can reach the formula, and whenever it takes the focus", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    await click(button(t.continueAfter));
+    expect(source().open).toBe(true);
+    expect(document.activeElement).toBe(field());
+    act(() => root!.unmount());
+    mount!.remove();
+    for (const initialTex of ["a+b", "\\frac{1}{"]) {
+      await render({ initialTex });
+      expect(source().open, initialTex).toBe(true);
+      expect(document.activeElement, initialTex).toBe(field());
+      act(() => root!.unmount());
+      mount!.remove();
+    }
+    await render({ initialTex: "\\frac{1}{2}" });
+    expect(source().open).toBe(false);
+    expect(document.activeElement).toBe(place("num"));
+  });
+
+  it("a longer formula opens on its parts", async () => {
+    await render({ initialTex: "x+\\frac{1}{2}" });
+    expect(source().open).toBe(false);
+    expect(document.activeElement).toBe(button(`1. ${t.shapeNames.fraction.toLowerCase()}`));
+  });
+
+  it("chemistry opens under its own name, on its tab, with the example selected", async () => {
+    await render({ kind: "inline", initialTex: "\\ce{H2SO4}", canChoosePlace: true });
+    expect(document.querySelector("h2")!.textContent).toBe(t.chemTitle);
+    expect(button(t.tabs.science).getAttribute("aria-selected")).toBe("true");
+    const first = document.querySelector<HTMLInputElement>("[data-place]")!;
+    expect(document.activeElement).toBe(first);
+    expect([first.selectionStart, first.selectionEnd]).toEqual([0, first.value.length]);
+  });
+
+  it("the arrows move between tabs", async () => {
+    await render();
+    const first = button(t.tabs.basic);
+    expect(document.activeElement).toBe(first);
+    await act(async () => { first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+    expect(document.activeElement).toBe(button(t.tabs.sums));
+    expect(button(t.tabs.sums).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("both languages name the same things", () => {
+    const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => v && typeof v === "object" ? keys(v).map((x) => `${k}.${x}`) : [k]).sort();
+    expect(keys(formulaDialogEn)).toEqual(keys(t));
   });
 });
 

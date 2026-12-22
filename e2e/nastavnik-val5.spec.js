@@ -55,7 +55,7 @@ const RECEIPT_TITLE = 'Potvrda predaje';
 const OVERVIEW_UNAVAILABLE = 'Zbirni pregled trenutačno nije dostupan. Pokušajte ponovno.';
 const REQUESTS_TITLE = 'Zahtjevi za mentorstvo';
 const REQUESTS_UNAVAILABLE = 'Zahtjevi za mentorstvo trenutačno nisu dostupni. Pokušajte ponovno.';
-const APPROVED = 'Zahtjev je odobren. Rad je u popisu radova uz mentora.';
+const APPROVED = 'Zahtjev je odobren; mentorstvo je nastalo.';
 const DECISION_UNKNOWN = 'Nije poznato je li odluka zabilježena. Osvježite stranicu prije novog pokušaja.';
 const COPY_FINGERPRINT = 'Otisak u međuspremnik';
 
@@ -68,6 +68,7 @@ const fixturePaths = {
 };
 const fixtureNames = { submitted: 'Ogledna Studentica B', open: 'Ogledni Student A', late: 'Ogledni Student C' };
 const requestId = '70000000-0000-4000-8000-000000000101';
+const mentorshipId = '70000000-0000-4000-8000-000000000102';
 const requestName = 'Ogledna Podnositeljica';
 const requestTitle = 'Ogledni završni rad';
 const liveText = 'Ogledni tekst o obnovi gradskog vrta.';
@@ -77,7 +78,7 @@ const liveText = 'Ogledni tekst o obnovi gradskog vrta.';
 // The DUCTURA_STOG suite below owns Next routing, sign-in and access-log writes.
 // After pnpm install, set DUCTURA_VAL5_FIXTURE=1 and run:
 //   pnpm test:functional --project=chromium e2e/nastavnik-val5.spec.js
-// The root npm-only CI job has no Vite workspace install.
+// CI sets the switch in the functional test step of ci.yml.
 function fixtureEntry(receipt) {
   return `
 import '@ductura/ui/fonts.css';
@@ -109,16 +110,16 @@ const openId = '70000000-0000-4000-8000-000000000002';
 const lateId = '70000000-0000-4000-8000-000000000003';
 const workPath = '/nastavnik/rad/' + documentId;
 const path = location.pathname;
+const nameParts = (name) => { const at = name.indexOf(' '); return { givenName: name.slice(0, at), familyName: name.slice(at + 1) }; };
 const answer = (body) => ({ ok: true, status: 200, body });
 const receiptCall = async () => answer({ state: 'potvrdeno', receipt });
 
 function Mentorship() {
   const [works, setWorks] = useState([]);
-  // TODO(ugovor): inject the decision transport until WEB-32 wires the route.
   async function call(id, input) {
     const result = await window.decideFixtureMentorship(id, input);
-    if (result.ok && result.body.decision === 'approve' && result.body.requestId === request.requestId) {
-      setWorks([{ mentorshipId: request.requestId, assignmentId, documentId: null,
+    if (result.ok && result.body.state === 'approved' && result.body.requestId === request.requestId) {
+      setWorks([{ mentorshipId: result.body.mentorshipId, assignmentId, documentId: null,
         student: { givenName: 'Ogledna', familyName: 'Podnositeljica' },
         title: request.title, workType: request.workType, workState: 'not_started' }]);
     }
@@ -143,7 +144,7 @@ async function screen() {
       return <LiveWorkFrame documentId={documentId} recordState="complete"
         frame={{ studentName: names.submitted, assignmentTitle, submitted: true, previousId: null, nextId: null }}
         text={<LiveText marks={[]} view={{ empty: false, connection: 'live', submitted: true, hash: artifactSha256,
-          document: { nodes: [{ id: 'odlomak-1', type: 'paragraph', children: [{ text: '${liveText}', marks: [] }] }] },
+          document: { nodes: [{ id: 'odlomak-1', type: 'paragraph', children: [{ type: 'text', text: '${liveText}', marks: [] }] }] },
         }} />} />;
     case workPath + '/predaja':
     case paths.studentReceipt: {
@@ -154,17 +155,18 @@ async function screen() {
         retryHref={path} summaryHref={workPath + '#sazetak-procesa'} submitHref={workPath} /></>;
     }
     case paths.overview: {
-      // TODO(ugovor): documentId on the submitted row links to N-07.
-      const read = await readAssignmentOverview(async () => answer({ rows: [
-        { studentId: lateId, name: names.late, group: 'C', submitted: true, requestedMinute: '2026-12-23T08:05Z',
-          afterDeadline: true, evidenceRecord: 'continuous' },
-        { studentId, name: names.submitted, group: 'B', submitted: true, requestedMinute: '2026-12-20T21:14Z',
-          afterDeadline: false, evidenceRecord: 'continuous', documentId },
-        { studentId: openId, name: names.open, group: 'A', submitted: false, requestedMinute: null,
-          afterDeadline: false, evidenceRecord: null },
+      // TODO(ugovor): the contract row has no documentId yet; the page's row takes it here to link to N-07.
+      const read = await readAssignmentOverview(async () => answer({ students: [
+        { studentId: lateId, ...nameParts(names.late), groupName: 'C', submitted: true,
+          requestedMinute: '2026-12-23T08:05:00.000Z', afterDeadline: true, evidenceRecord: 'continuous' },
+        { studentId, ...nameParts(names.submitted), groupName: 'B', submitted: true,
+          requestedMinute: '2026-12-20T21:14:00.000Z', afterDeadline: false, evidenceRecord: 'continuous' },
+        { studentId: openId, ...nameParts(names.open), groupName: 'A', submitted: false,
+          requestedMinute: null, afterDeadline: null, evidenceRecord: null },
       ] }), assignmentId);
       return <><h1>Zbirni pregled</h1><AssignmentOverview assignmentTitle={assignmentTitle}
-        rows={read.kind === 'ready' ? read.rows : null} /></>;
+        rows={read.kind === 'ready'
+          ? read.rows.map((row) => (row.studentId === studentId ? { ...row, documentId } : row)) : null} /></>;
     }
     case paths.mentorship:
       return <Mentorship />;
@@ -260,8 +262,10 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
       await expect(page.getByRole('button', { name: COPY_FINGERPRINT })).toBeVisible();
       await axe(page);
       await page.goto(origin + fixturePaths.accessLog);
-      const entry = page.getByRole('listitem').filter({ hasText: 'Ogledni Nastavnik · nastavnik kolegija' });
-      await expect(entry).toContainText('Rad uživo');
+      const entry = page.getByRole('listitem');
+      await expect(entry).toHaveCount(1);
+      await expect(entry.locator('.access-log__who > span')).toHaveText(['Ogledni Nastavnik', 'nastavnik kolegija']);
+      await expect(entry.locator('.access-log__what')).toHaveText('Rad uživo');
       await expect(entry.locator('time')).toHaveText('22:10–22:15');
       await axe(page);
     });
@@ -297,20 +301,25 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
       });
       await page.goto(origin + fixturePaths.mentorship);
       const approve = page.getByRole('button', { name: `Odobri: ${requestName}` });
+      // While the decision travels the button says so in its name.
+      const approving = page.getByRole('button', { name: `Odobrava se…: ${requestName}` });
       await expect(approve).toBeEnabled();
       await axe(page);
       await approve.click();
       try {
-        await expect(approve).toHaveAttribute('aria-busy', 'true');
+        await expect(approving).toHaveAttribute('aria-busy', 'true');
+        await expect(approving).toBeDisabled();
+        await expect(approve).toHaveCount(0);
         await expect(page.getByText(APPROVED, { exact: true })).toHaveCount(0);
         expect(await received.promise).toEqual({
-          id: 'teacher.mentorship-request-decision.post', input: { body: { requestId, decision: 'approve' } },
+          id: 'mentorship.request-approve.post', input: { params: { requestId }, query: undefined },
         });
       } finally {
-        decision.resolve({ ok: true, status: 200, body: { requestId, decision: 'approve' } });
+        decision.resolve({ ok: true, status: 200, body: { requestId, state: 'approved', mentorshipId } });
       }
       await expect(page.getByRole('status')).toHaveText(APPROVED);
       await expect(approve).toHaveCount(0);
+      await expect(approving).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Radovi, abecedno' }).getByText(requestTitle)).toBeVisible();
       await axe(page);
     });

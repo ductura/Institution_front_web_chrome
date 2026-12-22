@@ -1,6 +1,7 @@
 // WEB-30 (N-16, B-6), LOK-WEB-5: mentorship requests for the teacher in the
 // server's shape (openapi v1). All data is invented.
 import { describe, expect, it } from "vitest";
+import type { ApiResult, Input } from "./api";
 import {
   decideMentorshipRequest, decisionSendable, readMentorshipRequests, REASON_MAX, type MentorshipCall,
 } from "./mentorship-requests";
@@ -16,9 +17,9 @@ const shown = { requestId: REQUEST, studentName: "Iva Ogledna", workType: "bache
 const NO_INPUT = { params: undefined, query: undefined };
 
 function answer(status: number, body: unknown, calls: Parameters<MentorshipCall>[] = []): MentorshipCall {
-  return async (...call) => {
+  return async <Id extends Parameters<MentorshipCall>[0]>(...call: [Id, Input<Id>]) => {
     calls.push(call);
-    return status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" };
+    return (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" }) as ApiResult<Id>;
   };
 }
 
@@ -83,10 +84,10 @@ describe("decideMentorshipRequest (B-6, ARH-E2)", () => {
   it("a retry after a broken connection sends the same key (the request id in the path); the repeated approval is the same success", async () => {
     const calls: Parameters<MentorshipCall>[] = [];
     let first = true;
-    const flaky: MentorshipCall = async (...call) => {
+    const flaky: MentorshipCall = async <Id extends Parameters<MentorshipCall>[0]>(...call: [Id, Input<Id>]) => {
       calls.push(call);
       if (first) { first = false; throw new TypeError("Failed to fetch"); }
-      return { ok: true, status: 200, body: approved };
+      return { ok: true, status: 200, headers: {}, body: approved } as ApiResult<Id>;
     };
     const input = { requestId: REQUEST, decision: "approve" } as const;
     expect(await decideMentorshipRequest(flaky, input)).toEqual(nepoznato);

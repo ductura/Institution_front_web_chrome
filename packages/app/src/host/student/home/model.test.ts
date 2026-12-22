@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MyCourse } from "../read/assignments";
 import { normalizeCode as enrollRule } from "../enrol/enroll";
-import { CODE_MAX, cleanCode } from "../enrol/code";
+import { CODE_MAX, cleanCode } from "../../shared/enrol-code";
 import { codeFromQuery } from "../enrol/model";
 import { continueRow, coursesWithoutTask, deadlineTag, sections, enrollRoute, flatRows, kindOf, nearTag, nextDeadline, normalizeCode, rowAction, rowRoute, extensionLine, submittedText, type TaskRow } from "./model";
 

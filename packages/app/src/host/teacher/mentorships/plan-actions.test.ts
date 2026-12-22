@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { addStage, applyTemplate, planOutcome, type PlanCall } from "./plan-actions";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 const DOC = "izmisljeni-rad-0001";
 const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-000000000e01", position: 1, title: "Ogledna etapa", dueAt: null, submits: "current_version" }] };
 
-function recorder(answer: Awaited<ReturnType<PlanCall>> | Error) {
+function recorder(answer: LooseReply | Error) {
   const sent: { id: string; params: unknown; body: unknown }[] = [];
-  const call: PlanCall = async (id, input) => {
+  const call = stubCall<PlanCall>(async (id, input) => {
     sent.push({ id, params: input.params, body: input.body });
     if (answer instanceof Error) throw answer;
     return answer;
-  };
+  });
   return { call, sent };
 }
 

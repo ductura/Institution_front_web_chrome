@@ -33,13 +33,15 @@ test("the teacher compares submitted revisions 2 and 5, keeping the live revisio
   await page.route("**/api/v1/works/*/changes-since-review/structured", (route) => {
     reads.push("structured");
     return route.fulfill({ json: marked ? {
-      ...comparison, reviewedRevision: 9, fromRevision: 5, changed: false, blocks: [], moves: [],
+      ...comparison, reviewedRevision: 5, fromRevision: 5, changed: false, blocks: [], moves: [],
     } : comparison });
   });
-  await page.route("**/api/v1/works/*/review", (route) => {
+  await page.route("**/api/v1/works/*/review/v2", (route) => {
     expect(route.request().method()).toBe("POST");
+    // The teacher saw the submitted revision 5; the live revision 9 must not be marked in its place.
+    expect(route.request().postDataJSON()).toEqual({ reviewedRevision: 5 });
     marked = true;
-    return route.fulfill({ json: { reviewedRevision: 9, reviewedAt: "2026-11-21T10:00:00.000Z" } });
+    return route.fulfill({ json: { reviewedRevision: 5, reviewedAt: "2026-11-21T10:00:00.000Z" } });
   });
 
   const trigger = page.getByRole("button", { name: "Otvori promjene od zadnjeg pregleda" });

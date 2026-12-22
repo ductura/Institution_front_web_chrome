@@ -32,11 +32,11 @@ export function countWords(comparison: Comparison): { addedWords: number; remove
   return { addedWords, removedWords };
 }
 
-type Failed = { kind: "not-found" | "error" };
+type Failed = { kind: "not-found" | "signed-out" | "error" };
 export type Read<T> = { kind: "ready"; value: T } | Failed;
 
 function failed(status: number): Failed {
-  return { kind: status === 404 ? "not-found" : "error" };
+  return { kind: status === 404 ? "not-found" : status === 401 ? "signed-out" : "error" };
 }
 
 /**

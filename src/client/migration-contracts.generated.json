@@ -100074,6 +100074,11 @@
           "description": "ARH-C1: the live submission the teacher was shown. When the work has another one, or none, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
           "type": "string"
         },
+        "expectedNoSubmission": {
+          "description": "ARH-C1: the teacher was shown no submission. The answer is then always 409 conflict and nothing is written: the work has a submission the teacher has not seen, or none to grade. Together with expectedSubmissionId it is 422 invalid_input. Without the field nothing is compared.",
+          "const": true,
+          "type": "boolean"
+        },
         "requestKey": {
           "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
           "description": "ARH-C1: one key per press of the button, repeated when the same request is sent again. The same key with the same content writes nothing more and answers as the first time, from what is stored now; with other content it is 409 conflict. Kept for 24 hours, for the caller and this action only. Without the field every request is a new one.",
@@ -114135,7 +114140,7 @@
     "method": "GET",
     "responses": {
       "200": {
-        "description": "the institution's rows, possibly none",
+        "description": "the institution's rows, possibly none. What is recorded: institution_onboarding (an institution was created, by the operator or by the platform's internal call), first_admin (its first administrator was appointed), alarm (an alarm was acknowledged), support_access (a problem report was handled), institution_exit (the written request for an institution's exit was recorded, a run of it was started, or, with the outcome failed, a run ended without the package) and sign_in (a one-time administration code was redeemed or refused; it concerns no institution). institution_key is reserved: nothing records it yet. Not in the log: a change of an institution's branding, an infrastructure permission granted or revoked, a change of the state of the application, and the incidents of the operations journal. Never the person appointed.",
         "headers": {
           "cache-control": {
             "schema": {
@@ -119299,7 +119304,7 @@
     },
     "responses": {
       "200": {
-        "description": "the log, possibly empty",
+        "description": "the log, possibly empty. What is recorded: institution_onboarding (an institution was created, by the operator or by the platform's internal call), first_admin (its first administrator was appointed), alarm (an alarm was acknowledged), support_access (a problem report was handled), institution_exit (the written request for an institution's exit was recorded, a run of it was started, or, with the outcome failed, a run ended without the package) and sign_in (a one-time administration code was redeemed or refused; it concerns no institution). institution_key is reserved: nothing records it yet. Not in the log: a change of an institution's branding, an infrastructure permission granted or revoked, a change of the state of the application, and the incidents of the operations journal. Never the person appointed.",
         "headers": {
           "cache-control": {
             "schema": {
@@ -126760,6 +126765,18 @@
               "maximum": 29,
               "type": "integer"
             },
+            "expectedSubmissionId": {
+              "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "question": {
               "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,2000}(?![\\s\\S])",
               "type": "string"
@@ -126839,6 +126856,18 @@
               "maximum": 29,
               "type": "integer"
             },
+            "expectedSubmissionId": {
+              "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "question": {
               "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,2000}(?![\\s\\S])",
               "type": "string"
@@ -126887,6 +126916,18 @@
               "minimum": 0,
               "maximum": 29,
               "type": "integer"
+            },
+            "expectedSubmissionId": {
+              "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "feedback": {
               "anyOf": [
@@ -130609,6 +130650,18 @@
               "type": "null"
             }
           ]
+        },
+        "expectedSubmissionId": {
+          "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -130868,6 +130921,18 @@
           "minimum": 0,
           "maximum": 9007199254740991,
           "type": "integer"
+        },
+        "expectedSubmissionId": {
+          "description": "ARH-C1: the live submission the teacher was shown, null when they were shown none. When the work has another one, or none, or for null any, the answer is 409 conflict and nothing is written, a retry of a published revision too. Without the field nothing is compared.",
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -144312,6 +144377,266 @@
       ]
     }
   },
+  "work.review-second.post": {
+    "path": "/api/v1/works/{documentId}/review/v2",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "reviewedRevision"
+      ],
+      "properties": {
+        "reviewedRevision": {
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the revision now marked reviewed and when",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "reviewedRevision",
+                "reviewedAt"
+              ],
+              "properties": {
+                "reviewedRevision": {
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "reviewedAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.work-rubric-mark-for-draft.put": {
+    "path": "/api/v1/teacher/works/{documentId}/rubric/{criterionId}/draft",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "criterionId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "criterionId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "level",
+        "note"
+      ],
+      "properties": {
+        "level": {
+          "anyOf": [
+            {
+              "const": 0,
+              "type": "number"
+            },
+            {
+              "const": 1,
+              "type": "number"
+            },
+            {
+              "const": 2,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the saved mark",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "criterionId",
+                "level",
+                "note"
+              ],
+              "properties": {
+                "criterionId": {
+                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                  "type": "string"
+                },
+                "level": {
+                  "anyOf": [
+                    {
+                      "const": 0,
+                      "type": "number"
+                    },
+                    {
+                      "const": 1,
+                      "type": "number"
+                    },
+                    {
+                      "const": 2,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
   "institution.legal-addendum-proposals.get": {
     "path": "/api/v1/institution/legal-addendum/proposals",
     "method": "GET",
@@ -144610,169 +144935,6 @@
       ],
       "408": [
         "body_timeout"
-      ],
-      "413": [
-        "body_too_large"
-      ],
-      "415": [
-        "unsupported_media_type"
-      ],
-      "422": [
-        "invalid_input"
-      ],
-      "503": [
-        "unavailable"
-      ]
-    }
-  },
-  "teacher.work-rubric-mark-for-draft.put": {
-    "path": "/api/v1/teacher/works/{documentId}/rubric/{criterionId}/draft",
-    "method": "PUT",
-    "params": {
-      "type": "object",
-      "required": [
-        "documentId",
-        "criterionId"
-      ],
-      "properties": {
-        "documentId": {
-          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
-          "type": "string"
-        },
-        "criterionId": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "body": {
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "level",
-        "note"
-      ],
-      "properties": {
-        "level": {
-          "anyOf": [
-            {
-              "const": 0,
-              "type": "number"
-            },
-            {
-              "const": 1,
-              "type": "number"
-            },
-            {
-              "const": 2,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "note": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "maxLength": 2000,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      }
-    },
-    "responses": {
-      "200": {
-        "description": "the saved mark",
-        "headers": {
-          "cache-control": {
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": {
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "criterionId",
-                "level",
-                "note"
-              ],
-              "properties": {
-                "criterionId": {
-                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
-                  "type": "string"
-                },
-                "level": {
-                  "anyOf": [
-                    {
-                      "const": 0,
-                      "type": "number"
-                    },
-                    {
-                      "const": 1,
-                      "type": "number"
-                    },
-                    {
-                      "const": 2,
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "note": {
-                  "anyOf": [
-                    {
-                      "minLength": 1,
-                      "maxLength": 2000,
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "errors": {
-      "400": [
-        "content_length_invalid",
-        "content_length_mismatch",
-        "body_stream_error",
-        "invalid_json"
-      ],
-      "401": [
-        "unauthorized"
-      ],
-      "403": [
-        "origin_missing",
-        "origin_mismatch",
-        "cross_site",
-        "forbidden"
-      ],
-      "404": [
-        "not_found"
-      ],
-      "408": [
-        "body_timeout"
-      ],
-      "409": [
-        "conflict"
       ],
       "413": [
         "body_too_large"

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { instantOf } from "./student/courses/extension-request/model";
-import { todayOf } from "./student/practice-journal/model";
+import { todayOf } from "./shared/practice-journal/model";
 import { periodBody, periodText } from "./teacher/mentorships/substitution";
 import { todayIso } from "./teacher/n12/model";
 import { exportFileName } from "./teacher/work/review/export-model";

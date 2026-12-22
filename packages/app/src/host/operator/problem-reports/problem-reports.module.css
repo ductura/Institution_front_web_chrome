@@ -1,0 +1,25 @@
+/* OP-EKRAN-PRIJAVE: flat rows with a thin line; the counts are one quiet line, the filters sit above the list. Colour and type come from @ductura/ui. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-3, 12px);
+}
+
+/* The section heading of the app (Card's title on a page). */
+.heading { margin: 0; font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }
+.panel { display: grid; gap: var(--space-3, 12px); }
+.line { display: block; margin: 0; }
+.category { font-weight: 400; }
+
+/* The student's own text: their line breaks are kept and a long word never widens the row. */
+.description { display: block; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Who handles what: a line above, no box, and a plain table with thin lines. */
+.routing.routing { border: 0; border-block-start: 1px solid var(--rule-2); border-radius: 0; background: none; }
+.routing.routing > * { padding-inline: 0; border: 0; }
+/* list-item brings back the arrow that says it opens. */
+.routing.routing > summary { display: list-item; line-height: var(--target, 44px); }
+.table { inline-size: 100%; border-collapse: collapse; }
+.table caption { padding-block-end: var(--space-2, 8px); font-weight: 600; text-align: start; }
+.table th, .table td { padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-2, 8px) 0; border-block-end: 1px solid var(--rule-2); text-align: start; }
+.table thead th { color: var(--ink-3); font-size: var(--fs-sm); font-weight: 400; }

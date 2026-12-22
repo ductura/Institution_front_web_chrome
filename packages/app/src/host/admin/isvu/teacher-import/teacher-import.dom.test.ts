@@ -152,7 +152,8 @@ describe("Uvoz nastavnika", () => {
     let status = 503;
     stub((c) => (isPreview(c) ? Response.json(mixed) : isConfirm(c) ? Response.json({ error: status === 410 ? "import_expired" : "unavailable" }, { status }) : undefined));
     await mount(); await paste(CSV); await click("Pregledaj popis"); await click("Potvrdi uvoz…"); await click("Potvrdi uvoz");
-    expect(text()).toContain("Uvoz nije uspio. Pregled je ostao");
+    expect(text()).toContain("Nije potvrđeno jesu li nastavnici uvezeni. Pregled je sačuvan.");
+    expect(text()).not.toContain("Uvoz nije uspio");
     expect(host!.querySelector("table")).not.toBeNull();
     status = 410;
     await click("Potvrdi uvoz");

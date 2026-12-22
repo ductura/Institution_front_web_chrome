@@ -75,4 +75,17 @@ describe("editor shortcut definitions (WEB-1908)", () => {
     expect(keysOf(false)).not.toContain("Alt+↑ ili ↓");
     expect(keysOf(false)).not.toContain("Alt+Shift+↑ ili ↓");
   });
+  it("leaves out what is switched off and keeps writing and navigation keys (POST-WEB-PRECACI-EDITOR)", () => {
+    const off = { enabled: false, singleKey: true, preset: "standardni" } as const;
+    const ids = shortcutListGroups(true, false, true, true, off).flatMap((g) => g.items.map((i) => i.id));
+    for (const id of ["palette", "shortcuts", "find", "comment", "focus", "outline", "side-panel", "manualCopy", "cleanText"]) expect(ids).not.toContain(id);
+    expect(ids).toEqual(expect.arrayContaining(["undo", "bold", "toolbar", "rightClick", "close"]));
+  });
+  it("writes the shell rows as the person's layout and single-key setting say (POST-WEB-PRECACI-EDITOR)", () => {
+    const keys = (singleKey: boolean, preset: "standardni" | "zamjenski") => new Map(
+      shortcutListGroups(true, false, true, false, { enabled: true, singleKey, preset }).flatMap((g) => g.items).map((i) => [i.id, i.keys]));
+    expect(keys(false, "standardni").get("shortcuts")).toBe("Ctrl+/");
+    expect(keys(true, "zamjenski").get("shortcuts")).toBe("Alt+H");
+    expect(keys(true, "zamjenski").get("palette")).toBe("Alt+P");
+  });
 });
