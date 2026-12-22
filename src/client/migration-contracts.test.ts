@@ -99,12 +99,12 @@ function inputFor(vector: Vector) {
   return { params, query, body } as Input<ApiOperationId>;
 }
 
-/** Only a bank write refused for its course carries the server's reason; every other error result has none. */
-function expectedReason({ route, response }: Vector): { reason?: "course_not_taught" } {
+/** ARH-W1: a 403 carries the server's reason as sent. A bank write refused for its course (422) carries its own; every other error result has none. */
+function expectedReason({ route, response: { status, body } }: Vector): { reason?: unknown } {
+  if (typeof body !== "object" || body === null || !("reason" in body)) return {};
+  if (status === 403) return { reason: body.reason };
   const bankWrite = route === "teacher.comment-bank.post" || route === "teacher.comment-bank-entry.put";
-  const body: unknown = response.body;
-  return bankWrite && response.status === 422 && typeof body === "object" && body !== null && "reason" in body && body.reason === "course_not_taught"
-    ? { reason: "course_not_taught" } : {};
+  return bankWrite && status === 422 && body.reason === "course_not_taught" ? { reason: "course_not_taught" } : {};
 }
 
 describe("WEB-07 temporary API contracts", () => {
