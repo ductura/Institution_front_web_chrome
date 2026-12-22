@@ -5,7 +5,8 @@
   gap: var(--space-3, 12px);
 }
 
-.heading { margin: 0; }
+/* The section heading of the app (Card's title on a page). */
+.heading { margin: 0; font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }
 .panel { display: grid; gap: var(--space-3, 12px); }
 .line { display: block; margin: 0; }
 .category { font-weight: 400; }

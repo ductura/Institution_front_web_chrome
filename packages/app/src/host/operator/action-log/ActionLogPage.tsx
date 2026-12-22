@@ -123,7 +123,7 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
               <div role="group" aria-label={t.table}>
                 {groupByDay(view.items).map((group) => (
                   <section key={group.key} aria-labelledby={`action-day-${group.key}`} className={styles.group}>
-                    <h3 id={`action-day-${group.key}`} className={styles.day}>{dayHeading.format(new Date(group.items[0].at))}</h3>
+                    <h3 id={`action-day-${group.key}`} className={styles.day}>{dayHeading.format(new Date(`${group.key}T12:00:00Z`))}</h3>
                     <ListRows>
                       {group.items.map((row: ActionRow) => (
                         <ListRow
