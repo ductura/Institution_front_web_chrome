@@ -151,6 +151,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/ConflictDialog.tsx", // F4-EDI-R05: opens only for a work in CONFLICT, which needs a live evidence session; its Dialog and DiffView are catalogued in @ductura/ui.
   "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.
   "editor/student-milestones/StudentMilestones.tsx", // WEB-1521: not mounted yet (needs the mentor work context); awaits its entry with the mount.
+  "editor/commands/replay-command.tsx", // ED-OGL-TRAKA: a hook with the hidden link of "Reprodukcija rada", not a screen. Lowercase file name, see ogl-dialog/parts.tsx.
   "editor/ogl-dialog/parts.tsx", // ED-OGL: helper module, not a screen. Its lowercase file name can never match an exported component name, so the scan cannot take it; its pieces show inside the OglModal entry.
   "editor/panels/icons.tsx", // ED-OGL: helper module (icon set), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its icons show inside the WorkHead entry.
   "editor/panels/parts.tsx", // ED-OGL: helper module (panel pieces), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its pieces show inside the SaveStateDialog and WorkHead entries.

@@ -259,15 +259,23 @@
     content: ""; position: absolute; top: 50%; translate: 0 -50%; width: 1px; height: 17px;
     pointer-events: none; background: var(--rule-2);
   }
-  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::before { inset-inline-start: -5px; }
-  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::after { inset-inline-end: 0; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::before { inset-inline-start: -3px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::after { inset-inline-end: -3px; }
   :global([data-above-sheet]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
     margin-inline: 0; padding-inline-start: 2px; background-position: right 8px center;
   }
-  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"]
-    :is([data-toolbar-action="redo"], [data-toolbar-action="bold"], [data-toolbar-action="italic"]) > svg {
-    translate: -4px 0;
+  /* Sample mobile.css 24-26: `.ib` 36 x 38 px without a gap, `.format` .84rem with 6 px beside it and 4 px to its arrow, the
+     two rules 2 px from their neighbours, `.toolEnd` 1 px apart. The 3 px of transparent border keep 44 px to touch. */
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action],
+  :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) {
+    box-sizing: border-box; inline-size: 36px; min-inline-size: 36px; padding: 0; border-block: 3px solid transparent; background-clip: padding-box;
   }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] {
+    inline-size: auto; padding-inline: 6px; gap: 4px; font-size: .84rem; font-weight: 550;
+  }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] > svg { width: 11px; height: 11px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group="block"] { margin-inline: 5px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { margin-inline-start: 1px; }
 }
 
 /* Only the writing toolbar has the direct Navod action. Keep the sample's
@@ -282,4 +290,19 @@
   :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap
     :is([data-toolbar-group="history"], [data-toolbar-group="block"])::after { height: 17px; }
   :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > :global([data-tool-sep="leading"]) { block-size: 17px; }
+}
+
+/* ED-OGL-TRAKA (sample editor.css): where the row has no contents button, its rule goes with it (mobile.css 1090 px). The
+   counters, which the sample's row has none of, come after the fold, so the row itself keeps them out; Svi alati has them. */
+:global([data-above-sheet]:not(:has([data-side-toggle="left"])) [data-student-tools]):has(> :global(button[data-tool="cite"])) > :global([data-tool-sep="leading"]) { display: none; }
+:global([data-student-tools]):has(> .wrap[data-fold-always]) > :global([data-counters]) { display: none !important; }
+/* `.format` is 39 px tall; `.toolEnd .ib` is 35 px wide, 1 px apart (the row's own gap is 2 px). */
+@media (pointer: fine) and (min-width: 761px) {
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+    button[data-toolbar-action="block"] { min-block-size: 39px; }
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+    button[data-toolbar-action="more"] { inline-size: 35px; min-inline-size: 35px; padding-inline: 0; }
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > :global(button[data-tool="focus"]) {
+    min-inline-size: 35px; margin-inline-start: -1px;
+  }
 }

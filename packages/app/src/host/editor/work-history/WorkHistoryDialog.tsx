@@ -1,14 +1,12 @@
 "use client";
 
 // ED-16 (NF2-P14): one dialog for the work's history. The list of saved versions ("Verzije rada (n)"),
-// the text of one of them only for reading, and one comparison of the sent versions only (decision
-// 2160, through the shared VersionComparison). Restoring a version is a separate step (P-15).
+// the text of one of them only for reading, and the way to the comparison of two submissions, a window
+// of its own as in the sample (ED-OGL-26). Restoring a version is a separate step (P-15).
 import { useEffect, useState } from "react";
 import { Checkbox, Dialog, DiffView } from "@ductura/ui";
 
 import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
-import { VersionComparison } from "../../../../../../src/components/editor/diff/VersionComparison.tsx";
-import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
 import { historyReplayLink } from "../../teacher/n09/entry";
 import { comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
@@ -27,7 +25,8 @@ export type WorkHistoryDialogProps = {
   readonly onClose: () => void;
   readonly documentId: string;
   readonly port: TimeMachinePort;
-  readonly client: ComparisonApi;
+  /** "Usporedi verzije": closes the history and opens the comparison of two submissions. */
+  readonly onCompare: () => void;
   readonly replayHref: string;
   /** Whether the work is still being written (the prototype offers "Spremi točku" only then). */
   readonly canSave?: boolean;
@@ -38,13 +37,12 @@ export type WorkHistoryDialogProps = {
 
 type Compared = { readonly row: HistoryRow; readonly result: "loading" | "failed" | "signedOut" | "unreadable" | CurrentComparison };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, client, replayHref, canSave = false, saveCheckpoint = postTimeMachineCheckpoint, readCurrent }: WorkHistoryDialogProps) {
+export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, saveCheckpoint = postTimeMachineCheckpoint, readCurrent }: WorkHistoryDialogProps) {
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<Shown | null>(null);
   const [compared, setCompared] = useState<Compared | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
-  const [comparing, setComparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState<{ readonly text: string; readonly ok: boolean } | null>(null);
 
@@ -55,7 +53,6 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     setShown(null);
     setCompared(null);
     setNaming(null);
-    setComparing(false);
     setSaveNote(null);
     void port.versions(documentId)
       .then((read) => {
@@ -180,17 +177,11 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           : (
             <>
               <div className={`${o.flex} ${o.wrap}`}>
-                <button type="button" className={o.soft} aria-expanded={comparing} onClick={() => setComparing((v) => !v)}>
+                <button type="button" className={o.soft} aria-haspopup="dialog" onClick={onCompare}>
                   <OglIcon name="Columns2" />{t.compareVersions}
                 </button>
                 {replay}
               </div>
-              {comparing ? (
-                <section className={`${styles.section} ${styles.compare}`} aria-labelledby="work-history-compare">
-                  <h3 id="work-history-compare">{t.compareTitle}</h3>
-                  <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
-                </section>
-              ) : null}
               {/* The sample's `showVersionHistory`: the h3 "Poslane verzije" stands over the list or over its empty line. */}
               {list.rows.length === 0 ? (
                 <section className={styles.section} aria-labelledby="work-history-list">

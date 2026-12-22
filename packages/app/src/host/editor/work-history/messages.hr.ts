@@ -23,7 +23,6 @@ export const workHistoryHr = {
   saveFailed: "Točka nije dodana. Tekst na ovom uređaju je netaknut.",
   listTitle: "Poslane verzije",
   more: "Prikazane su samo najnovije verzije kad ih je više od stranice.",
-  compareTitle: "Usporedba poslanih verzija",
   compareVersions: "Usporedi verzije",
   replay: "Reprodukcija",
   replayVersion: "Otvori verziju u reprodukciji",

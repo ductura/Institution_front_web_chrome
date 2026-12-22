@@ -6,6 +6,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { openEscLayer } from "@/components/editor/esc-layers";
 import { createReadAloud, type ReadAloudController, type ReadAloudState } from "./controller";
 import { docRangeOf, readAloudPlugin, READ_ALOUD_KEY, setReadHighlight, sourceOfScope, type ReadScope, type ReadSource } from "./highlight";
 import type { ReadAloudHost as SpeechHost } from "./support";
@@ -125,22 +126,28 @@ export function statusText(snap: ReadSnapshot): string {
   return text;
 }
 
-/** Registers the highlight plugin, Escape and the stop-on-edit; returns the cleanup. Escape that another control already used (menu, dialog) is not ours. */
-export function bindReading(editor: Bindable, reading: EditorReading, target: Pick<EventTarget, "addEventListener" | "removeEventListener">): () => void {
+/**
+ * Registers the highlight plugin, Escape and the stop-on-edit; returns the cleanup. A reading is a background layer of
+ * Escape while it runs or is paused, so an Escape that another control already used (menu, dialog) is not ours.
+ */
+export function bindReading(editor: Bindable, reading: EditorReading, openLayer: typeof openEscLayer = openEscLayer): () => void {
   editor.registerPlugin(readAloudPlugin());
   const active = () => { const state = reading.snapshot().state; return state === "reading" || state === "paused"; };
-  const onKey = (event: Event) => {
-    const key = event as KeyboardEvent;
-    if (key.key === "Escape" && !key.defaultPrevented && active()) reading.stop();
+  let layer: (() => void) | null = null;
+  const onState = () => {
+    if (active()) layer ??= openLayer(() => reading.stop(), { background: true, returnTo: false });
+    else { layer?.(); layer = null; }
   };
+  const unsubscribe = reading.subscribe(onState);
+  onState();
   // The read positions are those of the text when reading began: an edit ends the reading instead of highlighting stale text.
   const onUpdate = () => { if (active()) reading.stop(); };
-  target.addEventListener("keydown", onKey);
   editor.on("update", onUpdate);
   return () => {
-    target.removeEventListener("keydown", onKey);
     editor.off("update", onUpdate);
     reading.stop();
+    unsubscribe();
+    layer?.();
     if (!editor.isDestroyed) editor.unregisterPlugin(READ_ALOUD_KEY);
   };
 }
@@ -149,7 +156,7 @@ export function ReadAloudHost() {
   const editor = useLocalEditor();
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    return bindReading(editor as never, readingOf(editor as never), document);
+    return bindReading(editor as never, readingOf(editor as never));
   }, [editor]);
   const snap = useEditorReading((editor as never) ?? null);
   // The missing voice is also a toast, so it is seen and not only heard: it stays until it is closed.

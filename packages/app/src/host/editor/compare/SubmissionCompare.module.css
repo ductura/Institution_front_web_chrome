@@ -1,0 +1,15 @@
+/* ED-OGL-26: what the sample's `compare` window does not have in its own rules: the row that moves between changes stays in sight in a
+   long list, and the current change has a ring. Everything else is OglModal.module.css. */
+.bar { position: sticky; top: 0; z-index: 1; margin-inline: -4px; padding: 4px; background: var(--chrome); }
+.changes { list-style: none; margin: 0; padding: 0; }
+/* `relative`: the spoken marks (.hidden) belong to their row. Without it they reach past the window, which then scrolls whole, arrows and all. */
+.changes > li { position: relative; scroll-margin-top: 58px; }
+.changes > li[aria-current] > div { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 760px) {
+  .bar button { min-width: 44px; min-height: 44px; }
+}
+/* editor.css: on a very narrow phone the two choices stand one under the other. */
+@media (max-width: 382px) {
+  .choices.choices { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

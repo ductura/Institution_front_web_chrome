@@ -15,7 +15,7 @@
  */
 
 import { useHelpViewRequest } from "./help/help-request";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { ReadingSlot } from "./WorkspaceTopBar";
@@ -56,6 +56,7 @@ import { SheetChapterAction, type LeftSections } from "./layout-prefs/LeftPanel"
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
 import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "./print-export/print-event";
 import { TriggerPopover } from "./triggers/TriggerPopover";
+import { useSheetEsc } from "./use-sheet-esc";
 import { CoverCardMount } from "./pages/cover-card-mount";
 
 /** A host's toolbar for the tools slot; it is mounted inside the document provider. */
@@ -331,18 +332,11 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     const key = new PluginKey("studentReading");
     editor.commands.blur();
     editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
-    const leave = (event: KeyboardEvent) => {
-      // ED-OGL-15: one step per Esc, focus mode before reading (sample app.js:212), whichever listener runs first.
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('dialog[open], [role=dialog], [role=menu], [data-focus="true"]')) {
-        setReading(false);
-      }
-    };
-    document.addEventListener("keydown", leave);
-    return () => {
-      document.removeEventListener("keydown", leave);
-      if (!editor.isDestroyed) editor.unregisterPlugin(key);
-    };
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
   }, [editor, locked]);
+  // ED-OGL-23: one step per Esc, focus mode before reading, reading before leaving the sheet (sample app.js:212).
+  const leaveReading = useCallback(() => setReading(false), []);
+  useSheetEsc(editor, reading, leaveReading);
   const signedOut = useLocalSignedOut();
   const submitted = useLocalSubmitted();
   // ED-06: "Izvezi ▾ → Pregled ispisa" opens this page's print preview.
@@ -394,7 +388,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       </>}
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
         {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
-        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={locked}>
+        {/* ED-OGL-15: the tool row stays in the reading view as in the sample; the sheet is vetoed above and the row draws no writing tool. */}
+        <div className={helpStyles.toolbar} data-student-tools="">
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, underlineAvailable, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
