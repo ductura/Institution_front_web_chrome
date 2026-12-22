@@ -80,12 +80,14 @@ export const HELD_KEYS: readonly string[] = [
   "view.page_size", "teacher.review_start", "teacher.submission_notify",
 ];
 /**
- * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, editor,
- * sound, quiet hours, push and privacy keys, which neither the server nor the web applies yet; the request limits,
- * which the server takes from its environment and not from here.
+ * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, sound,
+ * push and privacy keys, which nothing applies yet; the editor keys and the quiet hours, whose few applied keys have
+ * their own place in the profile; the operator's own keys, which no operator page reads; the request limits, which the
+ * server takes from its environment and not from here.
  */
 const HELD_PREFIXES: readonly string[] = [
-  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_",
+  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "operator.",
+  "network.rate_limit_",
 ];
 /** A teacher's own keys stand in the profile's settings; the server refuses them (422) to an account without that role. */
 const TEACHER_PREFIX = "teacher.";

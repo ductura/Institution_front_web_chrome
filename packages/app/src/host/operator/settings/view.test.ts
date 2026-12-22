@@ -42,7 +42,7 @@ describe("MI-POSTAVKE: rows of a level", () => {
   });
 
   it("holds back the e-mail notifications (P-17) and the keys nothing reads yet, and keeps the rest", () => {
-    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy)\.|messages\.(notify|read_receipts|enter_sends)$|view\.page_size$)/;
+    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy|operator)\.|messages\.(notify|read_receipts|enter_sends)$|view\.page_size$)/;
     const all = rowsOf(catalogue, "personal", OWN() as LevelValues);
     const shown = shownRows(all).map((row) => row.key);
     for (const prefix of ["notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "messages.notify", "messages.read_receipts", "messages.enter_sends", "view.page_size", "teacher."]) {
@@ -63,6 +63,8 @@ describe("MI-POSTAVKE: rows of a level", () => {
     const keys = rowsOf(catalogue, "personal", OWN() as LevelValues).map((row) => row.key).filter((key) => /^(view|teacher)\./.test(key));
     expect(keys.filter(isHeld).sort()).toEqual(["teacher.review_start", "teacher.submission_notify", "view.page_size"]);
     expect(keys.filter((key) => !isHeld(key))).toEqual(expect.arrayContaining(["teacher.default_deadline_days", "view.start_page"]));
+    // The operator's own level has no row in this read; its keys are held by their prefix.
+    for (const key of ["operator.alert_levels", "operator.refresh_seconds", "operator.default_view"]) expect([key, isHeld(key)]).toEqual([key, true]);
   });
 
   it("names every network key of the catalogue in Croatian, never as the raw key", () => {

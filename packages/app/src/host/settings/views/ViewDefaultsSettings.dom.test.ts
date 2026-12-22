@@ -68,7 +68,6 @@ it("student vidi samo svoje početne stranice i spremljene vrijednosti s posluž
   expect(select(v.startPage).value).toBe("kalendar");
   expect(select(v.worksSort).value).toBe("naziv");
   expect(select(v.calendar).value).toBe("tjedan");
-  expect(select(v.pageSize).value).toBe("25");
   expect((labelled(v.showCompleted) as HTMLInputElement).checked).toBe(false);
 });
 
@@ -76,13 +75,17 @@ it("administrator nema izbor početne stranice", async () => {
   const { port } = fakePort([], () => ({ kind: "failed" }));
   await mount(port, "admin");
   expect(labelled(v.startPage)).toBeNull();
-  expect(labelled(v.pageSize)).not.toBeNull();
+  expect(labelled(v.worksSort)).not.toBeNull();
 });
 
-it("granica ustanove sužava veličine stranice", async () => {
-  const { port } = fakePort([row("view.page_size", 25, { min: 20, max: 60 })], () => ({ kind: "failed" }));
-  await mount(port, "teacher");
-  expect(options(v.pageSize)).toEqual(["25", "50"]);
+it("broj redaka po stranici ne nudi se ni jednoj ulozi, a spremljena vrijednost ostaje netaknuta", async () => {
+  for (const role of ["student", "teacher", "admin"] as const) {
+    const { port, sent } = fakePort([row("view.page_size", 50, { min: 20, max: 60 })], () => ({ kind: "failed" }));
+    await mount(port, role);
+    expect(labelled(v.pageSize), role).toBeNull();
+    expect(sent, role).toEqual([]);
+    act(() => root?.unmount()); host?.remove();
+  }
 });
 
 it("promjena se sprema na poslužitelju; odbijena ostavlja staru vrijednost i poruku", async () => {
@@ -94,9 +97,9 @@ it("promjena se sprema na poslužitelju; odbijena ostavlja staru vrijednost i po
   expect(sent).toEqual([[{ key: "view.calendar", value: "mjesec" }]]);
   expect(select(v.calendar).value).toBe("mjesec");
 
-  await choose(select(v.pageSize), "50");
-  expect(sent[1]).toEqual([{ key: "view.page_size", value: 50 }]);
-  expect(select(v.pageSize).value).toBe("25");
+  await choose(select(v.worksSort), "naziv");
+  expect(sent[1]).toEqual([{ key: "view.works_sort", value: "naziv" }]);
+  expect(select(v.worksSort).value).toBe("rok");
   expect(document.body.textContent).toContain(profileHr.region.failed);
 });
 
@@ -104,7 +107,7 @@ it("redoslijed tipkovnicom i axe bez nalaza", async () => {
   const { port } = fakePort([], () => ({ kind: "failed" }));
   await mount(port, "student");
   const order = [...document.querySelectorAll<HTMLElement>("select, input")].map((el) => document.querySelector(`label[for="${el.id}"]`)?.textContent);
-  expect(order).toEqual([v.startPage, v.pageSize, v.worksSort, v.calendar, v.showCompleted]);
+  expect(order).toEqual([v.startPage, v.worksSort, v.calendar, v.showCompleted]);
   const results = await axe.run(host!, { rules: { region: { enabled: false } } });
   expect(results.violations.map((x) => x.id)).toEqual([]);
 }, 15_000);

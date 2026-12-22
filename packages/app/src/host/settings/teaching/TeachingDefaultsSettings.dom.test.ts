@@ -68,8 +68,16 @@ it("bez odgovora poslužitelja pokazuje zadano: 7 dana, 23:00, ne primaju se", a
   expect(select(t.deadlineHour).value).toBe("23");
   expect(select(t.deadlineHour).options).toHaveLength(24);
   expect(select(t.late).value).toBe("ne_prima");
-  expect(select(t.reviewStart).value).toBe("prvi_neprocitani");
-  expect(select(t.submissionNotify).value).toBe("svaka");
+});
+
+it("početak pregleda i obavijest o predajama ne nude se dok ih ništa ne čita, a spremljeno ostaje", async () => {
+  const { port, sent } = fakePort([row("teacher.review_start", "popis"), row("teacher.submission_notify", "sazetak")], () => ({ kind: "failed" }));
+  await mount(port);
+  const labels = [...document.querySelectorAll("label")].map((l) => l.textContent);
+  expect(labels).toContain(t.late);
+  expect(labels).not.toContain(t.reviewStart);
+  expect(labels).not.toContain(t.submissionNotify);
+  expect(sent).toEqual([]);
 });
 
 it("spremljeni broj dana izvan ponuđenih ostaje kao svoj izbor", async () => {
@@ -90,9 +98,9 @@ it("promjena se sprema na poslužitelju; odbijena ostavlja staru vrijednost i po
   expect(sent).toEqual([[{ key: "teacher.default_deadline_hour", value: 12 }]]);
   expect(select(t.deadlineHour).value).toBe("12");
 
-  await choose(select(t.submissionNotify), "sazetak");
-  expect(sent[1]).toEqual([{ key: "teacher.submission_notify", value: "sazetak" }]);
-  expect(select(t.submissionNotify).value).toBe("svaka");
+  await choose(select(t.late), "prima_s_oznakom");
+  expect(sent[1]).toEqual([{ key: "teacher.default_late", value: "prima_s_oznakom" }]);
+  expect(select(t.late).value).toBe("ne_prima");
   expect(document.body.textContent).toContain(profileHr.region.failed);
 });
 
@@ -100,7 +108,7 @@ it("redoslijed tipkovnicom i axe bez nalaza", async () => {
   const { port } = fakePort([], () => ({ kind: "failed" }));
   await mount(port);
   const order = [...document.querySelectorAll<HTMLElement>("select, input")].map((el) => document.querySelector(`label[for="${el.id}"]`)?.textContent);
-  expect(order).toEqual([t.deadlineDays, t.deadlineHour, t.late, t.reviewStart, t.submissionNotify]);
+  expect(order).toEqual([t.deadlineDays, t.deadlineHour, t.late]);
   const results = await axe.run(host!, { rules: { region: { enabled: false } } });
   expect(results.violations.map((x) => x.id)).toEqual([]);
 }, 15_000);

@@ -9,8 +9,6 @@ import { ViewChoice } from "../views/ViewDefaultsSettings";
 import {
   DEADLINE_HOUR,
   LATE_CHOICES,
-  REVIEW_START_CHOICES,
-  SUBMISSION_NOTIFY_CHOICES,
   useTeacherDefaults,
 } from "../../teacher/assignment-form/deadline-defaults";
 
@@ -25,9 +23,10 @@ export function daysText(n: number, one: string, many: string): string {
 
 /**
  * POST-WEB-NASTAVNIK-ZADANO-IZGLED: "Za nastavu" in the profile, only for the teacher. The default deadline
- * (days after today and the hour), the late rule, where the review starts and how submissions are announced,
- * kept on the teacher's account (POST-WEB-NASTAVNIK-ZADANO-LOGIKA). A default fills the new-assignment form;
- * every assignment can still change it.
+ * (days after today and the hour) and the late rule, kept on the teacher's account
+ * (POST-WEB-NASTAVNIK-ZADANO-LOGIKA). A default fills the new-assignment form; every assignment can still change
+ * it. Where the review starts and how submissions are announced are not offered until something reads them; a
+ * saved choice stays on the account.
  */
 export function TeachingDefaultsSettings({ store }: { store?: PersonalStore }) {
   const t = useLocale().app.profile.teaching;
@@ -46,10 +45,6 @@ export function TeachingDefaultsSettings({ store }: { store?: PersonalStore }) {
           names={(h) => `${String(h).padStart(2, "0")}:00`} view={defaults.deadlineHour} />
         <ViewChoice label={t.late} value={defaults.late.value} values={LATE_CHOICES}
           names={(value) => t.lates[value]} view={defaults.late} />
-        <ViewChoice label={t.reviewStart} value={defaults.reviewStart.value} values={REVIEW_START_CHOICES}
-          names={(value) => t.reviewStarts[value]} view={defaults.reviewStart} />
-        <ViewChoice label={t.submissionNotify} value={defaults.submissionNotify.value} values={SUBMISSION_NOTIFY_CHOICES}
-          names={(value) => t.submissionNotifies[value]} view={defaults.submissionNotify} />
       </div>
     </Card>
   );
