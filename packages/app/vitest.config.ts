@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import { copiedFrontAliases } from "../../src/components/vitest.alias.ts";
+import { CONTRACT_DATA_INLINE, contractData } from "../../src/components/vitest.contract-data.ts";
 
 const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-report/**/*.test.ts"];
 
@@ -87,8 +88,10 @@ const forksOnly = [
 // Unit tests of the host's pure parts; the pages run in e2e/ on next start.
 export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
+  plugins: [contractData()],
   resolve: { alias: copiedFrontAliases },
   test: {
+    server: { deps: { inline: CONTRACT_DATA_INLINE } },
     projects: [
       {
         extends: true,

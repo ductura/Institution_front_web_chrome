@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 import { copiedFrontAliases } from "../components/vitest.alias";
+import { CONTRACT_DATA_INLINE, contractData } from "../components/vitest.contract-data";
 
 // The code ported from Ductus 0cdb0f1 (the evidence modules, the editor-core
 // files they reach and the editor's evidence session they type against)
@@ -16,12 +17,14 @@ import { copiedFrontAliases } from "../components/vitest.alias";
 const editorCorePm = decodeURIComponent(new URL("../../packages/editor-core/node_modules/@tiptap/pm", import.meta.url).pathname);
 
 export default defineConfig({
+  plugins: [contractData()],
   resolve: {
     alias: [{ find: /^@tiptap\/pm(?=\/|$)/, replacement: editorCorePm }, ...copiedFrontAliases],
     dedupe: ["dexie", "fake-indexeddb"],
   },
   test: {
     environment: "node",
+    server: { deps: { inline: CONTRACT_DATA_INLINE } },
     // ZEL-WEB-VITEST-CACHE-ENOENT: Vitest keeps one transformed-module cache for the whole pnpm workspace
     // (node_modules/.vitest-cache at its root) and clears it whenever the lockfile hash it finds differs from the
     // one stored there. This package has its own install and lockfile, so its run found another hash and cleared
