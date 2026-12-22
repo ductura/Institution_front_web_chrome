@@ -7,7 +7,7 @@
 // into the editor schema the plain renderer (submitted-text.ts) shows it; when the server does not answer the bar
 // stays and the text says so (never invented). Submitted slides are shown by SubmittedSlides; work.version.get answers
 // 503 for them today, so on a slides assignment they are then read as the sheet summary reads a submitted sheet
-// (evidence.open.post). A text work never takes that way.
+// (evidence.open.post). A text work never takes that way, and neither does a work whose opening would record something.
 import { Editor } from "@tiptap/core";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -19,6 +19,7 @@ import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
 import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
 import { parseRevisionDocument } from "../../teacher/slides/model.ts";
+import { readTeam } from "../work-team/read";
 
 import { SubmittedSlides } from "./SubmittedSlides";
 import { submittedEditorContent, type SubmittedEditorContent } from "./submitted-editor";
@@ -38,8 +39,23 @@ async function slidesOf(revision: number, text: string): Promise<Loaded> {
   return read.kind === "ready" ? { kind: "slides", document: read.document } : UNAVAILABLE;
 }
 
+/**
+ * Whether opening the work only reads it. For a member of a team with one shared document that nobody has opened yet,
+ * the server makes the opened work the document of the team, for good; looking at a submitted work must not do that.
+ * An answer that does not rule it out counts as "no".
+ */
+async function openingOnlyReads(assignmentId: string, documentId: string): Promise<boolean> {
+  const call = createApi();
+  const team = await readTeam(call, assignmentId);
+  if (team.kind !== "ok") return false;
+  if (team.view.state !== "member" || team.view.documentMode === "separate_parts") return true;
+  const shared = await call("student.work-team-document.get", { params: { assignmentId }, query: undefined, body: undefined });
+  return shared.ok && shared.body.state === "ready" && shared.body.documentId.toLowerCase() === documentId.toLowerCase();
+}
+
 /** The student's own submitted slides; without `start` the route starts no work. Only the exact submitted revision counts. */
 async function readOpenedSlides(assignmentId: string, documentId: string, revision: number): Promise<Loaded> {
+  if (!await openingOnlyReads(assignmentId, documentId)) return UNAVAILABLE;
   const answer = await createApi({ protocol: "1" })("evidence.open.post", { params: undefined, query: undefined, body: { assignmentId } });
   if (!answer.ok) return UNAVAILABLE;
   const work = answer.body;

@@ -7,11 +7,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
-const answer: { value: unknown; opened: unknown; style: unknown } = { value: null, opened: undefined, style: { ok: false, status: 503 } };
+const NO_TEAMS = { ok: true, status: 200, body: { state: "disabled" } };
+const answer: { value: unknown; opened: unknown; style: unknown; team: unknown; teamDocument: unknown } = {
+  value: null, opened: undefined, style: { ok: false, status: 503 }, team: NO_TEAMS, teamDocument: NO_TEAMS };
 vi.mock("../../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   createApi: () => async (route: string) => {
     calls.push(route);
+    if (route === "student.work-team.get") return answer.team;
+    if (route === "student.work-team-document.get") return answer.teamDocument;
     return route === "student.text-check-config.get" ? answer.style : route === "evidence.open.post" ? answer.opened : answer.value;
   },
 }));
@@ -215,6 +219,39 @@ describe("SubmittedWork", () => {
     await settle();
     expect(host.querySelector("section")).toBeNull();
     expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+  });
+  // Opening the work of a member of a team whose shared document nobody has opened makes it the team's document for good.
+  const ok = (body: object) => ({ ok: true, status: 200, body });
+  const refused = { ok: false, status: 503, code: "unavailable" };
+  const member = (documentMode?: string) => ok({ state: "member", team: { teamId: "izmisljeni-tim", members: [] }, ...(documentMode ? { documentMode } : {}) });
+  const ready = (documentId: string) => ok({ state: "ready", documentId, changes: [], notice: "not_authorship_evidence" });
+  const withTeam = async (team: unknown, teamDocument: unknown) => {
+    Object.assign(answer, { value: refused, opened: opened(), team, teamDocument });
+    calls.length = 0;
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak", true);
+    await settle();
+    Object.assign(answer, { team: NO_TEAMS, teamDocument: NO_TEAMS });
+    return host;
+  };
+  it.each([
+    ["the shared document of the team is not opened yet", member("shared_document"), ok({ state: "none" })],
+    ["the shared document of the team is another work", member("shared_document"), ready("izmisljeni-rad-0005")],
+    ["the shared document of the team cannot be read", member("shared_document"), refused],
+    ["the way the team writes is not known", member(), ok({ state: "disabled" })],
+    ["the team cannot be read", refused, ok({ state: "none" })],
+  ])("does not open the submitted slides when %s", async (_name, team, teamDocument) => {
+    const host = await withTeam(team, teamDocument);
+    expect(calls).toContain("student.work-team.get");
+    expect(calls).not.toContain("evidence.open.post");
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+  });
+  it.each([
+    ["the student is in no team", ok({ state: "none", formation: "student_choice", openTeams: [], documentMode: "shared_document" }), refused],
+    ["every member writes a part of their own", member("separate_parts"), refused],
+    ["the submitted work already is the document of the team", member("shared_document"), ready("izmisljeni-rad-0004")],
+  ])("reads the submitted slides when %s", async (_name, team, teamDocument) => {
+    const host = await withTeam(team, teamDocument);
+    expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
   });
   it("does not open the work when a text revision cannot be served", async () => {
     answer.value = { ok: false, status: 503, code: "unavailable" };
