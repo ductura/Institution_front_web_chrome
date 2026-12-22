@@ -37,7 +37,7 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   hole: "Označi mjesto koje ćeš provjeriti poslije, pa nastavi pisati.",
   marks: "Zabilježi odlomak kojem se želiš vratiti.",
   insert: "Umetni tablicu, sliku, fusnotu, formulu ili unakrsnu referencu.",
-  convert: "Pretvori odlomak u citat ili fusnotu, pomakni rečenicu, slušaj tekst ili diktiraj.",
+  convert: "Pretvori odlomak u citat ili fusnotu, pomakni rečenicu ili slušaj tekst.",
   cntHole: "Broj mjesta koja si označio za provjeru. Klikni za skok na sljedeće.",
   cntCmt: "Broj otvorenih komentara u radu. Klikni za skok na sljedeći.",
   cntSrc: "Broj navoda koji još nisu povezani s izvorom. Klikni za skok na sljedeći.",

@@ -729,17 +729,17 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
 
       <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
         <OglScope />
-        {form.sel && (
+        {form.sel && port?.createGeneral && (
           <label className={o.field}><span>{t.whereLabel}</span>
             <select value={form.place ? "selection" : "general"} onChange={(e) => setForm((f) => ({ ...f, place: e.target.value === "selection" ? f.sel : null }))}>
-              {form.sel && <option value="selection">{t.whereSelection}</option>}
-              {port?.createGeneral && <option value="general">{t.whereWork}</option>}
+              <option value="selection">{t.whereSelection}</option>
+              <option value="general">{t.whereWork}</option>
             </select>
           </label>
         )}
         {form.place ? (
           <>
-            <OglNote>{t.newQuote}</OglNote>
+            {!port?.createGeneral && <OglNote>{t.newQuote}</OglNote>}
             <blockquote className={o.excerpt}>„{form.place.quote}”</blockquote>
           </>
         ) : <OglNote>{t.generalHint}</OglNote>}

@@ -98,7 +98,7 @@ export const commentsHr = {
   whereLabel: "Mjesto",
   whereSelection: "Označeni tekst",
   whereWork: "Cijeli rad",
-  newQuote:"Označeni tekst",
+  newQuote: "Označeni tekst",
   generalTitle: "Opći komentar",
   generalHint: "Komentar na cijeli rad, bez označenog mjesta u tekstu.",
   newText: "Tekst komentara",
