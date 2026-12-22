@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 
 // The web build leaves out what no reader uses (packages/app/loaders/contract-data.cjs). Unit tests must import the same
-// reduced data (src/components/vitest.contract-data.ts), else code that reads a left out part fails only at the user's.
+// reduced data (scripts/vitest-contract-data.ts), else code that reads a left out part fails only at the user's.
 describe("contract data in unit tests", () => {
   it("is the data of the build, not the whole source", () => {
     const operations = Object.values(openapi.paths).flatMap((methods) => Object.values(methods) as object[]);

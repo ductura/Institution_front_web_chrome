@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 import { copiedFrontAliases } from "../components/vitest.alias";
-import { CONTRACT_DATA_INLINE, contractData } from "../components/vitest.contract-data";
+import { CONTRACT_DATA_INLINE, contractData } from "../../scripts/vitest-contract-data";
 
 // The code ported from Ductus 0cdb0f1 (the evidence modules, the editor-core
 // files they reach and the editor's evidence session they type against)

@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import { copiedFrontAliases } from "../../src/components/vitest.alias.ts";
-import { CONTRACT_DATA_INLINE, contractData } from "../../src/components/vitest.contract-data.ts";
+import { CONTRACT_DATA_INLINE, contractData } from "../../scripts/vitest-contract-data.ts";
 
 const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-report/**/*.test.ts"];
 
