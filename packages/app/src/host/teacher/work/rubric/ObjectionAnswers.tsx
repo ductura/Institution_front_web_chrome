@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, RouteLoading, TextArea } from "@ductura/ui";
 
 import { LoadAlert } from "../../../states/States";
-import { ObjectionItem } from "../../../student/rubric/objection/ObjectionPanel";
-import { OBJECTION_MAX, sortObjections, textLength, validText } from "../../../student/rubric/objection/model";
+import { ObjectionItem } from "../../../shared/objection/ObjectionPanel";
+import { OBJECTION_MAX, sortObjections, textLength, validText } from "../../../shared/objection/model";
 import { objectionAnswerHr as t } from "./messages.hr";
 import {
   answerObjection, readCriterionTitles, readTeacherObjections, readWorkAssignment, type AnswerOutcome, type ObjectionsList, type TeacherObjection,

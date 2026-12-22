@@ -7,7 +7,8 @@ import { notifyWorkMilestonesChanged } from "../../../../../../src/client/work-m
 import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { LoadAlert } from "../../states/States";
 import { workMilestonesMessages as t } from "./messages.hr";
-import { buildDue, dueText, rowsOf, todayZagreb, withDue, type Milestone, type MilestoneRow } from "./model";
+import { dueText } from "../../shared/milestone-due";
+import { buildDue, rowsOf, todayZagreb, withDue, type Milestone, type MilestoneRow } from "./model";
 import { readMilestones, saveDue, type Call, type MilestonesRead } from "./port";
 import { approveStage, readStates, requestStageRevision, type ReviewResult, type StageEntry } from "./review";
 import { StageVersions, WorkVersions } from "../../shared/milestone-versions/StageVersions";

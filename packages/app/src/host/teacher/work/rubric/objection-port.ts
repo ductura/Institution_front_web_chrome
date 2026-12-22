@@ -2,7 +2,7 @@
 // (teacher.assessment-objections.get, teacher.assessment-objection-answer.post). An answer counts as recorded only when
 // the server's answer names this objection in the state asked for, with the text that was sent (B-6). The objection
 // carries no student name: the page joins it to the roster it already reads.
-import { objectionOf, validText, type Objection } from "../../../student/rubric/objection/model";
+import { objectionOf, validText, type Objection } from "../../../shared/objection/model";
 import type { Call } from "./port";
 import { writeOutcome } from "../../../shared/actions/write-outcome";
 
