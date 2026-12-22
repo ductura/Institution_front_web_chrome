@@ -21,6 +21,7 @@ import { markRows, PanelBookmarks, PanelSessions, PanelWords } from "./PanelOthe
 import type { MarkFacts } from "./summary";
 import type { Histories } from "./video";
 import { sessionPieces } from "./video";
+import { changedParagraphs } from "./whole-word";
 import styles from "./Replay.module.css";
 import panel from "./Panel.module.css";
 
@@ -59,6 +60,8 @@ export type PanelProps = {
   /** The kinds the list is narrowed to; none means all of them. */
   filter?: ReadonlySet<LookKind>; onFilter?: (kind: LookKind) => void;
   chapterOf?: (blockId: string) => string | null; submitted?: number | null;
+  /** Whether a change without text added a new empty paragraph. */
+  isNewParagraph?: (group: ChangeGroup) => boolean;
   onCopyLink?: (from: HTMLButtonElement) => void;
   /** The button that closes the panel where it is a drawer. */
   close?: ReactNode;
@@ -71,6 +74,7 @@ export function Panel(p: PanelProps) {
 
   const texts = useMemo(() => p.texts ?? changeTexts(p.histories), [p.texts, p.histories]);
   const groups = useMemo(() => p.groups ?? groupChanges(p.changes, texts, p.spans), [p.groups, p.changes, texts, p.spans]);
+  const paragraphs = useMemo(() => changedParagraphs(p.histories), [p.histories]);
   const kindTotals = useMemo(() => (p.kinds === undefined ? [] : kindCounts(p.kinds)), [p.kinds]);
   // The marks of the record itself: what came in from outside the reader's own keys, one for each group of changes.
   const marks = useMemo(() => groups.map((g) => g.first).filter((index) => MARKED.has(p.kinds?.get(index) ?? "type")), [groups, p.kinds]);
@@ -155,7 +159,7 @@ export function Panel(p: PanelProps) {
           </div>
         )}
         {tab === "changes" && (
-          <PanelChanges groups={groups} texts={texts} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+          <PanelChanges groups={groups} paragraphs={paragraphs} isNewParagraph={p.isNewParagraph} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} submitted={p.submitted} />
         )}
         {tab === "words" && <PanelWords sessions={words} n={current} onJump={p.onJump} />}

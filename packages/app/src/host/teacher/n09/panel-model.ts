@@ -106,12 +106,6 @@ export function groupIndexAt(groups: readonly ChangeGroup[], n: number | null): 
   return -1;
 }
 
-/** The last `max` characters of a text, with a leading ellipsis when something was cut (the prototype shows 62). */
-export function lastChars(text: string, max: number): string {
-  const chars = Array.from(text.trim());
-  return chars.length > max ? `…${chars.slice(-max).join("")}` : chars.join("");
-}
-
 /** The first `max` characters, with a trailing ellipsis when something was cut: a long paste is not set whole in the list. */
 export function excerpt(text: string, max: number): string {
   const chars = Array.from(text.trim());
@@ -122,14 +116,6 @@ export function excerpt(text: string, max: number): string {
 export function brief(text: string, max: number): string {
   const chars = Array.from(text.trim());
   return chars.length > max ? `${chars.slice(0, max).join("").replace(/\s\S*$/, "")} …` : chars.join("");
-}
-
-/** What a typed group has put in up to change `n`, so the card grows as the replay writes. */
-export function insertedUpTo(group: ChangeGroup, n: number, texts: ReadonlyMap<number, Text>): string {
-  if (group.first === group.last) return group.inserted;
-  let out = "";
-  for (let i = group.first; i <= Math.min(n, group.last); i++) out += texts.get(i)?.inserted ?? "";
-  return out;
 }
 
 export type WordKind = "studio" | "text" | "paste" | "delete";

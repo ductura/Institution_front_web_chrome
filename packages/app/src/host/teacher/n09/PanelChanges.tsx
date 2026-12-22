@@ -9,9 +9,10 @@ import { KindIcon } from "./KindIcon";
 import { lookOfPin, type LookKind } from "./kinds";
 import { kindMessages as km } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
-import { brief, groupIndexAt, insertedUpTo, lastChars, type ChangeGroup, type PinKind } from "./panel-model";
+import { brief, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
+import { groupWords, lastWords, type ChangedParagraph, type GroupWords } from "./whole-word";
 
 /** Up to this many groups the whole list is drawn; above it only the window. */
 export const WINDOW_ABOVE = 80;
@@ -36,7 +37,10 @@ const marked = (kind: PinKind): boolean => kind === "paste" || kind === "delete"
 
 export type ChangesProps = {
   groups: readonly ChangeGroup[];
-  texts: ReadonlyMap<number, { removed: string; inserted: string }>;
+  /** What each change did to the text of each paragraph, for the whole words a row shows. */
+  paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>;
+  /** Whether a change without text added a new empty paragraph; it is then called that. */
+  isNewParagraph?: ((group: ChangeGroup) => boolean) | undefined;
   /** The change the replay stands on, or null before the first one. */
   current: number | null;
   ordinalAt: (index: number, blockId: string) => number | null;
@@ -58,6 +62,11 @@ type Item =
   | { type: "chapter"; label: string }
   | { type: "change"; g: ChangeGroup; at: number }
   | { type: "submitted"; revision: number };
+/** The whole words of an entry up to change `last`; an import of many paragraphs is said as the record has it. */
+const wordsUpTo = (g: ChangeGroup, last: number, paragraphs: ChangesProps["paragraphs"]): GroupWords => {
+  const words = g.kind === "studio" ? null : groupWords(g, last, paragraphs);
+  return words === null || (words.removed === "" && words.inserted === "") ? { removed: g.removed, inserted: g.inserted, left: "" } : words;
+};
 const bare = (g: ChangeGroup): boolean => g.inserted.trim() === "" && g.removed.trim() === "";
 const heightOf = (item: Item): number => (item.type === "session" ? SESSION : item.type === "chapter" ? CHAPTER : item.type === "submitted" ? SENT : bare(item.g) ? BARE : ROW);
 
@@ -122,6 +131,16 @@ export function PanelChanges(props: ChangesProps) {
     return ordinals.current.get(g.first) ?? null;
   };
 
+  // As the numbers: read when a row is drawn, once each.
+  const wordsOf = useMemo(() => {
+    const known = new Map<number, GroupWords>();
+    return (g: ChangeGroup): GroupWords => {
+      const words = known.get(g.first) ?? wordsUpTo(g, g.last, props.paragraphs);
+      known.set(g.first, words);
+      return words;
+    };
+  }, [props.paragraphs]);
+
   const range = useMemo(() => {
     if (!windowed) return { from: 0, to: items.length };
     const adjusted = itemAt >= 0 && scrollTop > tops[itemAt]! + extra ? scrollTop - extra : scrollTop;
@@ -178,10 +197,10 @@ export function PanelChanges(props: ChangesProps) {
     const chapter = g.blockId === null ? null : chapterOf?.(g.blockId) ?? null;
     const place = pm.place(chapter, ordinalOf(g));
     const where = [place, ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
-    const title = g.annotation ?? km.title[look];
+    const title = g.annotation ?? (props.isNewParagraph?.(g) ? km.newParagraph : km.title[look]);
     const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
     const removedOnly = g.inserted.trim() === "";
-    const phrase = brief(removedOnly ? g.removed : g.inserted, PHRASE);
+    const phrase = bare(g) ? "" : brief(removedOnly ? wordsOf(g).removed : wordsOf(g).inserted, PHRASE);
     return (
       <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : phrase === "" ? panel.bare : ""}`} data-kind={look} data-tone={look}>
         <span className={panel.pin} aria-hidden="true"><KindIcon name={look} size={20} /></span>
@@ -214,15 +233,19 @@ export function PanelChanges(props: ChangesProps) {
   );
 }
 
-function Detail({ g, n, texts, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
-  const removed = g.removed.trim();
+function Detail({ g, n, paragraphs, peek, onPeek, onRepeat }: ChangesProps & { g: ChangeGroup; n: number }) {
+  // A typed or taken out word grows as the replay goes through its keys.
+  const words = useMemo(() => wordsUpTo(g, n, paragraphs), [g, n, paragraphs]);
+  const removed = words.removed.trim();
+  const left = words.left.trim();
   return (
     <div className={panel.detail}>
       {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{brief(removed, LONG)}</del></div>}
-      {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastChars(insertedUpTo(g, n, texts), LONG)}</span></div>}
-      {(g.kind === "studio" || g.kind === "paste" || g.kind === "replace") && g.inserted.trim() !== "" && (
-        <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><ins className={panel.fragment}>{brief(g.inserted, LONG)}</ins></div>
+      {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastWords(words.inserted, LONG)}</span></div>}
+      {(g.kind === "studio" || g.kind === "paste" || g.kind === "replace") && words.inserted.trim() !== "" && (
+        <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><ins className={panel.fragment}>{brief(words.inserted, LONG)}</ins></div>
       )}
+      {removed !== "" && left !== "" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{brief(left, LONG)}</span></div>}
       <div className={panel.actions}>
         {(g.annotation !== undefined || marked(g.kind)) && (
           <button type="button" className={panel.small} aria-pressed={peek} aria-label={peek ? pm.afterLabel : pm.beforeLabel} onClick={() => onPeek(!peek)}>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import type { SessionSpan } from "./model";
-import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, insertedUpTo, lastChars, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
+import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
 import type { Histories, SessionPiece } from "./video";
 
 type C = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">;
@@ -71,12 +71,6 @@ describe("groupChanges", () => {
     expect(groupIndexAt(g, 99)).toBe(-1);
     expect(groupIndexAt(g, null)).toBe(-1);
   });
-
-  it("grows a typed group as the replay writes", () => {
-    const g = groupChanges(changes, texts, []);
-    expect(insertedUpTo(g[0]!, 1, texts)).toBe("a");
-    expect(insertedUpTo(g[0]!, 2, texts)).toBe("ab");
-  });
 });
 
 describe("texts", () => {
@@ -88,9 +82,7 @@ describe("texts", () => {
     expect(changeTexts(histories).get(1)).toEqual({ removed: "x", inserted: "yz" });
   });
 
-  it("cuts a long text from the front or the back", () => {
-    expect(lastChars("abcdef", 3)).toBe("…def");
-    expect(lastChars("abc", 3)).toBe("abc");
+  it("cuts a long text at the end", () => {
     expect(excerpt("abcdef", 3)).toBe("abc…");
     expect(brief("prva druga treća", 12)).toBe("prva druga …");
     expect(brief(" prva druga ", 12)).toBe("prva druga");

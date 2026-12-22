@@ -339,6 +339,7 @@ export const kindMessages = {
   filterLabel: "Prikaži samo",
   filterButton: (title: string, count: number): string => `${title} ${count} ${pluralHr(count, "promjena", "promjene", "promjena")}`,
   filterEmpty: "Prikazana promjena nije među odabranima.",
+  newParagraph: "Novi odlomak",
   notInFinal: "Nije u završnoj verziji",
   beforeChapters: "Prije prvog poglavlja",
   submitted: (n: number): string => `Predana verzija ${n}`,

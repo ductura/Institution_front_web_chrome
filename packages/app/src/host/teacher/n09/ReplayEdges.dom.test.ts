@@ -14,7 +14,7 @@ import { buildRecord, jcsOf, recordSchema, sha, startNode, type RecordSegmentPla
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
-import { n09Messages as m } from "./messages.hr";
+import { kindMessages as km, n09Messages as m } from "./messages.hr";
 import { flip } from "./settings.fixture";
 import { panelMessages as pm } from "./panel.messages.hr";
 
@@ -105,6 +105,32 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
   });
 
+  it("names a new empty paragraph in the list, on the phone's row and on the track, and marks whole words", async () => {
+    const end = 1 + startNode.firstChild!.content.size;
+    const D = "aaaaaaaa-0000-4000-8000-000000000004";
+    const record = buildRecord(startNode, [{ at: "10:00", events: [
+      { edit: (tr) => { tr.insert(3, recordSchema.text("š")); } },
+      { edit: (tr) => { tr.split(end + 1, 1, [{ type: recordSchema.nodes.paragraph!, attrs: { nodeId: null } }]).setNodeAttribute(end + 2, "nodeId", D); } },
+      { edit: (tr) => { tr.addMark(1, 5, recordSchema.marks.bold!.create()); } },
+    ] }]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    const window = win(show(player, [{ ...SESSIONS[0]!, lastIndex: 0 }]));
+    const go = (label: string) => act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] button span span")!.textContent];
+    go(m.first);
+    // The caret stays after the letter put in; the mark goes on to the end of the word.
+    expect(window.querySelector("[role=document] ins")!.textContent).toBe("Odš");
+    expect([...window.querySelectorAll("[role=document] ins")].map((el) => el.textContent).join("")).toBe("Odšlomak");
+    expect(window.querySelector("li[data-kind=type]")!.textContent).toContain("Odšlomak");
+    go(m.stepForward);
+    expect(named()).toEqual([km.newParagraph, km.newParagraph]);
+    expect(window.querySelector("input[type=range]")!.getAttribute("aria-valuetext")).toContain(km.newParagraph.toLowerCase());
+    // Its kind, its icon and its filter are those of formatting still.
+    expect(window.querySelector<HTMLElement>("li[data-kind]:has([aria-current=step])")!.dataset.kind).toBe("format");
+    go(m.last);
+    expect(named()).toEqual([km.title.format, km.title.format]);
+  });
   it("opens the window on a work with nothing to play, so the sheet can be read", async () => {
     const built = await build([[append(" Prva.")]]);
     // A record with no change in it: the work is there, and there is no step to play.

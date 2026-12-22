@@ -23,7 +23,8 @@ type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 // Each kind has its own wash (Replay.module.css), the same colour as its icon in the list; what was taken out is struck through.
 const pieceClass = (p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
   if (p.kind === "removed") return styles.gone;
-  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? styles.pasted : replacement ? styles.replaced : styles.typed;
+  // A paste into a word marks that whole word as the paste, the letters already there included.
+  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return pasteNow ? styles.pasted : replacement ? styles.replaced : styles.typed;
   return p.pasted ? styles.pasted : undefined;
 };
 const pieceTag = (p: Shown, pasteNow: boolean) =>

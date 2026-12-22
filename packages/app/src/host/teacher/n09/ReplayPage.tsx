@@ -60,6 +60,7 @@ import { Help } from "./Help";
 import { Search } from "./SearchDialog";
 import { buildSearchIndex } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
+import { newParagraphReader } from "./new-paragraph";
 import { originsAt, originsBefore } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
@@ -72,6 +73,7 @@ import { changeTexts, groupChanges, groupIndexAt, type ChangeGroup } from "./pan
 import { PAUSE_PATH, PLAY_PATH } from "./icons";
 import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
+import { wholeWords, type ShownEdit } from "./whole-word";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -231,6 +233,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(allChanges, texts, spans), [allChanges, texts, spans]);
   const kinds = useMemo(() => lookKinds(allChanges, texts), [allChanges, texts]);
+  const isNewParagraph = useMemo(() => newParagraphReader(allChanges, player), [allChanges, player]);
   const runs = useMemo(() => kindRuns(kinds), [kinds]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
@@ -629,8 +632,12 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // The single-page replay groups consecutive typing. Here the two pages are
   // one verified step apart, so highlight only that step, even inside a run.
   const sheetEdits = () => {
-    if (n === 0 || held || peek) return new Map<string, ParagraphEdit>();
-    if (!compare) return paragraphEdits(touchedHistories, n, nodes);
+    if (n === 0 || held || peek) return new Map<string, ShownEdit>();
+    const shownTexts = new Map(nodes.map((node) => [node.id, nodeText(node)]));
+    // The mark covers whole words; what the change itself did stays as the record has it.
+    const whole = (found: ReadonlyMap<string, ParagraphEdit>) =>
+      new Map<string, ShownEdit>([...found].map(([id, edit]) => [id, wholeWords(shownTexts.get(id) ?? "", edit)] as const));
+    if (!compare) return whole(paragraphEdits(touchedHistories, n, nodes));
     const edits = new Map<string, ParagraphEdit>();
     const touched = new Set(change?.blockIds);
     const prior = new Map(priorNodes?.map(node => [node.id, node]));
@@ -641,7 +648,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       const edit = editOf(before ? nodeText(before) : null, text, text);
       if (edit) edits.set(node.id, edit);
     }
-    return edits;
+    return whole(edits);
   };
   const referenceLabel = pinned?.label ?? (n === 0 || held ? "Početno stanje" : "Prije promjene " + n);
   const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : priorDocument;
@@ -949,6 +956,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       session={hereSession?.number ?? null} onSeek={seek} />
   );
   const currentGroup = held || n < 1 ? undefined : groups[groupIndexAt(groups, n)];
+  const hereName = currentGroup !== undefined && isNewParagraph(currentGroup) ? km.newParagraph : null;
   const hereGroup = currentGroup === undefined ? null : { from: currentGroup.first, to: currentGroup.last };
   const sheetStyle = { "--tz": zoom, ...(paper === null ? {} : { "--rp-paper-font": paper.font, "--rp-paper-size": paper.size, "--rp-paper-line": paper.line }) } as CSSProperties;
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
@@ -1198,7 +1206,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       )}
       </div>
       </div>
-      <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
+      <MobileRow buttonRef={drawerButton} annotation={annotation} name={hereName} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
         chapter={shownId === null ? null : chapterOf?.(shownId) ?? null}
         peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
       <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
@@ -1208,7 +1216,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
           peek={peeking} onPeek={showBefore} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
           onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks}
-          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
+          texts={texts} groups={groups} kinds={kinds} isNewParagraph={isNewParagraph} filter={filter} onFilter={toggleKind} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>} />
@@ -1246,7 +1254,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
         repeating={loop !== null} repeatRef={repeatRef} {...(quick || player.total === 0 ? {} : { onRepeat: () => openRepeat(repeatRef.current) })}
         {...(wholeTrack ? { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen) } : {})}
         track={wholeTrack ? <SessionBar spans={spans} runs={runs} n={n} total={player.total} held={held} session={hereSession} alone={alone}
-          kind={kinds.get(n) ?? null} filter={filter} bookmarks={bookmarks.items} submitted={submitted} loop={loop} onSeek={jumpFromPanel} /> : rail}
+          kind={kinds.get(n) ?? null} name={hereName} filter={filter} bookmarks={bookmarks.items} submitted={submitted} loop={loop} onSeek={jumpFromPanel} /> : rail}
         lanes={(
         <>
         {wholeTrack && <V5Timeline pause={() => setPlaying(false)} spans={spans} pieces={laneWords} large={bigPaste} n={n}

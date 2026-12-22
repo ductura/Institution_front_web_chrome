@@ -28,7 +28,7 @@ describe("change row accessible names", () => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     const onJump = vi.fn();
-    const render = (current: number | null) => act(() => root!.render(h(PanelChanges, { groups, current, texts: new Map(),
+    const render = (current: number | null) => act(() => root!.render(h(PanelChanges, { groups, current, paragraphs: new Map(),
       ordinalAt: () => 1, peek: false, onPeek: () => {}, onJump, onRepeat: () => {} })));
     render(4);
     const buttons = [...host.querySelectorAll<HTMLButtonElement>("button[aria-description]")];

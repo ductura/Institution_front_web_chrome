@@ -10,8 +10,10 @@ import { KindIcon } from "./KindIcon";
 import { kindTitle, type LookKind } from "./kinds";
 import styles from "./Display.module.css";
 
-export function MobileRow({ buttonRef, annotation, look, ordinal, chapter, at, peek, onPeek, onOpen }: {
+export function MobileRow({ buttonRef, annotation, name, look, ordinal, chapter, at, peek, onPeek, onOpen }: {
   buttonRef?: Ref<HTMLButtonElement>; annotation?: string | null;
+  /** What the change is called when that says more than its kind. */
+  name?: string | null;
   /** The kind the list shows the change as; null before the first change. */
   look: LookKind | null; ordinal: number | null;
   /** The chapter of the paragraph, when the work has chapters; and "31 od 52". */
@@ -24,7 +26,7 @@ export function MobileRow({ buttonRef, annotation, look, ordinal, chapter, at, p
       <button ref={buttonRef} type="button" className={styles.mobileChange} data-tone={look ?? undefined} onClick={(event) => onOpen(event.currentTarget)}>
         <span className={styles.mobileIcon}><KindIcon name={look ?? "work"} size={20} /></span>
         <span className={styles.mobileText}>
-          <span>{look === null ? d.rowStart : annotation ?? kindTitle(look)}</span>{" "}
+          <span>{look === null ? d.rowStart : annotation ?? name ?? kindTitle(look)}</span>{" "}
           <small>{look === null ? d.rowStartNote : d.rowPlace(chapter, ordinal, at)}</small>
         </span>
       </button>
