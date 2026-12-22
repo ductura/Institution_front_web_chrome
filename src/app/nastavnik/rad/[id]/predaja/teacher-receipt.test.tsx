@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import type { ApiResult, Input } from "../../../../../client/api";
 import { readSubmissionState, type SubmissionReceipt } from "../../../../../client/submission";
 import type { TeacherCall } from "../../../../../client/teacher-reads";
 import { ReceiptPanel, studentReceiptRead, type ReceiptRead } from "../../../../../components/predaja/ReceiptPanel";
@@ -43,7 +44,8 @@ const WORK: TeacherWork = {
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const reply = (status: number, body: unknown): Answer => (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" });
 const work = (status: number, body: unknown, calls: unknown[] = []): WorkCall => async (...call) => (calls.push(call), reply(status, body));
-const receipt = (status: number, body: unknown, calls: unknown[] = []): TeacherCall => async (...call) => (calls.push(call), reply(status, body));
+const receipt = (status: number, body: unknown, calls: unknown[] = []): TeacherCall =>
+  async <Id extends Parameters<TeacherCall>[0]>(...call: [Id, Input<Id>]) => (calls.push(call), reply(status, body) as ApiResult<Id>);
 const SIGNED = { state: "potvrdeno", receipt: RECEIPT };
 
 const render = (read: ReceiptRead) => renderToStaticMarkup(<ReceiptPanel read={read} retryHref="/r" summaryHref="/s" />);

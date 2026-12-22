@@ -34,7 +34,6 @@ export const appSwitchMessages = {
     forbidden: "Nemate ovlast za prekidač aplikacije.",
     conflict: "Aplikacija je već u tom stanju ili se stanje u međuvremenu promijenilo. Pročitano je ponovno, provjerite ga prije nove promjene.",
     invalid: "Poslužitelj nije prihvatio unos. Provjerite razlog i poruku.",
-    unavailable: "Poslužitelj trenutačno ne može promijeniti stanje. Pokušajte ponovno.",
   },
   unconfirmed: "Promjena nije potvrđena. Stanje je pročitano ponovno, provjerite je li se promijenilo.",
   saved: { stopped: "Aplikacija je zaustavljena.", running: "Aplikacija ponovno radi." },

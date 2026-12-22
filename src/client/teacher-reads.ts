@@ -15,22 +15,20 @@
  * `nepoznato`: an error, never shown. Another teacher's, an unknown and a
  * malformed id read as an empty list (SRV-29) or 404 (SRV-30).
  *
- * TODO(ugovor): these routes come with @ductura/contracts 3.2.0 (SRV-27,
- * SRV-32). Until then the shapes are local (below), the caller passes the
- * transport (`TeacherCall`) and only tests call them, with invented answers.
- * On 3.2.0 they move to createApi and these schemas give way to the contract's.
+ * The caller passes the transport (`TeacherCall`): the page gives the contract
+ * client, tests a fake.
  */
 
+import type { ApiResult, Input } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 import { readSubmissionState, type LocalCall, type Read, type SubmissionRead } from "./submission";
 
 export type TeacherRoute = "teacher.course-students.get" | "teacher.assignment-overview.get" | "teacher.submission-receipt.get";
 
-/** TODO(ugovor): the transport of a route that is not in the published contract yet. */
-export type TeacherCall = (
-  id: TeacherRoute,
-  input: { readonly params: Readonly<Record<string, string>> },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+/** The transport of these routes, as createApi gives it. */
+export type TeacherCall = <Id extends TeacherRoute>(
+  id: Id, input: Input<Id>,
+) => Promise<ApiResult<Id>>;
 
 export type WorkState = "predano" | "nije_predano" | "nakon_roka" | "ceka";
 export type EvidenceRecord = "continuous" | "with_gaps";
@@ -123,11 +121,14 @@ function realMinute(minute: string): boolean {
   return m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate() && h <= 23 && min <= 59;
 }
 
+/** What a read looks at in an answer, whatever the route. */
+type Answer = { readonly ok: true; readonly status: number; readonly body: unknown } | { readonly ok: false; readonly status: number };
+
 async function read<T>(
-  call: TeacherCall, id: TeacherRoute, params: Record<string, string>, schema: Schema, take: (body: unknown) => Read<T>,
+  ask: () => Promise<Answer>, schema: Schema, take: (body: unknown) => Read<T>,
 ): Promise<Read<T>> {
   try {
-    const result = await call(id, { params });
+    const result = await ask();
     if (result.ok) return result.status === 200 && matchesSchema(schema, result.body) ? take(result.body) : UNKNOWN;
     return result.status === 401 ? EXPIRED : UNKNOWN;
   } catch {
@@ -135,18 +136,18 @@ async function read<T>(
   }
 }
 
-/** teacher.course-students.get (TODO(ugovor), N-04): a student or an assignment of one student twice is `nepoznato`. */
+/** teacher.course-students.get (N-04): a student or an assignment of one student twice is `nepoznato`. */
 export function readCourseStudents(call: TeacherCall, courseId: string): Promise<Read<{ kind: "ready"; students: CourseStudent[] }>> {
-  return read(call, "teacher.course-students.get", { courseId }, STUDENTS, (body) => {
+  return read(() => call("teacher.course-students.get", { params: { courseId }, query: undefined, body: undefined }), STUDENTS, (body) => {
     const { students } = body as { students: CourseStudent[] };
     const once = unique(students.map((s) => s.studentId)) && students.every((s) => unique(s.works.map((w) => w.assignmentId)));
     return once ? { kind: "ready", students } : UNKNOWN;
   });
 }
 
-/** teacher.assignment-overview.get (TODO(ugovor), N-17): a contradictory row makes the whole read `nepoznato`. */
+/** teacher.assignment-overview.get (N-17): a contradictory row makes the whole read `nepoznato`. */
 export function readAssignmentOverview(call: TeacherCall, assignmentId: string): Promise<Read<{ kind: "ready"; rows: OverviewRow[] }>> {
-  return read(call, "teacher.assignment-overview.get", { assignmentId }, OVERVIEW, (body) => {
+  return read(() => call("teacher.assignment-overview.get", { params: { assignmentId }, query: undefined, body: undefined }), OVERVIEW, (body) => {
     const mapped = (body as { students: OverviewWire[] }).students.map(toRow);
     if (mapped.some((r) => r === null)) return UNKNOWN;
     const rows = mapped as OverviewRow[];
@@ -155,14 +156,14 @@ export function readAssignmentOverview(call: TeacherCall, assignmentId: string):
 }
 
 /**
- * teacher.submission-receipt.get (TODO(ugovor), N-07): the student's read
+ * teacher.submission-receipt.get (N-07): the student's read
  * itself over the teacher's route, so the shape, the receipt check and the
  * outcomes are the student's. A receipt for another assignment is `nepoznato`.
  */
 export function readTeacherReceipt(call: TeacherCall, assignmentId: string, studentId: string): Promise<SubmissionRead> {
   const local: LocalCall = (id) =>
     id === "student.submission.get"
-      ? call("teacher.submission-receipt.get", { params: { assignmentId, studentId } })
+      ? call("teacher.submission-receipt.get", { params: { assignmentId, studentId }, query: undefined, body: undefined })
       : Promise.reject(new Error(`teacher-reads: ${id} is not a teacher read`));
   return readSubmissionState(local, assignmentId);
 }

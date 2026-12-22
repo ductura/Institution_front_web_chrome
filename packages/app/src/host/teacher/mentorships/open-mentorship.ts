@@ -5,11 +5,9 @@
 // the server said, and a broken connection says the outcome is not known.
 import type { MentorshipWorkType } from "../../../../../../src/client/mentorship";
 import { personLabels } from "../../shared/person-labels";
+import type { ApiCall } from "../../shared/api-call";
 
-export type OpenCall = (
-  id: "teacher.courses.get" | "teacher.course-students.get" | "mentorship.open.post",
-  input: { params: { courseId: string } | undefined; query: undefined; body: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type OpenCall = ApiCall<"teacher.courses.get" | "teacher.course-students.get" | "mentorship.open.post">;
 
 export type Pickable = { readonly studentId: string; readonly name: string };
 export type PickableRead =

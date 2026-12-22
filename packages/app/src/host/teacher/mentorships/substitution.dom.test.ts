@@ -10,6 +10,7 @@ import { substitutionText as t } from "./messages.hr";
 import { StudentSubstitutes } from "./StudentSubstitutes";
 import { SubstitutionCard } from "./SubstitutionCard";
 import type { SubstitutionCall } from "./substitution";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
@@ -26,15 +27,15 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   proposedAt: "2027-01-10T10:00:00.000Z", decidedAt: null, endedAt: null, ...over,
 });
 
-type Answer = Awaited<ReturnType<SubstitutionCall>>;
+type Answer = LooseReply;
 type Seen = { id: string; params: unknown; body: unknown };
 function server(list: Answer | (() => Answer), writes: Answer[] = []) {
   const seen: Seen[] = [];
-  const call: SubstitutionCall = async (id, input) => {
+  const call = stubCall<SubstitutionCall>(async (id, input) => {
     seen.push({ id, params: input.params, body: input.body });
     if (id === "mentorship.substitutions.get") return typeof list === "function" ? list() : list;
     return writes.shift()!;
-  };
+  });
   return { call: () => call, writes: () => seen.filter((s) => s.id !== "mentorship.substitutions.get"), reads: () => seen.filter((s) => s.id === "mentorship.substitutions.get").length };
 }
 const listOf = (...rows: unknown[]): Answer => ({ ok: true, status: 200, body: { substitutions: rows } });

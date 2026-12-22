@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { changesOf, checkDraft, currentOf, draftOf, publishRule, readRules, type RuleRow, type RuleVersion } from "./rules";
+import { changesOf, checkDraft, currentOf, draftOf, errorsOf, publishRule, readRules, type RuleRow, type RuleVersion } from "./rules";
 import { rulesMessages as t } from "./messages.hr";
+import { settleWrite, type Refusal } from "../../shared/actions/write-outcome";
 
 const baseUrl = "https://ductura.example.invalid";
 const version = (versionNo: number, over: Partial<RuleVersion> = {}): RuleVersion => ({
@@ -59,11 +60,11 @@ describe("pravila fakulteta: verzije i razlika", () => {
 describe("pravila fakulteta: objava", () => {
   const send = (status: number, body: unknown) => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(body, { status }));
-    return { fetchImpl, run: () => publishRule("essay", 2, { ...draft, importAllowed: true }, { invalid: t.invalid, fields: t.invalidFields }, { baseUrl, fetchImpl }) };
+    return { fetchImpl, run: () => publishRule("essay", 2, { ...draft, importAllowed: true }, { baseUrl, fetchImpl }) };
   };
   it("šalje zatvoreno tijelo s osnovnom verzijom i vraća broj nove verzije", async () => {
     const { fetchImpl, run } = send(201, { versionNo: 3, publishedAt: "2026-11-21T09:00:00.000Z" });
-    await expect(run()).resolves.toEqual({ kind: "published", versionNo: 3 });
+    await expect(run()).resolves.toMatchObject({ ok: true, body: { versionNo: 3 } });
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${baseUrl}/api/v1/institution/faculty-rules`);
     expect(init?.method).toBe("POST");
@@ -71,18 +72,17 @@ describe("pravila fakulteta: objava", () => {
       workType: "essay", basedOnVersionNo: 2, aiPolicy: "partially_allowed", aiPurposes: ["formatting"], evidenceProfile: "basic", importAllowed: true,
     });
   });
+  const settled = async (status: number, code: string) => settleWrite(send(status, { error: code, code, messageKey: `errors.${code}`, status }).run);
   it("422 se prikazuje uz polje koje poslužitelj imenuje", async () => {
-    const { run } = send(422, { error: "invalid_ai_purposes", code: "invalid_ai_purposes", messageKey: "errors.invalid_ai_purposes", status: 422 });
-    await expect(run()).resolves.toEqual({ kind: "invalid", errors: { aiPurposes: t.invalidFields.aiPurposes } });
+    const outcome = await settled(422, "invalid_ai_purposes");
+    expect(errorsOf(outcome as Refusal, t.invalidFields)).toEqual({ aiPurposes: t.invalidFields.aiPurposes });
   });
-  it("422 bez imena polja ide na obrazac", async () => {
-    const { run } = send(422, { error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid_input", status: 422 });
-    await expect(run()).resolves.toEqual({ kind: "invalid", errors: { form: t.invalid } });
+  it.each([[422, "invalid_input"], [409, "conflict"], [403, "forbidden"]])("%s bez imena polja ne upire ni na jedno polje", async (status, code) => {
+    expect(errorsOf((await settled(status, code)) as Refusal, t.invalidFields)).toEqual({});
   });
   it.each([
-    [409, "conflict", "stale"], [403, "forbidden", "denied"], [401, "unauthorized", "denied"], [503, "unavailable", "unavailable"],
+    [409, "conflict", "refused"], [403, "forbidden", "refused"], [401, "unauthorized", "refused"], [503, "unavailable", "unconfirmed"],
   ] as const)("odgovor %s", async (status, code, kind) => {
-    const { run } = send(status, { error: code, code, messageKey: `errors.${code}`, status });
-    await expect(run()).resolves.toEqual({ kind });
+    await expect(settled(status, code)).resolves.toMatchObject(kind === "refused" ? { kind, status } : { kind });
   });
 });

@@ -49,6 +49,9 @@ test('NF-A-PRIJEDLOZI-ROKOVA-WEB: administrator potvrđuje jedan prijedlog roka,
   await axe(page);
 
   await card.getByRole('button', { name: t.confirmAria(keep) }).click();
+  await expect(page.getByRole('dialog', { name: t.confirmTitle })).toBeVisible();
+  expect(decisions).toHaveLength(0);
+  await page.getByRole('button', { name: t.confirmConfirm, exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: t.confirmed(keep) })).toBeVisible();
   await expect(card.getByText(keep, { exact: true })).toHaveCount(0);
 
