@@ -6,6 +6,7 @@ import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
+import TeacherSubmitted from "../../submitted/teacher/TeacherSubmitted";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
 import { useReviewTypography } from "./ReviewTypography";
@@ -235,6 +236,11 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
   const predano = !!confirmed;
+  // The "Predani rad" reader after the prototype; this frame is its "Mentorski prikaz". Opened only by its address until it is approved.
+  if (confirmed && reviewDocument && new URLSearchParams(window.location.search).get("prikaz") === "predano") {
+    return <TeacherSubmitted key={documentId + ":" + confirmed.version} documentId={documentId} assignmentId={facts.assignmentId} document={reviewDocument}
+      receipt={confirmed} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
+  }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
     <summary>

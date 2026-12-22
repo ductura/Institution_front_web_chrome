@@ -208,9 +208,11 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
       tabs: () => [["contents", "Sadržaj", "ListTree"], ["remarks", "Komentari", "MessagesSquare", kit.data().comments.filter((c) => !c.resolved).length], ["notes", "Bilješke", "NotebookPen", notes?.length]],
       mainAction: () => { const done = finalDone(); return B("review", done ? "Pregled završen" : "Završni osvrt", done ? "CircleCheck" : "Feather", "primary fr-mainact"); },
       para: (id) => {
+        // A table or a figure has no text a note could name.
+        if (!content(id)) return `<div class="fr-para">${kit.holder(id)}</div>`;
         const list = at(id), voices = kit.linked(id), n = list.length + voices.length;
         const icon = list.length ? "NotebookPen" : voices.length ? "MessageSquareText" : "Plus";
-        return `<div class="fr-para"><p data-p="${h(id)}"></p>
+        return `<div class="fr-para">${kit.holder(id)}
  <div class="fr-margin">${btn("at:" + id, I(icon, 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin " + (list.length ? "is-note" : voices.length ? "is-voice" : "empty"), (n ? "Bilješke i komentari" : "Dodaj bilješku") + ", " + chapterName(id))}</div></div>`;
       },
       marks: (id) => at(id).flatMap(({ note, anchor: a }) => (a ? [{ anchor: a, key: note.id, className: "fr-" + note.type }] : [])),
@@ -230,7 +232,7 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
       foot: () => B("preview", "Prikaz studenta", "Eye", "soft"),
       selectionTools: () => B("sel:personal", "Bilješka", "LockKeyhole", "soft") + B("sel:feedback", "Osvrt", "Feather", "soft"),
       atBlock,
-      menuOptions: () => option("preview", "Eye", "Prikaz studenta", "Rad i objavljeni osvrt") + menuOptions(kit),
+      menuOptions: () => option("preview", "Eye", "Prikaz studenta", "Objavljeni osvrt i podaci o radu") + menuOptions(kit),
       input: (field) => {
         if (field.id === "entry") { const save = kit.popup.querySelector<HTMLButtonElement>('[data-act="keep"]'); if (save) save.disabled = !field.value.trim(); }
         if (field.id === "reflection") {

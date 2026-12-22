@@ -9,3 +9,14 @@ h1,h2,h3{line-height:inherit}
 :root[data-theme=light] .fr-status{color:color-mix(in srgb,var(--green) 85%,#000)}
 /* Aplikacija na pritisak smanji svaki gumb (scale), pa se zastor ladice izmakne ispod prsta; uzor ima svoj pomak od 0,5 px. */
 button:active{scale:none}
+/* Podnaslovi, popisi i citati: ogledni tekst ih nema, stvarni rad ima. Citat je uvučen, bez lijeve crte. */
+.fr-para h3{font:500 calc(clamp(1.18rem,2.2cqw,1.42rem) * var(--reading-size))/1.35 var(--serif);letter-spacing:-.012em;margin-top:.55em}
+.fr-para [data-marker]{position:relative;margin-left:calc((var(--razina,0) + 1) * 1.5em)}
+.fr-para [data-marker]::before{content:attr(data-marker);position:absolute;right:calc(100% + .45em);color:var(--ink2);white-space:nowrap}
+.fr-para:has([data-marker])+.fr-para:has([data-marker]){margin-top:calc(.42rem * var(--reading-size))}
+.fr-para [data-quote]{margin-inline:2em;font-size:calc(clamp(1.12rem,2.1cqw,1.36rem) * var(--reading-size))}
+.fr-para div[data-p]{max-width:100%;overflow-x:auto}
+.fr-para div[data-p] :is(table,img){max-width:100%}
+.fr-para div[data-p] table{border-collapse:collapse;font:400 calc(.95rem * var(--reading-size))/1.45 var(--ui)}
+.fr-para div[data-p] caption{text-align:left;padding-bottom:6px;color:var(--ink2)}
+.fr-para div[data-p] :is(td,th){border:1px solid var(--linepaper);padding:7px 10px;text-align:left;vertical-align:top}

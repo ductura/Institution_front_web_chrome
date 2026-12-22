@@ -78,3 +78,15 @@ Izvornik slaže oznake kroz `innerHTML`. Kod nas svaki od ovih podataka prolazi 
 | oznake odlomaka i komentara | `data-p`, `data-act` | **bez `h()`** |
 
 Test u `SubmittedView.dom.test.ts` stavlja `<img src=x onerror=…>` i navodnike u svako polje, a drugi provjerava da u složenim oznakama nema `style=`, `on…=`, `<style>` ni `<script>`.
+
+### Nastavnikov zaslon
+
+`teacher/teacher-parts.ts` dodaje nastavnikove dijelove, `teacher/TeacherSubmitted.tsx` spaja ih s podacima rada. Dok izgled nije odobren, otvara se samo adresom s `?prikaz=predano`; bez toga stranica ostaje kakva je bila.
+
+| Dio | U uzoru | Kod nas | Razlog |
+|---|---|---|---|
+| Poruka studentu | nije obavezna | bez nje se pregled ne može zaključiti | poslužitelj objavljuje poruku |
+| Izmjena objavljenog osvrta uz tekst | student ga odmah vidi | ponovno je nacrt do novog zaključivanja | tako bilješke vodi poslužitelj |
+| „Pitanje za obranu” | treća vrsta bilješke | nema je | poslužitelj nema tu vrstu |
+| Mjesto za nastavak čitanja | pamti se | nema ga | ruta je samo za studentov vlastiti rad |
+| Podnaslovi, popisi, citati, tablice, slike | ogledni tekst ih nema | crta ih naš motor, na istom mjestu u tekstu | stvarni rad ih ima |

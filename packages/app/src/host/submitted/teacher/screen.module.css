@@ -1,0 +1,5 @@
+/* The reader fills the window, as the frame of a work in progress does (n06/live.module.css). The way back is in its menu. */
+:global([data-shell-role="teacher"]):has(.screen) > :not(:global([data-page])) { display: none; }
+:global([data-shell-role="teacher"]):has(.screen) { display: block; }
+:global([data-page]):has(.screen) { margin: 0; padding: 0; width: 100%; max-width: none; min-width: 0; }
+.screen { height: 100dvh; }

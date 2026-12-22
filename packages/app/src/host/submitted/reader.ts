@@ -14,6 +14,8 @@ export type Theme = "light" | "dark";
 export type Ports = {
   /** Our engine's own rendering of a paragraph. It must keep the paragraph's text, which the marks and quotes count on. */
   readonly fill?: (paragraph: HTMLElement, id: string) => void;
+  /** What holds a block; a paragraph without it. What our engine adds to the author's text is marked `data-atom` and not counted. */
+  readonly tag?: (id: string) => "p" | "h3" | "div";
   readonly theme?: { readonly get: () => Theme; readonly set: (theme: Theme) => void };
   readonly look?: Partial<Look>;
   readonly onLook?: (look: Look) => void;
@@ -146,6 +148,13 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   const cover = () => `<header class="fr-cover"><div class="fr-imprint"><div class="fr-eyebrow"><em></em> ${h(data.workType)}</div>
 <h1>${h(data.title)}</h1>
 <div class="fr-who"><span class="fr-monogram" aria-hidden="true">${h(initials())}</span><span><b>${h(data.student)}</b>${data.institution ? `<small>${h(data.institution)}</small>` : ""}</span></div></div></header>`;
+  const textsOf = (node: Node) => {
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), nodes: Text[] = [];
+    while (walk.nextNode()) if (!walk.currentNode.parentElement?.closest("[data-atom]")) nodes.push(walk.currentNode as Text);
+    return nodes;
+  };
+  const written = (node: Node) => textsOf(node).map((t) => t.data).join("");
+  const holder = (id: string) => { const tag = ports.tag?.(id) ?? "p"; return `<${tag} data-p="${h(id)}"></${tag}>`; };
   /** Puts the paragraph's text in place, drawn by our engine when it is given, and marks the found place in it. */
   function markText(p: HTMLElement) {
     const id = p.dataset.p!, tx = content(id);
@@ -153,11 +162,10 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     p.replaceChildren();
     if (ports.fill) ports.fill(p, id); else p.textContent = tx;
     const own = P.marks(id).filter((m) => m.anchor.block === id && validAnchor(m.anchor));
-    if ((!focus && !own.length) || p.textContent !== tx) return;
+    if ((!focus && !own.length) || written(p) !== tx) return;
     const points = [...new Set([focus, ...own.map((m) => m.anchor)].flatMap((z) => (z ? [z.start, z.end] : [])))].sort((x, y) => x - y);
     // The range may cross our engine's own elements, so each text node gets its own mark.
-    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), nodes: Text[] = [];
-    while (walk.nextNode()) nodes.push(walk.currentNode as Text);
+    const nodes = textsOf(p);
     let at = 0;
     for (const node of nodes) {
       const base = at; at += node.length;
@@ -404,7 +412,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     const node = (start instanceof Element ? start : start.parentElement)?.closest<HTMLElement>("[data-p]");
     if (!node || !article.contains(node) || !node.contains(range.endContainer)) return;
     const prefix = range.cloneRange(); prefix.selectNodeContents(node); prefix.setEnd(start, range.startOffset);
-    const t = range.toString(), off = prefix.toString().length, id = node.dataset.p!;
+    const t = written(range.cloneContents()), off = written(prefix.cloneContents()).length, id = node.dataset.p!;
     captured = quoted(id, content(id), off, off + t.length);
     if (!captured || t !== captured.quote) return;
     const rect = range.getBoundingClientRect();
@@ -470,7 +478,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   const kit: ReaderKit = {
     esc: h, I, B, IB, H, btn, option, dlg, message, view, showPanel, hideAside, renderSide, mast, locateAnchor, atBlock, paragraph, timeline, toc, remarks, panelBody, pills,
     popup, chapterName, linked, validAnchor, content, wordCount,
-    commentBox: (c) => P.commentBox(c), redraw, activeChapter: () => active, clearHighlight: () => { highlight = null; },
+    commentBox: (c) => P.commentBox(c), holder, redraw, activeChapter: () => active, clearHighlight: () => { highlight = null; },
     data: () => data, panel: () => panel, mode: () => mode, captured: () => captured,
     openPanel: (k) => { panel = k; },
   };
@@ -479,7 +487,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     mainAction: () => "",
     para: (id) => {
       const n = linked(id).length;
-      return `<div class="fr-para${highlight?.block === id ? " targeted" : ""}"><p data-p="${h(id)}"></p>${n ? `<div class="fr-margin">${btn("at:" + id, I("MessageSquareText", 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin is-voice", "Komentari uz odlomak, " + chapterName(id))}</div>` : ""}</div>`;
+      return `<div class="fr-para${highlight?.block === id ? " targeted" : ""}">${holder(id)}${n ? `<div class="fr-margin">${btn("at:" + id, I("MessageSquareText", 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin is-voice", "Komentari uz odlomak, " + chapterName(id))}</div>` : ""}</div>`;
     },
     beforeSheet: () => "", endChapter: () => "", chapterTools: () => "", marks: () => [], barTools: () => "", tocTools: () => "", tocFoot: () => "", input: () => {}, receiptCard, commentBox, panelBody, pills, foot: () => "", selectionTools: () => "", atBlock,
     menuOptions: () => "", downloadOptions: () => "", perform: () => {},
@@ -587,6 +595,8 @@ export type ReaderKit = {
   readonly content: (id: string, revision?: number) => string;
   readonly wordCount: (revision?: number) => string;
   readonly commentBox: (c: ReaderComment) => string;
+  /** The element a block's text is drawn into. */
+  readonly holder: (id: string) => string;
   readonly redraw: () => void;
   readonly activeChapter: () => number;
   readonly clearHighlight: () => void;
