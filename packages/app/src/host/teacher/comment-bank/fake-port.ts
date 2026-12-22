@@ -13,7 +13,8 @@ export function fakeCommentBankPort(entries: readonly BankEntry[] = FAKE_BANK): 
   let next = 1;
   const kinds = { must: "Obavezno", sugg: "Prijedlog", q: "Pitanje", praise: "Pohvala" } as const;
   const entryOf = (id: string, input: BankInput): BankEntry =>
-    ({ id, kind: input.kind, title: kinds[input.kind], label: input.label, category: input.category, body: input.text });
+    ({ id, kind: input.kind, title: kinds[input.kind], label: input.label, category: input.category, body: input.text,
+      ...(input.sharedCourseId === undefined ? {} : { sharedCourseId: input.sharedCourseId }) });
   return {
     read: async () => ({ kind: "ready", entries: held }),
     async remove(entryId) {
@@ -28,7 +29,7 @@ export function fakeCommentBankPort(entries: readonly BankEntry[] = FAKE_BANK): 
     async update(entryId, input) {
       if (!held.some((entry) => entry.id === entryId)) return { kind: "gone" };
       const entry = entryOf(entryId, input);
-      held = held.map((existing) => (existing.id === entryId ? entry : existing));
+      held = held.map((existing) => (existing.id === entryId ? { ...existing, ...entry } : existing));
       return { kind: "updated", entry };
     },
   };

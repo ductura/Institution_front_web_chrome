@@ -63,7 +63,7 @@ describe("NotificationBell archive", () => {
     mount();
     const more = button("Mogućnosti: Novi komentar na radu");
     act(() => more.click());
-    button(labels.muteKind.comment).focus();
+    button(labels.muteKind.comment ?? "").focus();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(document.activeElement).toBe(more);
     expect(more.getAttribute("aria-expanded")).toBe("false");
@@ -116,7 +116,7 @@ describe("NotificationBell archive", () => {
   it("writes nothing to the browser and drops this visit's memory when the account changes", () => {
     mount({ owner: "p1" });
     act(() => button("Mogućnosti: Novi komentar na radu").click());
-    act(() => button(labels.muteKind.comment).click());
+    act(() => button(labels.muteKind.comment ?? "").click());
     expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
     expect(localStorage.length).toBe(0);
     unmount();
@@ -158,7 +158,7 @@ describe("NotificationBell archive", () => {
       act(() => button(labels.hideOne).click());
       act(() => button(labels.snooze ?? "").click());
       act(() => button("Mogućnosti: Novi komentar na radu").click());
-      act(() => button(labels.muteKind.comment).click());
+      act(() => button(labels.muteKind.comment ?? "").click());
       expect(calls).toEqual(["archive a", "snooze a true", "mute comment true"]);
       // Nothing is confirmed by the host: the bell shows the server's state, not its own guess.
       expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
@@ -426,6 +426,23 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     act(() => button("Poništi").click());
     expect(views()[4]).toBe("Arhivirano (0)");
     expect(button(`Arhiviraj: ${A}`)).toBeTruthy();
+  });
+
+  it.each(["America/New_York", "Europe/London", "Pacific/Auckland"])("says the return time of a snoozed line in Zagreb on a device in %s", async (zone) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-07-01T12:00:00Z") }); // 14:00 in Zagreb
+    try {
+      mountHarness();
+      act(() => button(`Odgodi 1 h: ${A}`).click());
+      await frame();
+      expect(status()).toBe("Odgođeno, vraća se u 15:00.");
+      act(() => button(/^Odgođeno/).click());
+      expect(document.body.textContent).toContain("Vraća se u 15:00");
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
   });
 
   it("shows an empty note under Odgođeno and takes a snoozed line back with Vrati", () => {

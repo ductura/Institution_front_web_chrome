@@ -64,7 +64,7 @@ export function portfolioPort(deps: PortfolioDeps): PortfolioPort {
 /** The port the app uses in the browser. */
 export function browserPortfolioPort(): PortfolioPort {
   return portfolioPort({
-    call: createApi() as unknown as CoursesCall,
+    call: createApi(),
     submission: (assignmentId) => readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport }),
   });
 }

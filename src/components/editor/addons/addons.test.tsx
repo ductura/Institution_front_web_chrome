@@ -1,9 +1,12 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 import { hslHex, MARKER_PALETTE, safeMarker } from "./marker-palette";
 import { MarkerPalette } from "./MarkerPalette";
-import { readAloud, speechSupport, startDictation } from "./speech";
+import { readAloud, speechSupport } from "./speech";
 
 it("has 51 unique colours and accepts only palette values or hex", () => {
   expect(MARKER_PALETTE).toHaveLength(51);
@@ -39,24 +42,18 @@ it("renders every colour with a name and the remove action", () => {
   expect(html).toContain('aria-pressed="true"');
 });
 
-it("detects support from the host", () => {
-  expect(speechSupport({})).toEqual({ dictation: false, reading: false });
-  expect(speechSupport({ webkitSpeechRecognition: class {} as never, speechSynthesis: { speak() {}, cancel() {} }, SpeechSynthesisUtterance: class {} as never }))
-    .toEqual({ dictation: true, reading: true });
+it("detects reading support from the host", () => {
+  expect(speechSupport({})).toEqual({ reading: false });
+  expect(speechSupport({ speechSynthesis: { speak() {}, cancel() {} }, SpeechSynthesisUtterance: class {} as never })).toEqual({ reading: true });
 });
 
-it("dictation passes final phrases only and reports a denied microphone", () => {
-  let instance: any;
-  class Fake { lang = ""; start = vi.fn(); stop = vi.fn(); constructor() { instance = this; } }
-  const phrases: string[] = []; const ends: string[] = [];
-  const stop = startDictation((p) => phrases.push(p), (r) => ends.push(r), { SpeechRecognition: Fake as never });
-  expect(instance.lang).toBe("hr-HR");
-  instance.onresult({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: "pol" } }, { isFinal: true, 0: { transcript: " ogledna rečenica " } }] });
-  expect(phrases).toEqual(["ogledna rečenica"]);
-  instance.onerror({ error: "not-allowed" }); instance.onend();
-  expect(ends).toEqual(["denied"]);
-  stop!(); expect(instance.stop).toHaveBeenCalled();
-  expect(startDictation(() => {}, () => {}, {})).toBeNull();
+it("no product code uses the browser's speech recognition or labels anything Diktiraj", () => {
+  const root = fileURLToPath(new URL("../../../../", import.meta.url));
+  const files = ["src", "packages/app/src"].flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.(ts|tsx|js|mjs)$/.test(file) && !/\.(test|spec)\./.test(file) && !file.includes("node_modules"))
+    .map((file) => join(root, dir, file)));
+  expect(files.length).toBeGreaterThan(500);
+  expect(files.filter((file) => /SpeechRecognition|processLocally|Diktiraj/.test(readFileSync(file, "utf8")))).toEqual([]);
 });
 
 it("reads aloud in Croatian and refuses empty text", () => {

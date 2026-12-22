@@ -447,7 +447,7 @@ export async function revisionWeekRows(read: Extract<WorksRead, { kind: "ready" 
   const returns = await readReturns();
   if (!returns?.size) return rows;
   if (!rows.some(row => row.kind === "predano" && returns.has(row.id.toLowerCase()))) return withRevisions(rows, returns);
-  const submitted = await readSubmitted(createApi() as unknown as CoursesCall, read.states);
+  const submitted = await readSubmitted(createApi(), read.states);
   return withRevisions(flatRows(read.courses, read.states, { submitted, extensions: new Map() }), returns);
 }
 
@@ -462,7 +462,7 @@ export function WeekPage() {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
+    void readMyWorks(withMentoredAssignments(createApi())).then((result) => {
       if (!live) return;
       setRead(result);
       if (result.kind !== "ready") return;

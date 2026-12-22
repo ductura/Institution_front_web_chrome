@@ -1,6 +1,7 @@
 // NF-N-OBJAVA-WEB: the course announcements (teacher.course-announcements.get/post, student.course-announcements.get)
 // through createApi only. A page that is not the contract's envelope is "unavailable", never an empty list; one item of
 // another shape is skipped, so one bad row never empties the page. Nothing here ranks, colours or counts anything.
+import type { ApiCall } from "../../shared/api-call";
 import { createApi } from "../../../../../../src/client/api";
 
 export const MAX_TITLE = 120;
@@ -54,9 +55,7 @@ export function pageOf(body: unknown): AnnouncementPage | null {
   return { announcements, nextBefore: typeof next === "string" ? next.toLowerCase() : null };
 }
 
-export type AnnouncementsReadCall = (id: "teacher.course-announcements.get" | "student.course-announcements.get", input: {
-  params: { courseId: string }; query: { before?: string }; body: undefined;
-}) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+export type AnnouncementsReadCall = ApiCall<"teacher.course-announcements.get" | "student.course-announcements.get">;
 
 /** The read of one page by the role's own route. Never throws. */
 export async function readAnnouncements(
@@ -64,7 +63,7 @@ export async function readAnnouncements(
 ): Promise<AnnouncementsRead> {
   if (courseId === "") return { kind: "unavailable" };
   try {
-    const result = await (call ?? (createApi() as unknown as AnnouncementsReadCall))(role === "teacher" ? "teacher.course-announcements.get" : "student.course-announcements.get", {
+    const result = await (call ?? createApi())(role === "teacher" ? "teacher.course-announcements.get" : "student.course-announcements.get", {
       params: { courseId }, query: before === undefined ? {} : { before }, body: undefined,
     });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 403 ? "denied" : "unavailable" };

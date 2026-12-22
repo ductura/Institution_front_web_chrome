@@ -36,6 +36,10 @@ describe("uncited sources", () => {
     expect(rehearsalSupplements(docOf([source(A, "Kovač"), source(B, "Horvat")], [A])).uncited?.detail).toBe("Necitirano: 1.");
     expect(rehearsalSupplements(docOf([], [])).uncited?.detail).toBe("Još nema izvora u radu.");
     expect(rehearsalSupplements(null).uncited?.detail).toBe("Podatak se trenutačno ne može pročitati.");
+    // IDE-F3-WEB-PREDAJA-BLOK: a text that points at no source is marked and leads to the sources; the rest is not.
+    expect(rehearsalSupplements(docOf([source(A, "Kovač")], [])).uncited).toMatchObject({ detail: "U tekstu još nema navoda izvora. Necitirano: 1.", mark: "missing", open: expect.any(Function) });
+    expect(rehearsalSupplements(docOf([], [])).uncited).toMatchObject({ mark: "missing", open: expect.any(Function) });
+    expect(rehearsalSupplements(docOf([source(A, "Kovač"), source(B, "Horvat")], [A])).uncited).toEqual({ detail: "Necitirano: 1." });
     // WEB-NUZ-PREDAJA-1 (P-16): without a read the rows say why they cannot say, never a count.
     expect(all.facultyRequirements?.detail).toBe("Pravila fakulteta trenutačno nisu dostupna.");
     expect(all.proofs?.detail).toBe("Zatražene potvrde se trenutačno ne mogu pročitati.");

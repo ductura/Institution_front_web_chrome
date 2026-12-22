@@ -30,7 +30,7 @@ export const pilotMetricsMessages = {
   p95: "Vrijeme do potvrde (95. percentil)",
   milliseconds: "{value} ms",
   /** The operator has no side navigation, so its home leads to its other pages (only its own: NF-O-STRANICE-PRAVA). */
-  more: "Druge stranice mrežnog inženjera",
+  more: "Druge stranice operatera",
   systemHealth: "Stanje sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",

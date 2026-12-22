@@ -27,3 +27,26 @@ it("keeps the previous revalidation path available on older servers", async () =
   expect(page.kind).toBe("ready");
   expect(page.confirmedRevision).toBeUndefined();
 });
+
+it.each(["", "0", "1, 1", "unknown", "2"])("rejects ambiguous comment capability %s", async (capability) => {
+  const page = await readShownVersions("d", hash, false, { baseUrl,
+    fetchImpl: async () => Response.json(body, { headers: { "ductus-shown-revision": "3", "ductus-comment-state": capability } }) });
+  expect(page.confirmedRevision).toBeNull();
+  expect(page.commentState).toBeUndefined();
+});
+
+it("never guesses a revision when a capable server drops the binding", async () => {
+  const page = await readShownVersions("d", hash, false, { baseUrl,
+    fetchImpl: async () => Response.json(body, { headers: { "ductus-comment-state": "1" } }) });
+  expect(page.confirmedRevision).toBeNull();
+  expect(page.commentState).toBeUndefined();
+});
+
+it.each([true, false])("binds a comment to the confirmed document, revision and visible bytes, submitted %s", async submitted => {
+  const first = submitted ? { ...version(3), kind: "submission", afterDeadline: false } : version(3);
+  const page = await readShownVersions("d", hash, submitted, { baseUrl,
+    fetchImpl: async () => Response.json({ ...body, versions: [first] }, {
+      headers: { "ductus-shown-revision": "3", "ductus-comment-state": "1" },
+    }) });
+  expect(page.commentState).toEqual({ documentId: "d", revision: 3, hash, submitted });
+});

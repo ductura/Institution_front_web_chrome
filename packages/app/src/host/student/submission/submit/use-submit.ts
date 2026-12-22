@@ -32,6 +32,9 @@ import { opensSending, serverGate, useDeclarationGate } from "../summary/declara
 // Review #590, 3: the declaration in the words of the one source (PR-2), not step 4's own.
 import { declarationText } from "../summary/declaration-gate";
 import type { SubmitStepProps } from "./SubmitStep";
+import { noticeFor } from "../length/LengthNote";
+import { rememberWarnings } from "../length/submitted-warnings";
+import { useRequirements } from "../length/use-requirements";
 
 export const WHY_ID = "submission-why";
 export const LATE_WHY_ID = "submission-late-why";
@@ -46,7 +49,7 @@ const local: LocalCall = async (_id, { params }) => {
 };
 
 /** Step 4's submission: everything SubmitStep showed, without how it is shown. */
-export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark }: SubmitStepProps) {
+export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark, readRequirements }: SubmitStepProps) {
   const router = useRouter();
   const { base } = useHost();
   const online = useOnline();
@@ -145,6 +148,8 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
       return;
     }
     const outcome: SubmitOutcome | null = result.answer;
+    // IDE-F3-WEB-PREDAJA-BLOK: the server's word range warnings go with the receipt; the work is submitted either way.
+    if (outcome?.kind === "predano") rememberWarnings(outcome);
     // The server holds no confirmed declaration for this revision: read the gate again, so sending stays closed.
     if (outcome?.kind === "izjava") readGate();
     // PR-8: an unfinished submission names the request time only when the server holds it (`ceka`).
@@ -184,6 +189,9 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const why = !online ? t.offline : !confirmed ? declarationWhy : undefined;
   const describedBy = online && closed && !sending ? "sb-late" : why || sending ? WHY_ID : undefined;
   const words = ready === null ? 0 : wordCount(ready.nodes);
+  // Too few or too many words of the revision that is sent: said before and in the confirmation, never a reason to close it.
+  const requirements = useRequirements(assignmentId, readRequirements);
+  const length = noticeFor(ready === null ? null : words, requirements);
   const closeDialog = () => {
     if (sending) return;
     if (choose.current !== null) pick(null);
@@ -206,5 +214,6 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     href, idPath, here, work, ready, load, gate, readGate, confirmed, attached, dialog, sending, sendingLatest, checking, newer,
     latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm,
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
+    requirements, length,
   };
 }

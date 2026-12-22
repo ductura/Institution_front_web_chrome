@@ -28,7 +28,7 @@ export default function DeadlinesCalendarPage() {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
+    void readMyWorks(withMentoredAssignments(createApi())).then((result) => {
       if (live) setRead(result);
     });
     return () => {
