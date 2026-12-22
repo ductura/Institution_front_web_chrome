@@ -50,7 +50,11 @@ describe("comments in this chapter (ED-97)", () => {
     });
   };
 
-  it("shows this chapter first and links to the comments elsewhere", async () => {
+  const CHAPTER_FIRST = JSON.stringify({ left: { layout: "a", mobile: "c" }, right: { layout: "a", mobile: "same", scope: "chapter" } });
+  afterEach(() => window.localStorage.removeItem(PREFERENCES_KEY));
+
+  it("shows this chapter first when the settings say so and links to the comments elsewhere", async () => {
+    window.localStorage.setItem(PREFERENCES_KEY, CHAPTER_FIRST);
     const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
     expect(await where()).toBe("2. Metoda");
     expect(ids(host)).toEqual(["c2"]);
@@ -63,19 +67,15 @@ describe("comments in this chapter (ED-97)", () => {
     expect(ids(host)).toEqual(["c2"]);
   });
 
-  it("opens on the whole work when the right panel's settings say so (ED-116)", async () => {
-    window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ left: { layout: "a", mobile: "c" }, right: { layout: "a", mobile: "same", scope: "all" } }));
-    try {
-      const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
-      expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-      await pickScope("chapter");
-      expect(ids(host)).toEqual(["c2"]);
-    } finally {
-      window.localStorage.removeItem(PREFERENCES_KEY);
-    }
+  it("opens on the whole work, as the sample, and on the chapter once picked (ED-116)", async () => {
+    const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
+    expect(ids(host)).toEqual(["c1", "c2", "c3"]);
+    await pickScope("chapter");
+    expect(ids(host)).toEqual(["c2"]);
   });
 
   it("says when the chapter has no comments", async () => {
+    window.localStorage.setItem(PREFERENCES_KEY, CHAPTER_FIRST);
     const host = await mount({ title: "3. Zaključak", from: 200, to: 300 });
     expect(ids(host)).toEqual([]);
     expect(host.textContent).toContain(t.emptyHere);
@@ -83,6 +83,7 @@ describe("comments in this chapter (ED-97)", () => {
   });
 
   it("outside every chapter shows the whole work and says so; without the text there is no scope", async () => {
+    window.localStorage.setItem(PREFERENCES_KEY, CHAPTER_FIRST);
     const host = await mount(null);
     expect(ids(host)).toEqual(["c1", "c2", "c3"]);
     expect(await where()).toBe(t.noChapter);
@@ -95,6 +96,7 @@ describe("comments in this chapter (ED-97)", () => {
   });
 
   it("a general comment shows in the chapter scope without the text-gone message; a deleted passage still says so", async () => {
+    window.localStorage.setItem(PREFERENCES_KEY, CHAPTER_FIRST);
     const base = { role: "student", kind: "must", also: [], resolved: false, confirmed: null, round: 1, ts: 1, replies: [], template: null } as const;
     const seed: Comment[] = [
       { ...base, id: "g1", text: "Cjelina je dobra.", general: true, place: { from: 0, to: 0, quote: "", lost: true } },

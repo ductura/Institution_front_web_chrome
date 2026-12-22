@@ -114,7 +114,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth, allowed =
             <Choices legend={t.layout} options={LAYOUTS} chosen={value.layout} label={(layout) => labels[layout]}
               hint={allowed.length < RIGHT_GROUPS.length && value.layout === "a" ? undefined : t.descriptions[side][value.layout]} onPick={(layout) => onChange({ ...value, layout })} />
             {mobile}
-            {side === "right" && <Choices legend={t.listScope} options={LIST_SCOPES} chosen={value.scope ?? "chapter"}
+            {side === "right" && <Choices legend={t.listScope} options={LIST_SCOPES} chosen={value.scope ?? "all"}
               label={(scope) => t.listScopes[scope]} onPick={(scope) => onChange(withScope(value, scope))} />}
             {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "closed"}
               label={(subs) => t.subModes[subs]} onPick={(subs) => onChange(withSubs(value, subs))} />}

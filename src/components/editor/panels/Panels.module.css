@@ -15,14 +15,14 @@
 :global(:root[data-editor-look]) .titleRow h3 { margin: 0; font: 600 1.18rem/1.2 var(--ff-ui); letter-spacing: -.025em; text-transform: none; color: var(--ink); }
 
 :global(:root[data-editor-look]) .infoBox {
-  padding: 15px 16px; background: var(--card, var(--chrome)); border: 1px solid var(--rule-2); border-radius: 13px;
+  padding: 13px 6px; border-block-end: 1px solid var(--rule-2);
   overflow-wrap: anywhere; min-width: 0; margin: 10px 0 14px;
 }
 :global(:root[data-editor-look]) .infoBox b { font-weight: 600; }
 :global(:root[data-editor-look]) .infoBox p { margin: 4px 0; font-size: .9rem; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; }
 
 /* button base of the sample (25-29), reset only as far as a <button> needs it */
-:global(:root[data-editor-look]) button.entry { border: 0; background: none; cursor: pointer; font: inherit; block-size: auto; min-block-size: 0; }
+:global(:root[data-editor-look]) button.entry { border: 0; border-block-end: 1px solid var(--rule-2); background: none; cursor: pointer; font: inherit; font-weight: 500; line-height: 1.38; block-size: auto; min-block-size: 0; }
 :global(:root[data-editor-look]) .entry {
   inline-size: 100%; display: flex; gap: 13px; align-items: center; text-align: start; padding: 13px 6px;
   border-block-end: 1px solid var(--rule-2); border-radius: 0; line-height: 1.38; color: var(--ink-2); text-decoration: none;

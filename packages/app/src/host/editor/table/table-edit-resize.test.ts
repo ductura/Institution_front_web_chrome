@@ -1,33 +1,40 @@
-// ED-OGL-4 "Uredi tablicu": the size of a table changed through the shared table-ops.
+// ED-OGL-4 "Uredi tablicu": one entry changes the table at the cell with the cursor, through the shared table-ops.
 import { describe, expect, it } from "vitest";
 
 import { MAX_TABLE_CELLS, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
-import { resizeTable } from "./table-edit.ts";
+import { editAtCell } from "./table-edit.ts";
 
 const table = (rows: string[][], extra: Partial<TableState> = {}): TableState => ({ rows, header: true, stripes: false, landscape: false, ...extra });
 
-describe("resizeTable", () => {
+describe("editAtCell", () => {
   const base = table([["a", "b"], ["c", "d"]]);
 
-  it("adds empty rows and columns at the end and keeps the text", () => {
-    expect(resizeTable(base, 3, 3)?.rows).toEqual([["a", "b", ""], ["c", "d", ""], ["", "", ""]]);
+  it("adds an empty row under the cell and an empty column right of it, and keeps the text", () => {
+    expect(editAtCell(base, "rowAdd", { row: 0, column: 1 })).toEqual({ table: table([["a", "b"], ["", ""], ["c", "d"]]), line: 0 });
+    expect(editAtCell(base, "columnAdd", { row: 1, column: 0 })).toEqual({ table: table([["a", "", "b"], ["c", "", "d"]]), line: 0 });
   });
-  it("cuts the last rows and columns", () => {
-    expect(resizeTable(table([["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]]), 2, 1)?.rows).toEqual([["a"], ["d"]]);
+  it("takes off the row and the column of the cell, not the last ones", () => {
+    const wide = table([["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]]);
+    expect(editAtCell(wide, "rowDelete", { row: 1, column: 2 })?.table.rows).toEqual([["a", "b", "c"], ["g", "h", "i"]]);
+    expect(editAtCell(wide, "columnDelete", { row: 1, column: 0 })?.table.rows).toEqual([["b", "c"], ["e", "f"], ["h", "i"]]);
   });
-  it("returns the same cells for the same size", () => {
-    expect(resizeTable(base, 2, 2)?.rows).toEqual(base.rows);
+  it("leaves the given table as it was", () => {
+    editAtCell(base, "rowDelete", { row: 0, column: 0 });
+    expect(base.rows).toEqual([["a", "b"], ["c", "d"]]);
   });
-  it("refuses less than one cell", () => {
-    expect(resizeTable(base, 0, 2)).toBeNull();
-    expect(resizeTable(base, 2, 0)).toBeNull();
-    expect(resizeTable(base, 1.5, 2)).toBeNull();
+  it("refuses to take off the last row or column", () => {
+    expect(editAtCell(table([["a", "b"]]), "rowDelete", { row: 0, column: 0 })).toBeNull();
+    expect(editAtCell(table([["a"], ["b"]]), "columnDelete", { row: 0, column: 0 })).toBeNull();
   });
-  it("refuses a size past the cell limit", () => {
-    expect(resizeTable(base, MAX_TABLE_CELLS, 2)).toBeNull();
+  it("refuses a table past the cell limit", () => {
+    const full = table(Array.from({ length: MAX_TABLE_CELLS / 2 }, () => ["x", "y"]));
+    expect(editAtCell(full, "rowAdd", { row: 0, column: 0 })).toBeNull();
+    expect(editAtCell(full, "columnAdd", { row: 0, column: 0 })).toBeNull();
   });
-  it("drops a merge with the line it lived in", () => {
-    const merged = table([["a", "b"], ["c", "d"]], { merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }] });
-    expect(resizeTable(merged, 2, 1)?.merges ?? []).toEqual([]);
+  it("goes past a whole merged cell when it adds, and drops a merge with the line it lived in", () => {
+    const merged = table([["a", ""], ["c", "d"]], { merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }] });
+    expect(editAtCell(merged, "columnAdd", { row: 0, column: 0 })).toEqual({ table: table([["a", "", ""], ["c", "d", ""]], { merges: merged.merges! }), line: 1 });
+    expect(editAtCell(merged, "rowDelete", { row: 0, column: 0 })?.table.merges ?? []).toEqual([]);
+    expect(editAtCell(merged, "columnDelete", { row: 0, column: 0 })?.table).toEqual(table([["a"], ["d"]]));
   });
 });

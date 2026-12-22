@@ -159,8 +159,21 @@ function validMark(mark: MarkV4): boolean {
 
 /* ----------------------------------------------------------- text blocks */
 
+/**
+ * Tab in a list item without levels (they come with v5) is taken and does nothing: left to the browser it moved the
+ * focus out of the sheet, and what was typed next was lost. Shift-Tab still leaves the sheet, so the keyboard is not
+ * held in it. An item with a level has its own Tab (extensions-v5.ts).
+ */
+function flatListTab(editor: Editor): boolean {
+  const { type, attrs } = editor.state.selection.$from.parent;
+  return (type.name === "bulletItem" || type.name === "orderedItem") && !("level" in attrs);
+}
+
 /** The v4 paragraph: the Tiptap paragraph with `variantGroup` (§2.1). */
 export const ParagraphV4 = Paragraph.extend({
+  addKeyboardShortcuts() {
+    return { ...this.parent?.(), Tab: () => flatListTab(this.editor) };
+  },
   transformPastedHTML(html) {
     const { empty, $from } = this.editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;

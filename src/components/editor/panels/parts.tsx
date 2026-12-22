@@ -11,9 +11,9 @@ export function Stack({ children }: { children: ReactNode }) {
   return <div className={styles.stack}>{children}</div>;
 }
 
-/** `titleRow(t, more)`: `div.flex.between > h3 + more`. */
+/** `titleRow(t, more)`: `div.flex.between > h3 + more`. `data-ogl` keeps the older panel rules off its heading and buttons (prototype-look.css). */
 export function TitleRow({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className={styles.titleRow}><h3>{title}</h3>{children}</div>;
+  return <div className={styles.titleRow} data-ogl=""><h3>{title}</h3>{children}</div>;
 }
 
 /** `infoBox(t, b)`: `div.infoBox > b + p`. */
