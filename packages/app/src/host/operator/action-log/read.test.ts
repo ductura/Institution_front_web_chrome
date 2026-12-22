@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readActionLog, type ActionLogData } from "./read";
-import { filterRows, NO_FILTER, pageOf, rowsOf } from "./view";
+import { actionsPerDay, CHART_DAYS, filterRows, NO_FILTER, pageOf, rowsOf } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const demo: ActionLogData = {
@@ -74,5 +74,24 @@ describe("dnevnik radnji (NF-7 OA-3)", () => {
     expect(pageOf(rows, -4).page).toBe(1);
     expect(pageOf(rows, Number.NaN).page).toBe(1);
     expect(pageOf([], 5)).toMatchObject({ page: 1, pages: 1, from: 0, to: 0, items: [] });
+  });
+});
+
+describe("radnje po danu (OP-EKRAN-DNEVNIK)", () => {
+  const rows = (...times: string[]) => rowsOf(times.map((at) => ({ at, actorRole: "operator" as const, action: "hold_placed" as const, subjectRole: null, outcome: "completed" as const })));
+
+  it("broji po zagrebačkom danu i crta prazne dane između", () => {
+    expect(actionsPerDay(rows("2026-03-28T23:30:00.000Z", "2026-03-29T12:00:00.000Z", "2026-03-31T22:30:00.000Z"))).toEqual({
+      cut: false,
+      bars: [["29. 03.", 2], ["30. 03.", 0], ["31. 03.", 0], ["01. 04.", 1]].map(([label, value]) => ({ id: expect.any(String), label, value })),
+    });
+  });
+
+  it("bez radnji nema stupaca, a dulji raspon se skrati na zadnje dane i to kaže", () => {
+    expect(actionsPerDay([])).toEqual({ bars: [], cut: false });
+    const long = actionsPerDay(rows("2026-01-01T10:00:00.000Z", "2026-03-31T10:00:00.000Z"));
+    expect(long.cut).toBe(true);
+    expect(long.bars).toHaveLength(CHART_DAYS);
+    expect(long.bars.reduce((sum, bar) => sum + bar.value, 0)).toBe(1);
   });
 });

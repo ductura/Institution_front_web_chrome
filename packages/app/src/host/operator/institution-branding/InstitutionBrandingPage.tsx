@@ -1,11 +1,11 @@
 "use client";
 
-import { Button, Card, FileInput, TextArea, TextField, PageFrame } from "@ductura/ui";
+import { Button, Card, Checkbox, FileInput, KeyValueList, PageFrame, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useHost } from "../../context";
 import fields from "../../shared/form/form-fields.module.css";
-import { sameOriginLogo } from "../../institution-branding";
+import { brandFromBranding, sameOriginLogo } from "../../institution-branding";
 import styles from "./institution-branding.module.css";
 import { institutionBrandingMessages as t } from "./messages.hr";
 import { readBranding, saveBranding, type Branding, type BrandingState } from "./read";
@@ -60,12 +60,17 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
   const [said, setSaid] = useState<{ role: "status" | "alert"; text: string } | null>(null);
   const setAlert = (text: string) => setSaid(text === "" ? null : { role: "alert", text });
   const [busy, setBusy] = useState(false);
+  const [fileRound, setFileRound] = useState(0);
   const fileId = useId();
+  const picked = useRef(0);
 
   const choose = async (file: File | undefined) => {
+    const round = ++picked.current;
     setAlert("");
     if (file === undefined) { setChosen(null); setProblems((p) => ({ ...p, file: undefined })); return; }
     const check = await checkLogoFile(file);
+    // A slower check of an earlier choice never replaces a later one.
+    if (round !== picked.current) return;
     if (!check.ok) {
       const message = t.upload[check.problem];
       setChosen(null);
@@ -91,6 +96,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
     const first = found.label ?? found.source ?? found.note ?? found.file;
     if (first !== undefined) { setAlert(first); return; }
 
+    const sentRound = picked.current;
     setBusy(true);
     setAlert("");
     const outcome = await saveBranding({
@@ -109,17 +115,32 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
       setChosen((now) => (now === chosen ? null : now));
       setRemoveLogo(false);
       setProblems({});
+      // The fields and the preview show what the server now holds; the file field forgets the sent file's name.
+      setLabel(outcome.branding.shortLabel ?? "");
+      setNameHr(outcome.branding.universityNameHr ?? "");
+      setNameEn(outcome.branding.universityNameEn ?? "");
+      setSourceUrl(outcome.branding.sourceUrl ?? "");
+      setNote(outcome.branding.permissionNote ?? "");
+      if (picked.current === sentRound) setFileRound((n) => n + 1);
     }
     if (outcome.kind === "saved") setSaid({ role: "status", text: t.outcome.saved });
     else setAlert(t.outcome[outcome.kind]);
   };
 
+  const changed = label.trim() !== (saved.shortLabel ?? "") || nameHr.trim() !== (saved.universityNameHr ?? "")
+    || nameEn.trim() !== (saved.universityNameEn ?? "");
+
   return (
     <>
-      <Card title={t.previewTitle} level={2}>
-        <Preview saved={saved} chosen={chosen} label={label} />
-      </Card>
-      <Card title={t.formTitle} level={2}>
+      <div className={styles.layout}>
+        <div className={styles.side}>
+          <Card title={t.previewTitle} level={2}>
+            <Preview saved={saved} chosen={chosen} removeLogo={removeLogo} changed={changed}
+              label={label} nameHr={nameHr} nameEn={nameEn} />
+          </Card>
+        </div>
+        <div className={styles.main}>
+          <Card title={t.formTitle} level={2}>
         <form className={fields.fields} onSubmit={(event) => { void submit(event); }} noValidate>
           {!canEdit && <p>{t.readOnly}</p>}
           <TextField label={t.label} hint={t.labelHint} value={label} maxLength={6} readOnly={!canEdit}
@@ -131,7 +152,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
           {canEdit && (
             <div className={styles.file}>
               <label htmlFor={fileId}>{t.file}</label>
-              <FileInput id={fileId} accept="image/png,image/webp" aria-describedby={`${fileId}-note`}
+              <FileInput key={fileRound} id={fileId} accept="image/png,image/webp" aria-describedby={`${fileId}-note`}
                 aria-invalid={problems.file ? true : undefined}
                 onChange={(e) => { void choose(e.target.files?.[0]); }} />
               <p id={`${fileId}-note`} className={styles.note} data-error={problems.file ? "" : undefined}>
@@ -141,9 +162,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
                   .replace("{width}", String(chosen.width)).replace("{height}", String(chosen.height)))}
               </p>
               {saved.logo !== null && (
-                <label>
-                  <input type="checkbox" checked={removeLogo} disabled={busy} onChange={(e) => setRemoveLogo(e.target.checked)} /> {t.removeLogo}
-                </label>
+                <Checkbox label={t.removeLogo} checked={removeLogo} disabled={busy} onChange={(e) => setRemoveLogo(e.target.checked)} />
               )}
             </div>
           )}
@@ -154,14 +173,30 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
           {canEdit && <div className={fields.actions}><Button type="submit" busy={busy} busyLabel={t.saving}>{t.save}</Button></div>}
         </form>
       </Card>
+        </div>
+      </div>
       <p role="status" aria-live="polite" aria-atomic="true">{said?.role === "status" ? said.text : ""}</p>
       <p role="alert">{said?.role === "alert" ? said.text : ""}</p>
     </>
   );
 }
 
-/** The mark as the loading screen will show it: the chosen picture (drawn, not linked), else the saved one, else the label. */
-function Preview({ saved, chosen, label }: { saved: Branding; chosen: Chosen | null; label: string }) {
+type PreviewProps = {
+  saved: Branding;
+  chosen: Chosen | null;
+  removeLogo: boolean;
+  changed: boolean;
+  label: string;
+  nameHr: string;
+  nameEn: string;
+};
+
+/**
+ * The mark as the loading screen will show it, following the form as it is typed: the chosen picture
+ * (drawn, not linked), else the saved one unless it is being removed, else the label; and the name of
+ * the university in both interface languages. It reads the form only and sends nothing.
+ */
+function Preview({ saved, chosen, removeLogo, changed, label, nameHr, nameEn }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -170,45 +205,52 @@ function Preview({ saved, chosen, label }: { saved: Branding; chosen: Chosen | n
     const target = canvas.current;
     void createImageBitmap(new Blob([chosen.bytes as BlobPart], { type: chosen.mediaType })).then((bitmap) => {
       const context = active ? target.getContext("2d") : null;
-      if (context !== null) context.drawImage(bitmap, 0, 0, target.width, target.height);
+      if (context !== null) {
+        context.clearRect(0, 0, target.width, target.height);
+        context.drawImage(bitmap, 0, 0, target.width, target.height);
+      }
       bitmap.close();
     }, () => undefined);
     return () => { active = false; };
   }, [chosen]);
 
+  // The same reading of the fields as the loading screen's (brandFromBranding), so the two agree.
+  const draft = { ...saved, shortLabel: label, universityNameHr: nameHr, universityNameEn: nameEn, logo: null };
+  const hr = brandFromBranding(draft, "hr");
+  const en = brandFromBranding(draft, "en");
+  const logo = removeLogo ? null : saved.logo;
+
+  let mark;
+  let caption: string;
   if (chosen !== null) {
     const scale = Math.min(1, 280 / chosen.width, 84 / chosen.height);
-    return (
-      <figure className={styles.preview}>
-        <canvas ref={canvas} role="img" className={styles.logo} aria-label={t.previewLogoAlt}
-          width={Math.max(1, Math.round(chosen.width * scale))} height={Math.max(1, Math.round(chosen.height * scale))} />
-        <figcaption>{t.previewPending}</figcaption>
-      </figure>
-    );
-  }
-  if (saved.logo !== null) {
+    mark = <canvas ref={canvas} role="img" className={styles.logo} aria-label={t.previewLogoAlt}
+      width={Math.max(1, Math.round(chosen.width * scale))} height={Math.max(1, Math.round(chosen.height * scale))} />;
+    caption = t.previewPending;
+  } else if (logo !== null) {
     // DIZ-POPR-ZNAK: same address check as the loading screen, and a calm text instead of a broken picture.
-    if (!sameOriginLogo(saved.logo) || failedUrl === saved.logo.url) {
-      return (
-        <figure className={styles.preview}>
-          <p>{t.previewLogoBroken}</p>
-          <figcaption>{t.previewSaved}</figcaption>
-        </figure>
-      );
-    }
-    return (
-      <figure className={styles.preview}>
-        <img src={saved.logo.url} width={saved.logo.width} height={saved.logo.height} alt={t.previewLogoAlt} className={styles.logo}
-          onError={() => setFailedUrl(saved.logo!.url)} />
-        <figcaption>{t.previewSaved}</figcaption>
-      </figure>
-    );
+    mark = !sameOriginLogo(logo) || failedUrl === logo.url
+      ? <p>{t.previewLogoBroken}</p>
+      : <img src={logo.url} width={logo.width} height={logo.height} alt={t.previewLogoAlt} className={styles.logo}
+          onError={() => setFailedUrl(logo.url)} />;
+    caption = changed ? t.previewUnsaved : t.previewSaved;
+  } else {
+    mark = <p className={styles.label}>{hr.mark}</p>;
+    caption = saved.logo !== null ? t.previewRemoving
+      : changed ? t.previewUnsaved
+        : saved.shortLabel === null ? t.previewNone : t.previewSaved;
   }
+
   return (
-    <figure className={styles.preview}>
-      <p className={styles.label} aria-hidden="true">{label.trim() === "" ? "D" : label.trim()}</p>
-      <figcaption>{t.previewNone}</figcaption>
-    </figure>
+    <div className={styles.preview}>
+      <figure className={styles.figure}>
+        {mark}
+        <figcaption>{caption}</figcaption>
+      </figure>
+      <KeyValueList items={[
+        { id: "hr", label: t.previewNameHr, value: hr.university ?? t.previewNoName },
+        { id: "en", label: t.previewNameEn, value: en.university === null ? t.previewNoName : <span lang="en">{en.university}</span> },
+      ]} />
+    </div>
   );
 }
-
