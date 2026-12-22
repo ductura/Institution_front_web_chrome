@@ -53,9 +53,9 @@ function PlanWindow({ assignmentId, onClose }: { assignmentId: string; onClose: 
   };
   return (
     <OglModal title={t.plan.title} wide onClose={onClose} error={error}>
-      <OglField name={t.plan.thesis}><textarea rows={2} value={form.thesis} onChange={(e) => set({ thesis: e.target.value })} /></OglField>
+      <OglField name={t.plan.thesis}><textarea rows={4} value={form.thesis} onChange={(e) => set({ thesis: e.target.value })} /></OglField>
       <OglField name={t.plan.hypotheses}>
-        <textarea rows={3} placeholder={t.plan.hypothesesHint} value={form.hypotheses} onChange={(e) => set({ hypotheses: e.target.value })} />
+        <textarea rows={4} placeholder={t.plan.hypothesesHint} value={form.hypotheses} onChange={(e) => set({ hypotheses: e.target.value })} />
       </OglField>
       <div className={oglStyles.grid2}>
         <OglField name={t.plan.goal}><input type="number" min={1} value={form.goal} onChange={(e) => set({ goal: e.target.value })} /></OglField>
@@ -81,7 +81,7 @@ function PlanWindow({ assignmentId, onClose }: { assignmentId: string; onClose: 
         <OglCheck key={`${i}-${x.name}`} label={x.name} checked={form.done[i] ?? x.done}
           onChange={() => set({ done: plan.todos.map((y, j) => (j === i ? !(form.done[j] ?? y.done) : (form.done[j] ?? y.done))) })} />
       ))}
-      <OglField name={t.plan.newTodos}><textarea rows={3} value={form.newTodo} onChange={(e) => set({ newTodo: e.target.value })} /></OglField>
+      <OglField name={t.plan.newTodos}><textarea rows={4} value={form.newTodo} onChange={(e) => set({ newTodo: e.target.value })} /></OglField>
       <OglNote>{t.plan.deviceNote}</OglNote>
       <OglFoot><OglButton kind="primary" icon="Check" onClick={save}>{t.plan.save}</OglButton></OglFoot>
     </OglModal>

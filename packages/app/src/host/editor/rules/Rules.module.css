@@ -4,6 +4,8 @@
 :global(:root[data-editor-look]) .intro > svg { color: var(--accent); flex: none; }
 :global(:root[data-editor-look]) .intro > div { display: grid; gap: 4px; min-width: 0; }
 :global(:root[data-editor-look]) .small { display: block; font-size: .805rem; font-weight: 400; line-height: 1.4; color: var(--ink-3); margin-top: 2px; }
+:global(:root[data-editor-look]) [data-rule-status="verified"] .small { color: var(--ogl-green); }
+:global(:root[data-editor-look]) [data-rule-status="unverified"] .small { color: var(--accent); }
 :global(:root[data-editor-look]) .muted { font-size: .87rem; line-height: 1.52; color: var(--ink-3); }
 :global(:root[data-editor-look]) .status { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; color: var(--accent); margin-bottom: 9px; }
 :global(:root[data-editor-look]) .good { color: var(--ogl-green); }
@@ -18,7 +20,7 @@
 :global(:root[data-editor-look]) label.row { justify-content: flex-start; cursor: pointer; }
 
 :global(:root[data-editor-look]) .more { margin: 12px 0; border-top: 1px solid var(--rule); padding-top: 10px; }
-:global(:root[data-editor-look]) .more > summary { font-size: .935rem; font-weight: 560; padding: 4px 0; cursor: pointer; }
+:global(:root[data-editor-look]) .more > summary { font-size: .935rem; font-weight: 560; padding: 4px 0; color: var(--accent); cursor: pointer; }
 :global(:root[data-editor-look]) .source {
   display: flex; align-items: center; gap: 13px; padding: 13px 6px; border-bottom: 1px solid var(--rule); line-height: 1.38;
   color: var(--accent); text-decoration: none;

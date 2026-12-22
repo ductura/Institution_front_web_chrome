@@ -11,7 +11,7 @@
   gap: 4px 12px;
   font-size: 0.875rem;
 }
-.sizes strong { color: var(--ink); }
+.sizes strong { font-weight: 510; color: var(--ink); }
 .axis {
   display: grid;
   grid-template-columns: 0 repeat(7, minmax(0, 1fr));

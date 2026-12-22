@@ -145,7 +145,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
     action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
-    action("defenceSkeleton", text.defenceSkeleton, later(() => { requestPanel("work"); })),
+    action("defenceSkeleton", text.defenceSkeleton, later(() => { if (!requestOglView("defense")) requestPanel("work"); })),
     action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
     // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),

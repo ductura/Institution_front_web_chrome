@@ -730,7 +730,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           </div>
         )}
         <label className={o.field}><span>{t.newText}</span>
-          <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+          <textarea rows={4} value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
         {role === "teacher" && form.place && (
@@ -738,6 +738,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         )}
         {message && message !== t.published && <p role="alert" className={o.error}>{message}</p>}
         <div className={o.foot}>
+          <button type="button" className={o.quiet} onClick={() => setDlg(null)}>{t.cancel}</button>
           <button type="button" className={o.primary} disabled={busy} aria-busy={busy || undefined} onClick={() => void publish()}>{t.publish}</button>
         </div>
       </Dialog>

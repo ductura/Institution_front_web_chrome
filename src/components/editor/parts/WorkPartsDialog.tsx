@@ -62,7 +62,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
       <OglPick title={label} checked={part.enabled} small={part.enabled && key === "declaration" && placeholder ? t.declarationHint : undefined}
         onChange={() => update(key, { ...part, enabled: !part.enabled })} />
       {part.enabled && <OglField name={textLabel}>
-        <textarea value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
+        <textarea rows={4} value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
           onChange={(event) => update(key, { ...part, text: event.target.value })} />
       </OglField>}
     </>;

@@ -161,7 +161,7 @@ export function OrderDialog({ editor, onClose }: { editor: Editor | null; onClos
     <OglModal title={t.order.title} onClose={onClose}>
       {toc.entries.length === 0 ? <OglEmpty>{t.order.empty}</OglEmpty> : toc.entries.map((entry) => (
         <div key={entry.key} className={views.orderRow}>
-          <span>{`${entry.number} ${entry.title}`.trim() || t.order.unnamed}</span>
+          <span>{`${/^\d+$/.test(entry.number) ? `${entry.number}.` : entry.number} ${entry.title}`.trim() || t.order.unnamed}</span>
           <div className={modalStyles.flex}>
             <OglIconButton icon="ArrowUp" label={`${t.order.up}: ${entry.title}`} disabled={!editor || !canMoveChapter(editor.state, "up", entry.key)}
               onClick={() => { if (editor) moveChapterInEditor(editor, "up", entry.key); }} />

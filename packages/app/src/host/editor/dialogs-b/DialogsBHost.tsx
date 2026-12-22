@@ -68,7 +68,7 @@ export function NotesDialog({ open, workId, onClose }: { open: boolean; workId: 
     <OglModal title={t.notes.title} onClose={onClose} initialFocus={firstField}>
       <OglNote>{t.notes.note}</OglNote>
       <OglField name={t.notes.whole}>
-        <textarea value={text} maxLength={2000} onChange={(e) => setText(e.currentTarget.value)} />
+        <textarea rows={4} value={text} maxLength={2000} onChange={(e) => setText(e.currentTarget.value)} />
       </OglField>
       <OglFoot>
         <OglButton kind="quiet" onClick={onClose}>{t.notes.cancel}</OglButton>

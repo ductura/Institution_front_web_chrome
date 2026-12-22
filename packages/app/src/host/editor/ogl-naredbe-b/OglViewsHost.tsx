@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { DefenseDialog } from "../assistant-chat/DefenseDialog";
 import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { StashDialog } from "./StashDialog";
 import { TextViewsDialog } from "./TextViewsDialog";
@@ -21,7 +22,8 @@ export function OglViewsHost({ workId }: { workId: string }) {
   useDialogRequest("stash", () => setStash(true), editor !== null && editor !== undefined);
   return (
     <>
-      {view && editor && !editor.isDestroyed ? <TextViewsDialog editor={editor} view={view} onClose={() => setView(null)} /> : null}
+      {view === "defense" && editor && !editor.isDestroyed ? <DefenseDialog editor={editor} onClose={() => setView(null)} /> : null}
+      {view && view !== "defense" && editor && !editor.isDestroyed ? <TextViewsDialog editor={editor} view={view} onClose={() => setView(null)} /> : null}
       {panels ? <PanelsDialog open onClose={() => setPanels(false)} /> : null}
       {stash && editor && !editor.isDestroyed ? <StashDialog editor={editor} workId={workId} onClose={() => setStash(false)} /> : null}
     </>

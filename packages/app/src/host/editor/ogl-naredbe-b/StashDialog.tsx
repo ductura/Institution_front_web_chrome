@@ -47,7 +47,7 @@ export function StashDialog({ editor, workId, onClose }: { editor: Editor; workI
   return (
     <OglModal title={t.title} onClose={onClose} initialFocus={field} error={error}>
       <OglField name={t.text}>
-        <textarea ref={field} value={text} onChange={(e) => { setText(e.currentTarget.value); setError(undefined); }} />
+        <textarea ref={field} rows={4} value={text} onChange={(e) => { setText(e.currentTarget.value); setError(undefined); }} />
       </OglField>
       <OglFoot>
         <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>

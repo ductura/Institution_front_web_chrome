@@ -76,6 +76,18 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     expect(help).toEqual([]);
   });
 
+  it("Priprema za obranu opens its window, and the work panel where the page has none", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    const host = (event: Event) => { if ((event as CustomEvent<unknown>).detail === "oglViews") event.preventDefault(); };
+    document.addEventListener("ductura:editor-dialog", host);
+    find(editor, "defenceSkeleton")!.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:editor-dialog", host);
+    editor.destroy();
+    expect(wantedOglView()).toBe("defense");
+  });
+
   it("leaves Posebni znak out for a work that cannot be written in", () => {
     expect(find(editorWith(false), "specialChar")).toBeUndefined();
   });

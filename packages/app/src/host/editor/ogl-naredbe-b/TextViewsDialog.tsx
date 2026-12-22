@@ -16,7 +16,7 @@ import styles from "./OglViews.module.css";
 import { findTerm, holeRows, outlineRows, seamRows, termRows, type ReviewScope } from "./text-review";
 import type { OglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
 
-export function TextViewsDialog({ editor, view, onClose }: { editor: Editor; view: OglView; onClose: () => void }) {
+export function TextViewsDialog({ editor, view, onClose }: { editor: Editor; view: Exclude<OglView, "defense">; onClose: () => void }) {
   const [scope, setScope] = useState<ReviewScope>("all");
   const doc = useMemo(() => readReviewDoc(editor.state.doc), [editor]);
   const chapter = useMemo(() => chapterAt(doc, editor.state.selection.from), [doc, editor]);
