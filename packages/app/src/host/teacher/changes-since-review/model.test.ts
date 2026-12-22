@@ -107,6 +107,21 @@ describe("changes since the last review (WEB-1704)", () => {
     }
   });
 
+  // Received only: absent means columns of equal width, and the display does not use the field yet.
+  it("reads a table with and without column widths, and refuses widths outside the contract", async () => {
+    const table = { kind: "table", change: "added", header: true, stripes: false, landscape: false, rows: [["Pojam", "Opis"], ["A", "Prvi"]] };
+    const answer = (block: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [block] });
+    const seen: string[] = [];
+    for (const block of [table, { ...table, columnWidths: [120, 340] }]) {
+      expect(await detailPort(seen, () => Response.json(answer(block))).read(ID)).toEqual({ kind: "ready", snapshot: answer(block) });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+    for (const columnWidths of [[], [9, 340], [120.5, 340], ["120", 340], null]) {
+      expect(await detailPort(seen, () => Response.json(answer({ ...table, columnWidths }))).read(ID)).toEqual({ kind: "unavailable" });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
+  });
+
   it("counts a work as reviewed only when the server confirmed it", async () => {
     const seen: string[] = [];
     expect(await markChangesReviewed(ID, 6, serverCall(200, { reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" }, seen)))
