@@ -351,7 +351,7 @@ describe("MessagesView in the browser", () => {
     }));
     await render(api.call);
     await click(button(t.start.open));
-    await click(checkbox("Ogledni kolegij · Grupa A"));
+    await click(checkbox("Ogledni kolegij, Grupa A"));
     expect(field(t.start.titleLabel).value).toBe("");
     await type(field(t.start.message), "Dobar dan.");
     await click(button(t.start.submit));
