@@ -9,7 +9,7 @@ import styles from "./Review.module.css";
 
 export function WorkRow({ icon, title, meta, ...rest }: { icon: OglGlyph; title: ReactNode; meta?: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "title">) {
   return (
-    <button type="button" className={styles.entry} {...rest}>
+    <button type="button" className={styles.entry} data-bare="" {...rest}>
       <OglIcon name={icon} />
       <span><b>{title}</b>{meta ? <small>{meta}</small> : null}</span>
       <OglIcon name="ChevronRight" size={15} />

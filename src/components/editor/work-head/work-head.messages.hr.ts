@@ -8,7 +8,7 @@ export const workHeadHr = {
     lekta: "Lekta",
     facts: "Podaci o radu",
     rules: "Zahtjevi fakulteta i nastavnika",
-    structure: "Struktura rada",
+    structure: "Struktura",
     planner: "Cilj, rokovi i zadaci",
     history: "Povijest rada",
     changes: "Izmjene od zadnje predaje",

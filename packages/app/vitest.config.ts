@@ -42,6 +42,8 @@ const forksOnly = [
   "src/host/editor/source-notebook/notebook.test.ts",
   "src/host/editor/sources-mention/mention-model.test.ts",
   "src/host/editor/stem/latex-export-menu.test.ts",
+  // The document check wants realm-local plain objects; structuredClone of a table's merges gives foreign ones in a VM context.
+  "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",

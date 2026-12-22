@@ -13,6 +13,9 @@ export type ListedSource = {
   /** The entry as written into the bibliography; one source, one entry. */
   readonly entry: string;
   readonly cited: boolean;
+  /** The title and "Autor (godina)" apart, when the host has them: the row then leads with the title, as in the sample. */
+  readonly title?: string;
+  readonly byline?: string;
   readonly tag?: SourceTag;
   /** Cited in the chapter under the cursor; only set while the list is scoped to the chapter. */
   readonly here?: boolean;
