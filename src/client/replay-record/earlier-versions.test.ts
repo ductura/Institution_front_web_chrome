@@ -181,6 +181,28 @@ describe("a version submitted before the current one (ARH-R1)", () => {
     expect(show).not.toHaveBeenCalled();
   });
 
+  it("shows the verified first page of the current version early, for the teacher and the student", async () => {
+    const work = { assignmentId, documentId: RECORD_DOCUMENT_ID, studentId, studentName: "Sintetična Studentica", state: "predano", prevDocumentId: null, nextDocumentId: null };
+    for (const role of ["teacher", "student"] as const) {
+      const { transport } = server();
+      let shown = () => {};
+      const early = new Promise<void>((resolve) => { shown = resolve; });
+      const show = vi.fn(() => shown());
+      // The second page is answered only once the beginning is on the screen.
+      const held = vi.fn<typeof fetch>(async (input, init) => {
+        const answer = await transport(input, init);
+        if (held.mock.calls.length === (role === "teacher" ? 4 : 2)) await early;
+        return answer;
+      });
+      if (role === "teacher") held.mockResolvedValueOnce(Response.json(work)).mockResolvedValueOnce(Response.json({ state: "potvrdeno", receipt: signed(3) }));
+      const outcome = await (role === "teacher"
+        ? loadTeacherReceiptReplay(RECORD_DOCUMENT_ID, 3, () => true, held, undefined, show)
+        : loadSubmittedVersion(RECORD_DOCUMENT_ID, 3, signed(3), student, () => true, held, show));
+      expect(outcome.kind === "ok" && outcome.player.total, role).toBe(5);
+      expect(show, role).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("goes through the teacher's own reads from a link with the revision", async () => {
     const { transport, calls } = server();
     const work = { assignmentId, documentId: RECORD_DOCUMENT_ID, studentId, studentName: "Sintetična Studentica", state: "predano", prevDocumentId: null, nextDocumentId: null };
