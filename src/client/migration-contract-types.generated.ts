@@ -105,7 +105,7 @@
 // ARH-E1: student.extension-request.post, teacher.extension-request-decision.post, student.extension-requests-second.get, teacher.extension-requests-second.get, student.extension-request.delete from Institution_server b31f2a008 (API 1.421.0).
 // ARH-E7: teacher.comment-bank.get, teacher.comment-bank.post, teacher.comment-bank-entry.put from Institution_server b31f2a008 (API 1.421.0).
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
-// Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server ba2aebc62 (API 1.427.0).
+// Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
