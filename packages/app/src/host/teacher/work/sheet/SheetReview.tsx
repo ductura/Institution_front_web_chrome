@@ -13,16 +13,18 @@ import { appHref } from "../../../../../../../src/components/shell/nav.ts";
 import { useHost } from "../../../context";
 import { SheetGrid } from "../../../editor/sheet/SheetGrid.tsx";
 import { sheetReviewText as t } from "./messages.hr.ts";
+import { renderBelow, type BelowReader } from "../below-reader.ts";
 import { readSheetRevision, readSheetReview, type SheetRead } from "./read.ts";
 
 const noop = () => undefined;
 
 export function SheetOrWork({ documentId, path, fallback, below, read = readSheetReview }: {
-  documentId: string; path: string; fallback: ReactNode; below?: ReactNode; read?: (documentId: string) => Promise<SheetRead>;
+  documentId: string; path: string; fallback: ReactNode; below?: BelowReader; read?: (documentId: string) => Promise<SheetRead>;
 }) {
   const { base } = useHost();
   const [loaded, setAnswer] = useState<{ documentId: string; value: SheetRead } | null>(null);
   const answer = loaded?.documentId === documentId ? loaded.value : null;
+  const [shown, setShown] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
@@ -38,16 +40,18 @@ export function SheetOrWork({ documentId, path, fallback, below, read = readShee
     <div className="page">
       <h1>{t.title}</h1>
       <p role="note">{t.readOnly}</p>
-      {answer.kind === "sheet" ? <SheetVersions key={documentId} documentId={documentId} latest={answer} path={path} /> :
+      {answer.kind === "sheet" ? <SheetVersions key={documentId} documentId={documentId} latest={answer} path={path} onShown={setShown} /> :
       <SheetGrid state="error" document={null}
         onChange={noop} onRetry={() => setAttempt((n) => n + 1)} readOnly />}
-      {below}
+      {renderBelow(below, shown)}
     </div>
   );
 }
 
-export function SheetVersions({ documentId, latest, path }: {
+export function SheetVersions({ documentId, latest, path, onShown }: {
   documentId: string; latest: Extract<SheetRead, {kind: "sheet"}>; path: string;
+  /** The revision on screen; null while none is. */
+  onShown?: (revision: number | null) => void;
 }) {
   const { base } = useHost();
   const revisions = latest.revisions ?? [latest.revision];
@@ -67,6 +71,8 @@ export function SheetVersions({ documentId, latest, path }: {
   }, [documentId, shown, latest.revision, attempt, base, path]);
   const frame = shown === latest.revision ? latest : loaded?.revision === shown ? loaded.result : null;
   const state = frame === null ? "loading" : frame.kind === "sheet" ? "ready" : "error";
+  const onScreen = state === "ready" ? shown : null;
+  useEffect(() => { onShown?.(onScreen); return () => onShown?.(null); }, [onShown, onScreen]);
   const playback = useRevisionPlayback(revisions, shown, state, setShown);
   return (
     <>
