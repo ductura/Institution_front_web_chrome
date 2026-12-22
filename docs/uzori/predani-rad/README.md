@@ -1,6 +1,6 @@
 # Izvor izgleda predanog rada
 
-Datoteke su bajt po bajt iz `ductura/.github` @ `35b3386b2b6656383099b9cffdf5d4da3e7bc539`. Ne uređuju se; zbrojeve provjerava `packages/app/src/host/submitted/izvor.test.ts`.
+Datoteke su bajt po bajt iz `ductura/.github` @ `35b3386b2b6656383099b9cffdf5d4da3e7bc539`. Ne uređuju se; zbrojeve i svježinu prikazane inačice provjeravaju `scripts/css-uzora/ogradi.test.mjs` i `izvor.test.ts`; opisi su u `packages/app/src/host/submitted/uzor/`.
 
 | Datoteka | Izvor u `prototipovi/` |
 |---|---|
