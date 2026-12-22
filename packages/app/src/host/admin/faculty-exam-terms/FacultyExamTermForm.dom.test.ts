@@ -30,7 +30,7 @@ const buttons = (label: string) => [...host!.querySelectorAll("button")].filter(
 const button = (label: string) => buttons(label).at(-1) as HTMLButtonElement;
 
 /** The last answer of an operation repeats. */
-async function mount(script: Record<string, Reply[]>, dialog: boolean) {
+async function mount(script: Record<string, (Reply | Promise<Reply>)[]>, dialog: boolean) {
   const calls: { op: string; input: unknown }[] = [];
   const call = stubCall<TermsCall>(async (op, input) => {
     calls.push({ op, input });
@@ -109,6 +109,19 @@ describe.each([true, false])("Ispitni rok fakulteta: unos (dijalog: %s)", (dialo
     expect(text()).not.toContain("Prikaz se nije osvježio");
     expect(field(t.name).value).toBe("Ogledni predrok");
     expect(field(t.kind).value).toBe("preterm");
+  });
+  it("dok upis traje polja su zaključana, a nakon odbijanja unos ostaje i opet je otvoren", async () => {
+    let answer!: (reply: Reply) => void;
+    const held = new Promise<Reply>((done) => { answer = done; });
+    await mount({ [GET]: [list], [POST]: [held] }, dialog);
+    await fill(dialog);
+    const labels = [t.name, t.startsOn, t.endsOn, t.kind, t.sourceUrl];
+    await click(button(t.add));
+    expect(labels.filter((label) => !field(label).disabled)).toEqual([]);
+    await act(async () => { answer(no(409)); });
+    await settle();
+    expect(labels.filter((label) => field(label).disabled)).toEqual([]);
+    expect(field(t.name).value).toBe("Ogledni predrok");
   });
 });
 

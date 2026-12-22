@@ -59,6 +59,8 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [hint, setHint] = useState<string | null>(null);
   const { base } = useHost();
+  // A saved form starts over from the new version, so it is locked from the send to the reread list.
+  const locked = actions.busy || actions.refreshing;
 
   const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setHint(null); };
   const patch = (key: number, part: Partial<DraftSection>) =>
@@ -90,7 +92,7 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
           </div>
         )}
         <Card level={2} title={t.titlePageHeading}>
-          <fieldset className={`${fields.group} ${fields.fields}`}>
+          <fieldset disabled={locked} className={`${fields.group} ${fields.fields}`}>
             <legend>{t.titlePageHeading}</legend>
             {TITLE_FIELDS.map((field) => (
               <Checkbox key={field} label={t.titleFields[field]} checked={draft.titlePage.includes(field)}
@@ -105,7 +107,7 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
               const row = errors.rows[s.key];
               const n = String(i + 1);
               return (
-                <fieldset key={s.key} className={`${fields.subgroup} ${fields.fields}`}>
+                <fieldset key={s.key} disabled={locked} className={`${fields.subgroup} ${fields.fields}`}>
                   <legend>{t.section.replace("{n}", n)}</legend>
                   <TextField label={t.sectionTitle} value={s.title} error={row?.title === undefined ? undefined : t.errors[row.title]} onChange={(e) => patch(s.key, { title: e.target.value })} />
                   <TextField label={t.sectionHint} hint={t.sectionHintHint} value={s.hint} error={row?.hint === undefined ? undefined : t.errors[row.hint]} onChange={(e) => patch(s.key, { hint: e.target.value })} />
@@ -118,7 +120,7 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
               );
             })}
             <div className={fields.actions}>
-              <Button tone="secondary" disabled={draft.sections.length >= MAX_SECTIONS} onClick={() => edit({ ...draft, sections: [...draft.sections, emptySection()] })}>{t.add}</Button>
+              <Button tone="secondary" disabled={locked || draft.sections.length >= MAX_SECTIONS} onClick={() => edit({ ...draft, sections: [...draft.sections, emptySection()] })}>{t.add}</Button>
             </div>
             {draft.sections.length >= MAX_SECTIONS && <p className={fields.message}>{t.maxReached}</p>}
           </div>
@@ -127,8 +129,8 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
           <div className={fields.fields}>
             <p className={fields.message}>{t.citationHeading}: {t.citationStyle}</p>
             <div className={fields.actions}>
-              <Button busy={actions.busy || actions.refreshing} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
-              <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
+              <Button busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
+              <Button tone="quiet" disabled={locked} onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
             </div>
             {hint !== null && <p role="status" className={fields.message}>{hint}</p>}
           </div>
@@ -138,11 +140,13 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
   );
 }
 /** The template of one type of work: reads and saves over institution.work-template.get/.put; a 409 reloads the version in force and keeps the draft. */
-function TypeEditor({ workType }: { workType: WorkType }) {
+function TypeEditor({ workType, onBusy }: { workType: WorkType; onBusy: (busy: boolean) => void }) {
   const { date } = useRegion("hr");
   const { base } = useHost();
   const actions = useActionList(() => readTemplate(workType));
-  const { list, formKey, refresh } = actions;
+  const { list, busy, formKey, refresh } = actions;
+
+  useEffect(() => onBusy(busy), [busy, onBusy]);
 
   useEffect(() => {
     if (list.kind === "signedOut") goToSignIn(appHref(base, PATH));
@@ -182,17 +186,19 @@ function TypeEditor({ workType }: { workType: WorkType }) {
 /** WEB-V17-TEMPLATE-ADMIN: the administrator picks a type of work and edits its template (title page, sections, citation style). */
 export default function WorkTemplatePage() {
   const [workType, setWorkType] = useState<WorkType>(WORK_TYPES[0]);
+  // Another type replaces the editor, and with it the answer to a save that is still on its way.
+  const [busy, setBusy] = useState(false);
   return (
     <div className={fields.fields}>
       <p>{t.lead}</p>
       <Card level={2} title={t.chooseHeading}>
         <Select
-          label={t.workTypeLabel} value={workType}
+          label={t.workTypeLabel} value={workType} disabled={busy}
           options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
           onChange={(e) => { if (isWorkType(e.target.value)) setWorkType(e.target.value); }}
         />
       </Card>
-      <TypeEditor key={workType} workType={workType} />
+      <TypeEditor key={workType} workType={workType} onBusy={setBusy} />
     </div>
   );
 }

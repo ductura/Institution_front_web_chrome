@@ -66,6 +66,7 @@ function WorkTypeRules({ row, actions }: { row: RuleRow; actions: ActionList<rea
   const [draft, setDraft] = useState<RuleDraft>(() => draftOf(current));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [reviewed, setReviewed] = useState(false);
+  // The form starts over from the published version, so it is locked from the send to the reread list.
   const busy = actions.busy || actions.refreshing;
   const changes = changesOf(current, draft);
   const edit = (next: Partial<RuleDraft>) => {
@@ -134,11 +135,12 @@ function WorkTypeRules({ row, actions }: { row: RuleRow; actions: ActionList<rea
           <Select
             label={t.aiPolicy}
             value={draft.aiPolicy}
+            disabled={busy}
             options={AI_POLICIES.map((value) => ({ value, label: copy.policies[value] }))}
             error={errors.aiPolicy}
             onChange={(event) => edit({ aiPolicy: event.target.value as RuleDraft["aiPolicy"] })}
           />
-          <fieldset className={styles.fieldset} aria-describedby={errors.aiPurposes === undefined ? undefined : `${ids}-purposes-error`}>
+          <fieldset className={styles.fieldset} disabled={busy} aria-describedby={errors.aiPurposes === undefined ? undefined : `${ids}-purposes-error`}>
             <legend>{t.aiPurposes}</legend>
             <p className={styles.hint}>{t.aiPurposesHint}</p>
             {AI_PURPOSES.map((purpose) => (
@@ -156,14 +158,15 @@ function WorkTypeRules({ row, actions }: { row: RuleRow; actions: ActionList<rea
           <Select
             label={t.evidenceProfile}
             value={draft.evidenceProfile}
+            disabled={busy}
             options={PROFILES.map((value) => ({ value, label: copy.profiles[value] }))}
             error={errors.evidenceProfile}
             onChange={(event) => edit({ evidenceProfile: event.target.value as RuleDraft["evidenceProfile"] })}
           />
-          <Checkbox label={t.importAllowed} checked={draft.importAllowed} onChange={(event) => edit({ importAllowed: event.target.checked })} />
+          <Checkbox label={t.importAllowed} checked={draft.importAllowed} disabled={busy} onChange={(event) => edit({ importAllowed: event.target.checked })} />
           <div className={styles.actions}>
-            <Button tone="quiet" onClick={review}>{t.review}</Button>
-            <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); }}>{t.reset}</Button>
+            <Button tone="quiet" disabled={busy} onClick={review}>{t.review}</Button>
+            <Button tone="quiet" disabled={busy} onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); }}>{t.reset}</Button>
           </div>
         </div>
 
@@ -208,6 +211,7 @@ export default function RulesPage() {
         <Select
           label={t.workType}
           value={workType}
+          disabled={actions.busy}
           options={Object.entries(workTypes).map(([value, label]) => ({ value, label }))}
           onChange={(event) => { setWorkType(event.target.value as WorkType); actions.clear(); }}
         />

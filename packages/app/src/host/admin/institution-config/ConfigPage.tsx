@@ -44,6 +44,7 @@ function ConfigForm({ current, versions, actions }: {
   const [draft, setDraft] = useState<ConfigDraft>(() => draftOf(current));
   const [errors, setErrors] = useState<ConfigErrors>({});
   const [reviewed, setReviewed] = useState(false);
+  // The form starts over from the published version, so it is locked from the send to the reread list.
   const busy = actions.busy || actions.refreshing;
   const changes = configChanges(current, draft);
   const edit = (next: Partial<ConfigDraft>) => { setDraft((d) => ({ ...d, ...next })); setReviewed(false); setErrors({}); };
@@ -93,7 +94,7 @@ function ConfigForm({ current, versions, actions }: {
               <ul>{messages.map((m) => <li key={m}>{m}</li>)}</ul>
             </div>
           )}
-          <fieldset className={styles.fieldset} aria-describedby={errors.workLanguages === undefined ? undefined : `${ids}-languages-error`}>
+          <fieldset className={styles.fieldset} disabled={busy} aria-describedby={errors.workLanguages === undefined ? undefined : `${ids}-languages-error`}>
             <legend>{t.workLanguages}</legend>
             <p className={styles.hint}>{t.workLanguagesHint}</p>
             {WORK_LANGUAGES.map((language) => (
@@ -109,13 +110,14 @@ function ConfigForm({ current, versions, actions }: {
           <Select
             label={t.defaultWorkLanguage}
             value={draft.defaultWorkLanguage}
+            disabled={busy}
             options={WORK_LANGUAGES.map((value) => ({ value, label: t.languages[value] }))}
             error={errors.defaultWorkLanguage}
             onChange={(event) => edit({ defaultWorkLanguage: event.target.value as WorkLanguage })}
           />
           <div className={styles.actions}>
-            <Button tone="quiet" onClick={review}>{t.review}</Button>
-            <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); }}>{t.reset}</Button>
+            <Button tone="quiet" disabled={busy} onClick={review}>{t.review}</Button>
+            <Button tone="quiet" disabled={busy} onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); }}>{t.reset}</Button>
           </div>
         </div>
         {reviewed && (

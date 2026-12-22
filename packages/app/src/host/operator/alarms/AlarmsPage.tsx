@@ -53,6 +53,7 @@ function IncidentForm({ form, busy, onSubmit, onCancel }: { form: Form; busy: bo
   const [message, setMessage] = useState(update ? form.incident.publicMessage ?? "" : "");
   const [touched, setTouched] = useState(false);
   const problem = checkForm(note, message);
+  // A saved incident closes the form, so its fields are locked while the save is on its way.
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
@@ -62,12 +63,12 @@ function IncidentForm({ form, busy, onSubmit, onCancel }: { form: Form; busy: bo
   return (
     <Card title={update ? t.form.updateTitle : t.form.openTitle} level={2}>
       <form className={styles.form} onSubmit={submit} noValidate data-e2="alarm-form">
-        <Select label={t.form.state} options={options} value={state} onChange={(e) => setState(e.target.value as IncidentState)} />
-        <TextArea label={t.form.note} hint={t.form.noteHint} value={note} onChange={(e) => setNote(e.target.value)} {...(touched && problem === "noteRequired" ? { error: t.form.noteRequired } : touched && problem === "noteTooLong" ? { error: t.form.noteTooLong } : {})} />
-        <TextArea label={t.form.publicMessage} hint={t.form.publicMessageHint} value={message} onChange={(e) => setMessage(e.target.value)} {...(touched && problem === "messageTooLong" ? { error: t.form.messageTooLong } : {})} />
+        <Select label={t.form.state} options={options} value={state} disabled={busy} onChange={(e) => setState(e.target.value as IncidentState)} />
+        <TextArea label={t.form.note} hint={t.form.noteHint} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} {...(touched && problem === "noteRequired" ? { error: t.form.noteRequired } : touched && problem === "noteTooLong" ? { error: t.form.noteTooLong } : {})} />
+        <TextArea label={t.form.publicMessage} hint={t.form.publicMessageHint} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)} {...(touched && problem === "messageTooLong" ? { error: t.form.messageTooLong } : {})} />
         <div className={styles.actions}>
           <Button type="submit" busy={busy}>{update ? t.form.submitUpdate : t.form.submitOpen}</Button>
-          <Button type="button" tone="quiet" onClick={onCancel}>{t.form.cancel}</Button>
+          <Button type="button" tone="quiet" disabled={busy} onClick={onCancel}>{t.form.cancel}</Button>
         </div>
       </form>
     </Card>

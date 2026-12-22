@@ -22,7 +22,7 @@ const version = (versionNo: number, evidenceProfile = "basic") => ({
 const rules = (...versions: unknown[]) => Response.json({ rules: [{ workType: "seminar_paper", versions }] });
 const refusal = (status: number, code: string) => Response.json({ error: code, code, messageKey: `errors.${code}`, status }, { status });
 
-function stub(get: (nth: number) => Response, post: () => Response) {
+function stub(get: (nth: number) => Response, post: () => Response | Promise<Response>) {
   const based: number[] = [];
   let gets = 0;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -54,6 +54,9 @@ const profile = () => [...host!.querySelectorAll("select")].find((s) => s.queryS
 const chooseProfile = async (value: string) => {
   await act(async () => { profile().value = value; profile().dispatchEvent(new Event("change", { bubbles: true })); });
 };
+
+/** The controls the person could still change: a field inside a disabled fieldset is locked too. */
+const open = () => [...host!.querySelectorAll<HTMLElement>("input, select, textarea")].filter((el) => !el.matches(":disabled, fieldset:disabled *"));
 
 describe("Pravila fakulteta: ishod objave", () => {
   it("409 čuva unos, traži novi pregled razlike i objavljuje na temelju nove verzije", async () => {
@@ -141,5 +144,20 @@ describe("Pravila fakulteta: ishod objave", () => {
     expect(document.activeElement?.textContent).toContain("nije prihvatio ove vrijednosti");
     expect(importBox().checked).toBe(true);
     expect(button("Objavi novu verziju")).toBeUndefined();
+  });
+
+  it("dok objava traje pravila i vrsta rada se ne mogu mijenjati, a nakon odbijanja unos ostaje i opet je otvoren", async () => {
+    let answer!: (response: Response) => void;
+    const held = new Promise<Response>((done) => { answer = done; });
+    stub(() => rules(version(1)), () => held);
+    await mount();
+    await enter();
+    const before = open().length;
+    await publish();
+    expect(open()).toEqual([]);
+    await act(async () => { answer(refusal(403, "forbidden")); });
+    await settle();
+    expect(open()).toHaveLength(before);
+    expect(importBox().checked).toBe(true);
   });
 });

@@ -331,4 +331,23 @@ describe("Alarmi i incidenti: radnje", () => {
     expect(host!.textContent).toContain(t.status.invalid);
     expect(host!.querySelector("[data-e2='alarm-form']")).not.toBeNull();
   });
+
+  it("dok se incident zapisuje bilješka i odustajanje su zaključani, a nakon odbijanja bilješka ostaje i opet je otvorena", async () => {
+    let answer!: (response: Response) => void;
+    const held = new Promise<Response>((done) => { answer = done; });
+    const calls = stub({ ...reads([alarm], []), "POST /incidents": () => held });
+    await mount();
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Ogledna bilješka");
+    const controls = () => [...host!.querySelectorAll<HTMLTextAreaElement | HTMLSelectElement>("form textarea, form select")];
+    expect(controls().length).toBeGreaterThan(0);
+    await click(button(t.form.submitOpen));
+    expect(controls().filter((el) => !el.disabled)).toEqual([]);
+    expect(button(t.form.cancel).disabled).toBe(true);
+    expect(calls.filter((c) => c === "POST /incidents")).toHaveLength(1);
+    await act(async () => { answer(Response.json({ error: "forbidden" }, { status: 403 })); });
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    expect(controls().filter((el) => el.disabled)).toEqual([]);
+    expect(host!.querySelector("textarea")!.value).toBe("Ogledna bilješka");
+  });
 });

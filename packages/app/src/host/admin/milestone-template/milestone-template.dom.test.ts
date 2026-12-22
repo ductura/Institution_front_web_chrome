@@ -25,7 +25,7 @@ const v1 = { version: 1, effectiveFrom: "2026-10-01T10:00:00.000Z", requireFinal
 const v2 = { ...v1, version: 2, requireFinalStageApproval: true };
 
 type Call = { method: string; body: unknown };
-function stub(handlers: { get: () => Response; put?: (body: unknown) => Response }) {
+function stub(handlers: { get: () => Response; put?: (body: unknown) => Response | Promise<Response> }) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
@@ -54,6 +54,9 @@ function type(input: HTMLInputElement, value: string) {
 }
 const inputByLabel = (label: string, nth = 0) =>
   [...host!.querySelectorAll("label")].filter((l) => l.textContent === label).map((l) => document.getElementById(l.htmlFor) as HTMLInputElement)[nth]!;
+
+/** The controls the person could still change: a field inside a disabled fieldset is locked too. */
+const open = () => [...host!.querySelectorAll<HTMLElement>("input, select, textarea")].filter((el) => !el.matches(":disabled, fieldset:disabled *"));
 
 describe("Predložak etapa", () => {
   it("prikazuje verziju na snazi i povijest", async () => {
@@ -206,7 +209,7 @@ describe("Predložak etapa", () => {
     type(inputByLabel("Naziv etape", 1), "Nacrt rada");
     await click("Spremi novu verziju");
     expect(text()).not.toContain("nije spremljen");
-    expect(document.activeElement?.textContent).toContain("Nije potvrđeno je li predložak spremljen");
+    expect(document.activeElement?.textContent).toContain("Nije potvrđeno je li predložak spremljen na poslužitelju");
     expect(inputByLabel("Naziv etape", 1).value).toBe("Nacrt rada");
   });
 
@@ -218,5 +221,24 @@ describe("Predložak etapa", () => {
     await click("Spremi novu verziju");
     expect(inputByLabel("Naziv etape", 1)?.value).toBe("Nacrt rada");
     expect(document.activeElement?.textContent).toContain("Nemate pravo na ovu radnju");
+  });
+
+  it("dok spremanje traje ništa se ne može mijenjati, a nakon odbijanja unos ostaje i opet je otvoren", async () => {
+    let answer!: (response: Response) => void;
+    const held = new Promise<Response>((done) => { answer = done; });
+    const calls = stub({ get: () => Response.json({ current: v1, versions: [v1] }), put: () => held });
+    await mount();
+    await click("Dodaj etapu");
+    type(inputByLabel("Naziv etape", 1), "Nacrt rada");
+    const before = open().length;
+    await click("Spremi novu verziju");
+    expect(open()).toEqual([]);
+    expect(button("Dodaj etapu").disabled).toBe(true);
+    await act(async () => { host!.querySelector<HTMLButtonElement>("button[aria-busy='true']")!.click(); });
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+    await act(async () => { answer(Response.json({ error: "forbidden" }, { status: 403 })); });
+    await settle();
+    expect(open()).toHaveLength(before);
+    expect(inputByLabel("Naziv etape", 1).value).toBe("Nacrt rada");
   });
 });

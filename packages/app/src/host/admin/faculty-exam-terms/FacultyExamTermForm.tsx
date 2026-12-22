@@ -52,14 +52,15 @@ export function FacultyExamTermForm({ call = realCall, dialog = false }: { call?
     return out;
   };
 
+  // A saved period clears the form, so nothing may be typed into it while the save is on its way.
   const fields = (
     <>
-      <TextField label={t.name} value={draft.name} maxLength={120} onChange={set("name")} error={err("name")} />
-      <TextField label={t.startsOn} type="date" value={draft.startsOn} onChange={set("startsOn")} error={err("startsOn")} />
-      <TextField label={t.endsOn} type="date" value={draft.endsOn} onChange={set("endsOn")} error={err("endsOn") ?? err("order")} />
-      <Select label={t.kind} placeholder={t.kindPlaceholder} value={draft.kind} onChange={set("kind")} error={err("kind")} options={KINDS.map((k) => ({ value: k, label: KIND_LABEL.hr[k] }))} />
-      <TextField label={t.sourceUrl} type="url" value={draft.sourceUrl} maxLength={2048} onChange={set("sourceUrl")} error={err("sourceUrl")} />
-      <TextField label={t.scopeNote} value={draft.scopeNote} maxLength={500} onChange={set("scopeNote")} error={err("scopeNote")} />
+      <TextField label={t.name} value={draft.name} maxLength={120} disabled={busy} onChange={set("name")} error={err("name")} />
+      <TextField label={t.startsOn} type="date" value={draft.startsOn} disabled={busy} onChange={set("startsOn")} error={err("startsOn")} />
+      <TextField label={t.endsOn} type="date" value={draft.endsOn} disabled={busy} onChange={set("endsOn")} error={err("endsOn") ?? err("order")} />
+      <Select label={t.kind} placeholder={t.kindPlaceholder} value={draft.kind} disabled={busy} onChange={set("kind")} error={err("kind")} options={KINDS.map((k) => ({ value: k, label: KIND_LABEL.hr[k] }))} />
+      <TextField label={t.sourceUrl} type="url" value={draft.sourceUrl} maxLength={2048} disabled={busy} onChange={set("sourceUrl")} error={err("sourceUrl")} />
+      <TextField label={t.scopeNote} value={draft.scopeNote} maxLength={500} disabled={busy} onChange={set("scopeNote")} error={err("scopeNote")} />
     </>
   );
 

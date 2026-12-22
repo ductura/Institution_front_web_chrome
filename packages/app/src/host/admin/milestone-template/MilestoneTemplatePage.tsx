@@ -56,6 +56,8 @@ function TemplateForm({ current, actions }: { current: TemplateVersion | null; a
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [hint, setHint] = useState<string | null>(null);
   const { base } = useHost();
+  // A saved form starts over from the new version, so it is locked from the send to the reread list.
+  const locked = actions.busy || actions.refreshing;
 
   const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setHint(null); };
   const patch = (key: number, part: Partial<DraftMilestone>) =>
@@ -92,7 +94,7 @@ function TemplateForm({ current, actions }: { current: TemplateVersion | null; a
           const row = errors.rows[m.key];
           const n = String(i + 1);
           return (
-            <fieldset key={m.key}>
+            <fieldset key={m.key} disabled={locked}>
               <legend>{t.milestone.replace("{n}", n)}</legend>
               <TextField label={t.title_} value={m.title} error={row?.title === undefined ? undefined : t.errors[row.title]} onChange={(e) => patch(m.key, { title: e.target.value })} />
               <TextField
@@ -110,11 +112,11 @@ function TemplateForm({ current, actions }: { current: TemplateVersion | null; a
             </fieldset>
           );
         })}
-        <Button tone="secondary" disabled={draft.milestones.length >= MAX_MILESTONES} onClick={() => edit({ ...draft, milestones: [...draft.milestones, emptyMilestone()] })}>{t.add}</Button>
+        <Button tone="secondary" disabled={locked || draft.milestones.length >= MAX_MILESTONES} onClick={() => edit({ ...draft, milestones: [...draft.milestones, emptyMilestone()] })}>{t.add}</Button>
         {draft.milestones.length >= MAX_MILESTONES && <p>{t.maxReached}</p>}
-        <Checkbox label={t.requireFinalStageApproval} checked={draft.requireFinalStageApproval} onChange={(e) => edit({ ...draft, requireFinalStageApproval: e.target.checked })} />
-        <Button busy={actions.busy || actions.refreshing} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
-        <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
+        <Checkbox label={t.requireFinalStageApproval} checked={draft.requireFinalStageApproval} disabled={locked} onChange={(e) => edit({ ...draft, requireFinalStageApproval: e.target.checked })} />
+        <Button busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
+        <Button tone="quiet" disabled={locked} onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
       </div>
       {hint !== null && <p role="status">{hint}</p>}
     </Card>

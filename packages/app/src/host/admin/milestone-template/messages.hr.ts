@@ -29,7 +29,7 @@ export const milestoneTemplateMessages = {
   saving: "Spremam…",
   reset: "Vrati na verziju na snazi",
   saved: "Predložak je spremljen na poslužitelju kao verzija {n}.",
-  unconfirmed: "Nije potvrđeno je li predložak spremljen. Vaš unos je ostao u obrascu. Provjerite stanje; ponovno spremanje neće zamijeniti noviju verziju.",
+  unconfirmed: "Nije potvrđeno je li predložak spremljen na poslužitelju. Vaš unos je ostao u obrascu. Provjerite stanje; ponovno spremanje neće zamijeniti noviju verziju.",
   noChange: "Nema promjena u odnosu na verziju na snazi.",
   stale: "Predložak je u međuvremenu promijenjen i vaš unos nije spremljen na poslužitelju. Unos je ostao u obrascu: usporedite ga s verzijom na snazi i spremite ponovno.",
   invalid: "Poslužitelj nije prihvatio predložak. Provjerite polja i pokušajte ponovno.",

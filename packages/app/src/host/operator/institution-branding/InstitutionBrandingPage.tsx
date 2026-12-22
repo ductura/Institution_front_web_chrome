@@ -105,7 +105,8 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
     setBusy(false);
     if (outcome.kind === "saved") {
       setSaved(outcome.branding);
-      setChosen(null);
+      // Only the sent picture is done with: one chosen while the save was on its way stays.
+      setChosen((now) => (now === chosen ? null : now));
       setRemoveLogo(false);
       setProblems({});
     }
@@ -141,7 +142,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
               </p>
               {saved.logo !== null && (
                 <label>
-                  <input type="checkbox" checked={removeLogo} onChange={(e) => setRemoveLogo(e.target.checked)} /> {t.removeLogo}
+                  <input type="checkbox" checked={removeLogo} disabled={busy} onChange={(e) => setRemoveLogo(e.target.checked)} /> {t.removeLogo}
                 </label>
               )}
             </div>

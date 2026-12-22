@@ -31,7 +31,7 @@ const text = () => host!.textContent ?? "";
 const status = () => host!.querySelector('[role="status"][aria-live="polite"]')!;
 const alert = () => host!.querySelector('p[role="alert"]')!;
 
-function stub(read: () => Response, put: () => Response = () => Response.json(withLogo)) {
+function stub(read: () => Response, put: () => Response | Promise<Response> = () => Response.json(withLogo)) {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const method = input instanceof Request ? input.method : init?.method ?? "GET";
     const body = input instanceof Request ? await input.clone().text() : init?.body;
@@ -227,5 +227,24 @@ describe("Znak ustanove", () => {
     await submit();
     expect(calls.filter((c) => c.method === "PUT")[0]!.body).toMatchObject({ logoMediaType: null, logoBase64: null });
     expect(status().textContent).toBe(t.outcome.saved);
+  });
+
+  it("slika odabrana dok spremanje traje ostaje odabrana i nakon uspjeha", async () => {
+    let answer!: (response: Response) => void;
+    const held = new Promise<Response>((done) => { answer = done; });
+    stub(() => Response.json(none), () => held);
+    await mount();
+    await type(t.label, "DEMO");
+    await type(t.permission, "Ogledna napomena o dopuštenju.");
+    await chooseFile(pngFile());
+    await submit();
+    await chooseFile({ ...pngFile(), name: "noviji.png" });
+    await act(async () => { answer(Response.json(withLogo)); });
+    await settle();
+    expect(status().textContent).toBe(t.outcome.saved);
+    // The form's own line, not the file field's: the field names the last file whether or not the form still holds it.
+    expect(text()).toContain("Odabrano: noviji.png");
+    await submit();
+    expect(calls.filter((c) => c.method === "PUT").at(-1)!.body).toMatchObject({ logoMediaType: "image/png" });
   });
 });

@@ -24,7 +24,7 @@ const settle = () => act(async () => { await new Promise((done) => setTimeout(do
 const v1 = { version: 1, effectiveFrom: "2026-10-01T10:00:00.000Z", rules: { citationStyle: "fpzg", workLanguages: ["hr"], defaultWorkLanguage: "hr" } };
 const v2 = { version: 2, effectiveFrom: "2026-11-01T10:00:00.000Z", rules: { citationStyle: "fpzg", workLanguages: ["hr", "en"], defaultWorkLanguage: "hr" } };
 
-function stub(get: () => Response, post?: () => Response) {
+function stub(get: () => Response, post?: () => Response | Promise<Response>) {
   const calls: { url: string; method: string }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : null;
@@ -50,6 +50,9 @@ const click = async (label: string) => {
   await act(async () => { button!.click(); });
   await settle();
 };
+
+/** The controls the person could still change: a field inside a disabled fieldset is locked too. */
+const open = () => [...host!.querySelectorAll<HTMLElement>("input, select, textarea")].filter((el) => !el.matches(":disabled, fieldset:disabled *"));
 
 describe("Postavke ustanove (OPE-R08)", () => {
   it("pokazuje verziju na snazi i povijest", async () => {
@@ -172,6 +175,19 @@ describe("Postavke ustanove (OPE-R08)", () => {
     expect(text()).not.toContain("Ništa nije promijenjeno");
     expect(document.activeElement?.getAttribute("role")).toBe("alert");
     expect(document.activeElement?.textContent).toBe(t.unconfirmed);
+    expect(english().checked).toBe(true);
+  });
+
+  it("dok objava traje jezici se ne mogu mijenjati, a nakon odbijanja odabir ostaje i opet je otvoren", async () => {
+    let answer!: (response: Response) => void;
+    const held = new Promise<Response>((done) => { answer = done; });
+    stub(() => Response.json({ current: v1, versions: [v1] }), () => held);
+    await mount();
+    await publishEnglish();
+    expect(open()).toEqual([]);
+    await act(async () => { answer(Response.json({ error: "forbidden" }, { status: 403 })); });
+    await settle();
+    expect(open().length).toBeGreaterThan(0);
     expect(english().checked).toBe(true);
   });
 });
