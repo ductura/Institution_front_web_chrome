@@ -23,6 +23,9 @@ export const MAX_RECENT = 4;
 /** Chapters and sources are shown for a typed query only, and no more than this many, so a long work stays one screen. */
 export const MAX_SEARCH_ONLY = 20;
 
+/** `also`: other words a command is found by and never shown, so a student who types a tool's old name still gets it. */
+export type ToolCommand = Command & { also?: string };
+
 export type ToolSection = { title: string; items: Command[]; recent?: true };
 
 const rank = (title: string) => {
@@ -31,13 +34,13 @@ const rank = (title: string) => {
 };
 
 /** Sections for a query: the recent ones first (empty query), then the groups in the sample's order. */
-export function toolSections(commands: readonly Command[], query: string, recent: readonly string[], recentTitle: string): ToolSection[] {
+export function toolSections(commands: readonly ToolCommand[], query: string, recent: readonly string[], recentTitle: string): ToolSection[] {
   const typed = foldSearch(query).trim() !== "";
   const match = searchMatcher(query);
   let searchOnly = 0;
   const shown = commands.filter((command) => {
     if (command.searchOnly && !typed) return false;
-    if (!match(`${command.label} ${command.hint ?? ""} ${command.group}`)) return false;
+    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.also ?? ""}`)) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
   const byId = new Map(shown.map((command) => [command.id, command]));
