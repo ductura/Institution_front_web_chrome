@@ -124,6 +124,38 @@ describe("return to the note in the work", () => {
     } finally { root.remove(); vi.unstubAllGlobals(); }
   });
 
+  it("follows a sheet that reflows after the window already has its new width, until the reader scrolls", async () => {
+    const { returnToNote } = await import("./note-return");
+    const root = document.createElement("article");
+    root.innerHTML = '<span data-footnote tabindex="0"></span>';
+    document.body.append(root);
+    const mark = root.querySelector("span")!;
+    const show = vi.fn();
+    mark.scrollIntoView = show;
+    let height = 800;
+    Object.defineProperty(root, "offsetHeight", { get: () => height });
+    let notify = () => {};
+    const observed: Element[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(fn: () => void) { notify = fn; }
+      observe(el: Element) { observed.push(el); }
+      disconnect() { notify = () => {}; }
+    });
+    try {
+      expect(returnToNote(root, 1, 1)).toBe(true);
+      expect(observed).toContain(root);
+      notify();
+      expect(show).toHaveBeenCalledTimes(1);
+      height = 1600;
+      notify();
+      expect(show).toHaveBeenCalledTimes(2);
+      document.dispatchEvent(new Event("wheel"));
+      height = 2400;
+      notify();
+      expect(show).toHaveBeenCalledTimes(2);
+    } finally { root.remove(); vi.unstubAllGlobals(); }
+  });
+
   it("replaces a repeated jump and releases the active resize watcher at teardown", async () => {
     const { returnToNote, stopReturningToNote } = await import("./note-return");
     const root = document.createElement("article");

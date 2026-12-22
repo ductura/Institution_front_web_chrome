@@ -140,7 +140,7 @@ export const leftHr = {
   stash: {
     stashSelection: "Odloži označeni tekst",
     selectFirst: "Označite tekst u poglavlju da ga odložite.",
-    empty: "Označite tekst i odaberite „Odloži” u izborniku Više.",
+    empty: "Označite tekst i odaberite „Odloži” uz odabrani tekst ili u prozoru Svi alati.",
     restore: "Vrati u tekst",
     remove: "Obriši",
     stashed: "Tekst je odložen.",

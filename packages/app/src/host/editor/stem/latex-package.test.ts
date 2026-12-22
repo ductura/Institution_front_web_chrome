@@ -5,7 +5,9 @@ import type { CanonicalDocumentV4, NodeId } from "../../../../../editor-core/src
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { sha256Hex } from "../attachments/model";
 import { buildTex, type TexCitations } from "./latex";
-import { buildLatexPackage, imageAttachmentIds } from "./latex-export-menu";
+import { parseCslJson } from "../bibliography/import/literature-io-model";
+import { parseBibtex, parseRis } from "../bibliography/student/import-refs";
+import { buildLatexPackage, imageAttachmentIds, readWorkLanguage } from "./latex-export-menu";
 import { buildStoredZip, crc32, MAX_ZIP_FILES } from "./latex-zip";
 import { stemHr } from "./messages.hr";
 
@@ -130,6 +132,66 @@ describe("buildLatexPackage", () => {
     // A server that claims a digest the bytes do not have.
     const lying = async (a: string): Promise<AttachmentRead> => (a === A1 ? { kind: "ready", bytes: JPG, mediaType: "image/jpeg", sha256: s1, pixelWidth: null, pixelHeight: null } : read(a));
     expect(await buildLatexPackage(doc, "", citations, lying)).toEqual({ ok: false, reason: stemHr.latex.imageMismatch });
+  });
+});
+
+describe("sources and language", () => {
+  const source = {
+    id: id(9), type: "chapter" as const, year: 2021, title: "Ogledno {poglavlje} \\ ~ and & 50%", bookTitle: "Ogledni zbornik",
+    place: "Zagreb", publisher: "Ogledna naklada", editors: [{ kind: "person" as const, family: "Babić", given: "Lana" }],
+    authors: [{ kind: "organization" as const, name: "Ogledni zavod and partneri" }],
+  };
+  const withSource = async () => {
+    const { doc, read } = await fixture();
+    return { read, doc: { ...doc, sources: [source], nodes: [{ type: "paragraph" as const, id: id(1), children: [t("Tekst")] }] } as unknown as CanonicalDocumentV4 };
+  };
+
+  it("packs the list of sources as .bib, RIS and CSL JSON that the import reads back", async () => {
+    const { doc, read } = await withSource();
+    const built = await buildLatexPackage(doc, "Rad", citations, read);
+    if (!built.ok) throw new Error(built.reason);
+    expect(built).toMatchObject({ fileName: "rad.zip", images: 0 });
+    const files = unzip(await bytesOfBlob(built.blob));
+    expect([...files.keys()]).toEqual(["rad.tex", "literatura.bib", "literatura.ris", "literatura.json"]);
+    const text = (name: string) => new TextDecoder().decode(files.get(name));
+    for (const records of [parseBibtex(text("literatura.bib")), parseRis(text("literatura.ris")), parseCslJson(text("literatura.json"))!]) {
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({ type: "chapter", year: 2021, bookTitle: "Ogledni zbornik" });
+    }
+    // The RIS preview drops braces (the server reads the file itself); BibTeX and CSL JSON keep every character.
+    expect(parseRis(text("literatura.ris"))[0]!.title).toBe(source.title.replace(/[{}]/g, ""));
+    // RIS cannot say that an author is an organization; BibTeX and CSL JSON can, and keep its "and".
+    for (const records of [parseBibtex(text("literatura.bib")), parseCslJson(text("literatura.json"))!]) {
+      expect(records[0]).toMatchObject({ title: source.title, authors: source.authors });
+    }
+  });
+
+  it("gives babel the work's language as the main one and each marked language once", async () => {
+    const { doc, read } = await withSource();
+    const lang = (text: string, code: string) => ({ type: "text" as const, text, marks: [{ type: "lang" as const, lang: code }] });
+    const marked: CanonicalDocumentV4 = { ...doc, sources: [], nodes: [{ type: "paragraph", id: id(1), children: [lang("Haus", "de"), lang("house", "en"), lang("Baum", "de"), lang("kuća", "hr"), lang("x", "zz")] }] };
+    const hr = buildTex(marked, { title: "T", citations });
+    expect(hr).toContain("\\usepackage[english,ngerman,croatian]{babel}");
+    expect(hr).toContain("\\foreignlanguage{ngerman}{\\textit{Haus}}");
+    expect(hr).toContain("\\textit{kuća}\\textit{x}");
+    const built = await buildLatexPackage(marked, "T", citations, read, "en");
+    if (!built.ok) throw new Error(built.reason);
+    const en = await built.blob.text();
+    expect(en).toContain("\\usepackage[croatian,ngerman,english]{babel}");
+    expect(en).toContain("\\foreignlanguage{croatian}{\\textit{kuća}}");
+    expect(en).toContain("\\textit{house}");
+    expect(en).not.toContain("\\foreignlanguage{english}");
+  });
+
+  it("reads the language of this work only, and never guesses it", async () => {
+    type Call = Parameters<typeof readWorkLanguage>[0];
+    const answer = (status: number, body: unknown) => (async () => ({ ok: status === 200, status, body })) as unknown as Call;
+    const works = { works: [{ assignmentId: "a", language: "hr" }, { assignmentId: "b", language: "en" }] };
+    expect(await readWorkLanguage(answer(200, works), "b")).toBe("en");
+    expect(await readWorkLanguage(answer(200, works), "tudji")).toBeNull();
+    expect(await readWorkLanguage(answer(401, {}), "b")).toBeNull();
+    expect(await readWorkLanguage(answer(200, { works: [] }), "b")).toBeNull();
+    expect(await readWorkLanguage((async () => { throw new Error("net"); }) as unknown as Call, "b")).toBeNull();
   });
 });
 

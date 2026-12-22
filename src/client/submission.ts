@@ -1,13 +1,16 @@
 /**
  * The browser side of the student's submission (WEB-22, S: PO-17; B-6, B-8).
  *
- * submission.submit-second.post (the v2 route, SRV #646; PIL-K-IZJAVA-VRATA)
- * goes through createApi under `ductus-protocol: 1`
+ * submission.submit-third.post (the v3 route, SRV #1713; IDE-F3-WEB-PREDAJA-BLOK:
+ * v2 and its declaration check, PIL-K-IZJAVA-VRATA, plus the word range's
+ * warnings) goes through createApi under `ductus-protocol: 1`
  * and sends exactly the document and the revision the student sees, never a
  * time, a hash or text. Every answer maps onto one closed table:
  *
  * - 200 is `predano` only when the receipt is exactly the signed v2 shape of
- *   the contract (schema-check) and names the document and revision sent;
+ *   the contract (schema-check) and names the document and revision sent; it
+ *   carries the server's `warnings` when the word count is outside the
+ *   assignment's range, which never refuses a submission (Daniel 18. 12.);
  * - 409 `blocked` is `odbijeno` with its reason, `record_mismatch` aside,
  *   which is `nedovrseno`;
  * - 408, 503, a broken connection and any shape outside the contract are
@@ -18,7 +21,7 @@
  *   `nepoznato`, so the page never says the work is not submitted;
  * - 409 `declaration_required` is `izjava` (PIL-K-IZJAVA-VRATA): a warning that
  *   sends the student to step 2, not an error. The extract declares no error
- *   body for v2, so a 409 body is kept only when it is exactly one of the 409
+ *   body for v3, so a 409 body is kept only when it is exactly one of the 409
  *   shapes of submission.submit.post, or `{ status: "declaration_required" }`;
  * - 401 is `session-expired`, the shell's flow for an ended session;
  * - the declared refusals the inventory does not map (`stale_revision`,
@@ -39,10 +42,13 @@
 import { browserTransport, createApi, errorBody, RESPONSES, type ApiOptions, type ApiResult } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 
-/** The route the student submits through: v2 checks the declaration (409 declaration_required). */
-const SUBMIT_ROUTE = "submission.submit-second.post";
+/** The route the student submits through: it checks the declaration (409 declaration_required) and warns about the word range. */
+const SUBMIT_ROUTE = "submission.submit-third.post";
 type SubmitSuccess = Extract<ApiResult<typeof SUBMIT_ROUTE>, { ok: true }>;
 export type SubmissionReceipt = SubmitSuccess["body"]["receipt"];
+
+/** One bound of the assignment's word range the submitted revision does not meet: the bound and the server's count. */
+export type WordWarning = NonNullable<SubmitSuccess["body"]["warnings"]>[number];
 
 export type BlockedReason = "segment_unsigned" | "record_discontinuous" | "no_evidence";
 export type SubmitError =
@@ -65,7 +71,8 @@ export type Read<T> =
 export type SubmissionRead = Read<SubmissionState>;
 
 export type SubmitOutcome =
-  | { readonly kind: "predano"; readonly receipt: SubmissionReceipt }
+  /** `warnings` only when the server sent them; the work is submitted either way. */
+  | { readonly kind: "predano"; readonly receipt: SubmissionReceipt; readonly warnings?: readonly WordWarning[] }
   | { readonly kind: "odbijeno"; readonly reason: BlockedReason }
   | { readonly kind: "nedovrseno" }
   | { readonly kind: "nepoznato" }
@@ -129,7 +136,7 @@ const REFUSALS: Readonly<Record<string, SubmitError>> = {
   client_rejected: "client_rejected",
 };
 const UNKNOWN = { kind: "nepoznato" } as const;
-// The 409 bodies v2 sends: the v1 route's declared ones, and the declaration's (its vectors).
+// The 409 bodies v2 and v3 send: the v1 route's declared ones, and the declaration's (its vectors).
 const REFUSED: Schema = { oneOf: [schemaAt("submission.submit.post", "409"), closed({ status: { const: "declaration_required" } })] };
 /** The server's 409 when the assignment asks for a declaration that is not confirmed (SRV #646). */
 export const DECLARATION_REQUIRED = "declaration_required";
@@ -158,8 +165,9 @@ export function submitOutcomeFrom(
 ): SubmitOutcome | { readonly kind: "already_requested"; readonly revision: number } {
   if (result.ok) {
     if (result.status !== 200 || !matchesSchema(SUBMITTED, result.body)) return UNKNOWN;
-    const { receipt } = result.body as { receipt: unknown };
-    return receiptFor(receipt, sent) ? { kind: "predano", receipt } : UNKNOWN;
+    const { receipt, warnings } = result.body as { receipt: unknown; warnings?: readonly WordWarning[] };
+    if (!receiptFor(receipt, sent)) return UNKNOWN;
+    return warnings === undefined ? { kind: "predano", receipt } : { kind: "predano", receipt, warnings };
   }
   if (result.status === 401) return EXPIRED;
   if (result.status === 409) {

@@ -20,7 +20,8 @@ export const toolbarBehaviourHr = {
   customiseIntroWrite: "Traka za pisanje.",
   customiseIntroReview: "Traka za pregled rada.",
   customiseIntroLocked: "Rad je predan, pa su dostupni samo alati za čitanje.",
-  customiseHelp: "Odaberite što je na traci, a što u izborniku Više. Kad traka ne stane u širinu, alati se sami sele u Više.",
+  // ED-SVI-ALATI (Daniel 20. 12.): "⋯" opens "Svi alati"; the folded tools stand there, not in a Više menu.
+  customiseHelp: "Odaberite što je na traci, a što samo u prozoru Svi alati. Kad traka ne stane u širinu, alati se sami sele u Svi alati.",
   lookTitle: "Izgled gumba",
   lookIcons: "Ikone",
   lookBoth: "Ikone i riječi",
@@ -30,7 +31,7 @@ export const toolbarBehaviourHr = {
   moveLeft: "Pomakni ulijevo",
   moveRight: "Pomakni udesno",
   onToolbar: "Na traci",
-  inMore: "U izborniku Više",
+  inMore: "U prozoru Svi alati",
   reset: "Vrati zadano",
   done: "Gotovo",
   contextCite: "Navod",

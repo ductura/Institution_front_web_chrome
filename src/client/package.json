@@ -14,9 +14,9 @@
   },
   "devDependencies": {
     "@ductura/test-fakes": "https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz",
-    "@types/node": "26.6.11",
-    "@tiptap/pm": "3.35.1",
-    "@types/react": "19.3.3",
+    "@types/node": "26.6.12",
+    "@tiptap/pm": "3.35.2",
+    "@types/react": "19.3.4",
     "dexie": "4.4.7",
     "fast-check": "4.11.0",
     "fake-indexeddb": "6.2.9",

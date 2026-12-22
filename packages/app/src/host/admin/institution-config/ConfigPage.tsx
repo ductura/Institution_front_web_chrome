@@ -1,7 +1,10 @@
 "use client";
 
-import { Button, Card, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Checkbox, DataTable, LinkArrow, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useId, useState } from "react";
+
+import { appHref } from "@/components/index";
+import { useHost } from "../../context";
 
 import { configMessages as t } from "./messages.config.hr";
 import {
@@ -18,7 +21,6 @@ const languagesText = (value: readonly WorkLanguage[] | WorkLanguage | null): st
 const historyColumns = (date: Stamp["date"]): DataTableColumn<ConfigVersion>[] => [
   { id: "version", header: t.colVersion, cell: (v) => v.version, numeric: true, rowHeader: true },
   { id: "from", header: t.colEffective, cell: (v) => date(v.effectiveFrom) },
-  { id: "style", header: t.citationStyle, cell: () => t.citationStyleValue },
   { id: "languages", header: t.workLanguages, cell: (v) => languagesText(v.rules.workLanguages) },
   { id: "default", header: t.defaultWorkLanguage, cell: (v) => languagesText(v.rules.defaultWorkLanguage) },
 ];
@@ -32,6 +34,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
   current: ConfigVersion | null; versions: readonly ConfigVersion[]; onPublished: (n: number) => void; onStale: () => void; onDenied: () => void;
 }) {
   const { date } = useRegion("hr");
+  const { base } = useHost();
   const ids = useId();
   const [draft, setDraft] = useState<ConfigDraft>(() => draftOf(current));
   const [errors, setErrors] = useState<ConfigErrors>({});
@@ -69,7 +72,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
               <Tag>{t.readOnlyVersion}</Tag>
             </p>
             <dl className={styles.kv}>
-              <dt>{t.citationStyle}</dt><dd>{t.citationStyleValue}</dd>
+              <dt>{t.citationStyle}</dt><dd><a href={appHref(base, "/ustanova/postavke-fakulteta/zadane-vrijednosti")}>{t.citationStyleLink}<LinkArrow /></a></dd>
               <dt>{t.workLanguages}</dt><dd>{languagesText(current.rules.workLanguages)}</dd>
               <dt>{t.defaultWorkLanguage}</dt><dd>{languagesText(current.rules.defaultWorkLanguage)}</dd>
             </dl>
@@ -133,7 +136,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
   );
 }
 
-/** OPE-R08: the institution's citation style and work languages, versioned (OPE-16). Every call goes through src/client. */
+/** OPE-R08: the institution's work languages, versioned (OPE-16). The citation style is the `citation.style` setting (D-298), so it is linked here. Every call goes through src/client. */
 export default function ConfigPage() {
   const [read, setRead] = useState<ConfigRead | { kind: "loading" }>({ kind: "loading" });
   const [notice, setNotice] = useState<string | null>(null);

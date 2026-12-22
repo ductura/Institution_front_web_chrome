@@ -3,6 +3,7 @@
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
+import { allTools } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -77,7 +78,12 @@ async function openHistory(page: Page) {
   } else {
     // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
     await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
-    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Prikaz ›/u }).press("Enter");
+    const palette = allTools(page);
+    await expect(palette.dialog).toBeVisible();
+    // "Prikaz" alone first matches Sadržaj ("prikaži ili sakrij"); the group's name narrows it to the bar's Prikaz.
+    await palette.search.fill("Prikaz alatna");
+    await expect(palette.list.getByRole("option", { name: "Prikaz", exact: true, selected: true })).toBeVisible();
+    await page.keyboard.press("Enter");
   }
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
 }
@@ -110,6 +116,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await dialog.getByRole("button", { name: "Tekst verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Verzija 3, samo za čitanje" })).toBeVisible();
       await expect(dialog.getByText("Ogledni odlomak verzije 3.")).toBeVisible();
+      await expect(dialog.getByRole("link", { name: "Otvori verziju u reprodukciji" })).toHaveAttribute("href", /[?]iz=history&verzija=3$/);
       await axe(page, info, `work-history-version-${width}-${theme}`);
       await press(page, "Natrag na popis");
       await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
@@ -166,6 +173,7 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog");
     await expect(palette).toBeVisible();
+    await expect(palette.getByRole("combobox")).toHaveValue("");
     await page.keyboard.type("Povijest rada");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Poslane verzije" })).toBeVisible();

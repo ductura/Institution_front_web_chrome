@@ -10,8 +10,8 @@ import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import { hostText } from "../../../text";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
-import { readSubmitted, type CoursesCall } from "../courses/read";
-import { readReturnsByAssignment, type RevisionCall } from "../submission/revision/contract";
+import { readSubmitted } from "../courses/read";
+import { readReturnsByAssignment } from "../submission/revision/contract";
 import { rowRoute } from "../home/model";
 import { homeText } from "../home/messages.hr";
 import { courseSlot } from "../home/desk";
@@ -50,13 +50,13 @@ export function WorkIndex() {
       const [assignments, work, returns] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
-        zadatak ? null : readReturnsByAssignment(client as unknown as RevisionCall),
+        zadatak ? null : readReturnsByAssignment(client),
       ]);
       if (!live) return;
       // Only a previously submitted return needs a timestamp check. One read for the whole list.
       const candidates = work.ok && returns?.size ? work.body.assignments.filter(row =>
         row.workState === "submitted" && returns.has(row.assignmentId.toLowerCase())) : [];
-      const submitted = candidates.length ? await readSubmitted(client as unknown as CoursesCall,
+      const submitted = candidates.length ? await readSubmitted(client,
         new Map(candidates.map(row => [row.assignmentId, row.workState]))) : undefined;
       if (!live) return;
       const next = indexRead(assignments as never, work as never, zadatak, returns, submitted);

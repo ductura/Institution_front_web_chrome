@@ -191,5 +191,8 @@ describe("where the chapter sheet stands (ED-PANEL-RADNJE)", () => {
     // The Popover puts the sheet 6 px under `bottom`: so its top lands on the row's top.
     expect(besideRail(row, 288)).toEqual({ left: 296, right: 296, top: 700, bottom: 694 });
     expect(besideRail(row, null)).toBe(row);
+    // Real DOMRect coordinates are prototype getters and disappear when spread.
+    const realRow = new DOMRect(260, 700, 20, 20);
+    expect(besideRail(realRow, 288)).toEqual({ left: 296, right: 296, top: 700, bottom: 694 });
   });
 });

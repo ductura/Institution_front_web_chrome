@@ -11,10 +11,10 @@
 //   teacher may read (up to the current one).
 // `current()` is asked before each request: once the session has ended
 // nothing is sent (F-093).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { readLiveState, type LiveRead } from "../../../../../../src/client/live-reader";
-import { readShownVersions, type ShownVersions } from "../../../../../../src/client/shown-versions";
+import { readShownVersions, type CommentState, type ShownVersions } from "../../../../../../src/client/shown-versions";
 import type { TimeMachineVersion } from "../../../../../../src/client/time-machine";
 
 /** The revision on screen from one page of versions; null when none can be named. */
@@ -34,11 +34,12 @@ export type VersionsRead = (documentId: string, hash: string, submitted: boolean
 export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
   read: VersionsRead = readShownVersions, check: SnapshotCheck = readLiveState,
-): number | null {
-  const [shown, setShown] = useState<{ key: symbol; revision: number | null } | null>(null);
+) {
+  const [attempt, refresh] = useReducer((n: number) => n + 1, 0);
+  const [shown, setShown] = useState<{ key: symbol; revision: number | null; commentState?: CommentState } | null>(null);
   // Distinguish two visits to identical bytes, even if the intermediate
   // request is still in flight, or the view was temporarily disabled.
-  const key = useMemo(() => Symbol(), [documentId, hash, submitted, enabled]);
+  const key = useMemo(() => Symbol(), [documentId, hash, submitted, enabled, attempt]);
   // Asked at the time of the request and of the answer, never a reason to read again.
   const calls = useRef({ current, read, check });
   calls.current = { current, read, check };
@@ -65,7 +66,7 @@ export function useShownRevision(
         return;
       }
       if (result.confirmedRevision !== undefined) {
-        setShown({ key, revision: result.confirmedRevision });
+        setShown({ key, revision: result.confirmedRevision, commentState: result.commentState });
         if (result.confirmedRevision === null) retryLater(snapshot, attempt);
         return;
       }
@@ -106,5 +107,7 @@ export function useShownRevision(
       window.removeEventListener("focus", resume);
     };
   }, [documentId, hash, submitted, enabled, key]);
-  return enabled && shown?.key === key ? shown.revision : null;
+  const verified = enabled && shown?.key === key ? shown : null;
+  return { revision: verified?.revision ?? null, commentState: verified?.commentState,
+    refresh: () => { if (calls.current.current()) refresh(); } };
 }

@@ -45,6 +45,6 @@ export const overviewMessages = {
     open: "Otvori infrastrukturu",
   },
   /** The label the operator home's navigation has had since NF-O-STRANICE-PRAVA. */
-  links: "Druge stranice mrežnog inženjera",
+  links: "Druge stranice operatera",
   securityKey: "Sigurnosni ključ",
 } as const;

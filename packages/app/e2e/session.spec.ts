@@ -46,6 +46,8 @@ async function fakeServer(page: Page, me: Me) {
   // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
   await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  // PORUKE-WEB: the bell also reads the new messages of the person's conversations; none here.
+  await page.route("**/api/v1/notifications/conversation-messages", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ notifications: [], nextBefore: null }) }));
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
@@ -186,6 +188,8 @@ async function institutionReads(page: Page) {
   ] } }));
   // ADM-PRG-1: "Što čeka mene" on the overview also reads the opened courses.
   await page.route("**/api/v1/institution/admin/course-openings", (route) => route.fulfill({ json: { courses: [], truncated: false } }));
+  // ARH-D1: "Korisnici" also reads the administrators and network engineers of the institution.
+  await page.route("**/api/v1/institution/admin/appointments", (route) => route.fulfill({ json: { entries: [] } }));
 }
 
 test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({ page }) => {

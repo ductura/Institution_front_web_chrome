@@ -7,9 +7,10 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
+import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
-import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
+import { displayShortcut, displayToolbarShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, OPEN_FROM_MORE, phoneToolbarActions, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
 import { hideLoneSeparators } from "./toolbar-separators";
@@ -18,6 +19,10 @@ import { cssZoomOf } from "@ductura/ui";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
+import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { AllToolsDialog } from "../../../../../../src/components/editor/commands/AllTools";
+import { editorCommandsHr } from "../../../../../../src/components/editor/commands/messages.hr";
+import { offerMoreEntries, type MoreEntry } from "./more-entries";
 import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
 
@@ -26,7 +31,7 @@ export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
 export const CloseToolbarOverflow = createContext<(() => void) | null>(null);
 
 /** The tool tip: a mouse shows it after a pause, the keyboard on focus, a touch held down. One layer for the whole toolbar. */
-function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; shortcut?: string } | null) {
+function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; hint: string | null } | null) {
   const [tip, setTip] = useState<{ tip: ToolTip; group: string | null; left: number; top: number } | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const timers = useRef<{ show?: number; hide?: number }>({});
@@ -50,8 +55,11 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
   const show = useCallback((button: HTMLElement, input: "mouse" | "keyboard" | "touch") => {
     const label = button.getAttribute("aria-label") ?? "";
     // The row's tools (outside the toolbar widget) are known by data-tool / data-counter.
-    const found = lookup(label) ?? rowToolInfo(button);
-    const info = found ? toolTip(found.id, found.name, displayShortcut(found.shortcut)) : null;
+    const found = lookup(label) ?? (() => {
+      const row = rowToolInfo(button);
+      return row ? { id: row.id, name: row.name, hint: displayShortcut(row.shortcut) } : null;
+    })();
+    const info = found ? toolTip(found.id, found.name, found.hint) : null;
     if (info === null || found === null) return;
     clear();
     restoreTitle();
@@ -196,6 +204,7 @@ function ContextButton({ place, editable, hide = [], onAction }: {
 }
 
 export type ToolbarBehaviourProps = {
+  shortcutPlatform?: ShortcutPlatform;
   groups: readonly EditorToolbarGroup[];
   prefs: ToolbarPrefs;
   onPrefs: (next: ToolbarPrefs) => void;
@@ -330,11 +339,11 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 }
 
 /** The toolbar with its tool tips, look, Više, customising and context button. */
-export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore, foldAlways = false }: ToolbarBehaviourProps) {
+export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore, foldAlways = false, shortcutPlatform }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
-  const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
+  const [ownTools, setOwnTools] = useState(false);
   // The context button ("Popis ▾" in a list) takes room in the row while it is shown: when it comes or goes the bar
   // folds again from none, so a tool it pushed into Više comes back once it is gone.
   const contextModel = contextButton(place, editable);
@@ -348,12 +357,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const rowFolded = fit ? [...new Set([...folded.filter((id) => id.startsWith("row:")), ...forcedRow])] : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
     // ED-CIJELI: the prototype's `#tbMore` is three dots with its small ▾ (toolbar2.js 79).
-    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "menu",
+    // ED-SVI-ALATI (Daniel 20. 12.): as in the sample, it opens "Svi alati"; Više's entries stand there as their own group.
+    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "dialog",
     onSelect: () => {
-      const button = wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`);
-      button?.focus();
-      const b = button?.getBoundingClientRect();
-      setMoreAt(b ? { x: b.left, y: b.bottom } : { x: 0, y: 0 });
+      wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`)?.focus();
+      // Work with no editor on the page (not started, submitted, signed out) has no palette host: the bar shows its own entries.
+      if (!requestDialog("palette")) setOwnTools(true);
     },
   }] };
   const drawn = [...arranged.groups, moreGroup];
@@ -361,9 +370,9 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const lookup = useCallback((label: string) => {
     const all = [...groups.flatMap((g) => g.actions), ...moreGroup.actions];
     const found = all.find((a) => a.label === label);
-    return found ? { id: found.id, name: found.label, shortcut: found.shortcut } : null;
+    return found ? { id: found.id, name: found.label, hint: displayToolbarShortcut(found.id, found.shortcut, shortcutPlatform) } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups]);
+  }, [groups, shortcutPlatform]);
   const tip = useToolTip(wrap, lookup);
 
   // ED-CIJELI: Alt+F10 moves focus to this bar's roving stop (prototype toolbar2 `X.hooks.key`). Captured first, so the
@@ -413,30 +422,26 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
 
   // The navigation tabs and status bar are hidden throughout the dock's range.
   const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches;
-  const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
-    ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly })) : []),
-    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
+  // ED-SVI-ALATI (Daniel 20. 12.): what Više listed, each entry with its own action, read when "Svi alati" opens.
+  const readMore = (): MoreEntry[] => [
+    ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly, run: () => onPhoneMore?.(m.id) })) : []),
+    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayToolbarShortcut(a.id, a.shortcut, shortcutPlatform) ?? undefined, disabled: a.disabled, run: () => a.onSelect() })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
     ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
       // A wrapper (the help menu) is named by its title and is a menu through the button inside it.
       id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? (tool instanceof HTMLButtonElement ? null : tool.getAttribute("title")) ?? tool.textContent ?? "").replace(/ ?▾$/, ""),
       hint: (tool.getAttribute("aria-haspopup") ?? tool.querySelector("[aria-haspopup]")?.getAttribute("aria-haspopup")) === "menu" ? "›" : undefined,
       disabled: (tool as HTMLButtonElement).disabled,
+      // A wrapper (the help menu) opens its own menu at "⋯"; clicking the box itself would do nothing.
+      run: () => { if (tool instanceof HTMLButtonElement) tool.click(); else tool.dispatchEvent(new Event(OPEN_FROM_MORE)); },
     })),
-    { id: "reading-settings", label: readingSettingsHr.menu },
-    { id: "customise", label: t.customise },
+    { id: "reading-settings", label: readingSettingsHr.menu, run: () => setReadingOpen(true) },
+    { id: "customise", label: t.customise, run: () => setCustomising(true) },
   ];
-  const closeMore = () => setMoreAt(null);
-  const selectMore = (id: string) => {
-    closeMore();
-    if (id.startsWith("phone:")) return onPhoneMore?.(id.slice(6));
-    if (id === "customise") return setCustomising(true);
-    if (id === "reading-settings") return setReadingOpen(true);
-    const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
-    // A wrapper (the help menu) opens its own menu at Više; clicking the box itself would do nothing.
-    if (rowTool) return rowTool instanceof HTMLButtonElement ? rowTool.click() : void rowTool.dispatchEvent(new Event(OPEN_FROM_MORE));
-    arranged.more.find((a) => a.id === id)?.onSelect();
-  };
+  const readLatest = useRef(readMore);
+  readLatest.current = readMore;
+  useEffect(() => offerMoreEntries(() => readLatest.current()), []);
+  const ownEntries = ownTools ? readMore() : [];
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
 
   useEffect(() => {
@@ -452,12 +457,13 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-show-more={arranged.more.length + rowFolded.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
       {context}
-      <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
-        label={t.more} onClose={closeMore} onSelect={selectMore} />
       {tip}
       <ReadingSettingsDialog open={readingOpen} store={readingStore()} onClose={() => setReadingOpen(false)} />
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
+    <AllToolsDialog open={ownTools} onClose={() => setOwnTools(false)}
+      commands={ownEntries.map(({ id, label: name, hint, disabled }) => ({ id: `bar:${id}`, label: name, hint, disabled, group: editorCommandsHr.allTools.bar }))}
+      onRun={(id) => { const entry = ownEntries.find((e) => `bar:${e.id}` === id); if (entry) setTimeout(entry.run, 0); }} />
     {overflowTools}
     </>
   );

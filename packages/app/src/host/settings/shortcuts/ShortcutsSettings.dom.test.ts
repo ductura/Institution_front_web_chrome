@@ -5,7 +5,7 @@
 import axe from "axe-core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { PersonalChange, PersonalSave, PersonalSetting, PersonalSettingsPort } from "@/client/personal-settings";
 import { profileHr } from "../../../i18n/messages.hr";
@@ -37,7 +37,13 @@ const quiet = { addEventListener: () => undefined, removeEventListener: () => un
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { act(() => root?.unmount()); host?.remove(); document.body.innerHTML = ""; root = null; host = null; });
+beforeEach(() => {
+  vi.stubGlobal("navigator", { userAgent: "Windows NT 10.0", platform: "Win32" });
+});
+afterEach(() => {
+  act(() => root?.unmount()); host?.remove(); document.body.innerHTML = ""; root = null; host = null;
+  vi.unstubAllGlobals();
+});
 
 const flush = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 async function mount(port: PersonalSettingsPort, what: "settings" | "host" = "settings"): Promise<PersonalStore> {
@@ -68,6 +74,12 @@ it("zadano: uključeni, standardni raspored, jedna tipka i popis sa stvarnim pre
   expect(box(s.singleKey).checked).toBe(true);
   expect(document.body.textContent).toContain(shellShortcutsHr.palette);
   expect(document.body.textContent).toContain("Ctrl+/ ili ?");
+});
+
+it("bez prepoznate platforme prikazuje obje oznake", async () => {
+  vi.stubGlobal("navigator", { userAgent: "", platform: "" });
+  await mount(fakePort([]).port);
+  expect(document.body.textContent).toContain("Ctrl/⌘+/ ili ?");
 });
 
 it("isključeni prečaci: popis kaže da su isključeni, raspored i jedna tipka nisu ponuđeni", async () => {

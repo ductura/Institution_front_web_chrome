@@ -43,7 +43,7 @@ function useCoursePage(courseId: string): [CoursePageRead | null, () => void] {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readCoursePage(() => createApi() as unknown as CoursePageCall, courseId).then((r) => { if (live) setRead(r); });
+    void readCoursePage(() => createApi(), courseId).then((r) => { if (live) setRead(r); });
     return () => { live = false; };
   }, [courseId, attempt]);
   return [read, useCallback(() => setAttempt((n) => n + 1), [])];
@@ -167,9 +167,10 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
           aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</TaskCardLink>
       }
       time={done ? null : timeLeftOf(a.dueAt, now.getTime(), timeLabels)}
-      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open.
-      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind="extension" dueAt={a.dueAt} />}
-      detailsLabel={done ? undefined : t.requestDetails.replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
+      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open; once the deadline
+      // has passed the same place asks for a late submission (ARH-E1).
+      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind={late ? "late_exception" : "extension"} dueAt={a.dueAt} />}
+      detailsLabel={done ? undefined : (late ? t.requestDetailsLate : t.requestDetails).replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
     />
   );
 }
@@ -314,7 +315,7 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    void readCourseLiterature(() => createApi() as unknown as LiteratureCall, courseId).then((r) => { if (live) setItems(r); });
+    void readCourseLiterature(() => createApi(), courseId).then((r) => { if (live) setItems(r); });
     return () => { live = false; };
   }, [courseId, ready]);
   return items;

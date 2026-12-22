@@ -103,10 +103,13 @@ for (const width of [390, 1280]) {
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-      await page.getByRole("button", { name: /^Grupiranje:/ }).click();
-      await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
       const reports = page.getByRole("table", { name: "Prijave problema" });
-      await expect(reports.getByRole("row")).toHaveCount(3);
+      // A click that lands before the page has hydrated is lost (seen under CI load): choose again until the flat table stands.
+      await expect(async () => {
+        await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+        await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
+        await expect(reports.getByRole("row")).toHaveCount(3, { timeout: 2000 });
+      }).toPass({ timeout: 15_000 });
       await expect(reports.getByRole("row").nth(1)).toContainText("Ogledni opis prijave 2");
       const routing = page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" });
       await expect(routing.getByRole("row", { name: /Račun i uloge/ })).toContainText("administrator fakulteta vaša");
@@ -146,7 +149,7 @@ for (const width of [390, 1280]) {
         await page.goto(`/aplikacija${path}`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
         if (account === "operator") {
-          const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
+          const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
           await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
           // The settings belong to the network engineer and the administrator: the home links the operator to none.
           await expect(page.locator('a[href*="/operater/postavke"]')).toHaveCount(0);

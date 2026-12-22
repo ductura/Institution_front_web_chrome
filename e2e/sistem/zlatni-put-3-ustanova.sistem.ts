@@ -101,13 +101,15 @@ test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja p
       await expect(heading.or(toggle)).toBeVisible();
       if (await toggle.isVisible()) await toggle.click();
       await expect(heading).toBeVisible();
-      await page.getByLabel(form.name, { exact: true }).fill(courseName);
-      const academicYear = await page.getByLabel(form.academicYear, { exact: true }).inputValue();
+      // The page's year filter carries the same label as the form's year, so the fields are read in the form's region.
+      const fields = page.getByRole('region', { name: form.heading, exact: true });
+      await fields.getByLabel(form.name, { exact: true }).fill(courseName);
+      const academicYear = await fields.getByLabel(form.academicYear, { exact: true }).inputValue();
       expect(academicYear).toMatch(/^\d{4}\/\d{4}$/);
       const aiPolicy = 'partially_allowed';
-      await page.getByLabel(form.aiPolicy, { exact: true }).selectOption(aiPolicy);
+      await fields.getByLabel(form.aiPolicy, { exact: true }).selectOption(aiPolicy);
       // U-01 (#1162): the holder is chosen by name among the confirmed teachers; the value is still the personId.
-      const holderSelect = page.getByLabel(form.holder, { exact: true });
+      const holderSelect = fields.getByLabel(form.holder, { exact: true });
       await holderSelect.selectOption({ label: `${holder.givenName} ${holder.familyName}` });
       await expect(holderSelect).toHaveValue(holder.id);
 

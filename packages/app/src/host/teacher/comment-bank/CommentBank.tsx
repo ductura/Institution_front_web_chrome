@@ -1,6 +1,7 @@
 "use client";
 
 import { CategoryField, CategoryFilter, categorySuffix } from "./Category";
+import { ShareMark, useSharing } from "./Share";
 import type { BankCategory, BankCategoryFilter } from "./model";
 import { useEffect, useRef, useState } from "react";
 import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
@@ -8,7 +9,7 @@ import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 import { LoadAlert } from "../../states/States";
 
 import {
-  BANK_KINDS, BANK_LABEL_MAX, draftMessage, draftsAfterPublish, normalizeBankInput, publishDraftGroup, publishMessage, removeBankEntry,
+  BANK_KINDS, BANK_LABEL_MAX, draftMessage, draftsAfterPublish, isMine, normalizeBankInput, publishDraftGroup, publishMessage, removeBankEntry,
   removeMessage, saveBankEntry, saveDraftComment, saveEntryMessage, searchBank, updateBankEntry, updateMessage,
   type BankEntry, type BankInput, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
 } from "./model";
@@ -121,7 +122,7 @@ export default function CommentBank(
     setNote(updateMessage(result));
     // The entry changes only after the server confirmed it; a 404 drops it, as it is not the teacher's.
     if (result.kind === "updated") {
-      setEntries((current) => (current === null ? current : current.map((entry) => (entry.id === entryId ? result.entry : entry))));
+      setEntries((current) => (current === null ? current : current.map((entry) => (entry.id === entryId ? { ...entry, ...result.entry } : entry))));
       setEditing(null);
     }
     if (result.kind === "gone") {
@@ -147,6 +148,7 @@ export default function CommentBank(
     }
   };
 
+  const sharing = useSharing(bankPort, entries);
   const shown = entries === null ? [] : searchBank(entries, query, kindFilter, categoryFilter);
 
   return (
@@ -175,12 +177,15 @@ export default function CommentBank(
                       <span className={row.text}>
                         <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}{categorySuffix(entry)}</strong>
                         <span className={row.body}>{entry.body}</span>
+                        <ShareMark entry={entry} sharing={sharing} />
                       </span>
                       <span className={row.acts}>
                         {onInsert && <Button size="small" disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>}
                         <Button size="small" tone="secondary" onClick={() => setBody(entry.body)}>{text.pick}</Button>
-                        <Button size="small" tone="secondary" disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
-                        <Button size="small" tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
+                        {isMine(entry) && <>
+                          <Button size="small" tone="secondary" disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
+                          <Button size="small" tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
+                        </>}
                       </span>
                     </>
                   )}
