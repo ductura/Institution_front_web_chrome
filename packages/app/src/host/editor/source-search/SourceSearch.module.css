@@ -1,0 +1,30 @@
+.content,
+.list,
+.file {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  border-block-start: 1px solid var(--rule-2);
+  padding-block-start: 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+.item > p {
+  margin: 0.4rem 0;
+}
+
+.item > small {
+  display: block;
+}
+
+.content > p:empty {
+  margin: 0;
+}

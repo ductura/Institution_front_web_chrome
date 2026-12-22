@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV2 } from "@/editor";
+import { createEditorExtensionsV2, createEditorExtensionsV3 } from "@/editor";
 
 import { findMatches, replaceEvery, snippet } from "./find-replace-model";
 
@@ -35,6 +35,28 @@ describe("find with whole word", () => {
     expect(outcome.ok).toBe(true);
     if (outcome.ok) editor.view.dispatch(outcome.tr);
     expect(editor.state.doc.textContent).toBe("posao radi posao");
+  });
+});
+
+describe("find without diacritics", () => {
+  it("replaces in the text and in a footnote only when asked", () => {
+    const editor = new Editor({
+      element: null,
+      extensions: createEditorExtensionsV3(),
+      content: { type: "doc", content: [{ type: "paragraph", attrs: id("a"), content: [
+        { type: "text", text: "Čaša" },
+        { type: "footnote", attrs: { ...id("b"), text: "druga časa" } },
+      ] }] },
+    });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    expect(findMatches(editor.state.doc, "casa", false)!.matches).toHaveLength(0);
+    const result = findMatches(editor.state.doc, "casa", false, undefined, false, true)!;
+    expect(result.matches).toHaveLength(2);
+    const outcome = replaceEvery(editor.state, result, "vrč");
+    expect(outcome.ok && outcome.count).toBe(2);
+    if (outcome.ok) editor.view.dispatch(outcome.tr);
+    expect(editor.state.doc.textContent).toBe("vrč");
+    expect(editor.state.doc.firstChild!.child(1).attrs.text).toBe("druga vrč");
   });
 });
 

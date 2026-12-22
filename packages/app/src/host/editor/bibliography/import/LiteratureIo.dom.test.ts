@@ -108,7 +108,7 @@ it("imports a one-line BibTeX entry and never the file read before the current o
   expect(button(host, t.run).disabled).toBe(true);
   await act(async () => { release(one); });
   await flush();
-  expect(host.textContent).toContain(t.previewOpaque(1));
+  expect(host.textContent).toContain("Pisanje rada — Kovač, Ana, 2019");
   await act(async () => { button(host, t.run).click(); });
   await flush();
   expect(call).toHaveBeenCalledTimes(1);

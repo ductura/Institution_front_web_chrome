@@ -18,6 +18,8 @@ export type QuickSourceProps = {
   search?: SourceSearch;
   /** ED-CIJELI (prototype sources2.js scan): a scanned ISBN that is already in the identifier field. */
   initialIdentifier?: string;
+  /** LM-N4-WEB: tells the host what the student types into the identifier field. */
+  onIdentifierChange?: (value: string) => void;
   /** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, already in the form. */
   prefill?: { author: string; year?: number };
 };
@@ -31,7 +33,7 @@ const lookupError = { limited: t.limited, invalid: t.invalid, not_found: t.notFo
 const scanError = { unsupported: t.scanUnsupported, none: t.scanNone, failed: t.scanFailed };
 
 /** Quick source (E§3.3): fill the same bibliography form by hand, by lookup or from a book's ISBN barcode. */
-export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, search, initialIdentifier = "", prefill }: QuickSourceProps) {
+export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, search, initialIdentifier = "", onIdentifierChange, prefill }: QuickSourceProps) {
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [operation, setOperation] = useState<"scan" | "lookup" | null>(null);
   const [result, setResult] = useState<{ text: string; error: boolean } | null>(null);
@@ -104,6 +106,7 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, se
         <TextField label={t.identifier} value={identifier} disabled={disabled} invalid={result?.error} onChange={(event) => {
           run.current += 1;
           setIdentifier(event.currentTarget.value);
+          onIdentifierChange?.(event.currentTarget.value);
           setOperation(null);
           setResult(null);
           setHits(null);

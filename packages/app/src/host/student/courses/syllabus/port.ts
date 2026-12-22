@@ -1,18 +1,19 @@
 // NF-KOL-SILABUS-WEB: the one read of the syllabus (student.course-syllabus.get), only through src/client (the contract of
 // NF-KOL-SILABUS-SRV). A failed read is never an empty syllabus; "nothing entered yet" is only an answer with syllabus null.
+import type { ApiCall } from "../../../shared/api-call";
 import { createApi } from "../../../../../../../src/client/api";
 import { syllabusFrom, type Syllabus } from "./model";
 
 type Reply = { ok: true; body: unknown } | { ok: false; status: number; code?: string };
 /** The one call the port needs; the real client by default, a recorded one in tests. */
-export type SyllabusCall = (id: "student.course-syllabus.get", input: { params: { courseId: string }; query: undefined; body: undefined }) => Promise<Reply>;
+export type SyllabusCall = ApiCall<"student.course-syllabus.get">;
 
 export type SyllabusRead =
   | { kind: "ready"; syllabus: Syllabus }
   | { kind: "none" }
   | { kind: "signedOut" } | { kind: "forbidden" } | { kind: "missing" } | { kind: "unavailable" };
 
-const real: SyllabusCall = (id, input) => (createApi() as unknown as SyllabusCall)(id, input);
+const real: SyllabusCall = (id, input) => createApi()(id, input);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function readSyllabus(courseId: string, call: SyllabusCall = real): Promise<SyllabusRead> {

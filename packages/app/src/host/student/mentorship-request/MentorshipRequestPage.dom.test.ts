@@ -7,7 +7,9 @@ import { readMyMentorshipRequests, type StudentMentorshipCall } from "../../../.
 import { decideMentorshipRequest } from "../../../../../../src/client/mentorship-requests";
 import { FAKE_TEACHERS, fakeMentorshipServer } from "./fake-port";
 import MentorshipRequestPage from "./MentorshipRequestPage";
+import type { OpenedCall } from "./opened";
 import { mentorshipRequestText as t, refreshRequests } from "./messages.hr";
+import { stubCall } from "../../shared/api-call-stub";
 
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../../teacher/mentorships/StudentSubstitutes", () => ({ StudentSubstitutes: () => null }));
@@ -22,7 +24,7 @@ async function mount(call: StudentMentorshipCall, test: (host: HTMLElement) => P
     await act(async () => {
       root.render(createElement(MentorshipRequestPage, {
         keyDates: () => async () => ({ ok: true as const, status: 200, body: { dates: [] } }),
-        call: () => call, openedBy: () => async () => ({ ok: false as const, status: 503, code: "offline" }),
+        call: () => call, openedBy: () => stubCall<OpenedCall>(async () => ({ ok: false as const, status: 503, code: "offline" })),
       }));
     });
     await test(host);

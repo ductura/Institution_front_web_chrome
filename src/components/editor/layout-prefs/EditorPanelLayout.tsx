@@ -25,7 +25,7 @@ import { PanelSettings } from "./PanelSettings";
 import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
-import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
+import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
@@ -62,7 +62,7 @@ export type EditorPanelLayoutProps = {
   rightGroups?: readonly PanelGroup[];
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed = RIGHT_GROUPS }: EditorPanelLayoutProps) {
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   const panelQuery = student ? workPanelQuery : genericPanelQuery;
@@ -92,10 +92,14 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) =>
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
   // Undefined follows the layout's default. Null means the icon strip was explicitly closed.
-  const [pickedGroup, setSelection] = useState<PanelGroup | null | undefined>(undefined);
+  const [picked, setSelection] = useState<PanelGroup | null | undefined>(undefined);
   // Explicitly opened hidden groups stay mounted for this visit, including unsent replies.
   const [revealedGroups, setRevealedGroups] = useState<PanelGroup[]>([]);
-  const [contextView, setContextView] = useState<PanelGroup | null>(null);
+  const [context, setContextView] = useState<PanelGroup | null>(null);
+  // A role or document change can withdraw a panel while the drawer stays open.
+  // Keep the user's choices, but use the same available selection for tabs, modes and docks.
+  const pickedGroup = picked && !allowed.includes(picked) ? undefined : picked;
+  const contextView = context && !allowed.includes(context) ? null : context;
   const [focus, setFocus] = useState(false);
   const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
   const enter = useRef<HTMLButtonElement>(null);
@@ -210,7 +214,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   useEffect(() => {
     const onRequest = (event: Event) => {
       const group = requestedPanel(event);
-      if (!group) return;
+      if (!group || !allowed.includes(group)) return;
       setFocus(false);
       setSelection(group);
       setContextView(group);
@@ -218,7 +222,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     };
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
-  }, [panelQuery]);
+  }, [panelQuery, allowed]);
 
   // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
   // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.
@@ -286,7 +290,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
   const sheetOrder = WORK_PANEL_ORDER;
-  const shownGroups = visibleGroups(prefs.right);
+  const shownGroups = visibleGroups(prefs.right).filter(group => allowed.includes(group));
   // Mentor is the first student tab on desktop and in the phone sheet. Direct panel requests take priority.
   const studentTabs = student && (rightLayout === "a" || (docked && narrowPanel));
   const initialGroup = studentTabs ? writingPanel(shownGroups) ?? shownGroups[0] ?? null
@@ -300,12 +304,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (requestedGroup === null || visibleGroups(prefs.right).includes(requestedGroup)) return;
     setRevealedGroups((groups) => groups.includes(requestedGroup) ? groups : [...groups, requestedGroup]);
   }, [requestedGroup, prefs.right]);
-  const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => !shownGroups.includes(group))];
-  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null).filter((group) => !allowed || allowed.includes(group));
+  const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => allowed.includes(group) && !shownGroups.includes(group))];
+  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null);
   const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
-  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
+  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups} allowed={allowed}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
-    settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
+    settings={<PanelSettings side="right" allowed={allowed} teacher={sections?.mentorTab === false} value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
   // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.

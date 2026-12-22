@@ -7,9 +7,10 @@ import { createHash } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const PAGE = "/aplikacija/student/statisticka-analiza";
-const ME = { roles: ["student"], displayName: "Student A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: ["student"], displayName: "Student A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const CATALOGUE = {
   limits: { maxRows: 500, maxColumns: 12, maxCellLength: 64, maxBodyBytes: 131072 },
   analyses: [

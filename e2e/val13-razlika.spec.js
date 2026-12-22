@@ -182,7 +182,7 @@ if (process.env.DUCTURA_STOG === '1') {
           await expect(student.getByRole('heading', { name: 'Predati prezentaciju?', exact: true })).toBeVisible({ timeout: 30_000 });
           await student.getByRole('button', { name: 'Predaj rad', exact: true }).click();
           const [submitted] = await Promise.all([
-            student.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/submission/v2` && response.request().method() === 'POST'),
+            student.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/submission/v3` && response.request().method() === 'POST'),
             student.getByRole('dialog').getByRole('button', { name: 'Predaj rad', exact: true }).click(),
           ]);
           expect(submitted.status(), 'Predaja slajdova').toBe(200);
