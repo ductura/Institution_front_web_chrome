@@ -83,7 +83,6 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
 import { assignmentIdFromPath, downloadLatexPackage, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
-import { SpeechControls } from "@/components/editor/addons/SpeechControls";
 import { readingOf, useEditorReading } from "../read-aloud/ReadAloudHost";
 import { readAloudHr } from "../read-aloud/messages.hr";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
@@ -401,12 +400,6 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
   }, [editor, version]);
   return state;
-}
-
-/** Answers the palette's "Diktiraj" while the speech control offers dictation. */
-function DictationRequest({ toggle }: { toggle?: () => void }) {
-  useToolbarActionRequest("dictate", () => toggle?.(), !!toggle);
-  return null;
 }
 
 /** The student's toolbar, bound to the local document. */
@@ -825,11 +818,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       }} />
       {unlinkOpen && editor && <UnlinkDialog links={listLinks(editor)} onClose={() => setUnlinkOpen(false)}
         onPick={(span) => { setUnlinkOpen(false); if (removeLinkAt(editor, span)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }} />}
-      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
-        renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
+      <Menu label="Uredi" tool="convert"
           items={[
           ...edit,
-          ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
@@ -852,7 +843,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (reading.state === "paused") readingOf(editor).resume();
           else readingOf(editor).pause();
         }
-        else if (id === "dictate") dictation?.toggle();
         else if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
@@ -869,7 +859,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
-      }} /></>} />
+      }} />
       {/* Prototype index.html 50: Fraze after the convert menu. */}
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />

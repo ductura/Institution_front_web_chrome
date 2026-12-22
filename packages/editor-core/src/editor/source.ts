@@ -34,6 +34,7 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
+import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
 
 /*
@@ -142,6 +143,8 @@ export type StandaloneSource = (typeof STANDALONE_SOURCES)[number];
 
 /** What the observer saw in the current task. Never a key, text or time. */
 export type SourceObservation = Readonly<{
+  /** PASTE-IZVOR: the source claimed by the clipboard of a trusted paste of this task. */
+  readonly pasted?: PasteClaim;
   /** A trusted keydown of a key the keymap edits with (Enter, Backspace, Delete, Ctrl+B, Ctrl+I). */
   keymapKey: boolean;
   /** A trusted `insertText` whose data was the key of a trusted keydown of the same task. */
@@ -449,7 +452,12 @@ export class SourceObserver {
 
   private clipboard(kind: StandaloneSource, event: Event): false {
     this.touch();
-    if (event.isTrusted) this.seen.clipboard = kind;
+    if (!event.isTrusted) return false;
+    this.seen.clipboard = kind;
+    // Only a paste has a source; a cut or a drop after it in the same task drops the claim.
+    const claim = kind === "paste" ? pasteClaimOf((event as ClipboardEvent).clipboardData) : undefined;
+    if (claim) this.seen.pasted = claim;
+    else delete this.seen.pasted;
     return false;
   }
 
@@ -510,7 +518,8 @@ export function recordWithSource(
   const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || studioImport !== undefined || aiTransfer !== undefined;
   if (standalone) recorder.close();
   const change = changeOf(transactions, source, at);
-  recorder.record(studioImport ? { ...change, studioImport } : aiTransfer ? { ...change, aiTransfer } : change);
+  const paste = source === "paste" ? observation.pasted : undefined;
+  recorder.record(studioImport ? { ...change, studioImport } : aiTransfer ? { ...change, aiTransfer } : paste ? { ...change, paste } : change);
   if (standalone) recorder.close();
   return source;
 }

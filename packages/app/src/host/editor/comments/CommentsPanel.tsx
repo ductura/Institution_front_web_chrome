@@ -10,7 +10,6 @@ import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
-import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useMentorView } from "@/components/editor/experience/mentor-view";
 
@@ -173,27 +172,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  // ED-CIJELI D55: dictation into the new-comment text; stops when the dialog closes.
-  const [dictating, setDictating] = useState(false);
-  const [dictateNote, setDictateNote] = useState<string | null>(null);
-  const stopDictation = useRef<(() => void) | null>(null);
-  const toggleDictation = () => {
-    if (stopDictation.current) { stopDictation.current(); return; }
-    setDictateNote(null);
-    const stop = startDictation(
-      (phrase) => setForm((f) => ({ ...f, text: f.text ? `${f.text} ${phrase}` : phrase })),
-      (reason) => {
-        stopDictation.current = null;
-        if (!alive.current) return;
-        setDictating(false);
-        setDictateNote(reason === "denied" ? t.dictateDenied : reason === "failed" ? t.dictateFailed : null);
-      },
-    );
-    if (stop) { stopDictation.current = stop; setDictating(true); }
-  };
-  useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
-  useEffect(() => () => { stopDictation.current?.(); }, []);
-
   const [stale, setStale] = useState(false);
   const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
   const read = () => updates.current?.refresh();
@@ -754,13 +732,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
-        {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
-        <div className={`${o.flex} ${o.wrap}`}>
-          <button type="button" className={o.quiet} aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
-          {!speechSupport().dictation && <OglNote>{t.dictateOff}</OglNote>}
-          {dictating && <span role="status" className={o.note}>{t.dictateOn}</span>}
-          {dictateNote && <span role="status" className={o.note}>{dictateNote}</span>}
-        </div>
         {role === "teacher" && form.place && (
           <label className={o.check}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /><span>{t.saveAsTemplate}</span></label>
         )}

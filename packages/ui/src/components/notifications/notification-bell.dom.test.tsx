@@ -428,6 +428,23 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     expect(button(`Arhiviraj: ${A}`)).toBeTruthy();
   });
 
+  it.each(["America/New_York", "Europe/London", "Pacific/Auckland"])("says the return time of a snoozed line in Zagreb on a device in %s", async (zone) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-07-01T12:00:00Z") }); // 14:00 in Zagreb
+    try {
+      mountHarness();
+      act(() => button(`Odgodi 1 h: ${A}`).click());
+      await frame();
+      expect(status()).toBe("Odgođeno, vraća se u 15:00.");
+      act(() => button(/^Odgođeno/).click());
+      expect(document.body.textContent).toContain("Vraća se u 15:00");
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
   it("shows an empty note under Odgođeno and takes a snoozed line back with Vrati", () => {
     mountHarness();
     act(() => button(/^Odgođeno/).click());
