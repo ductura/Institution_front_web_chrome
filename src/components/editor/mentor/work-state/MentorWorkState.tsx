@@ -40,11 +40,13 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
 
   useEffect(() => {
     if (!documentId) return;
-    let live = true;
+    // Only the newest read answers: two changes in a row must not end with the older deadline.
+    let turn = 0;
     const off = onWorkMilestonesChanged(documentId, () => {
-      void readMilestones(documentId).then((read) => { if (live && read) setMilestones(read); });
+      const mine = ++turn;
+      void readMilestones(documentId).then((read) => { if (mine === turn && read) setMilestones(read); });
     });
-    return () => { live = false; off(); };
+    return () => { turn = -1; off(); };
   }, [documentId]);
 
   const status = workStatus(submitted, versions);

@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, DatePicker, Dialog, parseHrDate, TextArea } from "@ductura/ui";
+import { Button, DatePicker, Dialog, formatHrDate, parseHrDate, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { notifyWorkMilestonesChanged } from "../../../../../../src/client/work-milestones-changed";
+import { notifyWorkMilestonesChanged, onWorkMilestonesChanged } from "../../../../../../src/client/work-milestones-changed";
 import { LoadAlert } from "../../states/States";
 import { workMilestonesMessages as t } from "./messages.hr";
 import { dueText } from "../../shared/milestone-due";
@@ -33,30 +33,49 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const load = useCallback(async () => {
-    setRead(null);
+  // Only the newest read may answer: a slower, older one would bring back what has changed since.
+  const turn = useRef(0);
+  const reading = useRef(false);
+
+  // `quiet`: a read behind what is shown. The section and any open dialog stay, and a failed read keeps what is shown.
+  const load = useCallback(async (quiet = false) => {
+    const mine = ++turn.current;
+    reading.current = true;
+    const old = () => !alive.current || mine !== turn.current;
+    if (!quiet) setRead(null);
     const result = await readMilestones(call, documentId);
-    if (!alive.current) return;
+    if (old()) return;
     if (result.kind === "ready") {
       setList(result.milestones);
       // The states are read beside the list; when they cannot be read the list stays, without state and buttons.
       const st = await readStates(call, documentId);
-      if (!alive.current) return;
-      setStates(st.kind === "ready" ? st.states : new Map());
+      if (old()) return;
+      if (st.kind === "ready") setStates(st.states);
+      else if (!quiet) setStates(new Map());
       if (st.kind === "signedOut") onSessionEnd?.();
     }
+    reading.current = false;
     if (result.kind === "signedOut") onSessionEnd?.();
-    setRead(result);
+    setRead((now) => quiet && now?.kind === "ready" && result.kind !== "signedOut" ? now : result);
   }, [call, documentId, onSessionEnd]);
   useEffect(() => { setEditing(null); setRevising(null); setNotice(null); void load(); }, [load]);
+  // The "Etape" card of the same page saves the same milestones. A mentoring work has no section here, so nothing to read.
+  const listens = read?.kind !== "none";
+  const refresh = useCallback(() => { void load(true); }, [load]);
+  useEffect(() => (listens ? onWorkMilestonesChanged(documentId, refresh) : undefined), [documentId, listens, refresh]);
+  // After an own save: the others read again; here only when a read already on its way may be older than the save.
+  const saved = () => {
+    if (reading.current) refresh();
+    notifyWorkMilestonesChanged(documentId, refresh);
+  };
 
   // One answer of a review write: saved keeps the new entry; 409 and 404 read again; the rest is a message.
   const afterReview = (result: ReviewResult): boolean => {
     if (result.kind === "saved") {
       setStates((all) => new Map(all).set(result.entry.id.toLowerCase(), result.entry));
       setNotice(null);
-      // The mentor panel and the timeline of the same page keep their own copy of the milestones.
-      notifyWorkMilestonesChanged(documentId);
+      // The "Etape" card, the mentor panel and the timeline of the same page keep their own copy of the milestones.
+      saved();
       return true;
     }
     if (result.kind === "signedOut") onSessionEnd?.();
@@ -109,9 +128,9 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
       {revising !== null && <RevisionDialog key={revising.id} documentId={documentId} call={call} row={revising}
         onClose={() => setRevising(null)} onSessionEnd={onSessionEnd}
         onDone={(result) => { afterReview(result); setRevising(null); }} />}
-      {editing !== null && <DueDialog key={editing.id} documentId={documentId} call={call} row={editing}
+      {editing !== null && <DueDialog key={editing.id} documentId={documentId} call={call} row={rows.find((row) => row.id === editing.id) ?? editing}
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
-        onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}
+        onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); saved(); }}
         onGone={() => { setEditing(null); void load(); }} />}
     </section>
   );
@@ -129,6 +148,20 @@ function DueDialog({ documentId, call, row, onClose, onSaved, onGone, onSessionE
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const today = todayZagreb();
+  // The deadline changed elsewhere while the dialog is open: a day nobody touched follows it, a typed one stays.
+  const [start, setStart] = useState(row.dueDay);
+  const refocus = useRef(false);
+  useEffect(() => {
+    const input = field.current?.querySelector<HTMLInputElement>('input[type="text"]');
+    if (row.dueDay === start || day !== start || !input || input.value !== formatHrDate(start)) return;
+    refocus.current = document.activeElement === input;
+    setStart(row.dueDay);
+    setDay(row.dueDay);
+  }, [row.dueDay, start, day]);
+  useEffect(() => {
+    if (refocus.current) field.current?.querySelector<HTMLInputElement>('input[type="text"]')?.focus();
+    refocus.current = false;
+  }, [start]);
 
   const submit = async () => {
     if (sending.current) return;
@@ -157,7 +190,7 @@ function DueDialog({ documentId, call, row, onClose, onSaved, onGone, onSessionE
         <Button onClick={() => void submit()} busy={busy}>{busy ? t.saving : t.save}</Button>
       </>}>
       <p>{t.explain}</p>
-      <div ref={field}><DatePicker value={day} onChange={setDay} labels={dateLabels} min={today} today={today} /></div>
+      <div ref={field}><DatePicker key={start} value={day} onChange={setDay} labels={dateLabels} min={today} today={today} /></div>
     </Dialog>
   );
 }

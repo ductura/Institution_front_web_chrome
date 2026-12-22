@@ -8,6 +8,7 @@ import { checkPhonePlan } from "./fixtures/phone-plan";
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
+import { stagesHr } from "../../../src/components/editor/mentor/milestones/stages-messages.hr";
 import { mentorWorkHr } from "../../../src/components/editor/mentor/work-state/messages.hr";
 import { consultationHr as printText } from "../../../src/components/teacher/comments/messages.hr";
 import { messagesHr as t } from "../../../src/lib/i18n/messages.hr";
@@ -19,6 +20,7 @@ import { n09Messages as replay } from "../src/host/teacher/n09/messages.hr";
 import { n10Messages as summary } from "../src/host/teacher/n10/messages.hr";
 import { workDigestMessages as digest } from "../src/host/teacher/work-digest/messages.hr";
 import { n12Messages as consultationMessages } from "../src/host/teacher/n12/messages.hr";
+import { workMilestonesMessages as milestonesText } from "../src/host/teacher/work-milestones/messages.hr";
 import { workFrameMessages as frame } from "../src/host/teacher/n06/messages.hr";
 
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
@@ -121,6 +123,58 @@ test("draft replay remains available without entering the submitted reader", asy
   await expect(page).toHaveURL(work + "/reprodukcija");
   await expect(page.getByText(replay.empty)).toBeVisible();
   expect(seen).toContain("/api/v1/evidence/replay");
+});
+
+// Etape, "Stanje rada" and Međurokovi show the same deadline: a save in one is shown in the others without a reload.
+test("a stage's deadline saved in Etape or in Međurokovi is shown everywhere on the page", async ({ page }) => {
+  await fakeServer(page, 200, [], true);
+  const stageId = "00000000-0000-4000-8000-00000000e701";
+  let stage = {
+    id: stageId, title: "Ogledni nacrt", description: "", dueAt: "2099-12-10T22:59:00.000Z", state: "not_submitted",
+    everSubmitted: false, submittedRevisionId: null, submittedAt: null, revisionComment: null, revisionDueAt: null,
+    revisionRequestedAt: null, approvedAt: null, approvalMessage: null,
+  };
+  // work.milestones.* answer with the short entry, work.milestone-states.get and …details.patch with the full one.
+  const short = () => ({ id: stage.id, title: stage.title, description: stage.description, dueAt: stage.dueAt, state: "open" });
+  const saved: unknown[] = [];
+  await page.route(`**/api/v1/works/${documentId}/**`, (route) => {
+    const request = route.request();
+    const rest = new URL(request.url()).pathname.split(`/works/${documentId}/`)[1];
+    if (request.method() === "PATCH" && rest?.startsWith(`milestones/${stageId}`)) {
+      saved.push(request.postDataJSON());
+      stage = { ...stage, ...request.postDataJSON() };
+      return route.fulfill({ json: rest.endsWith("/details") ? stage : short() });
+    }
+    if (rest === "milestones") return route.fulfill({ json: { milestones: [short()] } });
+    if (rest === "milestone-states") return route.fulfill({ json: { milestones: [stage] } });
+    if (rest === "versions") return route.fulfill({ json: { versions: [], nextBeforeRevision: null } });
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(work);
+  await page.locator("#right-tab-review").click();
+  const state = page.getByRole("region", { name: mentorWorkHr.state });
+  const stages = page.locator("details").filter({ has: page.locator("summary", { hasText: stagesHr.heading }) }).last();
+  const deadlines = page.getByRole("region", { name: milestonesText.heading, exact: true });
+  await page.getByText(mentorWorkHr.mentor, { exact: true }).click();
+  await page.getByText(frame.foldTools, { exact: true }).click();
+  await expect(deadlines).toContainText("Rok: 10. 12. 2099.");
+  await stages.locator("summary").first().click();
+
+  await stages.getByRole("button", { name: stagesHr.edit, exact: true }).click();
+  const edit = page.getByRole("dialog");
+  await edit.getByRole("textbox").nth(1).fill("1. 12. 2099. 15:30");
+  await edit.getByRole("button", { name: stagesHr.save, exact: true }).click();
+  await expect(deadlines).toContainText("Rok: 1. 12. 2099.");
+  await expect(state).toContainText("1. pro 2099. 15:30");
+  await edit.getByRole("button", { name: stagesHr.close, exact: true }).click();
+
+  await deadlines.getByRole("button", { name: milestonesText.changeFor(stage.title) }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("20. 12. 2099.");
+  await page.getByRole("dialog").getByRole("button", { name: milestonesText.save, exact: true }).click();
+  await expect(stages).toContainText("20. prosinca 2099. u 23:59");
+  await expect(state).toContainText("20. pro 2099. 23:59");
+  expect(saved).toEqual([{ dueAt: "2099-12-01T14:30:00.000Z" }, { dueAt: "2099-12-20T22:59:00.000Z" }]);
 });
 
 test("teacher opens the submitted text, replay, signed receipt and consultations under the same base", async ({ page }) => {

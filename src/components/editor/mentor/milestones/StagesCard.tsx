@@ -1,13 +1,14 @@
 "use client";
 
 import { Button, DataTable, Details, Dialog, Tag, TextArea, TextField } from "@ductura/ui";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import BankPicker from "../../../../../packages/app/src/host/teacher/comment-bank/BankPicker";
 import type { CommentBankPort } from "../../../../../packages/app/src/host/teacher/comment-bank/model";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 import { zagrebInstant, zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
+import { notifyWorkMilestonesChanged, onWorkMilestonesChanged } from "../../../../client/work-milestones-changed";
 import { inDaysText } from "../days";
 import styles from "./Stages.module.css";
 import { mayDecide, mayDelete, optionalText, approvedCount, stageDot } from "./stage-model";
@@ -39,13 +40,22 @@ export function StagesCard({ mentor, bank, onSessionEnd, ...rest }: MentorAccess
   const [ended, setEnded] = useState(false);
   const endSession = useCallback(() => { setEnded(true); onSessionEnd(); }, [onSessionEnd]);
   const access = { ...rest, onSessionEnd: endSession };
-  const { data, setData, status, retry } = useMentorRead(readStages, access);
+  const { data, setData, status, retry, refresh, saved } = useMentorRead(readStages, access);
   const [decide, setDecide] = useState<{ stage: Stage; kind: "revision" | "approve" } | null>(null);
   const [editing, setEditing] = useState(false);
   const stages = data?.milestones ?? [];
   const heading = data ? t.progress.replace("{approved}", String(approvedCount(stages))).replace("{total}", String(stages.length)) : t.heading;
 
-  const replace = (saved: Stage) => setData((list) => list && { milestones: list.milestones.map((item) => item.id === saved.id ? saved : item) });
+  // The same page shows these milestones elsewhere too (the teacher's milestones section, the mentor panel, the timeline).
+  const { documentId } = rest;
+  useEffect(() => onWorkMilestonesChanged(documentId, refresh), [documentId, refresh]);
+  const store = (next: (stages: readonly Stage[]) => Stage[]) => {
+    setData((list) => list && { milestones: next(list.milestones) });
+    saved();
+    notifyWorkMilestonesChanged(documentId, refresh);
+  };
+  const replace = (stage: Stage) => store((list) => list.map((item) => item.id === stage.id ? stage : item));
+  const drop = (id: string) => store((list) => list.filter((item) => item.id !== id));
 
   if (ended) return null;
 
@@ -75,9 +85,9 @@ export function StagesCard({ mentor, bank, onSessionEnd, ...rest }: MentorAccess
       </li>)}
     </ol>}
     {mentor && status === "ready" && <Button tone="quiet" onClick={() => setEditing(true)}>{t.edit}</Button>}
-    {decide && <DecideDialog {...decide} access={access} bank={bank} onClose={() => setDecide(null)} onSaved={(saved) => { replace(saved); setDecide(null); }} />}
+    {decide && <DecideDialog {...decide} access={access} bank={bank} onClose={() => setDecide(null)} onSaved={(stage) => { replace(stage); setDecide(null); }} />}
     {editing && <EditStages stages={stages} access={access} onClose={() => setEditing(false)}
-      onSaved={replace} onDeleted={(id) => setData((list) => list && { milestones: list.milestones.filter((item) => item.id !== id) })} />}
+      onSaved={replace} onDeleted={drop} />}
   </Details>;
 }
 
@@ -146,10 +156,11 @@ function EditStages({ stages, access, onClose, onSaved, onDeleted }: {
 }) {
   const { run, saving, error, setError } = useAction(access);
   const [confirm, setConfirm] = useState<Stage | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, { title: string; due: string }>>({});
-  const draftOf = (stage: Stage) => drafts[stage.id] ?? { title: stage.title, due: stage.dueAt === null ? "" : zagrebLocalMinute(stage.dueAt) };
+  // Only what was typed is a draft: a field nobody touched follows the stage, so a deadline changed elsewhere is never sent back old.
+  const [drafts, setDrafts] = useState<Record<string, Partial<{ title: string; due: string }>>>({});
+  const draftOf = (stage: Stage) => ({ title: stage.title, due: stage.dueAt === null ? "" : zagrebLocalMinute(stage.dueAt), ...drafts[stage.id] });
   const change = (stage: Stage, part: Partial<{ title: string; due: string }>) => {
-    setDrafts((all) => ({ ...all, [stage.id]: { ...draftOf(stage), ...part } }));
+    setDrafts((all) => ({ ...all, [stage.id]: { ...all[stage.id], ...part } }));
     setError(undefined);
   };
 
@@ -165,7 +176,9 @@ function EditStages({ stages, access, onClose, onSaved, onDeleted }: {
     }
     if (Object.keys(body).length === 0) return;
     const result = await run(() => renameStage(access.documentId, stage.id, body));
-    if (result?.ok && result.body) onSaved(result.body);
+    if (!result?.ok || !result.body) return;
+    setDrafts((all) => ({ ...all, [stage.id]: {} }));
+    onSaved(result.body);
   };
 
   const remove = async (stage: Stage) => {
