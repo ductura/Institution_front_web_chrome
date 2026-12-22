@@ -154,6 +154,49 @@ describe("LegalHolds", () => {
     expect(await violations(el)).toEqual([]);
   });
 
+  it("locks the place form while busy and keeps the entry when it opens again", () => {
+    const el = mount();
+    choose(el, "Vrsta predmeta", "student");
+    type(field(el, "Predmet"), "Ogledni predmet");
+    type(field(el, "Referenca slučaja"), "IZM-2026-002");
+    const render = (busy: boolean) => act(() => root!.render(<LegalHolds labels={labels} state={{ kind: "ready", holds: [] }} onPlace={() => undefined} onRelease={() => undefined} busy={busy} />));
+    const names = ["Vrsta predmeta", "Predmet", "Referenca slučaja"];
+    render(true);
+    expect(names.map((name) => field(el, name).disabled)).toEqual([true, true, true]);
+    render(false);
+    expect(names.map((name) => field(el, name).disabled)).toEqual([false, false, false]);
+    expect(field(el, "Predmet").value).toBe("Ogledni predmet");
+  });
+
+  it.each([[false, "Ogledni predmet"], [true, ""]])("a write that answers %s leaves the subject as \"%s\"", async (placed, left) => {
+    let answer!: (done: boolean) => void;
+    const el = mount({ onPlace: () => new Promise<boolean>((resolve) => { answer = resolve; }) });
+    choose(el, "Vrsta predmeta", "student");
+    type(field(el, "Predmet"), "Ogledni predmet");
+    type(field(el, "Referenca slučaja"), "IZM-2026-002");
+    submit(el.querySelectorAll("form")[0] as HTMLFormElement);
+    expect(field(el, "Predmet").value).toBe("Ogledni predmet");
+    await act(async () => { answer(placed); });
+    expect(field(el, "Predmet").value).toBe(left);
+  });
+
+  it("a write that is rejected keeps the entry and leaves no unhandled error", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      const el = mount({ onPlace: () => Promise.reject(new Error("offline")) });
+      choose(el, "Vrsta predmeta", "student");
+      type(field(el, "Predmet"), "Ogledni predmet");
+      type(field(el, "Referenca slučaja"), "IZM-2026-002");
+      submit(el.querySelectorAll("form")[0] as HTMLFormElement);
+      await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+      expect(["Vrsta predmeta", "Predmet", "Referenca slučaja"].map((name) => field(el, name).value)).toEqual(["student", "Ogledni predmet", "IZM-2026-002"]);
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
   it("does nothing while busy", () => {
     const onPlace = vi.fn();
     const el = mount({ busy: true, onPlace });
