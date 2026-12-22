@@ -9,6 +9,7 @@ import { paletteActions } from "./palette";
 import { appBaseOf, bookmarkPlace } from "./palette-sample-a";
 import { REVISION_ACTION_EVENT } from "../review/revision-action";
 import { SELECTION_ACTION_EVENT } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { useSampleARequest } from "./sample-a-request";
 
 const writable = () => new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: true, content: {
@@ -86,16 +87,31 @@ describe("palette doors of ED-OGL-3a", () => {
     expect(appBaseOf("/student/moji-radovi")).toBe("");
   });
 
-  it("marks the place: the paragraph at the cursor goes to the stash", () => {
+  it("marks the place: asks the toolbar for a bookmark once, and leaves the text and the cursor as they are", () => {
     const editor = writable();
     editor.commands.setTextSelection(3);
-    const heard = vi.fn();
-    document.addEventListener(SELECTION_ACTION_EVENT, heard);
+    const before = editor.state;
+    const stash = vi.fn();
+    const asked: unknown[] = [];
+    const toolbar = (e: Event) => { asked.push((e as CustomEvent).detail); e.preventDefault(); };
+    document.addEventListener(SELECTION_ACTION_EVENT, stash);
     expect(entry(editor, "bookmark").disabled).toBe(false);
+    // Nothing answers without the toolbar.
     expect(bookmarkPlace(editor)).toBe(false);
-    document.removeEventListener(SELECTION_ACTION_EVENT, heard);
-    expect(heard).toHaveBeenCalledTimes(1);
-    expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to)).toBe("Probni tekst.");
+    document.addEventListener("ductura:toolbar-palette-request", toolbar);
+    const withdraw = offerToolbarAction("bookmark");
+    expect(bookmarkPlace(editor)).toBe(true);
+    entry(editor, "bookmark").run?.();
+    vi.runAllTimers();
+    editor.setEditable(false);
+    expect(bookmarkPlace(editor)).toBe(false);
+    withdraw();
+    document.removeEventListener("ductura:toolbar-palette-request", toolbar);
+    document.removeEventListener(SELECTION_ACTION_EVENT, stash);
+    expect(asked).toEqual(["bookmark", "bookmark"]);
+    expect(stash).not.toHaveBeenCalled();
+    expect(editor.state.doc.eq(before.doc)).toBe(true);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
     expect(typeof useSampleARequest).toBe("function");
   });
 });
