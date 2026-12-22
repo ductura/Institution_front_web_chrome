@@ -734,6 +734,8 @@ test('changes: a pull request that touches the contract or its check is strict',
     'src/client/migration-contract-vectors.generated.json', 'src/client/revision-plan-types.generated.ts', 'src/client/č.ts',
     'scripts/server-contract-diff.mjs', 'scripts/schema-accepts.mjs', 'scripts/replay-contracts.mjs', 'scripts/ci/contract-drift.mjs',
     'test/unit/server-contract-diff.test.js', 'test/unit/contract-drift.test.js', '.github/workflows/ci.yml',
+    'scripts/ci/vec-zeleno.mjs', 'test/unit/ci-ok.test.js', 'test/unit/vec-zeleno.test.js',
+    'src/client/a"b.ts', 'src/client/a\\b.ts', 'src/client/a\tb.ts', 'src/client/a\nb.ts',
   ]) {
     assert.equal(strictFor([file]), 'true,true', file);
     assert.equal(strictFor(['docs/x.md', 'packages/app/src/a.tsx', file]), 'true,true', `${file} among others`);
@@ -748,6 +750,10 @@ test('changes: a push, a schedule, a run by hand and a train are strict whatever
   for (const event of ['push', 'schedule', 'workflow_dispatch']) assert.equal(strictFor(['packages/app/src/a.tsx'], { event }), 'true,true', event);
   assert.equal(strictFor(['packages/app/src/a.tsx'], { headRef: 'vlak/web-1' }), 'true,true');
   assert.equal(strictFor(['package.json'], { headRef: 'vlak/web-1' }), 'true,true');
+  assert.equal(strictFor(['packages/app/src/a.tsx'], { headRef: 'claude/arh-vlak-web-4' }), 'true,true');
+  for (const headRef of ['claude/arh-e5-web', 'claude/arh-vlak', 'x/claude/arh-vlak-web-4', 'xvlak/a']) {
+    assert.equal(strictFor(['packages/app/src/a.tsx'], { headRef }), 'true,false', headRef);
+  }
 });
 test('changes: without a list of changed files contract-drift is strict', () => {
   assert.equal(strictFor(['packages/app/src/a.tsx'], { base: false }), 'true,true', 'no base sha');
@@ -756,9 +762,26 @@ test('changes: without a list of changed files contract-drift is strict', () => 
   assert.equal(strictFor(['packages/app/src/a.tsx'], { mergeCommit: true }), 'true,false', 'the merge commit still has the list');
 });
 test('changes: the list of files names both ends of a move', () => {
+  // One git diff, in names(), and both lists (base sha, merge commit) come from it.
   const diffs = changesScript.match(/git [^|)]*diff [^|)]*/g);
-  assert.equal(diffs.length, 2);
-  for (const diff of diffs) assert.match(diff, /--no-renames/, 'a file moved out of src/client/ counts as touched');
+  assert.equal(diffs.length, 1);
+  assert.match(diffs[0], /--no-renames/, 'a file moved out of src/client/ counts as touched');
+  assert.equal(changesScript.match(/files="\$\(/g).length, 2);
+  assert.equal(changesScript.match(/files="\$\(names /g).length, 2);
+});
+// git quotes such a name unless it is asked for -z, and a quoted name matches no path rule.
+test('changes: a name with a quote, a backslash, a tab or a line break keeps its path', () => {
+  for (const name of ['a"b', 'a\\b', 'a\tb', 'a\nb']) {
+    assert.equal(on(changesFor([`src/components/${name}.tsx`])), 'app,test,ui', JSON.stringify(name));
+    assert.equal(on(changesFor([`catalog/${name}.ts`], { mergeCommit: true })), 'test,ui', JSON.stringify(name));
+  }
+});
+// More than a pipe holds (64 KiB) after the one file that decides.
+test('changes: one deciding file at the top of a very long list still counts', () => {
+  const long = Array.from({ length: 1500 }, (_, i) => `docs/${'x'.repeat(200)}${i}.md`);
+  assert.equal(on(changesFor(['.github/dependabot.yml', ...long])), 'app,client,test,ui');
+  assert.equal(on(changesFor(['config/a.json', ...long])), 'test');
+  assert.equal(on(changesFor(long)), '');
 });
 test('ci-ok is red when contract-drift fails, or is skipped although changes turned it on', () => {
   assert.equal(run(needs({ changes: 'success', 'contract-drift': 'success' })).code, 0);

@@ -5,9 +5,10 @@
 // compares the web's contract extract with it (scripts/server-contract-diff.mjs).
 // The server moves without this repository, so a break is not always the fault
 // of the change being checked. The step paths of the job changes decides:
-//   strict  a push, a schedule, a run by hand, a train (vlak/*), a pull request
-//           that touches the contract or this check: a break fails the job, and
-//           so does a spec that cannot be downloaded or compared;
+//   strict  a push, a schedule, a run by hand, a train (vlak/* or
+//           claude/arh-vlak-*), a pull request that touches the contract or
+//           this check: a break fails the job, and so does a spec that cannot
+//           be downloaded or compared;
 //   warn    any other pull request: the same is printed as a warning on the
 //           run, and the job passes.
 // Only the literal "warn" is lenient; an unset or unknown MODE is strict.

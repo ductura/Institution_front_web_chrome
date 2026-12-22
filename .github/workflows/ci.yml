@@ -117,20 +117,23 @@ jobs:
           # not in this depth-2 checkout and the diff fails. HEAD is then still
           # the merge commit, and its first parent is the base it was made on:
           # that diff is exactly this change. Anything else runs every job.
-          if ! files="$(git -c core.quotePath=off diff --no-renames --name-only "$BASE" HEAD 2>/dev/null)"; then
+          # -z gives every name as it is, without quotes; a line break inside a name becomes "?".
+          names() { git diff --no-renames --name-only -z "$@" | tr '\n\0' '?\n'; }
+          if ! files="$(names "$BASE" HEAD 2>/dev/null)"; then
             [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ] || all "diff failed"
-            files="$(git -c core.quotePath=off diff --no-renames --name-only HEAD^1 HEAD)" || all "diff failed"
+            files="$(names HEAD^1 HEAD)" || all "diff failed"
             echo "changes: base sha not in the checkout, diffing the merge commit's first parent"
           fi
           [ -n "$files" ] || all "empty diff"
           hit() { if grep -Eq "$1" <<< "$files"; then echo true; else echo false; fi; }
           # The contract (extract, generated types and vectors, the client) and the check itself.
-          # --no-renames above lists a file moved away from here too, and quotePath keeps a name that is not ASCII readable.
-          strict="$(hit '^(src/client/|scripts/(server-contract-diff|schema-accepts|replay-contracts|ci/contract-drift)\.mjs$|test/unit/(server-contract-diff|contract-drift)\.test\.js$|\.github/workflows/ci\.yml$)')"
-          case "${HEAD_REF:-}" in vlak/*) strict=true ;; esac
+          # ci-ok and vec-zeleno decide whether that check counts, so they belong here too. --no-renames above lists a file moved away from here as well.
+          strict="$(hit '^(src/client/|scripts/(server-contract-diff|schema-accepts|replay-contracts|ci/contract-drift|ci/vec-zeleno)\.mjs$|test/unit/(server-contract-diff|contract-drift|ci-ok|vec-zeleno)\.test\.js$|\.github/workflows/ci\.yml$)')"
+          case "${HEAD_REF:-}" in vlak/*|claude/arh-vlak-*) strict=true ;; esac
           # Root files, .github/, the lockfiles and the workspace file.
           # Root markdown files are documentation: they need no job.
-          if grep -Ev '^[^/]+\.md$' <<< "$files" | grep -Eq '^([^/]+|\.github/.*)$'; then all "root file or .github/"; fi
+          # No pipe into grep -q: it stops reading at the first hit, and pipefail then turns a hit in a long list into a miss.
+          if grep -Eq '^([^/]+|\.github/.*)$' <<< "$(grep -Ev '^[^/]+\.md$' <<< "$files")"; then all "root file or .github/"; fi
           # The root e2e fixtures render packages/app components with the client in
           # src/client, on the Vite server of catalog/, so those paths need `test`.
           t="$(hit '^(packages/|catalog/|src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)')"
@@ -909,8 +912,8 @@ jobs:
   # (the scripts too), and on every push, schedule and run by hand.
   # The server moves without this repository, so an unrelated pull request is
   # not stopped by it: a break fails the job on a push, a schedule, a run by
-  # hand, a train (vlak/*) and a pull request that touches the contract or this
-  # check, and is a warning on any other (contract-strict of the job changes;
+  # hand, a train (vlak/* or claude/arh-vlak-*) and a pull request that touches
+  # the contract or this check, and is a warning on any other (contract-strict of the job changes;
   # anything but a literal "false" is strict). deploy-staging.yml needs a green
   # ci-ok of main, so a break on main stops a deploy too. An earlier green run
   # on the same tree never switches it off (vec-zeleno.mjs). Node from the
