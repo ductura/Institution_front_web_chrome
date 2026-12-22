@@ -116,6 +116,11 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
             {limit < fixes.length && <Button tone="quiet" onClick={() => setLimit((n) => n + 4)}>Prikaži još</Button>}
           </>}
           {check.lines.map((l) => <p key={l.id} data-lekta-result={l.id}><strong>{l.label} · {l.state}</strong><br />{l.detail}</p>)}
+          {check.citation && row("citationFinding", "Pokaži sporni navod u radu", "Označi prvi navod koji odstupa od pravila.", () => {
+            if (editor.isDestroyed || editor.state.doc !== doc || !check.citation) return;
+            editor.chain().setTextSelection(check.citation).scrollIntoView().run();
+            finish();
+          })}
           {check.minimum > 0 && row("sourceCount", "Citirani izvori", `${check.used} od najmanje ${check.minimum} različitih izvora`, () => setView("sources"))}
           {hasRules && check.lines.length === 0 && !check.minimum && <p>Nema dodatnih provjera opsega i poglavlja za ovaj zadatak.</p>}
           {pages.length > 0 && <details className={styles.profile}>

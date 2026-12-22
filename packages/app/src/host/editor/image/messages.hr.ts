@@ -23,8 +23,11 @@ export const imageHostHr = {
   notFound: "Slika nije pronađena.",
   unavailable: "Slika se trenutno ne može prikazati.",
   tooLarge: "Slika je prevelika za prikaz u editoru.",
-  figureTitle: (title: string) => `Slika: ${title}`,
   source: (text: string) => `Izvor: ${text}`,
   altFallback: "Slika u radu",
+  dialogTitle: "Umetni sliku",
+  captionField: "Opis i izvor ispod slike",
+  cancel: "Odustani",
+  insertLabel: "Umetni",
   resizeHandle: "Povucite za promjenu veličine",
 } as const;

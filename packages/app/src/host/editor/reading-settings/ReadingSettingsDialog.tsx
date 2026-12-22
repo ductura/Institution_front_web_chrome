@@ -2,7 +2,8 @@
 
 // WEB-V20-POSTAVKE-DIJALOG: "Prikaz i čitanje", one dialog for the personal reading settings: font of the work's text,
 // reading mode (the controls of WEB-V20-NACIN-CITANJA) and the read-aloud speed. "Zadano" puts all of them back.
-// Everything stays in this browser (localStorage); nothing here reads or writes the document or calls the server.
+// Kept in this browser (localStorage); line width and speed also follow the account (./use-editor-settings.ts). Nothing
+// here reads or writes the document.
 // ED-OGL-7: the sample's `settings()` (tools.js:22), same markup: a `.grid2` of selects, the size range, the density select, the
 // checks, a note and the `.flex.wrap` soft buttons. Our own controls (reading mode, speed) follow the sample's in the same field form.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -20,6 +21,7 @@ import { readingSettingsHr as t } from "./messages.hr";
 import {
   READ_ALOUD_RATE_STEPS, isRateStep, readAloudRate, resetReadAloudRateNow, setReadAloudRate, subscribeReadAloudRate,
 } from "./rate-store";
+import { useEditorSettings } from "./use-editor-settings";
 
 let sharedStore: ReadingStore | null = null;
 /** One store for the page: creating it also puts the saved choice on <html>, so it holds after a refresh. */
@@ -83,6 +85,8 @@ function Pick({ name, value, options, onChange }: { name: string; value: string;
 }
 
 export function ReadingSettingsDialog({ open, onClose, store = readingStore(), view }: { open: boolean; onClose: () => void; store?: ReadingStore; view?: ReadingViewControls }) {
+  // Runs while the toolbar is drawn, open or not: the account's line width and speed reach the sheet.
+  useEditorSettings(store);
   const sheetTheme = useSheetTheme();
   const prefs = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);

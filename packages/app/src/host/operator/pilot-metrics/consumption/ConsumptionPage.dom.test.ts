@@ -5,10 +5,11 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PAGES, type Page } from "../../../../routes";
+import { PAGES, SECURITY_KEY, type Page } from "../../../../routes";
 import { HostContext } from "../../../context";
 import { ConsumptionPage } from "./ConsumptionPage";
 import { usage } from "./fixtures";
+import { consumptionMessages as t } from "./messages.hr";
 import { CONSUMPTION } from "./path";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -105,6 +106,18 @@ describe("Potrošnja po ustanovi", () => {
     expect(text()).not.toContain("Odaberite ustanove");
     await submit("tudja-ustanova");
     expect(text()).toContain("Za pregled potrošnje potreban je pristup");
+  });
+
+  it("403 za sve traži pristup operatera i ključ, s poveznicom na sigurnosni ključ", async () => {
+    stub(() => Response.json({ error: "forbidden" }, { status: 403 }));
+    await mount();
+    await submit("fakultet-a");
+    expect(text()).toContain(t.deniedAll);
+    expect(t.deniedAll).not.toContain("administrator");
+    const key = [...host!.querySelectorAll("a")].find((a) => a.textContent?.includes(t.keyLink));
+    expect(key?.getAttribute("href")).toBe(`/aplikacija${SECURITY_KEY}`);
+    expect(host!.querySelectorAll("tbody tr")).toHaveLength(0);
+    await audit();
   });
 
   it("greška poslužitelja nudi ponovno čitanje koje radi", async () => {

@@ -134,9 +134,10 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
-  /** STUD-2: the faculty card over the panel (the institution, the course; with `href` a link to the student's works); nothing is drawn without a title. */
+  /** STUD-2: the faculty card over the panel. Nothing is drawn without a title. */
   faculty?: {
     title: string; kind?: string; program?: string; href?: string;
+    destination?: "works" | "courses";
     /** Sample `.institution` ("Moji radovi i novi rad"): when given, the card is a button that opens this dialog; `close` shuts it. */
     works?: (close: () => void) => ReactNode;
   } | null;
@@ -315,6 +316,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
     const pos = heading.id ? blockPosition(editor.state.doc, heading.id) : heading.pos;
     if (pos === null) return;
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
+    // In a tab or subpage the chapter panel may not be mounted yet. Reveal its own group first;
+    // the same post-render path then opens the existing panel and supplies a live anchor.
+    if (layout !== "a" && sections.chapter !== undefined) {
+      if (layout === "b") setTab("structure");
+      else setSubPage("structure");
+      setRevealed((old) => ({ id: "chapter", n: (old?.n ?? 0) + 1, chapterAnchor: layout === "b" ? anchor : null }));
+      return;
+    }
     // The chapter sheet is a folded section under the list: open it, or its menu would open out of sight.
     const sheet = anchor.closest("[data-rail-scroll]")?.querySelector<HTMLDetailsElement>("details[data-rail-section=\"chapter\"]");
     if (sheet) openSection(sheet);
@@ -421,7 +430,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   // group's page, a opens the group's row), then the section's own Details opens.
   const scroll = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<string>();
-  const [revealed, setRevealed] = useState<{ id: string; n: number } | null>(null);
+  const [revealed, setRevealed] = useState<{ id: string; n: number; chapterAnchor?: HTMLElement | null } | null>(null);
   useEffect(() => onRevealSection((id) => {
     setTab(groupOf(id));
     setSubPage(groupOf(id));
@@ -432,7 +441,12 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   useEffect(() => {
     if (!revealed) return;
     const section = scroll.current?.querySelector<HTMLDetailsElement>(`details[data-rail-section="${revealed.id}"]`);
-    if (section) openSection(section);
+    if (!section) return;
+    openSection(section);
+    if (revealed.chapterAnchor !== undefined) {
+      const anchor = revealed.chapterAnchor?.isConnected ? revealed.chapterAnchor : section.querySelector<HTMLElement>("summary");
+      requestChapterMenu(undefined, anchor);
+    }
   }, [revealed]);
   // The search icon opens "Traži naslov" and puts the cursor in it.
   useEffect(() => {
@@ -510,9 +524,11 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
   const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
   const facultySub = faculty && leftHr.facultySub(faculty.kind, faculty.program);
+  const destination = messagesHr.shell.nav[faculty?.destination ?? "works"].toLocaleLowerCase("hr");
   const facultyBody = faculty && <>
     <span data-rail-crest="" aria-hidden="true" />
     <span><b>{faculty.title}</b>{facultySub && <small>{facultySub}</small>}</span>
+    {(faculty.works || faculty.href) && <><span className="visually-hidden">, {destination}</span><span data-rail-switch="" aria-hidden="true" /></>}
   </>;
   // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
   const viewRef = useRef<HTMLDetailsElement>(null);
@@ -536,9 +552,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   return <>
     <div data-rail-scroll="" ref={scroll}>
       {faculty && (faculty.works
-        ? <button type="button" data-rail-faculty="" aria-haspopup="dialog" title={leftHr.faculty(faculty.title)} onClick={() => setWorksOpen(true)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></button>
+        ? <button type="button" data-rail-faculty="" aria-haspopup="dialog" title={leftHr.faculty(faculty.title, destination)} onClick={() => setWorksOpen(true)}>{facultyBody}</button>
         : faculty.href
-        ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></a>
+        ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title, destination)}>{facultyBody}</a>
         : <div data-rail-faculty="">{facultyBody}</div>)}
       {faculty?.works && worksOpen && createPortal(faculty.works(() => setWorksOpen(false)), document.body)}
       {layout === "c" && subPage !== null && groups.includes(subPage)

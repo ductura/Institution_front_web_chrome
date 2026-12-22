@@ -53,6 +53,7 @@ export const assignmentFormHr = {
     failed: {
       withdrawal: "Pravilo o povlačenju nije spremljeno na poslužitelju. Zadatak je objavljen; pravilo postavite na stranici zadatka.",
       declaration: "Pravilo o izjavi nije spremljeno na poslužitelju. Zadatak je objavljen; pravilo postavite na stranici zadatka.",
+      declarationMandatory: "Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti. Zadatak je objavljen, a izjava ostaje obavezna.",
       late: "Zabrana predaje nakon roka nije spremljena na poslužitelju. Zadatak je objavljen, a predaja nakon roka zasad je dopuštena.",
     },
     live: {
@@ -63,6 +64,9 @@ export const assignmentFormHr = {
       save: "Spremi pravila predaje",
       saved: "Pravila predaje su spremljena na poslužitelju.",
       notSaved: "Pravila predaje nisu spremljena na poslužitelju. Pokušajte ponovno.",
+      declarationMandatory: "Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti.",
+      othersSaved: "Ostale su izmjene spremljene na poslužitelju.",
+      othersNotSaved: "Ostale izmjene nisu spremljene na poslužitelju. Pokušajte ponovno.",
       unchanged: "Nema izmjena za spremanje.",
       confirmTitle: "Promjena pravila predaje",
       confirmBody: "Ova izmjena mijenja pravila koja su studenti već vidjeli.",

@@ -10,10 +10,10 @@ import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { LinkArrow } from "@ductura/ui";
 
-import { appHref, readTeacherCourses, type TeacherCoursesCall } from "../../../../../src/components/index.ts";
+import { appHref, readTeacherCourses } from "../../../../../src/components/index.ts";
 import { createApi } from "../../../../../src/client/api.ts";
 import { readDeadlineExtensions, readExtensionStudents, recordDeadlineExtension } from "../../../../../src/client/deadline-extensions.ts";
-import { readAssignmentOverview, type TeacherCall } from "../../../../../src/client/teacher-reads.ts";
+import { readAssignmentOverview } from "../../../../../src/client/teacher-reads.ts";
 import { readStudentAccommodations } from "../../../../../src/client/work-accommodation.ts";
 
 import { useHost } from "../context";
@@ -27,7 +27,8 @@ import N17Overview from "./n17/Overview";
 import { joinRows, type N17Port, type N17Read, type RowJoin } from "./n17/model";
 import N13Extensions from "./n13/Extensions";
 import type { N13Port, N13Read } from "./n13/model";
-import { readExtensionSubmissions, type SubmissionsCall } from "./n13/submissions";
+import { readExtensionSubmissions } from "./n13/submissions";
+import { withWorkCodes } from "./anonymous-grading/names";
 
 export type OverviewCall = ReturnType<typeof createApi>;
 /** `?kolegij=` and `?zadatak=` of the page: the overview of one course or one assignment (NZ-2). */
@@ -72,7 +73,7 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
   return {
     async read(): Promise<N17Read> {
       const call = client();
-      const courses = await readTeacherCourses(call as unknown as TeacherCoursesCall);
+      const courses = await readTeacherCourses(call);
       if (courses.kind === "signedOut") return { kind: "signedOut" };
       if (courses.kind !== "ready") return { kind: "unavailable" };
       const one = courses.courses.find((c) => c.id === scope.course);
@@ -88,9 +89,11 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
         const role = roleIn(call, course.id);
         return tasks.map(async (a) => {
           const [overview, byTask, submissions, extensions, cardRole, follow] = await Promise.all([
-            readAssignmentOverview(call as unknown as TeacherCall, a.id), works, submissionsOf(call, a.id), readDeadlineExtensions(call, a.id), role, followUp(call, a.id),
+            readAssignmentOverview(call, a.id), works, submissionsOf(call, a.id), readDeadlineExtensions(call, a.id), role, followUp(call, a.id),
           ]);
           // F4-PM2-R08 (D-50): the accommodation mark of each student's work, after the rows say who is there.
+          // ANON-OCJENJIVANJE-LOGIKA: graded anonymously, a row shows the work's code where the name is left out.
+          const rows = overview.kind === "ready" ? await withWorkCodes(call, a.id, overview.rows) : null;
           const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId) : [];
           let pending: ReturnType<typeof readStudentAccommodations> | undefined;
           const loadMarks = () => pending ??= readStudentAccommodations(call, a.id, ids);
@@ -106,7 +109,7 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
           };
           return {
             assignmentId: a.id, title: a.title, courseName: course.name, courseId: course.id, dueAt: a.dueAt, role: cardRole,
-            rows: overview.kind === "ready" ? joinRows(overview.rows, join, now) : null,
+            rows: rows === null ? null : joinRows(rows, join, now),
             ...(deferred ? { loadMarks } : ids.length > 0 && accommodations === null ? { accommodationsUnavailable: true } : {}),
           };
         });
@@ -137,8 +140,8 @@ const n13Port: N13Port = {
     const client = createApi();
     const [list, students, submissions, courses] = await Promise.all([
       readDeadlineExtensions(client, assignmentId), readExtensionStudents(client, assignmentId),
-      readExtensionSubmissions(createApi() as unknown as SubmissionsCall, assignmentId),
-      readTeacherCourses(createApi() as unknown as TeacherCoursesCall),
+      readExtensionSubmissions(client, assignmentId),
+      readTeacherCourses(client),
     ]);
     if (list.kind === "session-expired") return { kind: "signedOut" };
     const course = courses.kind === "ready" ? courses.courses.find((c) => c.assignments.some((a) => a.id === assignmentId)) : undefined;

@@ -1,0 +1,22 @@
+// LM-N9-WEB: the words of the draft of the defense slides. No word of the PRODUCT §5 vocabulary appears here.
+export const defenseSlidesHr = {
+  title: "Nacrt slajdova",
+  intro: "Složeno iz naslova, pitanja rada, poglavlja i potpoglavlja. To je polazište: prenesite ga u svoju prezentaciju i uredite. Ductura ovdje ne piše ništa novo.",
+  make: "Složi slajdove iz rada",
+  remake: "Složi slajdove ponovno",
+  copy: "Slajdove u međuspremnik",
+  copied: "Nacrt slajdova je u međuspremniku.",
+  copyFailed: "Nacrt nije stavljen u međuspremnik. Označite tekst slajdova i prenesite ga ručno.",
+  failed: "Slajdove trenutačno nije moguće složiti. Rad nije promijenjen.",
+  noChapters: "U radu nema poglavlja (naslov 2. razine), pa nacrt ima samo okvirne slajdove.",
+  shortened: "Skraćeni tekstovi (završavaju s „…”): {n}. Provjerite ih.",
+  omitted: "Slajdovi koji nisu stali u najveći dopušteni broj: {n}.",
+  list: "Slajdovi nacrta",
+  notes: "Bilješka govornika",
+  noTitle: "Naslov rada",
+  agenda: "Sadržaj izlaganja",
+  continued: "{title} (nastavak)",
+  hypotheses: "Hipoteze",
+  limits: "Ograničenja rada i daljnje istraživanje",
+  thanks: "Zahvala i pitanja",
+} as const;

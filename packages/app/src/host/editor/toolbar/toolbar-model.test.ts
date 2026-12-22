@@ -17,6 +17,13 @@ describe("toolbarGroups", () => {
     expect(groups.map((g) => g.id)).toEqual(["history", "block", "text", "blocks"]);
     expect(groups.find((g) => g.id === "block")!.actions).toEqual([]);
   });
+  it.each([[false, "Control+B"], [true, "Meta+B"]] as const)("uses the shared platform in toolbar hints", (mac, shortcut) => {
+    const commands = run();
+    const bold = toolbarGroups(state, commands, mac).flatMap((group) => group.actions).find((action) => action.id === "bold")!;
+    expect(bold.shortcut).toBe(shortcut);
+    bold.onSelect();
+    expect(commands.toggleBold).toHaveBeenCalledOnce();
+  });
   it("makes the style control the sample's button opening Stil odlomka when the host can open it (ED-OGL-12)", () => {
     const commands = { ...run(), openStyle: vi.fn() };
     const block = toolbarGroups(state, commands).find((g) => g.id === "block")!;

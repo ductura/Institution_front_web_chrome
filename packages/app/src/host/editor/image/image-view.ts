@@ -96,7 +96,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const status = document.createElement("p");
   status.setAttribute("data-image-status", "");
   const source = document.createElement("small");
-  dom.append(caption, box, status, source);
+  // As in the sample paper (tools.js putImage): the picture first, its caption under it.
+  dom.append(box, caption, status, source);
   const align = (): DragAlign => (node.attrs.align === "left" || node.attrs.align === "right" ? node.attrs.align : "center");
   const place = () => {
     box.style.marginLeft = align() === "left" ? "0" : "auto"; // right: auto on the left pushes it to the right edge
@@ -203,11 +204,13 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const paint = () => {
     const title = text(node.attrs.title);
     const credit = text(node.attrs.source);
-    caption.textContent = title === "" ? "" : t.figureTitle(title);
+    const alt = text(node.attrs.alt);
+    caption.textContent = title;
     caption.hidden = title === "";
     source.textContent = credit === "" ? "" : t.source(credit);
     source.hidden = credit === "";
-    picture.setAttribute("aria-label", title === "" ? t.altFallback : title);
+    // The sample: aria-label is the alternative text, else the caption, else "Slika".
+    picture.setAttribute("aria-label", alt !== "" ? alt : title !== "" ? title : t.altFallback);
     const id = text(node.attrs.attachmentId);
     const sha = text(node.attrs.attachmentSha256);
     const width = Number(node.attrs.widthPercent);

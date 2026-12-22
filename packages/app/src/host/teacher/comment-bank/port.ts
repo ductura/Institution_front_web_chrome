@@ -6,6 +6,7 @@
 // differ from the ones sent: nothing was published and the list has to be read again.
 import { createApi } from "../../../../../../src/client/api.ts";
 
+import { readShareCourses } from "./courses";
 import { commentBankMessages as text } from "./messages.hr";
 import { isBankCategory } from "./model";
 import type {
@@ -69,8 +70,12 @@ export function draftCommentsPortFor(call: () => Call = () => createApi()): Draf
   };
 }
 
+/** Sharing is sent and shown only when it was named; absent leaves it on the server as it is. */
+const sharingOf = ({ sharedCourseId }: { readonly sharedCourseId?: string | null }) =>
+  (sharedCourseId === undefined ? {} : { sharedCourseId });
+
 const entryOf = (id: string, input: BankInput): BankEntry =>
-  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, category: input.category, body: input.text });
+  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, category: input.category, body: input.text, ...sharingOf(input) });
 
 export function commentBankPortFor(call: () => Call = () => createApi()): CommentBankPort {
   return {
@@ -81,6 +86,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         if (answer.body.entries.some(({ category }) => category != null && !isBankCategory(category))) return { kind: "unavailable" };
         const entries: BankEntry[] = answer.body.entries.map((entry) => ({
           id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, category: entry.category ?? null, body: entry.text,
+          ...sharingOf(entry), ...(entry.mine === undefined ? {} : { mine: entry.mine }),
         }));
         return { kind: "ready", entries };
       } catch {
@@ -99,10 +105,11 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
     },
     async save(input: BankInput): Promise<BankSave> {
       try {
-        const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category } });
+        const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category, ...sharingOf(input) } });
         if (!answer.ok) {
           if (answer.status === 401) return { kind: "signedOut" };
-          // The input was checked before sending, so a 422 means the bank is full.
+          if ("reason" in answer) return { kind: "courseNotTaught" };
+          // The input was checked before sending, so any other 422 means the bank is full.
           if (answer.status === 422) return { kind: "full" };
           return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
         }
@@ -115,18 +122,22 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
     },
     async update(entryId, input: BankInput): Promise<BankUpdate> {
       try {
-        const answer = await call()("teacher.comment-bank-entry.put", { params: { entryId }, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category } });
+        const answer = await call()("teacher.comment-bank-entry.put", { params: { entryId }, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category, ...sharingOf(input) } });
         if (answer.ok) return { kind: "updated", entry: entryOf(entryId, input) };
         if (answer.status === 401) return { kind: "signedOut" };
         // Another teacher's entry and a missing one answer alike (404): it is not there for this teacher.
         if (answer.status === 404) return { kind: "gone" };
+        if ("reason" in answer) return { kind: "courseNotTaught" };
         return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
       } catch {
         return { kind: "unknown" };
       }
     },
+    courses: () => readShareCourses(call()),
   };
 }
 
 export const draftCommentsPort: DraftCommentsPort = draftCommentsPortFor();
 export const commentBankPort: CommentBankPort = commentBankPortFor();
+/** The bank with the entries colleagues shared too: only for a screen that marks whose entry it is (ARH-E7). */
+export const sharedCommentBankPort: CommentBankPort = commentBankPortFor(() => createApi({ sharedBankEntries: true }));

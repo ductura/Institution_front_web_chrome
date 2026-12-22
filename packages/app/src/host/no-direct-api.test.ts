@@ -42,58 +42,14 @@ const REMAINING: readonly { readonly why: string; readonly sites: Readonly<Recor
     },
   },
   {
-    why: "open PRs #2811, #2785, #2776 and #2515 change the file",
+    why: "the notification bell is being changed in an open PR",
     sites: {
       "shell/notifications/ShellNotifications.tsx": 2,
     },
   },
-  {
-    why: "open PRs #2811 and #2788 change the file",
-    sites: {
-      "teacher/overview.tsx": 4,
-    },
-  },
-  {
-    why: "open PR #2469 changes the file",
-    sites: {
-      "teacher/n07/ReceiptPage.tsx": 2,
-    },
-  },
-  {
-    why: "the student pages are converted in their own open PR, #2798",
-    sites: {
-      "student/courses/CoursePage.tsx": 2,
-      "student/courses/CoursesPages.tsx": 2,
-      "student/courses/WorksPage.tsx": 1,
-      "student/courses/announcements.ts": 1,
-      "student/courses/syllabus/port.ts": 1,
-      "student/courses/weekly-plan/port.ts": 1,
-      "student/deadlines-calendar/DeadlinesCalendarPage.tsx": 1,
-      "student/feedback-history/FeedbackHistoryPage.tsx": 2,
-      "student/home/HomePage.tsx": 2,
-      "student/home/WeekPage.tsx": 2,
-      "student/home/next-read.ts": 1,
-      "student/mentorship-request/MentorshipRequestPage.tsx": 3,
-      "student/portfolio/port.ts": 1,
-      "student/work/WorkIndex.tsx": 2,
-      "student/work/frame.tsx": 1,
-      "student/works-dialog/WorksDialog.tsx": 1,
-    },
-  },
-  {
-    why: "the submission pages belong to open PRs #2810, #2811 and #2798",
-    sites: {
-      "student/submission/declaration/attached-count.ts": 1,
-      "student/submission/declaration/step-ports.ts": 3,
-      "student/submission/history/AfterSubmission.tsx": 1,
-      "student/submission/revision/RevisionNotice.tsx": 1,
-      "student/submission/withdraw/WithdrawSubmission.tsx": 1,
-      "student/submission-package/SubmissionPackage.tsx": 1,
-    },
-  },
 ];
 /** The sum over REMAINING. Lower it with every converted site; it never goes up. */
-const MOST_ALLOWED = 51;
+const MOST_ALLOWED = 13;
 const BASELINE: Readonly<Record<string, number>> = Object.assign({}, ...REMAINING.map((group) => group.sites));
 
 describe("no double cast over createApi (ARH-G2)", () => {

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
-import { app, webOrigin } from './stog';
+import { expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { app, demoStudentHome, webOrigin } from './stog';
 
 /**
  * A course, an assignment and an enrolment code of one run (SKP-5): a test that changes a work for
@@ -59,15 +60,57 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
 }
 
 /**
- * The signed-in student enrols with `code` on "Upis", acknowledges the assignment's notice and starts
- * the work; returns its path (/aplikacija/student/radni-prostor/<id>) once the editor can be written in.
+ * A student without a role (`signInUnenrolledStudent`) enters the code on the screen they got after
+ * the sign-in. The enrolment gives the role (O5), and the app goes on to the student's home by itself.
+ */
+export async function enrolFromCodeScreen(student: Page, code: string) {
+  await expect(student).toHaveURL(`${webOrigin}${app('')}`);
+  await student.getByLabel('Kod kolegija').fill(code);
+  await student.getByRole('button', { name: 'Upiši', exact: true }).click();
+  await expect(student).toHaveURL(`${webOrigin}${demoStudentHome}`, { timeout: 30_000 });
+  await expectDemoSession(student, 'student');
+}
+
+/** The first course of a student without a role: the code screen, then the assignment as in `enrolAndStartWork`. */
+export async function enrolFirstCourseAndStartWork(student: Page, code: string, assignmentId: string) {
+  await enrolFromCodeScreen(student, code);
+  await student.goto(app(`/student/zadatak/${assignmentId}`));
+  return acknowledgeAndStartWork(student, assignmentId);
+}
+
+/** Another student, enrolled in a course of their own, for the checks that one student cannot reach another's work. */
+export async function signInOtherStudent(browser: Browser, student: Page) {
+  const context = await browser.newContext({ baseURL: webOrigin });
+  try {
+    const teacher = await context.newPage();
+    await signInThroughPreloader(teacher, 'demo-teacher');
+    const run = randomUUID().slice(0, 8);
+    const { code } = await createFreshAssignment(teacher, {
+      courseName: `Ogledni kolegij drugog studenta ${run}`, title: `Ogledni zadatak drugog studenta ${run}`,
+    });
+    const account = await signInUnenrolledStudent(student);
+    await enrolFromCodeScreen(student, code);
+    return account;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * The signed-in student, already in some course, enrols with `code` on "Upis", acknowledges the
+ * assignment's notice and starts the work; returns its path (/aplikacija/student/radni-prostor/<id>)
+ * once the editor can be written in.
  */
 export async function enrolAndStartWork(student: Page, code: string, assignmentId: string) {
   await student.goto(app('/student/upis-u-kolegij'));
   await student.getByLabel('Kod kolegija').fill(code);
   await student.getByRole('button', { name: 'Upiši', exact: true }).click();
-  // The enrolment leads to the assignment's notice (/zadatak/<id>); the editor opens only after
-  // the student acknowledges what is recorded.
+  // The enrolment leads to the assignment's notice (/zadatak/<id>).
+  return acknowledgeAndStartWork(student, assignmentId);
+}
+
+/** On the assignment's notice: the editor opens only after the student acknowledges what is recorded. */
+async function acknowledgeAndStartWork(student: Page, assignmentId: string) {
   await expect(student).toHaveURL(`${webOrigin}${app(`/student/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
   await student.getByRole('checkbox', { name: /Pročitao\/la sam obavijest/ }).check();
   await student.getByRole('button', { name: 'Potvrdi i otvori editor', exact: true }).click();

@@ -136,6 +136,8 @@ describe("Stanje sustava, sastavnice", () => {
     await mount();
     const labels = [...host!.querySelectorAll("button")].map((b) => b.textContent);
     expect(host!.textContent).toContain(t.backups.unavailable);
+    // OPR-VER-1: the release read fails here too and must not add its own button.
+    expect(host!.textContent).toContain(t.release.unavailable);
     expect(labels.filter((l) => l === t.board.recheck)).toHaveLength(1);
     expect(labels.filter((l) => l === t.retry || l === t.backups.retry)).toHaveLength(0);
     await audit();

@@ -1,3 +1,4 @@
+import { zagrebParts } from "@/components/summary/zagreb-time";
 import type { InstitutionCourse, PersonName, TeacherRoles } from "./reads";
 
 /**
@@ -7,6 +8,11 @@ import type { InstitutionCourse, PersonName, TeacherRoles } from "./reads";
  */
 export function displayName(name: PersonName, unnamed: string): string {
   return name === null ? unnamed : `${name.givenName} ${name.familyName}`;
+}
+
+/** The day of an instant in Zagreb, in the one form the page uses ("1. listopada 2026."). */
+export function dateOf(iso: string): string {
+  return zagrebParts(iso)?.date ?? "";
 }
 
 /** The newest of the institution's own years (the list comes newest first), or the asked one when it is listed. */

@@ -44,7 +44,7 @@ export const teacherGuideHr: Guide = {
           intro: "Nakon objave rok se mijenja samo produljenjem, a svako produljenje se bilježi.",
           steps: [
             "Na „Produljenje roka” odaberite „Jedan student” ili „Svi studenti zadatka”, upišite „Novi rok” i „Razlog”, pa „Zabilježi produljenje”.",
-            "Zahtjeve studenata za produljenje rješavate s „Odobri” ili „Odbij”.",
+            "Zahtjeve studenata za produljenje i kasnu predaju rješavate s „Odobri” ili „Odbij”.",
             "Zapis o produljenju ostaje i kad rok prođe.",
           ],
         },

@@ -201,12 +201,8 @@ async function report(testInfo: TestInfo, file: string, result: Record<string, u
   await testInfo.attach(file, { body: JSON.stringify(result, null, 2), contentType: "application/json" });
 }
 
-for (const { label, paragraphs, file } of [
-  { label: "about 15 000 words", paragraphs: PARAGRAPHS, file: "typing-latency.json" },
-  { label: "more than 30 000 words", paragraphs: PARAGRAPHS_LONG_CHAPTER, file: "typing-latency-30k.json" },
-]) {
-test(`typing on a document of ${label} stays within the main-thread limits`, async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
+/** Opens a document of `paragraphs`, types into its middle in bursts with pauses and reports what it measured to `file`. */
+async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number, file: string) {
   const commits: { at: number; length: number }[] = [];
   const { words } = await openLongDocument(page, commits, paragraphs);
   await startProbe(page);
@@ -260,11 +256,36 @@ test(`typing on a document of ${label} stays within the main-thread limits`, asy
     ["frame gap pause/flush ms", result.frameGapPauseFlushMs],
   ]);
 
+  return { typed, paint, typingTasks, pauseTasks, result };
+}
+
+for (const { label, paragraphs, file } of [
+  { label: "about 15 000 words", paragraphs: PARAGRAPHS, file: "typing-latency.json" },
+  { label: "more than 30 000 words", paragraphs: PARAGRAPHS_LONG_CHAPTER, file: "typing-latency-30k.json" },
+]) {
+test(`typing on a document of ${label} stays within the main-thread limits`, async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const { typed, paint, typingTasks, pauseTasks, result } = await typeAndMeasure(page, testInfo, paragraphs, file);
+
   // Every typed character was measured; the gates are on the main thread (see the header).
   expect(paint.length).toBeGreaterThan(typed * 0.9);
   expect(result.eventTimingSlowEventsProcessingMs.p95).toBeLessThan(LIMIT_P95_PROCESSING_MS);
   expect(Math.max(0, ...typingTasks)).toBeLessThan(LIMIT_LONG_TASK_TYPING_MS);
   expect(Math.max(0, ...pauseTasks)).toBeLessThan(LIMIT_LONG_TASK_PAUSE_MS);
+});
+}
+
+// ED-POB-18 (D-7): the standing benchmark of typing on works of 100, 200 and 300 pages of 300 words. The numbers
+// (keystroke -> paint among them) are reported for every size; what fails the run is the processing of a key.
+const PARAGRAPHS_PER_PAGE = 300 / WORDS_PER_PARAGRAPH;
+const LIMIT_BENCHMARK_P95_MS = 50 * LOCAL;
+
+for (const pages of [100, 200, 300]) {
+test(`benchmark: typing on a work of ${pages} pages`, async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const { typed, paint, result } = await typeAndMeasure(page, testInfo, pages * PARAGRAPHS_PER_PAGE, `typing-benchmark-${pages}.json`);
+  expect(paint.length).toBeGreaterThan(typed * 0.9);
+  expect(result.eventTimingSlowEventsProcessingMs.p95).toBeLessThan(LIMIT_BENCHMARK_P95_MS);
 });
 }
 
@@ -330,8 +351,12 @@ test("inserting an image into a document of about 15 000 words stays within the 
   }), "base64");
   await startProbe(page);
 
-  const start = await pageNow(page);
+  // The picker opens "Umetni sliku"; the measured part starts where the picture is really put in.
   await page.locator("[data-image-picker]").setInputFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: png });
+  const insert = page.getByRole("dialog", { name: "Umetni sliku" }).getByRole("button", { name: "Umetni", exact: true });
+  await expect(insert).toBeVisible();
+  const start = await pageNow(page);
+  await insert.click();
   await expect(editor.locator("figure[data-image]")).toHaveCount(1, { timeout: 30_000 });
   const shown = await pageNow(page);
   await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");

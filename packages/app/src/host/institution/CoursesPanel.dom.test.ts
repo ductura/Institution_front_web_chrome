@@ -75,6 +75,13 @@ async function show() {
     await click(chevron);
     expect(chevron.getAttribute("aria-expanded")).toBe("true");
   }
+  // Daniel 21. 12.: a form opens on request; until then the row shows only its button.
+  expect(host!.querySelector(`section[aria-label^="${g.assignLabel}"], select[aria-label^="${g.assignLabel}"]`)).toBeNull();
+  for (const toggle of [...host!.querySelectorAll("button")].filter((b) => b.textContent === g.createOpen || b.textContent === g.assignOpen)) {
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  }
 }
 
 beforeEach(() => {

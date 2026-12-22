@@ -5,6 +5,8 @@
 // Only a 201 / 200 counts as done; every other answer says what the server said, a broken connection says it is not known.
 import type { ApiCall } from "../../shared/api-call";
 
+import { zagrebInstant, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
+
 export const SUBSTITUTION_STATES = ["pending", "scheduled", "active", "expired", "declined", "ended"] as const;
 export type SubstitutionState = (typeof SUBSTITUTION_STATES)[number];
 export type SubstitutionPart = "mentor" | "substitute" | "student" | "admin";
@@ -98,13 +100,9 @@ export type PeriodCheck =
   | { ok: true; body: { substituteId: string; startsAt: string; endsAt: string } }
   | { ok: false; problem: "substitute" | "period" | "tooLong" };
 
-const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-function localMidnight(day: string): Date | null {
-  const m = DAY.exec(day);
-  if (m === null) return null;
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return date.getFullYear() === Number(m[1]) && date.getMonth() === Number(m[2]) - 1 && date.getDate() === Number(m[3]) ? date : null;
-}
+/** Midnight in Zagreb at the start of a chosen day ("2027-02-01"), wherever the device is; null when it is not a day. */
+const dayStart = (day: string): string | null => zagrebInstant(`${day}T00:00`);
+const dayAfter = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
 /**
  * The period as the server takes it: from the start of the first day (included) to the start of the day after the last
@@ -112,12 +110,13 @@ function localMidnight(day: string): Date | null {
  */
 export function periodBody(input: PeriodInput): PeriodCheck {
   if (!UUID.test(input.substituteId.trim())) return { ok: false, problem: "substitute" };
-  const first = localMidnight(input.from);
-  const last = localMidnight(input.to);
-  if (first === null || last === null || last.getTime() < first.getTime()) return { ok: false, problem: "period" };
-  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
-  if (Math.round((end.getTime() - first.getTime()) / DAY_MS) > SUBSTITUTION_MAX_DAYS) return { ok: false, problem: "tooLong" };
-  return { ok: true, body: { substituteId: input.substituteId.trim().toLowerCase(), startsAt: first.toISOString(), endsAt: end.toISOString() } };
+  const startsAt = dayStart(input.from);
+  if (startsAt === null || dayStart(input.to) === null || input.to < input.from) return { ok: false, problem: "period" };
+  const endsAt = dayStart(dayAfter(input.to));
+  if (endsAt === null) return { ok: false, problem: "period" };
+  // Rounded: a period over a clock change is an hour shorter or longer than its days.
+  if (Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / DAY_MS) > SUBSTITUTION_MAX_DAYS) return { ok: false, problem: "tooLong" };
+  return { ok: true, body: { substituteId: input.substituteId.trim().toLowerCase(), startsAt, endsAt } };
 }
 
 /** mentorship.substitution.post. Never throws. */
@@ -173,10 +172,13 @@ export function fullName(name: SubstitutionName): string | null {
   return text === "" ? null : text;
 }
 
-const dayOf = (date: Date): string => `${date.getDate()}. ${date.getMonth() + 1}. ${date.getFullYear()}.`;
+const dayOf = (epochMs: number): string => {
+  const at = zagrebWall(epochMs);
+  return `${at.day}. ${at.month}. ${at.year}.`;
+};
 /** "1. 2. 2027. – 28. 2. 2027.": the end is excluded on the wire, so the last day shown is the day before it. */
 export function periodText(startsAt: string, endsAt: string): string {
-  const start = new Date(startsAt);
-  const end = new Date(Date.parse(endsAt) - 1);
-  return Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ? "" : `${dayOf(start)} – ${dayOf(end < start ? start : end)}`;
+  const start = Date.parse(startsAt);
+  const end = Date.parse(endsAt) - 1;
+  return Number.isNaN(start) || Number.isNaN(end) ? "" : `${dayOf(start)} – ${dayOf(Math.max(start, end))}`;
 }

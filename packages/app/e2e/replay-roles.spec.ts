@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures/test";
 import { buildRecordV4, typeAtV4, V4_DOCUMENT_ID, V4_START_JCS } from "../../../src/client/replay-record/replay-record-v4.fixture";
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
+import { me } from "./fixtures/me";
 
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 const courseId = "00000000-0000-4000-8000-0000000000e1";
@@ -20,7 +21,7 @@ for (const role of ["student", "teacher"] as const) {
     const record = await buildRecordV4([[typeAtV4(1, "Sintetična"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Još jedna.")]]);
     const profile = vectors.find(v => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
     await page.route("**/api/v1/me", r => r.fulfill({ json: role === "teacher" ? { ...profile, roles: [role] }
-      : { role, institution: { displayName: "Sintetični fakultet" } } }));
+      : me({ roles: [role], institution: { displayName: "Sintetični fakultet" } }) }));
     await page.route("**/api/v1/student/assignments", r => r.fulfill({ json: {
       courses: [{ id: courseId, name: courseName, assignments: [{ id: assignmentId, title, dueAt, noticeFirst: false }] }],
     } }));

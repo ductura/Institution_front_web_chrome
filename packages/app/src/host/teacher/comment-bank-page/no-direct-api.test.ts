@@ -15,6 +15,6 @@ describe("no direct API in the comment bank page", () => {
   it("the route page mounts the page over the real port", () => {
     const route = readFileSync(join(DIR, "../../../../app/(host)/nastavnik/banka-komentara/page.tsx"), "utf8");
     expect(route).toContain("BankPageRoot");
-    expect(readFileSync(join(DIR, "BankPageRoot.tsx"), "utf8")).toContain("commentBankPort");
+    expect(readFileSync(join(DIR, "BankPageRoot.tsx"), "utf8")).toContain("sharedCommentBankPort");
   });
 });

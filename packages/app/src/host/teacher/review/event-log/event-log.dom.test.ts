@@ -40,9 +40,16 @@ async function signedReceipt(headHash: string): Promise<ReceiptRead> {
 describe("Zapisnik događaja", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
-  const settle = async () => { for (let i = 0; i < 12; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+  // Waits for the state itself, not for a set number of turns: the read and the checks take longer on a loaded machine.
+  const settle = async (el: HTMLElement) => {
+    const deadline = Date.now() + 4_000;
+    while (el.querySelector<HTMLElement>('[data-part="event-log"]')?.dataset.state === "loading") {
+      if (Date.now() > deadline) throw new Error("The event log is still loading after 4 s.");
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    }
+  };
 
-  const mount = async (answers: EventLogRead[] | (() => Promise<EventLogRead>)) => {
+  const mount = async (answers: EventLogRead[] | (() => Promise<EventLogRead>), { pending = false } = {}) => {
     const calls: string[] = [];
     const call: EventLogCall = typeof answers === "function" ? answers
       : async (documentId) => { calls.push(documentId); return answers[Math.min(calls.length - 1, answers.length - 1)]!; };
@@ -50,7 +57,7 @@ describe("Zapisnik događaja", () => {
     document.body.append(el);
     root = createRoot(el);
     await act(async () => { root!.render(h(EventLogSection, { documentId: DOC, call })); });
-    await settle();
+    if (!pending) await settle(el);
     return { el, calls, part: () => el.querySelector<HTMLElement>('[data-part="event-log"]')! };
   };
 
@@ -69,6 +76,13 @@ describe("Zapisnik događaja", () => {
     expect(rows[0]?.textContent).toContain(t.sources.editor);
     expect(el.textContent).toContain("nije dokaz autorstva");
     expect(el.textContent).not.toMatch(/%|vjerojatn|sumnj|neobičn|umjetn/i);
+  });
+
+  it("a slow read is waited for, however many turns it takes", async () => {
+    const r = record(1);
+    const read: EventLogRead = { kind: "ready", segments: r.segments, head: r.head, receipt: { kind: "none" } };
+    const { part } = await mount(() => new Promise((resolve) => setTimeout(() => resolve(read), 100)));
+    expect(part().dataset.state).toBe("ready");
   });
 
   it("an intact chain without a signed receipt is never called verified", async () => {
@@ -101,7 +115,7 @@ describe("Zapisnik događaja", () => {
     expect(el.textContent).not.toContain(t.empty);
     expect(el.textContent).not.toContain(t.verified);
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click(); });
-    await settle();
+    await settle(el);
     expect(calls).toHaveLength(2);
     expect(part().dataset.state).toBe("ready");
   });
@@ -119,7 +133,7 @@ describe("Zapisnik događaja", () => {
     const out = await mount([{ kind: "signedOut" }]);
     expect(out.el.querySelector('[role="alert"]')?.textContent).toBe(t.signedOut);
     act(() => root?.unmount());
-    const pending = await mount(() => new Promise<EventLogRead>(() => {}));
+    const pending = await mount(() => new Promise<EventLogRead>(() => {}), { pending: true });
     expect(pending.part().dataset.state).toBe("loading");
     expect(pending.el.textContent).not.toContain(t.empty);
   });
