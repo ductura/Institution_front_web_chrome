@@ -105,6 +105,8 @@
   /* The sample's full-width sheet (mobile.css 40-43). ogl-dialog.module.css asks for it, but packages/ui's wide sheet outweighs it. */
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> div > .stage) { width: 100%; }
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> div > .stage) > header + div { padding: 15px 17px 8px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> div > .stage) > header + div + div { padding: 8px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> div > .stage) > header + div + div > button:first-child { font-size: 13.76px; padding-inline: 7px; }
 }
 @media (max-width: 480px) {
   .shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
