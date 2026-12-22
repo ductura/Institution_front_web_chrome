@@ -495,6 +495,7 @@ export const interviewSuggestEn: InterviewSuggestMessages = {
   notFound: "The work was not found.",
   failed: "The suggestion is not available right now. Try again or add a question yourself.",
   saveFailed: "The question was not saved on the server. Try again.",
+  saveUnconfirmed: "It is not confirmed whether the question was saved on the server. Check the list of questions before you try again.",
 };
 
 export const publishedAssessmentEn = {

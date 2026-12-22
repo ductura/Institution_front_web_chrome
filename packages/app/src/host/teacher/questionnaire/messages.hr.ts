@@ -36,6 +36,7 @@ export const questionnaireMessages = {
   stateConflict: "Stanje upitnika već je promijenjeno. Popis je ponovno učitan.",
   saved: "Upitnik je spremljen na poslužitelju.",
   saveUnavailable: "Spremanje nije uspjelo. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li promjena spremljena na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   saveInvalid: "Poslužitelj je odbio upitnik. Provjerite pitanja i pokušajte ponovno.",
   savedUnreadable: "Promjena je poslana, ali popis se nije mogao ponovno učitati.",
   saving: "Spremam…",

@@ -44,7 +44,7 @@ export default function SuggestQuestions({ port, documentId, keep }: Props) {
     const out = await keep(d.text.trim()).catch((): InterviewOutcome<never> => ({ kind: "unavailable" }));
     // Success is shown only after the server confirms (B-6); a failure keeps the draft as the teacher wrote it.
     if (out.kind === "ok") { drop(d.id); setNotice(m.saved); return; }
-    setNotice(out.kind === "signedOut" ? null : m.saveFailed);
+    setNotice(out.kind === "signedOut" ? null : out.kind === "unavailable" ? m.saveUnconfirmed : m.saveFailed);
   };
 
   return (
