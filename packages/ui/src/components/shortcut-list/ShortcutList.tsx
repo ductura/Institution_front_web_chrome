@@ -34,7 +34,7 @@ export function ShortcutList({ groups, headingLevel = 3, emptyText = "Nema preč
               <li key={item.id} className={styles.row}>
                 <span>{item.label}</span>
                 <span>
-                  <kbd className={styles.kbd} aria-hidden="true">{item.keys}</kbd>
+                  <kbd className={styles.kbd} aria-hidden="true" title={item.keys.includes("⌘") ? spokenKeys(item.keys) : undefined}>{item.keys}</kbd>
                   <span className={styles.hidden}>{spokenKeys(item.keys)}</span>
                 </span>
               </li>
@@ -53,7 +53,6 @@ export function ShortcutListDialog({ open, onClose, groups, headingLevel, emptyT
   return (
     <Dialog open={open} title="Prečaci" onClose={onClose}
       actions={<Button tone="quiet" onClick={onClose}>Zatvori</Button>}>
-      <p className={styles.note}>Na Macu umjesto Ctrl vrijedi Cmd.</p>
       <div className={styles.scroll} tabIndex={0} role="region" aria-label="Popis prečaca">
         <ShortcutList groups={groups} headingLevel={headingLevel} emptyText={emptyText} />
       </div>

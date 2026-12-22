@@ -6,6 +6,8 @@ import { OglInfoBox, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { appHref } from "@/components/shell/nav";
 import { DEFAULT_STAMP } from "../../settings/region/region";
 import { useHost } from "../../context";
+import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { noticeLines } from "../publish/notice-preview";
 import { WORK_TYPES } from "../work/review/model";
 import { revisionDueText, type Facts } from "./model";
@@ -78,28 +80,53 @@ function guide(submitted: boolean) {
   ];
 }
 
-function shortcuts(submitted: boolean) {
+type ShortcutRow = readonly [label: string, detail: string];
+
+function shortcuts(submitted: boolean): readonly ShortcutRow[] {
+  const roleRows: readonly ShortcutRow[] = submitted ? [
+    ["Mod + K", "Pronađi u radu"],
+    ["Alt K", "Kriteriji, ako su dostupni"],
+    ["Alt G", "Radna ocjena, ako je dostupna"],
+  ] : [
+    ["Mod + \\", "Sadržaj rada"],
+    ["Mod + Shift + \\", "Desna ploča"],
+    ["Mod + .", "Uključi ili isključi fokus"],
+  ];
   return [
-    ...(submitted ? [
-      ["Ctrl / ⌘ K", "Pronađi u radu"],
-      ["Alt K", "Kriteriji, ako su dostupni"],
-      ["Alt G", "Radna ocjena, ako je dostupna"],
-    ] : [
-      ["Ctrl / ⌘ \\", "Sadržaj rada"],
-      ["Ctrl / ⌘ Shift \\", "Desna ploča"],
-      ["Ctrl / ⌘ .", "Uključi ili isključi fokus"],
-    ]),
-    ["? ili Ctrl / ⌘ + /", "Tipkovni prečaci izvan polja za unos"],
+    ...roleRows,
+    ["?", "Tipkovni prečaci dok je fokus na gumbu Mentorski alati"],
+    ["Mod + /", "Tipkovni prečaci izvan polja za unos"],
     ["Esc", "Zatvori dijalog ili izađi iz fokusa"],
   ];
+}
+
+function CommandKey() {
+  return <span role="img" aria-label="Command" title="Command">⌘</span>;
+}
+
+function ShortcutKey({ label, platform }: { label: string; platform: ShortcutPlatform }) {
+  if (!label.startsWith("Mod")) return label;
+  const suffix = label.slice(3);
+  if (platform === "windows") return <>Ctrl{suffix}</>;
+  if (platform === "macos") return <><CommandKey />{suffix}</>;
+  return <>Ctrl / <CommandKey />{suffix}</>;
+}
+
+function ShortcutHelp({ submitted }: { submitted: boolean }) {
+  const platform = useShortcutPlatform();
+  return <dl className={s.shortcutRows}>
+    {shortcuts(submitted).map(([label, detail]) => <div key={label}>
+      <dt><ShortcutKey label={label} platform={platform} /></dt><dd>{detail}</dd>
+    </div>)}
+  </dl>;
 }
 
 export function MentorHelp({ topic, submitted, facts }: Props) {
   if (topic === "instructions" || topic === "requirements") {
     return <Assignment key={facts.assignmentId} facts={facts} topic={topic} />;
   }
+  if (topic === "shortcuts") return <ShortcutHelp submitted={submitted} />;
   return <div className={s.content}>
-    {(topic === "guide" ? guide(submitted) : shortcuts(submitted)).map(([label, detail]) =>
-      <OglInfoBox key={label} title={label}>{detail}</OglInfoBox>)}
+    {guide(submitted).map(([label, detail]) => <OglInfoBox key={label} title={label}>{detail}</OglInfoBox>)}
   </div>;
 }

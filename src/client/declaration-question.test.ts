@@ -54,9 +54,10 @@ function answeringServer(start: State) {
   });
 }
 
+type Draftable = Parameters<typeof nextDraft>[0];
+const as = (s: State) => s as unknown as Draftable;
+
 describe("the answer in a draft (NF-3 PR-20)", () => {
-  type Draftable = Parameters<typeof nextDraft>[0];
-  const as = (s: State) => s as unknown as Draftable;
 
   it("leaves the field out without an answer, as before PR-20", () => {
     expect(nextDraft(as(STATE), {})).not.toHaveProperty("questionAnswer");
@@ -81,6 +82,29 @@ describe("the answer in a draft (NF-3 PR-20)", () => {
     expect(nextDraft(as({ ...STATE, questionAnswer: ANSWER }), { questionAnswer: null })).toMatchObject({ questionAnswer: null });
     const body = nextDraft(as(STATE), { questionAnswer: { questionId: QUESTION.questionId, text: "Ogledni odgovor." } });
     expect(matchesSchema(PUT_SCHEMA, body)).toBe(true);
+  });
+});
+
+describe("the reflection beside the declaration (ZEL-IZJAVA-REFLEKSIJA-WEB)", () => {
+  const TEXT = "Ogledna refleksija.";
+
+  it("a write carries a held reflection on and sends none when the server gives none", () => {
+    const body = nextDraft(as({ ...STATE, reflection: TEXT } as State), { confirm: true });
+    expect(body).toMatchObject({ confirm: true, reflection: TEXT });
+    expect(matchesSchema(PUT_SCHEMA, body)).toBe(true);
+    // The server before SRV #1795 refuses the unknown key, so it is left out; null is no reflection either.
+    expect(nextDraft(as(STATE), { confirm: true })).not.toHaveProperty("reflection");
+    expect(nextDraft(as({ ...STATE, reflection: null } as State), { confirm: true })).not.toHaveProperty("reflection");
+  });
+
+  it("the student and the teacher read the declaration without the field, with null and with a text", async () => {
+    const target = { teacherTarget: () => ({ assignmentId: ASSIGNMENT, studentId: ASSIGNMENT }) };
+    for (const extra of [{}, { reflection: null }, { reflection: TEXT }]) {
+      const student = server(() => json(200, { ...STATE, ...extra }));
+      expect(await createDeclarationStepPorts(student.call).statement.read(ASSIGNMENT)).toMatchObject({ kind: "ready", question: QUESTION });
+      const teacher = server(() => json(200, { state: "none", payload: null, declarationSha256: null, ...extra }));
+      expect(await createDeclarationPort(teacher.call, target).readTeacher("s-1")).toEqual({ kind: "pending" });
+    }
   });
 });
 

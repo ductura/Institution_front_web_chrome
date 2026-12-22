@@ -649,6 +649,13 @@
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > span { display: block; }
 /* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
 :root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(calc(100vh / var(--editor-scale, 1)) - 16px); }
+/* In the drawer the sheet is part of the panel: no frame of its own, the drawer's full width, and the drawer scrolls it. */
+:root[data-editor-look] dialog[data-drawer-side="left"] [role="dialog"]:has(> [data-chapter-sheet]) {
+  inline-size: 100%; min-inline-size: 0; max-inline-size: none; max-block-size: none; overflow: visible; padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+}
+:root[data-editor-look] dialog[data-drawer-side="left"] [data-chapter-sheet] { inline-size: 100%; min-inline-size: 0; }
+:root[data-editor-look] dialog[data-drawer-side="left"] [data-chapter-sheet] > p:first-child { position: static; margin: 0 0 4px; padding-inline: 9px; background: none; }
 
 /* Editor dorada, part 2 (light theme): the paper, the canvas and the edges were nearly one colour (sheet on canvas 1.08:1,
    lines 1.25 to 1.5:1). Only the editor: the canvas is darker and the bars' and cards' lines reach 3:1 on the chrome. The
@@ -958,4 +965,12 @@
 }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-align][data-indent] {
   margin-inline-start: calc(var(--pg-w) * 0.635 / 21 * var(--paragraph-step));
+}
+
+/* Top-level draft paragraphs match the sample's manual hyphenation on screen.
+   Keep nested content, paged sheets and printed output unchanged. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > [data-sheet-theme]:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not([data-submitted-text] *, [data-submitted-editor] *) {
+    hyphens: manual;
+  }
 }

@@ -7,10 +7,12 @@ import { listRevisionRequests, type RevisionListOutcome, type RevisionRequest } 
 import { acceptBody, reopenBody, withdrawBody, type RevisionBody } from "./model";
 
 export type ActionOutcome = "ok" | "signedOut" | "forbidden" | "conflict" | "invalid" | "unavailable";
+/** "unconfirmed": no answer that proves the return was or was not written (lost answer, 5xx). */
+export type CreateOutcome = ActionOutcome | "unconfirmed";
 
 export type RevisionPort = {
   list(documentId: string, current: () => boolean): Promise<RevisionListOutcome>;
-  create(documentId: string, body: RevisionBody & { expectedSubmissionId: string }): Promise<ActionOutcome>;
+  create(documentId: string, body: RevisionBody & { expectedSubmissionId: string }): Promise<CreateOutcome>;
   accept(request: RevisionRequest): Promise<ActionOutcome>;
   reopen(request: RevisionRequest): Promise<ActionOutcome>;
   withdraw(request: RevisionRequest): Promise<ActionOutcome>;
@@ -29,7 +31,8 @@ async function send(action: "accept" | "reopen" | "withdraw", body: object | nul
   }
 }
 
-function outcomeOf(status: number | null): ActionOutcome {
+function outcomeOf(status: number | null): CreateOutcome {
+  if (status === null || status >= 500) return "unconfirmed";
   return status === 200 ? "ok" : status === 401 ? "signedOut" : status === 403 ? "forbidden" : status === 409 ? "conflict" : "unavailable";
 }
 

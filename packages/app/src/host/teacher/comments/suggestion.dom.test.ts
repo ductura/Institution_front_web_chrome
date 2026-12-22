@@ -5,21 +5,25 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CommentThread, SuggestionCommentOutcome } from "@/client/comments";
+import type { CommentThread, ReplyOutcome, SuggestionCommentOutcome } from "@/client/comments";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { PlanContext } from "../n06/PlanContext";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import { teacherCommentsMessages as t } from "./messages.hr";
+import { commentDrafts, type CommentDrafts } from "./comment-drafts";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
 const calls = vi.hoisted(() => ({
+  reply: vi.fn<(...args: unknown[]) => Promise<ReplyOutcome>>(),
+  change: vi.fn<(...args: unknown[]) => Promise<ReplyOutcome>>(),
   suggestion: vi.fn<(...args: unknown[]) => Promise<SuggestionCommentOutcome>>(),
   revision: vi.fn<(...args: unknown[]) => Promise<SuggestionCommentOutcome>>(),
 }));
 vi.mock("@/client/comments", async (original) => ({
   ...(await original<typeof import("@/client/comments")>()),
+  replyComment: calls.reply, changeThreadState: calls.change,
   createSuggestionComment: calls.suggestion,
   createRevisionComment: calls.revision,
 }));
@@ -35,9 +39,13 @@ const S = "cccccccc-0000-4000-8000-000000000001";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ replayHref, missing = false, draft = ANCHOR, revision = 3, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+const render = async ({ documentId = "d1", forms, replayHref, missing = false, draft = ANCHOR, revision = 3, commentState, refreshRevision, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+  documentId?: string;
+  forms?: CommentDrafts;
   replayHref?: string;
   revision?: number | null;
+  commentState?: import("@/client/shown-versions").CommentState;
+  refreshRevision?: () => void;
   omitCreated?: (threadId: string) => void;
   missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
@@ -45,9 +53,9 @@ const render = async ({ replayHref, missing = false, draft = ANCHOR, revision = 
   root ??= createRoot(host);
   await act(async () => {
     const panel = createElement(TeacherCommentsPanel, {
-      documentId: "d1", replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
+      documentId, forms, replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
         { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
-      ], draft, revision,
+      ], draft, revision, commentState, refreshRevision,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
     });
     root!.render(omitCreated ? createElement(PlanContext.Provider,
@@ -77,7 +85,7 @@ const submit = () => [...form().querySelectorAll("button")].find((b) => b.getAtt
 const send = async () => { await act(async () => { submit().click(); }); };
 const alert = () => form().querySelector("[role=alert]")?.textContent ?? null;
 
-beforeEach(() => { calls.suggestion.mockReset(); calls.revision.mockReset(); });
+beforeEach(() => { calls.reply.mockReset(); calls.change.mockReset(); calls.suggestion.mockReset(); calls.revision.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
@@ -95,6 +103,9 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
     await render({ revision: 4, onDraftDone: done });
     expect(field(t.newLabel).value).toBe("Pojasnite odabir.");
     expect(category().value).toBe("must");
+    expect(calls.revision).not.toHaveBeenCalled();
+    expect(submit().disabled).toBe(true);
+    await act(async () => [...form().querySelectorAll("button")].find(b => b.textContent === t.confirmVersion(4))!.click());
     expect(calls.revision).not.toHaveBeenCalled();
     await send();
     expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odabir.", ANCHOR, 4,
@@ -284,6 +295,26 @@ describe("the comment button without a marked passage", () => {
     expect(field(t.wholeLabel).value).toBe("");
   });
 
+  it("keeps an unbound proposal visible and never sends just the comment by accident", async () => {
+    await render({ draft: null });
+    await open();
+    await chooseParagraph();
+    await type(t.wholeLabel, "Novo pojašnjenje.");
+    await type(t.suggestion.label, "Novi navod");
+    await act(async () => {
+      const select = form().querySelector("select")!;
+      select.value = "";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(calls.revision).not.toHaveBeenCalled();
+    expect(field(t.suggestion.label).value).toBe("Novi navod");
+    await chooseParagraph();
+    expect(field(t.suggestion.label).value).toBe("Novi navod");
+    expect(submit().disabled).toBe(false);
+  });
+
   it("can pick a paragraph and binds a verified fragment while trimming surrounding spaces", async () => {
     calls.revision.mockResolvedValue("ok");
     await render({ draft: null });
@@ -366,5 +397,186 @@ describe("the comment button without a marked passage", () => {
     expect(form().textContent).toContain(t.missingSelection);
     await send();
     expect(calls.revision).not.toHaveBeenCalled();
+  });
+});
+
+it.each([true, false])("preserves the form and rechecks the revision without resending after conflict, proposal %s", async proposal => {
+  const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false };
+  const refreshRevision = vi.fn();
+  const call = proposal ? calls.suggestion : calls.revision;
+  call.mockResolvedValue("conflict");
+  await render({ commentState, refreshRevision });
+  await type(t.newLabel, "Pojasnite.");
+  if (proposal) await type(t.suggestion.label, "Zamjena");
+  await send();
+  expect(call).toHaveBeenCalledOnce();
+  expect(call.mock.calls[0]?.at(-1)).toEqual({ commentState });
+  expect(refreshRevision).toHaveBeenCalledOnce();
+  expect(alert()).toBe(proposal ? t.suggestion.errors.conflict : t.changedRevision);
+  await render({ revision: null });
+  expect(field(t.newLabel).value).toBe("Pojasnite.");
+  if (proposal) expect(field(t.suggestion.label).value).toBe("Zamjena");
+  expect(call).toHaveBeenCalledOnce();
+});
+
+describe("work-scoped comment drafts", () => {
+  const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false };
+  const leave = () => act(async () => { root!.render(null); });
+  const open = () => act(async () => host!.querySelector<HTMLButtonElement>("[data-new-comment]")!.click());
+
+  it("does not adopt a revision received after the first keystroke", async () => {
+    const forms = commentDrafts("d1");
+    await render({ forms, revision: null });
+    await type(t.newLabel, "Pojasnite.");
+    await render({ forms, commentState });
+    expect(submit().disabled).toBe(true);
+    expect(form().textContent).toContain(t.confirmVersion(3));
+  });
+
+  it("keeps the proposal through pending and requires confirmation before using a new revision", async () => {
+    const forms = commentDrafts("d1");
+    await render({ forms, commentState });
+    await type(t.newLabel, "Pojasnite.");
+    await type(t.suggestion.label, "Zamjena");
+    await chooseKind("must");
+    await leave();
+    await render({ forms, revision: null });
+    expect(submit().disabled).toBe(true);
+    const changed = { ...commentState, revision: 4, submitted: true };
+    await render({ forms, revision: 4, commentState: changed });
+    expect(field(t.newLabel).value).toBe("Pojasnite.");
+    expect(field(t.suggestion.label).value).toBe("Zamjena");
+    expect(category().value).toBe("must");
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    const confirm = [...form().querySelectorAll("button")].find(button => button.textContent === t.confirmVersion(4))!;
+    await act(async () => confirm.click());
+    expect(calls.suggestion).not.toHaveBeenCalled();
+    calls.suggestion.mockResolvedValue("ok");
+    await send();
+    expect(calls.suggestion).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite.", ANCHOR, 4, "Zamjena",
+      expect.any(Function), { commentState: changed }, undefined, "must");
+    await leave();
+    await render({ forms, revision: 4, commentState: changed });
+    expect(field(t.newLabel).value).toBe("");
+  });
+
+  const card = (forms: CommentDrafts, id: string, state: "open" | "resolved" = "open") =>
+    render({ forms, draft: null, placed: [{ pending: false, range: null, thread: {
+      id, number: 1, state, revision: 3, anchor: null,
+      comments: [{ id: "c1", role: "teacher", isOwn: true, body: "Izvor", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
+    } as CommentThread }] });
+  const click = (text: string) => act(async () => {
+    [...host!.querySelectorAll("button")].find(button => button.textContent?.trim() === text)!.click();
+  });
+
+  it("retains replies through resolve, reopen and replacement by a different thread with the same number", async () => {
+    const forms = commentDrafts("d1");
+    calls.change.mockResolvedValue("ok");
+    await card(forms, "t1");
+    await click(t.reply);
+    await type(t.replyLabel, "Još pišem.");
+    await click(t.cancel);
+    await click(t.resolve);
+    await card(forms, "t1", "resolved");
+    await click(t.filters.resolved + "1");
+    await click(t.reopen);
+    expect(calls.change).toHaveBeenCalledTimes(2);
+    await leave();
+    await card(forms, "t2");
+    expect(field(t.replyLabel).value).toBe("");
+    await card(forms, "t1");
+    expect(field(t.replyLabel).value).toBe("Još pišem.");
+    expect(calls.reply).not.toHaveBeenCalled();
+  });
+
+  it("locks a sending reply across remounts and clears it only on a confirmed reply", async () => {
+    const forms = commentDrafts("d1");
+    let finish!: (value: ReplyOutcome) => void;
+    calls.reply.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce("ok");
+    await card(forms, "t1");
+    await click(t.reply);
+    await type(t.replyLabel, "Još pišem.");
+    await send();
+    await leave();
+    await card(forms, "t1");
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(calls.reply).toHaveBeenCalledOnce();
+    await act(async () => finish("unavailable"));
+    expect(field(t.replyLabel).value).toBe("Još pišem.");
+    await send();
+    expect(calls.reply).toHaveBeenCalledTimes(2);
+    expect(field(t.replyLabel).value).toBe("");
+  });
+
+  it("keeps the whole-work dialog open across layout changes until dismissed or sent", async () => {
+    const forms = commentDrafts("d1");
+    const mount = () => render({ forms, draft: null });
+    await mount();
+    await open();
+    await type(t.wholeLabel, "Pojasnite uvod.");
+    await leave();
+    await mount();
+    expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
+    await act(async () => form().querySelector<HTMLButtonElement>(`[aria-label="${t.close}"]`)!.click());
+    await leave();
+    await mount();
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(calls.revision).not.toHaveBeenCalled();
+    await open();
+    expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
+    calls.revision.mockResolvedValue("ok");
+    await send();
+    await leave();
+    await mount();
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(calls.revision).toHaveBeenCalledOnce();
+    await open();
+    expect(field(t.wholeLabel).value).toBe("");
+  });
+
+  it("keeps a picked paragraph separate from a selection and refuses another document or new session", async () => {
+    const forms = commentDrafts("d1");
+    await render({ forms, draft: null });
+    await open();
+    await type(t.wholeLabel, "Za cijeli rad.");
+    await act(async () => {
+      const field = form().querySelector("select")!;
+      field.value = S;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await type(t.suggestion.label, "Novi tekst");
+    await leave();
+    await render({ forms });
+    expect(field(t.newLabel).value).toBe("");
+    await type(t.newLabel, "Za izbor.");
+    await render({ forms, documentId: "d2" });
+    expect(field(t.newLabel).value).toBe("");
+    await render({ forms: commentDrafts("d1") });
+    expect(field(t.newLabel).value).toBe("");
+    await render({ forms, draft: null });
+    await open();
+    expect(field(t.wholeLabel).value).toBe("Za cijeli rad.");
+    expect(field(t.suggestion.label).value).toBe("Novi tekst");
+    expect(form().querySelector("select")!.value).toBe(S);
+    expect(calls.suggestion).not.toHaveBeenCalled();
+  });
+
+  it("locks a remounted form until its original request resolves, preserving the rejected body", async () => {
+    const forms = commentDrafts("d1");
+    let finish!: (value: SuggestionCommentOutcome) => void;
+    calls.revision.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await render({ forms });
+    await type(t.newLabel, "Prva skica.");
+    await send();
+    await leave();
+    await render({ forms });
+    expect(submit().disabled).toBe(true);
+    await send();
+    await act(async () => finish("unavailable"));
+    expect(calls.revision).toHaveBeenCalledOnce();
+    expect(field(t.newLabel).value).toBe("Prva skica.");
+    expect(submit().disabled).toBe(false);
   });
 });

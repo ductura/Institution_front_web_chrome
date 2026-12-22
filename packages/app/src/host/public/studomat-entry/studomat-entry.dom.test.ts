@@ -18,12 +18,17 @@ let root: Root | null = null;
 let el: HTMLElement | null = null;
 const assign = vi.fn();
 
+// The whole contract body: the session read refuses a partial one.
+const profile = (role: string | null) => ({
+  institution: { slug: "izm", displayName: null }, roles: [role], displayName: null, journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+});
+
 async function mount(status: number, role: string | null, query: string) {
   search = query;
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: unknown) => {
     calls.push(String(input instanceof URL ? input.pathname : input));
-    return new Response(status === 200 ? JSON.stringify({ role }) : "", { status, headers: { "content-type": "application/json" } });
+    return new Response(status === 200 ? JSON.stringify(profile(role)) : "", { status, headers: { "content-type": "application/json" } });
   });
   Object.defineProperty(globalThis, "location", { value: { origin: "http://localhost", assign, pathname: "/aplikacija/ulaz/studomat" }, configurable: true });
   el = document.createElement("div");

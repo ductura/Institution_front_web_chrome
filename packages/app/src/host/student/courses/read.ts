@@ -1,5 +1,6 @@
 // WEB-2103: one read of student.assignments.get (and, for E-4, the work states) with
 // the A-3 fields (groups, workType, mentor) the shared MyCourse type does not carry.
+import type { ApiCall } from "../../shared/api-call";
 import { createApi } from "../../../../../../src/client/api";
 import type { MyAssignment } from "../read/assignments";
 import type { Semester } from "./enrollments";
@@ -23,14 +24,7 @@ export type CoursesRead =
   | { kind: "unavailable" };
 
 type Result<B> = { ok: true; status: 200; body: B } | { ok: false; status: number };
-export type CoursesCall = {
-  (id: "student.assignments.get", input: { params: undefined; query: undefined; body: undefined }): Promise<Result<{ courses: Course[] }>>;
-  (id: "student.assignment-work.get", input: { params: undefined; query: undefined; body: undefined }):
-    Promise<Result<{ assignments: { assignmentId: string; workState: WorkState }[] }>>;
-  /** SRV#701: one list for all rows; an assignment not yet submitted has both fields null. */
-  (id: "student.assignment-submissions.get", input: { params: undefined; query: undefined; body: undefined }):
-    Promise<Result<{ assignments: { assignmentId: string; submittedAt: string | null; afterDeadline: boolean | null }[] }>>;
-};
+export type CoursesCall = ApiCall<"student.assignments.get" | "student.assignment-work.get" | "student.assignment-submissions.get">;
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 

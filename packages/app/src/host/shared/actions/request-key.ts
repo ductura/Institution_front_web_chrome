@@ -49,7 +49,7 @@ function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
 export function useRequestKey(operation: string, content: unknown) {
   const latest = useRef({ operation, content });
   useEffect(() => { latest.current = { operation, content }; });
-  return useCallback(async <R extends AnyAnswer>(write: (requestKey: string) => Promise<R>, options?: OutcomeOptions): Promise<WriteOutcome<R>> => {
+  return useCallback(async <R extends AnyAnswer>(write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> => {
     const now = latest.current;
     const slot = take(now.operation, now.content);
     const outcome = await settleWrite(() => write(slot.key), options);

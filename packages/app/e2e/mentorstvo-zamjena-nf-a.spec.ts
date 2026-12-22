@@ -4,6 +4,7 @@
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { substitutionText as t } from "../src/host/teacher/mentorships/messages.hr";
+import { me } from "./fixtures/me";
 
 const TODAY = "2026-12-01T12:00:00+01:00";
 const M1 = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2b01";
@@ -14,11 +15,14 @@ const WORKS = [{
   mentorshipId: M1, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-a", student: { givenName: "Student", familyName: "A" }, title: "Ogledni rad o gradu",
   workType: "bachelor_thesis", workState: "in_progress",
 }];
+// Midnights in Zagreb (UTC+1 in winter), wherever the runner is: 1 February and, excluded, 1 March 2027.
+const FROM = "2027-01-31T23:00:00.000Z";
+const UNTIL = "2027-02-28T23:00:00.000Z";
 const row = (part: string, status: string) => ({
   substitutionId: SUBSTITUTION, part, mentorshipId: M1, assignmentId: part === "substitute" ? ASSIGNMENT : null, studentId: null,
   workType: "bachelor_thesis", mentorId: "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2b98", mentorName: { givenName: "Marija", familyName: "Mentorić" },
   substituteId: SUBSTITUTE, substituteName: { givenName: "Petar", familyName: "Primjerni" },
-  startsAt: new Date(2027, 1, 1).toISOString(), endsAt: new Date(2027, 2, 1).toISOString(), status,
+  startsAt: FROM, endsAt: UNTIL, status,
   proposedAt: "2026-12-01T10:00:00.000Z", decidedAt: null, endedAt: null,
 });
 
@@ -28,7 +32,7 @@ async function serve(page: Page, role: "teacher" | "student", state: { rows: unk
   const sent: Sent[] = [];
   await page.clock.setFixedTime(new Date(TODAY));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
+    json: me({ roles: [role], institution: { displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/teacher/mentorships", (route) => route.fulfill({ json: { works: WORKS } }));
   await page.route("**/api/v1/teacher/mentorship-requests", (route) => route.fulfill({ json: { requests: [] } }));
@@ -78,7 +82,7 @@ for (const width of [1280, 390]) {
     await expect(mine).toContainText("1. 2. 2027. – 28. 2. 2027.");
     expect(sent).toEqual([{
       path: `/api/v1/mentorships/${M1}/substitutions`,
-      body: { substituteId: SUBSTITUTE, startsAt: new Date(2027, 1, 1).toISOString(), endsAt: new Date(2027, 2, 1).toISOString() },
+      body: { substituteId: SUBSTITUTE, startsAt: FROM, endsAt: UNTIL },
     }]);
 
     await mine.getByRole("button", { name: t.mine.endFor("Student A") }).click();

@@ -47,8 +47,12 @@ function passage(root: HTMLElement | null) {
       parts.push(piece.toString());
     }
   }
-  const current = start ?? visibleParagraph(root, blocks) ?? blocks[0];
-  return { selection: parts.join("\n").trim(), paragraph: current?.textContent?.trim() ?? "" };
+  const selectionText = parts.join("\n").trim();
+  const selectedParagraph = start?.textContent?.trim();
+  if (selectedParagraph) return { selection: selectionText, paragraph: selectedParagraph };
+  const readable = blocks.filter(block => block.textContent?.trim());
+  const current = visibleParagraph(root, readable) ?? readable[0];
+  return { selection: selectionText, paragraph: current?.textContent?.trim() ?? "" };
 }
 
 export function TeacherReadAloud({ manuscript, className }: { manuscript: RefObject<HTMLElement | null>; className?: string }) {

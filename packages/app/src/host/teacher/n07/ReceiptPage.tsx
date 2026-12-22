@@ -1,7 +1,8 @@
 "use client";
 
 import { Button, Card, Details, LinkArrow, PageFrame, PageState } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { readTeacherConfirmationCode } from "@/client/confirmation-code";
@@ -15,6 +16,7 @@ import { downloadBlob } from "@/components/editor/EarlierDraft";
 import { useHost } from "../../context";
 import AiDeclarationSection from "../ai-declaration/AiDeclarationSection";
 import { MentorAttachments } from "../../editor/attachments";
+import { MentorDrawings } from "../../editor/drawings";
 import { FallbackPanel, PreSubmitPanel } from "../pre-submit/PreSubmitPanel";
 import { showFallback } from "../pre-submit/model";
 import { RevisionSection } from "../revision";
@@ -101,15 +103,71 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
   const [attempt, setAttempt] = useState(0);
   const [input, setInput] = useState<ReceiptInput>(null);
   const toasts = useTeacherToasts();
+  const readEpoch = useRef(0);
+  const pdfEpoch = useRef(0);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const retry = useCallback(() => {
+    readEpoch.current++;
+    pdfEpoch.current++;
+    setInput(null);
+    setPdfBusy(false);
+    setAttempt(n => n + 1);
+  }, []);
   useEffect(() => {
+    if (document.hidden) return;
     let active = true;
-    void readTeacherWorkReceipt(documentId, () => active && current()).then((read) => {
-      if (!active || !current()) return;
+    const epoch = readEpoch.current;
+    const reading = () => active && readEpoch.current === epoch && current();
+    void readTeacherWorkReceipt(documentId, reading).then((read) => {
+      if (!reading()) return;
       if (read.kind === "signedOut") goToSignIn(here);
       setInput(read);
     });
     return () => { active = false; };
   }, [documentId, here, attempt, current]);
+
+  // Back may restore the DOM without mounting the page again. A receipt may
+  // have been superseded or the same work returned while we were away.
+  useEffect(() => {
+    let hidden = document.hidden;
+    let cached = false;
+    const suspend = () => {
+      readEpoch.current++;
+      pdfEpoch.current++;
+      // The browser can freeze before React's next render; cache only the
+      // loading shell, not the old signed receipt or its actions.
+      flushSync(() => {
+        setInput(null);
+        setPdfBusy(false);
+      });
+    };
+    const visibility = () => {
+      const resumed = hidden && !document.hidden;
+      hidden = document.hidden;
+      if (hidden) suspend();
+      if (resumed && !cached) retry();
+    };
+    const leaving = (event: PageTransitionEvent) => {
+      cached = event.persisted;
+      suspend();
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      cached = false;
+      hidden = document.hidden;
+      suspend();
+      if (!hidden) retry();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", leaving);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      pdfEpoch.current++;
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", leaving);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [retry, documentId]);
 
   // P-D1: a practice assignment is never graded; the receipt says so calmly (no error, no grade action).
   const [practice, setPractice] = useState(false);
@@ -120,18 +178,18 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
     return () => { active = false; };
   }, [documentId, current]);
 
-  const retry = () => { setInput(null); setAttempt((n) => n + 1); };
   const copy = (hex: string) => {
     void navigator.clipboard.writeText(hex)
       .then(() => toasts.show(text.copied), () => toasts.show(text.copyFailed, "error"));
   };
-  const [pdfBusy, setPdfBusy] = useState(false);
   const savePdf = async () => {
-    if (pdfBusy) return;
+    if (pdfBusy || document.hidden) return;
+    const epoch = ++pdfEpoch.current;
     setPdfBusy(true);
     const outcome = await loadPdf(documentId);
+    if (epoch !== pdfEpoch.current) return;
     setPdfBusy(false);
-    if (!current()) return;
+    if (!current() || document.hidden) return;
     if (outcome.kind === "session-expired") return goToSignIn(here);
     if (outcome.kind === "notFound") return toasts.show(text.pdfNotFound, "error");
     if (outcome.kind === "failed") return toasts.show(text.pdfFailed, "error");
@@ -177,6 +235,9 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
       {/* WEB-PRILOZI-ISTR: the research attachments of the work and the package fixed by the submission. */}
       {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
         <MentorAttachments assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
+      {/* WEB-PRILOG-CRTEZ-VERZIJE: the technical drawings of the work with their versions. */}
+      {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
+        <MentorDrawings assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
       {full && (
         <Card level={2} title={text.actions}>
           <div className={stack.acts}>

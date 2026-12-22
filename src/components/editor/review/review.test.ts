@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { knownCheckIds, runChecks, sentencesOf, withAdvice } from "./checks";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
-import { readReviewDoc, reviewDocOf, type BlockInput } from "./model";
+import { findingRange, readReviewDoc, reviewDocOf, type BlockInput } from "./model";
 import { inScope, validScope } from "./scope";
 import { readRehearsal } from "../submission-rehearsal/rehearsal-model";
 import { numbersWithoutSource } from "../../../../packages/app/src/host/editor/right/pregled-tools";
@@ -288,6 +288,25 @@ describe("reading the editor document", () => {
       paragraph: { group: "block", content: "inline*", attrs: { nodeId: { default: null } } },
     },
   });
+  it("selects repeated findings independently after a native citation and rejects stale text", () => {
+    const block = schema.node("paragraph", { nodeId: "p1" }, [
+      schema.node("citation"), schema.text(" Uvijek [izvor] pa [izvor]."),
+    ]);
+    const doc = schema.node("doc", null, [block]);
+    const hits = runChecks(readReviewDoc(doc), ["hole"]);
+    expect(hits).toHaveLength(2);
+    const first = findingRange(block, 0, hits[0]!)!;
+    const second = findingRange(block, 0, hits[1]!)!;
+    expect(doc.textBetween(first.from, first.to)).toBe("[izvor]");
+    expect(doc.textBetween(second.from, second.to)).toBe("[izvor]");
+    expect(second.from).toBeGreaterThan(first.to);
+    const changed = schema.node("paragraph", { nodeId: "p1" }, [schema.text("Drugi tekst.")]);
+    expect(findingRange(changed, 0, hits[1]!)).toBeNull();
+    const advice = runChecks(readReviewDoc(doc), ["short"])[0]!;
+    expect(findingRange(block, 0, { ...advice, excerpt: "[izvor]" })).toBeNull();
+    expect(findingRange(block, 0, { ...advice, excerpt: "Uvijek" })).toEqual({ from: 3, to: 9 });
+  });
+
   it("reads headings, text, citations and positions as the editor holds them", () => {
     const doc = schema.node("doc", null, [
       schema.node("heading", { level: 1, nodeId: "h1" }, [schema.text("Uvod")]),

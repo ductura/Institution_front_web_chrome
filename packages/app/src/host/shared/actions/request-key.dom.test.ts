@@ -114,3 +114,14 @@ it("another session never gets the key, and nothing of the content is stored in 
   observeSession(localStorage, "session-b", 2);
   expect(await attempt("lost")).not.toBe(first);
 });
+
+it("keeps the key when the answer is not the expected one", async () => {
+  open({ a: 1 });
+  const used: string[] = [];
+  const once = (expected: boolean) => send(async (key) => { used.push(key); return yes; }, { expected: () => expected });
+  expect((await once(false)).kind).toBe("unconfirmed");
+  expect((await once(true)).kind).toBe("done");
+  await once(true);
+  expect(used[1]).toBe(used[0]);
+  expect(used[2]).not.toBe(used[0]);
+});

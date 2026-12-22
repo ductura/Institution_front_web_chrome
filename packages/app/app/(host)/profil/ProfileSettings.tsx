@@ -11,6 +11,7 @@ import { useHost } from "../../../src/host/context";
 import { useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 import { StudentSettingsLinks, StudentSettingsSection } from "../../../src/host/settings/profile/StudentSettingsLinks";
+import { CalendarFeedSettings } from "../../../src/host/settings/calendar/CalendarFeedSettings";
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
 import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
 import { RegionSettings } from "../../../src/host/settings/region/RegionSettings";
@@ -59,6 +60,9 @@ export function ProfileSettings({ notifications }: { notifications?: Notificatio
 
         {/* POST-WEB-ZADANI-PRIKAZI-IZGLED: the page after sign-in and the default views of the lists. */}
         {section("postavke-prikazi", <ViewDefaultsSettings role={role} />)}
+
+        {/* STU-KALENDAR-VEZA-WEB: the standing calendar link; students only. */}
+        {student ? section("postavke-kalendar", <CalendarFeedSettings />) : null}
 
         {/* POST-WEB-NASTAVNIK-ZADANO-IZGLED: the teacher's defaults for a new assignment, the review and notices. */}
         {role === "teacher" ? <TeachingDefaultsSettings /> : null}

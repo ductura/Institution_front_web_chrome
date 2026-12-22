@@ -7,7 +7,7 @@ import { LOCALE_KEY } from "../../../i18n/interface-locale";
 import { LocaleProvider } from "../../../i18n/LocaleProvider";
 import { appMessagesEn, appMessagesHr } from "../../../i18n/catalogue";
 import { ActionResult, ConfirmAction } from "./ActionResult";
-import { useActionList, type ActionList, type ListRead } from "./action-list";
+import { useActionList, type ActionList, type ActionTexts, type ListRead } from "./action-list";
 import { settleWrite, type AnyAnswer } from "./write-outcome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,6 +21,8 @@ let writes: Waiting<AnyAnswer>[];
 let actions: ActionList<string[]>;
 let root: Root;
 let host: HTMLElement;
+let words: ActionTexts;
+let cancelLabel: string | undefined;
 
 const defer = <T,>(into: Waiting<T>[]) => () => new Promise<T>((resolve, reject) => { into.push({ resolve, reject }); });
 const say = { done: "Uklonjeno.", refused: ({ status }: { status: number }) => (status === 409 ? "Netko je već uklonio stavku." : undefined) };
@@ -30,16 +32,17 @@ function Page() {
   const [note, setNote] = useState("");
   const list = useActionList(() => defer(reads)());
   actions = list;
-  const write = () => list.act(() => settleWrite(defer(writes)), say);
+  const write = () => list.act(() => settleWrite(defer(writes)), words);
   return createElement("main", null,
     createElement(ActionResult, { actions: list, hold: open }),
     list.list.kind === "ok" ? createElement("section", null,
       createElement("ul", null, list.list.value.map((item) => createElement("li", { key: item }, item))),
       createElement("input", { defaultValue: "", "aria-label": "Unos" }),
+      createElement("input", { key: list.formKey, id: "draft", defaultValue: list.list.value[0] }),
       createElement("button", { id: "direct", onClick: () => void write() }, "Izravno"),
       createElement("button", { id: "opener", onClick: () => setOpen(true) }, "Ukloni")) : createElement("p", { id: "state" }, list.list.kind),
     createElement(ConfirmAction, {
-      actions: list, open, title: "Ukloniti?", confirmLabel: "Potvrdi", refused: say.refused, onConfirm: write, onClose: () => setOpen(false),
+      actions: list, open, title: "Ukloniti?", confirmLabel: "Potvrdi", cancelLabel, refused: say.refused, onConfirm: write, onClose: () => setOpen(false),
       children: createElement("input", { "aria-label": "Razlog", value: note, onChange: (e: { target: { value: string } }) => setNote(e.target.value) }),
     }));
 }
@@ -60,7 +63,7 @@ async function mount(locale: "hr" | "en" = "hr") {
   window.localStorage.setItem(LOCALE_KEY, locale);
   await act(async () => { root.render(createElement(LocaleProvider, { children: createElement(Page) })); });
 }
-beforeEach(() => { reads = []; writes = []; host = document.body.appendChild(document.createElement("div")); root = createRoot(host); });
+beforeEach(() => { words = say; cancelLabel = undefined; reads = []; writes = []; host = document.body.appendChild(document.createElement("div")); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 describe("the list", () => {
@@ -82,6 +85,34 @@ describe("the list", () => {
     await read(ok("b"));
     expect(items()).toEqual(["b"]);
     expect(main().textContent).not.toContain(t.stale);
+    expect(focusText()).toBe(`Uklonjeno. ${t.reloaded}`);
+  });
+
+  it("keeps the success through every manual refresh, also a failed one", async () => {
+    await mount();
+    await read(ok("a"));
+    await press(host.querySelector<HTMLElement>("#direct"));
+    await write(yes);
+    await read({ kind: "unavailable" });
+    await press(button(t.reload));
+    await read({ kind: "unavailable" });
+    expect(focusText()).toContain(t.reload);
+    expect(main().textContent).toContain("Uklonjeno.");
+    for (const value of ["b", "c"]) {
+      await act(async () => { void actions.check(); });
+      await read(ok(value));
+      expect(focusText()).toBe(`Uklonjeno. ${t.reloaded}`);
+    }
+  });
+
+  it("says only the refresh when the last action was refused", async () => {
+    await mount();
+    await read(ok("a"));
+    await press(host.querySelector<HTMLElement>("#direct"));
+    await write(no(409));
+    await read({ kind: "unavailable" });
+    await press(button(t.reload));
+    await read(ok("b"));
     expect(focusText()).toBe(t.reloaded);
   });
 
@@ -132,6 +163,54 @@ describe("the list", () => {
   });
 });
 
+describe("a form keyed by formKey", () => {
+  const draft = () => host.querySelector<HTMLInputElement>("#draft") as HTMLInputElement;
+  async function typeAndSend(answer: AnyAnswer | "lost") {
+    await mount();
+    await read(ok("a"));
+    draft().value = "moj unos";
+    await press(host.querySelector<HTMLElement>("#direct"));
+    await write(answer);
+    expect(draft().value).toBe("moj unos");
+  }
+
+  it("starts from what the server holds once the refresh after a success arrives", async () => {
+    await typeAndSend(yes);
+    await read(ok("s poslužitelja"));
+    expect(draft().value).toBe("s poslužitelja");
+    draft().value = "nov unos";
+    act(() => { void actions.refresh(); });
+    await read(ok("c"));
+    expect(draft().value).toBe("nov unos");
+  });
+
+  it.each([["409", no(409)], ["404", no(404)], ["a lost answer", "lost"]] as const)("keeps the input after %s, also when the refresh brings newer data", async (_, answer) => {
+    await typeAndSend(answer);
+    await read(ok("tuđe"));
+    expect(items()).toEqual(["tuđe"]);
+    expect(draft().value).toBe("moj unos");
+  });
+
+  it("keeps the input when the refresh after a success fails, and does not take it away at a later refresh", async () => {
+    await typeAndSend(yes);
+    await read({ kind: "unavailable" });
+    draft().value = "nastavak";
+    await press(button(t.reload));
+    await read(ok("s poslužitelja"));
+    expect(items()).toEqual(["s poslužitelja"]);
+    expect(draft().value).toBe("nastavak");
+  });
+
+  it("starts again also when a newer refresh overtakes the one after the success", async () => {
+    await typeAndSend(yes);
+    act(() => { void actions.refresh(); });
+    await read(ok("prvi"));
+    expect(draft().value).toBe("moj unos");
+    await read(ok("drugi"));
+    expect(draft().value).toBe("drugi");
+  });
+});
+
 describe("a write whose answer was lost", () => {
   async function lose() {
     await mount();
@@ -176,6 +255,48 @@ describe("a write whose answer was lost", () => {
   });
 });
 
+describe("the page's own words", () => {
+  async function send(answer: AnyAnswer | "lost") {
+    await mount();
+    await read(ok("a"));
+    await press(host.querySelector<HTMLElement>("#direct"));
+    await write(answer);
+  }
+  const alert = () => host.querySelector("[role=alert]");
+
+  it("builds the success from what the server answered", async () => {
+    words = { done: (result) => `Uklonjeno: ${(result as { removed?: number }).removed}.` };
+    await send({ ok: true, removed: 3 } as AnyAnswer);
+    expect(focusText()).toBe("Uklonjeno: 3.");
+    expect(alert()).toBeNull();
+  });
+
+  it("does not claim a success it cannot read from the answer", async () => {
+    words = { done: (result) => (result as unknown as { body: { name: string } }).body.name };
+    await send(yes);
+    expect(focusText()).toBe(t.unconfirmed);
+    await press(host.querySelector<HTMLElement>("#direct"));
+    expect(writes).toHaveLength(1);
+  });
+
+  it("says an unknown outcome in the page's words, as an alert", async () => {
+    words = { unconfirmed: "Ne znamo je li pozivnica poslana. Provjerite popis." };
+    await send("lost");
+    expect(alert()).toBe(document.activeElement);
+    expect(alert()?.textContent).toBe("Ne znamo je li pozivnica poslana. Provjerite popis.");
+  });
+
+  it("says a refusal as an alert, and a success after it as a new message that is not one", async () => {
+    await send(no(422));
+    expect(alert()?.textContent).toBe(t.refused.invalid);
+    await press(host.querySelector<HTMLElement>("#direct"));
+    expect(alert()).toBeNull();
+    await write(yes);
+    expect(focusText()).toBe("Uklonjeno.");
+    expect(alert()).toBeNull();
+  });
+});
+
 describe("ConfirmAction", () => {
   const dialog = () => host.querySelector("dialog");
   async function confirmWith(answer: AnyAnswer | "lost") {
@@ -204,6 +325,17 @@ describe("ConfirmAction", () => {
     expect(document.activeElement?.id).toBe("opener");
     await press(host.querySelector<HTMLElement>("#opener"));
     expect(dialog()?.textContent).not.toContain("Netko je već uklonio stavku.");
+  });
+
+  it("names the way out as the page asks", async () => {
+    cancelLabel = "Zadrži prijavu";
+    await mount();
+    await read(ok("a"));
+    await press(host.querySelector<HTMLElement>("#opener"));
+    expect(button(t.cancel)).toBeUndefined();
+    await press(button("Zadrži prijavu"));
+    expect(dialog()?.open ?? false).toBe(false);
+    expect(writes).toHaveLength(0);
   });
 
   it("uses the shared words for a refusal the page does not name", async () => {

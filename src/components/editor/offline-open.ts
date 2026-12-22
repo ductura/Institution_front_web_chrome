@@ -171,7 +171,10 @@ export function rememberFrame(assignmentId: string, frame: RememberedFrame | nul
   try {
     store.setItem(`${FRAME_KEY_PREFIX}${assignmentId}`, JSON.stringify({ scope: person, frame }));
   } catch {
-    // Without storage the frame does not open offline; nothing else changes.
+    // A failed replacement (e.g. quota) leaves the previous value in storage.
+    // Never reopen an obsolete draft once the server reports a different state.
+    if (frame.work.assignments.some((row) => isObject(row) && sameId(row.assignmentId, assignmentId)
+      && row.workState !== "in_progress")) forgetFrame(assignmentId, deps);
   }
 }
 

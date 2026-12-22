@@ -39,7 +39,7 @@ const PUBLIC_NAMES = [
     "BLOCK_ATOM_FIELDS", "BlockAtomCommands", "Box", "CodeBlock", "DocumentV4", "Formula", "Highlight",
     "ID_CARRYING_TYPES_V4", "Image", "Imported", "InlineFormula", "Lang", "Link", "LongChapterWindow", "PageBreak", "ParagraphV4",
     "Paste", "Sub", "Sup", "Table", "V4_CORE_EXTENSIONS", "V4_EXTENSION_NAMES", "blockAtomFromAttrs",
-    "blockAtomToAttrs", "canonicalToTiptapV4", "codeBlockTab", "createEditorExtensionsV4", "createProvenanceGuard",
+    "blockAtomToAttrs", "canonicalToTiptapV4", "codeBlockTab", "coreExtensionsFor", "createEditorExtensionsV4", "createProvenanceGuard",
     "isBlockAtomType", "markToTiptapV4", "tidyText", "tiptapToCanonicalV4", "validBlockAtom",
     // v4 stored document (KR-V4-WEB part 1, not yet called by any work)
     "replaceWithStoredDocumentV4", "storableDocumentV4",

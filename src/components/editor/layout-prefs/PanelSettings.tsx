@@ -3,12 +3,12 @@
 import { Dialog } from "@ductura/ui";
 import { useId, useRef, useState, type SyntheticEvent } from "react";
 
-import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
+import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { DEFAULT_SETTINGS, type PanelSize } from "../layout/layout-settings";
 import { OglIcon, OglNote, OglScope, oglStyles } from "../ogl-dialog/parts";
 import {
-  ALWAYS_SHOWN_GROUP, DEFAULT_PREFERENCES, groupOrder, LAYOUTS, LIST_SCOPES, partOrder, ROW_PARTS, rowShows, SUB_MODES, visibleGroups, withGroupMoved,
+  ALWAYS_SHOWN_GROUP, DEFAULT_PREFERENCES, groupOrder, RIGHT_GROUPS, type PanelGroup, LAYOUTS, LIST_SCOPES, partOrder, ROW_PARTS, rowShows, SUB_MODES, visibleGroups, withGroupMoved,
   withGroupShown, withPartMoved, withPartShown, withRowPart, withScope, withSubs,
   type LayoutPreferences, type Side,
 } from "./preferences";
@@ -62,7 +62,9 @@ function OrderRow({ label, checked, disabled, hint, first, last, onShown, onMove
   </div>;
 }
 
-export function PanelSettings({ side, value, onChange, width, onWidth }: {
+export function PanelSettings({ side, value, onChange, width, onWidth, allowed = RIGHT_GROUPS, teacher = false }: {
+  allowed?: readonly PanelGroup[];
+  teacher?: boolean;
   side: Side;
   value: LayoutPreferences[Side];
   onChange: (value: LayoutPreferences[Side]) => void;
@@ -110,7 +112,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
         <div className={styles.settings} data-panel-settings="">
           <div className={oglStyles.grid2}>
             <Choices legend={t.layout} options={LAYOUTS} chosen={value.layout} label={(layout) => labels[layout]}
-              hint={t.descriptions[side][value.layout]} onPick={(layout) => onChange({ ...value, layout })} />
+              hint={allowed.length < RIGHT_GROUPS.length && value.layout === "a" ? undefined : t.descriptions[side][value.layout]} onPick={(layout) => onChange({ ...value, layout })} />
             {mobile}
             {side === "right" && <Choices legend={t.listScope} options={LIST_SCOPES} chosen={value.scope ?? "chapter"}
               label={(scope) => t.listScopes[scope]} onPick={(scope) => onChange(withScope(value, scope))} />}
@@ -128,13 +130,14 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
           {side === "right" && <fieldset className={styles.set}>
             <legend className={oglStyles.group}>{t.groupParts}</legend>
             <div>
-              {groupOrder(value).map((group, index, order) => {
+              {groupOrder(value).filter(group => allowed.includes(group)).map((group, index, order) => {
                 const locked = group === ALWAYS_SHOWN_GROUP;
                 const shown = locked || !(value.hideGroups?.includes(group) ?? false);
-                return <OrderRow key={group} label={group === "work" ? t.workFull : t.groups[group]} checked={shown}
-                  disabled={locked || (shown && visibleGroups(value).length === 1)} hint={locked ? t.groupAlwaysShown : undefined}
+                const label = group === "work" && !teacher ? t.workFull : teacher && group === "comments" ? messagesHr.workspace.tabComments : t.groups[group];
+                return <OrderRow key={group} label={label} checked={shown}
+                  disabled={locked || (shown && visibleGroups(value).length === 1)} hint={locked && !teacher ? t.groupAlwaysShown : undefined}
                   first={index === 0} last={index === order.length - 1}
-                  onShown={(next) => onChange(withGroupShown(value, group, next))} onMove={(by) => onChange(withGroupMoved(value, group, by))} />;
+                  onShown={(next) => onChange(withGroupShown(value, group, next))} onMove={(by) => onChange(withGroupMoved(value, group, by, allowed))} />;
               })}
             </div>
           </fieldset>}

@@ -1,5 +1,6 @@
 // WEB-V19-DNEVNIK-STUDENT: the pure rules of the journal page: the input checks the server also
 // makes (val19-razlika §4 t. 2), the grouping of entries by date and what the signed marks say.
+import { zagrebLocalMinute } from "../../../../../../src/lib/i18n/zagreb";
 import type { Entry, Hours, Placement, Signoff } from "./read";
 
 export const MAX_ENTRIES = 400;
@@ -12,10 +13,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // eslint-disable-next-line no-control-regex
 const FORBIDDEN_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F‎‏؜‪-‮⁦-⁩]/;
 
-/** Today as an ISO date in the local calendar. */
+/** Today as an ISO date in Zagreb. */
 export function todayOf(now: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+  return zagrebLocalMinute(now.toISOString()).slice(0, 10);
 }
 
 export function isIsoDate(value: string): boolean {

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { signInHref, type ApiResult } from "@/client/api";
 import type { TeacherCoursesRead } from "@/components/teacher/teacher-courses-read";
 import { useRegion } from "../../settings/region/use-region";
+import { useRequestKey } from "../../shared/actions/request-key";
+import type { AnyAnswer } from "../../shared/actions/write-outcome";
 import { wordRangeHr } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -15,6 +17,11 @@ import styles from "./assignment-copy.module.css";
 
 const teacher = messagesHr.teacher;
 type Current = Extract<ApiResult<"institution.assignment.get">, { ok: true }>["body"];
+const REFUSED = { signedOut: 401, forbidden: 403, missing: 404, conflict: 409, invalid: 422 } as const;
+
+/** The outcome in the terms of the shared request key: what the server settled, refused, or left unknown. */
+const answerOf = ({ kind }: CopyResult): AnyAnswer => (kind === "copied" ? { ok: true }
+  : kind === "unconfirmed" ? { ok: false, status: 0, code: kind } : { ok: false, status: REFUSED[kind], code: kind });
 const editPath = (id: string) => `/nastavnik/zadatak/${encodeURIComponent(id)}/uredi`;
 
 function CopyPreview({ current }: { current: Current }) {
@@ -57,9 +64,10 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
   const [copy, setCopy] = useState<CopyResult | null>(null);
   const [pending, setPending] = useState(false);
   const [keepTarget, setKeepTarget] = useState(false);
-  const requestKey = useRef<string | null>(null);
   const inFlight = useRef(false);
   const loadId = useRef(0);
+  // An uncertain reply keeps the key for the same course, also when the page is left and opened again.
+  const send = useRequestKey(`teacher.assignment-copy.post.${current.assignmentId}`, { courseId });
 
   async function loadCourses() {
     const id = ++loadId.current;
@@ -73,7 +81,6 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
       setCopy(null);
       setKeepTarget(false);
       setCourseId("");
-      requestKey.current = null;
       void loadCourses();
     }
     setOpen(true);
@@ -83,15 +90,14 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
     if (!courseId || inFlight.current || copy?.kind === "copied") return;
     inFlight.current = true;
     setPending(true);
-    // On an uncertain reply, keep both the target and key across retries and dialog dismissal.
-    requestKey.current ??= crypto.randomUUID();
-    const result = await copyAssignment(current.assignmentId, courseId, requestKey.current);
+    let result = { kind: "unconfirmed" } as CopyResult;
+    await send(async (requestKey) => {
+      result = await copyAssignment(current.assignmentId, courseId, requestKey);
+      return answerOf(result);
+    });
+    // On an uncertain reply the target stays too. After a conflict the server never takes this key again, so the choice is free.
     if (result.kind === "unconfirmed") setKeepTarget(true);
-    if (result.kind === "conflict") {
-      // The server never takes this key again, so the next copy is a new request with a free choice.
-      setKeepTarget(false);
-      requestKey.current = null;
-    }
+    if (result.kind === "conflict") setKeepTarget(false);
     setCopy(result);
     setPending(false);
     inFlight.current = false;
@@ -144,7 +150,6 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
               onChange={(event) => {
                 setCourseId(event.target.value);
                 setCopy(null);
-                requestKey.current = null;
               }}
               options={courses.map(({ id, name, academicYear }) => ({ value: id, label: `${name}, ${academicYear}` }))} />)}
           {signedOut && <p><a href={signInHref(href(editPath(current.assignmentId)))}>{t.signIn}<LinkArrow /></a></p>}

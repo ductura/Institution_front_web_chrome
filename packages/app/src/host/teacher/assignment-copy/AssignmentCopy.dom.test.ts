@@ -79,3 +79,20 @@ it.each([
     host.remove();
   }
 });
+
+it("repeats the same copy after the page is left and opened again, so a lost answer never makes two", async () => {
+  vi.mocked(copyAssignment).mockResolvedValueOnce({ kind: "unconfirmed" }).mockResolvedValueOnce({ kind: "copied", id: "a2" });
+  for (let visit = 0; visit < 2; visit += 1) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(AssignmentCopy, { current, href: (path) => path, startOpen: true })));
+    const select = host.querySelector("select")!;
+    act(() => { select.value = "c2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => Array.from(host.querySelectorAll("button")).find((element) => element.textContent === t.confirm)!.click());
+    act(() => root.unmount());
+    host.remove();
+  }
+  const [first, second] = vi.mocked(copyAssignment).mock.calls;
+  expect(second![2]).toBe(first![2]);
+});

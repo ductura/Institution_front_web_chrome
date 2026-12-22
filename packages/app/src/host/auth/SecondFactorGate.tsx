@@ -4,85 +4,131 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, PageFrame } from "@ductura/ui";
 
-import { onSecondFactorAsked } from "../../../../../src/client/second-factor-signal.ts";
+import { endHold, holdRequests, onSecondFactorAsked } from "../../../../../src/client/second-factor-signal.ts";
 import { Enrolment } from "../account/Enrolment";
 import { SignOutDialogButton } from "../SignOut";
 import { CodeEntry } from "./CodeEntry";
 import { secondFactorMessages as t } from "./messages.hr";
-import { gateOf, secondFactorPort, type Gate, type SecondFactorPort } from "./second-factor";
+import { gateOf, secondFactorPort, type DemandedGate, type SecondFactorPort, type StateRead } from "./second-factor";
+
+/** A state that has not been read by then counts as unavailable, so the next refusal asks again. */
+export const READ_LIMIT_MS = 10_000;
+
+export type SecondFactorGate = {
+  /** Null until the first answer for this person; later reads keep the last answer until the new one comes. */
+  readonly gate: DemandedGate | null;
+  /** The page of this person has been on the screen: it now stays mounted under the confirmation. */
+  readonly shown: boolean;
+  /** A newer read is on its way. */
+  readonly checking: boolean;
+  readonly recheck: () => void;
+};
 
 /**
- * IDE-2FA-WEB-LOGIKA: reads the second factor once the session is read (auth.second-factor.get) and
- * again on `recheck`. Null while the read runs; then the gate of gateOf. Inactive (no session) it is
- * "pass" and reads nothing.
+ * IDE-2FA-WEB-LOGIKA: reads the second factor of the signed-in `person` (auth.second-factor.get) and
+ * again on `recheck`. Without a person it is "pass" and reads nothing; another person starts from nothing.
  *
  * ARH-W1: it also reads again whenever the server refuses a request for the missing factor (403 with
- * `reason`), so every screen leads to the confirmation. That read is quiet: the page stays as it is until
- * the answer comes, because a page taken away and shown again would send the refused request again, forever.
+ * `reason`), so every screen leads to the confirmation. From that refusal until the gate passes the page's
+ * requests are held (second-factor-signal.ts), so a page that asks on a timer cannot ask in circles.
+ * `onSignedOut`: the session turned out to have ended, so the page under the confirmation has to go.
  */
-export function useSecondFactorGate(active: boolean, port?: SecondFactorPort): { gate: Gate | null; recheck: () => void } {
+export function useSecondFactorGate(person: string | null, port?: SecondFactorPort, onSignedOut?: () => void): SecondFactorGate {
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
-  const [{ attempt, quiet }, setAsked] = useState({ attempt: 0, quiet: false });
-  // The server refused for the factor and no read has said "confirmed" since.
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ readonly person: string; readonly attempt: number; readonly gate: DemandedGate; readonly shown: boolean } | null>(null);
+  // The server refused for the factor and no read has let the person through since.
   const demanded = useRef(false);
   const reading = useRef(false);
-  // The answer belongs to the read that asked for it: a newer read, or a session that ended, never shows an older answer.
-  const [result, setResult] = useState<{ readonly attempt: number; readonly gate: Gate } | null>(null);
+  const last = useRef<{ readonly gate: DemandedGate; readonly shown: boolean } | null>(null);
+  const ended = useRef(onSignedOut);
+  useEffect(() => { ended.current = onSignedOut; }, [onSignedOut]);
+
   useEffect(() => {
-    if (!active) {
-      setResult(null);
+    if (person === null) return;
+    const stop = onSecondFactorAsked(() => {
+      demanded.current = true;
+      // Before the first page only the shell asks, and it waits for its own answers before it shows anything.
+      if (last.current?.shown) holdRequests();
+      // Already asking for the code: another read would only take away what the person is typing.
+      if (reading.current || (last.current !== null && last.current.gate !== "pass")) return;
+      reading.current = true;
+      setAttempt((count) => count + 1);
+    });
+    return () => {
+      stop();
+      endHold(false);
       demanded.current = false;
-      return;
-    }
+      last.current = null;
+      setResult(null);
+    };
+  }, [person]);
+
+  useEffect(() => {
+    if (person === null) return;
     let live = true;
     reading.current = true;
-    void own.read().then((read) => {
+    const settle = (read: StateRead) => {
       if (!live) return;
       reading.current = false;
-      if (read.kind === "ready" && read.state.confirmed) demanded.current = false;
-      setResult({ attempt, gate: gateOf(read, demanded.current) });
+      // The page is not shown again for a session that has ended: the shell reads it and leads to the sign-in.
+      const over = read.kind === "signedOut" && last.current?.shown === true && ended.current !== undefined;
+      const gate = over ? "unavailable" : gateOf(read, demanded.current);
+      const shown = gate === "pass" || last.current?.shown === true;
+      last.current = { gate, shown };
+      setResult({ person, attempt, gate, shown });
+      if (over) ended.current?.();
+      if (gate !== "pass") return;
+      demanded.current = false;
+      endHold(true);
+    };
+    const limit = setTimeout(() => settle({ kind: "unavailable" }), READ_LIMIT_MS);
+    // An answer after the limit still counts, unless a newer read has started.
+    void own.read().then((read) => {
+      clearTimeout(limit);
+      settle(read);
     });
     return () => {
       live = false;
       reading.current = false;
+      clearTimeout(limit);
     };
-  }, [active, own, attempt]);
-  useEffect(() => {
-    if (!active) return;
-    return onSecondFactorAsked(() => {
-      demanded.current = true;
-      // Several refusals at once, or one of the read itself, are answered by the read already running.
-      if (reading.current) return;
-      reading.current = true;
-      setAsked((asked) => ({ attempt: asked.attempt + 1, quiet: true }));
-    });
-  }, [active]);
-  const recheck = useCallback(() => setAsked((asked) => ({ attempt: asked.attempt + 1, quiet: false })), []);
-  const gate = !active ? "pass" : result !== null && (quiet || result.attempt === attempt) ? result.gate : null;
-  return { gate, recheck };
+  }, [person, own, attempt]);
+
+  const recheck = useCallback(() => setAttempt((count) => count + 1), []);
+  if (person === null) return { gate: "pass", shown: false, checking: false, recheck };
+  const mine = result?.person === person ? result : null;
+  return { gate: mine?.gate ?? null, shown: mine?.shown ?? false, checking: mine?.attempt !== attempt, recheck };
 }
 
 /**
  * The screen between sign-in and the page when the session still needs its second factor: the code
  * (gate "code"), switching it on first (gate "enrol", when the account requires it), the lock after
- * too many attempts, or that the state cannot be read although the server asks for the factor. "Odjava" stays on every one of them. A confirmed code reads the state again, so
- * the page appears only once the server says the session is confirmed.
+ * too many attempts, or that the state cannot be read although the server asks for the factor. "Odjava"
+ * stays on every one of them. A confirmed code reads the state again, so the page appears only once the
+ * server says the session is confirmed. `covers`: it stands over a page (PageCover.tsx), which keeps `#main`.
  */
-export function SecondFactorScreen({ gate, recheck, port }: { gate: Exclude<Gate, "pass">; recheck: () => void; port?: SecondFactorPort }) {
+export function SecondFactorScreen({ gate, recheck, checking = false, port, covers = false }: {
+  gate: Exclude<DemandedGate, "pass">;
+  recheck: () => void;
+  checking?: boolean;
+  port?: SecondFactorPort;
+  covers?: boolean;
+}) {
   const own = useMemo(() => port ?? secondFactorPort(), [port]);
   const locked = gate === "locked";
   const lede = { locked: t.gate.locked, enrol: t.gate.enrolLead, code: t.gate.lead, unavailable: t.gate.unavailable }[gate];
   const main = useRef<HTMLElement>(null);
-  // The screen can replace a page in use: the focus that went with that page comes here, not to the top of the document.
+  // Alone it replaces the loading screen: the focus that went with it comes here, not to the top of the document.
   useEffect(() => {
     if (document.activeElement === null || document.activeElement === document.body) main.current?.focus();
   }, []);
   return (
-    <main id="main" className="page" tabIndex={-1} ref={main}>
+    <main id={covers ? undefined : "main"} className="page" tabIndex={-1} ref={main}>
       <PageFrame title={locked ? t.gate.lockedTitle : t.gate.title} lede={lede}>
-        {gate === "code" && <CodeEntry port={own} onConfirmed={recheck} onSignedOut={recheck} />}
+        {gate === "code" && <CodeEntry port={own} onConfirmed={recheck} onSignedOut={recheck} checking={checking} />}
         {gate === "enrol" && <Enrolment port={own} onDone={recheck} />}
-        {(locked || gate === "unavailable") && <div className="acts"><Button type="button" onClick={recheck}>{t.gate.checkAgain}</Button></div>}
+        {(locked || gate === "unavailable") && <div className="acts"><Button type="button" busy={checking} busyLabel={t.code.checking} onClick={recheck}>{t.gate.checkAgain}</Button></div>}
         <div className="acts"><SignOutDialogButton className="btn secondary" /></div>
       </PageFrame>
     </main>

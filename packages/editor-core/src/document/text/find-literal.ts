@@ -9,6 +9,9 @@
  * - With case off, each code point is lowercased on its own, and only when
  *   that keeps its UTF-16 length (`İ` stays `İ`), so offsets in the folded
  *   text are offsets in the text.
+ * - With diacritics ignored (ED-POB-05), "č", "ć" and "c" are one letter, and
+ *   so are "đ" and "d" (never "dj"). Combining marks may change the length, so
+ *   each folded unit remembers the range of the text it came from.
  * - A query that cannot be typed or stored (a lone surrogate, NUL, a control
  *   or line separator, more than `MAX_SEARCH_TEXT_LENGTH` units) finds nothing.
  */
@@ -16,7 +19,7 @@
 export const MAX_SEARCH_TEXT_LENGTH = 200;
 
 /** With `wholeWord`, a match counts only when no letter, digit or "_" stands right before or after it. */
-export type LiteralQuery = Readonly<{ text: string; matchCase: boolean; wholeWord?: boolean }>;
+export type LiteralQuery = Readonly<{ text: string; matchCase: boolean; wholeWord?: boolean; ignoreDiacritics?: boolean }>;
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
 
@@ -50,6 +53,38 @@ function fold(text: string): string {
   return folded;
 }
 
+/** The combining marks of Latin, Greek and Cyrillic letters; other scripts keep their marks. */
+const DIACRITICS = /[\u0300-\u036f]/g;
+
+/** `char` without its diacritics; "" for a combining mark that stands on its own. */
+function bare(char: string): string {
+  if (char === "đ") return "d";
+  if (char === "Đ") return "D";
+  return char.normalize("NFD").replace(DIACRITICS, "").normalize("NFC");
+}
+
+/** `text` folded without diacritics; unit `i` of the result came from `starts[i]` to `ends[i]` of `text`. */
+function foldBare(text: string, matchCase: boolean) {
+  let folded = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let at = 0;
+  for (const char of text) {
+    const next = at + char.length;
+    const base = bare(char);
+    const out = matchCase ? base : fold(base);
+    // A decomposed mark belongs to the letter before it, so a match on that letter covers it.
+    if (out === "" && ends.length > 0) ends[ends.length - 1] = next;
+    for (let i = 0; i < out.length; i += 1) {
+      starts.push(at);
+      ends.push(next);
+    }
+    folded += out;
+    at = next;
+  }
+  return { text: folded, starts, ends };
+}
+
 const isHigh = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
 const isLow = (unit: number) => unit >= 0xdc00 && unit <= 0xdfff;
 
@@ -59,20 +94,27 @@ const isLow = (unit: number) => unit >= 0xdc00 && unit <= 0xdfff;
  */
 export function findLiteral(text: string, query: LiteralQuery, limit = Number.POSITIVE_INFINITY): TextRange[] {
   if (query.text === "" || !isSearchableText(query.text)) return [];
-  const haystack = query.matchCase ? text : fold(text);
-  const needle = query.matchCase ? query.text : fold(query.text);
+  const loose = query.ignoreDiacritics === true ? foldBare(text, query.matchCase) : null;
+  const haystack = loose ? loose.text : query.matchCase ? text : fold(text);
+  const needle = loose ? foldBare(query.text, query.matchCase).text : query.matchCase ? query.text : fold(query.text);
+  // A query of combining marks alone folds to nothing.
+  if (needle === "") return [];
+  // Word boundaries are read without the marks, so a decomposed letter is not split from its word.
+  const words = loose ? haystack : text;
+  /** Whether `index` of the haystack stands inside one character of the text. */
+  const splits = (index: number) =>
+    loose
+      ? index > 0 && index < haystack.length && loose.starts[index] === loose.starts[index - 1]
+      : isLow(text.charCodeAt(index)) && index > 0 && isHigh(text.charCodeAt(index - 1));
   const found: TextRange[] = [];
   let at = haystack.indexOf(needle);
   while (at !== -1 && found.length < limit) {
     const to = at + needle.length;
-    const cuts =
-      (isLow(text.charCodeAt(at)) && at > 0 && isHigh(text.charCodeAt(at - 1))) ||
-      (isHigh(text.charCodeAt(to - 1)) && isLow(text.charCodeAt(to)));
-    if (cuts || (query.wholeWord === true && (wordBefore(text, at) || wordAt(text, to)))) {
+    if (splits(at) || splits(to) || (query.wholeWord === true && (wordBefore(words, at) || wordAt(words, to)))) {
       at = haystack.indexOf(needle, at + 1);
       continue;
     }
-    found.push({ from: at, to });
+    found.push(loose ? { from: loose.starts[at]!, to: loose.ends[to - 1]! } : { from: at, to });
     at = haystack.indexOf(needle, to);
   }
   return found;

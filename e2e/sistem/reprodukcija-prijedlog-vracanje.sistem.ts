@@ -9,8 +9,8 @@ import { createTextAnchor } from '../../packages/editor-core/src/document/collab
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
 import { editorSuggestionsHr } from '../../src/components/editor/suggestions/messages.hr';
 import { app, demoTeacherHome, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork, postFromPage } from './svjez-zadatak';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { createFreshAssignment, enrolFirstCourseAndStartWork, postFromPage } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -183,8 +183,8 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: `Ogledni kolegij reprodukcije ${run}`, title: `Ogledni zadatak reprodukcije ${run}`,
     });
-    await signInDemoStudent(student, 'demo-student-12');
-    const workPath = await enrolAndStartWork(student, code, assignmentId);
+    await signInUnenrolledStudent(student);
+    const workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     await dismissGuide(student);
 
     const original = await test.step('Student zapisuje početnu v4 verziju i dobiva potvrdu spremanja', async () => {

@@ -57,11 +57,11 @@ describe("bulk actions over a selection", () => {
   }
   const done = (request: SkupnoRequest): SkupnoOutcome => ({ kind: "odgovor", items: request.ids.map((id) => ({ id, outcome: "done" as const })) });
 
-  async function mountSubmissions(port: SkupnoPort, list: TeacherSubmissionsPort["list"] = async () => ROWS) {
+  async function mountSubmissions(port: SkupnoPort, list: TeacherSubmissionsPort["list"] = async () => ROWS, workHref?: (documentId: string) => string) {
     const read: TeacherSubmissionsPort = { list, open: async (): Promise<VersionRead> => ({ kind: "nepoznato" }) };
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names: NAMES, skupno: port }))); });
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names: NAMES, skupno: port, workHref }))); });
   }
 
   it("has no checkboxes and no bar without the port", async () => {
@@ -261,11 +261,14 @@ describe("bulk actions over a selection", () => {
     await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
     const dialog = () => document.querySelector("dialog")!;
     await click(button(t.send.return, dialog()));
-    expect(targets).toHaveBeenCalledTimes(1);
+    // The second read only tells whether a new submission arrived; nothing is sent again.
+    expect(targets).toHaveBeenCalledTimes(2);
+    expect(dialog().textContent).toContain(t.conflict);
+    expect(send).toHaveBeenCalledTimes(1);
     expect(button(t.send.return, dialog())?.disabled).toBe(true);
     targets.mockResolvedValueOnce(new Map([["doc-a", { documentId: "doc-a", revision: 1, submissionId: replacement }]]));
     await click(button(t.cancel, dialog()));
-    expect(targets).toHaveBeenCalledTimes(2);
+    expect(targets).toHaveBeenCalledTimes(3);
     await click(button(t.return));
     expect(send).toHaveBeenCalledTimes(1);
     expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
@@ -276,6 +279,72 @@ describe("bulk actions over a selection", () => {
     await click(box(t.selectAll));
     await click(button(t.return));
     expect(dialog().querySelector("textarea")?.value).toBe("");
+  });
+
+  it("after a 409 names whose submission is new, links to the work and sends nothing again", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    const targets = vi.fn(port.targets!);
+    await mountSubmissions({ ...port, targets }, undefined, (id) => `/rad/${id}`);
+    await click(box(t.selectAll));
+    await click(button(t.return));
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+    const dialog = () => document.querySelector("dialog")!;
+    targets.mockResolvedValueOnce(new Map([
+      ["doc-a", { documentId: "doc-a", revision: 2, submissionId: "00000000-0000-4000-8000-000000000033" }],
+      ["doc-b", { documentId: "doc-b", revision: 1, submissionId: RECEIPT_B }],
+    ]));
+    await click(button(t.send.return, dialog()));
+    expect(dialog().textContent).toContain(t.newSubmission);
+    const links = [...dialog().querySelectorAll<HTMLAnchorElement>("[data-testid=skupno-newer] a")];
+    expect(links.map((a) => a.textContent)).toEqual([t.openWork("Šime Novak")]);
+    expect(links[0]!.getAttribute("href")).toBe("/rad/doc-a");
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["a new submission", true], ["no newer submission found", false]])(
+    "after a lost answer a 409 never says that nothing was sent: %s", async (_name, found) => {
+      const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+      send.mockImplementationOnce(async () => ({ kind: "nepoznato" }));
+      const targets = vi.fn(port.targets!);
+      await mountSubmissions({ ...port, targets }, undefined, (id) => `/rad/${id}`);
+      await click(box(t.selectAll));
+      await click(button(t.return));
+      await fill(field(t.commentLabel), "Dopunite zaključak.");
+      await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+      const dialog = () => document.querySelector("dialog")!;
+      await click(button(t.send.return, dialog()));
+      expect(send).toHaveBeenCalledTimes(1);
+      if (found) targets.mockResolvedValueOnce(new Map([
+        ["doc-a", { documentId: "doc-a", revision: 2, submissionId: "00000000-0000-4000-8000-000000000033" }],
+        ["doc-b", { documentId: "doc-b", revision: 1, submissionId: RECEIPT_B }],
+      ]));
+      else targets.mockRejectedValueOnce(new Error("offline"));
+      await click(button(t.send.return, dialog()));
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(dialog().textContent).toContain(found ? t.newSubmissionUnsure : t.conflictUnsure);
+      expect(dialog().textContent).not.toContain(t.newSubmission);
+      expect(dialog().textContent).not.toContain(t.conflict);
+      expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+      expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    });
+
+  it("keeps the general conflict text when the second read fails", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    const targets = vi.fn(port.targets!);
+    await mountSubmissions({ ...port, targets });
+    await click(box(t.selectAll));
+    await click(button(t.return));
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+    const dialog = () => document.querySelector("dialog")!;
+    targets.mockRejectedValueOnce(new Error("offline"));
+    await click(button(t.send.return, dialog()));
+    expect(dialog().textContent).toContain(t.conflict);
+    expect(dialog().querySelector("[data-testid=skupno-newer]")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("locks inputs while sending and keeps a conflicted draft through a real revision change and a failed refresh", async () => {
@@ -340,18 +409,59 @@ describe("bulk actions over a selection", () => {
     expect(publish).not.toHaveBeenCalled();
   });
 
-  it("rebinds the same recipients in their new name order only on explicit reopen", async () => {
-    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+  async function draftBeforeNames(port: SkupnoPort) {
     const read: TeacherSubmissionsPort = { list: async () => ROWS, open: async () => ({ kind: "nepoznato" }) };
     root = createRoot(document.body.appendChild(document.createElement("div")));
-    const render = (names: Record<string, string>) => act(async () => root!.render(h(HostContext.Provider,
-      { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names, skupno: port }))));
+    const render = (names: Record<string, string>, current = port) => act(async () => root!.render(h(HostContext.Provider,
+      { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names, skupno: current }))));
     await render({});
     await click(box(t.selectAll));
     await click(button(t.return));
     await fill(field(t.commentLabel), "Dopunite zaključak.");
     await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
-    const dialog = () => document.querySelector("dialog")!;
+    return { render, dialog: () => document.querySelector("dialog")! };
+  }
+
+  it("preserves an unsent draft when names arrive in a different order and requires explicit confirmation", async () => {
+    const { port, send } = skupno(done);
+    const { render, dialog } = await draftBeforeNames(port);
+    await render(NAMES);
+    expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    await click(button(t.send.return, dialog()));
+    await click(button(t.cancel, dialog()));
+    await click(button(t.return));
+    expect(send).not.toHaveBeenCalled();
+    expect([...dialog().querySelectorAll("[data-testid=skupno-names] li")].map(li => li.textContent)).toEqual(["Ana Kovač", "Šime Novak"]);
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    expect((field(t.revisionDueLabel) as HTMLInputElement).value).toContain("2030");
+    await click(button(t.send.return, dialog()));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({ ids: ["doc-b", "doc-a"], expectedSubmissionIds: [RECEIPT_B, RECEIPT_A],
+      comment: "Dopunite zaključak.", revisionDueAt: "2030-12-22T11:00:00.000Z" });
+  });
+
+  it.each(["ordinary cancel", "changed receipt", "changed selection"])("does not restore the unsent draft on %s", async change => {
+    const { port, send } = skupno(done);
+    const { render, dialog } = await draftBeforeNames(port);
+    if (change !== "ordinary cancel") await render(NAMES);
+    await click(button(t.cancel, dialog()));
+    if (change === "ordinary cancel") await render(NAMES);
+    if (change === "changed selection") await click(box(t.selectOne("Ana Kovač")));
+    if (change === "changed receipt") {
+      await render(NAMES, { ...port, targets: async () => new Map([
+        ["doc-a", { documentId: "doc-a", revision: 1, submissionId: RECEIPT_A }],
+        ["doc-b", { documentId: "doc-b", revision: 1, submissionId: "00000000-0000-4000-8000-000000000033" }],
+      ]) });
+    }
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("");
+    expect((field(t.revisionDueLabel) as HTMLInputElement).value).toBe("");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("rebinds the same recipients in their new name order only on explicit reopen", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    const { render, dialog } = await draftBeforeNames(port);
     await click(button(t.send.return, dialog()));
     expect(send.mock.calls[0]![0]).toMatchObject({ ids: ["doc-a", "doc-b"], expectedSubmissionIds: [RECEIPT_A, RECEIPT_B] });
     await render(NAMES);

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  coreExtensionsFor,
   createEditorExtensions,
   createEditorExtensionsV2,
+  createEditorExtensionsV3,
+  createEditorExtensionsV4,
+  createEditorExtensionsV5,
   DEFAULT_PLACEHOLDER,
   F1_EXTENSION_NAMES,
   F1_HEADING_LEVELS,
@@ -10,6 +14,20 @@ import {
   NodeIdentity,
   V2_EXTENSION_NAMES,
 } from "./schema";
+
+describe("coreExtensionsFor", () => {
+  it("keeps all built-in extensions for schemas without paste marks", () => {
+    for (const create of [createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3]) {
+      expect(coreExtensionsFor(create())).toBe(true);
+    }
+  });
+
+  it("disables only the emitter that conflicts with the provenance mark", () => {
+    for (const create of [createEditorExtensionsV4, createEditorExtensionsV5]) {
+      expect(coreExtensionsFor(create())).toEqual({ paste: false });
+    }
+  });
+});
 
 /**
  * These tests are the guard against schema creep. If someone swaps the

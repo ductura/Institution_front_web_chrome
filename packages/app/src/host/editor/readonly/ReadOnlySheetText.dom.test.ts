@@ -38,6 +38,25 @@ function mount(marks: readonly TextRange[], onRange?: (range: TextRange) => void
 }
 
 describe("ReadOnlySheetText", () => {
+  it.each([4, 5] as const)("keeps the v%s paste mark without registering a second paste extension", (schemaVersion) => {
+    const pasteId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const work: LiveTextDocument = {
+      schemaVersion, sources: [],
+      nodes: [{ type: "paragraph", id: NODE, children: [{ type: "text", text: TEXT, marks: [{ type: "paste", pasteId }] }] }],
+    };
+    const warning = vi.spyOn(console, "warn");
+    try {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      act(() => { root?.render(h(ReadOnlySheetText, { document: work, marks: [] })); });
+      expect(host.querySelector(`[data-paste-id="${pasteId}"]`)?.textContent).toBe(TEXT);
+      expect(warning).not.toHaveBeenCalledWith(expect.stringContaining("Duplicate extension names"));
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it("draws the text in a read-only editor with the open comment marked", () => {
     const { host } = mount([COMMENT]);
     const editor = host.querySelector<HTMLElement>(".ProseMirror")!;
