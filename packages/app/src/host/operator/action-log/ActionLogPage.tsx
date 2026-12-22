@@ -13,6 +13,8 @@ import { actionsPerDay, CHART_DAYS, filterRows, isFiltering, NO_FILTER, pageOf, 
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 const count = (value: number) => String(value);
+/** A multiple of four, so that the four steps of the axis are whole actions. */
+const axisTop = (bars: readonly { value: number }[]) => Math.max(1, Math.ceil(Math.max(0, ...bars.map((bar) => bar.value)) / 4)) * 4;
 const chartLabels = { item: t.day, value: t.count, none: t.none, empty: t.noDays, show: t.show };
 
 /**
@@ -77,6 +79,13 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
   const chart = actionsPerDay(matching);
   return (
     <>
+      {matching.length > 0 && (
+        <div className={styles.chart}>
+          <BarChart level={2} title={t.perDay} format={count} labels={chartLabels} names="ends" wide ceiling={axisTop(chart.bars)} bars={chart.bars} />
+          {chart.cut && <p className={styles.note}>{t.cutNote.replace("{days}", String(CHART_DAYS))}</p>}
+          {truncated && <p className={styles.note}>{t.partNote}</p>}
+        </div>
+      )}
       <Card title={t.entriesTitle} level={2}>
         <div role="search" aria-label={t.filters} className={styles.filters}>
           <div className={styles.roles}>
@@ -118,13 +127,6 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
         {truncated && <p>{t.truncated.replace("{count}", String(entries.length))}</p>}
         <p>{t.privacy}</p>
       </Card>
-      {matching.length > 0 && (
-        <div className={styles.chart}>
-          <BarChart level={2} title={t.perDay} format={count} labels={chartLabels} names="ends" wide bars={chart.bars} />
-          {chart.cut && <p className={styles.note}>{t.cutNote.replace("{days}", String(CHART_DAYS))}</p>}
-          {truncated && <p className={styles.note}>{t.partNote}</p>}
-        </div>
-      )}
     </>
   );
 }
