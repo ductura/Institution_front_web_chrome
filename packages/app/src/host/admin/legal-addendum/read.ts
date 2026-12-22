@@ -35,8 +35,9 @@ async function post(body: Proposal): Promise<Sent> {
     case 401: return { kind: "signedOut" };
     case 403: return { kind: "forbidden" };
     case 409: return { kind: "conflict" };
-    // 0 is the client's own check: the request never left.
-    case 0: case 400: case 413: case 415: case 422: return { kind: "invalid" };
+    // 0 is an answer that could not be read, unless the client's own check stopped the request before it left.
+    case 0: return { kind: result.code === "client_rejected" ? "invalid" : "unavailable" };
+    case 400: case 413: case 415: case 422: return { kind: "invalid" };
     default: return { kind: "unavailable" };
   }
 }
