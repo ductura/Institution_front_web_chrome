@@ -1,6 +1,7 @@
 "use client";
 
 import { CategoryFilter, categorySuffix } from "./Category";
+import { ShareMark, useSharing } from "./Share";
 import type { BankCategoryFilter } from "./model";
 import { useEffect, useState } from "react";
 import { Button, Dialog, SearchField, Select } from "@ductura/ui";
@@ -45,6 +46,7 @@ export default function BankPicker({ value, limit, onChange, port = commentBankP
 
   const close = () => setOpen(false);
   const insert = (entry: BankEntry) => { onChange(insertIntoComment(value, entry.body, limit)); close(); };
+  const sharing = useSharing(port, entries);
   const shown = entries === null ? [] : searchBank(entries, query, kind, categoryFilter);
 
   return (
@@ -71,6 +73,7 @@ export default function BankPicker({ value, limit, onChange, port = commentBankP
                     <span className={row.text}>
                       <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}{categorySuffix(entry)}</strong>
                       <span className={row.body}>{entry.body}</span>
+                      <ShareMark entry={entry} sharing={sharing} />
                     </span>
                     <span className={row.acts}><Button size="small" onClick={() => insert(entry)}>{text.pickerInsert}</Button></span>
                   </li>
