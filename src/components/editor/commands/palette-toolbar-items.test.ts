@@ -8,6 +8,7 @@ import { createEditorExtensionsV2, createEditorExtensionsV4 } from "@/editor";
 
 import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { TOOLBAR_REQUEST_EVENT } from "./toolbar-request";
+import { wantedOglView } from "./ogl-view-request";
 import { paletteActions } from "./palette";
 
 function editorWith(editable: boolean, v4 = false) {
@@ -56,6 +57,23 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     vi.runAllTimers();
     document.removeEventListener("ductura:editor-help", on);
     expect(got).toEqual(["writing"]);
+  });
+
+  it("Pomoć u tekstu opens the sample's Smjernice za pisanje where the page has that window", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    const help: unknown[] = [];
+    const onHelp = () => { help.push(1); };
+    const host = (event: Event) => { if ((event as CustomEvent<unknown>).detail === "oglViews") event.preventDefault(); };
+    document.addEventListener("ductura:editor-dialog", host);
+    document.addEventListener("ductura:editor-help", onHelp);
+    find(editor, "textHelp")!.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:editor-help", onHelp);
+    document.removeEventListener("ductura:editor-dialog", host);
+    editor.destroy();
+    expect(wantedOglView()).toBe("helpWriting");
+    expect(help).toEqual([]);
   });
 
   it("leaves Posebni znak out for a work that cannot be written in", () => {

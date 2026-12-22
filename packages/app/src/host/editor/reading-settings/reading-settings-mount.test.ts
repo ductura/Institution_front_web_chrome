@@ -56,7 +56,7 @@ describe("reading settings in the student toolbar", () => {
     click(byText("Prikaz", "button"));
     click(byText(t.menu, "[role=menuitem], [role=menu] button, li, button"));
     const dialog = document.querySelector("dialog[open]");
-    expect(dialog?.textContent).toContain(t.intro);
+    expect(dialog?.textContent).toContain(t.own);
     expect([...(dialog?.querySelectorAll("label > span") ?? [])].map((s) => s.textContent)).toContain(t.rate.label);
   });
 

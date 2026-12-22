@@ -1,5 +1,7 @@
 // ED-OGL-7: the sample's own icons (ogledni-rad/vendor/icons.js, Lucide), the inner SVG markup copied literally. Constants only.
 export const OGL_GLYPHS: Record<string, string> = {
+  LayoutGrid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  ListTree: '<path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/>',
   X: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   Search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
   Replace: '<path d="M14 4a1 1 0 0 1 1-1"/><path d="M15 10a1 1 0 0 1-1-1"/><path d="M21 4a1 1 0 0 0-1-1"/><path d="M21 9a1 1 0 0 1-1 1"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a2 2 0 0 1 2-2h2"/><rect x="3" y="14" width="7" height="7" rx="1"/>',

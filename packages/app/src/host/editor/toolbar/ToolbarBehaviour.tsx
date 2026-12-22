@@ -5,9 +5,10 @@
 // in the editor's state and commands; nothing here reads or writes the document.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
+import { Button, ContextMenu, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
+import { OglButton, OglCheck, OglField, OglFoot, OglIconButton, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
@@ -134,7 +135,8 @@ const LOOKS: readonly { id: ToolbarLook; label: string }[] = [
   { id: "icons", label: t.lookIcons }, { id: "both", label: t.lookBoth }, { id: "words", label: t.lookWords },
 ];
 
-/** "Prilagodi alatnu traku": the look, and for each tool its place and whether it is on the toolbar or in Više. */
+/** "Prilagodi alate" (the sample's app.js `custom`): a check per tool, on the toolbar or only in "Svi alati". Ours adds the order
+    and the look of the buttons. A choice applies at once, so "Gotovo" only closes. */
 export function CustomiseToolbarDialog({ open, groups, prefs, intro, onChange, onClose }: {
   open: boolean;
   groups: readonly EditorToolbarGroup[];
@@ -148,35 +150,35 @@ export function CustomiseToolbarDialog({ open, groups, prefs, intro, onChange, o
   const order = arrangedIds(base, prefs);
   const byId = new Map(groups.flatMap((g) => g.actions).map((a) => [a.id, a] as const));
   const introText = intro === "locked" ? t.customiseIntroLocked : intro === "review" ? t.customiseIntroReview : t.customiseIntroWrite;
+  if (!open) return null;
   return (
-    <Dialog sheet open={open} title={t.customise} onClose={onClose}
-      actions={<><Button tone="quiet" onClick={() => onChange(resetPrefs())}>{t.reset}</Button><Button onClick={onClose}>{t.done}</Button></>}>
-      <p>{introText}</p>
-      <p className={styles.help}>{t.customiseHelp}</p>
-      <h3>{t.lookTitle}</h3>
-      <div className={styles.chips} role="group" aria-label={t.lookTitle}>
-        {LOOKS.map((l) => (
-          <Button key={l.id} tone={prefs.look === l.id ? "primary" : "quiet"} aria-pressed={prefs.look === l.id} onClick={() => onChange(setLook(prefs, l.id))}>{l.label}</Button>
-        ))}
-      </div>
-      <p className={styles.help}>{t.lookHelp}</p>
-      <h3>{t.left}</h3>
-      <ul className={styles.rows}>
+    <OglModal title={t.customise} onClose={onClose}>
+      <OglNote>{introText} {t.customiseHelp}</OglNote>
+      <OglField name={t.lookTitle}>
+        <select value={prefs.look} aria-describedby="customise-look-help" onChange={(e) => { const next = LOOKS.find((l) => l.id === e.currentTarget.value); if (next) onChange(setLook(prefs, next.id)); }}>
+          {LOOKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+        </select>
+      </OglField>
+      <p id="customise-look-help" className={oglStyles.note}>{t.lookHelp}</p>
+      <h3>{t.onToolbar}</h3>
+      <ul className={`${oglStyles.grid2} ${oglStyles.panelConfig} ${styles.rows}`}>
         {order.map((id, i) => {
           const action = byId.get(id);
           if (!action) return null;
-          const off = prefs.off.includes(id);
           return (
-            <li key={id} className={styles.row}>
-              <span className={styles.rowName}>{action.label}</span>
-              <Button tone="quiet" aria-label={`${t.moveLeft}: ${action.label}`} disabled={i === 0} onClick={() => onChange(moveTool(base, prefs, id, -1))}>←</Button>
-              <Button tone="quiet" aria-label={`${t.moveRight}: ${action.label}`} disabled={i === order.length - 1} onClick={() => onChange(moveTool(base, prefs, id, 1))}>→</Button>
-              <Button tone={off ? "quiet" : "primary"} aria-pressed={!off} onClick={() => onChange(toggleTool(prefs, id))}>{off ? t.inMore : t.onToolbar}</Button>
+            <li key={id} className={oglStyles.settingLine}>
+              <OglCheck label={action.label} checked={!prefs.off.includes(id)} onChange={() => onChange(toggleTool(prefs, id))} />
+              <OglIconButton tiny icon="ArrowLeft" label={`${t.moveLeft}: ${action.label}`} disabled={i === 0} onClick={() => onChange(moveTool(base, prefs, id, -1))} />
+              <OglIconButton tiny icon="ArrowRight" label={`${t.moveRight}: ${action.label}`} disabled={i === order.length - 1} onClick={() => onChange(moveTool(base, prefs, id, 1))} />
             </li>
           );
         })}
       </ul>
-    </Dialog>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={() => onChange(resetPrefs())}>{t.reset}</OglButton>
+        <OglButton kind="primary" icon="Check" onClick={onClose}>{t.done}</OglButton>
+      </OglFoot>
+    </OglModal>
   );
 }
 
@@ -396,7 +398,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     return () => document.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // ED-CIJELI: the palette's "Prilagodi alatnu traku" (toolbar2.js CMD tbCfg) opens this bar's customise dialog.
+  // ED-CIJELI: the palette's "Prilagodi alate" (toolbar2.js CMD tbCfg) opens this bar's customise dialog.
   useEffect(() => {
     const asked = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== "customise") return;

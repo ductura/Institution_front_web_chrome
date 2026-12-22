@@ -37,6 +37,7 @@ import { addParagraphVariant } from "../../../../packages/app/src/host/editor/to
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
 import { linkActive, removeLink } from "../../../../packages/app/src/host/editor/link/link-commands";
 import { requestHelpView } from "../help/help-request";
+import { requestOglView } from "./ogl-view-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { mentorView, mentorViewHr, setMentorView } from "../experience/mentor-view";
 import { askPrintPreview } from "../print-export/print-event";
@@ -126,8 +127,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
     action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
-    // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
-    action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
+    // B42 (features.js help): opens the sample's "Smjernice za pisanje"; a page without that window gets the help settings.
+    action("textHelp", text.textHelp, later(() => { if (!requestOglView("helpWriting")) requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
     ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkCompare(); }), text.compareHint)] : []),
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),

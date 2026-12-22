@@ -191,7 +191,7 @@ export function LiteratureList({ assignmentId, sync }: {
         if (apply(() => linkPlaceTransaction(editor.state, open.pos, source.id), t.linked)) editor.commands.focus();
       }} />}
     </Dialog>
-    <Dialog sheet initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
+    <Dialog sheet wide initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
       {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
@@ -200,7 +200,7 @@ export function LiteratureList({ assignmentId, sync }: {
     <Dialog sheet open={open?.kind === "import"} title={t.importSources} onClose={close}>
       {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
     </Dialog>
-    <Dialog sheet initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
+    <Dialog sheet wide initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
       {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
@@ -225,7 +225,7 @@ export function LiteratureList({ assignmentId, sync }: {
         editor.commands.focus();
         return true;
       }} />}
-    <Dialog sheet initialFocus={firstField} open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
+    <Dialog sheet wide initialFocus={firstField} open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
       {open?.kind === "edit" && <SourceForm open floating={false} editing anchor={anchor} initial={open.draft}
         disabled={!editable} onClose={close} onSubmit={(draft) => {
           close();

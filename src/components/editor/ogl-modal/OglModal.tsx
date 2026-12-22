@@ -75,7 +75,7 @@ export function OglEntry({ icon, title, small, ...rest }: ButtonProps & { icon: 
   );
 }
 
-export function OglField({ name, children }: { name: string; children: ReactNode }) {
+export function OglField({ name, children }: { name: ReactNode; children: ReactNode }) {
   return <label className={styles.field}><span>{name}</span>{children}</label>;
 }
 

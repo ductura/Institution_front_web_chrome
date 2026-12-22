@@ -4,7 +4,7 @@ export const sourcesMentionHr = {
   requiredUnavailable: "Obveznu literaturu kolegija trenutačno nije moguće dohvatiti.",
   requiredRetry: "Pokušaj ponovno",
   requiredNone: "Nastavnik za ovaj kolegij nije naveo obveznu literaturu.",
-  quickTitle: "Brzi izvor",
+  quickTitle: "Novi izvor",
   /** The sample's `citation()` window (CiteWindow). */
   citeWindow: {
     search: "Traži među izvorima",

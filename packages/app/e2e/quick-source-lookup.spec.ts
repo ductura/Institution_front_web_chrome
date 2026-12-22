@@ -74,7 +74,7 @@ async function openQuick(page: Page, replies: Reply[] = []) {
   await page.keyboard.insertText("@");
   await expect(page.getByRole("option", { name: /Dodaj novi izvor/ })).toBeVisible();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Brzi izvor" });
+  const dialog = page.getByRole("dialog", { name: "Novi izvor" });
   await expect(dialog).toBeVisible();
   return { dialog, bodies };
 }

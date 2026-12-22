@@ -32,7 +32,7 @@ for (const width of [1440, 400]) {
       await expect(popover).toHaveCSS("min-width", "220px");
 
       await action.click();
-      const dialog = page.getByRole("dialog", { name: "Brzi izvor", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Novi izvor", exact: true });
       await expect(dialog).toBeVisible();
       await expect(popover).toBeHidden();
       await expect(dialog).toHaveAttribute("aria-modal", "true");
