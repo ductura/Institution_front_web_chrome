@@ -7,6 +7,9 @@ import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { LocalDocumentSaver } from "@/lib/journal/local-document-saver";
 import { LocalDocumentProvider, useLocalEditor } from "./LocalDocument";
 
+/** False when the browser would ask before closing the page. */
+const leaves = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
 it("proposes the last input delivered after the phone hides the sheet, before timers can run", async () => {
   const scope = "a".repeat(64);
   const id = "11111111-1111-4111-8111-111111111111";
@@ -27,6 +30,7 @@ it("proposes the last input delivered after the phone hides the sheet, before ti
       <Probe />
     </LocalDocumentProvider>);
     await vi.waitFor(() => expect(editor?.isEditable).toBe(true));
+    expect(leaves()).toBe(true); // nothing typed yet
     editor!.commands.insertContent("Moj");
     expect(propose).not.toHaveBeenCalled();
     visibility.mockReturnValue("hidden");
@@ -37,9 +41,12 @@ it("proposes the last input delivered after the phone hides the sheet, before ti
     await Promise.resolve();
     expect(propose).toHaveBeenCalledTimes(2);
     expect(propose.mock.calls[1]?.[0].nodes[0]).toMatchObject({ children: [{ text: "Moj rad" }] });
+    // The write is only on its way: the browser asks before it closes the page.
+    expect(leaves()).toBe(false);
     window.dispatchEvent(new Event("pagehide"));
     expect(propose).toHaveBeenCalledTimes(2);
     await propose.mock.results[1]?.value;
+    expect(leaves()).toBe(true);
     const reopened = new AtomicDexieJournal(scope);
     try {
       const { snapshot } = await reopened.read(id);

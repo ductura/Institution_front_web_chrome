@@ -75,7 +75,7 @@ import { ChapterMove, SentenceMove } from "../../../packages/editor-core/src/out
 import type { SaverFailure } from "@/lib/journal/local-document-saver";
 
 import {
-  createDocumentSaver, evidenceNotice, saveAnnouncement, snapshotSpeaks, stoppedSaved, submittedOf, unconfirmedOf, writingClosed, type DocumentSaver,
+  createDocumentSaver, deviceLacksText, evidenceNotice, saveAnnouncement, snapshotSpeaks, stoppedSaved, submittedOf, unconfirmedOf, writingClosed, type DocumentSaver,
   type DocumentSnapshot,
 } from "./document-saver";
 import { ConflictDialog } from "./ConflictDialog";
@@ -443,6 +443,8 @@ export function LocalDocumentProvider({
   // A renewed writer (including "Ostani" after quiesce) cannot inherit an old remote decision.
   const writerGeneration = useRef(0);
   const dirtyRef = useRef(false);
+  // The author changed the text of this saver; a sheet only opened never asks before the page closes.
+  const typedRef = useRef(false);
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -537,6 +539,7 @@ export function LocalDocumentProvider({
       if (!readyRef.current) return;
       saverRef.current?.edit();
       dirtyRef.current = true;
+      typedRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
       const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
       timerRef.current = timer;
@@ -601,9 +604,19 @@ export function LocalDocumentProvider({
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();
     };
+    // A page that closes is gone before the write it starts on `pagehide` ends. Until the last words are on the
+    // device the browser asks first; an author who stays finds them saved.
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!readyRef.current || !typedRef.current) return;
+      void flush();
+      const saver = saverRef.current;
+      if (saver && deviceLacksText(saver.snapshot())) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -621,6 +634,7 @@ export function LocalDocumentProvider({
       if (!editor.isDestroyed) startFreshHistory(editor.view, "empty");
       setWords(0);
     }
+    typedRef.current = false;
     let disposed = false;
     let release: (() => void) | null = null;
     const abort = new AbortController();
