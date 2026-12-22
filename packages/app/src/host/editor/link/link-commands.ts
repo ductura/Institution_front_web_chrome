@@ -29,7 +29,8 @@ export function linkTextOf(editor: Editor, range: { from: number; to: number }):
 /**
  * The link on the selected text; the schema's own check refuses an address it would not keep. ED-OGL-4: with `text`
  * (the sample's "Tekst") the link carries that text: it replaces the selection, or is written at the caret when
- * nothing is selected. Without `text` the selected text stays as it is.
+ * nothing is selected. Without `text` the selected text stays as it is. The caret ends right after the link:
+ * with the link left selected, the next letter typed would replace it.
  */
 export function applyLink(editor: Editor, typed: string, range?: { from: number; to: number }, text?: string): LinkOutcome {
   if (!linkAvailable(editor)) return "unavailable";
@@ -39,13 +40,13 @@ export function applyLink(editor: Editor, typed: string, range?: { from: number;
   const wanted = text === undefined ? current : text.trim();
   if (wanted === "") return "noSelection";
   const href = normalizeHref(typed);
-  if (wanted === current) return editor.chain().focus().setTextSelection({ from, to }).setLink(href).run() ? "done" : "invalid";
+  if (wanted === current) return editor.chain().focus().setTextSelection({ from, to }).setLink(href).setTextSelection(to).run() ? "done" : "invalid";
   const write = (chain: ReturnType<Editor["chain"]>) => chain.insertContentAt({ from, to }, wanted)
     .setTextSelection({ from, to: from + wanted.length }).setLink(href);
   // Dry run first: a chain dispatches what it did even when its last step is refused, so an address the schema
   // would not keep must be found out before the text is touched.
   if (!write(editor.can().chain()).run()) return "invalid";
-  return write(editor.chain().focus()).run() ? "done" : "invalid";
+  return write(editor.chain().focus()).setTextSelection(from + wanted.length).run() ? "done" : "invalid";
 }
 export type LinkSpan = { from: number; to: number; text: string };
 

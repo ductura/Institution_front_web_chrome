@@ -19,7 +19,7 @@ const PUBLIC_NAMES = [
     "QUOTE", "QUOTE_HTML_ATTRIBUTE", "QUOTE_HTML_VALUE", "QUOTE_MARKER", "Quote", "REMOVAL_MEMORY",
     "RepairRuns", "STANDALONE_SOURCES", "SourceObserver", "StorableInput", "V2_EXTENSION_NAMES",
     "anchorRange", "blockMarkerRule", "blockPosition", "bulletItemBackspace", "bulletItemEnter",
-    "canonicalToTiptap", "canonicalToTiptapV2", "changeOf", "chapterNumbersOf", "collapsedByArrow",
+    "canBeHeading", "canonicalToTiptap", "canonicalToTiptapV2", "changeOf", "chapterNumbersOf", "collapsedByArrow",
     "commentHighlightKey", "commentHighlightPlugin", "countNodes", "countWords", "createAnchorPlacer",
     "createCitationGuard", "createEditorExtensions", "createEditorExtensionsV2", "createNodeIdentityPlugin",
     "createStorableInputPlugin", "currentHeading", "defaultIdFactory", "emptyHeadingBackspace",

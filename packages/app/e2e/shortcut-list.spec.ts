@@ -145,6 +145,12 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Poveznica" })).toHaveCount(0);
   },
+  pageBreak: async (page) => {
+    await page.keyboard.type("Na staroj stranici");
+    await page.keyboard.press("Control+Enter");
+    await page.keyboard.type("Na novoj stranici");
+    await expect(page.locator('.ProseMirror [data-atom="pageBreak"] ~ p', { hasText: "Na novoj stranici" })).toBeVisible();
+  },
   paragraph: async (page) => {
     await page.keyboard.type("Natrag u odlomak");
     await page.keyboard.press("Control+Alt+2");
