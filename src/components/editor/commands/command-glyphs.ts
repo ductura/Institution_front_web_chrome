@@ -233,7 +233,11 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   toFootnote: "Odabir u fusnotu",
 };
 
-export const sampleTitle = (id: string, fallback: string): string => COMMAND_TITLE[id] ?? fallback;
+/** ED-OGL-15: the name of the focus command while focus mode is on, as the tool row's button names it (workspace.js:99). */
+export const FOCUS_EXIT_TITLE = "Izađi iz fokusa";
+
+export const sampleTitle = (id: string, fallback: string): string =>
+  (id === "focus" && fallback === FOCUS_EXIT_TITLE ? fallback : COMMAND_TITLE[id]) ?? fallback;
 
 /** Inner SVG markup of a command's glyph (headings and sources by prefix); the sample's plain circle when none fits. */
 /** ED-SVI-ALATI: the tool row's own entries (bar:<toolbar id>, bar-entries.ts) wear the bar tool's own icon. */

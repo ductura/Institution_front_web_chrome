@@ -11,6 +11,7 @@ import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkCompare, requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
+import { FOCUS_EXIT_TITLE } from "./command-glyphs";
 import { readingSettingsHr } from "../../../../packages/app/src/host/editor/reading-settings/messages.hr";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { dialogsBHr } from "../../../../packages/app/src/host/editor/dialogs-b/messages.hr";
@@ -73,7 +74,8 @@ const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work
  */
 const MENTOR = new Set(["tab:comments", "nextComment", "prevComment", "history", "compare", "rules", "docx", "print", "find", "copy", "reading", "stats", "shortcuts", "outline", "focus"]);
 
-export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
+/** `focusOn`: focus mode is on, so the focus entry offers the way out (ED-OGL-15, as the tool row's button). */
+export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false): Action[] {
   const state = stateOf(editor);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
     id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
@@ -159,7 +161,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
-    action("focus", text.focus, () => toggleFocusMode(), "Ctrl+."),
+    action("focus", focusOn ? FOCUS_EXIT_TITLE : text.focus, () => toggleFocusMode(), focusOn ? "Esc" : "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),

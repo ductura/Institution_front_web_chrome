@@ -155,6 +155,15 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="focus"], [data-tool="focus"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/focus.svg"); mask-image: url("./tool-icons/focus.svg"); }
 /* ED-OGL-15: in focus mode the same button leaves it, with the sample's Minimize (workspace.js:99). */
 :root[data-editor-look] [data-editor-chrome] [data-tool="focus"][data-focus-on]::before { -webkit-mask-image: url("./tool-icons/focus-exit.svg"); mask-image: url("./tool-icons/focus-exit.svg"); }
+/* ED-OGL-15: the reading view's row (ReadingTools): the sample's FileClock, Minus and Plus (vendor/icons.js), "Pregled rada" with
+   its arrow as the `.format` button, and the size as a word ("100 %", `.textZoom`). */
+:root[data-editor-look] [data-editor-chrome] [data-tool="history"]::before { -webkit-mask-image: url("./tool-icons/history.svg"); mask-image: url("./tool-icons/history.svg"); }
+:root[data-editor-look] [data-editor-chrome] [data-tool="zoom-out"]::before { -webkit-mask-image: url("./tool-icons/zoom-out.svg"); mask-image: url("./tool-icons/zoom-out.svg"); }
+:root[data-editor-look] [data-editor-chrome] [data-tool="zoom-in"]::before { -webkit-mask-image: url("./tool-icons/zoom-in.svg"); mask-image: url("./tool-icons/zoom-in.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="history"] { gap: 8px; padding-inline: 9px; }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="history"]::after { content: "▾"; font-size: 9px; opacity: 0.7; }
+:root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: .87rem; font-weight: 550; color: var(--ink-2); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"]::before { content: none; }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
