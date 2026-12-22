@@ -7,7 +7,7 @@ import { bodyWordCount, editorToolbarHr as t, type EditorToolbarGroup, type Outl
 import { createElement, Fragment } from "react";
 
 import { toolbarBehaviourHr } from "./messages.hr";
-import { ariaKeyShortcuts } from "../shortcuts/shortcut-definitions";
+import { toolbarAriaShortcut } from "./tool-tip";
 
 export type BlockStyle = "paragraph" | "heading1" | "heading2" | "heading3";
 
@@ -52,10 +52,6 @@ export type ToolbarCommands = {
   openStyle?(): void;
 };
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
-// WEB-1908: the keys come from the one shortcut definition the list is drawn from.
-const keysOf = (id: string) => ariaKeyShortcuts(id, IS_MAC);
-
 const BLOCK_OPTIONS: readonly { value: BlockStyle; label: string }[] = [
   { value: "paragraph", label: t.paragraph }, { value: "heading1", label: t.heading1 },
   { value: "heading2", label: t.heading2 }, { value: "heading3", label: t.heading3 },
@@ -72,7 +68,9 @@ const chevronDown = createElement("svg", { width: 13, height: 13, viewBox: "0 0 
 /** The style button's face: the style's name and the sample's arrow, as its "Tekst" button. */
 export const styleButtonVisual = (name: string) => createElement(Fragment, null, name, chevronDown);
 
-export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): EditorToolbarGroup[] {
+export function toolbarGroups(state: ToolbarState, run: ToolbarCommands, mac = false): EditorToolbarGroup[] {
+  // WEB-1908: the keys come from the one shortcut definition the list is drawn from.
+  const keysOf = (id: string) => toolbarAriaShortcut(id, mac);
   const off = !state.editable;
   return [
     { id: "history", label: t.history, actions: [
@@ -98,7 +96,7 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },
       ...(run.toggleUnderline ? [{
         id: "underline", label: toolbarBehaviourHr.underline, icon: "paragraph" as const, pressed: !!state.underline,
-        disabled: off, shortcut: IS_MAC ? "Meta+U" : "Control+U", onSelect: run.toggleUnderline,
+        disabled: off, shortcut: keysOf("underline"), onSelect: run.toggleUnderline,
       }] : []),
       // ED-OGL-17: the sample's toolsMap order (strike, sub, sup; clean after them). No shortcut: workspace.js has none.
       ...formatActions(state, run, off),
