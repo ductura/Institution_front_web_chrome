@@ -240,7 +240,9 @@ describe("bulk actions over a selection", () => {
     await mountSubmissions({ ...port, targets });
     await click(box(t.selectAll));
     expect(button(t.return)?.disabled).toBe(true);
-    expect(button(t.publish)?.disabled).toBe(false);
+    // A publication names the submissions too, so it waits for them; the extension names none and stays open.
+    expect(button(t.publish)?.disabled).toBe(true);
+    expect(button(t.extend)?.disabled).toBe(false);
     expect(targets).toHaveBeenCalledTimes(1);
     await click(button(t.retryTargets));
     expect(targets).toHaveBeenCalledTimes(2);
@@ -295,7 +297,7 @@ describe("bulk actions over a selection", () => {
       ["doc-b", { documentId: "doc-b", revision: 1, submissionId: RECEIPT_B }],
     ]));
     await click(button(t.send.return, dialog()));
-    expect(dialog().textContent).toContain(t.newSubmission);
+    expect(dialog().textContent).toContain(t.newSubmission("return"));
     const links = [...dialog().querySelectorAll<HTMLAnchorElement>("[data-testid=skupno-newer] a")];
     expect(links.map((a) => a.textContent)).toEqual([t.openWork("Šime Novak")]);
     expect(links[0]!.getAttribute("href")).toBe("/rad/doc-a");
@@ -324,8 +326,8 @@ describe("bulk actions over a selection", () => {
       else targets.mockRejectedValueOnce(new Error("offline"));
       await click(button(t.send.return, dialog()));
       expect(send).toHaveBeenCalledTimes(2);
-      expect(dialog().textContent).toContain(found ? t.newSubmissionUnsure : t.conflictUnsure);
-      expect(dialog().textContent).not.toContain(t.newSubmission);
+      expect(dialog().textContent).toContain(found ? t.newSubmissionUnsure("return") : t.conflictUnsure);
+      expect(dialog().textContent).not.toContain(t.newSubmission("return"));
       expect(dialog().textContent).not.toContain(t.conflict);
       expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
       expect(button(t.send.return, dialog())?.disabled).toBe(true);
@@ -394,7 +396,7 @@ describe("bulk actions over a selection", () => {
     const publish = vi.fn(async () => ({ kind: "nepoznato" as const }));
     root = createRoot(document.body.appendChild(document.createElement("div")));
     await act(async () => root!.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions,
-      { port: read, assignmentId: ASSIGNMENT, names: NAMES, skupno: port, objava: { publish } }))));
+      { port: read, assignmentId: ASSIGNMENT, names: NAMES, skupno: port, objava: { publish, targets: port.targets! } }))));
     await click(box(t.selectOne("Šime Novak")));
     expect(button(objavaMessages.publish)?.disabled).toBe(false);
     list.mockReturnValueOnce(new Promise<SubmissionsRead>(resolve => { respond = resolve; }));
@@ -498,15 +500,37 @@ describe("bulk actions over a selection", () => {
     expect(send.mock.calls[1]![0]).toMatchObject({ ids: ["doc-b", "doc-a"], expectedSubmissionIds: [RECEIPT_B, RECEIPT_A] });
   });
 
-  it("blocks only returns when the snapshot has a newer revision", async () => {
+  it("blocks returns and publication, not the deadline, when the snapshot has a newer revision", async () => {
     const { port, send } = skupno(done);
     port.targets = async () => new Map([["doc-a", { documentId: "doc-a", revision: 2, submissionId: RECEIPT_A }]]);
     await mountSubmissions(port);
     await click(box(t.selectOne("Šime Novak")));
     expect(button(t.return)?.disabled).toBe(true);
-    expect(button(t.publish)?.disabled).toBe(false);
+    expect(button(t.publish)?.disabled).toBe(true);
+    expect(button(t.extend)?.disabled).toBe(false);
     expect(document.body.textContent).toContain(t.unconfirmed);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("a refused publication keeps the selection, says what was not published and names whose submission is new", async () => {
+    const { port, send } = answers({ kind: "greska", code: "conflict" }, { kind: "greska", code: "conflict" });
+    const targets = vi.fn(port.targets!);
+    await mountSubmissions({ ...port, targets });
+    const dialog = () => document.querySelector("dialog")!;
+    await click(box(t.selectAll));
+    await click(button(t.publish));
+    targets.mockResolvedValueOnce(new Map([
+      ["doc-a", { documentId: "doc-a", revision: 2, submissionId: "00000000-0000-4000-8000-000000000032" }],
+      ["doc-b", { documentId: "doc-b", revision: 1, submissionId: RECEIPT_B }],
+    ]));
+    await sendIt("publish");
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "publish", ids: ["doc-b", "doc-a"], expectedSubmissionIds: [RECEIPT_B, RECEIPT_A] });
+    expect(dialog().textContent).toContain(t.newSubmission("publish"));
+    expect(dialog().textContent).toContain("Šime Novak");
+    expect(button(t.send.publish, dialog())?.disabled).toBe(true);
+    await cancel();
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(2));
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("does not send a student whose work the server names no id for, and says nothing to send", async () => {
@@ -558,7 +582,7 @@ describe("bulk actions over a selection", () => {
 
   it("on the course list the action is for the chosen assignment; a student without it is not sent", async () => {
     const students = [
-      { studentId: A, name: "Šime Novak", group: null, works: [{ assignmentId: "as-1", title: "Esej", workType: "essay", status: "submitted" as const, documentId: "doc-a" }] },
+      { studentId: A, name: "Šime Novak", group: null, works: [{ assignmentId: "as-1", title: "Esej", workType: "essay", status: "submitted" as const, version: 1, documentId: "doc-a" }] },
       { studentId: B, name: "Ana Kovač", group: null, works: [] },
     ];
     const { port, send } = skupno(done);
@@ -577,6 +601,6 @@ describe("bulk actions over a selection", () => {
     await click(button(t.publish));
     expect(document.querySelector("dialog")?.textContent).toContain(t.notApplicable(1));
     await click(button(t.send.publish, document.querySelector("dialog")!));
-    expect(send.mock.calls[0]![0]).toMatchObject({ op: "publish", assignmentId: "as-1", ids: ["doc-a"] });
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "publish", assignmentId: "as-1", ids: ["doc-a"], expectedSubmissionIds: [RECEIPT_A] });
   });
 });

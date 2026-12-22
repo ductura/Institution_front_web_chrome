@@ -11,6 +11,7 @@ import { WorkGrade } from "./WorkGrade";
 import { workGradeHr as t } from "./messages.hr";
 import type { Call } from "../../../shared/work-grade/work-grade-port";
 
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const E = (over: object) => ({ id: "e1", grade: "3", previousGrade: null, reason: null, published: false, justificationId: null, authorId: "u1", recordedAt: "2026-12-01T10:00:00Z", ...over });
@@ -48,7 +49,7 @@ describe("WorkGrade", () => {
     await click(radio(host, t.gradeNames["4"]!));
     await click(radio(host, t.gradeNames["4"]!).closest("div")!.parentElement!.querySelector("input[type=checkbox]")!);
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
-    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true, expectedSubmissionId: "s1" } });
+    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true, expectedSubmissionId: "s1", requestKey: expect.stringMatching(UUID) } });
     expect(host.textContent).toContain(t.saved);
     expect(host.textContent).toContain("objavljeno studentu");
   });
@@ -123,7 +124,7 @@ describe("WorkGrade", () => {
       const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
       await click(radio(host, t.gradeNames["4"]!));
       await click(button(host, t.save)!);
-      expect(puts(call)).toEqual([["teacher.work-grade.put", expect.objectContaining({ body: { grade: "4", reason: null, publish: false, expectedSubmissionId: "s1" } })]]);
+      expect(puts(call)).toEqual([["teacher.work-grade.put", expect.objectContaining({ body: { grade: "4", reason: null, publish: false, expectedSubmissionId: "s1", requestKey: expect.stringMatching(UUID) } })]]);
       expect(host.textContent).toContain(t.saved);
     });
 

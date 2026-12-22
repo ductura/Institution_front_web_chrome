@@ -12,11 +12,12 @@ export type PublishAnswer =
   /** The publication may have reached the student; the page must not say it did not. */
   | { readonly kind: "unconfirmed" };
 
-export async function publishAssessment(call: Call, documentId: string, input: PublicationInput): Promise<PublishAnswer> {
+/** `expectedSubmissionId`: the submission the teacher had on screen, null when the work was shown as not submitted (ARH-C1). */
+export async function publishAssessment(call: Call, documentId: string, input: PublicationInput, expectedSubmissionId: string | null): Promise<PublishAnswer> {
   try {
     const result = await call("teacher.assessment-publication.post", {
       params: { documentId }, query: undefined,
-      body: { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback },
+      body: { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback, expectedSubmissionId },
     });
     if (result.ok) {
       const b = result.body;
