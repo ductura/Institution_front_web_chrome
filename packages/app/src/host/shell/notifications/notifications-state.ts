@@ -2,6 +2,7 @@ import { type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { DIGEST_GROUPS, WORK_EVENT_KINDS, type AnyInboxKind, type Digest, type DigestGroup, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
+import { MESSAGES_PATH } from "../../poruke/path";
 import { deadlineReminderLine, digestLine, digestLinkText, digestLinksLabel, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
 
 /** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
@@ -106,10 +107,12 @@ export const teacherKindsOf: Partial<Record<NotificationKind, readonly WorkEvent
 
 /** The server's muted kind of each of the bell's kinds (the bell's "assignment" is the server's assignment_version). */
 /** Who reads the bell, for the lists a summary leads to. A group without a list of that role gets no link, so none leads to a 404. */
-export type DigestRole = "student" | "teacher";
+export type DigestRole = "student" | "teacher" | "admin";
 const DIGEST_LISTS: Readonly<Record<DigestRole, Partial<Record<DigestGroup, string>>>> = {
-  student: { rokovi: "/student/moj-tjedan", komentari: "/student/moji-radovi", predaje: "/student/moji-radovi", mentorstvo: "/student/zahtjev-za-mentorstvo" },
-  teacher: { rokovi: "/nastavnik/kalendar", komentari: "/nastavnik/moji-kolegiji", predaje: "/nastavnik/moji-kolegiji", mentorstvo: "/nastavnik/radovi-uz-mentora" },
+  student: { rokovi: "/student/moj-tjedan", komentari: "/student/moji-radovi", predaje: "/student/moji-radovi", poruke: MESSAGES_PATH, mentorstvo: "/student/zahtjev-za-mentorstvo" },
+  teacher: { rokovi: "/nastavnik/kalendar", komentari: "/nastavnik/moji-kolegiji", predaje: "/nastavnik/moji-kolegiji", poruke: MESSAGES_PATH, mentorstvo: "/nastavnik/radovi-uz-mentora" },
+  // The conversations are open to every role; the other groups have no list of the administrator.
+  admin: { poruke: MESSAGES_PATH },
 };
 
 /** The lists of the groups a summary counts something in, in the contract's order. */

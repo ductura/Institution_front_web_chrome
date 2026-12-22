@@ -14,7 +14,7 @@ import { createEditStepsV1Replayer } from "../document/forensics/replay/edit-ste
 import { changeOf, EvidenceRecorder, type BuiltSegment, type SegmentContext } from "./capture";
 import { tiptapToCanonical } from "./interop";
 import { createEditorExtensions } from "./schema";
-import { asCitationForm, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
+import { asCitationForm, asDictation, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
 
 /**
  * F-8 step 3d-1c (Q1, DAN-287; contract #476 issuecomment-6385376486 with
@@ -452,6 +452,34 @@ describe("citation-form", () => {
     const forged = t.editor.state.tr.insertText("a", 9).setMeta("citationForm$", true);
     expect(sourceOfChange([forged], NO_OBSERVATION)).toBe("unattributed");
     expect(sourceOfChange([asCitationForm(t.editor.state.tr.insertText("a", 9))], NO_OBSERVATION)).toBe("citation-form");
+  });
+});
+
+describe("a dictated phrase (DIKTAT-GOVOR-WEB-LOGIKA)", () => {
+  it("stands in the record as keyless-input, apart from the typing before and after it", async () => {
+    const t = setup();
+    t.select(9);
+    t.typeChar("x");
+    await endTask();
+    t.wait(50);
+    t.editor.view.dispatch(asDictation(t.editor.state.tr.insertText(" izgovorena rečenica ", 10)));
+    await endTask();
+    t.wait(50);
+    t.typeChar("y");
+    await endTask();
+    const { sources } = await check(t);
+    expect(sources).toEqual(["editor", "keyless-input", "editor"]);
+  });
+
+  it("is keyless-input only when the code that wrote it declared it, whatever a page script puts in the metas", () => {
+    const t = setup();
+    const insert = () => t.editor.state.tr.insertText("izgovoreno ", 1);
+    expect(sourceOfChange([asDictation(insert())], NO_OBSERVATION)).toBe("keyless-input");
+    expect(sourceOfChange([insert().setMeta("dictation$", true)], NO_OBSERVATION)).toBe("unattributed");
+    // A key pressed in the same task does not make it typed text.
+    expect(sourceOfChange([asDictation(insert())], { ...NO_OBSERVATION, keyedInput: true })).toBe("keyless-input");
+    // A paste stays a paste, declared or not.
+    expect(sourceOfChange([asDictation(insert()).setMeta("uiEvent", "paste")], { ...NO_OBSERVATION, clipboard: "paste" })).toBe("paste");
   });
 });
 

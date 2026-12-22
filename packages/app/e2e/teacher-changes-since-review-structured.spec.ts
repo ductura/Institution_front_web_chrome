@@ -36,7 +36,7 @@ test("the teacher compares submitted revisions 2 and 5, keeping the live revisio
       ...comparison, reviewedRevision: 5, fromRevision: 5, changed: false, blocks: [], moves: [],
     } : comparison });
   });
-  await page.route("**/api/v1/works/*/review", (route) => {
+  await page.route("**/api/v1/works/*/review/v2", (route) => {
     expect(route.request().method()).toBe("POST");
     // The teacher saw the submitted revision 5; the live revision 9 must not be marked in its place.
     expect(route.request().postDataJSON()).toEqual({ reviewedRevision: 5 });

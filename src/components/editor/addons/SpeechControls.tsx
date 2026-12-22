@@ -12,7 +12,7 @@ type Props = {
   getText: () => string;
 };
 
-/** Reading aloud. Dictation is not offered until it has our own source (DIKTAT-GOVOR-WEB-LOGIKA). */
+/** Reading aloud. Dictation is apart (dictation/useDictation.ts). */
 export function SpeechControls({ getText }: Props) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [reading, setReading] = useState(false);

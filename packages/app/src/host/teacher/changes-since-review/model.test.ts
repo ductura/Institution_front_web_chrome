@@ -111,7 +111,7 @@ describe("changes since the last review (WEB-1704)", () => {
     const seen: string[] = [];
     expect(await markChangesReviewed(ID, 6, serverCall(200, { reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" }, seen)))
       .toEqual({ kind: "marked", reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" });
-    expect(seen).toEqual([`POST ${BASE}/api/v1/works/${ID}/review`]);
+    expect(seen).toEqual([`POST ${BASE}/api/v1/works/${ID}/review/v2`]);
     expect(await markChangesReviewed(ID, 6, serverCall(409, { error: "conflict" }))).toEqual({ kind: "rejected" });
     expect(await markChangesReviewed(ID, 6, serverCall(401, { error: "unauthorized" }))).toEqual({ kind: "signedOut" });
     expect(await markChangesReviewed(ID, 6, serverCall(503, { error: "unavailable" }))).toEqual({ kind: "unknown" });
@@ -123,16 +123,45 @@ describe("changes since the last review (WEB-1704)", () => {
     expect(await markWorkReviewed(bad, ID, 2)).toEqual({ kind: "unknown" });
   });
 
+  function recordingCall(sent: { path: string; body: unknown }[], answers: (() => Response)[]) {
+    return createApi({ baseUrl: BASE, fetchImpl: async (input, init) => {
+      sent.push({ path: new URL(String(input)).pathname, body: init?.body == null ? null : JSON.parse(String(init.body)) });
+      return answers.shift()!();
+    } });
+  }
+  const seenPath = `/api/v1/works/${ID}/review/v2`;
+  const olderPath = `/api/v1/works/${ID}/review`;
+
   it("sends the revision the teacher saw, once, and a refusal of it records nothing", async () => {
-    for (const status of [400, 409, 422]) {
-      const bodies: unknown[] = [];
-      const call = createApi({ baseUrl: BASE, fetchImpl: async (_input, init) => {
-        bodies.push(JSON.parse(String(init?.body)));
-        return Response.json({ error: status === 409 ? "conflict" : "invalid_body" }, { status });
-      } });
-      expect(await markChangesReviewed(ID, 5, call), String(status)).toEqual({ kind: "rejected" });
-      expect(bodies).toEqual([{ reviewedRevision: 5 }]);
+    const refusals = [[400, "invalid_json"], [403, "forbidden"], [409, "conflict"], [422, "invalid_input"]] as const;
+    for (const [status, error] of refusals) {
+      const sent: { path: string; body: unknown }[] = [];
+      const call = recordingCall(sent, [() => Response.json({ error }, { status })]);
+      expect(await markChangesReviewed(ID, 5, call), error).toEqual({ kind: "rejected" });
+      expect(sent).toEqual([{ path: seenPath, body: { reviewedRevision: 5 } }]);
     }
+  });
+
+  it("does not try the older route after a failure or a lost session", async () => {
+    for (const [status, kind] of [[401, "signedOut"], [503, "unknown"]] as const) {
+      const sent: { path: string; body: unknown }[] = [];
+      const call = recordingCall(sent, [() => Response.json({ error: status === 401 ? "unauthorized" : "unavailable" }, { status })]);
+      expect(await markChangesReviewed(ID, 5, call)).toEqual({ kind });
+      expect(sent.map(({ path }) => path)).toEqual([seenPath]);
+    }
+  });
+
+  it("uses the older route, without a body, only on a server that lacks the new one", async () => {
+    const missing = () => new Response("<!doctype html>", { status: 404, headers: { "content-type": "text/html" } });
+    const older = { reviewedRevision: 6, reviewedAt: "2026-11-21T10:00:00.000Z" };
+    const sent: { path: string; body: unknown }[] = [];
+    // The answer names what that server marked: the current revision, not the one the teacher saw.
+    expect(await markChangesReviewed(ID, 5, recordingCall(sent, [missing, () => Response.json(older)]))).toEqual({ kind: "marked", ...older });
+    expect(sent).toEqual([{ path: seenPath, body: { reviewedRevision: 5 } }, { path: olderPath, body: null }]);
+
+    // A work the caller may not review is refused by both.
+    const refused = () => Response.json({ error: "not_found" }, { status: 404 });
+    expect(await markChangesReviewed(ID, 5, recordingCall([], [refused, refused]))).toEqual({ kind: "rejected" });
   });
 
   it("takes the end of the shown range as seen, not a newer live revision", () => {

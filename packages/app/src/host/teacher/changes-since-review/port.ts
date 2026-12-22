@@ -10,6 +10,7 @@ type Call = ReturnType<typeof createApi>;
 const READ_ROUTE = "work.changes-since-review.get";
 const STRUCTURED_ROUTE = "work.changes-since-review-structured.get";
 const REVIEW_ROUTE = "work.review.post";
+const SEEN_REVIEW_ROUTE = "work.review-second.post";
 
 export async function readChanges(documentId: string, call: Call = createApi()): Promise<ChangesRead> {
   try {
@@ -21,13 +22,17 @@ export async function readChanges(documentId: string, call: Call = createApi()):
   }
 }
 
+/** Marks the revision the teacher saw. Only a 404 falls back to the older route, which has no body and marks
+ *  the current revision: that is a server without the new route, and a work the caller may not review is a 404
+ *  there too. Any other refusal is final: sent again without the revision, it could mark one nobody has seen. */
 export async function markChangesReviewed(documentId: string, seenRevision: number, call: Call = createApi()): Promise<ReviewMark> {
   try {
-    const answer = await call(REVIEW_ROUTE, { params: { documentId }, query: undefined, body: { reviewedRevision: seenRevision } });
+    const params = { documentId };
+    const seen = await call(SEEN_REVIEW_ROUTE, { params, query: undefined, body: { reviewedRevision: seenRevision } });
+    const answer = !seen.ok && seen.status === 404 ? await call(REVIEW_ROUTE, { params, query: undefined, body: undefined }) : seen;
     if (answer.ok) return { kind: "marked", reviewedRevision: answer.body.reviewedRevision, reviewedAt: answer.body.reviewedAt };
     if (answer.status === 401) return { kind: "signedOut" };
-    // A refused request (4xx, a server that does not take the revision included) is never sent again without it:
-    // that would mark a revision the teacher may not have seen. It was not recorded; a 5xx or no answer leaves it unknown.
+    // A refused request (4xx) was not recorded; a 5xx or no answer leaves it unknown.
     return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
   } catch {
     return { kind: "unknown" };

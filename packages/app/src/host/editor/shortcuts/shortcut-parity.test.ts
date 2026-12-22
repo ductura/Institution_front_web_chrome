@@ -3,7 +3,9 @@
 import { describe, expect, it } from "vitest";
 
 import { editorShortcut, shortcutGroups } from "../../../../../../src/components/editor/commands/shortcuts";
-import { displayKeys, SHORTCUTS } from "./shortcut-definitions";
+import { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_PRESETS, type ShellShortcutSettings } from "../../shell/shortcuts/shell-shortcuts";
+import { displayKeys, SHORTCUTS, shortcutListGroups } from "./shortcut-definitions";
+import { opensEditorShortcutList } from "./shortcut-key";
 
 type Probe = (event: KeyboardEvent) => string | null;
 type Chord = { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; key: string };
@@ -58,5 +60,48 @@ describe("shortcut-definitions.ts matches the editor commands (PIL-D8-PRECACI)",
     const shown = shortcutGroups(true).flatMap(({ items }) => items.flatMap((item) => item.keys.split(" ili ")));
     expect(shown.length).toBeGreaterThan(0);
     expect(shown.filter((keys) => !written.has(keys))).toEqual([]);
+  });
+});
+
+/** Every chord the editor or its list host answers under `settings` that the list under the same settings does not write. */
+function unlisted(settings: ShellShortcutSettings, mac: boolean): { answered: string[]; missing: string[] } {
+  const listed = new Map(shortcutListGroups(true, mac, true, true, settings).flatMap((g) => g.items).map((i) => [i.id, i.keys.split(" ili ")]));
+  const answered = new Set<string>();
+  const missing = new Set<string>();
+  for (const key of KEYS) {
+    for (const modifiers of MODIFIERS) {
+      if ((mac ? modifiers.ctrlKey : modifiers.metaKey) || modifiers.shiftKey && key !== "?") continue;
+      const code = /^[a-z]$/iu.test(key) ? `Key${key.toUpperCase()}` : "";
+      const event = { ...modifiers, key, code, isComposing: false, repeat: false, defaultPrevented: false, target: null } as KeyboardEvent;
+      const id = editorShortcut(event, settings) ?? (opensEditorShortcutList(event, settings) ? "shortcuts" : null);
+      if (id === null) continue;
+      const text = key === "?" ? "?" : chordText({ ...modifiers, key });
+      answered.add(text);
+      if (!listed.get(id)?.includes(text)) missing.add(`${id}: ${text}`);
+    }
+  }
+  return { answered: [...answered].sort(), missing: [...missing].sort() };
+}
+
+describe("the list and the keys under the person's settings (POST-WEB-PRECACI-EDITOR)", () => {
+  const all = [true, false].flatMap((enabled) => [true, false].flatMap((singleKey) =>
+    SHORTCUT_PRESETS.map((preset): ShellShortcutSettings => ({ enabled, singleKey, preset }))));
+
+  it("lists every chord that answers, under all eight settings, on PC", () => {
+    for (const settings of all) expect(unlisted(settings, false).missing, JSON.stringify(settings)).toEqual([]);
+  });
+  it("switched off, only the way to the toolbar (keyboard navigation) is left", () => {
+    for (const settings of all.filter(({ enabled }) => !enabled)) expect(unlisted(settings, false).answered).toEqual(["Alt+F10"]);
+  });
+  it("answers ? only with single keys on in the standard layout", () => {
+    for (const settings of all) {
+      expect(unlisted(settings, false).answered.includes("?")).toBe(settings.enabled && settings.singleKey && settings.preset === "standardni");
+    }
+  });
+  it("moves the palette and the list to Alt+P and Alt+H in the alternative layout", () => {
+    const { answered } = unlisted({ ...DEFAULT_SHORTCUT_SETTINGS, preset: "zamjenski" }, false);
+    expect(answered).toEqual(expect.arrayContaining(["Alt+P", "Alt+H"]));
+    expect(answered).not.toEqual(expect.arrayContaining(["Ctrl+K"]));
+    expect(answered).not.toContain("Ctrl+/");
   });
 });

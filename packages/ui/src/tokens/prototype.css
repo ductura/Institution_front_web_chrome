@@ -221,15 +221,16 @@
   --raised-rule: #55534d;
 }
 
-/* STU-POSTAVKE-PRIKAZA, wider spacing: lines and letters of the shell's pages; the editor keeps its own. */
-:root[data-display-spacing="wide"] [data-shell-role] {
+/* STU-POSTAVKE-PRIKAZA, wider spacing: lines and letters of the shell's pages; the editor keeps its own.
+   [data-shell] is on every shell; an operator's has no [data-shell-role]. */
+:root[data-display-spacing="wide"] [data-shell] {
   --lh-ui: 1.8;
   line-height: 1.8;
   letter-spacing: 0.03em;
   word-spacing: 0.1em;
 }
 
-:root[data-display-spacing="wide"] [data-shell-role] .editor-surface {
+:root[data-display-spacing="wide"] [data-shell] .editor-surface {
   letter-spacing: normal;
   word-spacing: normal;
 }
@@ -408,6 +409,14 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* STU-POSTAVKE-PRIKAZA-2: `*` never matches ::details-content, so a <details> needs the same stillness said on its
+   own; apart from the lists above, which an unknown pseudo-element would void. */
+@media (prefers-reduced-motion: reduce) {
+  details::details-content { transition: none !important; }
+}
+
+:root[data-display-motion="reduce"] details::details-content { transition: none !important; }
 
 /* Daniel 9. 12.: a <details> unfolds downward with a shorter closing transition.
    Its own rules, since an unknown ::details-content would void a shared selector list where it is not
