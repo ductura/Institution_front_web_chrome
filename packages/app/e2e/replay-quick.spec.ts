@@ -1,0 +1,85 @@
+import type { Locator } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
+import { annotatedReplay, serveReplay } from "./fixtures/replay-annotations";
+
+test.use({ hasTouch: true });
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " pauses and resumes a quick review, then continues and reopens the whole work", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    const mobile = role === "student";
+    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.goto(path);
+
+    const press = (control: Locator) => mobile ? control.tap() : control.click();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const player = page.locator("[data-rp-window]");
+    const play = player.locator("[data-play]");
+    const close = player.getByRole("button", { name: "Zatvori", exact: true }).first();
+    const resumeFull = player.getByRole("button", { name: "Nastavi cijeli rad", exact: true });
+    const whole = async () => {
+      await expect(player).toBeVisible();
+      await expect(resumeFull).toBeHidden();
+      await expect(player).not.toContainText("Brzi pregled");
+      await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveAttribute("max", "5");
+    };
+
+    for (const name of ["30 sekundi", "1 minuta", "3 minute"]) {
+      await expect(button(name)).toBeVisible();
+    }
+    const choices = page.getByRole("group", { name: "Brzi pregled", exact: true }).getByRole("button");
+    const boxes = await choices.evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect()));
+    expect(boxes).toHaveLength(3);
+    expect(new Set(boxes.map(b => Math.round(b.top))).size).toBe(1);
+    expect(boxes.every(b => b.height >= 44 && b.left >= 0 && b.right <= (mobile ? 390 : 1440))).toBe(true);
+    await press(button("30 sekundi"));
+    await expect(player).toBeVisible();
+    await expect(player).toContainText("Brzi pregled");
+    await expect(play).toHaveAttribute("aria-pressed", "true");
+    await press(play);
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await expect(resumeFull).toBeVisible();
+    await expect.poll(() => player.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await press(play);
+    await expect(play).toHaveAttribute("aria-pressed", "true");
+    await press(resumeFull);
+    await whole();
+    await press(close);
+    await expect(player).toBeHidden();
+
+    // Closing during a quick review must also clear the duration constraint.
+    await press(button("1 minuta"));
+    await expect(resumeFull).toBeVisible();
+    await press(close);
+    await expect(player).toBeHidden();
+    await press(button("Reproduciraj cijeli rad"));
+    await whole();
+    await press(close);
+    await expect(player).toBeHidden();
+    await press(button("3 minute"));
+    await expect(resumeFull).toBeVisible();
+    await player.getByLabel("Pomak kroz cijeli rad").press("End");
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await press(play);
+    await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("1");
+    await press(resumeFull);
+    await whole();
+  });
+}
+
+test("short quick review ends on the last verified change without modifying normal speed", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await annotatedReplay());
+  await page.goto(path);
+  const player = page.locator("[data-rp-window]");
+  const play = player.locator("[data-play]");
+  const slider = player.getByLabel("Pomak kroz cijeli rad");
+  const speed = player.getByLabel("Brzina", { exact: true });
+  await page.getByRole("button", { name: "30 sekundi", exact: true }).click();
+  await expect(speed).toHaveValue("1");
+  await expect(play).toHaveAttribute("aria-pressed", "true");
+  await expect(slider).toHaveValue("5", { timeout: 12000 });
+  await expect(play).toHaveAttribute("aria-pressed", "false");
+  await player.getByRole("button", { name: "Nastavi cijeli rad" }).click();
+  await expect(slider).toHaveValue("5");
+  await expect(speed).toHaveValue("2");
+});

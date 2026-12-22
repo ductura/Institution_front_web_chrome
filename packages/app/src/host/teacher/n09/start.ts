@@ -8,10 +8,17 @@ type Start = { index: number; paragraph: string | null };
  * A paragraph may have been deleted, so look it up in the record rather than the final sheet. */
 export function replayStart(
   target: ReplayTarget | null,
-  changes: readonly Pick<ReplayPlayerChange, "index" | "blockIds">[],
+  changes: readonly Pick<ReplayPlayerChange, "index" | "blockIds" | "segment">[],
   spans: readonly SessionSpan[],
 ): Start | null {
   if (target === null || changes.length === 0) return null;
+  if (target.kind === "revision") {
+    // Time machine revision r ends at segmentHashes[r - 1]. Each segment
+    // may contain multiple verified steps, or none. Never round to a neighbour.
+    if (!Number.isSafeInteger(target.revision) || target.revision < 1) return null;
+    const last = changes.findLast(change => change.segment === target.revision - 1);
+    return last ? { index: last.index, paragraph: null } : null;
+  }
   if (target.kind === "paragraph") {
     // Show the latest wording for sentence review. Play then starts from this paragraph's first step.
     for (let i = changes.length - 1; i >= 0; i--) {
