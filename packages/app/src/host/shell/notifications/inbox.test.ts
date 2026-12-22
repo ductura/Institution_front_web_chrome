@@ -54,6 +54,7 @@ describe("P-1 inbox over notifications.list.get", () => {
     expect(inboxRoute({ kind: "comment_posted", targetId: TARGET })).toBe(`/student/radni-prostor/${TARGET}`);
     expect(inboxRoute({ kind: "submission_recorded", targetId: TARGET })).toBe(`/student/radni-prostor/${TARGET}/predaja/potvrda`);
     expect(inboxRoute({ kind: "course_handover", targetId: TARGET })).toBe("/student/moji-kolegiji");
+    expect(inboxRoute({ kind: "course_handover", targetId: TARGET }, true)).toBe("/nastavnik/moji-kolegiji");
     expect(inboxRoute({ kind: "questionnaire_opened", targetId: TARGET })).toBe(`/student/upitnici#upitnik-${TARGET}`);
   });
 });

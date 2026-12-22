@@ -126,8 +126,8 @@ export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | u
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
-  id: string; toggleId: string; row: TaskRow; plan: PlanState | null; focusPlan?: number; onClose: () => void;
+function DetailsPanel({ id, toggleId, row, now, plan, focusPlan = 0, onClose }: {
+  id: string; toggleId: string; row: TaskRow; now: number; plan: PlanState | null; focusPlan?: number; onClose: () => void;
 }) {
   const assignmentId = row.id;
   const [attempt, setAttempt] = useState(0);
@@ -161,8 +161,9 @@ function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
       </div>
       {/* FUN-MOJ-PLAN: the student's own steps, for a task still open. */}
       {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} focusKey={focusPlan} />}
-      {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
-      {row.kind === "predano" || row.revision ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={row.dueAt} />}
+      {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open; after the
+          deadline it asks for a late submission (ARH-E1). By the deadline alone: the work's state may be unknown. */}
+      {row.kind === "predano" || row.revision ? null : <RequestPanel assignmentId={assignmentId} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} />}
     </div>
   );
 }
@@ -296,7 +297,7 @@ export function Row({ row, now, base, lead = false, suggested, mobile = false }:
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} toggleId={toggleId} row={row} onClose={closeDetails} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} row={row} now={now} onClose={closeDetails} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }

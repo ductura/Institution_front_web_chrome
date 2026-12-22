@@ -13,30 +13,29 @@ export const instantOf = (local: string): string | null => zagrebInstant(local);
 
 /**
  * The draft to send, or the first problem. An extension must lie after the deadline in force, a late submission
- * (asked after the deadline) must lie in the future. An extension names a reason from the closed list (N-13).
- * The server decides the rest.
+ * (asked after the deadline) in the future and after that deadline too. Both name a reason from the closed list (N-13).
+ * The server decides the rest. The request key is the panel's: the same one for the same data sent again.
  */
 export function draftFrom(
   input: {
     readonly kind: StudentRequestKind; readonly due: string; readonly reason: string; readonly dueAt: string | null; readonly now: number;
-    /** The reason from the closed list; required for an extension (N-13), not asked for a late submission. */
-    readonly reasonId?: string;
+    /** The reason from the closed list (N-13), for both kinds. */
+    readonly reasonId: string;
   },
-): { readonly draft: RequestDraft } | { readonly problem: Problem } {
+): { readonly draft: Omit<RequestDraft, "requestKey"> } | { readonly problem: Problem } {
   const reason = input.reason.trim();
   if (input.due.trim() === "") return { problem: "needDue" };
   const proposedAt = instantOf(input.due);
   if (proposedAt === null) return { problem: "needDue" };
   const at = Date.parse(proposedAt);
   const due = input.dueAt === null ? Number.NaN : Date.parse(input.dueAt);
-  if (input.kind === "extension" && Number.isFinite(due) && at <= due) return { problem: "dueNotLater" };
+  if (Number.isFinite(due) && at <= due) return { problem: "dueNotLater" };
   if (at <= input.now) return { problem: "dueNotFuture" };
-  const reasonId = input.reasonId ?? "";
-  if (input.kind === "extension" && !(EXTENSION_REASONS as readonly string[]).includes(reasonId)) return { problem: "needReasonId" };
+  if (!(EXTENSION_REASONS as readonly string[]).includes(input.reasonId)) return { problem: "needReasonId" };
   if (reason === "") return { problem: "needReason" };
   if (reason.length > REASON_MAX) return { problem: "reasonTooLong" };
   if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(reason)) return { problem: "reasonBad" };
-  return { draft: input.kind === "extension" ? { kind: input.kind, proposedAt, reason, reasonId } : { kind: input.kind, proposedAt, reason } };
+  return { draft: { kind: input.kind, proposedAt, reason, reasonId: input.reasonId } };
 }
 
 export const problemText = (p: Problem): string => t[p];
@@ -47,7 +46,13 @@ export function pendingLine(request: Pick<StudentDeadlineRequest, "kind" | "prop
   return (request.kind === "late_exception" ? t.pendingLate : t.pendingProposed).replace("{when}", when);
 }
 
-/** The sentence about an approval: the new deadline, as the teacher granted it. */
-export function approvedLine(request: Pick<StudentDeadlineRequest, "kind" | "proposedAt">): string {
-  return (request.kind === "late_exception" ? t.approvedLateUntil : t.approvedUntil).replace("{when}", protoDateTime(request.proposedAt));
+/** An approval whose granted deadline has passed: it is history, not a deadline in force. */
+export function approvalPassed(request: Pick<StudentDeadlineRequest, "state" | "proposedAt">, now: number): boolean {
+  return request.state === "approved" && Date.parse(request.proposedAt) < now;
+}
+
+/** The sentence about an approval: the new deadline, as the teacher granted it, in the past tense once it has passed. */
+export function approvedLine(request: Pick<StudentDeadlineRequest, "kind" | "proposedAt">, passed: boolean): string {
+  const late = request.kind === "late_exception";
+  return (passed ? (late ? t.approvedLatePassed : t.approvedPassed) : late ? t.approvedLateUntil : t.approvedUntil).replace("{when}", protoDateTime(request.proposedAt));
 }

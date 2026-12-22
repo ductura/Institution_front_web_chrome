@@ -1,0 +1,40 @@
+/** Texts of "Zahtjevi za brisanje" (ARH-D2, D-299). An approval is recorded as a decision; no text says the work is erased. */
+export const deletionRequestsMessages = {
+  title: "Zahtjevi za brisanje",
+  lead: "Studenti traže brisanje predanih radova, a ustanova o svakom zahtjevu odlučuje.",
+  loading: "Učitavanje zahtjeva…",
+  denied: "Zahtjeve za brisanje vidi samo administrator ustanove.",
+  unavailable: "Zahtjevi se trenutačno ne mogu učitati.",
+  stale: "Popis se nije osvježio, prikazano je zadnje učitano stanje.",
+  retry: "Pokušaj ponovno",
+  list: "Čekaju odluku",
+  empty: "Nema zahtjeva koji čekaju odluku.",
+  row: (day: string) => `Zahtjev od ${day}`,
+  work: (mark: string) => `Oznaka rada ${mark}`,
+  about: (when: string, mark: string) => `${when}, oznaka rada ${mark}`,
+  approve: "Odobri",
+  reject: "Odbij",
+  cancel: "Odustani",
+  dialog: {
+    approve: { title: "Odobriti brisanje rada?", body: "Student vidi odobrenje. Odluka se ne može promijeniti.", confirm: "Odobri zahtjev" },
+    reject: { title: "Odbiti zahtjev?", body: "Rad ostaje, a student vidi odluku. Odluka se ne može promijeniti.", confirm: "Odbij zahtjev" },
+  },
+  done: { approve: "Zahtjev je odobren.", reject: "Zahtjev je odbijen." },
+  /** What stands between the administrator and the list itself. */
+  listStepUp: {
+    stepUpCancelled: "Popis nije učitan jer dodatna potvrda nije dovršena.",
+    enrol: "Za ovaj popis treba uključiti dodatnu potvrdu prijave u profilu.",
+    locked: "Dodatna potvrda je privremeno zaključana. Pokušajte kasnije.",
+  },
+  profile: "Otvori profil",
+  problems: {
+    forbidden: "Poslužitelj ne dopušta odluku o ovom zahtjevu.",
+    stepUpCancelled: "Odluka nije poslana jer dodatna potvrda nije dovršena.",
+    enrol: "Za ovu odluku treba uključiti dodatnu potvrdu prijave u profilu.",
+    locked: "Dodatna potvrda je privremeno zaključana. Pokušajte kasnije.",
+    conflict: "O zahtjevu je već odlučeno.",
+    gone: "Zahtjev više nije dostupan.",
+    invalid: "Poslužitelj nije prihvatio odluku.",
+    unavailable: "Nije potvrđeno je li odluka zabilježena. Provjerite popis prije novog pokušaja.",
+  },
+} as const;

@@ -2543,7 +2543,7 @@ export const hr = {
     title: "Kolegiji i akademske godine",
     lead: "Kolegiji vaše ustanove po akademskoj godini, s nastavnim timom i seminarskim grupama. Radovi studenata i njihov sadržaj ovdje se ne prikazuju.",
     yearHeading: "Akademska godina {year}",
-    yearsLabel: "Akademske godine",
+    yearsLabel: "Akademska godina",
     enrolled: { one: "upisan student", few: "upisana studenta", many: "upisanih studenata" },
     students: { one: "student", few: "studenta", many: "studenata" },
     holder: "Nositelj",

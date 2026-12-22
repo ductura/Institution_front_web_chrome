@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 import { app, demoTeacherHome, webOrigin } from './stog';
-import { describePageOnFailure, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork, postFromPage as post } from './svjez-zadatak';
+import { describePageOnFailure, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { createFreshAssignment, enrolFirstCourseAndStartWork, postFromPage as post } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -42,9 +42,9 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       return { assignmentId, code };
     });
 
-    await test.step('Student se upisuje kodom na stranici Upis, potvrđuje obavijest i započinje rad', async () => {
-      await signInDemoStudent(student, 'demo-student-12');
-      await enrolAndStartWork(student, code, assignmentId);
+    await test.step('Neupisani student upisuje se kodom na prvom ekranu nakon prijave, potvrđuje obavijest i započinje rad', async () => {
+      await signInUnenrolledStudent(student);
+      await enrolFirstCourseAndStartWork(student, code, assignmentId);
     });
 
     const documentId = await test.step('Student piše odlomak, a poslužitelj potvrđuje snimku', async () => {

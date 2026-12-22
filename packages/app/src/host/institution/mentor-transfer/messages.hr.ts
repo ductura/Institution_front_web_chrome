@@ -21,7 +21,8 @@ export const mentorTransferMessages = {
     pickPlaceholder: "Potvrđeni nastavnik",
     noCandidates: "Nema drugih potvrđenih nastavnika koji bi preuzeli mentorstva.",
     action: "Prenesi mentorstva",
-    coursesUnavailable: "Promjena nositelja kolegija nije dostupna u ovom prikazu. Kolegiji ostaju popisani dok se nositelj ne promijeni na drugi način.",
+    coursesElsewhere: "Nositelja mijenjate za svaki kolegij zasebno, na stranici",
+    coursesLink: "Kolegiji",
     dialog: {
       title: "Prenijeti mentorstva?",
       body: "Sva otvorena mentorstva i mjesta u povjerenstvima osobe „{from}” prelaze na osobu „{to}”. Studenti i radovi ostaju isti; administrator ne čita sadržaj radova.",

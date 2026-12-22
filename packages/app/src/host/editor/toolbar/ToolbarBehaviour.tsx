@@ -7,9 +7,10 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
+import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
-import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
+import { displayShortcut, displayToolbarShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, OPEN_FROM_MORE, phoneToolbarActions, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
 import { hideLoneSeparators } from "./toolbar-separators";
@@ -30,7 +31,7 @@ export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
 export const CloseToolbarOverflow = createContext<(() => void) | null>(null);
 
 /** The tool tip: a mouse shows it after a pause, the keyboard on focus, a touch held down. One layer for the whole toolbar. */
-function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; shortcut?: string } | null) {
+function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; hint: string | null } | null) {
   const [tip, setTip] = useState<{ tip: ToolTip; group: string | null; left: number; top: number } | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const timers = useRef<{ show?: number; hide?: number }>({});
@@ -54,8 +55,11 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
   const show = useCallback((button: HTMLElement, input: "mouse" | "keyboard" | "touch") => {
     const label = button.getAttribute("aria-label") ?? "";
     // The row's tools (outside the toolbar widget) are known by data-tool / data-counter.
-    const found = lookup(label) ?? rowToolInfo(button);
-    const info = found ? toolTip(found.id, found.name, displayShortcut(found.shortcut)) : null;
+    const found = lookup(label) ?? (() => {
+      const row = rowToolInfo(button);
+      return row ? { id: row.id, name: row.name, hint: displayShortcut(row.shortcut) } : null;
+    })();
+    const info = found ? toolTip(found.id, found.name, found.hint) : null;
     if (info === null || found === null) return;
     clear();
     restoreTitle();
@@ -200,6 +204,7 @@ function ContextButton({ place, editable, hide = [], onAction }: {
 }
 
 export type ToolbarBehaviourProps = {
+  shortcutPlatform?: ShortcutPlatform;
   groups: readonly EditorToolbarGroup[];
   prefs: ToolbarPrefs;
   onPrefs: (next: ToolbarPrefs) => void;
@@ -334,7 +339,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 }
 
 /** The toolbar with its tool tips, look, Više, customising and context button. */
-export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore, foldAlways = false }: ToolbarBehaviourProps) {
+export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore, foldAlways = false, shortcutPlatform }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
@@ -365,9 +370,9 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const lookup = useCallback((label: string) => {
     const all = [...groups.flatMap((g) => g.actions), ...moreGroup.actions];
     const found = all.find((a) => a.label === label);
-    return found ? { id: found.id, name: found.label, shortcut: found.shortcut } : null;
+    return found ? { id: found.id, name: found.label, hint: displayToolbarShortcut(found.id, found.shortcut, shortcutPlatform) } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups]);
+  }, [groups, shortcutPlatform]);
   const tip = useToolTip(wrap, lookup);
 
   // ED-CIJELI: Alt+F10 moves focus to this bar's roving stop (prototype toolbar2 `X.hooks.key`). Captured first, so the
@@ -420,7 +425,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   // ED-SVI-ALATI (Daniel 20. 12.): what Više listed, each entry with its own action, read when "Svi alati" opens.
   const readMore = (): MoreEntry[] => [
     ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly, run: () => onPhoneMore?.(m.id) })) : []),
-    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled, run: () => a.onSelect() })),
+    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayToolbarShortcut(a.id, a.shortcut, shortcutPlatform) ?? undefined, disabled: a.disabled, run: () => a.onSelect() })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
     ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
       // A wrapper (the help menu) is named by its title and is a menu through the button inside it.
