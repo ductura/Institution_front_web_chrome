@@ -50,8 +50,14 @@ test("Čitanje keeps the tool row with the sample's reading tools and no writing
   await expect(sheet).toHaveAttribute("contenteditable", "false");
   const bar = row(page);
   await expect(bar).toBeVisible();
-  for (const tool of ["history", "zoom-out", "zoom-reset", "zoom-in", "read", "focus", "commands"]) {
+  for (const tool of ["history", "zoom-out", "zoom-reset", "zoom-in", "read", "focus"]) {
     await expect(bar.locator(`[data-tool="${tool}"]`).first()).toBeVisible();
+  }
+  const all = bar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
+  await expect(all).toBeVisible();
+  // Each tool shows its own icon: a mask that does not load leaves a filled square.
+  for (const tool of ["history", "zoom-out", "zoom-in", "read", "focus"]) {
+    expect(await bar.locator(`[data-tool="${tool}"]`).first().evaluate((el) => getComputedStyle(el, "::before").maskImage), tool).toMatch(/^url\(/u);
   }
   for (const id of WRITING) await expect(bar.locator(`[data-toolbar-action="${id}"]`)).toHaveCount(0);
   for (const tool of ["insert", "cite", "comment", "hole"]) await expect(bar.locator(`[data-tool="${tool}"]`)).toHaveCount(0);
@@ -85,7 +91,7 @@ test("Čitanje keeps the tool row with the sample's reading tools and no writing
   await expect(focus).toHaveAttribute("aria-label", "Fokus");
   await focus.click();
   await expect(focus).toHaveAttribute("aria-label", "Izađi iz fokusa");
-  await bar.locator('[data-tool="commands"]').click();
+  await all.click();
   const palette = allTools(page);
   await expect(palette.list.getByRole("option", { name: /^Izađi iz fokusa/u })).toBeVisible();
   await page.keyboard.press("Escape");

@@ -157,13 +157,13 @@
 :root[data-editor-look] [data-editor-chrome] [data-tool="focus"][data-focus-on]::before { -webkit-mask-image: url("./tool-icons/focus-exit.svg"); mask-image: url("./tool-icons/focus-exit.svg"); }
 /* ED-OGL-15: the reading view's row (ReadingTools): the sample's FileClock, Minus and Plus (vendor/icons.js), "Pregled rada" with
    its arrow as the `.format` button, and the size as a word ("100 %", `.textZoom`). */
-:root[data-editor-look] [data-editor-chrome] [data-tool="history"]::before { -webkit-mask-image: url("./tool-icons/history.svg"); mask-image: url("./tool-icons/history.svg"); }
-:root[data-editor-look] [data-editor-chrome] [data-tool="zoom-out"]::before { -webkit-mask-image: url("./tool-icons/zoom-out.svg"); mask-image: url("./tool-icons/zoom-out.svg"); }
-:root[data-editor-look] [data-editor-chrome] [data-tool="zoom-in"]::before { -webkit-mask-image: url("./tool-icons/zoom-in.svg"); mask-image: url("./tool-icons/zoom-in.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="history"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/history.svg"); mask-image: url("./tool-icons/history.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-out"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/zoom-out.svg"); mask-image: url("./tool-icons/zoom-out.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-in"][data-reading-tool]::before { -webkit-mask-image: url("./tool-icons/zoom-in.svg"); mask-image: url("./tool-icons/zoom-in.svg"); }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="history"] { gap: 8px; padding-inline: 9px; }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="history"]::after { content: "▾"; font-size: 9px; opacity: 0.7; }
 :root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: .87rem; font-weight: 550; color: var(--ink-2); }
-:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"]::before { content: none; }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"][data-reading-tool]::before { content: none; }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
@@ -473,11 +473,6 @@
   :root[data-editor-look] [data-above-sheet] button[data-side-toggle="left"][data-work-toggle] { inline-size: 34px; margin-inline-start: 0; }
 }
 :root[data-editor-look] [data-above-sheet] button[data-side-toggle][data-work-toggle][aria-expanded="true"]:not(:hover) { color: var(--ink-2); }
-/* Phone: the sample's menu glyph stands 22.5 px from the edge and the logo starts at 42 px. The button keeps 44 px of height and
-   ends where the logo begins, so a touch on the logo never opens the contents. */
-@media (max-width: 760px) {
-  :root[data-editor-look] [data-editor-chrome] button[data-side-toggle="left"][data-work-toggle] { inline-size: 42px; min-inline-size: 42px; padding-inline: 2px 0; }
-}
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle] > svg { display: none; }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
