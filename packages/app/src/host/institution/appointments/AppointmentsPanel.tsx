@@ -12,7 +12,10 @@ import { RowAction } from "../RowAction";
 import { dateOf, displayName } from "../views";
 import { changeAppointment, readAppointments, type AppointmentAction, type AppointmentOutcome, type AppointmentsRead } from "./appointments";
 import { appointmentMessages as t } from "./messages.hr";
-import { labelOf, PersonPicker, type Person } from "./PersonPicker";
+import type { FoundPerson, SearchCall } from "./people-search";
+import { PersonPicker } from "./PersonPicker";
+import { PersonSearch } from "./PersonSearch";
+import { labelOf, type Person } from "./PickerParts";
 
 type Step = { readonly change: AppointmentAction; readonly person: Person | null; readonly phase: "asking" | "missing" | "working" | "unknown" };
 type Result = { readonly text: string; readonly ok: boolean; /** The confirmed action that waits for a code. */ readonly again?: () => void };
@@ -28,7 +31,7 @@ const lineOf = (action: AppointmentAction, name: string, outcome: Exclude<Appoin
 const officeOf = (action: AppointmentAction) => (action === "appointAdmin" ? "admin" : "network_engineer");
 
 /** ARH-D1: who is an administrator or a network engineer of the institution, and the administrator's appointments. */
-export function AppointmentsPanel() {
+export function AppointmentsPanel({ search }: { /** TODO(ugovor): only the tests pass it, see people-search.ts. */ search?: SearchCall }) {
   const stepUp = useStepUp();
   const [state, setState] = useState<{ kind: "loading" } | AppointmentsRead>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -88,6 +91,13 @@ export function AppointmentsPanel() {
   const entries = state.kind === "ok" ? state.value : [];
   const holders = new Set(entries.filter((entry) => entry.role === office).map((entry) => entry.personId));
   const again = result?.again;
+  const choice = {
+    value: step?.person?.id ?? "",
+    error: step?.phase === "missing" ? t.picker.required : undefined,
+    confirmCode: stepUp.confirm,
+    excluded: (user: Pick<FoundPerson, "personId" | "roles">) => holders.has(user.personId) || user.roles.includes(office),
+    onPick: (person: Person | null) => setStep((now) => (now === null ? null : { ...now, person, phase: "asking" })),
+  };
 
   let body = null;
   if (state.kind === "loading") body = <p role="status">{t.loading}</p>;
@@ -157,10 +167,7 @@ export function AppointmentsPanel() {
           </>
         )}>
         {step !== null && step.change !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
-          <PersonPicker value={step.person?.id ?? ""} error={step.phase === "missing" ? t.picker.required : undefined}
-            confirmCode={stepUp.confirm}
-            excluded={(user) => holders.has(user.personId) || user.roles.includes(office)}
-            onPick={(person) => setStep((now) => (now === null ? null : { ...now, person, phase: "asking" }))} />
+          search === undefined ? <PersonPicker {...choice} /> : <PersonSearch call={search} {...choice} />
         ) : step?.person ? <p>{t.person}: <strong>{labelOf(step.person)}</strong></p> : null}
         <div>
           <div role="status">{working ? <p>{t.working}</p> : null}</div>

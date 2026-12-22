@@ -175,6 +175,25 @@ describe("administrators and network engineers", () => {
     expect(dialog().textContent).toContain(t.picker.reason.twin);
   });
 
+  it("says that there are too many requests, keeps the read pages and offers no one until the rest is read", async () => {
+    let limited = true;
+    const pages: string[] = [];
+    await mount((path, _method, query) => {
+      if (!path.endsWith("/users")) return undefined;
+      const page = query.get("page") ?? "1";
+      pages.push(page);
+      if (page === "1") return Response.json({ users: Array.from({ length: 100 }, (_, i) => person(`00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, { givenName: `Osoba${i}`, familyName: "Primjer" }, ["teacher"])), page: 1, total: 101 });
+      return limited ? Response.json({ error: { code: "too_many_requests" } }, { status: 429 }) : Response.json({ users: [person(TEACHER, eva, ["teacher"])], page: 2, total: 101 });
+    });
+    await click(t.appointEngineer);
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toBe(t.picker.tooMany);
+    expect(personSelect().options).toHaveLength(1);
+    limited = false;
+    await click(t.retry, dialog());
+    expect(personSelect().options).toHaveLength(102);
+    expect(pages).toEqual(["1", "2", "2"]);
+  });
+
   it("offers nobody after a failed page, and the next try goes on from it", async () => {
     const pages: string[] = [];
     let down = true;

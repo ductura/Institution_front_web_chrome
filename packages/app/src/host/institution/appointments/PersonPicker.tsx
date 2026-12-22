@@ -6,33 +6,25 @@ import { useEffect, useRef, useState } from "react";
 import { goToSignIn } from "@/client/api";
 
 import styles from "../InstitutionPanels.module.css";
-import { RowAction } from "../RowAction";
-import { matchesSearch, pageCount, readInstitutionUsers, ROLES, type InstitutionUser } from "../users/users";
+import { matchesSearch, pageCount, readInstitutionUsers, type InstitutionUser } from "../users/users";
 import { displayName } from "../views";
 import { refusal, type Refused } from "./appointments";
 import { appointmentMessages } from "./messages.hr";
+import { BlockedPeople, countByKey, keyOf, labelOf, RefusedRead, rolesText, type Person } from "./PickerParts";
 
 const t = appointmentMessages.picker;
 const fill = (text: string, loaded: number, total: number) => text.replace("{loaded}", String(loaded)).replace("{total}", String(total));
 
-/** `detail` tells apart people of the same name: their roles, or for an appointed engineer the day of the appointment. */
-export type Person = { readonly id: string; readonly name: string; readonly detail: string };
-export const labelOf = (person: Person): string => (person.detail === "" ? person.name : `${person.name} (${person.detail})`);
-
 const personOf = (user: InstitutionUser): Person => ({
   id: user.personId,
   name: displayName(user.name, "").trim() || appointmentMessages.unnamed,
-  detail: ROLES.filter((role) => user.roles.includes(role)).map((role) => t.roles[role]).join(", "),
+  detail: rolesText(user.roles),
 });
-/** Two people with the same key look the same on the screen. */
-const keyOf = (user: InstitutionUser): string => labelOf(personOf(user)).replace(/\s+/gu, " ").toLocaleLowerCase("hr");
 
 type Group = keyof typeof t.groups;
 /** `total` is null until the first page is read. */
 type People = { readonly users: readonly InstitutionUser[]; readonly page: number; readonly total: number | null };
 const NOBODY: People = { users: [], page: 0, total: null };
-/** Above this many lines the people who cannot be chosen are counted, not listed. */
-const LISTED = 5;
 
 /**
  * Chooses one active person of the institution. The server pages by 100 and has no search, so every page is
@@ -50,7 +42,7 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
   const [group, setGroup] = useState<Group>("teacher");
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<People>(NOBODY);
-  const [state, setState] = useState<{ kind: "loading" | "ready" | "failed" } | Refused>({ kind: "loading" });
+  const [state, setState] = useState<{ kind: "loading" | "ready" | "failed" | "tooMany" } | Refused>({ kind: "loading" });
   const ticket = useRef(0);
 
   /** Reads the pages after `before`, to the last one. */
@@ -68,7 +60,7 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
         if (mine === ticket.current) setState(refused);
         return;
       }
-      if (read.kind !== "ok") return setState({ kind: "failed" });
+      if (read.kind !== "ok") return setState({ kind: read.kind === "tooMany" ? "tooMany" : "failed" });
       const { users, total } = read.value;
       const known = new Set(now.users.map((user) => user.personId));
       const last = page >= pageCount(total);
@@ -95,22 +87,17 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
   }, []);
 
   const ready = state.kind === "ready";
-  const seen = new Map<string, number>();
-  for (const user of people.users) seen.set(keyOf(user), (seen.get(keyOf(user)) ?? 0) + 1);
+  const seen = countByKey(people.users.map(personOf));
   const blockOf = (user: InstitutionUser): keyof typeof t.reason | null => {
     if (displayName(user.name, "").trim() === "") return "nameless";
-    return (seen.get(keyOf(user)) ?? 0) > 1 ? "twin" : null;
+    return (seen.get(keyOf(personOf(user))) ?? 0) > 1 ? "twin" : null;
   };
   const shown = ready ? people.users.filter((user) => !excluded(user) && matchesSearch(user, query)) : [];
   const free = shown.filter((user) => blockOf(user) === null);
-  const blocked = new Map<string, { label: string; reason: string; count: number }>();
-  for (const user of shown) {
+  const blocked = shown.flatMap((user) => {
     const reason = blockOf(user);
-    if (reason === null) continue;
-    const before = blocked.get(keyOf(user));
-    blocked.set(keyOf(user), { label: labelOf(personOf(user)), reason: t.reason[reason], count: (before?.count ?? 0) + 1 });
-  }
-  const unclear = [...blocked.values()].reduce((sum, one) => sum + one.count, 0);
+    return reason === null ? [] : [{ person: personOf(user), reason }];
+  });
   return (
     <>
       <Select label={t.group} value={group} onChange={(event) => open(event.target.value === "all" ? "all" : "teacher")}
@@ -130,27 +117,13 @@ export function PersonPicker({ excluded, error, value, confirmCode, onPick }: {
         {/* Outside the live region: the count changes with every page. */}
         {state.kind === "loading" && people.total !== null ? <p>{fill(t.progress, people.users.length, people.total)}</p> : null}
       </div>
-      {blocked.size > LISTED ? <p>{t.blockedMany.replace("{count}", String(unclear))}</p> : null}
-      {blocked.size === 0 || blocked.size > LISTED ? null : (
-        <div>
-          <p>{t.blocked}</p>
-          <ul>
-            {[...blocked].map(([key, one]) => (
-              <li key={key}>{one.label}: {one.reason}{one.count > 1 ? `, ${t.count.replace("{count}", String(one.count))}` : ""}.</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <BlockedPeople people={blocked} />
       {state.kind === "refused" ? (
-        <div role="alert">
-          <p>{appointmentMessages.refused[state.gate]}</p>
-          {state.gate === "code" ? (
-            <RowAction opens onClick={async () => { if (await confirmCode()) void load(group, people); }}>{appointmentMessages.byCode}</RowAction>
-          ) : null}
-        </div>
+        <RefusedRead gate={state.gate} onCode={async () => { if (await confirmCode()) void load(group, people); }} />
       ) : null}
       {state.kind === "failed" ? <p role="alert">{t.unavailable}</p> : null}
-      {state.kind === "failed" ? (
+      {state.kind === "tooMany" ? <p role="alert">{t.tooMany}</p> : null}
+      {state.kind === "failed" || state.kind === "tooMany" ? (
         <Button size="small" tone="secondary" onClick={() => void load(group, people)}>{appointmentMessages.retry}</Button>
       ) : null}
     </>
