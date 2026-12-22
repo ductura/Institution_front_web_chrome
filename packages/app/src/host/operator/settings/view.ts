@@ -71,10 +71,11 @@ export function parseInteger(row: Pick<SettingRow, "min" | "max">, text: string)
 }
 
 /**
- * Keys neither this page nor the faculty's defaults offer, because a change would be saved and have no effect. E-mail notifications are held
- * until after the pilot (P-17 / NZ-9); the server only stores the three keys for messages.
+ * Keys neither this page nor the faculty's defaults offer, because a change would be saved and have no effect. E-mail
+ * notifications are held until after the pilot (P-17 / NZ-9); the server only stores the three keys for messages, and
+ * no list reads the page size.
  */
-export const HELD_KEYS: readonly string[] = ["notifications.email", "messages.notify", "messages.read_receipts", "messages.enter_sends"];
+export const HELD_KEYS: readonly string[] = ["notifications.email", "messages.notify", "messages.read_receipts", "messages.enter_sends", "view.page_size"];
 /**
  * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, editor,
  * sound, quiet hours, push and privacy keys, which neither the server nor the web applies yet; the request limits,
