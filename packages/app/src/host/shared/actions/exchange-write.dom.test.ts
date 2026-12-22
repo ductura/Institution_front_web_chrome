@@ -46,4 +46,12 @@ describe("writeExchangeOnce", () => {
     expect(await write({ op: "revoke", lane: "portfolio", id: ID, revision: 1 })).toBe("ok");
     expect(keys).toEqual([undefined]);
   });
+
+  it("after a lost answer every refusal but a sign-out stays unknown", async () => {
+    for (const [status, outcome] of [[429, "unknown"], [403, "unknown"], [409, "unknown"], [413, "unknown"], [401, "signedOut"]] as const) {
+      network(null, error(status, "x"));
+      expect(await write(entry(`tekst ${status}`))).toBe("unknown");
+      expect(await write(entry(`tekst ${status}`))).toBe(outcome);
+    }
+  });
 });

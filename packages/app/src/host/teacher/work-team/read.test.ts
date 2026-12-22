@@ -64,4 +64,15 @@ describe("writes", () => {
     expect(keys[1]).toBe(keys[0]);
     expect(new Set(keys).size).toBe(4);
   });
+  it("a first 429 made no team; after a lost answer only a sign-out keeps its own outcome", async () => {
+    const limited = fail(429, "too_many_attempts");
+    expect(await createTeam(vi.fn(async () => limited) as never, "zadatak-429", [])).toEqual({ kind: "notDone" });
+    for (const [refusal, kind] of [[limited, "unknown"], [fail(403, "forbidden"), "unknown"], [fail(404, "not_found"), "unknown"], [fail(409, "conflict"), "unknown"], [fail(401, "unauthorized"), "signedOut"]] as const) {
+      const answers: unknown[] = [fail(503, "unavailable"), refusal];
+      const call = vi.fn(async () => answers.shift()) as never;
+      const id = `zadatak-${refusal.status}-poslije`;
+      expect(await createTeam(call, id, [])).toEqual({ kind: "unknown" });
+      expect(await createTeam(call, id, [])).toEqual({ kind });
+    }
+  });
 });

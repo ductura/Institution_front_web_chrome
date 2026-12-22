@@ -35,4 +35,13 @@ describe("sendFacultyRequest", () => {
     expect(bodies[2]).toEqual(bodies[0]);
     expect(bodies[3]!.requestKey).not.toBe(bodies[0]!.requestKey);
   });
+  it("after a lost answer every refusal but a sign-out stays unconfirmed", async () => {
+    let n = 0;
+    for (const [status, kind] of [[429, "unconfirmed"], [403, "unconfirmed"], [422, "unconfirmed"], [401, "signedOut"]] as const) {
+      const name = `Fakultet E${n++}`;
+      const send = (s: number) => sendFacultyRequest(name, { baseUrl: "http://localhost", fetchImpl: answer(s, { error: "x" }) });
+      expect(await send(503)).toEqual({ kind: "unconfirmed" });
+      expect(await send(status)).toEqual({ kind });
+    }
+  });
 });

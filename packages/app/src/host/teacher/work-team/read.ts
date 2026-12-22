@@ -64,11 +64,13 @@ export async function readTeams(call: Api, assignmentId: string): Promise<Read<T
  * A new empty team. A repeat after a lost answer carries the same key, so it makes no second team. `shownTeamIds` are
  * the teams on the screen: once the list shows the new team, the next press means another one and gets its own key.
  */
-export async function createTeam(call: Api, assignmentId: string, shownTeamIds: readonly string[]): Promise<Write<{ readonly teamId: string }>> {
+export async function createTeam(call: Api, assignmentId: string, shownTeamIds: readonly string[]): Promise<Write<{ readonly teamId: string }> | { readonly kind: "notDone" }> {
   const outcome = await sendWithKey(`teacher.work-teams-second.post:${assignmentId}`, shownTeamIds,
     (requestKey) => call("teacher.work-teams-second.post", { params: { assignmentId }, query: undefined, body: { requestKey } }));
   if (outcome.kind === "done") return { kind: "done", value: { teamId: outcome.result.body.teamId } };
-  return outcome.kind === "refused" ? failedWrite(outcome) : { kind: "unknown" };
+  // A refusal after a lost answer does not say whether the first attempt made a team; only 401 keeps its own text.
+  if (outcome.kind !== "refused" || (outcome.unconfirmed && outcome.status !== 401)) return { kind: "unknown" };
+  return outcome.status === 429 ? { kind: "notDone" } : failedWrite(outcome);
 }
 
 export type MemberAction = Input<"teacher.work-team-member.post">["body"];

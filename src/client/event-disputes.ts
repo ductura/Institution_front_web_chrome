@@ -143,6 +143,8 @@ export function createEventDisputes(call: Api): EventDisputesPort {
           body: { kind: toWire(input.kind), eventId: input.eventId, text: input.text, ...(requestKey === undefined ? {} : { requestKey }) },
         });
         const result = keyed ? await keyed(write) : await write();
+        // A refusal after a lost answer does not say whether the first one was recorded.
+        if (!result.ok && "unconfirmed" in result && result.unconfirmed && result.status !== 401) return { kind: "unavailable" };
         if (!result.ok) return sendFailure(result.status, result.code);
         const body = result.body as { readonly disputeId: string; readonly createdAt: string };
         return { kind: "ok", dispute: { id: body.disputeId, eventId: input.eventId, kind: input.kind, text: input.text, createdWindow: body.createdAt } };

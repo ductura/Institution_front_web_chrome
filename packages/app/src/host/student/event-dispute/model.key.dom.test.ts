@@ -31,4 +31,13 @@ describe("sendDispute", () => {
     expect(keys.slice(1, 3)).toEqual([keys[0], keys[0]]);
     expect(new Set(keys).size).toBe(3);
   });
+
+  it("after a lost answer every refusal but a sign-out stays unknown", async () => {
+    for (const [status, kind] of [[429, "unavailable"], [403, "unavailable"], [422, "unavailable"], [401, "signedOut"]] as const) {
+      const { fetchImpl } = network(null, error(status, "x"));
+      const port = createEventDisputes(createApi({ baseUrl: "http://example.test", fetchImpl }));
+      expect((await sendDispute(port, DOCUMENT, `pastes/${status}`, "dispute", "tekst")).kind).toBe("unavailable");
+      expect((await sendDispute(port, DOCUMENT, `pastes/${status}`, "dispute", "tekst")).kind).toBe(kind);
+    }
+  });
 });

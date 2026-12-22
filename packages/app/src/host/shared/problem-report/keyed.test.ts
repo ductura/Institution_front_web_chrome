@@ -40,6 +40,14 @@ it("a 422 is final and keeps its own reason; the same report then goes with a ne
   expect((await send("help", "Drugi opis.", 503)).key).not.toBe(first.key);
 });
 
+it("a refusal after a lost answer stays a 503, unless it is a sign-out; a first refusal keeps its own status", async () => {
+  expect((await send("help", "Peti opis.", 429, { error: "too_many_attempts" })).reply).toMatchObject({ ok: false, status: 429 });
+  for (const [status, shown] of [[429, 503], [403, 503], [404, 503], [401, 401]] as const) {
+    const first = await send("help", `Šesti opis ${status}.`, 503);
+    expect(await send("help", `Šesti opis ${status}.`, status, { error: "x" })).toMatchObject({ key: first.key, reply: { ok: false, status: shown } });
+  }
+});
+
 it("the two forms never share a key, and another text takes its own", async () => {
   const help = await send("help", "Treći opis.", 503);
   expect((await send("barrier", "Treći opis.", 503)).key).not.toBe(help.key);
@@ -48,6 +56,6 @@ it("the two forms never share a key, and another text takes its own", async () =
 
 it("says the outcome is not known only for the unknown outcomes", () => {
   const view = (messageKey: string) => keyedFormView({ category: "technical", description: "Opis.", step: { kind: "failed", lead: "support.failedLead", messageKey, retryAt: null } } as never, 0).alert;
-  for (const kind of ["network", "timeout", "unavailable"]) expect(view(`support.failure.${kind}`)).toBe(problemReportHr.unconfirmed);
+  for (const kind of ["network", "timeout", "unavailable", "unknown"]) expect(view(`support.failure.${kind}`)).toBe(problemReportHr.unconfirmed);
   expect(view("support.failure.rateLimited")).not.toBe(problemReportHr.unconfirmed);
 });

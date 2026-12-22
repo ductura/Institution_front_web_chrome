@@ -59,7 +59,9 @@ export function questionnairePort(call: Api): QuestionnairePort {
       const out = await sendWithKey(`teacher.questionnaires.post:${courseId}`, body, (requestKey) =>
         call("teacher.questionnaires.post", { params: { courseId }, query: undefined, body: { ...body, requestKey } }), { expected: (r) => r.body !== undefined });
       if (out.kind === "done") return got(out.result.body);
-      return { kind: out.kind === "refused" ? failure(out.status) : "unconfirmed" };
+      // A refusal after a lost answer does not say what became of the first attempt; only 401 keeps its own text.
+      if (out.kind !== "refused" || (out.unconfirmed && out.status !== 401)) return { kind: "unconfirmed" };
+      return { kind: failure(out.status) };
     },
     change: (id, body) => guarded(async () => {
       const r = await call("teacher.questionnaire.patch", { params: { id }, query: undefined, body });

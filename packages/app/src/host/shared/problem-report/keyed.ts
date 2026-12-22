@@ -15,11 +15,13 @@ export function keyedReportCall(place: "help" | "barrier", options?: ApiOptions)
       createApi(options)(id, { params: undefined, query: undefined, body: { ...body, requestKey } }), { expected: (r) => typeof r.body?.reference === "string" });
     if (out.kind === "done") return { ok: true, status: out.result.status, body: out.result.body };
     // The form reads a 503 as "the record is not confirmed"; every unknown outcome is that one case.
-    return out.kind === "refused" ? { ok: false, status: out.status, code: out.code } : { ok: false, status: 503 };
+    // So is a refusal after a lost answer, except 401 and a 422, whose texts do not deny the earlier report.
+    if (out.kind !== "refused" || (out.unconfirmed && out.status !== 401 && out.status !== 422)) return { ok: false, status: 503 };
+    return { ok: false, status: out.status, code: out.code };
   };
 }
 
-const UNCONFIRMED: readonly string[] = ["support.failure.network", "support.failure.timeout", "support.failure.unavailable"];
+const UNCONFIRMED: readonly string[] = ["support.failure.network", "support.failure.timeout", "support.failure.unavailable", "support.failure.unknown"];
 
 /** `formView` with the text that is true of a report sent with a key. */
 export function keyedFormView(state: FormState, now: number): ReturnType<typeof formView> {

@@ -72,8 +72,8 @@ export async function addMaterial(courseId: string, weekNumber: number, body: Ma
   const out = await sendWithKey(`teacher.course-week-materials.post:${courseId}:${weekNumber}`, body, (requestKey) =>
     call("teacher.course-week-materials.post", { params: { courseId, weekNumber: String(weekNumber) }, ...NO, body: { ...body, requestKey } }), { expected: (r) => added(r.body) });
   if (out.kind === "done" && added(out.result.body)) return { kind: "saved", plan: out.result.body };
-  if (out.kind !== "refused") return { kind: "unconfirmed" };
-  // A refusal says the material was not written, so a status without its own text is "not added", never "unknown".
+  if (out.kind !== "refused" || (out.unconfirmed && out.status !== 401)) return { kind: "unconfirmed" };
+  // A refusal with no lost answer before it says the material was not written, so a status without its own text is "not added", never "unknown".
   const kind = failure(out);
   return { kind: kind === "unconfirmed" ? "invalid" : kind };
 }

@@ -64,6 +64,8 @@ Promise<"ok" | Failure | "invalid" | "conflict"> {
     : send(command)).catch(() => null);
   if (!current() || person !== pagePerson()) return "signedOut";
   if (result?.ok && result.body.saved) return "ok";
+  // A refusal after a lost answer does not say whether the first one was saved.
+  if (result && !result.ok && "unconfirmed" in result && result.unconfirmed && result.status !== 401) return "unknown";
   if (result?.status === 409) return "conflict";
   if (result?.status === 422 || result?.status === 413) return "invalid";
   return failure(result?.status);

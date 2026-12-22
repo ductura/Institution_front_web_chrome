@@ -17,7 +17,8 @@ export async function sendFacultyRequest(facultyName: string, options?: ApiOptio
   const out = await sendWithKey("lekta.faculty-requests.post", body, (requestKey) =>
     createApi(options)("lekta.faculty-requests.post", { params: undefined, query: undefined, body: { ...body, requestKey } }));
   if (out.kind === "done") return { kind: "sent" };
-  if (out.kind === "unconfirmed") return { kind: "unconfirmed" };
+  // A refusal after a lost answer does not say whether the first request was recorded; only 401 keeps its own text.
+  if (out.kind === "unconfirmed" || (out.unconfirmed && out.status !== 401)) return { kind: "unconfirmed" };
   if (out.status === 401) return { kind: "signedOut" };
   if (out.status === 422) return { kind: "invalid" };
   if (out.status === 429) return { kind: "tooMany" };

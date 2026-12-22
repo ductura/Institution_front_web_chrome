@@ -61,21 +61,32 @@ describe("writes", () => {
     const up = { kind: "literature" as const, title: "Skripta", fileName: null, fileBase64: null, url: "https://primjer.hr/a" };
     expect(await addMaterial(C, 1, up, ok(plan()))).toMatchObject({ kind: "saved" });
     expect(await addMaterial(C, 1, up, ok(plan([week(1, [])])))).toEqual({ kind: "unconfirmed" });
-    expect(await addMaterial(C, 1, up, fail(422))).toEqual({ kind: "invalid" });
+    // The answer above did not show the material, so a 422 of the same content does not settle what became of it.
+    expect(await addMaterial(C, 1, up, fail(422))).toEqual({ kind: "unconfirmed" });
+    expect(await addMaterial(C, 1, { ...up, title: "Druga skripta" }, fail(422))).toEqual({ kind: "invalid" });
   });
-  it("repeats a material with the same key until the outcome is known, and never calls a refusal unknown", async () => {
+  it("repeats a material with the same key until the outcome is known, and never calls a refusal of a first attempt unknown", async () => {
     const up = { kind: "literature" as const, title: "Ponovljena skripta", fileName: null, fileBase64: null, url: "https://primjer.hr/p" };
     const keys: string[] = [];
     const answers = (reply: () => unknown): PlanCall => vi.fn(async (_id: string, input: { body: { requestKey: string } }) => { keys.push(input.body.requestKey); return reply(); }) as unknown as PlanCall;
     const status = (n: number) => answers(() => ({ ok: false, status: n, code: "" }));
     expect(await addMaterial(C, 3, up, answers(() => { throw new Error("x"); }))).toEqual({ kind: "unconfirmed" });
     expect(await addMaterial(C, 3, up, status(503))).toEqual({ kind: "unconfirmed" });
-    expect(await addMaterial(C, 3, up, status(409))).toEqual({ kind: "invalid" });
+    // The 409 came after a lost answer, so it does not say that nothing was added.
+    expect(await addMaterial(C, 3, up, status(409))).toEqual({ kind: "unconfirmed" });
     expect(await addMaterial(C, 3, up, status(422))).toEqual({ kind: "invalid" });
     expect(await addMaterial(C, 3, up, status(429))).toEqual({ kind: "invalid" });
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
     expect(new Set(keys.slice(0, 3)).size).toBe(1);
     expect(new Set(keys.slice(2)).size).toBe(3);
+  });
+  it("after a lost answer every refusal but a sign-out stays unconfirmed", async () => {
+    let n = 0;
+    for (const [refusal, kind] of [[429, "unconfirmed"], [403, "unconfirmed"], [404, "unconfirmed"], [401, "signedOut"]] as const) {
+      const up = { kind: "literature" as const, title: `Skripta ${n++}`, fileName: null, fileBase64: null, url: "https://primjer.hr/r" };
+      expect(await addMaterial(C, 4, up, fail(503))).toEqual({ kind: "unconfirmed" });
+      expect(await addMaterial(C, 4, up, fail(refusal))).toEqual({ kind });
+    }
   });
   it("removes a material only when it is gone from the answer", async () => {
     const call = ok(plan([week(1, [])]));
