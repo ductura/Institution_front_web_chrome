@@ -1,10 +1,11 @@
 // ARH-D3: /ustanova/pravni-dodatak over a fake institution server (page.route). What is in force per language, the versions
 // with their state, and a new proposal after a confirmation; a refusal never loses the written text. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
+import { me } from "./fixtures/me";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ADDRESS = "/aplikacija/ustanova/pravni-dodatak";
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const SHA = "a".repeat(64);
 const TEXT = "Ogledni novi tekst dodatka.\n\nDrugi odlomak.";
 const refusal = (status: number, code: string) => ({ status, json: { error: code, code, messageKey: `errors.${code}`, status } });
