@@ -1,0 +1,17 @@
+/* The teacher's direct edits (ARH-E6; DIZAJN-PRAVILA): no card, compact density, 1 px rules between parts. */
+.area { display: grid; gap: var(--dens-gap, 12px); min-width: 0; font-size: var(--dens-text, 14px); line-height: 1.5; color: var(--ink); }
+.area p { margin: 0; overflow-wrap: anywhere; }
+.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-title-lg); font-weight: 500; line-height: var(--lh-heading); }
+.subtitle { margin: 0; font-size: inherit; font-weight: 500; }
+.badge { font-weight: 500; }
+.quiet { color: var(--ink-2); }
+.form { display: grid; gap: var(--dens-gap, 12px); min-width: 0; }
+.quote { display: grid; gap: var(--space-2); }
+.quote > span { color: var(--ink-2); }
+.quote > q { quotes: "„" "”"; white-space: pre-wrap; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.actions > * { min-width: var(--target, 44px); min-height: var(--target, 44px); }
+.note:empty { display: none; }
+.sent { display: grid; gap: var(--space-2); padding-top: var(--dens-gap, 12px); border-top: 1px solid var(--rule-2); }
+.meta { display: block; }
+@media (max-width: 640px) { .actions > * { width: 100%; } }
