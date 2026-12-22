@@ -1,31 +1,15 @@
 "use client";
 
-import { Button, Card, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
-import { backupView, type BackupRow } from "./backups";
+import { backupView } from "./backups";
+import { FactRows, Toned } from "./Facts";
 import styles from "./HealthPage.module.css";
 import { healthMessages } from "./messages.hr";
 import { readBackups, type BackupsState } from "./read";
 
 const t = healthMessages.backups;
-
-const columns: DataTableColumn<BackupRow>[] = [
-  { id: "label", header: t.measure, cell: (row) => row.label, rowHeader: true },
-  {
-    id: "value",
-    header: t.value,
-    cell: (row) =>
-      row.tone ? (
-        <span className={styles.tone} data-tone={row.tone}>
-          <span className={styles.mark} aria-hidden="true">{row.tone === "ok" ? "✓" : "!"}</span>
-          {row.value}
-        </span>
-      ) : (
-        row.value
-      ),
-  },
-];
 
 /**
  * NF-O-KOPIJE-WEB: the last copy and the last restore test, with a warning when the copy is older than expected.
@@ -60,11 +44,9 @@ export default function BackupsCard({ ownRetry = true }: { ownRetry?: boolean } 
       ) : (
         <>
           {view.warnings.map((w) => (
-            <p key={w} role="status" className={styles.line}>
-              <span className={styles.tone} data-tone="bad"><span className={styles.mark} aria-hidden="true">!</span>{w}</span>
-            </p>
+            <p key={w} role="status" className={styles.line}><Toned tone="bad">{w}</Toned></p>
           ))}
-          <DataTable caption={t.table} columns={columns} rows={view.rows} rowKey={(row) => row.id} empty={t.empty} />
+          <FactRows label={t.table} rows={view.rows} />
         </>
       )}
     </Card>
