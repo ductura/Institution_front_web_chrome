@@ -1,7 +1,7 @@
 /* STUD-3 (package #bottom, editor.css `.micro`/`.tiny`): words and profile at the left, text size, theme and export at the right. */
 .bar {
-  flex: 1; min-width: 0; min-height: 29px; display: flex; align-items: center; gap: 5px; box-sizing: border-box; padding-top: 1px;
-  font-family: var(--ff-ui); font-size: 12px; color: var(--ink-2); white-space: nowrap; position: relative;
+  flex: 1; min-width: 0; min-height: 29px; display: flex; align-items: center; gap: 5px; box-sizing: border-box;
+  font-family: var(--ff-ui); font-size: 12px; color: var(--ink-3); white-space: nowrap; position: relative;
 }
 .statText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .stat {
@@ -18,12 +18,12 @@ button.stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .grow { flex: 1; }
 .said { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* Sample `#bottom` (editor.css 102): the controls 5 px apart, the rules with 6 px of margin; measured at 1440 px: 850 / 885 / 933 / 986 / 1021. */
-.right { display: inline-flex; align-items: center; gap: 5px; }
+.right { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
 .hosts { display: contents; }
 .right svg { width: 16px; height: 16px; stroke-width: 1.75; }
+/* Sample #bottom (editor.css 97): as wide as the sheet and centred, no inset of its own (Layout gives its children 14 px). */
 @media (min-width: 761px) {
-  .bar { max-width: 852px; margin-inline: auto; }
-  .bar > .stat:first-child { margin-inline-start: -14px; }
+  .bar.bar { max-width: var(--work-paper-width); margin-inline: auto; padding-inline: 0; }
 }
 @media (max-width: 640px) {
   .bar { min-height: 33px; gap: 8px; }

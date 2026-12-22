@@ -275,9 +275,6 @@
   .bar.one:has(> .center:empty) > .tabs { gap: 20px; }
   .one .acts { gap: 7px; }
 }
-@media (max-width: 1050px) {
-  .savedChip { display: none; }
-}
 @media (max-width: 760px) {
   .bar.one:has(> .center:empty) > .tabs { display: none; }
   .bar.one:has(> .center:empty) { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "lead center group"; column-gap: 12px; }
@@ -345,10 +342,13 @@
   .one .brand .wordmark, .one .tab svg, .one .tabEnd > a svg { display: none; }
 }
 
-/* Keep the sync state visible beside the mentor shortcut, even on a short landscape screen. */
-@media (min-width: 641px) and (max-width: 1050px) {
-  .one .savedChip { display: inline-flex; padding-inline: 0; }
-  .one .savedChip > span { display: none; }
+/* The sample's `.saved` (mobile.css 8, 23, 56): only the cloud from 1090 px, 30 px wide, and none on the narrowest phones. */
+@media (max-width: 1090px) {
+  .one .savedChip { justify-content: center; inline-size: 30px; padding-inline: 0; }
+  .one .savedChip > span, .one .acts .rule { display: none; }
+}
+@media (max-width: 382px) {
+  .one .savedChip { display: none; }
 }
 @media (min-width: 761px) and (max-width: 920px) and (max-height: 540px) {
   .bar.one:has(> .center:empty) {
