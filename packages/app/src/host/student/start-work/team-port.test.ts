@@ -1,7 +1,7 @@
 // The sentence next to "Započni rad" follows the server's own fields of student.work-team.get. Invented values only.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamRead } from "../work-team/read";
-import { readSharedWork, sharedWork, TEAM_WAIT_MS, teamWorkNotStarted } from "./team-port";
+import { DOCUMENT_WAIT_MS, readSharedWork, readTeamStart, sharedWork, TEAM_WAIT_MS } from "./team-port";
 
 const ok = (view: object) => ({ kind: "ok", view }) as TeamRead;
 const notice = "shared_document_members_see_changes";
@@ -34,13 +34,14 @@ describe("readSharedWork", () => {
   });
 });
 
-describe("teamWorkNotStarted", () => {
+describe("readTeamStart", () => {
   afterEach(() => vi.useRealTimers());
   const member = { ok: true, status: 200, body: { state: "member", team: { teamId: "t", members: [] }, documentMode: "shared_document", documentNotice: notice } };
   const none = { ok: true, status: 200, body: { state: "none" } };
   const failed = { ok: false, status: 503, code: "unavailable" };
   const port = (team: object, document: object) => vi.fn(async (op: string) => op === "student.work-team.get" ? team : document);
-  type Call = Parameters<typeof teamWorkNotStarted>[1];
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  type Call = Parameters<typeof readTeamStart>[1];
 
   it.each([
     ["a member whose team has no document yet", member, none, true],
@@ -49,7 +50,9 @@ describe("teamWorkNotStarted", () => {
     ["the document read failed", member, failed, false],
     ["the team read failed", failed, none, false],
   ])("%s", async (_name, team, document, said) => {
-    expect(await teamWorkNotStarted("a", port(team, document) as unknown as Call)).toBe(said);
+    const ask = readTeamStart("a", port(team, document) as unknown as Call);
+    await settled();
+    expect(await ask()).toBe(said);
   });
 
   it.each([
@@ -58,14 +61,41 @@ describe("teamWorkNotStarted", () => {
     ["no teams", { state: "disabled" }],
   ])("%s: the document is not even asked for", async (_name, body) => {
     const call = port({ ok: true, status: 200, body }, none);
-    expect(await teamWorkNotStarted("a", call as unknown as Call)).toBe(false);
+    const ask = readTeamStart("a", call as unknown as Call);
+    await settled();
+    expect(await ask()).toBe(false);
     expect(call).toHaveBeenCalledTimes(1);
   });
 
-  it("a read that never answers does not hold the student's work", async () => {
+  it("a work not known to be the team's is never held, also while the team's answer has not come", async () => {
     vi.useFakeTimers();
-    const answer = teamWorkNotStarted("a", (() => new Promise(() => {})) as unknown as Call);
-    await vi.advanceTimersByTimeAsync(TEAM_WAIT_MS);
-    expect(await answer).toBe(false);
+    const ask = readTeamStart("a", (() => new Promise(() => {})) as unknown as Call);
+    // No timer is advanced: the answer is there at once.
+    expect(await ask()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a known team waits for its document at most a second", async () => {
+    vi.useFakeTimers();
+    const ask = readTeamStart("a", ((op: string) => op === "student.work-team.get" ? Promise.resolve(member) : new Promise(() => {})) as unknown as Call);
+    await vi.advanceTimersByTimeAsync(0);
+    let said: boolean | null = null;
+    void ask().then((value) => { said = value; });
+    await vi.advanceTimersByTimeAsync(DOCUMENT_WAIT_MS - 1);
+    expect(said).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(said).toBe(false);
+    expect(DOCUMENT_WAIT_MS).toBeLessThanOrEqual(1_000);
+  });
+
+  it("after the server's refusal the team's late answer is waited for, at most a second", async () => {
+    vi.useFakeTimers();
+    const ask = readTeamStart("a", (async (op: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return op === "student.work-team.get" ? member : none;
+    }) as unknown as Call);
+    const answer = ask(true);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(await answer).toBe(true);
   });
 });

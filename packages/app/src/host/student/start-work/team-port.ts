@@ -19,9 +19,9 @@ export function sharedWork(read: TeamRead): SharedWork {
 }
 
 /** The answer of `run`, or `late` when it throws or does not come in time. */
-async function inTime<T>(run: () => Promise<T>, late: T): Promise<T> {
+async function inTime<T>(run: () => Promise<T>, late: T, waitMs = TEAM_WAIT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const wait = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(late), TEAM_WAIT_MS); });
+  const wait = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(late), waitMs); });
   try {
     return await Promise.race([run(), wait]);
   } catch {
@@ -35,15 +35,22 @@ export function readSharedWork(assignmentId: string, read: (id: string) => Promi
   return inTime(() => read(assignmentId).then(sharedWork), "unknown");
 }
 
+/** How long an opening work may wait for the team's document, and only once the work is known to be the team's. */
+export const DOCUMENT_WAIT_MS = 1_000;
+
 /**
  * Whether the student is in a team with a shared document that nobody has opened yet (`student.work-team-document.get`
- * answers "none"). Only the server's own answer says so: after a failed or late read the student's work opens as before.
+ * answers "none"). The reads start at once, next to the page's own; the returned question never holds a work that is not
+ * known to be the team's, unless the server already refused to open it (`refused`). Without an answer in time the work opens as before and the server decides.
  */
-export function teamWorkNotStarted(assignmentId: string, call: ReturnType<typeof createApi> = createApi()): Promise<boolean> {
-  return inTime(async () => {
+export function readTeamStart(assignmentId: string, call: ReturnType<typeof createApi> = createApi()): (refused?: boolean) => Promise<boolean> {
+  let teamKnown = false;
+  const notStarted = (async () => {
     const team = await readTeam(call, assignmentId);
     if (team.kind !== "ok" || team.view.state !== "member" || team.view.documentMode !== "shared_document") return false;
+    teamKnown = true;
     const document = await readTeamDocument(call, assignmentId);
     return document.kind === "ok" && document.view.state === "none";
-  }, false);
+  })().catch(() => false);
+  return (refused = false) => teamKnown || refused ? inTime(() => notStarted, false, DOCUMENT_WAIT_MS) : Promise.resolve(false);
 }

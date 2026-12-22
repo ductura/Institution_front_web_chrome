@@ -26,6 +26,7 @@ import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { openingView, type StudentView } from "../editor/opening/opening-view";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
+import { onWorkNotStarted } from "../../../../../src/client/evidence-ingest.ts";
 import { WorksDialog } from "./works-dialog/WorksDialog";
 import { editorFrame, frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
@@ -92,7 +93,7 @@ import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
 import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
-import { teamWorkNotStarted } from "./start-work/team-port";
+import { readTeamStart } from "./start-work/team-port";
 import { readTemplate } from "./start-work/template-port";
 import { startContentFor } from "./start-work/template";
 import { workKindOf } from "../slides/editor/work-kind";
@@ -191,19 +192,27 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   const router = useRouter();
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  // The assignment started from this page: its sentence was shown, so the editor opens whatever the next read says.
-  const startedHere = useRef<string | null>(null);
+  // "started": started from this page, its sentence was shown, so the editor opens whatever the next read says.
+  // "refused": the server would not open the work before it is started, so the page offers "Započni rad".
+  const start = useRef<{ readonly id: string; readonly state: "started" | "refused" } | null>(null);
   // WEB-NASLOVI-SVE: the tab reads "<naziv rada> — Pisanje" once the work is read.
   const [name, setName] = useState<string | null>(null);
   usePageTitle(workTitle(name, useLocale().app.host.titleWriting));
   useEffect(() => trackVisualViewport(), []);
+  useEffect(() => onWorkNotStarted((id) => {
+    if (id !== assignmentId || start.current?.id === id) return;
+    start.current = { id, state: "refused" };
+    setShown({ kind: "loading" });
+    setAttempt((n) => n + 1);
+  }), [assignmentId]);
   useEffect(() => {
     let live = true;
     if (attempt > 0) setShown({ kind: "loading" });
     const here = appHref(base, `/student/radni-prostor/${assignmentId}`);
     void (async () => {
       const client = createApi();
-      const teamRead = startedHere.current === assignmentId ? Promise.resolve(false) : teamWorkNotStarted(assignmentId);
+      const known = start.current?.id === assignmentId ? start.current.state : null;
+      const teamNotStarted = known === "started" ? null : readTeamStart(assignmentId);
       const [courses, mentored, workAnswer, wordRange] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.mentored-assignments.get", NONE).catch(() => UNREACHED),
@@ -235,12 +244,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const opening = openingView({ role: "student", read, wordRange });
       // A team's shared document nobody has opened yet: also a student who already wrote alone starts it by "Započni rad",
       // where the sentence about who sees the work stands. A work kept for writing without a network opens as before.
-      const teamStart = opening.view === "draft" && kept === null && await teamRead;
+      const writing = opening.view === "draft" && kept === null;
+      const teamStart = writing && teamNotStarted !== null && await teamNotStarted(known === "refused");
       if (!live) return;
-      const frame = teamStart ? { ...opening, view: "start" as const } : opening;
+      const frame = teamStart || (writing && known === "refused") ? { ...opening, view: "start" as const } : opening;
       const notStarted = teamStart ? workText.teamNotStarted : workText.notStarted;
       const onStarted = () => {
-        startedHere.current = assignmentId;
+        start.current = { id: assignmentId, state: "started" };
         setAttempt((n) => n + 1);
       };
       const useBeforeCount = beforeSubmissionFor(assignmentId);

@@ -419,11 +419,23 @@ export function openedWorkFrom(value: unknown): OpenedWork | null {
   };
 }
 
+type NotStartedListener = (assignmentId: string) => void;
+const notStartedListeners = new Set<NotStartedListener>();
+
+/**
+ * Tells the page that hosts an editor when the server refused to open a work because it must be started first
+ * (409 `not_started`), so the page can offer "Započni rad". The editors themselves still get `unavailable`.
+ */
+export function onWorkNotStarted(listener: NotStartedListener): () => void {
+  notStartedListeners.add(listener);
+  return () => { notStartedListeners.delete(listener); };
+}
+
 /**
  * Opens the student's work for one assignment, under protocol "1". Only
  * `start: true`, sent from the student's own "Započni rad", makes a work that
  * does not exist yet (DAN-331, F-137); without it the server answers 409
- * `not_started`, which is `unavailable` here.
+ * `not_started`, which is `unavailable` here and told to `onWorkNotStarted`.
  */
 export async function openWork(
   assignmentId: string, fetchImpl?: FetchLike, options: { start?: boolean } = {},
@@ -453,6 +465,7 @@ export async function openWork(
   if (answer.http === 404 && status === "not_found") return { status };
   if (answer.http === 409 && status === "not_accepting") return { status };
   if (answer.http === 426) return { status: "upgrade_required" };
+  if (answer.http === 409 && status === "not_started") for (const tell of [...notStartedListeners]) tell(assignmentId);
   return { status: "unavailable" };
 }
 

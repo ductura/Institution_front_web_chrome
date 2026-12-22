@@ -23,6 +23,7 @@ import {
   createReceiptVerifier,
   decodeBase64,
   encodeBase64,
+  onWorkNotStarted,
   openWork,
   openedWorkFrom,
   type CommitProtocol,
@@ -640,6 +641,20 @@ describe("F-8 3c: the open route", () => {
     [200, { status: "opened" }, "unavailable"],
   ])("HTTP %i → %s", async (http, body, status) => {
     expect(await openWork(ASSIGNMENT, scripted(json(http, body)).fetchImpl)).toEqual({ status });
+  });
+
+  it("only the refusal of a work that must be started first is told to the page, for that assignment", async () => {
+    const told: string[] = [];
+    const stop = onWorkNotStarted((id) => told.push(id));
+    await openWork(ASSIGNMENT, scripted(json(409, { status: "not_accepting" })).fetchImpl);
+    await openWork(ASSIGNMENT, scripted(json(503, { status: "unavailable", stage: "context" })).fetchImpl);
+    await openWork(ASSIGNMENT, scripted(new TypeError("offline")).fetchImpl);
+    expect(told).toEqual([]);
+    await openWork(ASSIGNMENT, scripted(json(409, { status: "not_started" })).fetchImpl);
+    expect(told).toEqual([ASSIGNMENT]);
+    stop();
+    await openWork(ASSIGNMENT, scripted(json(409, { status: "not_started" })).fetchImpl);
+    expect(told).toEqual([ASSIGNMENT]);
   });
 
   it("no network is unavailable and says so (ED-01b: the page offers to try again)", async () => {

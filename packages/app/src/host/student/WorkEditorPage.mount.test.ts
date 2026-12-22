@@ -16,6 +16,8 @@ const mounted: { noticeAcknowledged?: boolean; startContent?: (id: string) => Pr
 const template: { answer: { ok: boolean; status: number; body?: unknown } } = { answer: { ok: false, status: 404 } };
 /** What the server says about the student's team and its document; null is the default "not found". */
 const shared: { document: object | null } = { document: null };
+/** The two team reads can be held, as on a slow server. */
+const held: { ops: readonly string[] } = { ops: [] };
 const lifecycle: { workState: "not_started" | "in_progress"; completeStart: (() => void) | null } = { workState: "in_progress", completeStart: null };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
@@ -34,8 +36,14 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
       };
     });
   },
-  createApi: () => async (op: string) => {
+  createApi: (options?: object) => async (op: string, request?: unknown) => {
+    // The open of the editors goes through the real client, over the transport the test hands it.
+    if (op === "evidence.open.post") {
+      const real = await vi.importActual<{ createApi: (o?: object) => (id: string, r: unknown) => Promise<unknown> }>("../../../../../src/client/api.ts");
+      return real.createApi(options)(op, request);
+    }
     calls.push(op);
+    if (held.ops.includes(op)) return new Promise(() => {});
     if (op === "student.assignments.get") {
       return { ok: true, status: 200, body: { courses: [{ name: "Kolegij A", assignments: [{ id: ID, title: "Prezentacija", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false, ...kinds }] }] } };
     }
@@ -91,6 +99,7 @@ afterEach(() => {
   lifecycle.workState = "in_progress";
   lifecycle.completeStart = null;
   shared.document = null;
+  held.ops = [];
   calls.length = 0;
   localStorage.clear();
 });
@@ -171,6 +180,55 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     const el = await open();
     expect(el.textContent).toContain("TEKSTNI-UREDNIK");
     expect(el.textContent).not.toContain("Započni rad");
+  });
+
+  it("a team read that never answers does not hold the student's own work", async () => {
+    held.ops = ["student.work-team.get"];
+    const el = await open();
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    expect(calls).toContain("student.work-team.get");
+  });
+
+  // The server decides: its 409 `not_started` (contract of evidence.open.post) offers the start instead of an error.
+  const refuse = async () => {
+    const { openWork } = await import("../../../../../src/client/evidence-ingest.ts");
+    await act(async () => { await openWork(ID, async () => Response.json({ status: "not_started" }, { status: 409 })); });
+  };
+  const until = async (done: () => boolean) => {
+    for (let n = 0; n < 100 && !done(); n += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+  };
+
+  it("a work the server refuses to open before it is started offers the start with the team's sentence, not an error", async () => {
+    // The page opened the editor because the document was already there when it read; the refusal says otherwise.
+    shared.document = { state: "ready", documentId: "izmisljeni-dokument", changes: [], notice: "not_authorship_evidence" };
+    const el = await open();
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    shared.document = { state: "none" };
+    await refuse();
+    await until(() => /Započni rad/.test(el.innerHTML));
+    expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
+    await until(() => el.textContent!.includes("vide svi članovi tima"));
+    expect(el.textContent).toContain("Započinjete zajednički rad: sve što je u njemu, i ono što ste već napisali, vide svi članovi tima.");
+    expect([...el.querySelectorAll("[role=alert]")].map((alert) => alert.textContent).join("")).toBe("");
+    const start = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Započni rad")!;
+    await act(async () => { start.click(); });
+    await act(async () => { lifecycle.completeStart!(); });
+    await until(() => el.textContent!.includes("TEKSTNI-UREDNIK"));
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    // Refused again right after the start: the editor keeps its own message, the page does not go round in circles.
+    await refuse();
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+  });
+
+  it("a refusal without an answer about the team still offers the start, and another work's refusal changes nothing", async () => {
+    const el = await open();
+    const { openWork } = await import("../../../../../src/client/evidence-ingest.ts");
+    await act(async () => { await openWork("22222222-2222-4222-8222-222222222222", async () => Response.json({ status: "not_started" }, { status: 409 })); });
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    await refuse();
+    await until(() => /Započni rad/.test(el.innerHTML));
+    expect(el.textContent).toContain("Rad još nije započet");
+    expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
   });
 
   it("documentKind slides mounts the slides editor", async () => {

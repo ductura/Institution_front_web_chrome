@@ -510,3 +510,32 @@ test("a work written alone waits for the team's shared start, with the sentence 
   await expect(page.locator(".editor-surface .ProseMirror")).toContainText(PARAGRAPH, { timeout: 20_000 });
   expect(calls.writes.filter((call) => call === `POST /api/v1/assignments/${ID}/start`)).toHaveLength(1);
 });
+
+// The team's data came too late to ask first, so the server decides: its refusal is the way to "Započni rad", not an error.
+test("a work the server will not open before its start offers the start with the sentence, not an error", async ({ page }) => {
+  const calls = await institution(page, "in_progress");
+  let started = false;
+  await page.route(`**/api/v1/student/assignments/${ID}/team`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    return route.fulfill({ json: {
+      state: "member",
+      team: { teamId: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f", members: [
+        { givenName: "Ana", familyName: "Ogledna" }, { givenName: "Ivo", familyName: "Primjer" },
+      ] },
+      documentMode: "shared_document", documentNotice: "shared_document_members_see_changes",
+    } });
+  });
+  await page.route(`**/api/v1/student/assignments/${ID}/team/document`, (route) => route.fulfill({ json: { state: "none" } }));
+  await page.route("**/api/v1/evidence/open", (route) => started ? route.fallback() : route.fulfill({ status: 409, json: { status: "not_started" } }));
+  await page.route(`**/api/v1/assignments/${ID}/start`, (route) => { started = true; return route.fallback(); });
+  await page.goto(PATH);
+  const start = page.getByRole("button", { name: startWorkText.startFor.replace("{title}", TITLE) });
+  await expect(start).toBeVisible();
+  await expect(start).toHaveAccessibleDescription(startWorkText.shared);
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
+  await expect(page.locator(".ProseMirror")).toHaveCount(0);
+  expect(calls.writes.filter((call) => call.endsWith("/start"))).toEqual([]);
+  await start.click();
+  await expect(page.locator(".editor-surface .ProseMirror")).toContainText(PARAGRAPH, { timeout: 20_000 });
+  expect(calls.writes.filter((call) => call === `POST /api/v1/assignments/${ID}/start`)).toHaveLength(1);
+});
