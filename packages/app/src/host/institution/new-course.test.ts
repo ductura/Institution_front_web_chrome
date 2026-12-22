@@ -41,6 +41,10 @@ describe("years", () => {
     expect(nextYear("2026/2028")).toBeNull();
     expect(nextYear("2026")).toBeNull();
   });
+  it("turns the year at midnight in Zagreb, not in the zone of the browser", () => {
+    expect(academicYears(new Date("2026-09-30T21:59:00Z"))).toEqual(["2025/2026", "2026/2027"]);
+    expect(academicYears(new Date("2026-09-30T22:00:00Z"))).toEqual(["2026/2027", "2027/2028"]);
+  });
   it("offers the known, running and next years, newest first, once each", () => {
     expect(academicYears(new Date(2026, 10, 1))).toEqual(["2026/2027", "2027/2028"]);
     expect(formYears(["2026/2027", "2025/2026"], new Date(2026, 10, 1))).toEqual(["2027/2028", "2026/2027", "2025/2026"]);

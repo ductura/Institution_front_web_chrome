@@ -5,6 +5,7 @@
  */
 
 import { createApi, type ApiOptions } from "@/client/api";
+import { zagrebWall } from "@/lib/i18n/zagreb";
 
 import type { InstitutionCourse } from "./reads";
 
@@ -52,9 +53,10 @@ export function nextYear(year: string): string | null {
   return Number(match[2]) === from + 1 ? `${from + 1}/${from + 2}` : null;
 }
 
-/** The academic year running on `now` (from 1 October) and the next one. */
+/** The academic year running on `now` (from 1 October in Zagreb, whatever the zone of the browser) and the next one. */
 export function academicYears(now: Date): [string, string] {
-  const start = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+  const { year, month } = zagrebWall(now.getTime());
+  const start = month >= 10 ? year : year - 1;
   return [`${start}/${start + 1}`, `${start + 1}/${start + 2}`];
 }
 
