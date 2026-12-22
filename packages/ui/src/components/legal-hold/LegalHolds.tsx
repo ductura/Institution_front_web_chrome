@@ -71,7 +71,7 @@ export type LegalHoldsState =
 export type LegalHoldsProps = {
   labels: LegalHoldsLabels;
   state: LegalHoldsState;
-  onPlace: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void;
+  onPlace: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void | Promise<boolean>;
   onRelease: (id: string, reason: string) => void;
   onRetry?: () => void;
   /** A place or release call is running; the buttons wait. */
@@ -129,10 +129,14 @@ export function LegalHolds({ labels, state, onPlace, onRelease, onRetry, busy = 
     };
     setErrors(found);
     if (subjectType === "" || Object.keys(found).length > 0) return;
-    onPlace({ subjectType, subjectId: subject.trim(), caseReference: caseReference.trim() });
-    setSubjectType("");
-    setSubject("");
-    setCaseReference("");
+    const clear = () => {
+      setSubjectType("");
+      setSubject("");
+      setCaseReference("");
+    };
+    const placed = onPlace({ subjectType, subjectId: subject.trim(), caseReference: caseReference.trim() });
+    if (placed === undefined) clear();
+    else void placed.then((done) => { if (done) clear(); });
   };
 
   return (
