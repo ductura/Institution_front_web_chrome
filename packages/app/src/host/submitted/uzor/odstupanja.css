@@ -1,0 +1,8 @@
+/* Uzor je cijela stranica, a ovdje je jedan element u aplikaciji. */
+:root{height:100dvh}
+/* Isti fontovi kao u uzoru, pod imenima iz aplikacije. */
+:root{--ui:var(--ff-ui);--serif:var(--ff-work)}
+/* Svijetla tema iz #2914: glavni gumb nije zlatan. */
+:root[data-theme=light]{--btn:var(--cta-fill);--btn-hover:var(--cta-fill-hover);--btn-text:var(--cta-fill-ink)}
+/* Svijetla tema iz #2914: naslovi sučelja u fontu sučelja; naslovi na papiru ostaju. */
+:root[data-theme=light] :is(#rail,#popup) :is(h2,h3){font-family:var(--ff-display);font-weight:var(--fw-heading)}

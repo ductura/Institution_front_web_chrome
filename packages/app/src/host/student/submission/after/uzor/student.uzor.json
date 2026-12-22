@@ -1,0 +1,13 @@
+{
+  "izvor": {
+    "repo": "ductura/.github",
+    "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539",
+    "putanja": "prototipovi/editor-student-predano/predaja/student.css"
+  },
+  "datoteka": "/docs/uzori/predani-rad/student.css",
+  "sha256": "0d3a20ef6fdbb549de69f7deca36b484e4c1b17beb39b524e7188e070d087162",
+  "izlaz": "student.ograden.css",
+  "korijen": "[data-predani-rad]",
+  "kljuc": "pr",
+  "tijelo": "[data-predani-tijelo]"
+}

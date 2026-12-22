@@ -1,0 +1,39 @@
+{
+  "izvor": {
+    "repo": "ductura/.github",
+    "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539",
+    "putanja": "prototipovi/editor-nastavnik-predano/dist/style.css"
+  },
+  "datoteka": "/docs/uzori/predani-rad/style.css",
+  "sha256": "4000aaec2b101fc21657723fd90f805708a3ba2ef521144a0020eb586ebbf9a9",
+  "izlaz": "style.ograden.css",
+  "korijen": "[data-predani-rad]",
+  "kljuc": "pr",
+  "fontovi": "izostavi",
+  "izostavi": [
+    {
+      "selektor": ".paragraph.spotlight:before,.paragraph.comp-here:before",
+      "razlog": "bez obojene lijeve crte (dogovoreno odstupanje)",
+      "svojstvo": "border-left"
+    },
+    {
+      "selektor": ".playing-para",
+      "razlog": "bez obojene lijeve crte (dogovoreno odstupanje)",
+      "svojstvo": "border-left"
+    },
+    {
+      "selektor": ".modal-body blockquote",
+      "razlog": "bez obojene lijeve crte (dogovoreno odstupanje)",
+      "svojstvo": "border-left"
+    },
+    {
+      "selektor": ".stacked p",
+      "razlog": "bez obojene lijeve crte (dogovoreno odstupanje)",
+      "svojstvo": "border-left"
+    }
+  ],
+  "tijelo": "[data-predani-tijelo]",
+  "upozorenja": {
+    "uzor mijenja veličinu slova na :root i koristi rem; rem u aplikaciji ovisi o <html>": "aplikacija ima 16 px kao i uzor; provjerava se usporedbom izračunatih stilova"
+  }
+}

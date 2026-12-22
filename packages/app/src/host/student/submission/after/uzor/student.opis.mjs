@@ -106,7 +106,7 @@ function manuscript(){
 function comparing(){
  article.className='fr-sheet fr-alt';
  const failed=from!==undefined&&rad.failed.has(from);
- article.innerHTML=\`<div class="fr-eyebrow"><em></em> Poslane verzije</div><h1>Usporedba rada</h1><p class="fr-caption" role="status">\${from===undefined?'Ovo je prva predana verzija, pa nema ranije za usporedbu.':failed?'Raniju verziju trenutačno nije moguće učitati.':'Učitavanje verzije '+from+'…'}</p>\${failed?B('compare:'+from,'Pokušaj ponovno','','secondary'):''}\`;
+ article.innerHTML=\`<div class="fr-eyebrow"><em></em> Poslane verzije</div><h1>Usporedba rada</h1><p class="fr-caption" role="status">\${from===undefined?'Ovo je prva predana verzija, pa nema ranije za usporedbu.':failed?'Raniju verziju trenutačno nije moguće učitati.':'Učitavanje verzije '+from+'…'}</p>\${failed?B('ponovi:'+from,'Pokušaj ponovno','','secondary'):''}\`;
  if(from!==undefined&&!failed)ports.loadVersion(from)
 }
 function receipt(){
@@ -138,6 +138,7 @@ on(root,'click',e=>{
  if(a==='odustani'){delete nacrti[k];osvjezi(k)}
  if(a==='salji')void reply(k);
  if(a==='osvjezi')ports.refresh();
+ if(a==='ponovi')ports.loadVersion(+k);
  if(a==='zadatak'){const t=rad.tasks[+k];if(t)locateAnchor(t.anchor)}
  if(a==='nastavi')dlg('Nastavi pisati','<div class="fr-stack"><p>Otvara se editor s tekstom verzije '+version+' i popisom izmjena uz njega.</p><p class="fr-fine">Predana verzija '+version+' ostaje zaključana. Kad završiš, predaješ novu verziju.</p></div>',B('dismiss','Odustani','','soft')+B('editor','Otvori editor','SquarePen','primary'));
  if(a==='editor'){popup.close();ports.openEditor()}
