@@ -127,6 +127,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/upute": (c) => c.app.pages.adminGuide,
   "/operater/prekidac-aplikacije": (c) => c.app.pages.appSwitch,
   "/operater/lektin-popravak": (c) => c.app.pages.editorRepair,
+  "/operater/pravni-dodaci": (c) => c.app.pages.legalAddendumProposals,
   "/operater/dopustenje-infrastruktura": (c) => c.app.pages.infrastructurePermission,
 };
 

@@ -89,6 +89,7 @@ const en = {
       operatorTools: "Tools",
       operatorSettings: "Settings",
       editorRepair: "Lekta editor repair",
+      legalAddendumProposals: "Legal addenda",
       operatorGuide: "Guide",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },
