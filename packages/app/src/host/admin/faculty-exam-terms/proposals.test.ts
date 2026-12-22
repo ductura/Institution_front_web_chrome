@@ -23,7 +23,7 @@ describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: parsing", () => {
 
 describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: reading", () => {
   it("tells empty, denied, signed out and unavailable apart; an error is never an empty list", async () => {
-    expect(await readProposals(answer(200, { proposals: [] }))).toEqual({ kind: "ready", proposals: [] });
+    expect(await readProposals(answer(200, { proposals: [] }))).toEqual({ kind: "ok", value: [] });
     expect(await readProposals(answer(403))).toEqual({ kind: "denied" });
     expect(await readProposals(answer(401))).toEqual({ kind: "signedOut" });
     expect(await readProposals(answer(503))).toEqual({ kind: "unavailable" });
@@ -38,18 +38,18 @@ describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: reading", () => {
 describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: decisions", () => {
   const id = "00000000-0000-4000-8000-000000000001";
   it("a confirmation needs 200 with a term id", async () => {
-    expect(await confirmProposal(answer(200, { termId: "00000000-0000-4000-8000-0000000000aa" }), id)).toEqual({ kind: "done" });
-    expect(await confirmProposal(answer(200, {}), id)).toEqual({ kind: "unavailable" });
-    expect(await confirmProposal(answer(409), id)).toEqual({ kind: "conflict" });
-    expect(await confirmProposal(answer(404), id)).toEqual({ kind: "gone" });
-    expect(await confirmProposal(answer(403), id)).toEqual({ kind: "denied" });
+    expect(await confirmProposal(answer(200, { termId: "00000000-0000-4000-8000-0000000000aa" }), id)).toMatchObject({ kind: "done" });
+    expect(await confirmProposal(answer(200, {}), id)).toEqual({ kind: "unconfirmed" });
+    expect(await confirmProposal(answer(409), id)).toMatchObject({ kind: "refused", status: 409 });
+    expect(await confirmProposal(answer(404), id)).toMatchObject({ kind: "refused", status: 404 });
+    expect(await confirmProposal(answer(403), id)).toMatchObject({ kind: "refused", status: 403 });
   });
   it("a rejection is only 204; somebody else's or a decided proposal (404) is gone, not rejected", async () => {
-    expect(await rejectProposal(answer(204), id)).toEqual({ kind: "done" });
-    expect(await rejectProposal(answer(404), id)).toEqual({ kind: "gone" });
-    expect(await rejectProposal(answer(409), id)).toEqual({ kind: "conflict" });
-    expect(await rejectProposal(answer(503), id)).toEqual({ kind: "unavailable" });
-    expect(await rejectProposal(async () => { throw new Error("x"); }, id)).toEqual({ kind: "unavailable" });
+    expect(await rejectProposal(answer(204), id)).toMatchObject({ kind: "done" });
+    expect(await rejectProposal(answer(404), id)).toMatchObject({ kind: "refused", status: 404 });
+    expect(await rejectProposal(answer(409), id)).toMatchObject({ kind: "refused", status: 409 });
+    expect(await rejectProposal(answer(503), id)).toEqual({ kind: "unconfirmed" });
+    expect(await rejectProposal(async () => { throw new Error("x"); }, id)).toEqual({ kind: "unconfirmed" });
   });
   it("sends the id as the path parameter and no body", async () => {
     const seen: unknown[] = [];

@@ -2,6 +2,8 @@
 //   -> 200 { mentorConsentRequired, changedAt }. A refusal or a wrong shape is never read as "saved".
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { invalidInput } from "../../institution/reads";
+import { settleWrite } from "../../shared/actions/write-outcome";
 import { parseThesisSettings, type ThesisSettings } from "./thesis-read";
 
 export type SaveOutcome =
@@ -9,17 +11,13 @@ export type SaveOutcome =
   | { readonly kind: "signedOut" | "denied" | "invalid" | "unavailable" };
 
 export async function saveThesisSettings(mentorConsentRequired: boolean, options?: ApiOptions): Promise<SaveOutcome> {
-  try {
-    const answer = await createApi(options)("institution.thesis-settings.put", { params: undefined, query: undefined, body: { mentorConsentRequired } });
-    if (answer.ok) {
-      const value = parseThesisSettings(answer.body);
-      return value === null ? { kind: "unavailable" } : { kind: "saved", value };
-    }
-    if (answer.status === 401) return { kind: "signedOut" };
-    if (answer.status === 403) return { kind: "denied" };
-    if (answer.status === 400 || answer.status === 422) return { kind: "invalid" };
-    return { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
+  const outcome = await settleWrite(() => createApi(options)("institution.thesis-settings.put", { params: undefined, query: undefined, body: { mentorConsentRequired } }));
+  if (outcome.kind === "done") {
+    const value = parseThesisSettings(outcome.result.body);
+    return value === null ? { kind: "unavailable" } : { kind: "saved", value };
   }
+  if (outcome.kind === "unconfirmed") return { kind: "unavailable" };
+  if (outcome.status === 401) return { kind: "signedOut" };
+  if (outcome.status === 403) return { kind: "denied" };
+  return { kind: invalidInput(outcome.status) ? "invalid" : "unavailable" };
 }

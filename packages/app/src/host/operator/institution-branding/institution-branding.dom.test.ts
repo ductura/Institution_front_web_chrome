@@ -28,9 +28,11 @@ let host: HTMLElement | null = null;
 const calls: { method: string; body: unknown }[] = [];
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 const text = () => host!.textContent ?? "";
+const preview = () => [...host!.querySelectorAll("h2")].find((h) => h.textContent === t.previewTitle)!.parentElement!.textContent ?? "";
 const status = () => host!.querySelector('[role="status"][aria-live="polite"]')!;
+const alert = () => host!.querySelector('p[role="alert"]')!;
 
-function stub(read: () => Response, put: () => Response = () => Response.json(withLogo)) {
+function stub(read: () => Response, put: () => Response | Promise<Response> = () => Response.json(withLogo)) {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const method = input instanceof Request ? input.method : init?.method ?? "GET";
     const body = input instanceof Request ? await input.clone().text() : init?.body;
@@ -151,11 +153,11 @@ describe("Znak ustanove", () => {
     await mount();
     expect(status().textContent).toBe("");
     await chooseFile({ name: "veliko.png", type: "image/png", size: 262_145, arrayBuffer: async () => new ArrayBuffer(0) });
-    expect(status().textContent).toBe(t.upload.size);
+    expect(alert().textContent).toBe(t.upload.size);
     expect(host!.querySelector('input[type="file"]')?.getAttribute("aria-invalid")).toBe("true");
     expect(await violations()).toEqual([]);
     await chooseFile({ name: "znak.svg", type: "image/svg+xml", size: 100, arrayBuffer: async () => new ArrayBuffer(100) });
-    expect(status().textContent).toBe(t.upload.type);
+    expect(alert().textContent).toBe(t.upload.type);
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
   });
 
@@ -169,7 +171,7 @@ describe("Znak ustanove", () => {
     expect(text()).toContain(t.previewPending);
     await submit();
     // The picture is without a note of permission: refused before any request, and said so.
-    expect(status().textContent).toBe(t.problems.permissionNeeded);
+    expect(alert().textContent).toBe(t.problems.permissionNeeded);
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
     await type(t.permission, "Ogledna napomena o dopuštenju.");
     await submit();
@@ -187,33 +189,104 @@ describe("Znak ustanove", () => {
     await mount();
     await type(t.label, "DEMO");
     await submit();
-    expect(status().textContent).toBe(t.outcome[outcome]);
-    expect(status().textContent).not.toBe(t.outcome.saved);
+    expect(alert().textContent).toBe(t.outcome[outcome]);
+    expect(status().textContent).toBe("");
     expect(await violations()).toEqual([]);
+  });
+
+  it("nepoznat ishod spremanja ne tvrdi da znak nije spremljen, a unos ostaje", async () => {
+    stub(() => Response.json(none), () => Response.json({ error: "unavailable" }, { status: 503 }));
+    await mount();
+    await type(t.label, "DEMO");
+    await submit();
+    expect(alert().textContent).toContain("Nije potvrđeno je li znak spremljen");
+    expect(alert().textContent).not.toContain("nije spremljen");
+    expect(status().textContent).toBe("");
+    expect([...host!.querySelectorAll("input")].some((input) => input.value === "DEMO")).toBe(true);
   });
 
   it("prazna ili predugačka oznaka i adresa izvora bez https se ne šalju", async () => {
     stub(() => Response.json(none));
     await mount();
     await submit();
-    expect(status().textContent).toBe(t.problems.labelEmpty);
+    expect(alert().textContent).toBe(t.problems.labelEmpty);
     await type(t.label, "ERF");
     await type(t.sourceUrl, "http://primjer.invalid/znak.png");
     await submit();
-    expect(status().textContent).toBe(t.problems.sourceUrl);
+    expect(alert().textContent).toBe(t.problems.sourceUrl);
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
     expect(await violations()).toEqual([]);
+  });
+
+  it("OP-EKRAN-ZNAK: pregled prati obrazac dok se piše i ne šalje ništa, axe čist", async () => {
+    stub(() => Response.json(none));
+    await mount();
+    expect(preview()).toContain(t.previewNone);
+    expect(preview()).toContain(t.previewNoName);
+    await type(t.label, "ERF");
+    await type(t.nameHr, "Probno sveučilište");
+    await type(t.nameEn, "Sample University");
+    expect(preview()).toContain("ERF");
+    expect(preview()).toContain("Probno sveučilište");
+    expect(host!.querySelector('dd [lang="en"]')?.textContent).toBe("Sample University");
+    expect(preview()).toContain(t.previewUnsaved);
+    expect(preview()).not.toContain(t.previewNone);
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("OP-EKRAN-ZNAK: označeno uklanjanje odmah miče spremljenu sliku iz pregleda, a odznačeno je vraća", async () => {
+    stub(() => Response.json(withLogo));
+    await mount();
+    const box = host!.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { box.click(); });
+    expect(host!.querySelector("img")).toBeNull();
+    expect(preview()).toContain(t.previewRemoving);
+    expect(preview()).toContain("DEMO");
+    await act(async () => { box.click(); });
+    expect(host!.querySelector("img")?.getAttribute("src")).toBe(withLogo.logo.url);
+    expect(preview()).toContain(t.previewSaved);
+  });
+
+  it("OP-EKRAN-ZNAK: nakon spremanja polja i pregled pokazuju ono što drži poslužitelj", async () => {
+    stub(() => Response.json(none), () => Response.json({ ...none, shortLabel: "ERF", universityNameHr: "Ogledno sveučilište" }));
+    await mount();
+    await type(t.label, "  ERF  ");
+    await type(t.nameHr, "  Ogledno sveučilište ");
+    await submit();
+    expect((host!.querySelector("input[maxlength='6']") as HTMLInputElement).value).toBe("ERF");
+    expect(preview()).toContain(t.previewSaved);
+    expect(preview()).not.toContain(t.previewUnsaved);
   });
 
   it("spremljena slika se ne može tiho izgubiti: uz nju se traži nova slika ili izričito spremanje bez nje", async () => {
     stub(() => Response.json(withLogo), () => Response.json(none));
     await mount();
     await submit();
-    expect(status().textContent).toBe(t.problems.keepLogo);
+    expect(alert().textContent).toBe(t.problems.keepLogo);
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
     await act(async () => { (host!.querySelector('input[type="checkbox"]') as HTMLInputElement).click(); });
     await submit();
     expect(calls.filter((c) => c.method === "PUT")[0]!.body).toMatchObject({ logoMediaType: null, logoBase64: null });
     expect(status().textContent).toBe(t.outcome.saved);
+  });
+
+  it("slika odabrana dok spremanje traje ostaje odabrana i nakon uspjeha", async () => {
+    let answer!: (response: Response) => void;
+    const held = new Promise<Response>((done) => { answer = done; });
+    stub(() => Response.json(none), () => held);
+    await mount();
+    await type(t.label, "DEMO");
+    await type(t.permission, "Ogledna napomena o dopuštenju.");
+    await chooseFile(pngFile());
+    await submit();
+    await chooseFile({ ...pngFile(), name: "noviji.png" });
+    await act(async () => { answer(Response.json(withLogo)); });
+    await settle();
+    expect(status().textContent).toBe(t.outcome.saved);
+    // The form's own line, not the file field's: the field names the last file whether or not the form still holds it.
+    expect(text()).toContain("Odabrano: noviji.png");
+    await submit();
+    expect(calls.filter((c) => c.method === "PUT").at(-1)!.body).toMatchObject({ logoMediaType: "image/png" });
   });
 });

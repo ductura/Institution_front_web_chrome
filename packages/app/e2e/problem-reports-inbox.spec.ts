@@ -38,12 +38,12 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   await expect(page.getByRole("button", { name: "Proširi sve" })).toBeVisible();
   await grouping.click();
   await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
-  const table = page.getByRole("table", { name: t.table });
-  await expect(table.getByRole("row")).toHaveCount(4);
+  const cards = page.getByRole("listitem").filter({ hasText: /^Prijava br\. \d+/ });
+  await expect(cards).toHaveCount(3);
   await page.getByLabel(t.filterCategory).selectOption("technical");
-  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(cards).toHaveCount(2);
   await page.getByLabel(t.filterState).selectOption("received");
-  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(cards).toHaveCount(1);
   await page.getByLabel(t.filterCategory).selectOption("course");
   await expect(page.getByText(t.filteredEmptyTitle)).toBeVisible();
   await page.getByLabel(t.filterCategory).selectOption("all");
@@ -51,8 +51,15 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   await page.getByRole("button", { name: new RegExp(`^${t.markResolved}`) }).first().click();
   await expect(page.getByText(/je promijenjeno/)).toBeVisible();
   await page.getByRole("button", { name: new RegExp(`^${t.escalate}`) }).first().click();
+  // An incident is seen by others, so nothing is sent before the confirmation.
+  const dialog = page.getByRole("dialog", { name: t.confirmTitle });
+  await expect(dialog).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(await serious(page)).toEqual([]);
+  await dialog.getByRole("button", { name: t.confirmConfirm }).click();
   await expect(page.getByText(/je eskalirana u incident/)).toBeVisible();
   expect(posts.map((p) => p.path)).toEqual([expect.stringMatching(/\/problem-reports\/.*\/status$/), "/api/v1/ops/incidents"]);
   expect(JSON.stringify(posts[1]!.body)).not.toContain("Ogledni opis");
   expect(await serious(page)).toEqual([]);
 });
+
