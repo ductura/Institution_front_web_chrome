@@ -20,8 +20,8 @@ import { browserOfflineDeps, forgetFrame, frameOf, offlineFrame, rememberFrame }
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
-import { StudentReplayLink } from "../editor/StudentReplayLink";
-import WorkspaceTopBar, { TopBarEndSlot } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { StudentReplayHref, studentReplayHrefOf } from "../editor/replay-target";
+import WorkspaceTopBar from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { openingView, type StudentView } from "../editor/opening/opening-view";
@@ -245,14 +245,11 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         useBeforeCount={frame.view === "draft" ? useBeforeCount : undefined} />;
       // WEB-2136: "samo naslovi" and panel widths, only where the panels are (the full editor). ED-MENTOR-POGLED:
       // the mentor's view is the top bar's "Mentor" on this page, not a separate route.
-      const studentReplay = frame.view === "draft" && kind === "text" && !spreadsheet && kept === null
-        ? `${here}/reprodukcija` : undefined;
+      const studentReplayTarget = studentReplayHrefOf(here, { draft: frame.view === "draft", text: kind === "text", spreadsheet, offlineCopy: kept !== null });
+      const studentReplay = studentReplayTarget ?? undefined;
+      // The sample's top bar has no "Reprodukcija"; the link is offered by "Svi alati i naredbe" through StudentReplayHref.
       const topBar = frame.view !== "unavailable" && kind === "text" && !spreadsheet
-        ? <ShellView editable={frame.view === "draft"} historyAvailable={frame.view === "draft"}>
-            <TopBarEndSlot.Provider value={studentReplay ? <StudentReplayLink href={studentReplay} /> : null}>
-              {bar}
-            </TopBarEndSlot.Provider>
-          </ShellView>
+        ? <ShellView editable={frame.view === "draft"} historyAvailable={frame.view === "draft"}>{bar}</ShellView>
         : bar;
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
@@ -278,7 +275,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             row.id.toLowerCase() === assignmentId && row.noticeFirst === false));
         return setShown({
           kind: "page",
-          node: <ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
+          node: <StudentReplayHref.Provider value={studentReplayTarget}><ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
             <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
@@ -392,7 +389,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
             </>} />
-          </ChapterReads.Provider>,
+          </ChapterReads.Provider></StudentReplayHref.Provider>,
         });
       }
       if (read.kind === "ready" && frame.view === "start" && kind === "text" && !spreadsheet) {

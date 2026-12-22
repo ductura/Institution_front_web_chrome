@@ -46,7 +46,10 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
 // (with the "Mentor" button); the stand-in does the same so the bar under test is the one the student sees.
 vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", async () => {
   const { TopBarCenterSlot } = await import("../../../../../src/components/editor/WorkspaceTopBar.tsx");
-  return { default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") }, topBar as never), createElement("p", null, "TEKSTNI-UREDNIK")); } };
+  const { useStudentReplayHref } = await import("../editor/replay-target");
+  // The page publishes the replay target for "Svi alati i naredbe"; the probe reads it where the tool row would.
+  const ReplayProbe = () => createElement("i", { "data-replay-target": useStudentReplayHref() ?? "" });
+  return { default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") }, topBar as never), createElement(ReplayProbe), createElement("p", null, "TEKSTNI-UREDNIK")); } };
 });
 // WEB-V13-DNEVNIK-SINKRONIZACIJA: the slides page now opens a journal session (Web Locks, IndexedDB, the open
 // route), which jsdom has none of; the session is stood in for here (it has its own tests in slides/sync) so
@@ -180,13 +183,13 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
     expect(mounted.noticeAcknowledged).toBe(false);
   });
-  it("opens the assignment's replay in a separate tab and keeps the editor mounted", async () => {
+  it("keeps Reprodukcija out of the top bar and offers its target to the tool row, with the editor mounted", async () => {
     kinds.documentKind = "text";
     const el = await open();
-    const link = el.querySelector('header a[data-student-replay="work"]');
-    expect(link?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${ID}/reprodukcija?promjena=0`);
-    expect(link?.getAttribute("target")).toBe("_blank");
-    expect(link?.getAttribute("rel")).toBe("noopener");
+    // The sample's top bar has no "Reprodukcija" link; "Svi alati i naredbe" opens it from this target.
+    expect(el.querySelector("header [data-student-replay]")).toBeNull();
+    expect(el.querySelector("header")?.textContent ?? "").not.toContain("Reprodukcija");
+    expect(el.querySelector("[data-replay-target]")?.getAttribute("data-replay-target")).toBe(`/aplikacija/student/radni-prostor/${ID}/reprodukcija`);
     expect(el.textContent).toContain("TEKSTNI-UREDNIK");
   });
   it("text, and an answer without the field, keep the text editor", async () => {
