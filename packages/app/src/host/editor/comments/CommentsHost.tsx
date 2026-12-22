@@ -28,7 +28,7 @@ import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAccepta
 import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { watchReviewUpdates } from "../../../../../../src/components/review-updates.ts";
 import { directEditPort } from "../../student/direct-edit-setting/port";
-import { autoApply, type AutoApply } from "./auto-apply";
+import { TEACHER_SUGGESTION_AUTO_APPLY, autoApply, type AutoApply } from "./auto-apply";
 import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
@@ -166,11 +166,12 @@ export function decisionMessage(decision: "accept" | "reject", out: ActionOutcom
 }
 
 const directEdit = directEditPort();
-/** How often the open, visible work reads the teacher's proposals again. */
+/** How often the open, visible work reads the teacher's proposals again while they are applied by themselves. */
 const PROPOSALS_REFRESH_MS = 15_000;
 
-/** The teacher's proposals of one work, read again while it is open for writing. */
-function Proposals({ editor, editorRef, documentId, submitted, current, sessionOn, deciding, linked, isolated }: {
+/** The teacher's proposals of one work. Without `autoApplies` they are read when the card opens and after a decision, and nothing else runs. */
+function Proposals({ autoApplies, editor, editorRef, documentId, submitted, current, sessionOn, deciding, linked, isolated }: {
+  autoApplies: boolean;
   editor: Editor | null; editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
   /** Like `current`, but it still answers once the card is closed: a decision the server took is carried out. */
   sessionOn: () => boolean;
@@ -187,11 +188,11 @@ function Proposals({ editor, editorRef, documentId, submitted, current, sessionO
   const auto = useRef<AutoApply | null>(null);
   const updates = useRef<{ refresh: () => Promise<void> } | null>(null);
   const load = useCallback(() => { void updates.current?.refresh(); }, []);
-  const writable = editor !== null && !submitted;
+  const automatic = autoApplies && editor !== null && !submitted;
 
   // ARH-E6 (D-34): with the student's permission this editor applies the teacher's edits by itself (auto-apply.ts).
   useEffect(() => {
-    if (!editor || submitted || !isolated) return;
+    if (!autoApplies || !editor || submitted || !isolated) return;
     let mounted = true;
     const engine = autoApply({
       editor,
@@ -204,22 +205,22 @@ function Proposals({ editor, editorRef, documentId, submitted, current, sessionO
     });
     auto.current = engine;
     return () => { mounted = false; engine.stop(); auto.current = null; };
-  }, [editor, submitted, isolated, documentId, current, sessionOn, deciding, editorRef, load]);
+  }, [autoApplies, editor, submitted, isolated, documentId, current, sessionOn, deciding, editorRef, load]);
 
   useEffect(() => {
     const subscription = watchReviewUpdates<ProposalsRead>({
-      automatic: writable, intervalMs: PROPOSALS_REFRESH_MS, current,
+      automatic, intervalMs: PROPOSALS_REFRESH_MS, current,
       read: () => readProposals(documentId),
       receive: (result) => {
         setLoaded(true);
-        // A list once read stays on screen while a later read fails; a refusal or a lost sign-in replaces it.
-        setRead((prior) => ((prior.kind === "ok" && result.kind === "unavailable") || JSON.stringify(prior) === JSON.stringify(result) ? prior : result));
+        // While the list is read again by itself, a list once read stays on screen when a later read fails; a refusal or a lost sign-in replaces it.
+        setRead((prior) => ((automatic && prior.kind === "ok" && result.kind === "unavailable") || JSON.stringify(prior) === JSON.stringify(result) ? prior : result));
         if (result.kind === "ok") setLost(auto.current?.listed(result.suggestions) ?? []);
       },
     });
     updates.current = subscription;
     return () => { subscription.stop(); updates.current = null; };
-  }, [documentId, current, writable]);
+  }, [documentId, current, automatic]);
 
   const decide = async (s: Suggestion, decision: Decision) => {
     deciding.current += 1;
@@ -233,10 +234,10 @@ function Proposals({ editor, editorRef, documentId, submitted, current, sessionO
   const own = read.suggestions.filter((s) => !linked.has(s.id));
   return (
     <>
-      <div role="status" className={styles.muted}>
+      {autoApplies && <div role="status" className={styles.muted}>
         {applied && <p>{applied === "ok" ? t.directApplied : editorSuggestionsHr.toast.pending}</p>}
         {lost.map((s) => <p key={s.id}>{t.directNotApplied(s.anchor.quote)}</p>)}
-      </div>
+      </div>}
       {own.length > 0 && <section aria-label={editorSuggestionsHr.title}>
         <h3>{editorSuggestionsHr.title}</h3>
         <p className={styles.muted}>{editorSuggestionsHr.note}</p>
@@ -269,11 +270,16 @@ export function anchorAt(doc: PmNode, place: Place): TextAnchor | null {
 
 const liveOf = (ref: { readonly current: Editor | null }): Editor | null => (ref.current && !ref.current.isDestroyed ? ref.current : null);
 
-export function CommentsHost(props: { feed?: StudentFeed; replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
+export function CommentsHost(props: {
+  /** Given only by tests; the application uses TEACHER_SUGGESTION_AUTO_APPLY. */
+  autoApplies?: boolean;
+  feed?: StudentFeed; replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
+}) {
   return <SessionComments key={feedKey(props.documentId, props.session)} {...props} />;
 }
 
-function SessionComments({ feed, replayHref, editor, documentId, session, submitted, signedOut = false }: {
+function SessionComments({ autoApplies = TEACHER_SUGGESTION_AUTO_APPLY, feed, replayHref, editor, documentId, session, submitted, signedOut = false }: {
+  autoApplies?: boolean;
   feed?: StudentFeed; replayHref?: string;
   editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
 }) {
@@ -421,7 +427,7 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
-      <Proposals editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} isolated={isolated} />
+      <Proposals autoApplies={autoApplies} editor={editor} editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} sessionOn={sessionOn} deciding={deciding} linked={linked} isolated={isolated} />
     </>
   );
 }

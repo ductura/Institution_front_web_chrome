@@ -9,7 +9,7 @@ import { createEditorExtensions } from "../../../../../editor-core/src/editor/in
 import { SUGGESTION_ACCEPT_META, acceptanceTransaction, planAcceptance, type ActionOutcome, type Suggestion, type SuggestionState } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { originOfChange } from "../../../../../../src/components/editor/origin/origin-tracker.ts";
 import type { DirectEditRead } from "../../student/direct-edit-setting/model";
-import { RETRY_MS, WRITING_PAUSE_MS, autoApply, type AutoApply } from "./auto-apply";
+import { RETRY_MS, TEACHER_SUGGESTION_AUTO_APPLY, WRITING_PAUSE_MS, autoApply, type AutoApply } from "./auto-apply";
 
 const NODE = "0f8e2a64-1b3c-4d5e-8f60-718293a4b5c6";
 const TEXT = "Tema je kućno kompostiranje u gradu i na selu";
@@ -21,6 +21,10 @@ const edit = (n: number, quote: string, replacement: string, over: Partial<Sugge
 };
 const on: DirectEditRead = { kind: "ready", state: { enabled: true, changedAt: null } };
 const off: DirectEditRead = { kind: "ready", state: { enabled: false, changedAt: null } };
+
+it("is turned off in the application: turning it on is a separate decision", () => {
+  expect(TEACHER_SUGGESTION_AUTO_APPLY).toBe(false);
+});
 
 describe("the teacher's direct edits in the student's editor", () => {
   let editor: Editor;

@@ -16,6 +16,13 @@ import type { DirectEditRead } from "../../student/direct-edit-setting/model";
 
 type Editor = NonNullable<HostSectionContext["editor"]>;
 
+/**
+ * Whether the student's editor applies the teacher's suggestions by itself. The student's setting already works,
+ * so with `true` waiting suggestions would enter works at once; it is turned on by a separate decision. While it is
+ * `false`, CommentsHost never starts `autoApply`: a suggestion stays a card with "Prihvati" and "Odbij".
+ */
+export const TEACHER_SUGGESTION_AUTO_APPLY = false;
+
 /** How long the student has not written before an edit may be applied. */
 export const WRITING_PAUSE_MS = 2_000;
 /** After an attempt that ended before anything was sent (no connection, an unconfirmed save); doubles up to the longest. */

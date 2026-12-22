@@ -308,7 +308,7 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
   afterEach(() => { act(() => root?.unmount()); root = undefined; isolation.port = null; document.body.innerHTML = ""; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   type Server = { mode: string | number; state: string; accept: () => Response | Promise<Response> };
-  const mount = async (over: Partial<Server> = {}, submitted = false, onComment = false) => {
+  const mount = async (over: Partial<Server> = {}, submitted = false, onComment = false, auto: { autoApplies?: boolean } = { autoApplies: true }) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const server: Server = { mode: "direct", state: "pending", accept: () => { server.state = "accepted"; return accepted(); }, ...over };
     const seen: string[] = [];
@@ -336,7 +336,7 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const render = () => act(async () => { root?.render(h(CommentsHost, { editor: view.editor as never, documentId: "doc-demo-1", session: null, submitted })); });
+    const render = () => act(async () => { root?.render(h(CommentsHost, { ...auto, editor: view.editor as never, documentId: "doc-demo-1", session: null, submitted })); });
     await render();
     return { host, seen, calls, server, text: view.text };
   };
@@ -378,6 +378,28 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     expect(seen).not.toContain("accept");
     expect(text()).toBe(BEFORE);
     expect([...host.querySelectorAll("button")].some((b) => b.textContent === s.accept)).toBe(true);
+  });
+
+  it("turned off, as in the application, it applies and sends nothing though the student allows direct edits", async () => {
+    const { host, seen, calls, text } = await mount({}, false, false, {});
+    await pass(2_000);
+    for (let i = 0; i < 4; i += 1) await pass(15_000);
+    await act(async () => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
+    await pass(15_000);
+    // One read when the card opens: no setting, no second list, no decision, and the editor is never held.
+    expect(seen).toEqual(["list"]);
+    expect(calls).toEqual([]);
+    expect(text()).toBe(BEFORE);
+    expect(host.textContent).not.toContain(t.directApplied);
+    expect(host.textContent).not.toContain(t.directNotApplied("kućno kompostiranje"));
+    const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.textContent === label);
+    expect(button(s.reject)).toHaveLength(1);
+    expect(button(s.accept)).toHaveLength(1);
+    // The card still works: the student's own acceptance enters the text once.
+    await act(async () => { button(s.accept)[0]!.click(); });
+    await pass(0);
+    expect(text()).toBe(AFTER);
+    expect(seen).toEqual(["list", "accept", "list"]);
   });
 
   it("a submitted work asks for no setting and applies nothing", async () => {
