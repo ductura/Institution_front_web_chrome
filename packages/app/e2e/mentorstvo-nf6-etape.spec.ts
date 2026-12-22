@@ -100,7 +100,7 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   await dialog.getByLabel(t.plan.submits).selectOption("topic_text");
   await dialog.getByRole("button", { name: t.plan.save }).click();
   await expect(first.getByText(t.plan.added)).toBeVisible();
-  expect(sent).toEqual([{ method: "POST", path: `/api/v1/works/${DOKUMENT_T1}/milestone-plan/milestones`, body: { title: "Ogledna etapa", submits: "topic_text" } }]);
+  expect(sent).toEqual([{ method: "POST", path: `/api/v1/works/${DOKUMENT_T1}/milestone-plan/milestones`, body: { title: "Ogledna etapa", submits: "topic_text", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]);
 
   await first.getByRole("button", { name: t.plan.template }).click();
   await page.getByRole("dialog", { name: t.plan.templateTitle }).getByRole("button", { name: t.plan.templateConfirm }).click();

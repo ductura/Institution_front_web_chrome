@@ -185,7 +185,7 @@ test("PR-6: an answer that does not add the note is an alert, and nothing is sho
   await page.keyboard.type("Ogledna napomena uz rad.");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("alert").filter({ hasText: "Nije potvrđeno je li napomena dodana." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Nije poznato je li napomena dodana." })).toBeVisible();
   await expect(page.getByText("Napomena je dodana.", { exact: true })).toHaveCount(0);
   await expect(page.locator("#sb-notes").getByText("Nema napomena.", { exact: true })).toBeVisible();
   await axe(page, info, "napomena-greska-390");

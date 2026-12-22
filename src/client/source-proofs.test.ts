@@ -77,7 +77,7 @@ describe("listProofs", () => {
 });
 
 describe("uploadProof", () => {
-  it("sends exactly image, page and note as multipart and nothing else", async () => {
+  it("sends exactly image, page, note and the request key as multipart and nothing else", async () => {
     const { calls, transport } = recorder(() => json(201, { ...wire(PROOF), note: "uvod" }));
     const result = await uploadProof(A, S, { image: jpeg(), page: "  14 ", note: " uvod " }, { baseUrl: BASE, transport });
     expect(result).toEqual({ kind: "ok", proof: { ...PROOF, note: "uvod" } });
@@ -85,7 +85,8 @@ describe("uploadProof", () => {
     expect(calls[0]?.init?.method).toBe("POST");
     const form = calls[0]?.init?.body as FormData;
     expect(form).toBeInstanceOf(FormData);
-    expect([...form.keys()]).toEqual(["image", "page", "note"]);
+    expect([...form.keys()]).toEqual(["image", "page", "note", "requestKey"]);
+    expect(form.get("requestKey")).toMatch(/^[0-9a-f-]{36}$/);
     expect(form.get("page")).toBe("14");
     expect(form.get("note")).toBe("uvod");
     const image = form.get("image") as File;
@@ -97,7 +98,25 @@ describe("uploadProof", () => {
   it("leaves out an empty note", async () => {
     const { calls, transport } = recorder(() => json(201, wire(PROOF)));
     await uploadProof(A, S, { image: jpeg(), page: "14", note: "   " }, { baseUrl: BASE, transport });
-    expect([...(calls[0]?.init?.body as FormData).keys()]).toEqual(["image", "page"]);
+    expect([...(calls[0]?.init?.body as FormData).keys()]).toEqual(["image", "page", "requestKey"]);
+  });
+  it("keeps the key for the same cut-out after a lost answer, and takes a new one for each changed field or after a refusal", async () => {
+    let status = 503;
+    const { calls, transport } = recorder(() => json(status, {}));
+    const keyOf = async (draft: { image: Blob; page: string; note?: string }) => {
+      await uploadProof(A, S, draft, { baseUrl: BASE, transport });
+      return (calls.at(-1)?.init?.body as FormData).get("requestKey");
+    };
+    const other = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]);
+    const first = await keyOf({ image: jpeg(), page: "14" });
+    expect(await keyOf({ image: jpeg(), page: " 14 ", note: " " })).toBe(first);
+    const image = await keyOf({ image: jpeg(other), page: "14" });
+    const page = await keyOf({ image: jpeg(other), page: "15" });
+    const note = await keyOf({ image: jpeg(other), page: "15", note: "uvod" });
+    expect(new Set([first, image, page, note]).size).toBe(4);
+    status = 422;
+    expect(await keyOf({ image: jpeg(other), page: "15", note: "uvod" })).toBe(note);
+    expect(await keyOf({ image: jpeg(other), page: "15", note: "uvod" })).not.toBe(note);
   });
   it("sends nothing for a draft that does not fit", async () => {
     const { calls, transport } = recorder(() => json(201, wire(PROOF)));

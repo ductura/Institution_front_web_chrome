@@ -115,11 +115,14 @@ describe("PlanActions (MK-6)", () => {
     const title = document.querySelector("dialog input") as HTMLInputElement;
     await act(async () => { type(title, "Ogledna etapa"); });
     await act(async () => { button(host, t.plan.save).click(); });
-    expect(document.body.textContent).toContain(t.plan.unknown);
+    expect(document.body.textContent).toContain(t.plan.addUnknown);
     expect((document.querySelector("dialog input") as HTMLInputElement).value).toBe("Ogledna etapa");
     expect(s.changed()).toBe(0);
     await act(async () => { button(host, t.plan.save).click(); });
-    expect(s.sent).toEqual([{ title: "Ogledna etapa", submits: "current_version" }, { title: "Ogledna etapa", submits: "current_version" }]);
+    const { requestKey } = s.sent[0] as { requestKey: string };
+    expect(requestKey).toMatch(/^[0-9a-f-]{36}$/);
+    // The same stage after a lost answer goes with the same key.
+    expect(s.sent).toEqual([{ title: "Ogledna etapa", submits: "current_version", requestKey }, { title: "Ogledna etapa", submits: "current_version", requestKey }]);
     expect(document.querySelector("dialog")).toBeNull();
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.plan.added);
     expect(s.changed()).toBe(1);

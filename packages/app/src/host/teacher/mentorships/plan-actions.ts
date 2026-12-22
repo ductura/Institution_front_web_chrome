@@ -1,4 +1,5 @@
 import { createApi } from "../../../../../../src/client/api";
+import { answerWithKey } from "../../shared/actions/request-key";
 import type { ApiCall } from "../../shared/api-call";
 
 // WEB-NF6-ETAPE (NF-6 MK-6): the two plan writes the "Etape" card has no button for yet, over the server's
@@ -43,5 +44,7 @@ export function applyTemplate(call: PlanCall, documentId: string): Promise<PlanO
 
 export function addStage(call: PlanCall, documentId: string, stage: NewStage): Promise<PlanOutcome> {
   const body = stage.dueAt === undefined ? { title: stage.title, submits: stage.submits } : { title: stage.title, dueAt: stage.dueAt, submits: stage.submits };
-  return settle(() => call("work.milestone-plan.add.post", { params: { documentId }, query: undefined, body }));
+  // ARH-S9b: the same stage after a lost answer goes with the same key, so it is not added twice.
+  return settle(() => answerWithKey(`work.milestone-plan.add.post:${documentId}`, body, (requestKey) =>
+    call("work.milestone-plan.add.post", { params: { documentId }, query: undefined, body: { ...body, requestKey } }), { expected: (answer) => isPlan(answer.body) }));
 }

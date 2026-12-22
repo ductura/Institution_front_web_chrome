@@ -39,7 +39,7 @@ export function PlanActions({ documentId, onChanged, onSignedOut, call = planCal
 
   const close = () => { if (!busy) { setOpen(null); setError(undefined); } };
 
-  async function run(write: () => Promise<PlanOutcome>, saved: string) {
+  async function run(write: () => Promise<PlanOutcome>, saved: string, unknown: string = t.unknown) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -49,7 +49,7 @@ export function PlanActions({ documentId, onChanged, onSignedOut, call = planCal
     setBusy(false);
     if (outcome === "signedOut") { onSignedOut(); return; }
     const said = outcomeNote(outcome, saved);
-    if (outcome === "unknown" || outcome === "invalid") { setError(said.text); return; }
+    if (outcome === "unknown" || outcome === "invalid") { setError(outcome === "unknown" ? unknown : said.text); return; }
     setOpen(null);
     setNote(said);
     if (outcome === "saved") { setTitle(""); setDue(""); setSubmits("current_version"); }
@@ -65,7 +65,7 @@ export function PlanActions({ documentId, onChanged, onSignedOut, call = planCal
       if (instant === null) { setError(t.dueInvalid); return; }
       dueAt = instant;
     }
-    void run(() => addStage(call(), documentId, { title: name, dueAt, submits }), t.added);
+    void run(() => addStage(call(), documentId, { title: name, dueAt, submits }), t.added, t.addUnknown);
   }
 
   return (
