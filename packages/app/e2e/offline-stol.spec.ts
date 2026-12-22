@@ -11,13 +11,14 @@ import { WCAG_TAGS } from "./a11y/check";
 import { generatedDefaults } from "./fixtures/contract-api";
 import { localCopies } from "./fixtures/local-copies";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const t = homeText.offline;
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5e";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d2f";
 const TITLE = "Ogledni seminar o mjesnim knjižnicama";
 const SCOPE = "c".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0003";
+const TAG = "f".repeat(64);
 const WORK = `/aplikacija/student/radni-prostor/${ID}`;
 
 // The worker is what opens the app without a network (the config blocks it for every other spec).
@@ -47,7 +48,7 @@ async function server(context: BrowserContext, phase: { now: Phase }) {
     return route.fulfill({ status: match.answer.status, contentType: match.answer.contentType, body: match.answer.body });
   }));
   await context.route("**/api/v1/me", net((route) => route.fulfill({
-    json: { role: "student", roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   })));
   await context.route("**/api/v1/student/assignments", net((route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [{ id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }] },

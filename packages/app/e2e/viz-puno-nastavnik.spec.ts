@@ -9,8 +9,8 @@ import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { PREDANI_RAD } from "../test-fakes/viz-nastavnik";
 import { generatedServer } from "./viz/server";
 
-async function teacher(page: Page) {
-  const server = generatedServer("puno");
+async function teacher(page: Page, potvrdeniRad = false) {
+  const server = generatedServer("puno", { potvrdeniRad });
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
@@ -66,7 +66,7 @@ for (const width of [390, 1280]) {
 
     test(`PG-15: the review names its course and task, and the interview shows the student's explanation (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
-      await teacher(page);
+      await teacher(page, true);
       await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}/pregled`);
       await setTheme(page, theme);
       await expect(main(page).getByText("Kolegij A, zadatak „Lokalni mediji i izborna kampanja”").first()).toBeVisible();

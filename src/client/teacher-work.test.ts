@@ -76,6 +76,7 @@ describe("teacher work access", () => {
 
   it.each([
     ["a student", { roles: ["student"] }],
+    ["no roles (API 1.409.0)", { roles: [] }],
     ["an operator without a role", { roles: [], operator: true, appAdmin: false }],
   ])("still requires the teacher role after the access check allows the request: %s", async (_name, fields) => {
     const fetchImpl = vi.fn<typeof fetch>()

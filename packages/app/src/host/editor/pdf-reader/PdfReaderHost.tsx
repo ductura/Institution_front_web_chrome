@@ -10,6 +10,7 @@ import type { PdfPage, PdfPages } from "@/components/editor/sources/proofs/pdf-p
 import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { insertNotebookCitation } from "../source-notebook/notebook";
 import { announceNotesChanged } from "./notes-changed";
+import { onPdfOpenRequest, type PdfOpenRequest } from "./open-request";
 import { pdfReaderHr as t } from "./messages.hr";
 import { acceptPdf, checkPage, checkSelection, layerBox, needsSpaceBetween, noteDraft } from "./reader-model";
 import styles from "./PdfReader.module.css";
@@ -34,14 +35,18 @@ type Message = "saved" | "inserted" | "savedNotInserted" | "saveFailed" | "inval
 
 export function PdfReaderHost({ supported, ...props }: Props & { supported: boolean }) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.title} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+  const [asked, setAsked] = useState<PdfOpenRequest | null>(null);
+  // N6: a hit of the search of the sources opens its page here.
+  useEffect(() => onPdfOpenRequest((request) => { setAsked(request); setOpen(true); }), []);
+  return <Details summary={t.title} open={open}
+    onToggle={(event) => { setOpen(event.currentTarget.open); if (!event.currentTarget.open) setAsked(null); }}>
     {open && (!supported ? <p>{t.unavailable}</p>
       : props.sources.length === 0 ? <p>{t.noSources}</p>
-      : <Reader {...props} />)}
+      : <Reader {...props} asked={asked} />)}
   </Details>;
 }
 
-function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }: Props) {
+function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs, asked }: Props & { asked: PdfOpenRequest | null }) {
   const [pdf, setPdf] = useState<PdfPages | null>(null);
   const [state, setState] = useState<"idle" | "opening" | "failed" | "notPdf" | "tooBig">("idle");
   const [n, setN] = useState(1);
@@ -55,6 +60,9 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
   const layer = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<PdfPages | null>(null);
   const request = useRef(0);
+  const content = useRef<HTMLDivElement>(null);
+  /** The file that is open, as the search names it. */
+  const openKey = useRef<string | null>(null);
 
   useEffect(() => () => { request.current += 1; void pdfRef.current?.close(); }, []);
 
@@ -94,7 +102,10 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (!file) return;
+    if (file) await load(file, 1, null);
+  };
+
+  const load = async (file: File, start: number, key: string | null) => {
     const verdict = acceptPdf(file);
     if (verdict !== "ok") return setState(verdict);
     const mine = ++request.current;
@@ -108,10 +119,12 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
       // Closing the old PDF takes a moment; the reader may have been closed or unmounted meanwhile.
       if (mine !== request.current) { void next.close(); return; }
       pdfRef.current = next;
+      openKey.current = key;
+      const first = Math.min(next.count, Math.max(1, start));
       setPdf(next);
       setShown(null);
-      setN(1);
-      setCitePage("1");
+      setN(first);
+      setCitePage(String(first));
       setState("idle");
     } catch {
       if (mine === request.current) setState("failed");
@@ -127,7 +140,16 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
     setCitePage(String(next));
     setMessage(null);
   };
-  const close = () => { request.current += 1; setState("idle"); void pdfRef.current?.close(); pdfRef.current = null; setPdf(null); setShown(null); setMessage(null); };
+  useEffect(() => {
+    if (!asked) return;
+    content.current?.scrollIntoView?.({ block: "nearest" });
+    content.current?.focus({ preventScroll: true });
+    if (pdfRef.current && openKey.current === asked.key) go(asked.page);
+    else void load(asked.file, asked.page, asked.key);
+    // Only a new request moves the reader; `go` and `load` change with every render.
+  }, [asked]);
+
+  const close = () => { request.current += 1; openKey.current = null; setState("idle"); void pdfRef.current?.close(); pdfRef.current = null; setPdf(null); setShown(null); setMessage(null); };
 
   const save = async (insert: boolean) => {
     if (busy || !current) return;
@@ -164,7 +186,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
   const hasText = runs.some((r) => /\p{L}/u.test(r.str));
   const noPage = checkPage(citePage).kind === "missing";
 
-  return <div className={styles.content}>
+  return <div ref={content} tabIndex={-1} className={styles.content}>
     <p>{t.intro}</p>
     <label className={styles.file}>
       <span>{t.pickFile}</span>

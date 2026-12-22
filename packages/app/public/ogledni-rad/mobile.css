@@ -44,6 +44,15 @@ input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,selec
 #toast{bottom:calc(68px + env(safe-area-inset-bottom));font-size:.86rem}
 #bubble{gap:0;max-width:calc(100% - 10px)}.grid2{gap:9px}.ruleRow{font-size:.87rem}
 }
+/* Keep the mentor's reset value between its two zoom controls, even in a narrow stage. */
+.teacher .toolbelt .textZoom{flex:none;min-width:3.4em;min-height:38px;font-variant-numeric:tabular-nums}
+@container stage (max-width:620px){
+  .teacher #tools{padding-inline:6px}
+  .teacher .toolbelt{flex:auto}
+  .teacher .toolbelt :is(.format,.ib){flex:1 0 36px;max-width:44px;padding-inline:0}
+  .teacher .toolbelt :is(.rule,.format span,.format svg+span+svg){display:none}
+  .teacher #tools button{min-height:44px}
+}
 @media(max-width:382px){.brand{font-size:1.32rem}.headActions .primary svg,.headActions .saved{display:none}.toolbelt .t-redo{display:none}.rightTabs{padding-inline:8px;gap:2px}.rightTabs button:not(.closePanel){font-size:.685rem}.grid2{grid-template-columns:minmax(0,1fr);gap:0}.headActions .role{width:34px}}
 @media(max-width:359px),(min-width:641px) and (max-width:1050px){.brand>span{display:none}}
 @media(max-height:540px) and (max-width:920px){.brand>span,.tabs .icon{display:none}#head{padding-right:10px}#stage{grid-template-rows:var(--work-tools-height) minmax(0,1fr) auto}#desk[data-open=right] #right,#desk:has([data-thread])[data-open=right] #right{height:100%}.rightTabs{height:46px}.rightTabs button:not(.closePanel){gap:2px}.rightScroll{padding-top:8px}.panelFoot{padding-block:4px}#modal header{padding-block:6px}.typing #app:not(.focus){grid-template-rows:0 minmax(0,1fr) auto}.typing #head{visibility:hidden}.tabs{gap:15px}}

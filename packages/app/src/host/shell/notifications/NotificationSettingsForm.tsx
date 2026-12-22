@@ -11,7 +11,9 @@ import {
 } from "../../../i18n";
 
 import { contractInbox, readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
+import { DigestSettings } from "./DigestSettings";
 import { teacherSettings } from "./text";
+import type { PersonalStore } from "../../settings/personal/store";
 
 type Status = { readonly tone: "status" | "alert"; readonly text: string } | null;
 
@@ -19,7 +21,7 @@ type Status = { readonly tone: "status" | "alert"; readonly text: string } | nul
  * The in-app notification settings behind their port (M11.5): the same form in the
  * profile and in the window the bell's gear opens (Daniel 3. 12.).
  */
-export function NotificationSettingsForm({ notifications: port, teacher, studentInbox }: { notifications?: NotificationSettingsPort; teacher?: InboxTransport; studentInbox?: InboxTransport }) {
+export function NotificationSettingsForm({ notifications: port, teacher, studentInbox, personal }: { notifications?: NotificationSettingsPort; teacher?: InboxTransport; studentInbox?: InboxTransport; personal?: PersonalStore }) {
   const queue = useContext(StudentMutes);
   const notifications = useMemo(() => port ?? (queue ? studentSettings(studentInbox ?? contractInbox(), queue) : unavailableNotificationSettings), [port, queue, studentInbox]);
   const [revision, retry] = useState(0);
@@ -86,6 +88,7 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
             {status === null ? null : <p role={status.tone}>{status.text}</p>}
           </form>
         )}
+      <DigestSettings store={personal} />
       {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
     </>
   );
