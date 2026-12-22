@@ -65,7 +65,26 @@ describe("course transfer form", () => {
     copy.mockResolvedValue({ kind });
     await submit();
     expect(host.querySelector("[role=alert]")?.textContent).toBe(t.errors[kind]);
-    expect(host.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(kind === "conflict");
+    expect(host.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it.each([
+    { name: "the first attempt", before: [] },
+    { name: "a retry of an unknown outcome", before: [{ kind: "unconfirmed" as const }] },
+  ])("unlocks the form after a conflict on $name and sends the next transfer under a new key", async ({ before }) => {
+    const { host, copy, submit } = await open();
+    for (const result of [...before, { kind: "conflict" as const }]) copy.mockResolvedValueOnce(result);
+    copy.mockResolvedValueOnce({ kind: "copied", copies: [] });
+    for (let sent = 0; sent <= before.length; sent += 1) await submit();
+    expect(host.querySelector("[role=alert]")?.textContent).toBe(t.errors.conflict);
+    expect(globalThis.sessionStorage.getItem(key)).toBeNull();
+    expect(host.querySelector("select")?.disabled).toBe(false);
+    expect(host.querySelector("input")?.disabled).toBe(false);
+    await submit();
+    const keys = copy.mock.calls.map(([, body]) => body.requestKey);
+    expect(keys).toHaveLength(before.length + 2);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys.at(-1)).not.toBe(keys[0]);
   });
 
   it("updates each labelled deadline on input and blocks a shift outside the allowed range", async () => {
