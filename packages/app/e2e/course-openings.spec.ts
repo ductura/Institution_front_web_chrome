@@ -76,7 +76,9 @@ test("a 409 is shown plainly and the list is read again", async ({ page }) => {
   await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
   await page.getByRole("button", { name: "Zadrži kolegij Ogledni seminar" }).click();
   await page.getByRole("button", { name: "Zadrži kolegij", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "odluka je već donesena" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "odluka je već donesena" })).toBeVisible();
+  // The shared result is a status, so focus is what brings the person to it.
+  await expect(page.locator(":focus")).toContainText("odluka je već donesena");
   await expect(page.getByText("conflict")).toHaveCount(0);
 });
 
