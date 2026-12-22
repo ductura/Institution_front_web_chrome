@@ -109,6 +109,7 @@ const nextConfig: NextConfig = {
       "**/@ductura/contracts/openapi/v1.json": { loaders: ["./loaders/contract-data.cjs"], as: "*.js" },
     },
   },
+  transpilePackages: ["@ductura/device-platform"],
   outputFileTracingRoot: root,
   async redirects() {
     return [

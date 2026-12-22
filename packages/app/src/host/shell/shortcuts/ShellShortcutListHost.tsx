@@ -8,7 +8,8 @@ import { useCallback, useState } from "react";
 import { ShortcutListDialog } from "@ductura/ui";
 
 import type { PersonalStore } from "../../settings/personal/store";
-import { useIsMac } from "../../settings/shortcuts/ShortcutsSettings";
+import { shortcutGroupsForPlatform } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 import { shellShortcutsHr } from "./messages.hr";
 import { shellShortcutGroups } from "./shell-shortcuts";
 import { useShellShortcut, useShortcutSettings } from "./use-shortcut-settings";
@@ -20,7 +21,7 @@ const otherWindowOpen = (): boolean => document.querySelector("dialog[open]") !=
 export function ShellShortcutListHost({ store }: { store?: PersonalStore }) {
   const [open, setOpen] = useState(false);
   const { settings } = useShortcutSettings(store);
-  const isMac = useIsMac();
+  const platform = useShortcutPlatform();
   const toggle = useCallback(() => {
     setOpen((now) => (now ? false : !otherWindowOpen()));
   }, []);
@@ -28,7 +29,7 @@ export function ShellShortcutListHost({ store }: { store?: PersonalStore }) {
   return (
     <ShortcutListDialog
       open={open}
-      groups={shellShortcutGroups(settings, isMac)}
+      groups={shortcutGroupsForPlatform(platform, (mac) => shellShortcutGroups(settings, mac))}
       emptyText={shellShortcutsHr.allOff}
       onClose={() => setOpen(false)}
     />
