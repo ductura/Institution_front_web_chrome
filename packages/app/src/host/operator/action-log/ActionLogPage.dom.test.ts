@@ -192,6 +192,23 @@ describe("ActionLogPage", () => {
     expect(text()).toContain("Prikazano 51–60 od 60");
   });
 
+  it("ARH-S9d: iznad 50 radnji piše zašto nema razvrstavanja; do 50 ga ima i rečenice nema", async () => {
+    const sorting = () => host!.querySelectorAll("thead button").length;
+    const entries = Array.from({ length: 51 }, (_, n) => entry(n, n === 0 ? { action: "hold_placed" } : {}));
+    await show(async () => Response.json({ truncated: false, entries }));
+    expect(sorting()).toBe(0);
+    expect(text()).toContain(t.newestFirst);
+    await click(t.next);
+    expect(text()).toContain(t.newestFirst);
+    // The filter leaves exactly 50.
+    await set(field(t.filterAction), "rule_published");
+    expect(text()).toContain("od 50");
+    expect(sorting()).toBeGreaterThan(0);
+    expect(text()).not.toContain(t.newestFirst);
+    await set(field(t.filterName), "nitko");
+    expect(text()).not.toContain(t.newestFirst);
+  });
+
   it("ARH-S9d: kad se dnevnik skrati, stranica koje više nema vraća na prvu", async () => {
     await show(async () => Response.json({ truncated: false, entries: Array.from({ length: 60 }, (_, n) => entry(n)) }));
     await click(t.next);

@@ -23,6 +23,7 @@ export const actionLogMessages = {
   noMatchTitle: "Nema radnji za odabrane filtre",
   noMatchBody: "Promijenite ili očistite filtre da se opet vide zabilježene radnje.",
   shown: "Prikazano {from}–{to} od {total}",
+  newestFirst: "Najnovije radnje su prve. Za razvrstavanje suzite popis filtrima.",
   paging: "Stranice dnevnika radnji",
   previous: "Prethodna stranica",
   next: "Sljedeća stranica",

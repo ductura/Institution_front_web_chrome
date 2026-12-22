@@ -232,10 +232,14 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
   await expect(page.getByText("Prikazano 1–25 od 60")).toBeVisible();
   // The count and the pages keep the card's own gap; a wrapper around them would lose it.
   const gaps = await page.getByRole("navigation", { name: "Stranice dnevnika radnji" }).evaluate((nav) => {
-    const count = nav.previousElementSibling!, table = count.previousElementSibling!, box = (el: Element) => el.getBoundingClientRect();
-    return [box(count).top - box(table).bottom, box(nav).top - box(count).bottom];
+    const note = nav.previousElementSibling!, count = note.previousElementSibling!, table = count.previousElementSibling!;
+    const box = (el: Element) => el.getBoundingClientRect();
+    return [box(count).top - box(table).bottom, box(note).top - box(count).bottom, box(nav).top - box(note).bottom];
   });
   for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
+  // Over one server page the columns do not sort, and the page says why.
+  const note = page.getByText("Najnovije radnje su prve. Za razvrstavanje suzite popis filtrima.");
+  await expect(note).toBeVisible();
   const next = page.getByRole("button", { name: "Sljedeća stranica" });
   await next.click();
   await expect(page.getByText("Prikazano 26–50 od 60")).toBeVisible();
@@ -247,6 +251,7 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
 
   await page.getByLabel("Radnja", { exact: true }).selectOption("hold_placed");
   await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
+  await expect(note).toHaveCount(0);
   await expect(log).toContainText("Ogledna Osoba 59");
 });
 

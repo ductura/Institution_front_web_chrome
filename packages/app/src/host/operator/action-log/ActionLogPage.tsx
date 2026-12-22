@@ -136,6 +136,7 @@ function ActionLogList({ data, loading, filter, page, size, onFilter, onPage, on
           caption={t.table} columns={data !== null && data.total <= SERVER_PAGE_SIZE ? columns : unsortedColumns} summaryColumn="action"
           loading={loading} loadingLabel={t.loading} rows={rowsOf(data?.entries ?? [], names)} range={{ start, end: start + size }} rowKey={(row) => row.id} empty="" />
         <p role="status">{loading ? "" : t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(data?.total))}</p>
+        {data !== null && data.total > SERVER_PAGE_SIZE && <p>{t.newestFirst}</p>}
         {data !== null && view.pages > 1 && (
           <nav aria-label={t.paging}>
             <Button type="button" disabled={view.page === 1} onClick={() => onPage(view.page - 1)}>{t.previous}</Button>
