@@ -143,3 +143,26 @@ test("Tab in the last cell of a table adds a row and goes on in it", async ({ pa
   await page.keyboard.type("Novi grad");
   await expect(table.locator("tr").last().locator("td").first()).toHaveText("Novi grad");
 });
+
+// A table, a picture and a page break stand one after another in this work.
+test("the arrows go through a table, a picture and a page break one by one, and never to the title", async ({ page }) => {
+  await newLine(page);
+  const selected = page.locator(".ProseMirror > .ProseMirror-selectednode");
+  const blocks = ['[data-atom="table"]', "figure[data-image]", '[data-atom="pageBreak"]'];
+  const at = async (block: string) => {
+    await expect(selected).toHaveCount(1);
+    await expect(page.locator(`.ProseMirror > ${block}.ProseMirror-selectednode`)).toHaveCount(1);
+    await page.waitForTimeout(350); // the browser moves its own caret a moment later
+    await expect(selected).toHaveCount(1);
+  };
+  await page.locator(`.ProseMirror > ${blocks[2]}`).first().click();
+  await at(blocks[2]!);
+  for (const [back, on] of [["ArrowUp", "ArrowDown"], ["ArrowLeft", "ArrowRight"]] as const) {
+    for (const block of [blocks[1]!, blocks[0]!]) { await page.keyboard.press(back); await at(block); }
+    for (const block of [blocks[1]!, blocks[2]!]) { await page.keyboard.press(on); await at(block); }
+  }
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("Iza svega");
+  await expect(page.locator(".ProseMirror > p").last()).toContainText("Iza svega");
+  await expect(title(page)).toHaveText("Kućno kompostiranje");
+});
