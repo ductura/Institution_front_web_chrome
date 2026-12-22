@@ -9,8 +9,6 @@
    "shell/dev-indicator.test.ts",
    "shell/shell-role.test.ts",
    "student/SubmissionView.test.ts",
-   "support/problem-report-client.test.ts",
-   "support/problem-report-dialog.test.ts",
    "teacher/SummaryCard.test.ts",
    "teacher/teacher-access.test.ts"
   ],

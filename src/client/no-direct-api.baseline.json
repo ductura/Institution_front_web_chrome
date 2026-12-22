@@ -63,10 +63,6 @@
  "src/components/student/upis/course-read.ts": [
   "API URL"
  ],
- "src/components/support/problem-report-client.ts": [
-  "API URL",
-  "fetch"
- ],
  "src/components/teacher/assignment-create.ts": [
   "API URL",
   "fetch"

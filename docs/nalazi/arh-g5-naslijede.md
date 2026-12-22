@@ -48,6 +48,43 @@ Provjere zabranjenih izraza koje su bile u ovim testovima za današnje tekstove 
 | Nastavnik u istom koraku stvara kolegij pa kod (5 slučajeva) | kolegij stvara administrator, `institution/new-course.ts` |
 | Izravno čitanje baze iz ekrana | klijent čita samo `/api/v1` |
 
+## Nastavak: grana `claude/arh-g5-mrtvo-2`
+
+Drugi pregled (22. 12. 2026.), na vrhu `claude/arh-g5-mrtvo-1`, tražio je i mrtvi kod izvan `src/components/{admin,student,teacher}`. Obrisano je 9 datoteka koje ne uvozi nijedan ekran, ruta ni alat, nego samo njihovi testovi:
+
+- `src/components/support/`: `ProblemReport.tsx`, `ProblemReport.module.css`, `problem-report-client.ts` i njihova dva testa. Obrazac „Prijavi problem” u proizvodu je `packages/app/src/host/ProblemReportHelp.tsx`, na modelu `problem-report*.ts` koji ostaje.
+- `src/client/notifications.ts` i test. Obavijesti čita `packages/app/src/host/shell/notifications`.
+- `src/domain/text/find-literal.ts` i test. Traženje u tekstu radi `packages/editor-core/src/document/text/find-literal.ts`.
+
+Sve se vraća iz `7d3ef8c95e0e01871fc801625a626f5c28c68f7f`: `git checkout 7d3ef8c95e0e01871fc801625a626f5c28c68f7f -- <putanja>`.
+
+| Obrisani test | Što je čuvao | Što to čuva danas |
+|---|---|---|
+| `src/components/support/problem-report-dialog.test.ts` (nije se pokretao) | dijalog ima ime, kategorije s prvom odabranom, oznaku i brojač opisa, popis što se šalje; tekstovi neuspjeha; broj prijave; ulaz u ljusci za svakog prijavljenog | `packages/app/src/host/ProblemReportHelp.dom.test.ts` **+**; `src/components/support/problem-report-form.test.ts`, `problem-report-view.test.ts` |
+| `src/components/support/problem-report-client.test.ts` (nije se pokretao) | razredi opisa, točno tijelo zahtjeva, ruta bez identifikatora, preglednik, ishod po statusu, jedan zahtjev po slanju | `src/components/support/problem-report.test.ts`, `problem-report-view.test.ts`, `problem-report-send.test.ts`, `src/client/problem-report-wire.test.ts`; dvostruki pritisak i predložak rute na ekranu `packages/app/src/host/ProblemReportHelp.dom.test.ts` **+** |
+| `src/client/notifications.test.ts` | čitanje obavijesti, oznaka pročitanog, ishodi 401, 404 i 503, neispravan id se ne šalje | `packages/app/src/host/shell/notifications/inbox.test.ts` |
+| `src/domain/text/find-literal.test.ts` | doslovna pretraga, pomaci u UTF-16, surogatni parovi | `packages/editor-core/src/document/text/find-literal.test.ts` (isti slučajevi i novi) |
+
+Ponašanje obrisanog koda kojeg u proizvodu nema (ni prije ove grane, jer stari dijalog nitko nije uvozio):
+
+| Ponašanje | Dokaz |
+|---|---|
+| Rok slanja prijave problema i prekid zahtjeva | `src/client/api.ts` ima samo rok odjave (`LOGOUT_FOLLOW_TIMEOUT_MS`); bez odgovora obrazac čeka preglednik |
+| Provjera sesije neposredno prije slanja i brisanje opisa kad je istekla | novi obrazac šalje, a na 401 kaže da je sesija istekla i zadržava opis; to čuva `ProblemReportHelp.dom.test.ts` **+** |
+| Cijela stranica obavijesti odbijena zbog jedne nepoznate vrste | namjerno drukčije, PD-9: nepoznata se preskače, ostale ostaju (`inbox.test.ts`) |
+
+Nije obrisano iako nema uvoza iz proizvoda, jer traži odluku:
+
+| Kod | Zašto ostaje |
+|---|---|
+| `src/components/landing/flowSteps.ts` | koriste ga `src/lib/i18n/landing.test.ts` i `scripts/forbidden-terms/ui-text.test.ts` |
+| `src/client/portable-record.ts` | pripada zadatku ARH-G6 |
+| `src/platform/**` | priprema za uređaje (DAN-754), još nije spojena |
+| `src/domain/projection/process-summary.ts` | sažetak procesa; nije utvrđeno hoće li ga trebati nastavnički ekran |
+| `src/components/outline/**`, uređivač i `teacher/n06/**` | rad na uređivaču traje |
+| `src/_cekanje/**` | namjerno odloženo |
+| `packages/app/src/host/`: `student/{conversations,portable-record,statistical-analysis}`, `student/qual-*`, `teacher/{rubric-history,similarity-categories}`, `shared/actions` | nove mogućnosti koje još nisu spojene na ekran, a ne naslijeđe |
+
 ## Skupina B: ide zajedno s naslijeđenom aplikacijom `src/app`
 
 Uvjet: e2e testovi `editor-val6`, `editor-val7`, `predaja-val3` i `nastavnik-val5` dobiju jednakovrijednu zamjenu na `/aplikacija/`. Danas pokreću naslijeđenu aplikaciju.

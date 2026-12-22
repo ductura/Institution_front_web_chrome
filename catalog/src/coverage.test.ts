@@ -96,7 +96,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "student/radovi/MyWorks.tsx",
   "student/upis/EnrollForm.tsx",
   "summary/ProcessSummaryView.tsx",
-  "support/ProblemReport.tsx",
   "teacher/AssignmentVersionForm.tsx",
   "teacher/FastPath.tsx",
   "teacher/LiveText.tsx",
