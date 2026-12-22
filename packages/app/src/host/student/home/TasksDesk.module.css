@@ -195,8 +195,8 @@ label.title { cursor: pointer; }
 .item[data-kind="predano"] .ctime { font-weight: 500; color: var(--ink-2); }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; }
-/* The pin at the row's 36 px step. */
-.actions > :not(.more, .open) { inline-size: 36px; min-inline-size: 36px; block-size: 36px; }
+/* The pin at the row's 36 px step. Doubled so it wins over the pin's own .pin.pin whichever file the build puts last. */
+.actions.actions > :not(.more, .open) { inline-size: 36px; min-inline-size: 36px; block-size: 36px; }
 .actions > :not(.more, .open) svg { inline-size: 18px; block-size: 18px; }
 /* Match the pin to this row's surface, keeping the cap and needle solid. */
 .actions button [data-art="pin"] { color: var(--ink-3); filter: none; opacity: 1; }

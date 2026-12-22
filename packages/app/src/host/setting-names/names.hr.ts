@@ -18,6 +18,7 @@ export const GROUP_NAMES: Readonly<Record<string, string>> = {
   sound: "Zvuk",
   messages: "Poruke",
   teacher: teaching.heading,
+  operator: "Mrežni inženjer",
 };
 
 const TOPICS: Readonly<Record<string, string>> = {
@@ -93,6 +94,9 @@ export const KEY_NAMES: Readonly<Record<string, string>> = {
   "teacher.default_late": teaching.late,
   "teacher.review_start": "Pregled radova počinje",
   "teacher.submission_notify": "Obavijest o predajama",
+  "operator.alert_levels": "Alarmi koji se prikazuju mrežnom inženjeru",
+  "operator.refresh_seconds": "Osvježavanje stranica mrežnog inženjera (sekunde)",
+  "operator.default_view": "Početna stranica mrežnog inženjera",
   "network.session_idle_minutes": "Istek neaktivne sesije (minute)",
   "network.rate_limit_login_per_ip": "Najviše zahtjeva za prijavu u minuti po IP adresi",
   "network.rate_limit_enroll_per_ip": "Najviše zahtjeva za upis u minuti po IP adresi",
@@ -138,6 +142,8 @@ export const VALUE_NAMES: Readonly<Record<string, Readonly<Record<string, string
   "display.density": { compact: "Zbijeno", standard: "Uobičajeno", comfortable: "Prozračno" },
   "a11y.announce": { all: "Sve promjene", important: "Samo važne", off: "Bez najava" },
   "a11y.font": { standard: "Uobičajena", readable: "Lakše čitljiva" },
+  "operator.alert_levels": { kriticno: "Samo kritični", upozorenja: "Upozorenja i kritični", sve: "Svi alarmi" },
+  "operator.default_view": { stanje: "Stanje", dogadaji: "Događaji", sesije: "Sesije" },
   "view.start_page": views.startPages,
   "view.works_sort": views.worksSorts,
   "view.calendar": views.calendars,

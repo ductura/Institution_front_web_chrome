@@ -47,14 +47,15 @@ export type WorkDocument =
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
  * goes to AAI@EduHr back to `page` of this work; a notice not yet acknowledged comes first.
+ * A new `attempt` reads again; until it answers there is no value, as on the first read.
  */
-export function useWorkDocument(raw: string, page: WorkDocumentPage): WorkDocument | null {
+export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0): WorkDocument | null {
   const { base } = useHost();
   const router = useRouter();
-  const [shown, setResult] = useState<{ raw: string; page: WorkDocumentPage; value: WorkDocument } | null>(null);
+  const [shown, setResult] = useState<{ raw: string; page: WorkDocumentPage; attempt: number; value: WorkDocument } | null>(null);
   useEffect(() => {
     let live = true;
-    const setShown = (value: WorkDocument) => setResult({ raw, page, value });
+    const setShown = (value: WorkDocument) => setResult({ raw, page, attempt, value });
     const assignmentId = assignmentIdOf(raw);
     if (assignmentId === null) {
       setShown({ kind: "invalid" });
@@ -100,8 +101,8 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage): WorkDocume
     return () => {
       live = false;
     };
-  }, [raw, base, page]);
-  return shown?.raw === raw && shown.page === page ? shown.value : null;
+  }, [raw, base, page, attempt]);
+  return shown?.raw === raw && shown.page === page && shown.attempt === attempt ? shown.value : null;
 }
 
 /** A3, 403: the heading and the way back to one's own space, no further text. */
@@ -121,8 +122,12 @@ function Page({ title, back, children }: { title: string; back: { href: string; 
 /** S-42: who opened the student's work (PRODUCT §5 rule 17), a page at a time (`?prije=&zapis=`). */
 export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: string; cursor: AccessLogCursor | null }) {
   const { base } = useHost();
-  const work = useWorkDocument(raw, "dnevnik-pristupa");
+  const [attempt, setAttempt] = useState(0);
+  const work = useWorkDocument(raw, "dnevnik-pristupa", attempt);
   const [log, setLog] = useState<AccessLogRead | null>(null);
+  // Reads the work and then its log again. A link to this same address would read nothing: the host's
+  // router is already there.
+  const retry = () => { setLog(null); setAttempt((n) => n + 1); };
   const documentId = work?.kind === "document" ? work.documentId : null;
   useEffect(() => {
     if (documentId === null) return;
@@ -153,7 +158,7 @@ export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: str
   } else if (work.kind === "notStarted") {
     body = <Card level={2} title={t.accessLog.cardTitle}><p className="access-log__note" role="status">{t.accessLog.notStarted}</p></Card>;
   } else if (work.kind !== "document" || log?.kind !== "ok") {
-    body = <Card level={2} title={t.accessLog.cardTitle}><AccessLogUnavailable retryHref={pageHref(here, cursor)} /></Card>;
+    body = <Card level={2} title={t.accessLog.cardTitle}><AccessLogUnavailable onRetry={retry} /></Card>;
   } else {
     body = (
       <>

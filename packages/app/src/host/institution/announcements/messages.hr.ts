@@ -62,6 +62,8 @@ export const announcementMessages = {
   sentTitle: "Obavijest je poslana",
   sentCount: (recipients: number) => `Broj primatelja: ${recipients}.`,
   sentEmail: (mails: number) => `Poslano e-poštom: ${mails}.`,
+  sentEmailUnknown: "Broj poruka poslanih e-poštom nije poznat.",
+  emailUnknown: "nije poznato",
 
   sentListTitle: "Poslano u ovoj sesiji",
   sentListNote: "Poslužitelj ne daje popis ranije poslanih obavijesti, pa se ovdje vide samo obavijesti poslane otkad je ova stranica otvorena.",

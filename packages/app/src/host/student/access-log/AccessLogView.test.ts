@@ -38,10 +38,12 @@ describe("AccessLogView (host copy)", () => {
     const continued = renderToStaticMarkup(createElement(AccessLogDays, { days: [], olderHref: null, newestHref: "/x" }));
     expect(continued).toContain(a.noOlder);
     expect(continued).toContain(a.newest);
-    const down = renderToStaticMarkup(createElement(AccessLogUnavailable, { retryHref: "/x" }));
+    const down = renderToStaticMarkup(createElement(AccessLogUnavailable, { onRetry: () => undefined }));
     expect(down).toContain(a.unavailable);
     expect(down).toContain(a.retry);
     expect(down).toContain('role="alert"');
-    expect(down).toContain('href="/x"');
+    // A button that reads again, not a link to the address the page is already at.
+    expect(down).toMatch(new RegExp(`<button[^>]*>${a.retry}`));
+    expect(down).not.toContain("href=");
   });
 });

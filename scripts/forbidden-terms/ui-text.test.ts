@@ -45,7 +45,7 @@ describe("UI text modules", () => {
       "packages/app/src/host/teacher/work/rubric/messages.hr.ts",
       "packages/app/src/host/teacher/work/shown-submission.messages.hr.ts",
       "packages/app/src/host/teacher/work/review/pg-messages.hr.ts",
-      "packages/app/src/host/admin/institution-config/messages.config.hr.ts",
+      "packages/app/src/host/institution/institution-config/messages.config.hr.ts",
       "packages/editor-core/src/editor/schema.ts",
     ]) {
       expect(isUiTextModule(file), file).toBe(true);

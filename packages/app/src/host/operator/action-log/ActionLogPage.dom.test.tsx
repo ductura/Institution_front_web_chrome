@@ -78,19 +78,21 @@ describe("ActionLogPage", () => {
   });
 
   it("ime izvršitelja je u retku, filteri sužavaju, a očisti vraća sve", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Primjerić" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
+    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Primjerić" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" }), entry(3, { actorName: "Željka Ogledna" })] }));
     expect(text()).toContain("Ana Primjerić (administrator fakulteta)");
-    expect(rowsCount()).toBe(2);
+    expect(rowsCount()).toBe(3);
     await click(t.roleChoices.operator);
     expect(rowsCount()).toBe(1);
     await click(t.filterAll);
     await set(field(t.filterName), "primjeric");
     expect(rowsCount()).toBe(1);
+    await set(field(t.filterName), "zeljka");
+    expect(rowsCount()).toBe(1);
     await set(field(t.filterName), "nitko");
     expect(text()).toContain(t.noMatchTitle);
     expect(timeline()).toBeNull();
     await click(t.filterReset);
-    expect(rowsCount()).toBe(2);
+    expect(rowsCount()).toBe(3);
   });
 
   it("stranice: 30 redaka je 25 + 5, filter vraća na prvu stranicu", async () => {

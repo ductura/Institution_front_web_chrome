@@ -31,8 +31,8 @@ describe("PIL-P1-SASTAV-STUDENT Podrijetlo teksta", () => {
     if (read.kind !== "ready") throw new Error("expected ready");
     const rows = shareRows(read.composition).map((r) => r.label);
     expect(rows).toEqual([
-      "Tipkano u Ducturi · 62 %", "Umetnuto iz pomoćnika · 10 %", "Podudara se s odgovorom pomoćnika · 4 %",
-      "Uvezeno iz datoteke · 12 %", "Zalijepljeno, podrijetlo poznato · 9 %", "Zalijepljeno, podrijetlo nepoznato · 3 %",
+      "Tipkano u Ducturi, 62 %", "Umetnuto iz pomoćnika, 10 %", "Podudara se s odgovorom pomoćnika, 4 %",
+      "Uvezeno iz datoteke, 12 %", "Zalijepljeno, podrijetlo poznato, 9 %", "Zalijepljeno, podrijetlo nepoznato, 3 %",
     ]);
     const out = html(read);
     for (const row of rows) expect(out).toContain(row.replace(/&/g, "&amp;"));
