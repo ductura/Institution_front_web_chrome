@@ -269,8 +269,6 @@ export default function StatusBar({
 }
 
 const words = (n: number) => `${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`;
-+
-
 
 /** Package icons (lucide, ISC): a bar chart and a graduation cap, 16 px. */
 const Icon = ({ d }: { d: readonly string[] }) => (
