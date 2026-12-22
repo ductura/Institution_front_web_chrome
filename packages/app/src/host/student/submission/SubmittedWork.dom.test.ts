@@ -1,15 +1,26 @@
 // @vitest-environment jsdom
 // §1.12 / B06: a submitted work shows the bar and the read-only text of the submitted revision; a failed read says so.
+import { webcrypto } from "node:crypto";
+
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const answer: { value: unknown; style: unknown } = { value: null, style: { ok: false, status: 503 } };
+const calls: string[] = [];
+const NO_TEAMS = { ok: true, status: 200, body: { state: "disabled" } };
+const answer: { value: unknown; opened: unknown; style: unknown; team: unknown; teamDocument: unknown } = {
+  value: null, opened: undefined, style: { ok: false, status: 503 }, team: NO_TEAMS, teamDocument: NO_TEAMS };
 vi.mock("../../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  createApi: () => async (route: string) => (route === "student.text-check-config.get" ? answer.style : answer.value),
+  createApi: () => async (route: string) => {
+    calls.push(route);
+    if (route === "student.work-team.get") return answer.team;
+    if (route === "student.work-team-document.get") return answer.teamDocument;
+    return route === "student.text-check-config.get" ? answer.style : route === "evidence.open.post" ? answer.opened : answer.value;
+  },
 }));
 
+import { slidesRevisionZeroDocument, slidesSnapshotText, type SlidesDocument } from "../../../../../editor-core/src/slides/index";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import { SubmittedWork } from "./SubmittedWork";
 import { submittedBlocksOf } from "./submitted-text";
@@ -26,6 +37,12 @@ const DOCUMENT = {
   ],
 };
 
+// A slides snapshot is checked byte by byte when it is read. jsdom has no crypto.subtle, and its TextEncoder is Node's,
+// whose bytes are not an instance of jsdom's Uint8Array; in a browser both belong to the page.
+if (globalThis.crypto?.subtle === undefined) vi.stubGlobal("crypto", webcrypto);
+const NodeTextEncoder = TextEncoder;
+vi.stubGlobal("TextEncoder", class { encode(text?: string) { return new Uint8Array(new NodeTextEncoder().encode(text)); } });
+
 describe("submittedBlocksOf", () => {
   it("keeps headings, bullet items, quotes and marks", () => {
     const blocks = submittedBlocksOf(DOCUMENT)!;
@@ -40,11 +57,11 @@ describe("submittedBlocksOf", () => {
 describe("SubmittedWork", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
-  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string) => {
+  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string, slides?: boolean) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId })); });
+    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId, slides })); });
     return host;
   };
 
@@ -130,5 +147,120 @@ describe("SubmittedWork", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(host.querySelector("[data-sheet-bibliography]")).not.toBeNull();
     expect(host.querySelector("[data-sheet-bibliography]")?.textContent).toContain("Alfa");
+  });
+
+  const SLIDES: SlidesDocument = {
+    documentKind: "slides",
+    schemaVersion: 1,
+    slides: [
+      { id: "11111111-1111-4111-8111-111111111111", layout: "title", blocks: [
+        { id: "22222222-2222-4222-8222-222222222222", slot: "title", type: "heading", text: "Prezentacija za provjeru" }] },
+      { id: "33333333-3333-4333-8333-333333333333", layout: "titleContent", notes: "Bilješka uz drugi slajd", blocks: [
+        { id: "44444444-4444-4444-8444-444444444444", slot: "title", type: "heading", text: "Drugi naslov" },
+        { id: "55555555-5555-4555-8555-555555555555", slot: "body", type: "list", items: ["Prva stavka", "Druga stavka"] }] },
+    ],
+  } as SlidesDocument;
+  const slidesAnswer = (document: string) => ({ ok: true, status: 200, body: { revision: 5, document, documentKind: "slides", workKind: "slides" } });
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+
+  it("shows the submitted slides, read-only, one slide at a time", async () => {
+    answer.value = slidesAnswer(slidesSnapshotText(SLIDES));
+    const host = await mount("izmisljeni-rad-0004", 5);
+    await settle();
+    expect(host.textContent).not.toContain("ne može pročitati");
+    expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
+    const choices = [...host.querySelectorAll("nav button")] as HTMLButtonElement[];
+    expect(choices.map((b) => b.getAttribute("aria-current"))).toEqual(["true", null]);
+    act(() => choices[1]!.click());
+    const slide = host.querySelector("section")!;
+    expect(slide.textContent).toContain("Drugi naslov");
+    expect(slide.textContent).toContain("Bilješka uz drugi slajd");
+    expect([...slide.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Prva stavka", "Druga stavka"]);
+    // Nothing on the page can change the slides, and the text tools and word count do not belong to them.
+    expect(host.querySelectorAll("input, textarea, [contenteditable], [role=textbox]")).toHaveLength(0);
+    expect(host.querySelectorAll('[role="toolbar"] button')).toHaveLength(0);
+    expect(host.textContent).not.toContain("Riječi: ");
+  });
+  it("says so when a submitted slide is empty", async () => {
+    answer.value = slidesAnswer(slidesSnapshotText(slidesRevisionZeroDocument()));
+    const host = await mount("izmisljeni-rad-0004", 5);
+    await settle();
+    expect(host.textContent).toContain("Slajd je prazan.");
+  });
+  it("does not show slides whose record is not in the expected form", async () => {
+    answer.value = slidesAnswer(JSON.stringify({ documentKind: "slides", schemaVersion: 1, slides: [{ id: "x" }] }));
+    const host = await mount("izmisljeni-rad-0004", 5);
+    await settle();
+    expect(host.querySelector("section")).toBeNull();
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+  });
+
+  // What the server answers today for a submitted slides work: 503 by revision, the work itself when it is opened.
+  const opened = (over: object = {}) => ({ ok: true, status: 200, body: {
+    status: "opened", documentId: "izmisljeni-rad-0004", currentRevision: 5, workKind: "slides", submitted: true,
+    document: Buffer.from(slidesSnapshotText(SLIDES), "utf8").toString("base64"), ...over } });
+  it("reads the submitted slides from the student's own work when the revision cannot be served", async () => {
+    answer.value = { ok: false, status: 503, code: "unavailable" };
+    answer.opened = opened();
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak", true);
+    await settle();
+    expect(host.textContent).not.toContain("ne može pročitati");
+    expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
+  });
+  it.each([
+    ["another revision", { currentRevision: 6 }],
+    ["another work", { documentId: "izmisljeni-rad-0005" }],
+    ["a work that is not submitted", { submitted: false }],
+    ["a work of another kind", { workKind: "text" }],
+  ])("never shows %s as the submitted slides", async (_name, over) => {
+    answer.value = { ok: false, status: 503, code: "unavailable" };
+    answer.opened = opened(over);
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak", true);
+    await settle();
+    expect(host.querySelector("section")).toBeNull();
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+  });
+  // A submitted work is opened only when it is the student's own or already the saved document of their team.
+  const ok = (body: object) => ({ ok: true, status: 200, body });
+  const refused = { ok: false, status: 503, code: "unavailable" };
+  const member = (documentMode?: string) => ok({ state: "member", team: { teamId: "izmisljeni-tim", members: [] }, ...(documentMode ? { documentMode } : {}) });
+  const ready = (documentId: string) => ok({ state: "ready", documentId, changes: [], notice: "not_authorship_evidence" });
+  const withTeam = async (team: unknown, teamDocument: unknown) => {
+    Object.assign(answer, { value: refused, opened: opened(), team, teamDocument });
+    calls.length = 0;
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak", true);
+    await settle();
+    Object.assign(answer, { team: NO_TEAMS, teamDocument: NO_TEAMS });
+    return host;
+  };
+  it.each([
+    ["the team has no saved document", member("shared_document"), ok({ state: "none" })],
+    ["the saved document of the team is another work", member("shared_document"), ready("izmisljeni-rad-0005")],
+    ["the saved document of the team cannot be read", member("shared_document"), refused],
+    ["the way the team writes is not known", member(), ok({ state: "disabled" })],
+    ["the team cannot be read", refused, ok({ state: "none" })],
+  ])("does not open the submitted slides when %s", async (_name, team, teamDocument) => {
+    const host = await withTeam(team, teamDocument);
+    expect(calls).toContain("student.work-team.get");
+    expect(calls).not.toContain("evidence.open.post");
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+  });
+  it.each([
+    ["the student is in no team", ok({ state: "none", formation: "student_choice", openTeams: [], documentMode: "shared_document" }), refused],
+    ["every member writes a part of their own", member("separate_parts"), refused],
+    ["the submitted work already is the saved document of the team", member("shared_document"), ready("izmisljeni-rad-0004")],
+  ])("reads the submitted slides when %s", async (_name, team, teamDocument) => {
+    const host = await withTeam(team, teamDocument);
+    expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
+  });
+  it("does not open the work when a text revision cannot be served", async () => {
+    answer.value = { ok: false, status: 503, code: "unavailable" };
+    answer.opened = opened();
+    calls.length = 0;
+    const host = await mount("izmisljeni-rad-0004", 5, "izmisljeni-zadatak");
+    await settle();
+    expect(calls).toContain("work.version.get");
+    expect(calls).not.toContain("evidence.open.post");
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
   });
 });
