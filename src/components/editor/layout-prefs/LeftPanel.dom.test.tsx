@@ -331,6 +331,30 @@ it("layout c: the chapter and each subchapter row have their \"…\", which open
   stop();
 });
 
+it.each(["a", "b", "c"] as const)("layout %s: chapter actions find a mounted open chapter section", (layout) => {
+  const host = twoChapters();
+  const anchors: (HTMLElement | null)[] = [];
+  const stop = onChapterMenuRequest((anchor) => anchors.push(anchor));
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined}
+    sections={{ chapter: <p>Ogledne radnje poglavlja</p>, stash: <p>Ogledna ostava</p> }} />));
+  if (layout === "b") {
+    const notes = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === leftHr.groupTabs.notes)!;
+    act(() => notes.click());
+  }
+  const action = host.querySelector<HTMLButtonElement>(`button[aria-label="${t.chapterActions("Drugo ogledno poglavlje")}"]`)!;
+  act(() => action.click());
+  const section = host.querySelector<HTMLDetailsElement>('details[data-rail-section="chapter"]')!;
+  expect(section.open).toBe(true);
+  if (layout === "c") {
+    expect(host.querySelector('[data-rail-subpage="structure"]')).not.toBeNull();
+    expect(anchors).toEqual([section.querySelector("summary")]);
+  } else {
+    expect(anchors).toEqual([action]);
+  }
+  expect(anchors[0]?.isConnected).toBe(true);
+  stop();
+});
+
 // STUD-2 (package): no layout has a line with the work's name; "Sadržaj rada" itself leads to the start and names it.
 it.each(["a", "b", "c"] as const)("layout %s: the head \"Sadržaj rada\" leads to the work's start instead of a line with the work's name", (layout) => {
   const host = twoChapters();
