@@ -18,6 +18,7 @@ export const objavaMessages = {
   retry: "Ponovno provjeri predaje",
   newSubmission: "Stigla je nova predaja. Ništa nije objavljeno, odabir je zadržan. Osvježite popis i pregledajte novu predaju prije objave.",
   newSubmissionUnsure: "Stigla je nova predaja. Ne znamo je li prethodna objava provedena; odabir je zadržan. Osvježite popis i provjerite stanje.",
+  conflictUnsure: "Kriteriji ili predaja u međuvremenu su izmijenjeni. Ne znamo je li prethodna objava provedena; odabir je zadržan. Osvježite popis i provjerite stanje.",
   changedHeading: "Radovi s promijenjenom predajom",
   openWork: (name: string) => `Otvori rad: ${name}`,
   refreshList: "Osvježi popis predaja",

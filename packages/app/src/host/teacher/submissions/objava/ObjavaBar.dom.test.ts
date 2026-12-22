@@ -120,6 +120,47 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     expect(publish).toHaveBeenCalledTimes(1);
   });
 
+  it.each([["in the same dialog", false], ["after closing and opening the dialog", true]])("a refusal after a lost answer never says that nothing was published: %s", async (_name, reopen) => {
+    const answers: ObjavaOutcome[] = [{ kind: "nepoznato" }, { kind: "greska", code: "conflict" }];
+    const { publish } = await mount(() => answers.shift()!);
+    const settle = async () => { for (let i = 0; i < 4; i += 1) await act(async () => { await Promise.resolve(); }); };
+    await click(box("Ana Kovač"));
+    await click(button(t.publish));
+    await click(button(t.send));
+    await settle();
+    if (reopen) { await click(button(t.cancel)); await click(button(t.publish)); await settle(); }
+    await click(button(t.send));
+    await settle();
+    const alert = document.querySelector("[role=alert]")?.textContent;
+    expect(alert).toContain(t.conflictUnsure);
+    expect(alert).not.toContain("Ništa nije objavljeno");
+    expect(document.querySelector("[data-testid=objava-changed]")).toBeNull();
+    expect(button(t.send)!.disabled).toBe(true);
+    expect(box("Ana Kovač")!.checked).toBe(true);
+    expect(publish).toHaveBeenCalledTimes(2);
+  });
+
+  it("a confirmed publication ends the uncertainty: a later refusal says that nothing was published", async () => {
+    const answers: ObjavaOutcome[] = [
+      { kind: "nepoznato" }, { kind: "odgovor", published: new Map([["doc-b", "2026-12-13T10:00:00.000Z"]]) }, { kind: "greska", code: "conflict" },
+    ];
+    await mount(() => answers.shift()!);
+    const settle = async () => { for (let i = 0; i < 4; i += 1) await act(async () => { await Promise.resolve(); }); };
+    await click(box("Ana Kovač"));
+    await click(button(t.publish));
+    await click(button(t.send));
+    await settle();
+    await click(button(t.send));
+    await settle();
+    await click(button(t.close));
+    if (!box("Ana Kovač")!.checked) await click(box("Ana Kovač"));
+    await click(button(t.publish));
+    await settle();
+    await click(button(t.send));
+    await settle();
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(t.failed.conflict);
+  });
+
   it("unconfirmed submissions block the send until they are read again", async () => {
     const { publish, targets } = await mount((ids) => ({ kind: "odgovor", published: new Map(ids.map((id) => [id, "2026-12-13T10:00:00.000Z"])) }));
     targets.mockResolvedValueOnce(null);

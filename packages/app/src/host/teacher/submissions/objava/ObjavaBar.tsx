@@ -32,7 +32,8 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>({ phase: "form" });
   const [shown, setShown] = useState<Shown>({ sent: [], targets: "loading" });
-  const [unsure, setUnsure] = useState(false);
+  /** Works whose publication got no answer. Only a confirmed one clears them; closing the dialog or a refusal does not. */
+  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   const flying = useRef(false);
   const reading = useRef(0);
   const safe = useRef<HTMLButtonElement>(null);
@@ -42,6 +43,7 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
   const targets = shown.targets === "loading" ? null : shown.targets;
   const changed = targets === null ? [] : changedSince(shown.sent, targets);
   const conflict = view.phase === "failed" && view.conflict;
+  const unsure = shown.sent.some((p) => lost.has(p.documentId));
   const blocked = conflict || sent.length === 0 || tooMany || targets === null || changed.length > 0;
   useEffect(() => () => { reading.current += 1; }, []);
 
@@ -56,7 +58,7 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
     setShown({ sent: works, targets: "loading" });
     if (works.length > 0 && works.length <= OBJAVA_MAX) void read(works);
   };
-  const start = () => { setView({ phase: "form" }); setUnsure(false); check(plan.sent); setOpen(true); };
+  const start = () => { setView({ phase: "form" }); check(plan.sent); setOpen(true); };
 
   const close = () => { if (view.phase !== "sending") { reading.current += 1; setOpen(false); } };
   const refresh = () => { close(); onRefreshList(); };
@@ -69,9 +71,10 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
     flying.current = false;
     if (outcome.kind === "odgovor") {
       onPublished(outcome.published);
+      setLost((before) => new Set([...before].filter((id) => !sent.some((p) => p.documentId === id))));
       setView({ phase: "result", lines: sent.map((p) => text.line(p.name, dateOf(outcome.published.get(p.documentId) ?? "", region) )) });
     } else {
-      if (outcome.kind === "nepoznato") setUnsure(true);
+      if (outcome.kind === "nepoznato") setLost((before) => new Set([...before, ...sent.map((p) => p.documentId)]));
       // The refusal does not say whose submission changed: read them again before saying so.
       if (outcome.kind === "greska" && outcome.code === "conflict") await read(sent);
       setView({ phase: "failed", message: failureText(outcome), conflict: outcome.kind === "greska" && outcome.code === "conflict" });
@@ -110,7 +113,7 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
     <section aria-label={text.barLabel} className="acts" data-testid="objava-bar">
       <Button tone="secondary" size="small" disabled={people.length === 0} onClick={start}>{text.publish}</Button>
       <Dialog open={open} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe} title={text.dialogTitle}
-        error={changed.length > 0 && view.phase !== "sending" && view.phase !== "result" ? (unsure ? text.newSubmissionUnsure : text.newSubmission) : view.phase === "failed" ? view.message : undefined}
+        error={changed.length > 0 && view.phase !== "sending" && view.phase !== "result" ? (unsure ? text.newSubmissionUnsure : text.newSubmission) : conflict && unsure ? text.conflictUnsure : view.phase === "failed" ? view.message : undefined}
         actions={view.phase === "result" ? <Button ref={safe} tone="primary" onClick={() => setOpen(false)}>{text.close}</Button> : (
           <>
             <Button tone="primary" busy={view.phase === "sending"} disabled={blocked} onClick={() => void send()}>
