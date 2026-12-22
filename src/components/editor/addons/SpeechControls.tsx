@@ -5,7 +5,7 @@ import { Button } from "@ductura/ui";
 
 import { addonsMessages as t } from "./messages.hr";
 import styles from "./SpeechControls.module.css";
-import { dictationAvailable, readAloud, speechSupport, startDictation, stopReading, type DictationEnd } from "./speech";
+import { readAloud, speechSupport, stopReading } from "./speech";
 
 type Props = {
   /** Text to read: the selection, else the current paragraph. */
