@@ -27,6 +27,7 @@ describe("Postavke fakulteta: sažeci", () => {
   it("pragovi i čuvanje: broje upisano i određeno, rok koji čeka odluku se vidi", () => {
     expect(summariseThresholds([{ origin: "typed", thresholdPercent: 10, strictness: "soft" }])).toEqual({ set: 1, total: 6 });
     expect(summariseThresholds([]).set).toBe(0);
+    expect(summariseThresholds([{ origin: "unknown_input", thresholdPercent: 5, strictness: "hard" }])).toEqual({ set: 1, total: 7 });
     const row = (retentionDays: number | null) => ({ key: "sessions", retentionDays, mode: "dry_run", candidates: null, lastRunAt: null }) as never;
     expect(summariseRetention([row(30), row(null)])).toEqual({ decided: 1, total: 2, awaiting: true });
     expect(summariseRetention([row(30)]).awaiting).toBe(false);
@@ -57,7 +58,7 @@ describe("Postavke fakulteta: obrasci i postavka završnih radova", () => {
 
 describe("Postavke fakulteta: rute i tekst", () => {
   it("samo administrator vidi postavke i asistenta, a „Moja prava” svaki prijavljeni račun", () => {
-    for (const path of ["/ustanova/postavke-fakulteta", "/ustanova/postavke-fakulteta/asistent"]) {
+    for (const path of ["/ustanova/postavke-fakulteta", "/ustanova/postavke-fakulteta/asistent", "/ustanova/postavke-fakulteta/zadane-vrijednosti"]) {
       const page = PAGES.find((p) => p.path === path)!;
       expect(resolve(path, "admin")).toEqual({ kind: "page", page });
       expect(resolve(path, "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });

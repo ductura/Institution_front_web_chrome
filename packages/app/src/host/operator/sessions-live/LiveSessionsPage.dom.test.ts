@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LIVE_SESSIONS, PAGES, type Page } from "../../../routes";
+import { LIVE_SESSIONS, PAGES, SECURITY_KEY, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import { answer, INSTITUTION_A, INSTITUTION_B, session } from "./fixtures";
 import LiveSessionsPage from "./LiveSessionsPage";
@@ -101,6 +101,8 @@ describe("Aktivne sesije: operater", () => {
     stub(() => Response.json({ error: "forbidden" }, { status: 403 }));
     await mount(null);
     expect(text()).toContain(t.denied);
+    const key = [...host!.querySelectorAll("a")].find((a) => a.textContent?.includes(t.keyLink));
+    expect(key?.getAttribute("href")).toBe(`/aplikacija${SECURITY_KEY}`);
     expect(text()).toContain(t.autoRefreshStopped);
     expect(text()).not.toContain(t.autoRefresh);
     expect(rows()).toBe(0);
@@ -150,6 +152,15 @@ describe("Aktivne sesije: administrator ustanove", () => {
     expect(text()).toContain(t.leadInstitution);
     expect(text()).not.toContain(t.institutions.replace("{count}", ""));
     expect(rows()).toBe(2);
+    await audit();
+  });
+
+  it("odbijanje traži pristup administratora ustanove, bez sigurnosnog ključa", async () => {
+    stub(() => Response.json({ error: "forbidden" }, { status: 403 }));
+    await mount("admin");
+    expect(text()).toContain(t.deniedInstitution);
+    expect(text()).not.toContain(t.denied);
+    expect(host!.querySelectorAll("a")).toHaveLength(0);
     await audit();
   });
 
