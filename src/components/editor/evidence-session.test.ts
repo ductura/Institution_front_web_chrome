@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { decodeBase64, type OpenedWork, type OpenOutcome } from "@/client/evidence-ingest";
-import { createBrowserEditStepsV1Replayer } from "@/adapters/evidence/edit-steps-v1-browser-replayer";
+import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit-steps-v1-browser-replayer";
 import type { CanonicalDocument } from "@/domain/document";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "@/domain/document/snapshot";
 import { canonicalizeJcs, jcsUtf8Bytes } from "@/domain/forensics/jcs";
@@ -13,7 +13,7 @@ import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import {
-  DOC, DOMAIN, journalKit, json, R0, receiptKey, server, sha256, trusted, type Answer,
+  conflict, DOC, DOMAIN, journalKit, json, R0, receiptKey, server, sha256, trusted, type Answer,
 } from "@/lib/sync/evidence-test-kit";
 import type { QueuedTransaction } from "@/domain/sync/journal-types";
 
@@ -497,7 +497,7 @@ describe("3d-2c2 evidence session: the drain", () => {
   });
 
   it("13: a 409 stale_base is CONFLICT; nothing more is saved or sent", async () => {
-    const net = server(R0, () => json(409, { status: "stale_base", currentRevision: R0 + 3 }));
+    const net = server(R0, () => conflict("stale_base", R0 + 3));
     const { session, journal } = setup({ net });
     await ready(session);
     const sheet = editorFor(session);
@@ -939,7 +939,7 @@ describe("3d-2c2a §4 (DAN-289 A1): a submission closes the session", () => {
     const sheet = editorFor(session);
     sheet.type("x");
     await sheet.save();
-    expect(session.snapshot()).toEqual({ state: "LOCAL_DURABLE", failure: null, capacity: "ok", closedBy: "submission", refused: false, submitted: true, stopped: false, unconfirmed: true });
+    expect(session.snapshot()).toEqual({ state: "LOCAL_DURABLE", receiptVerified: false, failure: null, capacity: "ok", closedBy: "submission", refused: false, submitted: true, stopped: false, unconfirmed: true });
   });
 
   it("S2-S4: after it nothing is recorded, saved, started or sent, and the refused row stays", async () => {
@@ -1220,7 +1220,7 @@ describe("O2 (DAN-289, #756 c.6399602745): a submitted work opens read-only", ()
     const { session } = setup({ open });
     const result = await ready(session);
     expect((result as { document: CanonicalDocument }).document).toEqual(ASSIGNED);
-    expect(session.snapshot()).toEqual({ state: "LOCAL_DURABLE", failure: null, capacity: "ok", closedBy: "submission", refused: false, submitted: true, stopped: false, unconfirmed: false });
+    expect(session.snapshot()).toEqual({ state: "LOCAL_DURABLE", receiptVerified: false, failure: null, capacity: "ok", closedBy: "submission", refused: false, submitted: true, stopped: false, unconfirmed: false });
   });
 
   it("O2-2: submitted: true never opens again, never commits, records or saves, and starts no runner or watch", async () => {
@@ -1675,7 +1675,7 @@ describe("DAN-314: unconfirmed, the gate of a revision answer", () => {
   });
 
   it("stays true after a conflict, whose text the server never took", async () => {
-    const net = server(R0, () => json(409, { status: "stale_base", currentRevision: R0 + 3 }));
+    const net = server(R0, () => conflict("stale_base", R0 + 3));
     const { session } = setup({ net });
     await ready(session);
     const sheet = editorFor(session);

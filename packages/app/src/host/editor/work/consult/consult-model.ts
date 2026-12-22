@@ -1,6 +1,7 @@
 import { PREPARATION_MAX, optionalText, type PreparationAttachment, type CloseAction, CloseWrite, ConsultationSlot, DetailState, SlotAction, SlotDetail, SlotWrite } from "../../../../../../../src/client/consultation-slots";
 import { NOTE_MAX, type Assessment, type CriterionInput, type CriterionWrite, type WorkingCriterion } from "../../../../../../../src/client/teacher-working-criteria";
 
+import { zagrebInstant } from "../../../../../../../src/lib/i18n/zagreb";
 import { prepText, type PrepInput } from "../../mentor/mentor-model";
 import { consultHr as t } from "./messages.hr";
 
@@ -14,11 +15,11 @@ export function actionsFor(role: Role, slot: { readonly state: DetailState }): r
   return [];
 }
 
-/** A `datetime-local` value as an ISO time with offset; null when it is empty or not a time. */
+/** A `datetime-local` value, read as Europe/Zagreb time, as an ISO instant; null when it is empty or not a time there. */
 export function localToIso(value: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::([0-5]\d))?$/.exec(value);
+  const minute = match && zagrebInstant(match[1]!);
+  return minute ? new Date(Date.parse(minute) + Number(match[2] ?? 0) * 1000).toISOString() : null;
 }
 
 export const timeText = (iso: string): string => new Intl.DateTimeFormat("hr-HR", { dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
