@@ -105,7 +105,7 @@ export const formulaDialogEn: FormulaDialogText = {
   broken: "Check the formula syntax. Your input is still here.",
   tooLong: (length, max) => `The formula has ${length} characters. The limit is ${max}.`,
   refused: "Could not save the formula. Check your input and try again.",
-  confirm: "Save",
+  confirm: "Confirm",
   cancel: "Cancel",
   close: "Close",
   wordWaiting: "The Word file uses the last submitted version.",

@@ -99,6 +99,14 @@ function inputFor(vector: Vector) {
   return { params, query, body } as Input<ApiOperationId>;
 }
 
+/** ARH-W1: a 403 carries the server's reason as sent. A bank write refused for its course (422) carries its own; every other error result has none. */
+function expectedReason({ route, response: { status, body } }: Vector): { reason?: unknown } {
+  if (typeof body !== "object" || body === null || !("reason" in body)) return {};
+  if (status === 403) return { reason: body.reason };
+  const bankWrite = route === "teacher.comment-bank.post" || route === "teacher.comment-bank-entry.put";
+  return bankWrite && status === 422 && body.reason === "course_not_taught" ? { reason: "course_not_taught" } : {};
+}
+
 describe("WEB-07 temporary API contracts", () => {
   for (const vector of vectors) {
     const id = vector.route as ApiOperationId;
@@ -117,7 +125,7 @@ describe("WEB-07 temporary API contracts", () => {
       }
       expect(fetchImpl).toHaveBeenCalledTimes(1);
       if (status < 400 || declaredAnswer(vector)) expect(result).toEqual({ ok: true, status, body: binary(vector) ? undefined : body, headers: {} });
-      else expect(result).toEqual({ ok: false, status, code: expectedCode(vector) });
+      else expect(result).toEqual({ ok: false, status, code: expectedCode(vector), ...expectedReason(vector) });
     });
 
     if ((vector.response.status < 400 || declaredAnswer(vector)) && !NULL_BODY_STATUS.has(vector.response.status) && !binary(vector)
@@ -137,6 +145,36 @@ describe("WEB-07 temporary API contracts", () => {
     const api = createApi({ baseUrl: BASE_URL, fetchImpl: responding(vector, body) });
     expect(await api("student.assignments.get", { params: undefined, query: undefined, body: undefined }))
       .toEqual({ ok: false, status: 200, code: "unexpected" });
+  });
+
+  // ZEL-IZJAVA-REFLEKSIJA-WEB: a server before SRV #1795 sends no `reflection`, a later one always sends it.
+  const REFLECTING = [
+    "student.declaration.get", "student.declaration.put", "student.declaration-second.get", "student.declaration-second.put",
+    "student.declaration-third.get", "student.declaration-third.put",
+    "teacher.declaration.get", "teacher.declaration-second.get", "teacher.declaration-third.get",
+  ];
+  for (const vector of vectors.filter((item) => REFLECTING.includes(item.route) && item.response.status === 200)) {
+    it(`${vector.route} ${vector.name} reads the answer without a reflection, with null and with a text`, async () => {
+      const id = vector.route as ApiOperationId;
+      const read = (reflection?: unknown) => {
+        const body: Record<string, unknown> = { ...(vector.response.body as unknown as Record<string, unknown>) };
+        delete body.reflection;
+        if (reflection !== undefined) body.reflection = reflection;
+        const api = createApi({ baseUrl: BASE_URL, fetchImpl: responding(vector, body as Vector["response"]["body"]) });
+        return { body, result: api(id, inputFor(vector)) };
+      };
+      for (const reflection of [undefined, null, "a", "Ogledna refleksija.\nDrugi redak.", "č".repeat(2000), "😀".repeat(2000)]) {
+        const { body, result } = read(reflection);
+        expect(await result).toEqual({ ok: true, status: 200, body, headers: {} });
+      }
+      for (const reflection of ["", 7, false, {}, ["a"], "a".repeat(4001)]) {
+        expect(await read(reflection).result).toEqual({ ok: false, status: 200, code: "unexpected" });
+      }
+    });
+  }
+
+  it("has a success vector for every declaration route with a reflection", () => {
+    for (const id of REFLECTING) expect(vectors.some((item) => item.route === id && item.response.status === 200), id).toBe(true);
   });
 
   it("accepts an optional assignment request key without opening teacher course assignments", async () => {

@@ -20,6 +20,7 @@ import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
+import { useDictation } from "@/components/editor/addons/dictation/useDictation";
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
 import { requestEditorGuide } from "@/components/editor/help/EditorHelpMenu";
 import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
@@ -83,7 +84,6 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
 import { assignmentIdFromPath, downloadLatexPackage, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
-import { SpeechControls } from "@/components/editor/addons/SpeechControls";
 import { readingOf, useEditorReading } from "../read-aloud/ReadAloudHost";
 import { readAloudHr } from "../read-aloud/messages.hr";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
@@ -198,14 +198,6 @@ export function evidenceMenuItem(documentId: string | undefined): { id: "evidenc
 }
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
-
-/** ED-R18: a dictated phrase typed at the caret (over the selection) with a space after it; false when the editor is not writable. */
-export function insertDictatedPhrase(editor: Editor | null, phrase: string): boolean {
-  const text = phrase.trim();
-  if (!text || !live(editor)) return false;
-  editor.chain().focus().command(({ tr }) => { tr.insertText(`${text} `); return true; }).run();
-  return true;
-}
 
 /**
  * F4-EDI-R01: whether this editor's schema holds the numbered list item (contract v4 §2.2). Only the v4
@@ -403,12 +395,6 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
   return state;
 }
 
-/** Answers the palette's "Diktiraj" while the speech control offers dictation. */
-function DictationRequest({ toggle }: { toggle?: () => void }) {
-  useToolbarActionRequest("dictate", () => toggle?.(), !!toggle);
-  return null;
-}
-
 /** The student's toolbar, bound to the local document. */
 export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands, openStyle }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
@@ -589,6 +575,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [documentId, editor, toast]);
   useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
+  // DIKTAT-GOVOR-WEB-LOGIKA: null (no item, no command) unless our server offers dictation for this work.
+  const dictation = useDictation({ editor, documentId, writable: writeOk, say: toast });
+  useToolbarActionRequest("dictate", () => dictation?.toggle(), dictation !== null && !dictation.disabled);
   // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
   useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-OGL-3b: "Izmjene od zadnje predaje" and "Stil citiranja" in Svi alati open the dialogs of the View menu.
@@ -825,11 +814,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       }} />
       {unlinkOpen && editor && <UnlinkDialog links={listLinks(editor)} onClose={() => setUnlinkOpen(false)}
         onPick={(span) => { setUnlinkOpen(false); if (removeLinkAt(editor, span)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }} />}
-      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
-        renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
+      <Menu label="Uredi" tool="convert"
           items={[
           ...edit,
-          ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
+          ...(dictation ? [{ id: "dictate", label: dictation.label, hint: addonsMessages.dictateHint, disabled: dictation.disabled }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
@@ -852,7 +840,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (reading.state === "paused") readingOf(editor).resume();
           else readingOf(editor).pause();
         }
-        else if (id === "dictate") dictation?.toggle();
+        // After the menu has given the focus back, so the cursor is the one in the text.
+        else if (id === "dictate") setTimeout(() => dictation?.toggle(), 0);
         else if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
@@ -869,7 +858,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
-      }} /></>} />
+      }} />
       {/* Prototype index.html 50: Fraze after the convert menu. */}
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />

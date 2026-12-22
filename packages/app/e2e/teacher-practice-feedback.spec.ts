@@ -3,6 +3,7 @@
 import { AI_PURPOSES } from "../../../src/components/teacher/assignment-create";
 import { axe as checkAxe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "6c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6c1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -33,9 +34,9 @@ const EXTENSIONS = [
 ];
 
 async function teacher(page: Page, version: Record<string, unknown> = VERSION) {
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.request().method() === "GET" ? route.fulfill(json(version)) : route.fallback());
   await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(json({

@@ -10,7 +10,8 @@
 
 import { isTextAnchorInput, type TextAnchor } from "../../packages/editor-core/src/document/collaboration";
 
-import { createApi, type ApiOptions, type ApiResult, type Input } from "./api";
+import type { CommentState } from "./shown-versions";
+import { browserTransport, createApi, type ApiOptions, type ApiResult, type Input } from "./api";
 
 export type CommentRole = "teacher" | "student";
 export type ThreadState = "open" | "answered" | "resolved";
@@ -236,6 +237,22 @@ function createdThread(result: CommentResult | null, onCreated?: (threadId: stri
   return outcome;
 }
 
+type CreationOptions = ApiOptions & { readonly commentState?: CommentState };
+
+// No fingerprint is sent on a legacy read, on replies or on other requests.
+// A stale confirmation must not silently downgrade into an unguarded write.
+function creationTransport(documentId: string, revision: number, options: CreationOptions): ApiOptions | null {
+  const state = options.commentState;
+  if (state === undefined) return options;
+  if (state.documentId !== documentId || state.revision !== revision || !/^[a-f0-9]{64}$/.test(state.hash)) return null;
+  const value = (state.submitted ? "submitted:" : "live:") + state.hash;
+  return { ...options, fetchImpl: (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("ductus-shown-state", value);
+    return (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
+  } };
+}
+
 /**
  * Opens a thread on a revision of the work (INT-15; API 1.97.0): the teacher
  * names the revision shown, and the server checks that it exists and that the
@@ -246,15 +263,17 @@ function createdThread(result: CommentResult | null, onCreated?: (threadId: stri
  */
 export async function createRevisionComment(
   documentId: string, body: string, anchor: TextAnchor | null, revision: number,
-  current: () => boolean = () => true, options: ApiOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
-): Promise<CreateOutcome> {
+  current: () => boolean = () => true, options: CreationOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
+): Promise<SuggestionCommentOutcome> {
   if (!current()) return "signedOut";
   if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
+  const transport = creationTransport(documentId, revision, options);
+  if (!transport) return "invalid";
   const result = await post("create", {
     documentId, body: body.normalize("NFC"), anchor, revision, ...(kind === undefined ? {} : { kind }),
-  }, options);
+  }, transport);
   const outcome = createdThread(result, onCreated);
-  return outcome === "conflict" ? "unavailable" : outcome;
+  return outcome === "conflict" && !options.commentState ? "unavailable" : outcome;
 }
 
 /**
@@ -266,15 +285,17 @@ export async function createRevisionComment(
  */
 export async function createSuggestionComment(
   documentId: string, body: string, anchor: TextAnchor, revision: number, suggestion: string,
-  current: () => boolean = () => true, options: ApiOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
+  current: () => boolean = () => true, options: CreationOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
 ): Promise<SuggestionCommentOutcome> {
   if (!current()) return "signedOut";
   const text = suggestion.normalize("NFC");
   if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind)) || text === "" || text === anchor.quote.normalize("NFC")
     || [...text].length > SUGGESTION_MAX || REFUSED_CHARS.test(text)) return "invalid";
+  const transport = creationTransport(documentId, revision, options);
+  if (!transport) return "invalid";
   const result = await post("create", {
     documentId, body: body.normalize("NFC"), anchor, revision, suggestion: text, ...(kind === undefined ? {} : { kind }),
-  }, options);
+  }, transport);
   return createdThread(result, onCreated);
 }
 

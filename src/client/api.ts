@@ -25,6 +25,7 @@ import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
+import { announceSecondFactor, DroppedRequestError, asksSecondFactor, heldUntil, holdEra } from "./second-factor-signal";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -258,12 +259,27 @@ function codeFromBody(body: unknown): string | undefined {
   return [own("code"), own("error"), own("status")].find((value): value is string => typeof value === "string");
 }
 
-function sentCode(bytes: ArrayBuffer): string | undefined {
+function jsonOf(bytes: ArrayBuffer): unknown {
   try {
-    return codeFromBody(JSON.parse(new TextDecoder().decode(bytes)));
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return undefined;
   }
+}
+
+function sentCode(bytes: ArrayBuffer): string | undefined {
+  return codeFromBody(jsonOf(bytes));
+}
+
+/**
+ * ARH-W1: why the server refused with 403, next to the general "forbidden" (second_factor_required,
+ * second_factor_enrolment_required, mentorship_not_eligible). The contract vectors send it; the package
+ * does not declare it yet, so it is read as any string and the key is left out when the body has none.
+ */
+function sentReason(status: number, body: unknown): { reason?: string } {
+  if (status !== 403 || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
+  const { reason } = body as { reason: unknown };
+  return typeof reason === "string" ? { reason } : {};
 }
 
 type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
@@ -273,11 +289,35 @@ type WireInput = Record<Part, unknown>;
 
 /** Refused before the request was sent: the input breaks the contract. */
 export type Rejected = { ok: false; status: 0; code: "client_rejected" };
+/** What every refusal has, whatever its route. */
+type Refusal = { ok: false; status: number; code: string; reason?: string };
 export type ApiResult<Id extends ApiOperationId> =
   | (ApiOperations[Id]["success"] & { ok: true })
-  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected" }
+  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason?: string }
   | Rejected
-  | SessionExpired;
+  | SessionExpired
+  | (Id extends BankWriteId ? { ok: false; status: 422; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason: typeof COURSE_NOT_TAUGHT } : never);
+
+/** The reads of the teacher's comment bank that can also list the entries colleagues shared with a course (ARH-E7; ApiOptions.sharedBankEntries). */
+const BANK_READS: ReadonlySet<string> = new Set(["teacher.comment-bank.get", "teacher.comment-bank-usage.get"] satisfies ApiOperationId[]);
+/** The writes of the bank that can name a course; the server gives its reason only when it refuses that course. */
+type BankWriteId = "teacher.comment-bank.post" | "teacher.comment-bank-entry.put";
+const BANK_WRITES: ReadonlySet<string> = new Set(["teacher.comment-bank.post", "teacher.comment-bank-entry.put"] satisfies BankWriteId[]);
+const COURSE_NOT_TAUGHT = "course_not_taught";
+
+/** Without this preference the server answers in the old shape, with the teacher's own entries only. */
+const askingForShared = (transport: typeof fetch): typeof fetch => (url, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("prefer", "include-shared-entries");
+  return transport(url, { ...init, headers });
+};
+
+/** A 422 without this exact reason (a full bank, an invalid input) stays the plain 422 it was. */
+async function refusesCourse(response: Response): Promise<boolean> {
+  if (response.status !== 422 || !response.headers.get("content-type")?.startsWith("application/json")) return false;
+  const body: unknown = await response.json().catch(() => null);
+  return typeof body === "object" && body !== null && "reason" in body && body.reason === COURSE_NOT_TAUGHT;
+}
 
 /** A plain copy of one part: getters run once, toJSON and prototypes do not travel. */
 function snapshot(value: unknown): unknown {
@@ -386,7 +426,7 @@ export type ProtocolVersion = "1" | "2";
  * (`errorBody`): the extract declares no error schema, so the caller checks its shape
  * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
  */
-export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "evidence.commit-four.post"]);
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "evidence.commit-four.post"]);
 
 /**
  * ED-D-VEZA: migration routes whose answers are, by the extract's summary, those of a package route (SRV #1314:
@@ -424,6 +464,13 @@ export type ApiOptions = {
    * carries the work's state. Without it nothing changes.
    */
   readonly protocol?: ProtocolVersion;
+  /**
+   * Whether the reads of the teacher's comment bank (BANK_READS) also ask for the
+   * entries colleagues shared with a course; ignored for any other route. Only a
+   * caller that shows whose entry it is asks: without it the answer keeps its old
+   * shape, with the teacher's own entries alone.
+   */
+  readonly sharedBankEntries?: boolean;
 };
 
 /** The body an error of a protocol route kept (ApiOptions.protocol); undefined for anything else. */
@@ -494,7 +541,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     }
   }
   if (status >= 400) {
-    const error = { ok: false, status, code: migrationError(route, status, body) };
+    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(status, body) };
     const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
     return (kept ? { ...error, body } : error) as ApiResult<Id>;
   }
@@ -519,13 +566,13 @@ export const browserTransport: typeof fetch = (input, init) => fetch(input, init
 /** Request a confirmation only for the teacher's current first page of versions.
  * Keep the fingerprint off unrelated API calls and the live channel. */
 export function shownVersionsApi(
-  hash: string, submitted: boolean, receive: (value: string | null) => void, options: ApiOptions = {},
+  hash: string, submitted: boolean, receive: (value: string | null, capability: string | null) => void, options: ApiOptions = {},
 ) {
   const fetchImpl: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set("ductus-shown-state", (submitted ? "submitted:" : "live:") + hash);
     const response = await (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
-    receive(response.headers.get("ductus-shown-revision"));
+    receive(response.headers.get("ductus-shown-revision"), response.headers.get("ductus-comment-state"));
     return response;
   };
   return createApi({ ...options, fetchImpl });
@@ -533,8 +580,58 @@ export function shownVersionsApi(
 
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
-  const transport: typeof fetch = options.fetchImpl ?? browserTransport;
+  const outer: typeof fetch = options.fetchImpl ?? browserTransport;
+  // Reads that wait for the second factor, by what they ask: a page that asks on a timer sends one, not one per tick.
+  const waiting = new Map<string, Promise<unknown>>();
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    const held = heldUntil(id);
+    if (held === null) return ask(id, input);
+    if (!id.endsWith(".get")) return afterHold(held, id, input);
+    const same = JSON.stringify([id, input.params as unknown, input.query as unknown]);
+    const asked = waiting.get(same) as Promise<ApiResult<Id>> | undefined;
+    if (asked !== undefined) return asked;
+    const answer = afterHold(held, id, input);
+    waiting.set(same, answer);
+    void held.then(() => waiting.delete(same));
+    return answer;
+  };
+  async function afterHold<Id extends ApiOperationId>(held: Promise<boolean>, id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    if (await held) return ask(id, input);
+    throw new DroppedRequestError();
+  }
+  /**
+   * ARH-W1: a 403 for the missing second factor means the server did nothing, so once the person has confirmed
+   * the same request goes again, once: the page under the confirmation gets its answer instead of a refusal
+   * that no longer holds. A second refusal is the page's answer, so nothing turns in circles.
+   */
+  async function ask<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    const era = holdEra();
+    const result = await send(id, input);
+    if (result.ok || !("reason" in result) || !asksSecondFactor(result.reason)) return result;
+    announceSecondFactor();
+    const held = heldUntil(id);
+    if (held === null || era !== holdEra()) return result;
+    if (await held) return send(id, input);
+    throw new DroppedRequestError();
+  }
+  async function send<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    if (BANK_READS.has(id)) return call(id, input, options.sharedBankEntries === true ? askingForShared(outer) : outer);
+    if (!BANK_WRITES.has(id)) return call(id, input, outer);
+    let refused = false;
+    const result = await call(id, input, async (url, init) => {
+      const response = await outer(url, init);
+      refused = await refusesCourse(response.clone());
+      return response;
+    });
+    if (result.ok || result.status === 0) return result;
+    if (refused && result.status === 422) return { ...(result as Refusal), reason: COURSE_NOT_TAUGHT } as unknown as ApiResult<Id>;
+    // A 403 keeps its reason (ARH-W1), except this one: only a 422 says that the course is not taught.
+    if (!("reason" in result) || result.reason !== COURSE_NOT_TAUGHT) return result;
+    const { reason: _, ...plain } = result as Refusal;
+    return plain as unknown as ApiResult<Id>;
+  }
+
+  async function call<Id extends ApiOperationId>(id: Id, input: Input<Id>, transport: typeof fetch): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
     let wire: WireInput;
     try {
@@ -573,6 +670,7 @@ export function createApi(options: ApiOptions = {}) {
     const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
     let errorBytes: ArrayBuffer | null = null;
     let sentError: string | undefined;
+    let reason: { reason?: string } = {};
     let answered = 0;
     const measured: typeof fetch = async (url, init) => {
       const headers = protocol === undefined ? init?.headers : { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
@@ -583,7 +681,10 @@ export function createApi(options: ApiOptions = {}) {
       if (protocol !== undefined && res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) errorBytes = bytes;
       // The same content type test as the generated client: only a body it reads as JSON.
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
-      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) sentError = sentCode(bytes);
+      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) {
+        sentError = sentCode(bytes);
+        reason = sentReason(res.status, jsonOf(bytes));
+      }
       return res;
     };
     let result: Awaited<ReturnType<ReturnType<typeof createClient>>>;
@@ -603,21 +704,22 @@ export function createApi(options: ApiOptions = {}) {
       // package knows without that answer) is read as sent, not as a contract break (orchestrator 27. 11., 403 is the general forbidden).
       const extractDeclares = result.code === "unexpected" && sentError !== undefined
         && (MIGRATION_ROUTES.get(id)?.errors[String(result.status)] ?? []).includes(sentError);
-      const read = extractDeclares ? { ...result, code: sentError } : result;
-      return (kept === undefined ? read : { ...read, body: kept }) as ApiResult<Id>;
+      // Joined as one plain shape: a spread over the answers of every route makes a type for each of them.
+      const refusal: Refusal = { ...(result as Refusal), ...(extractDeclares ? { code: sentError } : {}), ...reason };
+      return (kept === undefined ? refusal : { ...refusal, body: kept }) as unknown as ApiResult<Id>;
     }
     const { status, body: read } = result as unknown as { status: number; body: unknown };
     // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.
     const body = read instanceof Blob ? undefined : read;
     if (!responseMatches(id, status, body, bodyBytes)) return { ok: false, status, code: "unexpected" };
     return (body === read ? result : { ...result, body }) as unknown as ApiResult<Id>;
-  };
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Session of the institution front (contract #2028 c.6993786629 §3.3).
-// The existing shell uses this reader for the older session shapes. New callers
-// can use createApi("profile.me.get") for the closed migration contract.
+// readSession is the shell's reading of createApi("profile.me.get"): the answer
+// is checked against the closed contract before the shell sees it.
 
 /** The session route of the institution server (same origin). */
 export const SESSION_PATH = "/api/v1/me";
@@ -701,38 +803,41 @@ export function parseSession(body: unknown): Session | null {
 }
 
 /**
- * One read of the session: 200 with a JSON object is signed in, 401 signed
- * out, anything else (a broken connection included) unavailable; 403 is
- * unavailable too, marked `noRole` (signed in through AAI@EduHr, no role: E-1
- * "bezuloge"). Same origin, with the session cookie.
+ * One read of the session: a 200 that matches the contract is signed in (with
+ * no role too: `roles: []`), 401 signed out, anything else (a broken connection
+ * included) unavailable; 403 is unavailable too, marked `noRole` (signed in
+ * through AAI@EduHr, no role: E-1 "bezuloge"). Same origin, with the session
+ * cookie. 401 and 403 are read from the wire status, so a sign-out counts even
+ * when its body cannot be read.
  */
 export async function readSession(options: ApiOptions = {}): Promise<SessionRead> {
-  const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const transport: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  try {
-    const res = await transport(new URL(SESSION_PATH, baseUrl), {
-      method: "GET",
-      credentials: "include",
-      redirect: "manual",
-      headers: { accept: "application/json" },
-    });
-    if (res.status === 401) {
-      notePagePerson(null);
-      return { kind: "signedOut" };
-    }
-    if (res.status === 403) {
-      notePagePerson(null);
-      return { kind: "unavailable", noRole: true };
-    }
-    if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
-    const body: unknown = await res.json();
-    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
-    notePagePerson(typeof body === "object" && body !== null && Object.hasOwn(body, "journalScope") ? (body as { journalScope?: unknown }).journalScope : null);
-    const session = parseSession(body);
-    return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
-  } catch {
-    return { kind: "unavailable" };
+  const wire = { status: 0, json: false };
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const res = await transport(input, { ...init, credentials: "include", headers: { accept: "application/json" } });
+    wire.status = res.status;
+    wire.json = res.headers.get("content-type")?.startsWith("application/json") === true;
+    return res;
+  };
+  const result = await createApi({ ...options, fetchImpl })("profile.me.get", { params: undefined, query: undefined, body: undefined })
+    .catch(() => null);
+  if (wire.status === 401) {
+    notePagePerson(null);
+    return { kind: "signedOut" };
   }
+  if (wire.status === 403) {
+    notePagePerson(null);
+    return { kind: "unavailable", noRole: true };
+  }
+  if (result?.ok) {
+    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
+    notePagePerson(result.body.journalScope);
+    const session = parseSession(result.body);
+    return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
+  }
+  // A readable 200 outside the contract names nobody; no answer, or one that cannot be read, keeps the person.
+  if (result?.status === 200 && wire.json) notePagePerson(null);
+  return { kind: "unavailable" };
 }
 
 /**

@@ -221,7 +221,7 @@ describe("formula dialog sessions and Tab", () => {
     await type("a+b");
     expect(button("Next blank")).toBeUndefined();
     expect(button("Close")).toBeTruthy();
-    expect(button("Save").disabled).toBe(false);
+    expect(button(formulaDialogEn.confirm).disabled).toBe(false);
   });
 
   it("Tab on a blank selects it and keeps the focus in the field", async () => {

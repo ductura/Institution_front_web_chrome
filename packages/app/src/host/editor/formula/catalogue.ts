@@ -64,7 +64,7 @@ const GREEK = [
   ["Phi", "Φ"], ["Psi", "Ψ"], ["Omega", "Ω"],
 ] as const;
 const SIGNS = [
-  ["pm", "±"], ["cdot", "·"], ["times", "×"], ["div", "÷"], ["neq", "≠"], ["approx", "≈"], ["equiv", "≡"], ["sim", "∼"],
+  ["pm", "±"], ["cdot", "⋅"], ["times", "×"], ["div", "÷"], ["neq", "≠"], ["approx", "≈"], ["equiv", "≡"], ["sim", "∼"],
   ["leq", "≤"], ["geq", "≥"], ["ll", "≪"], ["gg", "≫"], ["propto", "∝"], ["infty", "∞"], ["partial", "∂"], ["nabla", "∇"],
   ["in", "∈"], ["notin", "∉"], ["subset", "⊂"], ["cup", "∪"], ["cap", "∩"], ["emptyset", "∅"], ["forall", "∀"], ["exists", "∃"],
   ["to", "→"], ["Rightarrow", "⇒"], ["Leftrightarrow", "⇔"], ["perp", "⊥"], ["parallel", "∥"], ["angle", "∠"], ["dots", "…"], ["%", "%"],

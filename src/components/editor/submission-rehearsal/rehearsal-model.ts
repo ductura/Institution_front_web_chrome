@@ -2,13 +2,15 @@ import type { Node } from "@tiptap/pm/model";
 
 import { createApi, type ApiOptions } from "@/client/api";
 import type { Read } from "@/client/submission";
-import { wordsHr } from "@/lib/i18n/hr";
-import { countTextWords, groupHr, wordRangeHr, type WordRange } from "@/lib/i18n/length-line";
+import { wordRangeHr, type WordRange } from "@/lib/i18n/length-line";
 
 import { reviewPlaces } from "../citations/review-places";
 import { runChecks } from "../review/checks";
 import { readReviewDoc } from "../review/model";
 import { rehearsalMessagesHr as t } from "./messages.hr";
+import { countedWords, wordsLabel } from "./word-range";
+
+export { wordsLabel };
 
 type RequirementsRead = Read<{ kind: "ready"; wordRange: WordRange | null }>;
 export type Requirements = RequirementsRead | null;
@@ -27,10 +29,6 @@ export async function loadRequirements(assignmentId: string, options?: ApiOption
   } catch {
     return { kind: "nepoznato" };
   }
-}
-
-export function wordsLabel(count: number) {
-  return wordsHr(count).replace(String(count), groupHr(count));
 }
 
 export function rangeDetail(words: number, requirements: Requirements) {
@@ -77,7 +75,7 @@ export function readRehearsal(doc: Node, enabledChecks: readonly string[] | null
   const docModel = readReviewDoc(doc);
   const parts = partsOf(doc);
   return {
-    words: countTextWords(doc.textBetween(0, doc.content.size, " ", " ")),
+    words: countedWords(doc),
     abstract: parts.abstract,
     summary: parts.summary,
     keywords: parts.keywords,

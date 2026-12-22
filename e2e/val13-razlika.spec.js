@@ -17,7 +17,8 @@ import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { axe } from './support/axe.js';
 import { app, webOrigin } from './sistem/stog';
-import { signInDemoStudent, signInThroughPreloader } from './sistem/student';
+import { signInDemoStudent, signInThroughPreloader, signInUnenrolledStudent } from './sistem/student';
+import { enrolFromCodeScreen } from './sistem/svjez-zadatak';
 
 async function signedInPage(browser, account) {
   const context = await browser.newContext({ baseURL: webOrigin });
@@ -125,12 +126,10 @@ if (process.env.DUCTURA_STOG === '1') {
           return { assignmentId: assignment.body.id, code: issued.body.code };
         });
 
-        await test.step('Student se upisuje, potvrđuje obavijest i započinje rad: otvara se uređivač slajdova', async () => {
-          await signInDemoStudent(student, 'demo-student-12');
-          await student.goto(app('/student/upis-u-kolegij'));
-          await student.getByLabel('Kod kolegija').fill(code);
-          await student.getByRole('button', { name: 'Upiši', exact: true }).click();
-          await expect(student).toHaveURL(`${webOrigin}${app(`/student/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
+        const account = await test.step('Student se upisuje, potvrđuje obavijest i započinje rad: otvara se uređivač slajdova', async () => {
+          const signedIn = await signInUnenrolledStudent(student);
+          await enrolFromCodeScreen(student, code);
+          await student.goto(app(`/student/zadatak/${assignmentId}`));
           await student.getByRole('checkbox', { name: /Pročitao\/la sam obavijest/ }).check();
           await student.getByRole('button', { name: 'Potvrdi i otvori editor', exact: true }).click();
           await student.getByRole('link', { name: 'Otvori editor', exact: true }).click({ timeout: 3_000 }).catch(() => undefined);
@@ -138,6 +137,7 @@ if (process.env.DUCTURA_STOG === '1') {
           await student.getByRole('button', { name: /^Započni rad/ }).click();
           await expect(student.getByRole('heading', { name: 'Slajdovi', exact: true }).first()).toBeVisible({ timeout: 30_000 });
           await expect(student.getByLabel('Popis slajdova')).toBeVisible();
+          return signedIn;
         });
 
         const documentId = await test.step('Sinkronizacija: naslov slajda stiže na poslužitelj uz potvrdu', async () => {
@@ -161,7 +161,7 @@ if (process.env.DUCTURA_STOG === '1') {
 
         await test.step('Sinkronizacija: svjež kontekst bez lokalnog dnevnika čita isti naslov s poslužitelja; axe', async () => {
           const fresh = await freshContext.newPage();
-          await signInDemoStudent(fresh, 'demo-student-12');
+          await signInDemoStudent(fresh, account);
           await fresh.goto(app(`/student/radni-prostor/${assignmentId}`));
           await expect(fresh.getByRole('textbox', { name: 'Naslov', exact: true }).first()).toHaveValue(title, { timeout: 30_000 });
           await axe(fresh);
@@ -182,7 +182,7 @@ if (process.env.DUCTURA_STOG === '1') {
           await expect(student.getByRole('heading', { name: 'Predati prezentaciju?', exact: true })).toBeVisible({ timeout: 30_000 });
           await student.getByRole('button', { name: 'Predaj rad', exact: true }).click();
           const [submitted] = await Promise.all([
-            student.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/submission/v2` && response.request().method() === 'POST'),
+            student.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/submission/v3` && response.request().method() === 'POST'),
             student.getByRole('dialog').getByRole('button', { name: 'Predaj rad', exact: true }).click(),
           ]);
           expect(submitted.status(), 'Predaja slajdova').toBe(200);

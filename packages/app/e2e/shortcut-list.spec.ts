@@ -15,16 +15,17 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { shortcutListGroups, SHORTCUTS } from "../../../src/components/editor/commands/shortcut-definitions";
 import { clickBarTool } from "./fixtures/bar-tool";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d2f";
 const SCOPE = "b".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0003";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -464,3 +465,29 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+test.describe("Numbered lists in a v4 work", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("320: Svi alati turns a paragraph into a numbered item and back by touch", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    const editor = await openEditor(page, PATH, true);
+    const text = "Prvi pokusni korak";
+    await page.keyboard.insertText(text);
+    const toggle = async () => {
+      await page.locator('[data-student-dock=""]').getByRole("button", { name: "Svi alati" }).tap();
+      const palette = page.getByRole("dialog", { name: "Svi alati", exact: true });
+      await palette.getByRole("combobox", { name: "Pretraži naredbe" }).fill("Numerirani popis");
+      const option = palette.getByRole("option", { name: /^Numerirani popis/ });
+      await expect(option).toBeInViewport();
+      await option.tap();
+      await expect(palette).toBeHidden();
+      await expect(editor).toBeFocused();
+    };
+    const item = editor.locator('[data-block="ordered-item"]').filter({ hasText: text });
+    await toggle();
+    await expect(item).toBeVisible();
+    await toggle();
+    await expect(item).toHaveCount(0);
+    await expect(editor.locator("p").filter({ hasText: text })).toBeVisible();
+  });
+});

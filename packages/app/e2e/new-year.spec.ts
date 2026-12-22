@@ -3,8 +3,9 @@
 // before the last step; 403 is said plainly. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const A = "a2071000-0000-4000-8000-000000000001";
 const B = "a2071000-0000-4000-8000-000000000002";
 const O = "b2071000-0000-4000-8000-000000000001";

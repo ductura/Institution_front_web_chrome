@@ -1,7 +1,7 @@
 "use client";
 
 // WEB-2109 (PARITET Predaja E-10 / PD-3): step 4 in the host. Same server calls as
-// src/components/student/Submission.tsx (evidence.open.post; the submission now on submission.submit-second.post), with the
+// src/components/student/Submission.tsx (evidence.open.post; the submission now on submission.submit-third.post), with the
 // transport of "Provjeri stanje predaje" (readSubmittedWork), the extended deadline (C-15), the states
 // of the prototype, aria-disabled instead of disabled, and a backdrop click that closes PD-3 (R-30).
 // PIL-K-IZJAVA-VRATA: the declaration is read from the server (student.declaration-second.get), never from this
@@ -26,6 +26,8 @@ import { conversationsRow, type AttachedCountRead } from "../declaration/attache
 import { useFocusAfterDialog, useOpener } from "../declaration/dialog-model";
 import { serverGate, type GateRead } from "../summary/declaration-gate";
 import type { SubmitStage } from "./model";
+import { LengthLine } from "../length/LengthNote";
+import type { RequirementsRead } from "../length/use-requirements";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
 
 /** A click on the backdrop (outside the dialog's box) closes it (R-30), unless a submission is on its way. */
@@ -59,6 +61,8 @@ export type SubmitStepProps = {
   readonly attachedConversations?: AttachedCountRead;
   /** WEB-429-PREDAJA: the session this page is read under (profile.me.get); the server's by default. */
   readonly sessionMark?: PageMarkRead;
+  /** IDE-F3-WEB-PREDAJA-BLOK: the assignment's word range; the server's by default, a recorded one in tests. */
+  readonly readRequirements?: RequirementsRead;
   /** NF-S-PRODULJ-WEB: the calls behind "Zatraži kasnu predaju"; the server's by default, a recorded one in tests. */
   readonly requestPort?: RequestPort;
 };
@@ -79,6 +83,7 @@ function Step(props: SubmitStepProps) {
     href, idPath, here, work, ready, load, gate, readGate, confirmed, attached, dialog, sending, sendingLatest, checking, newer,
     latestButton, next, lateOk, setLateOk, timing, retry, submit, pick, recheck, check, saved, late, closed, canSend, canConfirm,
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
+    requirements, length,
   } = useSubmit(props);
   const root = useRef<HTMLDivElement>(null);
   // NF-3 PR-5 (PD-10): the declaration as a dialog, without leaving this step.
@@ -143,6 +148,7 @@ function Step(props: SubmitStepProps) {
               <p className="note">{t.timeNote}</p>
             </>
           )}
+          {ready !== null && !offline && <LengthLine words={words} requirements={requirements} workHref={href(idPath)} />}
           {next !== null && next.retry && lines.map((line, i) => (
             <p key={line} className={next !== null && isErrorLine(next) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === lines.length - 1 ? "alert" : undefined}>{line}</p>
           ))}
@@ -176,6 +182,7 @@ function Step(props: SubmitStepProps) {
           )}>
           {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
           <p className="note">{dialogSentence(title, gate.kind === "confirmed", gate.kind === "confirmed" && attached !== null && attached !== "loading" ? attached.attached : 0, words)}</p>
+          {length !== null && <p className="note" data-word-range={length.kind}><b>{length.title}.</b> {length.text}</p>}
           <p className="note">{t.noLonger}</p>
           {late && (
             <>

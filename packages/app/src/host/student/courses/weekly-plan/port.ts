@@ -1,12 +1,12 @@
 // NF-KOL-TJEDNI-WEB: the five calls of the weekly plan, only through src/client (the contract of NF-KOL-TJEDNI-SRV).
 // A failed read is never an empty plan, and a write is "saved" only when the answer is the plan with the change in it.
-import { createApi } from "../../../../../../../src/client/api";
+import type { ApiCall } from "../../../shared/api-call";
+import { createApi, type Input } from "../../../../../../../src/client/api";
 import type { MaterialKind, WeekBody, WeeklyPlan } from "./model";
 
-type Input = { params: unknown; query: undefined; body: unknown };
-type Reply = { ok: true; body: WeeklyPlan } | { ok: false; status: number; code?: string };
 /** The one call the port needs; the real client by default, a recorded one in tests. */
-export type PlanCall = (id: string, input: Input) => Promise<Reply>;
+export type PlanCall = ApiCall<"student.course-weekly-plan.get" | "teacher.course-weekly-plan.get" | WriteOp>;
+type WriteOp = "teacher.course-week.put" | "teacher.course-week-materials.post" | "teacher.course-week-materials.delete";
 
 export type PlanRead =
   | { kind: "ready"; plan: WeeklyPlan }
@@ -17,7 +17,7 @@ export type PlanWrite =
 
 export type Role = "student" | "teacher";
 
-const real: PlanCall = (id, input) => (createApi() as unknown as PlanCall)(id, input);
+const real: PlanCall = (id, input) => createApi()(id, input);
 const NO = { query: undefined } as const;
 
 function failure(reply: { status: number; code?: string } | null | undefined): "signedOut" | "forbidden" | "missing" | "invalid" | "unconfirmed" {
@@ -48,28 +48,28 @@ export async function readPlan(role: Role, courseId: string, call: PlanCall = re
   return k === "invalid" || k === "unconfirmed" ? { kind: "unavailable" } : { kind: k };
 }
 
-async function write(courseId: string, id: string, params: Record<string, string>, body: unknown, call: PlanCall): Promise<PlanWrite> {
-  const reply = await call(id, { params, ...NO, body }).catch(() => null);
+async function write<Id extends WriteOp>(courseId: string, id: Id, input: Input<Id>, call: PlanCall): Promise<PlanWrite> {
+  const reply = await call(id, input).catch(() => null);
   if (reply?.ok) return isPlanOf(courseId, reply.body) ? { kind: "saved", plan: reply.body } : { kind: "unconfirmed" };
   return { kind: failure(reply) };
 }
 
 /** teacher.course-week.put: a success only when the week asked for is in the answer. */
 export async function saveWeek(courseId: string, weekNumber: number, body: WeekBody, call: PlanCall = real): Promise<PlanWrite> {
-  const r = await write(courseId, "teacher.course-week.put", { courseId, weekNumber: String(weekNumber) }, body, call);
+  const r = await write(courseId, "teacher.course-week.put", { params: { courseId, weekNumber: String(weekNumber) }, ...NO, body }, call);
   return r.kind === "saved" && !r.plan.weeks.some((w) => w.weekNumber === weekNumber) ? { kind: "unconfirmed" } : r;
 }
 
 export type MaterialUpload = { kind: MaterialKind; title: string; fileName: string | null; fileBase64: string | null; url: string | null };
 export async function addMaterial(courseId: string, weekNumber: number, body: MaterialUpload, call: PlanCall = real): Promise<PlanWrite> {
-  const r = await write(courseId, "teacher.course-week-materials.post", { courseId, weekNumber: String(weekNumber) }, body, call);
+  const r = await write(courseId, "teacher.course-week-materials.post", { params: { courseId, weekNumber: String(weekNumber) }, ...NO, body }, call);
   const week = r.kind === "saved" ? r.plan.weeks.find((w) => w.weekNumber === weekNumber) : undefined;
   return r.kind === "saved" && !week?.materials.some((m) => m.title === body.title && m.kind === body.kind) ? { kind: "unconfirmed" } : r;
 }
 
 /** teacher.course-week-materials.delete: a success only when the material is gone from the answer. */
 export async function removeMaterial(courseId: string, materialId: string, call: PlanCall = real): Promise<PlanWrite> {
-  const r = await write(courseId, "teacher.course-week-materials.delete", { courseId, materialId }, undefined, call);
+  const r = await write(courseId, "teacher.course-week-materials.delete", { params: { courseId, materialId }, ...NO, body: undefined }, call);
   return r.kind === "saved" && r.plan.weeks.some((w) => w.materials.some((m) => m.materialId === materialId)) ? { kind: "unconfirmed" } : r;
 }
 

@@ -3,16 +3,17 @@
 // Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c36";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d36";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0036";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -51,13 +52,28 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(help).toBeVisible();
     await expect(help.getByLabel("Uloga poglavlja")).toHaveValue("uvod");
     await expect(help.getByText("Što ovdje ide")).toBeVisible();
+    // ED-POGLAVLJE-BEZ-OKVIRA: plain text in the rail, no frame and no ground of its own.
+    const guide = help.locator(":scope > details").first();
+    await expect(guide).toHaveCSS("border-left-width", "0px");
+    await expect(guide).toHaveCSS("border-right-width", "0px");
+    await expect(guide).toHaveCSS("border-bottom-width", "0px");
+    await expect(guide).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // The mentor label sits on its own line above its text.
+    const mentor = help.locator("[data-chapter-mentor]");
+    const labelBox = await mentor.locator("> b").boundingBox();
+    const textBox = await mentor.locator("> span").boundingBox();
+    expect(textBox!.y).toBeGreaterThanOrEqual(labelBox!.y + labelBox!.height);
 
     // Opening the section moved the focus to its summary; back into the typed chapter's heading.
     await editor.locator("h2", { hasText: "Uvod" }).last().click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Ogledni gradski vrtovi rastu u svakom kvartu.");
-    await help.getByRole("button", { name: "Pregledaj poglavlje" }).click();
+    // The review shows once the chapter has words: a quiet text button, no browser box.
+    const reviewButton = help.getByRole("button", { name: "Pregledaj poglavlje" });
+    await expect(reviewButton).toHaveCSS("border-top-width", "0px");
+    await expect(reviewButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await reviewButton.click();
     const review = page.getByRole("dialog", { name: "Pregled poglavlja" });
     await expect(review).toBeVisible();
     await review.getByRole("button", { name: "Ipak označi gotovo" }).click();

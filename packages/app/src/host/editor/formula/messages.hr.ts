@@ -113,7 +113,7 @@ export const formulaDialogHr = {
   broken: "Zapis formule nije ispravan. Unos je zadržan, ispravite ga.",
   tooLong: (length: number, max: number) => `Zapis je predug: ${length} od najviše ${max} znakova.`,
   refused: "Formulu nije moguće spremiti. Unos je zadržan, provjerite zapis.",
-  confirm: "Spremi",
+  confirm: "Potvrdi",
   cancel: "Odustani",
   close: "Zatvori",
   wordWaiting: "Zapis u Word datoteci slaže se iz zadnje poslane verzije.",

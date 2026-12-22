@@ -90,7 +90,7 @@ for (const [label, digits, tex] of [
     const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
     const field = dialog.getByRole("textbox", { name: /^Zapis/u, includeHidden: true });
     const next = dialog.getByRole("button", { name: "Sljedeće polje" });
-    const save = dialog.getByRole("button", { name: "Spremi" });
+    const save = dialog.getByRole("button", { name: "Potvrdi" });
     if (label.startsWith("matrica")) await dialog.getByRole("tab", { name: "Matrice i sustavi", exact: true }).tap();
     await dialog.getByRole("button", { name: label, exact: true }).tap();
     for (const [index, digit] of Array.from(digits).entries()) {

@@ -1,4 +1,4 @@
-// ED-CIJELI (toolbar2.js CMD): the palette's "Sadržaj na listu" and "Diktiraj" act on state the toolbar owns (the per-work
+// ED-CIJELI (toolbar2.js CMD): the palette's "Sadržaj na listu" and others act on state the toolbar owns (the per-work
 // sheet-toc key, the speech control), so the palette asks through this event and the toolbar answers while it can.
 import { useEffect, useRef } from "react";
 

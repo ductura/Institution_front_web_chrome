@@ -251,6 +251,12 @@ test.describe("mobile bulk return", () => {
     await dialog.getByLabel("Rok dorade").fill(due);
     await send.tap();
     await expect(dialog.getByRole("alert")).toContainText("Osvježite popis");
+    // The second read then says which submission is new and leads to it, without losing the refresh instruction.
+    await expect(dialog.getByRole("alert")).toContainText("Stigla je nova predaja.");
+    await expect(dialog.getByRole("alert")).toContainText("Osvježite popis");
+    await expect(dialog.getByTestId("skupno-newer").getByRole("link")).toHaveText(["Ana Kovač, otvori rad u novoj kartici"]);
+    await expect(dialog.getByLabel("Komentar studentu")).toHaveValue(comment);
+    expect(writes).toHaveLength(1);
     await page.setViewportSize({ width: 568, height: 320 });
     await dialog.getByRole("button", { name: "Odustani" }).tap();
     const refresh = bar.getByRole("button", { name: "Osvježi popis predaja" });

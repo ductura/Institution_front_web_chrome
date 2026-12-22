@@ -1,6 +1,6 @@
 "use client";
 
-import { WorkspaceHeader, WorkspaceModes } from "@/components/editor/WorkspaceTopBar";
+import { WorkspaceHeader, WorkspaceModes, WorkspaceRoleButton } from "@/components/editor/WorkspaceTopBar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
@@ -12,6 +12,7 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { requestRevealSection } from "@/components/editor/layout-prefs/reveal-section";
 import { FocusToolButton } from "../../editor/toolbar/FocusToolButton";
 import { TeacherReadAloud } from "./TeacherReadAloud";
+import DraftPins from "./DraftPins";
 import bar from "@/components/editor/WorkspaceTopBar.module.css";
 import { appHref } from "@/components/shell/nav";
 import { ReviewTextProvider } from "../comments/CommentChange";
@@ -41,6 +42,9 @@ import { ShellView } from "../../editor/shell/ShellView";
 import live from "./live.module.css";
 import { liveShellMessages as t, workFrameMessages as wf } from "./messages.hr";
 
+const READER_GROUPS: readonly PanelGroup[] = ["comments", "sources", "review", "work"];
+const WITHOUT_SOURCES = READER_GROUPS.filter(group => group !== "sources");
+
 /**
  * Drafts use the student's header and paper, with read-only controls and the teacher's own actions.
  * The private tools dialog is independent of the submitted-work review.
@@ -61,6 +65,9 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const [planOpen, setPlanOpen] = useState(false);
   const planComments = useRef<HTMLDivElement>(null);
   const planFacts = useRef<HTMLDivElement>(null);
+  // Opens the comments group and the card with this number (the plan and the numbers in the margin).
+  const showThread = (number: number) =>
+    planComments.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: number }));
   function leavePlan(thread?: number) {
     setPlanOpen(false);
     setStudent(false);
@@ -68,7 +75,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     // The target may be inside the newly mounted phone sheet or hidden by the student preview.
     requestAnimationFrame(() => {
       if (thread !== undefined) {
-        planComments.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: thread }));
+        showThread(thread);
       } else {
         planFacts.current?.focus({ preventScroll: true });
         planFacts.current?.scrollIntoView?.({ block: "start" });
@@ -129,10 +136,8 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           <i className={bar.rule} aria-hidden="true" />
           <button type="button" className={`${bar.btn} ${bar.opt}`} aria-label={t.studio} title={t.studio}
             aria-haspopup="dialog" onClick={() => setStudio("studio")}><Icon name="studio" /><span>{t.studio}</span></button>
-          <button type="button" className={`${bar.btn} ${bar.opt} ${bar.roleBtn}`} aria-pressed={student} data-student-switch=""
-            aria-label={t.student} title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)}>
-            <Icon name="eye" /><span>{t.student}</span>
-          </button>
+          <WorkspaceRoleButton target="student" label={t.student} pressed={student}
+            title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)} />
           <button type="button" className={`${bar.btn} ${bar.pri}`} aria-haspopup="dialog" onClick={() => setPlanOpen(true)}
             aria-label={plan.length ? `${t.plan} ${plan.length}` : t.plan} title={t.plan}>
             <Icon name="plan" /><span>{t.plan}{plan.length > 0 && <b> {plan.length}</b>}</span>
@@ -171,6 +176,11 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <FocusToolButton />
     </div>
   );
+  const openThread = (number: number) => {
+    closeStudio();
+    requestPanel("comments");
+    requestAnimationFrame(() => showThread(number));
+  };
   const mentor = useMentorTools(!student, documentId);
   const teacher = {
     newComment: comments != null ? newComment : undefined,
@@ -191,11 +201,15 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
             if (manuscript.current) goToHeading(manuscript.current, id);
           } }, faculty: institution ? {
             title: institution, kind: kind ?? undefined, program: context?.course ?? undefined,
-            href: appHref(base, "/nastavnik/moji-kolegiji"),
+            href: appHref(base, "/nastavnik/moji-kolegiji"), destination: "courses",
           } : null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
-          rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
-          <div ref={manuscript} {...typography.manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
+          rightGroups={student || below != null ? READER_GROUPS : WITHOUT_SOURCES}>
+          {/* The numbers stand outside the zoomed text, so their positions are screen pixels. */}
+          <div style={{ position: "relative" }}>
+            <div ref={manuscript} {...typography.manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
+            {!student && comments != null && <DraftPins manuscript={manuscript} placed={placed} onSelect={openThread} />}
+          </div>
         </StudentWorkFrame>
         </div>
       </PlanContext.Provider>

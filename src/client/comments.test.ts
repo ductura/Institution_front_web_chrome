@@ -102,6 +102,57 @@ describe("kind of a thread (D43)", () => {
   });
 });
 
+/**
+ * ED-OGL-18-MJESTO-SRV: from API 1.429.0 every comment of the list carries `place`, the title or the whole
+ * node a thread stands on. An answer the extract does not know in full is refused, so the whole list was lost.
+ */
+describe("comments with a place (API 1.429.0)", () => {
+  const quote = "Uvod u rad";
+  const title = { type: "title", quote };
+  const node = { type: "node", nodeId: anchor.nodeId, quote };
+  // Every field the server sends for a comment, as its list handler builds the row.
+  const full = (threadId: string, position: number, extra: Record<string, unknown> = {}) => row(threadId, position, {
+    revision: 3, kind: null, round: 1, mandatory: false, confirmed: false, also: [], suggestion: null, place: null, ...extra,
+  });
+  const list = (comments: unknown[]) => listComments("doc-1", () => true, {
+    baseUrl: ORIGIN,
+    fetchImpl: (async () => new Response(JSON.stringify({ comments }), {
+      status: 200, headers: { "content-type": "application/json" },
+    })) as typeof fetch,
+  });
+
+  it("lists comments whose place is null", async () => {
+    const outcome = await list([full(T1, 1), full(T1, 2), full(T2, 1, { anchor: null })]);
+    expect(outcome).toMatchObject({ kind: "ok", threads: [{ id: T1, anchor }, { id: T2, anchor: null }] });
+  });
+
+  it.each([["the title", title], ["a whole node", node], ["a node without text", { ...node, quote: "" }]])(
+    "shows a thread on %s with its replies, without a text anchor", async (_name, place) => {
+      const outcome = await list([full(T1, 1, { anchor: null, place }), full(T1, 2), full(T2, 1)]);
+      if (outcome.kind !== "ok") throw new Error(outcome.kind);
+      expect(outcome.threads.map((t) => [t.number, t.id, t.anchor, t.comments.map((c) => c.body)])).toEqual([
+        [1, T1, null, ["Tekst 1", "Tekst 2"]],
+        [2, T2, anchor, ["Tekst 1"]],
+      ]);
+    });
+
+  it("shows a thread on a place whose first comment was deleted", async () => {
+    const deletedWindow = "2026-10-18T11:20:00.000Z";
+    const outcome = await list([full(T1, 1, { anchor: null, place: title, body: null, deletedWindow }), full(T1, 2)]);
+    expect(outcome).toMatchObject({ kind: "ok", threads: [{ anchor: null, comments: [{ body: null }, { body: "Tekst 2" }] }] });
+  });
+
+  it("reads the list of an older server, which sends no place", async () => {
+    const older = [full(T1, 1), full(T1, 2)].map(({ place: _place, ...rest }: Record<string, unknown>) => rest);
+    expect(await list(older)).toMatchObject({ kind: "ok", threads: [{ id: T1, anchor }] });
+  });
+
+  it.each([["another type", { type: "page", quote }], ["a title without a quote", { type: "title" }],
+    ["an extra field", { ...title, extra: 1 }]])("refuses a place out of the contract: %s", async (_name, place) => {
+    expect(await list([full(T1, 1, { anchor: null, place })])).toEqual({ kind: "unavailable" });
+  });
+});
+
 describe("createGeneralComment (D49)", () => {
   it("sends anchor null, with the revision only when given", async () => {
     const sent: Record<string, unknown>[] = [];
@@ -354,5 +405,31 @@ describe("the route's vectors on the fake server", () => {
   it("a list answered by unavailable is unavailable", async () => {
     const v = vector("unavailable");
     expect(await listComments(String(body(v).documentId), () => true, through(v))).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("checking the visible text at comment creation", () => {
+  const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false };
+  it.each([true, false])("guards versioned comments and proposals without retry on conflict, submitted %s", async submitted => {
+    const read: (string | null)[] = [];
+    const fetchImpl: typeof fetch = async (_, init) => {
+      read.push(new Headers(init?.headers).get("ductus-shown-state"));
+      return Response.json({ error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409, requestId: T1 }, { status: 409 });
+    };
+    const options = { baseUrl: ORIGIN, fetchImpl, commentState: { ...commentState, submitted } };
+    expect(await createRevisionComment("d1", "Pojasnite.", null, 3, undefined, options)).toBe("conflict");
+    expect(await createSuggestionComment("d1", "Tekst", anchor as TextAnchor, 3, "Zamjena", undefined, options)).toBe("conflict");
+    await listComments("d1", undefined, options);
+    const expected = (submitted ? "submitted:" : "live:") + commentState.hash;
+    expect(read).toEqual([expected, expected, null]);
+  });
+  it("refuses a stale or malformed confirmation before sending", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    for (const invalid of [{ documentId: "d2" }, { revision: 4 }, { hash: "short" }]) {
+      const options = { baseUrl: ORIGIN, fetchImpl, commentState: { ...commentState, ...invalid } };
+      expect(await createRevisionComment("d1", "Pojasnite.", null, 3, undefined, options)).toBe("invalid");
+      expect(await createSuggestionComment("d1", "Tekst", anchor as TextAnchor, 3, "Zamjena", undefined, options)).toBe("invalid");
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

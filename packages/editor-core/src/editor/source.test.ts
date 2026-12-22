@@ -14,7 +14,7 @@ import { createEditStepsV1Replayer } from "../document/forensics/replay/edit-ste
 import { changeOf, EvidenceRecorder, type BuiltSegment, type SegmentContext } from "./capture";
 import { tiptapToCanonical } from "./interop";
 import { createEditorExtensions } from "./schema";
-import { asCitationForm, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
+import { asCitationForm, asDictation, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
 
 /**
  * F-8 step 3d-1c (Q1, DAN-287; contract #476 issuecomment-6385376486 with
@@ -452,6 +452,34 @@ describe("citation-form", () => {
     const forged = t.editor.state.tr.insertText("a", 9).setMeta("citationForm$", true);
     expect(sourceOfChange([forged], NO_OBSERVATION)).toBe("unattributed");
     expect(sourceOfChange([asCitationForm(t.editor.state.tr.insertText("a", 9))], NO_OBSERVATION)).toBe("citation-form");
+  });
+});
+
+describe("a dictated phrase (DIKTAT-GOVOR-WEB-LOGIKA)", () => {
+  it("stands in the record as keyless-input, apart from the typing before and after it", async () => {
+    const t = setup();
+    t.select(9);
+    t.typeChar("x");
+    await endTask();
+    t.wait(50);
+    t.editor.view.dispatch(asDictation(t.editor.state.tr.insertText(" izgovorena rečenica ", 10)));
+    await endTask();
+    t.wait(50);
+    t.typeChar("y");
+    await endTask();
+    const { sources } = await check(t);
+    expect(sources).toEqual(["editor", "keyless-input", "editor"]);
+  });
+
+  it("is keyless-input only when the code that wrote it declared it, whatever a page script puts in the metas", () => {
+    const t = setup();
+    const insert = () => t.editor.state.tr.insertText("izgovoreno ", 1);
+    expect(sourceOfChange([asDictation(insert())], NO_OBSERVATION)).toBe("keyless-input");
+    expect(sourceOfChange([insert().setMeta("dictation$", true)], NO_OBSERVATION)).toBe("unattributed");
+    // A key pressed in the same task does not make it typed text.
+    expect(sourceOfChange([asDictation(insert())], { ...NO_OBSERVATION, keyedInput: true })).toBe("keyless-input");
+    // A paste stays a paste, declared or not.
+    expect(sourceOfChange([asDictation(insert()).setMeta("uiEvent", "paste")], { ...NO_OBSERVATION, clipboard: "paste" })).toBe("paste");
   });
 });
 
@@ -952,7 +980,9 @@ describe("3d-1c QA t. 10: privacy", () => {
     ];
     for (const step of steps) {
       step();
-      const seen = t.observer.observation;
+      const { pasted, ...seen } = t.observer.observation;
+      // PASTE-IZVOR: the one thing added to the booleans is the closed class of a paste, never its text or markup.
+      if (pasted !== undefined) expect(pasted).toEqual({ kind: "external", external: "other" });
       expect(Object.keys(seen).sort()).toEqual(SHAPE);
       for (const [name, value] of Object.entries(seen)) {
         if (name === "clipboard") expect([null, "paste", "cut", "drop"]).toContain(value);
@@ -994,7 +1024,9 @@ describe("3d-1c QA t. 10: privacy", () => {
     const byHand = new EvidenceRecorder();
     t.changes.forEach(({ transactions, at }, i) => {
       if (t.sources[i] === "paste") byHand.close();
-      byHand.record(changeOf(transactions, t.sources[i]!, at));
+      // PASTE-IZVOR: a paste also carries what was read from the clipboard; this one had only plain text.
+      const change = changeOf(transactions, t.sources[i]!, at);
+      byHand.record(t.sources[i] === "paste" ? { ...change, paste: { kind: "external", external: "other" } } : change);
       if (t.sources[i] === "paste") byHand.close();
     });
     const manual = await takeAll(byHand);

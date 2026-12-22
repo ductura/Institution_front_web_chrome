@@ -127,6 +127,22 @@ describe("SlidesOrWork", () => {
     expect(button(t.previous).disabled).toBe(true);
   });
 
+  it("tells what stands below exactly the revision on screen, and none while it is not there (ARH-C2)", async () => {
+    let finish!: (value: unknown) => void;
+    await act(async () => { root.render(h(SlidesOrWork, { documentId: "doc-1", path: "/nastavnik/rad/doc-1", fallback: h("p", null, "TEKSTNA STRANICA"),
+      below: (shown: number | null) => h("output", { id: "below" }, String(shown)), read: async () => ({ kind: "slides", revisions, more: false }) as never })); });
+    const below = () => host.querySelector("#below")?.textContent;
+    expect(below()).toBe("2");
+    reads.revision.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    await click(button(t.previous));
+    expect(below()).toBe("null");
+    await act(async () => { finish({ kind: "ready", revision: 1, document: DOCS[1]! }); });
+    expect(below()).toBe("1");
+    reads.revision.mockImplementationOnce(async () => ({ kind: "unavailable" }));
+    await click(button(t.next));
+    expect(below()).toBe("null");
+  });
+
   it("compares two revisions on the level of slides", async () => {
     await mount({ kind: "slides", revisions, more: false });
     const select = [...host.querySelectorAll("select")].find((s) => s.labels?.[0]?.textContent?.includes(t.compareFrom))!;

@@ -13,8 +13,10 @@ export function lektaCheck(doc: Node, read: RulesRead | null) {
     .filter((s) => s.missing.length > 0);
   const nodes: TextNode[] = [];
   const cited = new Set<string>();
-  doc.forEach((block) => {
+  const starts: number[] = [];
+  doc.forEach((block, pos) => {
     if (!block.isTextblock) return;
+    starts.push(pos + 1);
     const type = block.type.name === "heading" ? "heading" : "paragraph";
     nodes.push({ type, children: [{ text: block.textBetween(0, block.content.size, "", " "), marks: [] }] });
     block.forEach((leaf) => {
@@ -31,5 +33,14 @@ export function lektaCheck(doc: Node, read: RulesRead | null) {
     || (line.id === "sources" && !native)
     || (line.id === "citations" && fpzg && result.items.some((i) => i.id === "citations" && i.status === "deviation"))) : [];
   const minimum = native ? rules?.minSources ?? 0 : 0;
-  return { lines, sources: sources.length, used, minimum, incomplete };
+  // Match exactly the example from the format check, even if a heading or the
+  // bibliography contains the same characters. Never select over a native atom.
+  const hit = fpzg && result?.firstCitation;
+  let citation: { from: number; to: number } | null = null;
+  if (hit && starts[hit.node] !== undefined) {
+    const from = starts[hit.node]! + hit.offset;
+    const to = from + hit.text.length;
+    if (to <= doc.content.size && doc.textBetween(from, to, "", "") === hit.text) citation = { from, to };
+  }
+  return { lines, citation, sources: sources.length, used, minimum, incomplete };
 }

@@ -79,6 +79,29 @@ describe("SheetOrWork", () => {
     await mountBelow(async () => ({ kind: "text" }));
     expect(host.textContent).toBe("TEKSTNA STRANICA");
   });
+  it("tells what stands below exactly the revision on screen, and none while it is not there (ARH-C2)", async () => {
+    const reader = await import("./read.ts");
+    let finish!: (value: SheetRead) => void;
+    const revision = vi.spyOn(reader, "readSheetRevision").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    try {
+      await act(async () => { root.render(h(SheetOrWork, { documentId: "doc-1", path: "/nastavnik/rad/doc-1", fallback: h("p", null, "TEKSTNA STRANICA"),
+        below: (shown: number | null) => h("output", { id: "below" }, String(shown)),
+        read: async (): Promise<SheetRead> => ({ kind: "sheet", revision: 7, revisions: [1, 4, 7], document: doc() }) })); });
+      const below = () => host.querySelector("#below")?.textContent;
+      const pick = (value: string) => act(async () => {
+        const select = host.querySelector("select")!;
+        select.value = value; select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(below()).toBe("7");
+      await pick("1");
+      expect(below()).toBe("null");
+      await act(async () => { finish({ kind: "sheet", revision: 1, document: doc() }); });
+      expect(below()).toBe("1");
+      revision.mockResolvedValueOnce({ kind: "unavailable" } as SheetRead);
+      await pick("4");
+      expect(below()).toBe("null");
+    } finally { revision.mockRestore(); }
+  });
   it("opens the grid read only for a spreadsheet work", async () => {
     await mount(async () => ({ kind: "sheet", revision: 3, document: doc() }));
     expect(host.textContent).toContain("Tablica se samo čita.");

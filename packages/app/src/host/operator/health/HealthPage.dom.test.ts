@@ -44,23 +44,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Every fact the server reports, as a named list of rows. */
+const list = () => host!.querySelector(`ul[aria-label="${t.table}"]`);
+
 const audit = async () => {
   const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
   expect(r.violations.map((v) => v.id)).toEqual([]);
 };
 
 describe("Stanje sustava, inačice", () => {
-  it("učitavanje: kartica je zauzeta, još nema tablice", async () => {
+  it("učitavanje: kartica je zauzeta, još nema redaka", async () => {
     stub(() => new Promise<Response>(() => {}));
     await mount(false);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(list()).toBeNull();
     await audit();
   });
 
   it("očekivani par: redak aplikacije bez upozorenja, axe bez nalaza", async () => {
     stub(() => Response.json(health));
     await mount();
-    expect(host!.textContent).toContain(t.webVersion);
+    expect(list()?.textContent).toContain(t.webVersion);
+    expect(host!.querySelector(`ul[aria-label="${t.board.summary}"]`)?.querySelectorAll("li").length).toBe(2);
     expect(host!.textContent).not.toContain(t.versionWarnings.clientTooOld);
     await audit();
   });
@@ -79,12 +83,12 @@ describe("Stanje sustava, inačice", () => {
     expect(host!.textContent).toContain(t.versionWarnings.cannotCompare);
   });
 
-  it("odbijeno (403) i greška: poruka s ponovnim pokušajem, ne prazna tablica", async () => {
+  it("odbijeno (403) i greška: poruka s ponovnim pokušajem, ne prazan popis", async () => {
     for (const status of [403, 500]) {
       stub(() => Response.json({ code: "forbidden" }, { status }));
       await mount();
       expect(host!.textContent).toContain(t.unavailable);
-      expect(host!.querySelector("table")).toBeNull();
+      expect(list()).toBeNull();
       expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
       await audit();
       act(() => root?.unmount()); host!.remove();
@@ -136,6 +140,8 @@ describe("Stanje sustava, sastavnice", () => {
     await mount();
     const labels = [...host!.querySelectorAll("button")].map((b) => b.textContent);
     expect(host!.textContent).toContain(t.backups.unavailable);
+    // OPR-VER-1: the release read fails here too and must not add its own button.
+    expect(host!.textContent).toContain(t.release.unavailable);
     expect(labels.filter((l) => l === t.board.recheck)).toHaveLength(1);
     expect(labels.filter((l) => l === t.retry || l === t.backups.retry)).toHaveLength(0);
     await audit();
@@ -150,7 +156,7 @@ describe("Stanje sustava, sastavnice", () => {
     await audit();
   });
 
-  it("neuspjelo čitanje nema kartica sastavnica", async () => {
+  it("neuspjelo čitanje nema redaka sastavnica", async () => {
     stub(() => Response.json({}, { status: 500 }));
     await mount();
     expect(parts().length).toBe(0);

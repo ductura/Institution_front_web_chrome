@@ -89,7 +89,7 @@ describe("tool tip", () => {
   });
   it("turns aria-keyshortcuts into the display form", () => {
     expect(displayShortcut("Control+B")).toBe("Ctrl+B");
-    expect(displayShortcut("Meta+Z")).toBe("Cmd+Z");
+    expect(displayShortcut("Meta+Z")).toBe("⌘+Z");
     expect(displayShortcut(undefined)).toBeNull();
   });
   it("waits 380 ms (60 when warm) for a mouse, nothing for the keyboard, 450 ms for a touch", () => {
@@ -172,10 +172,10 @@ describe("right-click menu", () => {
     expect(textMenuEntries({ ...ctx, editable: false })).toBeNull();
   });
   it("offers a student with a selection the comment, the shape and the moves", () => {
-    expect(ids(textMenuEntries(ctx))).toEqual(["comment", "citeAfter", "bold", "italic", "toQuote", "toFootnote", "stash", "cut", "copy"]);
+    expect(ids(textMenuEntries(ctx))).toEqual(["comment", "citeAfter", "findSource", "bold", "italic", "toQuote", "toFootnote", "stash", "cut", "copy"]);
   });
   it("offers a student without a selection only what is at that place", () => {
-    expect(ids(textMenuEntries({ ...ctx, hasSelection: false }))).toEqual(["hole", "cite"]);
+    expect(ids(textMenuEntries({ ...ctx, hasSelection: false }))).toEqual(["hole", "cite", "findSource"]);
   });
   it("lets a collaborator only comment, and only on a selection", () => {
     const entries = textMenuEntries({ ...ctx, role: "collaborator" });

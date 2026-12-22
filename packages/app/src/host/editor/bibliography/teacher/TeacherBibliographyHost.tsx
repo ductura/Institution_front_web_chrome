@@ -11,6 +11,7 @@
 import { Button, Card, DataTable, Details, Dialog, SourceForm, Tag, TextArea, TextField, type DataTableColumn, type SourceDraft } from "@ductura/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { zagrebInstant, zagrebLocalMinute } from "../../../../../../../src/lib/i18n/zagreb";
 import * as live from "./guidance";
 import type { Guidance, GuidanceRead, ProofsRead, Requirement, WriteResult } from "./guidance";
 import styles from "./Literature.module.css";
@@ -243,12 +244,13 @@ function RequestForm({ sourceLabel, today, problem, onCancel, onSend }: {
   const [day, setDay] = useState("");
   const [error, setError] = useState("");
   const submit = () => {
-    const now = today();
-    const earliest = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    // The day and its end are the institution's (Europe/Zagreb), not the device's.
+    const earliest = zagrebLocalMinute(today().toISOString()).slice(0, 10);
     if (instruction.trim() === "" || instruction.length > 1000) return setError(t.instructionInvalid);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < earliest) return setError(t.dueInvalid);
+    const lastMinute = day < earliest ? null : zagrebInstant(`${day}T23:59`);
+    if (lastMinute === null) return setError(t.dueInvalid);
     setError("");
-    onSend(instruction.trim(), `${day}T23:59:59.000Z`);
+    onSend(instruction.trim(), new Date(Date.parse(lastMinute) + 59_000).toISOString());
   };
   return <div>
     <p>{sourceLabel}</p>

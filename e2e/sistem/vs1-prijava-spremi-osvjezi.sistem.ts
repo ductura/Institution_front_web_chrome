@@ -11,6 +11,7 @@ import {
 import { restartServer, type Restart } from './server-proces';
 import { app, repoRevisions, shippedHost, webOrigin } from './stog';
 import { assignmentOf, describePageOnFailure, journalHolds, openDemoWork, signInDemoStudent } from './student';
+import { signInOtherStudent } from './svjez-zadatak';
 
 // INT-02 (VS-1, A05/A06; INT-10, DAN-887). The student enters through the
 // Preloader on `/`, writes in the shipped packages/app, and the claims of
@@ -264,7 +265,8 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
     const otherContext = await browser.newContext({ baseURL: webOrigin });
     try {
       const other = await otherContext.newPage();
-      await signInDemoStudent(other, 'demo-student-12');
+      // Enrolled in a course of their own, so the refusal is about the work and not about a missing role.
+      await signInOtherStudent(browser, other);
       const open = await other.request.post('/api/v1/evidence/open', {
         headers: { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1' },
         data: { assignmentId },
@@ -273,7 +275,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
       else expect(open.status()).toBeGreaterThanOrEqual(400);
       const write = await other.request.post('/api/v1/evidence/commit', { headers: before.request.headers, data: before.request.body });
       expect(write.status(), 'tuđi commit je odbijen').toBeGreaterThanOrEqual(400);
-      claims['VS-1.11'] = `demo-student-12: evidence/open HTTP ${open.status()}, commit HTTP ${write.status()}`;
+      claims['VS-1.11'] = `drugi upisani student: evidence/open HTTP ${open.status()}, commit HTTP ${write.status()}`;
     } finally {
       await otherContext.close();
     }
