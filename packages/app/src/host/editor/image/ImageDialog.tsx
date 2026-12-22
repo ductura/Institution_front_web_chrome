@@ -5,6 +5,7 @@
 import { Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
+import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_IMAGE_ALT_CODE_POINTS } from "../../../../../editor-core/src/document/document/schema";
 import styles from "../shell/ogl-dialog.module.css";
 import { Foot } from "../shell/sample-parts";
 import { imageHostHr as t } from "./messages.hr.ts";
@@ -32,10 +33,10 @@ export function ImageDialog({ file, withAlt, onInsert, onClose }: {
     <Dialog open sheet title={t.dialogTitle} onClose={onClose} initialFocus={first}>
       {url ? <img className={styles.exerciseImage} src={url} alt="" aria-hidden="true" data-image-preview="" /> : null}
       <label className={styles.field}><span>{t.captionField}</span>
-        <input ref={first} type="text" value={title} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
+        <input ref={first} type="text" value={title} maxLength={MAX_FIGURE_TEXT_CODE_POINTS} autoComplete="off" onChange={(event) => setTitle(event.target.value)} onKeyDown={onEnter} /></label>
       {withAlt ? (
         <label className={styles.field}><span>{t.altField}</span>
-          <input type="text" value={alt} autoComplete="off" onChange={(event) => setAlt(event.target.value)} onKeyDown={onEnter} /></label>
+          <input type="text" value={alt} maxLength={MAX_IMAGE_ALT_CODE_POINTS} autoComplete="off" onChange={(event) => setAlt(event.target.value)} onKeyDown={onEnter} /></label>
       ) : null}
       <Foot cancel={t.cancel} onCancel={onClose} label={t.insertLabel} icon="Image" onPrimary={submit} />
     </Dialog>

@@ -330,8 +330,12 @@ test("inserting an image into a document of about 15 000 words stays within the 
   }), "base64");
   await startProbe(page);
 
-  const start = await pageNow(page);
+  // The picker opens "Umetni sliku"; the measured part starts where the picture is really put in.
   await page.locator("[data-image-picker]").setInputFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: png });
+  const insert = page.getByRole("dialog", { name: "Umetni sliku" }).getByRole("button", { name: "Umetni", exact: true });
+  await expect(insert).toBeVisible();
+  const start = await pageNow(page);
+  await insert.click();
   await expect(editor.locator("figure[data-image]")).toHaveCount(1, { timeout: 30_000 });
   const shown = await pageNow(page);
   await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");

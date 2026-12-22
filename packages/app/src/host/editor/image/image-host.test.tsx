@@ -125,6 +125,8 @@ describe("useImageHost", () => {
     await render(5, api);
     await pick(png());
     expect(dialogInputs()).toHaveLength(2);
+    // The document takes 500 characters of each: the field stops there, so an uploaded picture is not refused afterwards.
+    expect(dialogInputs().map((input) => input.maxLength)).toEqual([500, 500]);
     const cancel = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.cancel)!;
     await act(async () => { cancel.click(); });
     expect(calls).toHaveLength(0);
