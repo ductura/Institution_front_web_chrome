@@ -1,17 +1,17 @@
 "use client";
 
-// The deck of the replay (REP-1, after the prototype): what is shown and where, the transport, the restart, the speed and
-// the one switch; the rail and the key come in as slots, so each can be worked on apart. Gold is for the play button only.
+// The deck of the replay (REPRODUKCIJA-IZGLED-2): one row of controls, the track under it and, when asked for, a row for each
+// session with its marks. Gold is for the play button only. The track, the lanes and the settings come in as slots.
 import { useRef, type ReactNode, type Ref } from "react";
 
-import { n09Messages as m } from "./messages.hr";
-import { MODES, type PlaybackMode, SPEEDS, parseSpeed, type Speed } from "./model";
-import { Glyph, PAUSE_PATH, PLAY_PATH, RESTART_PATH, SKIP_BACK_PATH, STEP_BACK_PATH } from "./icons";
+import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { SPEEDS, parseSpeed, type Speed } from "./model";
+import { Glyph, PAUSE_PATH, PLAY_PATH, SKIP_BACK_PATH, STEP_BACK_PATH } from "./icons";
+import { KindIcon } from "./KindIcon";
 import styles from "./Replay.module.css";
 import deck from "./Deck.module.css";
 
 export type DeckProps = {
-  quick?: boolean;
   scope: string;
   scopePicker?: ReactNode;
   settings?: ReactNode;
@@ -19,12 +19,13 @@ export type DeckProps = {
   playing: boolean; noSteps: boolean; playRef: Ref<HTMLButtonElement>;
   onToggle: () => void;
   atFirst: boolean; atLast: boolean; canStepBack: boolean; canStepForward: boolean;
-  onFirst: () => void; onBack: () => void; onForward: () => void; onLast: () => void; onRestart: () => void;
-  mode: PlaybackMode; onMode: (mode: PlaybackMode) => void;
+  onFirst: () => void; onBack: () => void; onForward: () => void; onLast: () => void;
   speed: Speed; onSpeed: (speed: Speed) => void;
-  pauseAtMarks: boolean; onPauseAtMarks: (on: boolean) => void;
-  /** The notes above the controls and the rail under them. */
-  above?: ReactNode; rail: ReactNode; foot: ReactNode;
+  /** The repeat of a part: whether one is on, and what opens its choice; none during the quick review. */
+  repeating: boolean; onRepeat?: (() => void) | undefined; repeatRef?: Ref<HTMLButtonElement>;
+  /** The rows of the sessions under the track, closed until asked for; with no switch given they are always there. */
+  lanes: ReactNode; lanesOpen?: boolean; onLanes?: () => void;
+  track: ReactNode;
 };
 
 export function Deck(p: DeckProps) {
@@ -32,18 +33,14 @@ export function Deck(p: DeckProps) {
   const released = useRef(-Infinity);
   return (
     <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
-      {p.above}
       <div className={deck.controls}>
         <div className={deck.left}>
           <span className={deck.chip} title={p.scope}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-              <path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6" />
-            </svg>
+            <KindIcon name="work" size={17} />
             <span>{p.scope}</span>
             {p.scopePicker}
           </span>
-          {/* Reads "Promjena N / total" (m.changeOf); the word goes first so the narrow deck can drop it. */}
-          <span className={deck.count}><span className={deck.label}>{m.changeWord}{" "}</span><b>{p.n}</b>{" / "}{p.total}</span>
+          <span className={deck.count}><span className={deck.label}>{m.changeWord}{" "}</span><b>{p.n}</b>{" od "}{p.total}</span>
         </div>
         <div className={deck.transport} role="group" aria-label={m.transportLabel}>
           <button type="button" className={deck.step} aria-label={m.first} title={m.first} disabled={p.noSteps || p.atFirst} onClick={p.onFirst}>
@@ -73,7 +70,7 @@ export function Deck(p: DeckProps) {
               // Ignore the compatibility click after touch, preserving keyboard activation.
               if (!e.detail || performance.now() - released.current >= 700) p.onToggle();
             }}>
-            <Glyph path={p.playing ? PAUSE_PATH : PLAY_PATH} size={22} />
+            <Glyph path={p.playing ? PAUSE_PATH : PLAY_PATH} size={20} />
           </button>
           <button type="button" className={deck.step} aria-label={m.stepForward} title={m.stepForward} disabled={!p.canStepForward} onClick={p.onForward}>
             <Glyph path={STEP_BACK_PATH} flip />
@@ -83,28 +80,24 @@ export function Deck(p: DeckProps) {
           </button>
         </div>
         <div className={deck.right}>
-          <button type="button" className={`${deck.step} ${p.settings ? deck.restart : ""}`} aria-label={m.restart} title={m.restart} disabled={p.noSteps} onClick={p.onRestart}>
-            <Glyph path={RESTART_PATH} />
-          </button>
-          <span className={deck.pace}>
-          {!p.quick && <select className={deck.mode} aria-label={m.mode} title={m.timing} value={p.mode}
-            onChange={(e) => p.onMode(MODES.find((v) => v === e.currentTarget.value) ?? "smart")}>
-            {MODES.map((v) => <option key={v} value={v}>{m.modes[v]}</option>)}
-          </select>}
-          <select className={styles.speed} aria-label={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
+          {p.onLanes && <button type="button" className={`${deck.tool} ${deck.wide}`} aria-expanded={p.lanesOpen} aria-controls="rp-lanes" title={p.lanesOpen ? tm.lanesClose : tm.lanesOpen} onClick={p.onLanes}>
+            <KindIcon name="sessions" /><span>{tm.lanes}</span>
+          </button>}
+          {p.onRepeat && <button ref={p.repeatRef} type="button" className={`${deck.tool} ${deck.wide}`} aria-haspopup="dialog" aria-label={tm.repeatTitle} title={tm.repeatTitle}
+            data-on={p.repeating ? "" : undefined} onClick={p.onRepeat}>
+            <KindIcon name="repeat" />
+          </button>}
+          <select className={deck.speed} aria-label={m.speed} title={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
             {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
           </select>
-          </span>
-          {p.settings && <span className={deck.settings}>{p.settings}</span>}
-          <span className={deck.divider} aria-hidden="true" />
-          <label className={deck.switch}>
-            <input type="checkbox" role="switch" aria-label={m.pauseAtMarks} checked={p.pauseAtMarks} onChange={(e) => p.onPauseAtMarks(e.currentTarget.checked)} />
-            <span className={deck.track} aria-hidden="true" />
-            <span>{m.pauseAtMarks}</span>
-          </label>
+          {p.settings}
         </div>
       </div>
-      <div className={deck.timeline}>{p.rail}{p.foot}</div>
+      <div className={deck.timeline}>
+        {p.track}
+        {/* Kept in the page while closed, so what is chosen in it stays as the reader left it. */}
+        <div id="rp-lanes" className={deck.lanes} hidden={p.onLanes !== undefined && !p.lanesOpen}>{p.lanes}</div>
+      </div>
     </div>
   );
 }

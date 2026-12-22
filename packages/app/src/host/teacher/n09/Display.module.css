@@ -1,27 +1,7 @@
-/* Display tools of the replay window (REP-5): the "Aa" and "Prati promjene" dialogs, the "Prati promjenu" pill, the phone's change
-   row and the drawer for "Tijek pisanja". Colours come from the custom properties of the window (.pop); no coloured bar at any edge. */
+/* Display tools of the replay window: the night sheet, the dialogs, the "Prati promjenu" button, the phone's change row and the
+   drawer for "Tijek pisanja". Colours come from the custom properties of the window; no coloured bar at any edge. */
 
-/* The light frame ("Svijetli"): the second set of the window's values, set by data-frame on the window. */
-:global(div[data-frame="light"]) {
-  color-scheme: light;
-  --rp-bg: #eeede7;
-  --rp-bar: #f8f7f2;
-  --rp-surface: #fffefa;
-  --rp-raised: #fcfbf7;
-  --rp-hover: #e6e5df;
-  --rp-border: #27282427;
-  --rp-weak: #2728241a;
-  --rp-dim: #605d55;
-  --rp-ink: #242422;
-  --rp-mid: #464843;
-  --rp-accent: #775814;
-  --rp-line: #b7b6ac;
-  --rp-play1: #8b6a2c;
-  --rp-play2: #6f5218;
-  --rp-playInk: #fffefa;
-}
-
-/* The night sheet ("Tamni"): the paper, its ink, and the washes of pasted and removed text, on the replay's own sheet only. */
+/* The night sheet ("Tamni"): the paper, its ink, and the washes of each kind, on the replay's own sheet only. */
 :global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) {
   background: #30312e;
   color: #f7f4ed;
@@ -29,8 +9,14 @@
 
 /* The inner manuscript defines its own default washes, so the night overrides belong there too. */
 :global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) :global([role="document"]) {
-  --rp-paste: #5d4f30;
-  --rp-paste-ink: #eacd90;
+  --rp-type: #33452a;
+  --rp-type-ink: #d8efc9;
+  --rp-replace: #26405f;
+  --rp-replace-ink: #d3e6ff;
+  --rp-suggest: #1d4a48;
+  --rp-suggest-ink: #c9f3f0;
+  --rp-paste: #4b2f55;
+  --rp-paste-ink: #f1d5fa;
   --rp-del: #532d2d;
   --rp-del-ink: #ffcbc3;
 }
@@ -40,14 +26,11 @@
 :global([data-text-only="on"]) .main.main {
   grid-template-columns: minmax(0, 900px);
   justify-content: center;
-  padding-bottom: 18px;
 }
 
-:global([data-text-only="on"]) .aside {
-  display: none;
-}
+:global([data-text-only="on"]) .aside { display: none; }
 
-/* The dialog over the window: the rest of it blurs behind. */
+/* A dialog of the window: one plain panel, its title and its close button, rows inside it. */
 .veil {
   position: fixed;
   inset: 0;
@@ -55,22 +38,22 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(12 12 11 / 45%);
-  backdrop-filter: blur(8px);
+  background: #0009;
 }
 
 .card {
   box-sizing: border-box;
-  width: min(460px, 100%);
+  width: min(480px, 100%);
   max-height: 100%;
   overflow: auto;
-  padding: 20px 22px 18px;
-  border: 1px solid var(--rp-border);
-  border-radius: 17px;
+  padding: 14px 24px 18px;
+  border: 1px solid var(--rp-line);
+  border-radius: 10px;
   background: var(--rp-surface);
   color: var(--rp-ink);
   font-family: var(--rp-ui);
-  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 60%);
+  box-shadow: var(--rp-shadow);
+  scrollbar-width: thin;
 }
 
 .cardHead {
@@ -78,83 +61,33 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 6px;
 }
 
 .cardTitle {
   margin: 0;
-  font: 500 1.65rem/1.15 var(--rp-serif);
+  font: 500 1.5rem/1.2 var(--rp-serif);
+  letter-spacing: -0.02em;
 }
 
 .cardClose {
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--rp-border);
-  border-radius: 9px;
-  background: var(--rp-raised);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--rp-ink);
-  font: 500 0.9rem/1 var(--rp-ui);
+  font: 500 0.875rem/1 var(--rp-ui);
+  text-decoration: underline;
+  text-underline-offset: 5px;
   cursor: pointer;
 }
 
-.groupTitle {
-  margin: 19px 0 7px;
-  color: var(--rp-dim);
-  font: 600 0.78rem/1.2 var(--rp-ui);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-.menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.paletteMenu {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  gap: 6px;
-}
-
-.choice {
-  flex: 1;
-  min-height: 44px;
-  padding: 10px;
-  border: 1px solid var(--rp-border);
-  border-radius: 9px;
-  background: transparent;
-  color: var(--rp-mid);
-  font: 500 0.97rem/1 var(--rp-ui);
-  cursor: pointer;
-}
-
-.choice:hover {
-  background: var(--rp-hover);
-  color: var(--rp-ink);
-}
-
-.choice[aria-pressed="true"] {
-  border-color: var(--rp-accent);
-  background: var(--rp-raised);
-  color: var(--rp-ink);
-}
-
-.note {
-  margin: 14px 0 0;
-  color: var(--rp-dim);
-  font-size: 0.9rem;
-  line-height: 1.55;
-}
-
-.choices {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-}
+.groupTitle { margin: 18px 0 4px; color: var(--rp-mid); font: 600 0.875rem/1.3 var(--rp-ui); }
+.note { margin: 12px 0 0; color: var(--rp-mid); font-size: 0.875rem; line-height: 1.5; }
+.choices { display: grid; }
 
 .changes {
   display: grid;
-  gap: 4px;
   max-height: 40dvh;
   margin: 0;
   padding: 0;
@@ -166,9 +99,9 @@
   display: block;
   width: 100%;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 9px 0;
   border: 0;
-  border-radius: 9px;
+  border-top: 1px solid var(--rp-border);
   background: transparent;
   color: var(--rp-ink);
   font: inherit;
@@ -176,14 +109,8 @@
   cursor: pointer;
 }
 
-.option:hover:not(:disabled) {
-  background: var(--rp-hover);
-}
-
-.option:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
+.option:hover:not(:disabled) { background: var(--rp-hover); }
+.option:disabled { opacity: 0.45; cursor: default; }
 
 .option b {
   display: block;
@@ -195,28 +122,29 @@
   display: block;
   margin-top: 2px;
   overflow: hidden;
-  color: var(--rp-dim);
+  color: var(--rp-mid);
   font-size: 0.86rem;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.choice:focus-visible,
 .option:focus-visible,
 .cardClose:focus-visible,
 .follow:focus-visible,
 .mobileChange:focus-visible,
+.mobileAction:focus-visible,
 .drawerClose:focus-visible {
-  outline: 3px solid var(--rp-accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--rp-ring);
+  outline-offset: -2px;
 }
 
-/* The sheet's region and the pill that brings the sheet back to the change shown. */
+/* The sheet's region and the button that brings the sheet back to the change shown. */
 .stageWrap {
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
   min-height: 0;
 }
 
@@ -230,19 +158,17 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid var(--rp-border);
-  border-radius: 99px;
+  border: 1px solid var(--rp-line);
+  border-radius: 6px;
   background: var(--rp-surface);
   color: var(--rp-ink);
-  font: 500 0.86rem/1 var(--rp-ui);
+  font: 500 0.875rem/1 var(--rp-ui);
   box-shadow: 0 4px 18px #0003;
   transform: translateX(-50%);
   cursor: pointer;
 }
 
-.follow:hover {
-  background: var(--rp-hover);
-}
+.follow:hover { background: var(--rp-hover); }
 
 /* Paragraphs open "Prati promjene": they are controls, so they show that on hover and focus (the shown change keeps its tint). */
 :global([data-open-paragraph]) {
@@ -250,30 +176,22 @@
   border-radius: 3px;
 }
 
-:global([data-open-paragraph]:hover) {
-  background: color-mix(in srgb, currentColor 5%, transparent);
-}
+:global([data-open-paragraph]:hover) { background: color-mix(in srgb, currentColor 5%, transparent); }
 
 :global([data-open-paragraph]:focus-visible) {
-  outline: 3px solid var(--rp-accent, currentColor);
+  outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
 /* "Tijek pisanja": beside the sheet on a wide window, a drawer from the bottom on a phone. */
-.aside {
-  display: contents;
-}
+.aside { display: contents; }
 
 .drawerClose,
 .drawerVeil,
-.mobileRow {
-  display: none;
-}
+.mobileRow { display: none; }
 
 @media (max-width: 900px) {
-  .aside {
-    display: none;
-  }
+  .aside { display: none; }
 
   .aside[data-open] {
     position: fixed;
@@ -281,14 +199,13 @@
     z-index: 56;
     display: flex;
     flex-direction: column;
-    gap: 8px;
     box-sizing: border-box;
-    height: min(78dvh, 680px);
-    padding: 12px 13px max(14px, env(safe-area-inset-bottom));
-    border-radius: 20px 20px 0 0;
+    height: 72dvh;
+    padding: 4px 16px max(10px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--rp-border);
+    border-radius: 10px 10px 0 0;
     background: var(--rp-surface);
-    box-shadow: 0 -12px 40px rgb(0 0 0 / 35%);
+    box-shadow: var(--rp-shadow);
   }
 
   .aside[data-open] > :not(.drawerClose) {
@@ -300,15 +217,16 @@
   .aside[data-open] .drawerClose {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     align-self: flex-end;
+    justify-content: center;
     min-height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--rp-border);
-    border-radius: 9px;
-    background: var(--rp-raised);
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--rp-ink);
-    font: 500 0.9rem/1 var(--rp-ui);
+    font: 500 0.875rem/1 var(--rp-ui);
+    text-decoration: underline;
+    text-underline-offset: 5px;
     cursor: pointer;
   }
 
@@ -317,14 +235,17 @@
     inset: 0;
     z-index: 55;
     display: block;
-    background: rgb(12 12 11 / 45%);
+    background: #0009;
   }
 
-  /* The change row: kind icon, what changed and where, a short piece of the text before it. */
+  /* The change row: the kind's icon and word, where, and how far the replay is. */
   .mobileRow {
     display: flex;
     align-items: center;
     min-width: 0;
+    padding: 0 6px 0 4px;
+    border-top: 1px solid var(--rp-border);
+    background: var(--rp-bar);
   }
 
   .mobileChange {
@@ -333,13 +254,13 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    min-height: 44px;
-    padding: 6px 12px;
-    border: 1px solid var(--rp-border);
-    border-radius: var(--rp-r, 8px);
-    background: var(--rp-surface);
-    color: var(--rp-dim);
+    min-height: 52px;
+    padding: 6px 8px;
+    border: 0;
+    background: none;
+    color: var(--rp-mid);
     font: inherit;
+    line-height: 1.3;
     text-align: left;
     cursor: pointer;
   }
@@ -353,60 +274,42 @@
   .mobileText > span {
     display: block;
     overflow: hidden;
-    color: var(--rp-accent);
+    color: var(--rp-ink);
     font-size: 0.875rem;
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .mobileText > small {
     display: block;
-    margin-top: 3px;
+    margin-top: 2px;
     overflow: hidden;
-    color: var(--rp-dim);
-    font-size: 0.81rem;
+    color: var(--rp-mid);
+    font-size: 0.8125rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   /* The change row stays in the one row under the sheet; "Samo tekst" gives it up with the panel. */
-  :global([data-text-only="on"]) .mobileRow {
-    display: none;
-  }
+  :global([data-text-only="on"]) .mobileRow { display: none; }
 }
+
+.mobileIcon { display: flex; flex: none; color: var(--tone, var(--rp-mid)); }
+.mobilePlace { flex: none; color: var(--rp-mid); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 380px) {
-  .mobileText > small {
-    display: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .choice[aria-pressed="true"] {
-    outline: 2px solid Highlight;
-  }
-}
-
-@media (max-width: 620px) {
-  .main.main { padding-block: 12px 4px; gap: 4px; }
-  .mobileChange {
-    padding: 4px 2px;
-    border: 0;
-    background: transparent;
-    line-height: 1.25;
-  }
-  .mobileChange > svg:first-child { color: var(--rp-accent); }
+  .mobileText > small,
+  .mobileIcon { display: none; }
 }
 
 @media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
   .main.main {
     grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;
-    padding-block: 4px 0;
-    gap: 0;
   }
 
-  .mobileChange { padding: 0 2px; border: 0; background: transparent; }
+  .mobileChange { min-height: 44px; padding: 0 8px; }
   .mobileText > small { display: none; }
   .follow { bottom: 8px; }
   .aside[data-open] { height: min(94dvh, 500px); }
@@ -419,19 +322,18 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--rp-mid);
   background: transparent;
   cursor: pointer;
 }
+
 .mobileAction svg { width: 20px; height: 20px; }
-.mobileAction:hover, .mobileAction[aria-pressed="true"] { background: var(--rp-raised); color: var(--rp-accent); }
-.mobileAction:focus-visible, .mobileChange:focus-visible { outline: 2px solid var(--rp-accent); }
-@media (max-width: 380px) {
-  .mobileChange > svg:first-child { display: none; }
-}
+.mobileAction:hover,
+.mobileAction[aria-pressed="true"] { background: var(--rp-hover); color: var(--rp-ink); }
 
 .single { display: contents; }
+
 .pair {
   display: grid;
   min-width: 0;
@@ -439,6 +341,7 @@
   grid-template-rows: minmax(0, 1fr);
   gap: clamp(10px, 1.4vw, 22px);
 }
+
 .version {
   position: relative;
   min-width: 0;
@@ -447,6 +350,7 @@
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
 }
+
 .versionBar {
   display: flex;
   justify-content: space-between;
@@ -456,45 +360,93 @@
   font: 500 0.86rem/1.2 var(--rp-ui);
   font-variant-numeric: tabular-nums;
 }
-.versionBar strong { color: var(--rp-accent); font-weight: 600; }
+
+.versionBar strong { color: var(--rp-ink); font-weight: 600; }
+
 .versionBar button {
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--rp-ink);
   background: transparent;
   cursor: pointer;
   font: inherit;
 }
-.versionBar button:hover, .versionBar button[aria-pressed="true"] { background: var(--rp-surface); }
-.versionBar button:focus-visible { outline: 2px solid var(--rp-accent); }
+
+.versionBar button:hover { background: var(--rp-hover); }
+.versionBar button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--rp-ink); }
+.versionBar button:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: -2px; }
 .pair .version :global(.sheet) { padding: clamp(14px, 2.4vw, 38px); }
+
 @media (max-width: 730px) and (orientation: portrait) {
   .pair {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 4px;
+    gap: 0;
   }
 }
+
 @media (max-width: 730px), (max-height: 500px) {
-  .versionBar { min-height: 32px; font-size: 0.78rem; }
-  .versionBar button { min-height: 36px; }
+  .versionBar { padding-inline: 8px; font-size: 0.8125rem; }
 }
 
 .key {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 500 0.75rem/1.35 var(--rp-ui);
+  font: 500 0.8125rem/1.35 var(--rp-ui);
   color: var(--rp-mid);
   white-space: nowrap;
 }
+
 .key [data-diff] { padding: 2px 6px; }
+
 @media (max-width: 1050px) {
-  .key { gap: 5px; font-size: 0.7rem; }
+  .key { gap: 5px; font-size: 0.75rem; }
   .key [data-diff] { padding: 2px 4px; }
 }
 
 /* Let the shorter reference page scroll far enough to align the final paragraph. */
 .pair > section.version :global(.sheet) { padding-block-end: 35%; }
+
+/* What the window says back for a moment: the link was copied. */
+.toast {
+  position: fixed;
+  bottom: 150px;
+  left: 50%;
+  z-index: 70;
+  box-sizing: border-box;
+  max-width: calc(100vw - 28px);
+  margin: 0;
+  padding: 12px 18px;
+  border: 1px solid var(--rp-line);
+  border-radius: 6px;
+  background: var(--rp-surface);
+  color: var(--rp-ink);
+  font: 500 0.875rem/1.4 var(--rp-ui);
+  box-shadow: var(--rp-shadow);
+  transform: translateX(-50%);
+}
+
+/* The number of the change a difference comes from: a control in the text whose number is drawn by the stylesheet, so the
+   text's own characters stay the record's. */
+.changeNo {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0 1px;
+  padding: 0 3px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 0.75rem/24px var(--rp-ui);
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  vertical-align: 0.3em;
+  cursor: pointer;
+}
+
+.changeNo::after { content: attr(data-n); }
+.changeNo:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }

@@ -10,6 +10,7 @@ import { buildRecordV3, citeAndFootnote, pasteAt, typeAt, V3_START_JCS } from "@
 
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
+import { flip } from "./settings.fixture";
 import { panelMessages as pm } from "./panel.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -65,7 +66,7 @@ describe("N09Player marks", () => {
 
   it("stops playback on the paste, and plays past it when pausing is off", async () => {
     const host = await mount();
-    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
+    flip(host, m.pauseAtMarks);
     // The frame waited for moves the focus into the window.
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
@@ -96,8 +97,7 @@ describe("N09Player marks", () => {
     expect(host.querySelector(`[aria-label="${m.sideLabel}"] section`)).toBeNull();
     expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
 
-    const pause = [...host.querySelectorAll("label")].find((l) => l.textContent === m.pauseAtMarks)!.querySelector("input")!;
-    act(() => pause.click());
+    expect(flip(host, m.pauseAtMarks)).toBe(true);
     press(region, "Home");
     press(region, " ");
     await run();

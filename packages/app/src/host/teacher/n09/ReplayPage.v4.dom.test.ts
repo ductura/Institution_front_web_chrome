@@ -16,7 +16,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import ReplayPage from "./ReplayPage";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
-import { DISPLAY_KEY, PALETTES } from "./display";
+import { closeSettings, openSettings, switchOf } from "./settings.fixture";
+import { DISPLAY_KEY } from "./display";
 import { railMessages as rail } from "./rail.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -226,10 +227,13 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).toContain(messagesHr.replay.foot);
     // The same deck: the play button, the transport, one speed chip and the switch.
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
-    for (const label of [m.first, m.stepBack, m.stepForward, m.last, m.restart]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
+    for (const label of [m.first, m.stepBack, m.stepForward, m.last]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
     expect([...speed.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "16", "32", "64", "128"]);
-    expect(host.querySelector("input[role=switch]")).not.toBeNull();
+    const settings = openSettings(host);
+    expect(switchOf(settings, m.pauseAtMarks)).not.toBeNull();
+    expect([...settings.querySelectorAll("button")].some((b) => b.textContent === m.restart)).toBe(true);
+    closeSettings(settings);
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
 
@@ -243,20 +247,21 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(student.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value).toBe(teacherSpeed);
   });
 
-  it.each(PALETTES)("student and teacher share the %s choice, text and controls", async (palette) => {
+  it("student and teacher share the stored choice, text and controls", async () => {
     serveV4(SESSIONS);
-    window.localStorage.setItem(DISPLAY_KEY, JSON.stringify({ palette, frame: "dark", zoom: 1.15 }));
+    window.localStorage.setItem(DISPLAY_KEY, JSON.stringify({ zoom: 1.15, tint: false }));
     const teacher = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
     const teacherWindow = teacher.querySelector<HTMLElement>("[data-rp-window]")!;
     const controls = [...teacherWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);
     const text = teacherWindow.querySelector("[role=document]")!.textContent;
-    expect(teacherWindow.dataset.palette).toBe(palette);
+    const look = (within: HTMLElement) => [within.dataset.tint, within.querySelector<HTMLElement>("[style*='--tz']")!.style.getPropertyValue("--tz")];
+    expect(look(teacherWindow)).toEqual([undefined, "1.15"]);
     act(() => root?.unmount()); root = null; document.body.innerHTML = "";
     const student = await mount(h(StudentReplay, { documentId: DOC, session: null }));
     const studentWindow = student.querySelector<HTMLElement>("[data-rp-window]")!;
-    expect(studentWindow.dataset.palette).toBe(palette);
+    expect(look(studentWindow)).toEqual([undefined, "1.15"]);
     expect(studentWindow.querySelector("[role=document]")!.textContent).toBe(text);
     expect([...studentWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(controls);
-    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ palette, frame: "dark", zoom: 1.15 });
+    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ zoom: 1.15, tint: false });
   });
 });

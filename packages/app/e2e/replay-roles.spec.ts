@@ -49,7 +49,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(`/aplikacija/${path}/reprodukcija?promjena=2`);
     const dialog = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" });
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    for (const [width, height, size] of [[390,844,46],[844,390,44],[320,568,44],[568,320,44],[1440,900,56]] as const) {
+    for (const [width, height, size] of [[390,844,46],[844,390,44],[320,568,44],[568,320,44],[1440,900,42]] as const) {
       await page.setViewportSize({ width, height });
       await expect(dialog).toBeInViewport({ ratio: 0.98 });
       const play = dialog.getByRole("button", { name: "Pokreni", exact: true }).first();
@@ -73,7 +73,7 @@ for (const role of ["student", "teacher"] as const) {
     const options = dialog.getByRole("button", { name: "Postavke reprodukcije", exact: true });
     await options.tap();
     const settings = dialog.getByRole("dialog", { name: "Postavke reprodukcije" });
-    await expect(settings.getByRole("checkbox")).toBeInViewport();
+    await expect(settings.getByRole("switch", { name: "Zastani na oznakama", exact: true })).toBeInViewport();
     await page.screenshot({ path: `test-results/editor-roles/postavke-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
     await settings.getByRole("button", { name: "Zatvori", exact: true }).tap();
     await expect(settings).toBeHidden();

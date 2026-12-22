@@ -15,6 +15,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
+import { flip } from "./settings.fixture";
 import { panelMessages as pm } from "./panel.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -160,7 +161,7 @@ describe("N09Player: the edges of the replay's window", () => {
   it("leaves the focus in the key when playback stops on a mark behind it", async () => {
     const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Sintetični zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
     await act(async () => { byText(host, m.popOpen).click(); await new Promise((done) => setTimeout(done, 40)); });
-    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
+    flip(host, m.pauseAtMarks);
     // Playback starts again from the first change under the test's own clock, and the key is opened while it plays.
     vi.useFakeTimers();
     const region = host.querySelector("[role=group]")!;

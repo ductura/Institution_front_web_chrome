@@ -267,6 +267,8 @@ describe("N09Player: the replay's own window", () => {
   it("closes the key on the first Escape and the window on the second", async () => {
     const host = await mount();
     open(host);
+    // The key's button stands under the rows of the sessions.
+    act(() => win(host).querySelector<HTMLButtonElement>("[aria-controls=rp-lanes]")!.click());
     const legend = byText(win(host), m.popLegend);
     expect(legend.getAttribute("aria-expanded")).toBe("false");
     act(() => legend.click());

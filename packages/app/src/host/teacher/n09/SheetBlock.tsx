@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Highlight } from "./comparison";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
@@ -8,6 +8,8 @@ import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/rep
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import type { DocumentNodeV3 } from "@/domain/document";
 
+import display from "./Display.module.css";
+import { kindMessages } from "./messages.hr";
 import { blockPieces, type Origin, type SheetPiece } from "./sheet";
 import styles from "./Replay.module.css";
 
@@ -16,7 +18,7 @@ type Focus = "on" | "dim" | "off";
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 
 // Pasted text inside a run of typing is outlined only when the shown change is itself the paste; otherwise it keeps its wash.
-// The colours are the replay prototype's: a warm wash for pasted text, a red strike for what was taken out, typed text plain.
+// Each kind has its own wash (Replay.module.css), the same colour as its icon in the list; what was taken out is struck through.
 const pieceClass = (p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
   if (p.kind === "removed") return styles.gone;
   if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : replacement ? styles.replaced : styles.typed;
@@ -29,8 +31,8 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
-  highlights?: Highlight[] | undefined;
+export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
+  highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
@@ -58,7 +60,13 @@ export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, e
       const a = Math.max(0, range.from - from);
       const b = Math.min(text.length, range.to - from);
       if (a > start) parts.push(text.slice(start, a));
-      parts.push(<span key={cursor} data-diff={range.kind}>{text.slice(a, b)}</span>);
+      // The number stands once, after the last piece of its change; it is drawn by the stylesheet and is no text of the work.
+      const no = range.to <= offset && range.change !== undefined && highlights[cursor + 1]?.change !== range.change ? range.change : undefined;
+      parts.push(<Fragment key={cursor}><span data-diff={range.kind} data-by={range.tone}>{text.slice(a, b)}</span>{no !== undefined && onChange !== undefined && (
+        <button type="button" className={display.changeNo} data-n={no} aria-label={kindMessages.jumpToChange(no)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); onChange(no); }} />
+      )}</Fragment>);
       start = b;
       if (range.to > offset) break;
       cursor++;

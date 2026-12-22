@@ -10,7 +10,9 @@ import { gapWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { Bookmarks } from "./bookmarks";
-import { n09Messages as m } from "./messages.hr";
+import { kindCounts, kindTitle, type LookKind } from "./kinds";
+import { KindIcon } from "./KindIcon";
+import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { SessionSpan } from "./model";
 import { PanelIcon } from "./panel-icons";
 import { changeTexts, changeWords, groupChanges, wordsOf, type ChangeGroup } from "./panel-model";
@@ -51,6 +53,11 @@ export type PanelProps = {
   onJumpSession: (number: number) => void;
   onPlaySession: (number: number) => void;
   bookmarks: Bookmarks;
+  /** The list's rows and texts when the page has them already; else the panel derives them. */
+  texts?: ReturnType<typeof changeTexts>; groups?: readonly ChangeGroup[];
+  kinds?: ReadonlyMap<number, LookKind>; filter?: LookKind | null; onFilter?: (kind: LookKind | null) => void;
+  chapterOf?: (blockId: string) => string | null; submitted?: number | null;
+  onCopyLink?: (from: HTMLButtonElement) => void;
 };
 
 export function Panel(p: PanelProps) {
@@ -58,8 +65,10 @@ export function Panel(p: PanelProps) {
   const [tab, setTab] = useState<PanelTab>("changes");
   const tabRefs = useRef<Partial<Record<PanelTab, HTMLButtonElement | null>>>({});
 
-  const texts = useMemo(() => changeTexts(p.histories), [p.histories]);
-  const groups = useMemo(() => groupChanges(p.changes, texts, p.spans), [p.changes, texts, p.spans]);
+  const texts = useMemo(() => p.texts ?? changeTexts(p.histories), [p.texts, p.histories]);
+  const groups = useMemo(() => p.groups ?? groupChanges(p.changes, texts, p.spans), [p.groups, p.changes, texts, p.spans]);
+  const kindTotals = useMemo(() => (p.kinds === undefined ? [] : kindCounts(p.kinds)), [p.kinds]);
+  const filter = p.filter ?? null;
   const words = useMemo(() => {
     const ranges = p.spans.length > 0 ? p.spans.map((s) => ({ session: s.number as number | null, first: s.first, last: s.last })) : [{ session: null, first: 1, last: p.changes.length }];
     return ranges.map((r) => wordsOf(r.session, sessionPieces(p.histories, p.gaps, r.first, r.last)));
@@ -91,6 +100,8 @@ export function Panel(p: PanelProps) {
     <aside className={panel.panel} aria-label={m.sideLabel}>
       <div className={panel.head}>
         <h2 className={panel.title}>{m.panelTitle}</h2>
+        {p.onCopyLink && <button type="button" className={panel.icon} disabled={current === null} title={tm.copyLink} aria-label={tm.copyLink}
+          onClick={(e) => p.onCopyLink?.(e.currentTarget)}><KindIcon name="link" /></button>}
         <button type="button" className={panel.icon} disabled={current === null} aria-pressed={marked}
           title={marked ? pm.removeBookmark : pm.addBookmarkTitle} aria-label={marked ? pm.removeBookmark : pm.addBookmark}
           onClick={() => { if (current !== null) bookmarks.toggle(current); }}>
@@ -126,11 +137,23 @@ export function Panel(p: PanelProps) {
         ))}
       </div>
       <div id="rp-tabpanel" role="tabpanel" aria-labelledby={`rp-tab-${tab}`} className={panel.tabpanel}>
+        {tab === "changes" && kindTotals.length > 1 && p.onFilter && (
+          <div className={panel.filter} role="group" aria-label={km.filterLabel}>
+            {kindTotals.map(({ kind, count }) => (
+              <button key={kind} type="button" data-tone={kind} aria-pressed={filter === kind} aria-label={km.filterButton(kindTitle(kind), count)}
+                onClick={() => p.onFilter?.(filter === kind ? null : kind)}>
+                <KindIcon name={kind} size={16} /><span>{kindTitle(kind)}</span><span className={panel.count}>{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {tab === "changes" && (
-          <PanelChanges groups={groups} texts={texts} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat} />
+          <PanelChanges groups={groups} texts={texts} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
+            kinds={p.kinds} filter={filter} spans={p.spans} chapterOf={p.chapterOf} submitted={p.submitted} />
         )}
         {tab === "words" && <PanelWords sessions={words} n={current} onJump={p.onJump} />}
-        {tab === "sessions" && <PanelSessions spans={p.spans} here={p.session} onlySession={p.onlySession} playing={p.playing} onJump={p.onJumpSession} onPlay={p.onPlaySession} />}
+        {tab === "sessions" && <PanelSessions spans={p.spans} here={p.session} onlySession={p.onlySession} playing={p.playing} onJump={p.onJumpSession} onPlay={p.onPlaySession}
+          kinds={p.kinds} words={words} submitted={p.submitted} total={p.changes.length} />}
         {tab === "bookmarks" && <PanelBookmarks bookmarks={bookmarks} n={current} describe={describe} onJump={p.onJump} />}
       </div>
       {children}

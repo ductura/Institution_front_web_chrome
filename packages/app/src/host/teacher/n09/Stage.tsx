@@ -38,15 +38,16 @@ export function Stage({ stageRef, folio, children, style }: {
             <span className={stageStyles.folioTitle}>{folio.title}</span>
           </p>
         )}
-        {/* Two sheets lie under the one shown, as in the prototype. */}
         <div className={stageStyles.pagewrap}>{children}</div>
       </div>
     </div>
   );
 }
-export function Text({ highlights, nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint }: {
+export function Text({ highlights, onChange, nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint }: {
   /** A click or Enter on a paragraph opens its changes (REP-5); `openHint` says what that does, with the paragraph's number. */
   highlights?: ReadonlyMap<string, Highlight[]> | undefined;
+  /** A difference shows the number of its change; the number moves the replay to it. */
+  onChange?: (change: number) => void;
   onOpenParagraph?: (id: string) => void; openHint?: (id: string) => string;
   nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>;
   origins: ReadonlyMap<string, readonly Origin[] | null>; pasteNow: boolean; sources: readonly unknown[];
@@ -73,7 +74,7 @@ export function Text({ highlights, nodes, touched, edits, origins, pasteNow, sou
   const labels = new Map(nodes.map((node, i) => [node.id, ordered[i] ?? null]));
   let figure = 0;
   const block = (node: DocumentNodeV3) => (
-    <SheetBlock highlights={highlights?.get(node.id)} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={replayRichBlock(node)?.type === "image" ? ++figure : 0} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+    <SheetBlock highlights={highlights?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={replayRichBlock(node)?.type === "image" ? ++figure : 0} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
       focus={touched.has(node.id) ? "on" : "off"}
       {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
       {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />

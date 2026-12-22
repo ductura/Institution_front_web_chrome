@@ -1,0 +1,145 @@
+/* The track (REPRODUKCIJA-IZGLED-2): 19 px of sessions, 4 px of kinds, the dates under them, one invisible slider over all. */
+.track {
+  position: relative;
+  min-width: 0;
+  padding: 7px 0 0;
+}
+
+.bar {
+  position: relative;
+  height: 44px;
+}
+
+.segment {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 100%;
+  border-right: 2px solid var(--rp-bar);
+  container-type: inline-size;
+}
+
+.segment:last-of-type { border-right: 0; }
+
+/* The bar of the session: quiet ahead of the replay, in its own tone behind it. */
+.segment::before,
+.segment > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 19px;
+  background: color-mix(in srgb, var(--shade, var(--rp-s0)) 38%, var(--rp-bar));
+  content: "";
+}
+
+.segment::before { width: 100%; }
+.segment > i { background: var(--shade, var(--rp-s0)); }
+.segment[data-shade="1"] { --shade: var(--rp-s1); }
+.segment[data-shade="2"] { --shade: var(--rp-s2); }
+
+.segment > b {
+  position: absolute;
+  top: 0;
+  left: 7px;
+  color: var(--rp-ink);
+  font: 600 0.75rem/19px var(--rp-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.segment > small {
+  position: absolute;
+  top: 27px;
+  left: 0;
+  color: var(--rp-dim);
+  font: 400 0.75rem/16px var(--rp-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.segment[data-here] > small { color: var(--rp-ink); }
+
+@container (max-width: 92px) { .segment > small { display: none; } }
+@container (max-width: 18px) { .segment > b { display: none; } }
+
+.kinds {
+  position: absolute;
+  top: 21px;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  overflow: visible;
+}
+
+/* A hairline keeps one change visible in a record of thousands. */
+.kinds path {
+  fill: var(--tone);
+  stroke: var(--tone);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.kinds path[data-tone="type"] { stroke: none; }
+.kinds path[data-off] { opacity: 0.18; }
+
+.loop {
+  position: absolute;
+  top: -5px;
+  box-sizing: border-box;
+  min-width: 6px;
+  height: 4px;
+  border: 1px solid var(--rp-ink);
+  border-bottom: 0;
+}
+
+.mark,
+.submitted {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 30px;
+  background: var(--rp-ink);
+}
+
+.submitted {
+  width: 2px;
+  margin-left: -2px;
+}
+
+.head {
+  position: absolute;
+  top: -5px;
+  left: var(--at);
+  width: 3px;
+  height: 33px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--rp-accent);
+}
+
+/* The native slider lies over the whole track, so pointer, keyboard and screen reader use one control. */
+.range {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-thumb { width: 3px; height: 44px; appearance: none; }
+.range::-moz-range-thumb { width: 3px; height: 44px; border: 0; }
+.range:disabled { cursor: default; }
+.track:has(.range:focus-visible) .bar { outline: 2px solid var(--rp-ring); outline-offset: 6px; }
+
+@media (max-width: 900px) {
+  .bar { height: 34px; }
+  .segment > small { display: none; }
+}
+
+@media (forced-colors: active) {
+  .segment::before { border: 1px solid CanvasText; box-sizing: border-box; }
+  .segment > i,
+  .head { forced-color-adjust: none; background: Highlight; }
+}

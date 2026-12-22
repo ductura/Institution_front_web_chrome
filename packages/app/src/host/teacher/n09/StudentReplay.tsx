@@ -12,6 +12,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "./entry";
 import { N09Player } from "./ReplayPage";
+import { usePaperFormat } from "./paper-format";
 import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
@@ -20,13 +21,14 @@ export default function StudentReplay({ documentId, session, target = null, subm
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
+  const paper = usePaperFormat(submitted?.assignmentId);
   let body: ReactNode;
   if (outcome.kind === "loading") body = <PageState kind="loading" label={t.loading} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
       ? <PageState kind="empty" text={t.empty} />
-      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
+      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} paper={paper} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
   } else if (outcome.kind === "unavailable") {
     body = <PageState kind="error" text={`${t.unavailable} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;

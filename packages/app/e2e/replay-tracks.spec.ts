@@ -22,6 +22,9 @@ for (const role of ["student", "teacher"] as const) {
     const player = page.locator("[data-rp-window]");
     await expect(player).toBeVisible();
     await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("2");
+    // The session picker stands with the rows of the sessions, opened from the settings at every width.
+    await player.getByRole("button", {name:"Postavke reprodukcije", exact:true}).tap();
+    await player.getByRole("dialog", {name:"Postavke reprodukcije", exact:true}).getByRole("button", {name:"Prikaži", exact:true}).tap();
     await player.getByLabel("Prijeđi na sesiju").selectOption("3");
     await player.getByRole("button", {name:"Zatvori", exact:true}).first().tap();
     await expect(player).toBeHidden();

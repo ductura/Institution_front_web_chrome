@@ -15,6 +15,7 @@ import type { ReplayTarget } from "./entry";
 import { replayStart } from "./start";
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
+import { closeSettings, openSettings, setMode, switchOf } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -67,8 +68,8 @@ const jumpSelect =(host: HTMLElement) => [...host.querySelectorAll("label")].fin
 describe("N09Player mobile and desktop controls", () => {
   it("keeps the pause switch named when the compact layout hides its visible words", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 2 });
-    const control = pop(host).querySelector<HTMLInputElement>('input[role="switch"]')!;
-    const words = control.parentElement!.querySelector<HTMLElement>("span:last-child")!;
+    const control = switchOf(openSettings(pop(host)), m.pauseAtMarks);
+    const words = control.parentElement!.querySelector<HTMLElement>("span")!;
     expect(words.textContent).toBe(m.pauseAtMarks);
     words.style.display = "none";
     axe.setup(document);
@@ -92,6 +93,8 @@ describe("N09Player mobile and desktop controls", () => {
     const host = await mount(SESSIONS, { kind: "step", index: 1 });
     const deck = pop(host);
     const levels = deck.querySelector<HTMLSelectElement>('[aria-label="Razina prikaza"]')!;
+    // The rows of the sessions stand under the track once they are asked for.
+    act(() => deck.querySelector<HTMLButtonElement>("[aria-controls=rp-lanes]")!.click());
     const bars = () => deck.querySelectorAll<HTMLButtonElement>("[data-rp-v5] button[title]");
     expect(bars()).toHaveLength(2);
     for (const bar of bars()) expect(bar.getAttribute("aria-label")).toContain(bar.textContent);
@@ -147,20 +150,18 @@ describe("N09Player mobile and desktop controls", () => {
     expect(peek.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("shares the pause preference with the mobile settings and restores focus on close", async () => {
+  it("keeps the pause preference of the settings between openings and restores focus on close", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 2 });
     const deck = pop(host);
     const open = deck.querySelector<HTMLButtonElement>(`button[aria-label="${m.options}"]`)!;
-    act(() => open.click());
-    const modal = deck.querySelector("#rp-legend")!;
-    const pause = modal.querySelector<HTMLInputElement>("input")!;
-    const control = deck.querySelector<HTMLInputElement>("input[role=switch]")!;
-    const before = control.checked;
-    act(() => pause.click());
-    expect(control.checked).toBe(!before);
-    act(() => modal.querySelector("button")!.click());
+    let modal = openSettings(deck);
+    const before = switchOf(modal, m.pauseAtMarks).checked;
+    act(() => switchOf(modal, m.pauseAtMarks).click());
+    closeSettings(modal);
     expect(deck.querySelector("#rp-legend")).toBeNull();
     expect(document.activeElement).toBe(open);
+    modal = openSettings(deck);
+    expect(switchOf(modal, m.pauseAtMarks).checked).toBe(!before);
   });
 });
 
@@ -471,16 +472,19 @@ it("pauses and resumes on the same touch button despite compatibility clicks", a
 
 it("changes playback pace without seeking or restarting", async () => {
   const host = await mount(SESSIONS, { kind: "step", index: 1 });
-  const mode = pop(host).querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!;
-  expect(mode.value).toBe("smart");
+  const settings = openSettings(pop(host));
+  expect(settings.querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!.value).toBe("smart");
+  closeSettings(settings);
   vi.useFakeTimers();
   try {
-    choose(mode, "steady");
+    setMode(pop(host), "steady");
     act(() => pop(host).querySelector<HTMLButtonElement>("[data-play]")!.click());
     act(() => { vi.advanceTimersByTime(20); });
     expect(shown(host)).toBe(m.sliderValue(1, 3));
-    choose(mode, "brief");
+    setMode(pop(host), "brief");
     expect(shown(host)).toBe(m.sliderValue(1, 3));
+    // The settings are a dialog, so opening them pauses; playback goes on from the same change.
+    act(() => pop(host).querySelector<HTMLButtonElement>("[data-play]")!.click());
     act(() => { vi.advanceTimersByTime(20); });
     expect(shown(host)).toBe(m.sliderValue(3, 3));
   } finally { vi.useRealTimers(); }

@@ -1,24 +1,31 @@
 "use client";
 
-// REP-3: the "Promjene" tab of the right panel. A list of grouped changes with a pin for each kind, the one the replay stands
-// in opened as a card with its difference and its two actions. A long list is windowed: only the rows in view are drawn.
+// The "Promjene" tab of the right panel (REP-3, look of REPRODUKCIJA-IZGLED-2): flat rows by session and by chapter, each with
+// the icon, the colour and the word of its kind. The row the replay stands in opens in place with its difference and its two
+// actions. A long list is windowed: only the rows in view are drawn.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { PanelIcon, type PanelIconName } from "./panel-icons";
+import { KindIcon } from "./KindIcon";
+import { lookOfPin, type LookKind } from "./kinds";
+import { kindMessages as km } from "./messages.hr";
+import { sessionDate, type SessionSpan } from "./model";
+import { PanelIcon } from "./panel-icons";
 import { excerpt, groupIndexAt, insertedUpTo, lastChars, type ChangeGroup, type PinKind } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
 
 /** Up to this many groups the whole list is drawn; above it only the window. */
 export const WINDOW_ABOVE = 80;
+/** The heights the windowed list counts with; the stylesheet gives the rows the same ones. */
 const ROW = 64;
+const SESSION = 44;
+const CHAPTER = 34;
 const OVERSCAN = 8;
 const VIEW_FALLBACK = 600;
 const PHRASE = 62;
 const LONG = 240;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
-const ICON: Record<PinKind, PanelIconName> = { type: "type", studio: "paste", paste: "paste", delete: "delete", replace: "replace", format: "format" };
 export const groupTitle = (kind: PinKind): string => TITLE[kind];
 const marked = (kind: PinKind): boolean => kind === "paste" || kind === "delete" || kind === "replace";
 
@@ -32,11 +39,57 @@ export type ChangesProps = {
   onPeek: (on: boolean) => void;
   onJump: (index: number) => void;
   onRepeat: (group: ChangeGroup) => void;
+  /** The kind a change is shown as; without it a row takes the kind the list groups by. */
+  kinds?: ReadonlyMap<number, LookKind> | undefined; filter?: LookKind | null | undefined;
+  spans?: readonly SessionSpan[] | undefined;
+  /** The chapter a paragraph of the final document stands in, or null for a paragraph that is no longer in it. */
+  chapterOf?: ((blockId: string) => string | null) | undefined;
+  /** The number of the submitted version the record is pinned to and ends with. */
+  submitted?: number | null | undefined;
 };
 
+type Item =
+  | { type: "session"; span: SessionSpan | null; number: number }
+  | { type: "chapter"; label: string }
+  | { type: "change"; g: ChangeGroup; at: number }
+  | { type: "submitted"; revision: number };
+const HEIGHT: Record<Item["type"], number> = { session: SESSION, chapter: CHAPTER, change: ROW, submitted: ROW };
+
+/** The rows in order: a session's head, then a chapter's name wherever the writing moved to another chapter. */
+function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], chapterOf: ChangesProps["chapterOf"], submitted: number | null): Item[] {
+  const items: Item[] = [];
+  const bySession = new Map(spans.map((s) => [s.number, s] as const));
+  let session: number | null = null;
+  let chapter: string | null = null;
+  groups.forEach((g, at) => {
+    if (g.session !== session) {
+      session = g.session;
+      chapter = null;
+      if (session !== null) items.push({ type: "session", number: session, span: bySession.get(session) ?? null });
+    }
+    if (chapterOf !== undefined && g.blockId !== null) {
+      const label = chapterOf(g.blockId) ?? km.notInFinal;
+      if (label !== chapter) { chapter = label; items.push({ type: "chapter", label }); }
+    }
+    items.push({ type: "change", g, at });
+  });
+  if (submitted !== null) items.push({ type: "submitted", revision: submitted });
+  return items;
+}
+
 export function PanelChanges(props: ChangesProps) {
-  const { groups, current } = props;
+  const { current, filter = null, kinds, spans, chapterOf, submitted = null } = props;
+  const groups = useMemo(() => (filter === null ? props.groups
+    : props.groups.filter((g) => (kinds?.get(g.first) ?? lookOfPin(g.kind)) === filter)), [props.groups, kinds, filter]);
   const at = groupIndexAt(groups, current);
+  const items = useMemo(() => itemsOf(groups, spans ?? [], chapterOf, submitted), [groups, spans, chapterOf, submitted]);
+  /** Where each row starts, counted with the fixed heights, and the whole height last. */
+  const tops = useMemo(() => {
+    const out = [0];
+    for (const item of items) out.push(out[out.length - 1]! + HEIGHT[item.type]);
+    return out;
+  }, [items]);
+  const itemAt = useMemo(() => items.findIndex((item) => item.type === "change" && item.at === at), [items, at]);
   const boxRef = useRef<HTMLDivElement>(null);
   const manual = useRef(false);
   const [scrollTop, setScrollTop] = useState(0);
@@ -54,13 +107,17 @@ export function PanelChanges(props: ChangesProps) {
   };
 
   const range = useMemo(() => {
-    if (!windowed) return { from: 0, to: groups.length };
-    const adjusted = at >= 0 && scrollTop > at * ROW + extra ? scrollTop - extra : scrollTop;
-    const from = Math.max(0, Math.floor(adjusted / ROW) - OVERSCAN);
-    return { from, to: Math.min(groups.length, from + Math.ceil(view / ROW) + OVERSCAN * 2) };
-  }, [windowed, groups.length, scrollTop, view, at, extra]);
+    if (!windowed) return { from: 0, to: items.length };
+    const adjusted = itemAt >= 0 && scrollTop > tops[itemAt]! + extra ? scrollTop - extra : scrollTop;
+    // The last row that starts at or above the top of the view.
+    let lo = 0;
+    let hi = items.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (tops[mid + 1]! <= adjusted) lo = mid + 1; else hi = mid; }
+    const from = Math.max(0, lo - OVERSCAN);
+    return { from, to: Math.min(items.length, from + Math.ceil(view / CHAPTER) + OVERSCAN * 2) };
+  }, [windowed, items.length, tops, scrollTop, view, itemAt, extra]);
 
-  // The card of the current entry measures itself, so the spacers around the window stay true to the list's height.
+  // The row of the current entry measures itself, so the spacers around the window stay true to the list's height.
   const cardRef = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const h = cardRef.current?.offsetHeight ?? 0;
@@ -70,45 +127,70 @@ export function PanelChanges(props: ChangesProps) {
   // The list follows the writing by itself, until the reader moves it by hand (a new tab starts it again).
   useEffect(() => {
     const box = boxRef.current;
-    if (box === null || manual.current || at < 0 || box.clientHeight === 0) return;
-    const rowAt = windowed ? at * ROW : (cardRef.current?.offsetTop ?? at * ROW);
+    if (box === null || manual.current || itemAt < 0 || box.clientHeight === 0) return;
+    const rowAt = windowed ? tops[itemAt]! : (cardRef.current?.offsetTop ?? tops[itemAt]!);
     box.scrollTop = Math.max(0, rowAt - (box.clientHeight - ROW) / 2);
-  }, [at, windowed]);
+  }, [itemAt, windowed, tops]);
 
-  if (groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;
+  if (props.groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;
 
-  const topSpace = range.from * ROW + (at >= 0 && at < range.from ? extra : 0);
-  const bottomSpace = (groups.length - range.to) * ROW + (at >= range.to ? extra : 0);
-  const rows = groups.slice(range.from, range.to);
+  // The head of the session the window starts in stays in the page, so it keeps standing at the top of the list.
+  let head = range.from;
+  while (head > 0 && items[head]?.type !== "session") head--;
+  const kept = head < range.from && items[head]?.type === "session" ? items[head]! : null;
+  const topSpace = tops[range.from]! + (itemAt >= 0 && itemAt < range.from ? extra : 0) - (kept === null ? 0 : SESSION);
+  const bottomSpace = tops[items.length]! - tops[range.to]! + (itemAt >= range.to ? extra : 0);
+  const rows = items.slice(range.from, range.to);
+
+  const draw = (item: Item, key: string) => {
+    if (item.type === "session") return (
+      <li key={key} className={panel.sessionHead}>
+        <strong>{pm.session(item.number)}</strong>{item.span !== null && <span>{sessionDate(item.span.startedAt)}</span>}
+      </li>
+    );
+    if (item.type === "chapter") return <li key={key} className={panel.chapter}>{item.label}</li>;
+    if (item.type === "submitted") return (
+      <li key={key} className={`${panel.entry} ${panel.sent}`}>
+        <span className={panel.pin}><KindIcon name="send" /></span>
+        <div className={panel.entryBody}><strong>{km.submitted(item.revision)}</strong><p className={panel.preview}>{km.submittedNote}</p></div>
+      </li>
+    );
+    const { g } = item;
+    const here = item.at === at;
+    const look = kinds?.get(g.first) ?? lookOfPin(g.kind);
+    const where = [pm.paragraph(ordinalOf(g)), ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
+    const title = g.annotation ?? km.title[look];
+    const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
+    const removedOnly = g.inserted.trim() === "";
+    const phrase = excerpt(removedOnly ? g.removed : g.inserted, PHRASE);
+    return (
+      <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : ""}`} data-kind={look} data-tone={look}>
+        <span className={panel.pin} aria-hidden="true"><KindIcon name={look} /></span>
+        <div className={panel.entryBody}>
+          <button type="button" className={panel.go} aria-current={here ? "step" : undefined}
+            aria-description={pm.entryName(title, where, g.first, g.last)}
+            onClick={() => props.onJump(g.first)}>
+            <span className={panel.ename}><strong>{title}</strong>{" "}<small className={here ? undefined : panel.quiet}>{where}</small></span>{" "}
+            <span className={panel.number}>{number}</span>
+          </button>
+          {here && current !== null ? <Detail {...props} g={g} n={current} />
+            : phrase !== "" && <p className={panel.preview}>{removedOnly ? <del>{phrase}</del> : phrase}</p>}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div ref={boxRef} className={panel.listBox} role="region" aria-label={pm.listLabel} tabIndex={0}
       onScroll={(e) => { if (windowed) setScrollTop(e.currentTarget.scrollTop); }}
       onWheel={() => { manual.current = true; }} onTouchMove={() => { manual.current = true; }}>
-      {topSpace > 0 && <div aria-hidden="true" style={{ height: topSpace }} />}
+      {filter !== null && at < 0 && current !== null && <p className={panel.lead}>{km.filterEmpty}</p>}
       <ol className={panel.entries}>
-        {rows.map((g, i) => {
-          const here = range.from + i === at;
-          const where = [pm.paragraph(ordinalOf(g)), ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
-          const title = g.annotation ?? TITLE[g.kind];
-          const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
-          return (
-            <li key={g.first} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : ""}`} data-kind={g.kind}>
-              <span className={panel.pin} aria-hidden="true"><PanelIcon name={ICON[g.kind]} /></span>
-              <div className={panel.entryBody}>
-                <button type="button" className={panel.go} aria-current={here ? "step" : undefined}
-                  aria-description={pm.entryName(title, where, g.first, g.last)}
-                  onClick={() => props.onJump(g.first)}>
-                  <span className={panel.ename}><strong>{title}</strong>{" "}<small>{where}</small></span>{" "}
-                  <span className={panel.number}>{number}</span>
-                </button>
-                {here && current !== null && <Detail g={g} n={current} {...props} />}
-              </div>
-            </li>
-          );
-        })}
+        {kept !== null && draw(kept, "kept")}
+        {topSpace > 0 && <li aria-hidden="true" style={{ height: topSpace }} />}
+        {rows.map((item, i) => draw(item, item.type === "change" ? `c${item.g.first}` : `${item.type}${range.from + i}`))}
+        {bottomSpace > 0 && <li aria-hidden="true" style={{ height: bottomSpace }} />}
       </ol>
-      {bottomSpace > 0 && <div aria-hidden="true" style={{ height: bottomSpace }} />}
     </div>
   );
 }
