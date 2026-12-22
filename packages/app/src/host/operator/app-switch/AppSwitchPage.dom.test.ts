@@ -74,12 +74,12 @@ const audit = async () => {
 
 describe("Prekidač aplikacije (OPER-PREKIDAC)", () => {
   it("opens for the operator alone: not the faculty's administrator, a teacher, a student or an account without a kind", () => {
-    expect(resolve(APP_SWITCH, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: APP_SWITCH, current: APP_SWITCH } });
-    expect(resolve(APP_SWITCH, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path: APP_SWITCH } });
-    for (const [role, accounts] of [["admin", ["institution_admin"]], ["teacher", ["teacher"]], ["student", ["student"]], [null, []]] as const) {
+    expect(resolve(APP_SWITCH, null, ["operator"])).toMatchObject({ kind: "page", page: { path: APP_SWITCH, current: APP_SWITCH } });
+    expect(resolve(APP_SWITCH, "teacher", ["teacher", "operator"])).toMatchObject({ kind: "page", page: { path: APP_SWITCH } });
+    for (const [role, accounts] of [["admin", ["institution_admin"]], ["teacher", ["teacher"]], ["student", ["student"]], [null, ["network_engineer"]], [null, ["app_admin"]], [null, []]] as const) {
       expect(resolve(APP_SWITCH, role, accounts)).toEqual({ kind: "redirect", to: NO_ACCESS });
     }
-    expect(barFor(APP_SWITCH, null, ["network_engineer"])).toBe("operator");
+    expect(barFor(APP_SWITCH, null, ["operator"])).toBe("operator");
   });
 
   it("shows the state in words, the users' message and the changes newest first", async () => {

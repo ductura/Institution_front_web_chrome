@@ -64,9 +64,9 @@ const lastParagraph = (page: Page) => page.locator('.ProseMirror[contenteditable
 const bar = (page: Page) => page.locator("[data-table-bar]");
 const tableRows = (page: Page) => page.locator('[data-atom="table"]').first().locator("tr");
 
-/** Umetni, Fusnota in the empty last paragraph of the work. */
-async function insertNote(page: Page, text: string) {
-  await lastParagraph(page).click();
+/** Umetni, Fusnota at the requested paragraph (defaults to the empty last paragraph). */
+async function insertNote(page: Page, text: string, paragraph = lastParagraph(page)) {
+  await paragraph.click();
   await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
@@ -183,4 +183,43 @@ test("Ctrl+Z undoes body text, a footnote and a table in reverse order, and each
   await expect(marks(page)).toHaveCount(0);
   await expect(notesList(page)).toHaveCount(0);
   await expect(tableRows(page)).toHaveCount(rowsBefore);
+});
+
+test.describe("touch return from the sheet footnotes", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("returns to the exact marker and keeps it visible through rotation", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const editor = await openWork(page);
+    const firstParagraph = editor.locator(":scope > p").first();
+    await insertNote(page, FIRST_NOTE, firstParagraph);
+    await insertNote(page, SECOND_NOTE);
+    const first = firstParagraph.locator("[data-footnote]");
+    const second = lastParagraph(page).locator("[data-footnote]");
+    await expect(first).toHaveAttribute("data-text", FIRST_NOTE);
+    await expect(second).toHaveAttribute("data-text", SECOND_NOTE);
+
+    const list = notesList(page);
+    // The sheet projects notes on a post-typing pause; both must be in the same list.
+    await expect(list).toContainText(FIRST_NOTE);
+    await expect(list).toContainText(SECOND_NOTE);
+    const body = await editor.innerText();
+    await list.getByRole("button", { name: "Vrati se na bilješku 1 u tekstu" }).tap();
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport();
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport();
+    await list.getByRole("button", { name: "Vrati se na bilješku 2 u tekstu" }).tap();
+    await expect(second).toBeFocused();
+    await expect(second).toBeInViewport();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(second).toBeFocused();
+    await expect(second).toBeInViewport();
+    await expect(editor).toHaveText(body, { useInnerText: true });
+    await expect(first).toHaveAttribute("data-text", FIRST_NOTE);
+    await expect(second).toHaveAttribute("data-text", SECOND_NOTE);
+  });
 });
