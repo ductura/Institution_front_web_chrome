@@ -575,10 +575,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [documentId, editor, toast]);
   useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
-  // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
   // DIKTAT-GOVOR-WEB-LOGIKA: null (no item, no command) unless our server offers dictation for this work.
   const dictation = useDictation({ editor, documentId, writable: writeOk, say: toast });
   useToolbarActionRequest("dictate", () => dictation?.toggle(), dictation !== null && !dictation.disabled);
+  // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
   useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-OGL-3b: "Izmjene od zadnje predaje" and "Stil citiranja" in Svi alati open the dialogs of the View menu.
   useToolbarActionRequest("diff", () => setDialog("diff"), Boolean(documentId));
