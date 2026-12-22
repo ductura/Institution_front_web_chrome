@@ -55,7 +55,7 @@ export const CLIENT_STEPS = ["Typecheck of src/client", "Tests of src/client"];
 export const markerName = (tree) => `stablo-${tree}`;
 const SHA = /^[0-9a-f]{40}$/;
 
-/** The jobs of a group: "app" holds "app (1/6)" ..., "sistem" holds "sistem / sistem"; "ui-baselines" is not "ui". */
+/** The jobs of a group: "app" holds "app (1/6)" ..., "sistem" holds "sistem / sistem (1/3)" ...; "ui-baselines" is not "ui". */
 export function jobsOfGroup(jobs, group) {
   return jobs.filter((j) => j.name === group || j.name.startsWith(`${group} (`) || j.name.startsWith(`${group} / `));
 }

@@ -21,9 +21,10 @@
  *     new text (`attr_identity`). The same covers Backspace into an empty
  *     block in front of one with text (Undo of the first rewrite): the
  *     empty block is removed;
- *   - blocks put in at the start of a block (Undo of the second): written
- *     as the new blocks in front of it and the text of the last at its
- *     start (`attr_identity`);
+ *   - blocks put in at the start of a block (Undo of the second, a paste):
+ *     written as the new blocks in front of it and the text of the last at its
+ *     start (`attr_identity`), then its type change if the last is of another
+ *     kind (paragraphs pasted in front of a heading);
  *   - a selection of whole blocks from the start of the document, replaced
  *     (Ctrl+A, then Backspace, typing or pasting): written as the new blocks
  *     in front, then the removal of the old ones (not canonical otherwise);
@@ -40,13 +41,14 @@
  */
 
 import { Slice, type Node as PmNode, type ResolvedPos, type Schema } from "@tiptap/pm/model";
+import { Step } from "@tiptap/pm/transform";
 
 type Json = Record<string, unknown>;
-type BlockJson = { type: string; attrs: Record<string, unknown>; content?: unknown[] };
+export type BlockJson = { type: string; attrs: Record<string, unknown>; content?: unknown[] };
 type SliceJson = { content: BlockJson[]; openStart?: number; openEnd?: number };
 
 /** Thrown when a step cannot be written; the caller refuses the change. */
-class UnwritableStep extends Error {}
+export class UnwritableStep extends Error {}
 
 /**
  * The text block a position lies in. In v1 to v3 that is a child of the
@@ -55,7 +57,7 @@ class UnwritableStep extends Error {}
 const blockAt = ($pos: ResolvedPos): PmNode | null => ($pos.depth >= 1 && $pos.parent.isTextblock ? $pos.parent : null);
 
 /** The block's markup as a slice writes it: type and attributes, no content. */
-const markup = (block: PmNode, nodeId: unknown): BlockJson =>
+export const markup = (block: PmNode, nodeId: unknown): BlockJson =>
   block.type.create({ ...block.attrs, nodeId }).toJSON() as BlockJson;
 
 /** Same type and level; the id is not compared. */
@@ -76,10 +78,10 @@ const sizeOf = (blocks: readonly BlockJson[], schema: Schema) =>
   blocks.reduce((sum, item) => sum + schema.nodeFromJSON(item).nodeSize, 0);
 
 /** The blocks as new ones: none keeps an id it carried in. */
-const asNew = (blocks: readonly BlockJson[]): BlockJson[] =>
+export const asNew = (blocks: readonly BlockJson[]): BlockJson[] =>
   blocks.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
 
-const replaceStep = (from: number, to: number, slice?: SliceJson): Json => ({ stepType: "replace", from, to, ...(slice && { slice }) });
+export const replaceStep = (from: number, to: number, slice?: SliceJson): Json => ({ stepType: "replace", from, to, ...(slice && { slice }) });
 
 /**
  * A slice of blocks, not of inline content. An inline slice can start with an inline atom (a citation put in
@@ -279,6 +281,15 @@ export function lastBlockSteps(doc: PmNode, step: Json, next: Json, lastId: unkn
   return null;
 }
 
+/** The step that gives `block`, now at `pos` with content of `size`, the kind `to` and leaves it its id; none if it has it. */
+export function typeChange(block: PmNode, to: BlockJson, pos: number, size: number): Json[] {
+  const { schema } = block.type;
+  const wrapper = { type: to.type, attrs: { ...to.attrs, nodeId: block.attrs.nodeId } };
+  if (schema.nodeFromJSON(wrapper).sameMarkup(block)) return [];
+  const [gapFrom, gapTo] = [pos + 1, pos + 1 + size];
+  return [{ stepType: "replaceAround", from: pos, to: gapTo + 1, gapFrom, gapTo, insert: 1, slice: { content: [wrapper] }, structure: true }];
+}
+
 /** `replaceAround` keeps the block it wraps, id included: the wrapper carries that id. */
 function aroundWithId(doc: PmNode, json: Json): Json {
   const block = doc.nodeAt(json.from as number);
@@ -321,7 +332,7 @@ function enterAtStart($from: ResolvedPos, to: number, slice: SliceJson | undefin
  *     the end of the change, and the emptied front is removed;
  *   - between atom blocks, or behind the last one, of an empty code block put in for it and removed.
  */
-function insertBlocks(doc: PmNode, at: number, blocks: BlockJson[]): Json[] {
+export function insertBlocks(doc: PmNode, at: number, blocks: BlockJson[]): Json[] {
   const { schema } = doc.type;
   if (at === 0 || blocks.every((item) => isWhole(item, schema))) return [replaceStep(at, at, { content: blocks })];
   const split = (pos: number, content: BlockJson[]): Json => {
@@ -372,11 +383,17 @@ function blocksAtBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJs
     return replaceBlocks(doc, $from.before(), $from.after(), items);
   }
   const last = items.pop()!;
-  if (!sameKind(last, block)) return null;
+  if (!doc.type.schema.nodes[last.type]?.isTextblock) return null;
   const steps: Json[] = $to.pos > $from.pos ? [{ stepType: "replace", from: $from.pos, to: $to.pos }] : [];
   steps.push(...insertBlocks(doc, $from.before(), items));
   const start = $from.pos + sizeOf(items, doc.type.schema);
   if (last.content) steps.push({ stepType: "replace", from: start, to: start, slice: { content: last.content } });
+  // The text takes the kind of the last new block (a paragraph pasted in front of a heading).
+  const size = block.content.size - ($to.pos - $from.pos) + (last.content ? sizeOf([last], doc.type.schema) - 2 : 0);
+  // With no text block in front the text went to a new block, which has no id until the end of the change.
+  const held = steps.reduce((now, step) => Step.fromJSON(doc.type.schema, step).apply(now).doc ?? now, doc).nodeAt(start - 1);
+  if (!held) throw new UnwritableStep();
+  steps.push(...typeChange(held, last, start - 1, size));
   return steps;
 }
 
@@ -417,6 +434,9 @@ function fromBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson |
   if ($to.parentOffset > 0) steps.push({ stepType: "replace", from: $to.start(), to: $to.pos });
   steps.push({ stepType: "replace", from: start, to: $to.before() });
   if (slice) steps.push({ stepType: "replace", from: start + 1, to: start + 1, slice });
+  // The text takes the kind of the first block (a heading and the start of the paragraph below it, removed).
+  const size = last.content.size - $to.parentOffset + (slice ? Slice.fromJSON($from.doc.type.schema, slice).size : 0);
+  steps.push(...typeChange(last, markup(blockAt($from)!, null), start, size));
   return steps;
 }
 

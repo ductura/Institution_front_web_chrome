@@ -46,6 +46,27 @@ describe("SheetLiteratureView", () => {
     expect(html).toContain("Brojevi idu redom kojim se izvori prvi put spominju.");
   });
 
+  it("never names FPZG as the style when the institution's style is unknown, unread or still loading", () => {
+    const reads = [
+      [{ kind: "fallback", id: "fpzg", style: citationStyleOf("fpzg")! }, citationStyleText.unavailableStyle],
+      [{ kind: "error" }, citationStyleText.readFailed],
+      [{ kind: "loading" }, citationStyleText.loading],
+    ] as const;
+    for (const [read, why] of reads) {
+      const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources, cite("s-Prvi")), shown: effectiveStyle(read) }));
+      expect(html, read.kind).toContain(why);
+      expect(html, read.kind).not.toContain("stil: FPZG");
+    }
+  });
+
+  it("an institution with APA gets APA entries under its own name", () => {
+    const shown = effectiveStyle({ kind: "style", id: "apa", style: citationStyleOf("apa")! });
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources, cite("s-Prvi")), shown }));
+    expect(html).toContain("stil: APA.");
+    expect(html).toContain("Babić");
+    expect(html).not.toContain("FPZG");
+  });
+
   it("the footnote system adds the numbered notes above Literatura", () => {
     const shown = effectiveStyle({ kind: "footnote", style: citationStyleOf("fpzg")! });
     const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

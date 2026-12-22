@@ -60,10 +60,11 @@ describe("LM-POPRAVI-ADMIN-WEB-LOGIKA", () => {
     await act(async () => { button("Uključi: Fakultet B").click(); });
     await settle();
     expect(state("fakultet-b")).toBe("false");
-    expect(host!.textContent).toContain(t.unconfirmed);
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe(t.unconfirmed);
+    expect(host!.querySelector('[role="status"]')?.textContent).toBe("");
     await act(async () => { button("Uključi: Fakultet B").click(); });
     await settle();
-    expect(host!.textContent).toContain(t.refused.forbidden);
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe(t.refused.forbidden);
     expect(state("fakultet-b")).toBe("false");
   });
   it("shows refused and unavailable reads as such", async () => {

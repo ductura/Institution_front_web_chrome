@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NO_ACCESS, OPERATOR_TOOLS, PAGES, resolve } from "../../../routes";
 import { parseRunAnswer, parseTools } from "./contract";
 import { list, OLD_RUN, result, run, runAnswer } from "./fixtures";
-import { readList, readRun, RUN_BODY, serverToolsSource } from "./read";
+import { readList, readRun, readTools, RUN_BODY, runTool } from "./read";
 import { resultRows, trailRow } from "./view";
 
 describe("alati: katalog i trag", () => {
@@ -38,10 +38,42 @@ describe("alati: katalog i trag", () => {
     expect(readList({ status: 501, body: {} })).toEqual({ kind: "not_offered" });
     expect(readList({ status: 200, body: list([]) })).toMatchObject({ kind: "ready", data: { runs: [] } });
   });
+});
 
-  it("dok ruta nije u izvatku ugovora, stranica ništa ne šalje i kaže da alati nisu ponuđeni", async () => {
-    await expect(serverToolsSource.list()).resolves.toEqual({ kind: "not_offered" });
-    await expect(serverToolsSource.run("cache_clear")).resolves.toEqual({ kind: "refused", reason: "not_offered" });
+/** A transport that answers every request with `answer` and records it. */
+function transport(answer: () => Response | Promise<Response>) {
+  const seen: { method: string; path: string; body: unknown }[] = [];
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    seen.push({ method: init?.method ?? "GET", path: url.pathname, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) });
+    return answer();
+  }) as typeof fetch;
+  return { seen, options: { baseUrl: "http://localhost", fetchImpl } };
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const refusal = (status: number, code: string) => () => json({ code }, status);
+
+describe("alati: zajednički klijent (/api/v1)", () => {
+  it("čita popis s poslužitelja", async () => {
+    const { seen, options } = transport(() => json(list()));
+    expect(await readTools(options)).toMatchObject({ kind: "ready", data: { runs: [{ runId: OLD_RUN.runId }] } });
+    expect(seen).toEqual([{ method: "GET", path: "/api/v1/network-tools", body: undefined }]);
+  });
+
+  it("odbijanje, nepostojeća ruta, odgovor izvan ugovora i prekid veze nisu prazan popis", async () => {
+    expect(await readTools(transport(refusal(403, "forbidden")).options)).toEqual({ kind: "forbidden" });
+    expect(await readTools(transport(refusal(404, "not_found")).options)).toEqual({ kind: "not_offered" });
+    expect(await readTools(transport(refusal(503, "unavailable")).options)).toEqual({ kind: "unavailable" });
+    expect(await readTools(transport(() => json({ tools: [], runs: [], truncated: false })).options)).toEqual({ kind: "unavailable" });
+    expect(await readTools(transport(() => Promise.reject(new TypeError("offline"))).options)).toEqual({ kind: "unavailable" });
+  });
+
+  it("pokreće alat potvrdom, a prekid veze ostaje nepotvrđen", async () => {
+    const { seen, options } = transport(() => json(runAnswer("cache_clear")));
+    expect(await runTool("cache_clear", options)).toMatchObject({ kind: "confirmed", data: { run: { tool: "cache_clear" } } });
+    expect(seen).toEqual([{ method: "POST", path: "/api/v1/network-tools/cache_clear/runs", body: { confirm: true } }]);
+    expect(await runTool("cache_clear", transport(() => Promise.reject(new TypeError("offline"))).options)).toEqual({ kind: "unconfirmed" });
+    expect(await runTool("cache_clear", transport(refusal(503, "unavailable")).options)).toEqual({ kind: "refused", reason: "failed" });
   });
 });
 

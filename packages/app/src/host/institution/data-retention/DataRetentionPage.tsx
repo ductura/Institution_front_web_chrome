@@ -60,16 +60,18 @@ function useHolds() {
   }, [read]);
   useEffect(load, [load]);
 
-  const act = async (call: () => Promise<LegalHoldActionOutcome>, done: string, denied: string = t.errors.forbidden) => {
+  const act = async (call: () => Promise<LegalHoldActionOutcome>, done: string, unconfirmed: string, denied: string = t.errors.forbidden) => {
     setBusy(true);
     setActionError(undefined);
     setNote("");
     const out = await call();
     if (out.kind === "ok") setNote(done);
-    else setActionError(out.kind === "denied" ? denied : say(out.kind));
-    // A stale answer means the list is out of date; an ok answer changed it. Read it again either way.
-    if (out.kind === "ok" || out.kind === "stale") await read();
+    else setActionError(out.kind === "denied" ? denied : out.kind === "unavailable" ? unconfirmed : say(out.kind));
+    // A stale answer means the list is out of date, an ok answer changed it and an unknown one may have: read it again.
+    if (out.kind === "ok" || out.kind === "stale" || out.kind === "unavailable") await read();
     setBusy(false);
+    // For LegalHolds.onPlace: whether the entry was saved. The form keeps the entry until it hears true.
+    return out.kind === "ok";
   };
   // The read keeps the instant; it is written in the person's region only here, so a change of region shows at once.
   const state = useMemo<LegalHoldsState>(
@@ -78,8 +80,8 @@ function useHolds() {
   );
   return {
     state, busy, actionError, note, load,
-    place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void act(() => placeLegalHold(input), holdLabels.placed),
-    release: (id: string, reason: string) => void act(() => releaseLegalHold(id, reason), holdLabels.released, t.errors.releaseForbidden),
+    place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => act(() => placeLegalHold(input), holdLabels.placed, t.errors.placeUnconfirmed),
+    release: (id: string, reason: string) => void act(() => releaseLegalHold(id, reason), holdLabels.released, t.errors.releaseUnconfirmed, t.errors.releaseForbidden),
   };
 }
 
