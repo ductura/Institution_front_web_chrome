@@ -231,7 +231,8 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
               : <p className="note" role="alert" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>)}
             {shown.length === 0 && <p className="note" role="status">{text.noMatch}</p>}
             {skupno !== undefined && shown.length > 0 && (
-              <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={chosenAssignment === "" ? null : chosenAssignment} port={skupno}>
+              <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={chosenAssignment === "" ? null : chosenAssignment} port={skupno}
+                workHref={(doc) => appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>
                 <Select label={bulkText.assignmentLabel} placeholder={bulkText.noAssignment} value={chosenAssignment}
                   onChange={(event) => setBulkAssignment(event.target.value)}
                   options={[...assignments].map(([value, label]) => ({ value, label }))} />

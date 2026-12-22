@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { enroll } = vi.hoisted(() => ({ enroll: vi.fn() }));
 vi.mock("./enroll.ts", () => ({ enroll }));
 
-import { extractEnrolCode } from "./code";
+import { extractEnrolCode } from "../../shared/enrol-code";
 import EnrolForm from "./EnrolForm";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

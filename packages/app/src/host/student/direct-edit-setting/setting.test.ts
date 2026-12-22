@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { DirectEditView } from "./DirectEditSetting";
-import { fakeDirectEditPort } from "./fake-port";
-import { directEditSettingMessages as text } from "./messages.hr";
-import { afterChange, changeDirectEdit, type DirectEditWrite, type SettingShown } from "./model";
+import { fakeDirectEditPort } from "../../shared/direct-edit-setting/fake-port";
+import { directEditSettingMessages as text } from "../../shared/direct-edit-setting/messages.hr";
+import { afterChange, changeDirectEdit, type DirectEditWrite, type SettingShown } from "../../shared/direct-edit-setting/model";
 
 const on: SettingShown = { kind: "ready", state: { enabled: true, changedAt: "2026-11-21T09:00:00.000Z" } };
 const view = (shown: SettingShown, extra: { busy?: boolean; note?: string | null; submitted?: boolean } = {}) => {

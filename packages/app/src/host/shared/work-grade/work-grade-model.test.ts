@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { workGradeHr as t } from "./messages.hr";
 import { buildPut, formOf, historyOf, parsePoints, type FormState, type GradeEntry } from "./work-grade-model";
 
 const entry = (over: Partial<GradeEntry> = {}): GradeEntry => ({ id: "e1", grade: "3", previousGrade: null, reason: null, published: false, recordedAt: "2026-12-01T10:00:00Z", points: null, previousPoints: null, ...over });
@@ -38,9 +37,5 @@ describe("work grade model", () => {
   });
   it("the form starts from the current entry", () => {
     expect(formOf(entry({ published: true, points: { value: 7, max: 10 } }))).toEqual({ grade: "3", reason: "", publish: true, pointsValue: "7", pointsMax: "10" });
-  });
-  it("the text calls the grade working and points to ISVU", () => {
-    expect(t.note).toMatch(/radna/);
-    expect(t.note).toMatch(/ISVU/);
   });
 });

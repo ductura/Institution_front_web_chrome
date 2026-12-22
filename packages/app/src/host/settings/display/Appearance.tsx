@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useContext, createContext, useRef, type ReactNode } from "react";
-import { browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
+import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
 export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
   "Ductura",
@@ -168,6 +168,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       observer.disconnect();
     };
   }, [prefs, ready]);
+  // STU-POSTAVKE-PRIKAZA-2: the root layout holds this provider, so the display settings reach every page, also the
+  // ones without the side shell (the editor, the submission steps, the error screens).
+  useEffect(() => {
+    applyDisplay(document.documentElement, readDisplay(browserStorage));
+    return onDisplayChange((display) => applyDisplay(document.documentElement, display));
+  }, []);
   useEffect(
     () =>
       onDisplayChange((display) =>
