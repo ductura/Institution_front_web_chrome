@@ -151,6 +151,12 @@ describe("teacher", () => {
     expect(addMaterial).toHaveBeenCalledWith(C, 2, { kind: "presentation", title: "Članak", fileName: null, fileBase64: null, url: "https://primjer.hr/c" });
     expect(document.body.textContent).toContain("Članak");
   });
+  it("says a removal without an answer is not confirmed, and offers to load the plan again", async () => {
+    await mount(port(), "teacher");
+    await click(t.removeNamed.replace("{title}", "Predavanje 1"));
+    expect(document.querySelector("[data-testid=tjedni-plan-poruka]")?.textContent).toBe(t.removeUnconfirmed);
+    expect([...document.querySelectorAll("button")].map((b) => b.textContent)).toContain(t.reload);
+  });
   it("has no axe violation while editing", async () => {
     await mount(port(), "teacher");
     await click(t.editNamed.replace("{week}", "1. tjedan: Uvod"));

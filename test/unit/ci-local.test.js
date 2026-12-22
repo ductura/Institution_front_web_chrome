@@ -15,11 +15,11 @@ const running = (w, files) => plan(w, decide(w, files)).filter((j) => j.on).map(
 const cases = [
   [['docs/x.md'], 'changes'],
   [['src/components/editor/a.tsx'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
-  [['catalog/src/a.ts'], 'changes,preglednik,ui,ui-baselines'],
-  [['src/client/api.ts'], 'app,build,changes,contract-drift,preglednik,sistem,ui'],
+  [['catalog/src/a.ts'], 'changes,contract-drift,preglednik,test,ui,ui-baselines'],
+  [['src/client/api.ts'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
   [['e2e/contracts/canonical-server.test.ts'], 'build,changes,contract-drift,sistem,test'],
-  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,preglednik,sistem,ui'],
-  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,preglednik,sistem,ui'],
+  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
 ];
 for (const [files, expected] of cases) {
   test(`ci:local: ${files.join(', ')} runs [${expected}]`, () => {
@@ -30,7 +30,7 @@ for (const [files, expected] of cases) {
 test('ci:local reads the rules from ci.yml: a changed rule in the workflow changes the plan', () => {
   const changed = readWorkflow(workflowText.replace("u=\"$(hit '^(packages/|catalog/|", "u=\"$(hit '^(packages/|"));
   assert.notEqual(changed, wf);
-  assert.equal(running(changed, ['catalog/src/a.ts']), 'changes,ui-baselines');
+  assert.equal(running(changed, ['catalog/src/a.ts']), 'changes,contract-drift,test,ui-baselines');
 });
 
 test('ci:local: with no change list every job runs, as on a push', () => {

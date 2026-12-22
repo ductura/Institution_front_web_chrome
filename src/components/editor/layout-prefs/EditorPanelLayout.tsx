@@ -12,7 +12,9 @@ import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
+import { takeEsc } from "../esc-layers";
 import { BelowBarTarget } from "./below-bar";
+import { ContentsMenuSlot, studentSidesHr } from "./contents-menu";
 import { StudentMasthead } from "./StudentMasthead";
 import { ReadingSlot, ReviewSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
@@ -144,7 +146,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!togglesFocus(event, focus, document.querySelector("dialog:modal") !== null)) return;
-      event.preventDefault();
+      takeEsc(event);
       // Esc on the tool row's focus button (ED-OGL-15) keeps the focus on that button, as on the exit button.
       const onTool = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]') ?? null;
       if (onTool) toolFocusReturn.current = onTool;
@@ -348,22 +350,29 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const signedOut = useLocalSignedOutIfAny();
   const author = signedOut ? null : leftSections?.workAuthor?.trim();
   const editor = useWorkspaceEditor();
-  const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
-    aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
+  // The sample's names and places hold for the student's own work; the teacher's live view keeps its pair as it was.
+  const own = student && rightSections?.mentorTab !== false;
+  const leftName = !own ? w.structureLabel : phone ? studentSidesHr.menu : studentSidesHr.contents;
+  const rightName = own ? studentSidesHr.tools : w.panelTabs;
+  const contentsMenu = own && narrowRail && !phone
+    ? { open: leftOpen, toggle: () => { setFocus(false); setDrawer(leftOpen ? null : "left"); } } : null;
+  const leftToggle = <Button tone="quiet" aria-label={leftName} aria-expanded={leftOpen}
+    aria-keyshortcuts="Control+\ Meta+\" title={`${leftName} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left" data-work-toggle={own ? "" : undefined}
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
     <SideIcon side="left" open={leftOpen} />
     <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg>
   </Button>;
-  const rightToggle = <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
-    aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
+  const rightToggle = <Button tone="quiet" aria-label={rightName} aria-expanded={rightOpen}
+    aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${rightName} (Ctrl+Shift+\\)`} data-side-toggle="right" data-work-toggle={own ? "" : undefined}
     onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
     <SideIcon side="right" open={rightOpen} />
   </Button>;
   const toolRow = <>
-    {merged && !phone && leftToggle}
+    {merged && !phone && contentsMenu === null && leftToggle}
     {tools}
     {student && !readOnly && !docked && !focus && <LandscapeKeyboardButton />}
-    {merged && rightToggle}
+    {/* On a phone the bottom dock opens the student's right panel, so the row has no button for it (sample mobile.css). */}
+    {merged && !(own && docked) && rightToggle}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
   </>;
@@ -376,7 +385,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
       {(!merged || phone) && leftToggle}
-      <ReviewSlot.Provider value={student ? { active: reviewing, resume: () => pickDock("write") } : null}>{header}</ReviewSlot.Provider>
+      <ContentsMenuSlot.Provider value={contentsMenu}><ReviewSlot.Provider value={student ? { active: reviewing, resume: () => pickDock("write") } : null}>{header}</ReviewSlot.Provider></ContentsMenuSlot.Provider>
       <span className={shell.grow} />
       {!merged && rightToggle}
     </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}

@@ -4,6 +4,7 @@ import { Button, DatePicker, Dialog, parseHrDate, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { notifyWorkMilestonesChanged } from "../../../../../../src/client/work-milestones-changed";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { LoadAlert } from "../../states/States";
 import { workMilestonesMessages as t } from "./messages.hr";
 import { dueText } from "../../shared/milestone-due";
@@ -28,8 +29,12 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const [editing, setEditing] = useState<MilestoneRow | null>(null);
   const [states, setStates] = useState<ReadonlyMap<string, StageEntry>>(new Map());
   const [revising, setRevising] = useState<MilestoneRow | null>(null);
+  const [approving, setApproving] = useState<MilestoneRow | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The stage a review write was about: its heading takes the focus when the row's buttons are gone. */
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const focus = useFocusAfterWrite<HTMLHeadingElement>(read);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -48,10 +53,12 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
     if (result.kind === "signedOut") onSessionEnd?.();
     setRead(result);
   }, [call, documentId, onSessionEnd]);
-  useEffect(() => { setEditing(null); setRevising(null); setNotice(null); void load(); }, [load]);
+  useEffect(() => { setEditing(null); setRevising(null); setApproving(null); setNotice(null); void load(); }, [load]);
 
   // One answer of a review write: saved keeps the new entry; 409 and 404 read again; the rest is a message.
-  const afterReview = (result: ReviewResult): boolean => {
+  const afterReview = (id: string, result: ReviewResult): boolean => {
+    setReviewed(id);
+    focus.answered();
     if (result.kind === "saved") {
       setStates((all) => new Map(all).set(result.entry.id.toLowerCase(), result.entry));
       setNotice(null);
@@ -70,7 +77,8 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
     const result = await approveStage(call, documentId, row.id);
     if (!alive.current) return;
     setReviewing(null);
-    afterReview(result);
+    setApproving(null);
+    afterReview(row.id, result);
   };
 
   if (read === null) return <p role="status">{t.loading}</p>;
@@ -82,38 +90,50 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   const rows = rowsOf(list);
   if (rows.length === 0) return null;
 
+  // The dialogs are siblings of the card: the card gives its children margins, which would move a centred dialog.
   return (
-    <section aria-label={t.heading}>
-      <h2>{t.heading}</h2>
-      <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
-        <ul>
-          {rows.map((row) => (
-            <li key={row.id}>
-              <h3>{row.title}</h3>
-              {row.description !== "" && <p>{row.description}</p>}
-              <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
-              <Stage entry={states.get(row.id.toLowerCase())} />
-              {states.get(row.id.toLowerCase())?.state === "submitted" ? (
-                <>
-                  <Button aria-label={t.approveFor(row.title)} busy={reviewing === row.id} disabled={reviewing !== null} onClick={() => void approve(row)}>{reviewing === row.id ? t.approving : t.approve}</Button>
-                  <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
-                </>
-              ) : null}
-              <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
-              <StageVersions milestoneId={row.id} stage={row.title} level={4} />
-            </li>
-          ))}
-        </ul>
-      </WorkVersions>
-      {notice !== null && <p role="alert">{notice}</p>}
+    <>
+      <section aria-label={t.heading}>
+        <h2 ref={rows.some((row) => row.id === reviewed) ? undefined : focus.ref} tabIndex={-1}>{t.heading}</h2>
+        <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
+          <ul>
+            {rows.map((row) => (
+              <li key={row.id}>
+                <h3 ref={row.id === reviewed ? focus.ref : undefined} tabIndex={-1}>{row.title}</h3>
+                {row.description !== "" && <p>{row.description}</p>}
+                <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
+                <Stage entry={states.get(row.id.toLowerCase())} />
+                {states.get(row.id.toLowerCase())?.state === "submitted" ? (
+                  <>
+                    <Button aria-label={t.approveFor(row.title)} disabled={reviewing !== null} onClick={() => setApproving(row)}>{t.approve}</Button>
+                    <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
+                  </>
+                ) : null}
+                <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
+                <StageVersions milestoneId={row.id} stage={row.title} level={4} />
+              </li>
+            ))}
+          </ul>
+        </WorkVersions>
+        {notice !== null && <p role="alert">{notice}</p>}
+      </section>
+      {approving !== null && (
+        <Dialog open title={t.approveTitle(approving.title)} onClose={() => setApproving(null)} dismissible={reviewing === null}
+          actions={<>
+            <Button tone="quiet" onClick={() => setApproving(null)} disabled={reviewing !== null}>{t.cancel}</Button>
+            <Button onClick={() => void approve(approving)} busy={reviewing !== null}>{reviewing !== null ? t.approving : t.approve}</Button>
+          </>}>
+          <p>{t.approveExplain}</p>
+        </Dialog>
+      )}
       {revising !== null && <RevisionDialog key={revising.id} documentId={documentId} call={call} row={revising}
         onClose={() => setRevising(null)} onSessionEnd={onSessionEnd}
-        onDone={(result) => { afterReview(result); setRevising(null); }} />}
+        onDone={(result) => { afterReview(revising.id, result); setRevising(null); }} />}
       {editing !== null && <DueDialog key={editing.id} documentId={documentId} call={call} row={editing}
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
         onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}
         onGone={() => { setEditing(null); void load(); }} />}
-    </section>
+    </>
   );
 }
 

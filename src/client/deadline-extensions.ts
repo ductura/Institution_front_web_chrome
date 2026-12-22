@@ -32,7 +32,12 @@ export type DeadlineExtension = {
   readonly createdAt: string;
 };
 
-export type ExtensionStudent = { readonly studentId: string; readonly name: string | null };
+export type ExtensionStudent = {
+  readonly studentId: string;
+  readonly name: string | null;
+  /** The student's group in the course: it tells two students of the same name apart. */
+  readonly groupName?: string | null;
+};
 
 export type ExtensionDraft = {
   readonly scope: "one" | "all";
@@ -89,6 +94,7 @@ export async function readExtensionStudents(client: Api, assignmentId: string): 
     return result.body.students.map((s) => ({
       studentId: s.studentId,
       name: s.givenName === null || s.familyName === null ? null : `${s.givenName} ${s.familyName}`,
+      ...(s.groupName === null ? {} : { groupName: s.groupName }),
     }));
   } catch {
     return null;

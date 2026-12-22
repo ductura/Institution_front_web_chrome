@@ -44,6 +44,9 @@ describe("WorkHead", () => {
     const onHistory = () => calls.push("history");
     document.addEventListener("ductura:work-history", onHistory);
     withdraw.push(() => document.removeEventListener("ductura:work-history", onHistory));
+    const onCompare = () => calls.push("compare");
+    document.addEventListener("ductura:work-compare", onCompare);
+    withdraw.push(() => document.removeEventListener("ductura:work-compare", onCompare));
     const el = await mount();
     const row = (id: string) => el.querySelector<HTMLButtonElement>(`[data-command="${id}"]`)!;
     expect(row("planner").getAttribute("aria-disabled")).toBeNull();
@@ -51,6 +54,8 @@ describe("WorkHead", () => {
     expect(row("history").getAttribute("aria-disabled")).toBeNull();
     await act(async () => { row("history").click(); });
     expect(calls).toEqual(["history"]);
+    await act(async () => { row("compare").click(); });
+    expect(calls).toEqual(["history", "compare"]);
   });
 
   it("opens a window of its own for plan, minutes, templates and origin, and no row is left as Uskoro", async () => {

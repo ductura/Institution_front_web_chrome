@@ -1,6 +1,6 @@
 // ED-16 (NF2-P14): "Povijest rada". The Prikaz menu item and Ctrl+K open
 // the same dialog: the list "Poslane verzije", one version only for
-// reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
+// reading, and the way to "Usporedba predaja", a window of its own (ED-OGL-26, submission-compare.spec.ts). The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
 import { allTools } from "./fixtures/bar-tool";
@@ -77,12 +77,15 @@ async function openHistory(page: Page) {
     await view.press("Enter");
   } else {
     // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
-    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
+    await page.getByRole("toolbar").first().getByRole("button", { name: "Svi alati i naredbe", exact: true }).press("Enter");
     const palette = allTools(page);
     await expect(palette.dialog).toBeVisible();
-    // "Prikaz" alone first matches Sadržaj ("prikaži ili sakrij"); the group's name narrows it to the bar's Prikaz.
-    await palette.search.fill("Prikaz alatna");
-    await expect(palette.list.getByRole("option", { name: "Prikaz", exact: true, selected: true })).toBeVisible();
+    // The group's name narrows the list to Pogled, where the bar's Prikaz stands after the sample's own commands.
+    await palette.search.fill("Prikaz pogled");
+    await expect(palette.list.getByRole("option", { selected: true })).toHaveCount(1);
+    const prikaz = palette.list.getByRole("option", { name: "Prikaz", exact: true });
+    for (let i = 0; i < 20 && (await prikaz.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("ArrowDown");
+    await expect(prikaz).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
   }
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
@@ -103,11 +106,16 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(rows.nth(0)).toContainText("Predaja 2");
       await expect(rows.nth(1)).toContainText("Verzija 3");
       await expect(rows.nth(2)).toContainText("Predaja 1");
-      await dialog.getByRole("button", { name: "Usporedi verzije" }).click();
-      await expect(dialog.getByRole("heading", { name: "Usporedba poslanih verzija" })).toBeVisible();
-      await expect(dialog.getByText("Ogledni novi odlomak.")).toBeVisible();
       await axe(page, info, `work-history-list-${width}-${theme}`);
+      await dialog.getByRole("button", { name: "Usporedi verzije" }).click();
+      await expect(dialog.getByRole("heading", { name: "Usporedba predaja" })).toBeVisible();
+      await expect(dialog.getByText("Ogledni novi odlomak.")).toBeVisible();
+      await axe(page, info, `work-history-compare-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await openHistory(page);
+      await expect(rows).toHaveCount(3);
 
       const first = rows.nth(1).getByRole("button", { name: /^Verzija 3/ });
       await first.focus();

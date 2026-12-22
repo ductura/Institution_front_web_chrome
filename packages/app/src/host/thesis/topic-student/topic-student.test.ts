@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // WEB-V16-TEMA-STUDENT: the student's topic as the student meets it. Invented data only.
 import { act, createElement as h } from "react";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -44,6 +45,11 @@ describe("read", () => {
 });
 
 describe("rules", () => {
+  it("only a sure refusal says 'not written'; an answer that does not tell is unknown", async () => {
+    const answers = [[{ status: 429, code: "x" }, "refused"], [{ status: 413, code: "x" }, "refused"], [{ status: 0, code: "client_rejected" }, "refused"],
+      [{ status: 0, code: "unexpected" }, "unknown"], [{ status: 503, code: "x" }, "unknown"]] as const;
+    for (const [answer, out] of answers) expect((await proposeTopic(fake(() => ({ ok: false, ...answer })), "d1", "student", topic(), "A", "")).outcome).toBe(out);
+  });
   it("empty, blank and too long titles and a too long summary are refused; code points are counted", () => {
     expect(draftProblem("", "")).toBe("titleEmpty");
     expect(draftProblem("   ", "")).toBe("titleEmpty");
@@ -138,6 +144,20 @@ describe("TopicStudentView", () => {
     expect(button(host, topicStudentHr.submitNew)).toBeUndefined();
     expect(call).not.toHaveBeenCalled();
   });
+  it("an unknown outcome keeps the draft and the message when the view cannot be read again", async () => {
+    const reload = vi.fn();
+    const host = await mount(returned(), fake(() => fail(503)), reload);
+    const field = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Novi sažetak");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { button(host, topicStudentHr.submitAgain)!.click(); });
+    expect(host.textContent).toContain(topicStudentHr.unknown);
+    expect(host.textContent).toContain(actionsHr.stale);
+    expect(host.querySelector("textarea")!.value).toBe("Novi sažetak");
+    expect(reload).not.toHaveBeenCalled();
+  });
   it("a 409 shows 'mentor decided meanwhile' and reads again, so the locked state appears", async () => {
     const call = fake((id) => (id === "work.thesis-topic.get" ? ok(topic("approved")) : fail(409)));
     const host = await mount(topic("proposed"), call);
@@ -147,6 +167,20 @@ describe("TopicStudentView", () => {
     expect(call).toHaveBeenCalledWith("work.thesis-topic.get", expect.anything());
     expect(host.querySelector("[data-testid=topic-approved]")).not.toBeNull();
     expect(host.querySelector("input")).toBeNull();
+  });
+  it("a 409 that leaves the form open keeps what the student has written", async () => {
+    const host = await mount(topic("proposed"), fake((id) => (id === "work.thesis-topic.get" ? ok(topic("returned")) : fail(409))));
+    await type(host.querySelector("input")!, "Druga tema");
+    await act(async () => { button(host, topicStudentHr.submitNew)!.click(); });
+    expect(host.textContent).toContain(topicStudentHr.conflict);
+    expect(host.querySelector("input")!.value).toBe("Druga tema");
+  });
+  it("the focus goes to the answer when the form is gone after it", async () => {
+    const host = await mount(topic("proposed"), fake((id) => (id === "work.thesis-topic.get" ? ok(topic("approved")) : fail(409))));
+    await type(host.querySelector("input")!, "Druga tema");
+    button(host, topicStudentHr.submitNew)!.focus();
+    await act(async () => { button(host, topicStudentHr.submitNew)!.click(); });
+    expect(document.activeElement?.textContent).toBe(topicStudentHr.conflict);
   });
   it("lists the history of versions", async () => {
     const t2: Topic = { ...topic("proposed"), current: v(2, "Druga"), history: [v(1, "Prva"), v(2, "Druga")] };

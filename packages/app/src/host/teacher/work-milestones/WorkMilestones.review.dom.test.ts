@@ -55,6 +55,11 @@ describe("WorkMilestones review", () => {
   };
   const byLabel = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   const click = async (b: HTMLElement | null) => { await act(async () => { b!.click(); }); await settle(); };
+  // The approval is seen by the student, so it is sent only from the confirmation.
+  const approve = async () => {
+    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await click([...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === "Odobri etapu") ?? null);
+  };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
   const typeInto = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -77,7 +82,7 @@ describe("WorkMilestones review", () => {
   it("approve sends the milestone of this work and shows it approved", async () => {
     const call = server(SUBMITTED, { "work.milestones.approve.post": ({ params }) => ok(entry(params!.milestoneId!, "approved", { approvedAt: "2026-12-06T09:00:00.000Z" })) });
     const host = await mount(call);
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     const sent = call.mock.calls.filter((c) => c[0] === "work.milestones.approve.post");
     expect(sent).toHaveLength(1);
     expect(sent[0]![1]).toMatchObject({ params: { documentId: "w1", milestoneId: ID1 }, body: {} });
@@ -85,10 +90,36 @@ describe("WorkMilestones review", () => {
     expect(byLabel("Odobri etapu: Nacrt rada")).toBeNull();
   });
 
+  it("the focus goes to the stage when the review removes its buttons", async () => {
+    await mount(server(SUBMITTED, { "work.milestones.approve.post": ({ params }) => ok(entry(params!.milestoneId!, "approved", { approvedAt: "2026-12-06T09:00:00.000Z" })) }));
+    byLabel("Odobri etapu: Nacrt rada")!.focus();
+    await approve();
+    expect(document.activeElement?.tagName).toBe("H3");
+    expect(document.activeElement?.textContent).toBe("Nacrt rada");
+  });
+
+  it("the focus goes to the stage also when an unknown outcome reads the whole list again", async () => {
+    let now = SUBMITTED();
+    await mount(server(() => now, { "work.milestones.approve.post": () => { now = [entry(ID1, "approved"), entry(ID2, "not_submitted")]; throw new Error("network"); } }));
+    byLabel("Odobri etapu: Nacrt rada")!.focus();
+    await approve();
+    expect(document.activeElement?.textContent).toBe("Nacrt rada");
+  });
+
+  it("asks before it approves; giving up sends nothing", async () => {
+    const call = server(SUBMITTED);
+    await mount(call);
+    await click(byLabel("Odobri etapu: Nacrt rada"));
+    expect(document.querySelector("dialog")?.textContent).toContain("Student odmah vidi odobrenje.");
+    await click(button("Odustani"));
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(call.mock.calls.some((c) => c[0] === "work.milestones.approve.post")).toBe(false);
+  });
+
   it("an answer that does not name the milestone in the asked state is not a success", async () => {
     const call = server(SUBMITTED, { "work.milestones.approve.post": () => ok(entry(ID2, "approved")) });
     const host = await mount(call);
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li pregled stigao do poslužitelja");
     expect(call.mock.calls.filter((c) => c[0] === "work.milestone-states.get")).toHaveLength(2);
   });
@@ -97,7 +128,7 @@ describe("WorkMilestones review", () => {
     let now = SUBMITTED();
     const call = server(() => now, { "work.milestones.approve.post": () => { now = [entry(ID1, "approved"), entry(ID2, "not_submitted")]; throw new Error("network"); } });
     await mount(call);
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     expect(byLabel("Odobri etapu: Nacrt rada")).toBeNull();
     expect(byLabel("Zatraži doradu: Nacrt rada")).toBeNull();
   });
@@ -107,7 +138,7 @@ describe("WorkMilestones review", () => {
     const { onWorkMilestonesChanged } = await import("../../../../../../src/client/work-milestones-changed");
     const off = onWorkMilestonesChanged("w1", seen);
     await mount(server(SUBMITTED, { "work.milestones.approve.post": ({ params }) => ok(entry(params!.milestoneId!, "approved")) }));
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     off();
     expect(seen).toHaveBeenCalled();
   });
@@ -129,14 +160,14 @@ describe("WorkMilestones review", () => {
     let now = SUBMITTED();
     const call = server(() => now, { "work.milestones.approve.post": () => { now = [entry(ID1, "not_submitted"), entry(ID2, "not_submitted")]; return bad(409); } });
     const host = await mount(call);
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     expect(host.querySelector("[role=alert]")?.textContent).toBe("Stanje etape se u međuvremenu promijenilo. Prikaz je osvježen.");
     expect(byLabel("Odobri etapu: Nacrt rada")).toBeNull();
   });
 
   it("403 (not the course teacher) and 404 (stranger's work) are refused honestly, not shown as done", async () => {
     const host = await mount(server(SUBMITTED, { "work.milestones.approve.post": () => bad(403) }));
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     expect(host.querySelector("[role=alert]")?.textContent).toBe("Etapu rada pregledava samo nastavnik kolegija.");
     expect(host.querySelector("[data-testid=stage-state]")?.textContent).toBe("Predano, čeka Vaš pregled");
   });
@@ -144,7 +175,7 @@ describe("WorkMilestones review", () => {
   it("401 ends the session", async () => {
     const end = vi.fn();
     await mount(server(SUBMITTED, { "work.milestones.approve.post": () => bad(401) }), end);
-    await click(byLabel("Odobri etapu: Nacrt rada"));
+    await approve();
     expect(end).toHaveBeenCalled();
   });
 

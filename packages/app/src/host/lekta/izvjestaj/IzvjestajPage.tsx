@@ -132,7 +132,7 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
         <Select label={t.profile.study} name="profile" value={profileId} hint={t.profile.hint}
           options={studies.map((p) => ({
             value: p.id,
-            label: `${p.programs.join(", ") || p.unitName} · ${p.workTypes.map((w) => label(t.profile.workTypes, w)).join(", ")} (${label(t.profile.status, p.status)})`,
+            label: `${p.programs.join(", ") || p.unitName}: ${p.workTypes.map((w) => label(t.profile.workTypes, w)).join(", ")} (${label(t.profile.status, p.status)})`,
           }))}
           onChange={(e) => { setProfileId(e.target.value); changed(); }} />
       </Card>

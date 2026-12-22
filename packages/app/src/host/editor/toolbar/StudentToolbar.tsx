@@ -16,6 +16,7 @@ import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type Shell
 import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
@@ -95,7 +96,9 @@ import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { dialogsBHr } from "../dialogs-b/messages.hr";
-import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { requestSubmitDialog } from "../../../../../../src/components/editor/commands/submit-dialog-event";
+import { goToStudentPage } from "../../../../../../src/components/editor/commands/palette-sample-a";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
@@ -139,6 +142,7 @@ import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } fr
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
 import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { FocusToolButton } from "./FocusToolButton";
+import { READING_OMIT, ReadingTools } from "./ReadingTools";
 import { requestStructureRail } from "@/components/editor/layout-prefs/structure-rail";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { askComment } from "../comments/ask-comment";
@@ -154,6 +158,7 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph, selectionToQuote } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
+import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;
@@ -198,6 +203,10 @@ export function evidenceMenuItem(documentId: string | undefined): { id: "evidenc
 }
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
+
+/** The font the student sees on the sheet: the faculty's, the manuscript's or the reading font, whichever is in force. */
+const fontOfSheet = (editor: Editor): string | undefined =>
+  editor.isDestroyed ? undefined : getComputedStyle(editor.view.dom.querySelector("p") ?? editor.view.dom).fontFamily || undefined;
 
 /**
  * F4-EDI-R01: whether this editor's schema holds the numbered list item (contract v4 §2.2). Only the v4
@@ -337,6 +346,7 @@ function Menu({ label, tool, items, onSelect, onOpen }: {
   const layer = useContext(ToolbarMenuLayer);
   const entries: MenuEntry[] = items.map((item) => "kind" in item ? item : { kind: "item", ...item });
   const close = () => setAnchor(null);
+  useEscLayer(anchor !== null, close);
   const menu = <ContextMenu anchor={anchor} entries={entries} label={label} followAnchor={Boolean(layer)} onClose={close} onSelect={onSelect} />;
   return (
     <>
@@ -476,7 +486,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, workProfile);
-  const writeOk = live(editor) && state.editable;
+  // ED-OGL-15: the reading view keeps the sheet read-only whatever the editor state says (EditorPageWork vetoes editing too).
+  const writeOk = live(editor) && state.editable && !readingMode?.active;
   const resumeEdit = useLastEdit(editor, documentId, writeOk);
   const showUnderline = hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
   const onUnderline = useCallback(() => {
@@ -938,7 +949,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         strike: state.strike, sub: state.sub, sup: state.sup, formatOff: state.formatOff }}
         commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands,
           ...(openStyle ? { openStyle } : {}) }}
-        label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
+        label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={readingMode?.active ? [...omittedTools(editor), ...READING_OMIT] : omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
           onSelect: () => setMarkerOpen(true) }}
@@ -950,7 +961,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
             else runContextAction(editor, id, openCrossReference);
           },
-          overflowTools,
+          overflowTools: readingMode?.active
+            ? <ReadingTools editor={editor} zoom={zoom} onZoom={onZoom} onZoomTo={onZoomTo} trailingTools={trailingTools} />
+            : overflowTools,
           phoneMore: [
             ...(editor && assignmentId ? [{ id: "lekta", label: "Lekta" }] : []),
             ...(readingMode ? [{ id: "reading-view", label: toolbarBehaviourHr.readingView }] : []),
@@ -985,26 +998,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
         <EvidenceExport documentId={documentId} />
       </Dialog>}
-      {dialog === "diff" && <Dialog open title={toolbarBehaviourHr.viewDiff} onClose={() => setDialog(null)}>
-        {!submittedChanges ? <p role="status">Učitavam zadnje slanje…</p>
-          : submittedChanges.kind === "notice" ? <p>{submittedChanges.message}</p>
-          : submittedChanges.added.length + submittedChanges.removed.length === 0 ? <p>Od zadnjeg slanja nema promjena.</p>
-          : <>
-            {submittedChanges.added.length > 0 && <section>
-              <h3>Dodani ili izmijenjeni odlomci</h3>
-              <ul>{submittedChanges.added.map((block) => <li key={block.pos}>
-                <Button tone="quiet" onClick={() => {
-                  setDialog(null);
-                  if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block));
-                }}>{block.text}</Button>
-              </li>)}</ul>
-            </section>}
-            {submittedChanges.removed.length > 0 && <section>
-              <h3>Tekst iz prethodnog slanja</h3>
-              <ul>{submittedChanges.removed.map((block) => <li key={block.pos}><del>{block.text}</del></li>)}</ul>
-            </section>}
-          </>}
-      </Dialog>}
+      {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}
+        onShow={(block) => { setDialog(null); if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block)); }}
+        onSubmit={assignmentId && writeOk ? () => {
+          setDialog(null);
+          requestAnimationFrame(() => { if (!requestSubmitDialog()) goToStudentPage(`/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`, "/predaja"); });
+        } : undefined}
+        onHistory={workHistoryOffered() ? () => { setDialog(null); requestAnimationFrame(() => { requestWorkHistory(); }); } : undefined} />}
       {dialog === "addons" && <EditorAddonsDialog work={assignmentId ?? documentId ?? workPartsKey} tools={workTools} choices={addons.choices} profileLabel={workProfile?.label} onClose={() => setDialog(null)} />}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
         onPick={(phrase) => { setDialog(null); setTimeout(() => { insertPhrase(editor, phrase); }, 0); }} />}

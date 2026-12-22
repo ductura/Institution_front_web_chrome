@@ -101,8 +101,8 @@ describe("declaration step on declaration-v1 (PIL-K-IZJAVA)", () => {
     expect(writeNotice(write).tone).toBe("alert");
     const read = shown(await s.ports.read(ASSIGNMENT));
     expect(read.statement).toMatchObject({ humanHelp: { kind: "proofreading", text: "Ogledna lektura." } });
-    // The confirmation fails the same way: a technical error, not saved, and "Dalje" stays closed.
-    expect(await s.ports.confirm(ASSIGNMENT)).toBe("technical");
+    // The confirmation fails the same way: sent and unanswered, so nobody may say it was not saved, and "Dalje" stays closed.
+    expect(await s.ports.confirm(ASSIGNMENT)).toBe("unconfirmed");
     expect(shown(await s.ports.read(ASSIGNMENT)).confirmed).toBe(false);
   });
 

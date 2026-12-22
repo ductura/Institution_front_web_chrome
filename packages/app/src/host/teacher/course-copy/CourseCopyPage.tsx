@@ -106,7 +106,7 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
   };
   const locked = pending !== null || storageBlocked;
   const canSubmit = !busy && !storageBlocked && shift !== null && targets.some((course) => course.id === targetId)
-    && result?.kind !== "conflict" && result?.kind !== "signedOut" && result?.kind !== "copied";
+    && result?.kind !== "signedOut" && result?.kind !== "copied";
 
   function changed() {
     setResult(null);
@@ -138,8 +138,9 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
       }
       setPending(draft);
       const outcome = await port.copy(source.id, draft).catch(() => ({ kind: "unconfirmed" } as const));
-      // A refused retry does not establish the outcome of an earlier request.
-      if (outcome.kind === "copied" || (previous === null && outcome.kind !== "unconfirmed" && outcome.kind !== "conflict")) {
+      // A refused retry does not establish the outcome of an earlier request. After a conflict the server
+      // never takes this key again, so keeping it would only lock the form.
+      if (outcome.kind === "copied" || outcome.kind === "conflict" || (previous === null && outcome.kind !== "unconfirmed")) {
         clearPendingCopy(storageKey, draft);
         if (mounted.current) setPending(null);
       }

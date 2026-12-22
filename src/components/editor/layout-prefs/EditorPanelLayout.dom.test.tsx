@@ -4,6 +4,7 @@ import { act, useContext, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ContentsMenuSlot } from "./contents-menu";
 import { EditorPanelLayout } from "./EditorPanelLayout";
 
 // The outline is independent of panel visibility. Keep the real right panel so
@@ -347,7 +348,7 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     expect(panel).not.toBeNull();
     const reply = panel!.querySelector<HTMLTextAreaElement>("textarea")!;
     reply.value = "Ogledni neposlani odgovor";
-    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
+    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Prikaži ili sakrij alate"]')!;
     act(() => toggle.click());
     expect(panel!.hidden).toBe(true);
     act(() => toggle.click());
@@ -365,13 +366,67 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     width = 920;
     mount(undefined, true);
     expect(document.querySelector('aside[aria-label="Bočni panel"]')).toBeNull();
-    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
+    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Prikaži ili sakrij alate"]')!;
     act(() => toggle.click());
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector("dialog[open] textarea")).not.toBeNull();
   });
 });
 
+describe("EditorPanelLayout: the student's side buttons stand and are named as in the sample", () => {
+  /** What the top bar draws from the slot. */
+  function Menu() {
+    const menu = useContext(ContentsMenuSlot);
+    return menu && <button type="button" data-top-menu="" aria-expanded={menu.open} onClick={menu.toggle}>Sadržaj i alati</button>;
+  }
+  function mountWork(at: number, teacher = false) {
+    width = at;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => root.render(<EditorPanelLayout header={<Menu />} tools={<span>Ogledni alati</span>} status={null} title="Ogledni seminar" toolsInHeader
+      leftSections={{ workTitle: "Ogledni seminar" }} rightSections={teacher ? { mentorTab: false } : undefined}>
+      <p>Ogledni tekst.</p>
+    </EditorPanelLayout>));
+  }
+  const names = (selector: string) => [...document.querySelectorAll(selector)].map((button) => button.getAttribute("aria-label"));
+  const menu = () => document.querySelector<HTMLButtonElement>("[data-top-menu]");
+
+  it.each([1440, 1091])("at %i px both stand in the tool row and the top bar has no contents button", (at) => {
+    mountWork(at);
+    expect(names("[data-above-sheet] button[data-side-toggle]")).toEqual(["Prikaži ili sakrij sadržaj", "Prikaži ili sakrij alate"]);
+    expect(menu()).toBeNull();
+  });
+
+  it.each([1090, 1050, 761])("at %i px the top bar opens the contents, and the focus returns to its button", (at) => {
+    mountWork(at);
+    expect(names("button[data-side-toggle]")).toEqual(["Prikaži ili sakrij alate"]);
+    expect(menu()!.getAttribute("aria-expanded")).toBe("false");
+    menu()!.focus();
+    act(() => menu()!.click());
+    expect(menu()!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("Ogledna struktura");
+    act(() => document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Zatvori panel"]')!.click());
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(document.activeElement).toBe(menu());
+  });
+
+  it("on a phone the tool row has neither: the bar's own button opens the contents and the dock the right panel", () => {
+    mountWork(400);
+    expect(names("button[data-side-toggle]")).toEqual(["Sadržaj i alati"]);
+    expect(document.querySelector("[data-above-sheet] button[data-side-toggle]")).toBeNull();
+    expect(menu()).toBeNull();
+    act(() => document.querySelector<HTMLButtonElement>('[data-dock="mentor"]')!.click());
+    expect(document.querySelector('dialog[open] [aria-selected="true"]')?.id).toBe("right-tab-comments");
+  });
+
+  it.each([1440, 1050, 400])("the teacher's live view keeps its pair and its names at %i px", (at) => {
+    mountWork(at, true);
+    expect(names("button[data-side-toggle]").sort()).toEqual(["Bočni panel", "Struktura rada"]);
+    expect(menu()).toBeNull();
+  });
+});
 describe("EditorPanelLayout: host restrictions take precedence over preferences", () => {
   function teacher(at: number) {
     width = at;

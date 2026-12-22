@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { mentorView, setMentorView, useSubmittedMentorPreview } from "./experience/mentor-view";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./layout-prefs/open-panel";
+import { ContentsMenuSlot } from "./layout-prefs/contents-menu";
 import { TopBarCenterSlot, WorkspaceRoleButton, WorkspaceTopBarView } from "./WorkspaceTopBar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,4 +85,25 @@ it("limits the preview to the submitted revision and clears it when the revision
   act(() => root.render(bar()));
   expect(mentorView()).toBe(false);
   expect(toggle().hasAttribute("aria-pressed")).toBe(false);
+});
+
+it("names the eye as the sample does while its word stays Mentor", () => {
+  act(() => root.render(bar()));
+  expect(toggle().getAttribute("aria-label")).toBe("Mentor");
+  expect(toggle().textContent).toBe("Mentor");
+});
+
+it("draws the contents menu before the logo only where the layout offers it, and keeps it mounted while open", () => {
+  const menu = () => host.querySelector<HTMLButtonElement>('button[aria-label="Sadržaj i alati"]');
+  act(() => root.render(bar()));
+  expect(menu()).toBeNull();
+  let toggled = 0;
+  const withMenu = (open: boolean) => h(ContentsMenuSlot.Provider, { value: { open, toggle: () => { toggled += 1; } } }, bar());
+  act(() => root.render(withMenu(false)));
+  expect(menu()?.getAttribute("aria-expanded")).toBe("false");
+  expect(menu()!.nextElementSibling?.matches('a[href*="moji-zadaci"]')).toBe(true);
+  act(() => menu()!.click());
+  expect(toggled).toBe(1);
+  act(() => root.render(withMenu(true)));
+  expect(menu()?.getAttribute("aria-expanded")).toBe("true");
 });

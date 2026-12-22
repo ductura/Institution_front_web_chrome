@@ -255,7 +255,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     const phone = { width: 520, height: 900 };
     const desktop = { width: 1920, height: 1000 };
     await page.setViewportSize(phone);
-    const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
+    const more = toolbarOf(page).getByRole('button', { name: 'Svi alati i naredbe', exact: true });
     const menu = page.getByRole('listbox', { name: 'Svi alati', exact: true });
     for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
       const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });

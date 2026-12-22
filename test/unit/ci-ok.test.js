@@ -52,8 +52,9 @@ const needsOf = (job) => (typeof job.needs === 'string' ? [job.needs] : job.need
 // merge_group, pull_request_review, ...) would run jobs ci-ok cannot see.
 const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull_request_target', 'issue_comment']);
 // workflow_run runs on the default branch after a workflow has ended and puts
-// no check on a pull request; only the post-deploy mobile check uses it.
-const ALLOWED_IN = { 'browserstack.yml': new Set(['workflow_run']) };
+// no check on a pull request; only the staging deploy (after CI on main) and the
+// post-deploy mobile check use it.
+const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']), 'browserstack.yml': new Set(['workflow_run']) };
 const strayEvents = (text, file) =>
   eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e) && !(Object.hasOwn(ALLOWED_IN, file ?? '') && ALLOWED_IN[file].has(e)));
 
@@ -199,9 +200,14 @@ test('ci.yml itself runs on pull requests', () => {
 
 // needs cannot see another workflow, so ci.yml is the only one that runs on a
 // pull request, push or merge queue.
-test('workflow_run is limited to the post-deploy mobile check', () => {
+test('workflow_run is limited to the staging deploy and the post-deploy mobile check', () => {
   const text = 'on: { workflow_run: { workflows: [CI], types: [completed] } }\njobs: { x: { runs-on: u } }\n';
-  assert.deepEqual(strayEvents(text, 'deploy-staging.yml'), ['workflow_run']);
+  assert.deepEqual(strayEvents(text, 'release.yml'), ['workflow_run']);
+  assert.deepEqual(Object.keys(ALLOWED_IN).sort(), ['browserstack.yml', 'deploy-staging.yml']);
+  const staging = workflowOf(readFileSync(new URL('deploy-staging.yml', dir), 'utf8'));
+  assert.deepEqual(staging.on.workflow_run, { workflows: ['CI'], branches: ['main'], types: ['completed'] });
+  assert.deepEqual(Object.keys(staging.on).sort(), ['workflow_dispatch', 'workflow_run']);
+  assert.ok(staging.jobs.gate.if.includes("vars.STAGING_AUTO_DEPLOY == 'true'"));
   const mobile = workflowOf(readFileSync(new URL('browserstack.yml', dir), 'utf8'));
   assert.deepEqual(mobile.on.workflow_run, { workflows: ['Deploy staging'], branches: ['main'], types: ['completed'] });
   assert.deepEqual(Object.keys(mobile.on).sort(), ['workflow_dispatch', 'workflow_run']);
@@ -298,11 +304,11 @@ const on = (o) => JOBS.filter((k) => o[k] === 'true').sort().join(',');
 const pathCases = [
   [['docs/x.md'], ''],
   [['README.md'], ''],
-  [['packages/app/src/host/a.tsx'], 'app,ui'],
-  [['packages/ui/src/a.tsx'], 'app,ui'],
-  [['catalog/a.ts'], 'ui'],
-  [['packages/editor-core/src/a.ts'], 'app,client,ui'],
-  [['src/client/api.ts'], 'app,client,ui'],
+  [['packages/app/src/host/a.tsx'], 'app,test,ui'],
+  [['packages/ui/src/a.tsx'], 'app,test,ui'],
+  [['catalog/a.ts'], 'test,ui'],
+  [['packages/editor-core/src/a.ts'], 'app,client,test,ui'],
+  [['src/client/api.ts'], 'app,client,test,ui'],
   [['src/components/a.tsx'], 'app,test,ui'],
   [['test/unit/a.test.js'], 'test'],
   [['scripts/ci/pw-shard-timings.json'], 'app,test'],
@@ -319,6 +325,23 @@ for (const [files, expected] of pathCases) {
     assert.equal(on(changesFor(files)), expected);
   });
 }
+// The root e2e fixtures (e2e/*.spec.js) render these sources, so a change of one
+// of them alone needs the job test, and ci-ok passes only when it succeeded.
+for (const file of [
+  'packages/app/src/host/shared/milestone-versions/StageVersions.tsx',
+  'packages/app/src/host/teacher/submissions/TeacherSubmissions.tsx',
+  'packages/editor-core/src/document/citation.ts', 'packages/ui/src/tokens.css',
+  'catalog/package.json', 'src/client/teacher-reads.ts',
+]) {
+  test(`changes: ${file} alone runs the job test, and ci-ok waits for it`, () => {
+    const outputs = changesFor([file]);
+    assert.equal(outputs.test, 'true');
+    assert.ok(ciOk.needs.includes('test'));
+    const results = (test) => ({ ...Object.fromEntries(['ui', 'app'].map((j) => [j, 'success'])), test });
+    assert.equal(run(withChanges(results('success'), outputs)).code, 0);
+    for (const r of ['failure', 'cancelled', 'skipped']) assert.equal(run(withChanges(results(r), outputs)).code, 1, r);
+  });
+}
 test('changes: a push runs every job', () => {
   assert.equal(on(changesFor(['docs/x.md'], { event: 'push' })), 'app,client,test,ui');
 });
@@ -330,7 +353,7 @@ test('changes: no base sha runs every job', () => {
 // the newer base brought in (other.ts would turn test, app and ui on).
 test('changes: a base sha missing from the checkout diffs the merge commit', () => {
   assert.equal(on(changesFor(['docs/x.md'], { mergeCommit: true })), '');
-  assert.equal(on(changesFor(['catalog/a.ts'], { mergeCommit: true })), 'ui');
+  assert.equal(on(changesFor(['catalog/a.ts'], { mergeCommit: true })), 'test,ui');
 });
 test('changes: a missing base sha and no merge commit still runs every job', () => {
   assert.equal(on(changesFor(['docs/x.md'], { missingBase: true })), 'app,client,test,ui');
@@ -491,14 +514,13 @@ test('the CRLF check runs always: a step of changes, which has no if, no needs a
   assert.equal(lineEndings['continue-on-error'], undefined);
 });
 
-// A pull request that changes only docs/x.md or packages/ui/a.css: `changes`
-// switches test off (docs: every job off), yet the CRLF check still runs in
-// `changes`, and a failed check fails `changes` and so ci-ok.
-for (const [file, expected] of [['docs/x.md', ''], ['packages/ui/a.css', 'app,ui']]) {
+// A pull request that changes only docs/x.md (every job off) or
+// packages/ui/a.css: the CRLF check runs in `changes` either way, and a failed
+// check fails `changes` and so ci-ok.
+for (const [file, expected] of [['docs/x.md', ''], ['packages/ui/a.css', 'app,test,ui']]) {
   test(`changes: ${file} only still runs the CRLF check`, () => {
     const outputs = changesFor([file]);
     assert.equal(on(outputs), expected);
-    assert.equal(outputs.test, 'false', 'the job test is off, so only line-endings checks CRLF');
     const results = Object.fromEntries(['test', 'ui', 'app'].map((j) => [j, outputs[j] === 'true' ? 'success' : 'skipped']));
     assert.equal(run(withChanges(results, outputs)).code, 0, 'green with the check passing');
     const skippedAll = Object.fromEntries(Object.keys(results).map((j) => [j, 'skipped']));

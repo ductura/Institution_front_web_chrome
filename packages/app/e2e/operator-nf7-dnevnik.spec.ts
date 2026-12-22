@@ -83,7 +83,7 @@ for (const width of [390, 1280]) {
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
       await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
-      const log = page.getByRole("group", { name: "Radnje administratora i mrežnih inženjera" });
+      const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
       await expect(log.getByRole("listitem")).toHaveCount(2);
       await expect(log.getByRole("listitem").first()).toContainText("Uloga potvrđena");
       expect(await serious(page)).toEqual([]);
@@ -104,10 +104,12 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
       const reports = page.getByRole("listitem").filter({ hasText: /^Prijava br\. \d+/ });
-      // A click that lands before the page has hydrated is lost (seen under CI load): choose again until the flat list stands.
+      // A click can miss while the menu is still unfolding, or land before the page has hydrated (seen under load).
+      // Try again until the flat list stands; the trigger is a toggle, so an open menu is not clicked shut.
+      const grouping = page.getByRole("button", { name: /^Grupiranje:/ });
       await expect(async () => {
-        await page.getByRole("button", { name: /^Grupiranje:/ }).click();
-        await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
+        if ((await grouping.getAttribute("aria-expanded")) !== "true") await grouping.click();
+        await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click({ timeout: 2000 });
         await expect(reports).toHaveCount(2, { timeout: 2000 });
       }).toPass({ timeout: 15_000 });
       await expect(page.getByRole("listitem").filter({ hasText: /^Prijava br\. 1\b/ })).toContainText("Ogledni opis prijave 2");
@@ -128,6 +130,7 @@ for (const width of [390, 1280]) {
           ["Stanje sustava", "/operater/stanje-sustava"],
           ["Infrastruktura", "/operater/infrastruktura"],
           ["Aktivne sesije", "/operater/aktivne-sesije"],
+          ["Pravni dodaci", "/operater/pravni-dodaci"],
       ] },
       { account: "network_engineer", path: "/operater/stanje-sustava", heading: "Stanje sustava", places: [
           ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
@@ -141,6 +144,7 @@ for (const width of [390, 1280]) {
           ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
           ["Postavke", "/operater/postavke"],
           ["Lektin popravak", "/operater/lektin-popravak"],
+          ["Pravni dodaci", "/operater/pravni-dodaci"],
       ] },
     ]) {
       test(`NF-O-STRANICE-PRAVA: the bar of ${account} lists its places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
@@ -197,7 +201,7 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   }));
   await answer(page, LOG, 200, { entries: many, truncated: false });
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
-  const log = page.getByRole("group", { name: "Radnje administratora i mrežnih inženjera" });
+  const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
   await expect(log.getByRole("listitem")).toHaveCount(25);
   await expect(page.getByText("Prikazano 1–25 od 30")).toBeVisible();
   await expect(log).toContainText("Ogledna Osoba 26 (administrator fakulteta)");
@@ -218,6 +222,40 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   expect(await serious(page)).toEqual([]);
 });
 
+// ARH-S9d (Institution_server claude/arh-s9d-potpun-trag, claude/arh-s9d-dijeljene-rute): kinds the contract here does not list yet.
+for (const width of [400, 1440]) {
+  test(`ARH-S9d: new kinds of action are named and can be filtered, an unknown one is described in words (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await fakeServer(page, ["institution_admin"]);
+    const kinds = ["course_setting_changed", "institution_setting_changed", "mentor_substitution_ended", "course_group_teacher_assigned", "thesis_stage_changed", "brand_new_kind", "rule_published"];
+    await answer(page, LOG, 200, { truncated: false, entries: kinds.map((action, n) => ({
+      at: `2026-12-${String(20 - n).padStart(2, "0")}T09:00:00.000Z`, actorRole: "institution_admin", action, subjectRole: null, outcome: "completed", actorName: "Ogledna Osoba",
+    })) });
+    await page.goto("/aplikacija/ustanova/dnevnik-radnji");
+    const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
+    await expect(log).toContainText("Postavka kolegija promijenjena");
+    await expect(log).toContainText("Druga zabilježena radnja");
+    await expect(page.locator("main")).not.toContainText("brand_new_kind");
+    await page.getByLabel("Radnja", { exact: true }).selectOption("mentor_substitution_ended");
+    await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
+    await expect(log).toContainText("Zamjena mentora prekinuta");
+    expect(await serious(page)).toEqual([]);
+
+    await answer(page, "/api/v1/institution/operator-actions", 200, { truncated: false, entries: ["app_state", "infrastructure_permission", "institution_branding", "first_admin", "institution_onboarding"].map((action, n) => ({
+      entryId: `00000000-0000-4000-8000-00000000000${n}`, operatorId: "abcdef12-0000-4000-8000-000000000001", action, outcome: "succeeded",
+      at: `2026-12-${String(20 - n).padStart(2, "0")}T09:00:00.000Z`, institutionId: "00000000-0000-4000-8000-00000000000a",
+    })) });
+    await page.goto("/aplikacija/ustanova/radnje-operatera");
+    const actions = page.getByRole("table", { name: "Radnje operatera na ustanovi" });
+    await expect(actions).toContainText("Promjena stanja aplikacije");
+    await page.getByLabel("Radnja", { exact: true }).selectOption("institution_branding");
+    await expect(actions).toContainText("Promjena znaka ustanove");
+    await expect(actions).not.toContainText("Promjena stanja aplikacije");
+    expect(await serious(page)).toEqual([]);
+  });
+}
+
 test("OA-3, OA-7: empty, error with a retry, and no authority are each said in words", async ({ page }) => {
   await fakeServer(page, ["institution_admin"]);
   await answer(page, LOG, 200, { entries: [], truncated: false });
@@ -230,7 +268,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
-  await expect(page.getByRole("group", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Radnje administratora, referade i operatera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
   await page.goto("/aplikacija/ustanova/prijave-problema");

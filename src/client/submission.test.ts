@@ -1,5 +1,5 @@
 // WEB-22 (S: PO-17, B-6, B-8): the closed outcome table of the submission,
-// every vector of submission.submit-third.post (IDE-F3-WEB-PREDAJA-BLOK, the v3
+// every vector of submission.submit-fourth.post (ARH-E4, the v4
 // route of the extract) through createApi, and the reads that wait for contract
 // 3.1.0 (TODO(ugovor)) over invented answers. All data is invented.
 import { describe, expect, it } from "vitest";
@@ -17,7 +17,7 @@ type FakeVector = {
   readonly request: { readonly headers?: Readonly<Record<string, string>> };
   readonly response: { readonly status: number; readonly contentType: string; readonly headers: Readonly<Record<string, string>>; readonly body: unknown };
 };
-const SUBMIT = (vectors as readonly FakeVector[]).filter((v) => v.route === "submission.submit-third.post");
+const SUBMIT = (vectors as readonly FakeVector[]).filter((v) => v.route === "submission.submit-fourth.post");
 const RECEIPT = (SUBMIT.find((v) => v.name === "submitted")?.response.body as { receipt: SubmissionReceipt }).receipt;
 const ASSIGNMENT = RECEIPT.payload.assignmentId;
 const SENT: SubmitInput = { assignmentId: ASSIGNMENT, documentId: RECEIPT.payload.documentId, revision: RECEIPT.payload.revision };
@@ -49,6 +49,8 @@ const REQUESTED_AT = "2026-12-20T21:14:05.123456Z";
 const WAITING = local(200, { state: "ceka", revision: 6, requestedAt: REQUESTED_AT });
 const EXPECTED: Readonly<Record<string, object>> = {
   "submitted": { kind: "predano" },
+  "submitted-with-message": { kind: "predano" },
+  "submitted-empty-message": { kind: "predano" },
   "submitted-after-deadline": { kind: "predano" },
   "submitted-word-min-warning": { kind: "predano", warnings: [{ rule: "word_min", required: 1500, actual: 1499 }] },
   "submitted-word-max-warning": { kind: "predano", warnings: [{ rule: "word_max", required: 3000, actual: 3001 }] },
@@ -62,6 +64,10 @@ const EXPECTED: Readonly<Record<string, object>> = {
   "bad-request": { kind: "greska", code: "bad_request" },
   "invalid-unknown-field": { kind: "greska", code: "invalid" },
   "invalid-negative-revision": { kind: "greska", code: "invalid" },
+  "invalid-message-too-long": { kind: "greska", code: "invalid" },
+  "invalid-message-control": { kind: "greska", code: "invalid" },
+  "invalid-message-type": { kind: "greska", code: "invalid" },
+  "invalid-kind": { kind: "greska", code: "invalid" },
   "invalid-json": { kind: "greska", code: "invalid" },
   "not-found": { kind: "greska", code: "not_found" },
   "blocked-no-evidence": { kind: "odbijeno", reason: "no_evidence" },
@@ -96,7 +102,7 @@ describe("submitWork", () => {
     const sent: Sent[] = [];
     await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: fakeOf(ok, sent) } });
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.url).toBe(`${BASE}/api/v1/submission/v3`);
+    expect(sent[0]?.url).toBe(`${BASE}/api/v1/submission/v4`);
     expect(sent[0]?.method).toBe("POST");
     expect(sent[0]?.headers.get("ductus-protocol")).toBe("1");
     expect(JSON.parse(sent[0]?.body ?? "")).toEqual({ documentId: SENT.documentId, revision: SENT.revision });
@@ -124,12 +130,12 @@ describe("submitWork", () => {
   it("names no warning when the server sent none, and refuses a warning out of the contract's shape", async () => {
     expect(await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: fakeOf(ok, []) } })).not.toHaveProperty("warnings");
     for (const warnings of [[], [{ rule: "word_min", required: 10 }], [{ rule: "sources_min", required: 3, actual: 0 }]]) {
-      expect(await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: reply(200, { status: "submitted", receipt: RECEIPT, warnings }) } }))
+      expect(await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: reply(200, { status: "submitted", receipt: RECEIPT, warnings, message: null }) } }))
         .toEqual({ kind: "nepoznato" });
     }
   });
 
-  const submitted = (receipt: unknown) => ({ status: "submitted", receipt });
+  const submitted = (receipt: unknown) => ({ status: "submitted", receipt, message: null });
   it.each([
     ["an extra field in the receipt", submitted({ ...RECEIPT, extra: 1 })],
     ["an extra field in the payload", submitted({ ...RECEIPT, payload: { ...RECEIPT.payload, keyId: "k" } })],
@@ -138,7 +144,7 @@ describe("submitWork", () => {
     ["another revision", submitted({ ...RECEIPT, payload: { ...RECEIPT.payload, revision: 6 } })],
     ["another document", submitted({ ...RECEIPT, payload: { ...RECEIPT.payload, documentId: "izmisljeni-rad-0002" } })],
     ["another assignment", submitted({ ...RECEIPT, payload: { ...RECEIPT.payload, assignmentId: "00000000-0000-4000-8000-0000000000a2" } })],
-    ["no receipt", { status: "submitted" }],
+    ["no receipt", { status: "submitted", message: null }],
     ["a signing time on no real day", submitted({ ...RECEIPT, payload: { ...RECEIPT.payload, signedAt: "2026-13-40T25:61:61.123456Z" } })],
     ["a deadline on 31 November", submitted({ ...RECEIPT, payload: { ...RECEIPT.payload, dueAt: "2026-11-31T22:59:00.000000Z" } })],
   ])("a 200 with %s is nepoznato, never predano", async (_, body) => {

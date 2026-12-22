@@ -92,6 +92,9 @@ describe("reads", () => {
     ];
     expect(await readExtensionStudents(apiAnswering(200, { students }).api, A))
       .toEqual([{ studentId: S, name: "Demo Kompost" }, { studentId: T, name: null }]);
+    const grouped = [{ ...students[0], groupName: "S1" }];
+    expect(await readExtensionStudents(apiAnswering(200, { students: grouped }).api, A))
+      .toEqual([{ studentId: S, name: "Demo Kompost", groupName: "S1" }]);
     expect(await readExtensionStudents(apiAnswering(503, ERROR("unavailable", 503)).api, A)).toBeNull();
   });
 });
