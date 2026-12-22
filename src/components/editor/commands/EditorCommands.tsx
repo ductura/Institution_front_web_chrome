@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
-import { toggleFocusMode } from "../layout-prefs/focus-mode";
+import { FocusModeState, toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
@@ -29,6 +29,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const editor = signedOut ? null : localEditor;
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [finding, setFinding] = useState(false);
+  const focusOn = useContext(FocusModeState);
   const toolbar = useRef<HTMLDivElement>(null);
   // Only whether the sheet is writable: the row wraps the whole toolbar, so following the text drew all of it again
   // after every letter (Daniel 7. 12.). The palette reads the editor when it opens, and no letter reaches the sheet meanwhile.
@@ -95,7 +96,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const [findDialog, setFindDialog] = useState(false);
   useDialogRequest("findReplace", () => setFindDialog(true), !!editor);
 
-  const own = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
+  const own = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn) : [];
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what its Više listed stands here as one group (a name the palette
   // already runs is not repeated, and one the palette lists as unavailable gives way to the bar's working tool of that
   // name). It runs after the window has closed and given the focus back, as Više's entries did.
