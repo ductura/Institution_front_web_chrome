@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { webcrypto } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 
@@ -15,6 +17,9 @@ const api = (status: number, body: unknown, sent: Sent[] = []) => createApi({
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   },
 });
+// jsdom (for FileReader, which builds the preview address) has no SubtleCrypto.
+beforeEach(() => { vi.stubGlobal("crypto", webcrypto); });
+
 const upload = { fileName: "izmisljeni-tlocrt.dwg", contentBase64: "YSxi", previewBase64: "eHl6" };
 
 describe("drawings port", () => {

@@ -1,6 +1,7 @@
 // WEB-PRILOG-CRTEZ-VERZIJE: saving the original of one version (the DWG). The bytes come from work.work-drawing-file.get
 // (the server verified them); the browser checks them once more against the version's SHA-256 and saves nothing that
 // does not match.
+import { imageAddress } from "../../../../../../src/client/image-preview.ts";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 
 import { bytesOf, sha256Hex } from "./model";
@@ -25,11 +26,11 @@ export async function saveOriginal(read: BytesRead, save: Save = downloadBlob): 
   }
 }
 
-/** The preview as a data URL for an <img>, only when its bytes match the version's digest; otherwise null. */
+/** The preview as an address for an <img>, only when its bytes match the version's digest; otherwise null. */
 export async function previewUrl(read: BytesRead): Promise<string | null> {
-  if (read.kind !== "ok" || read.version.preview.mediaType === "application/pdf") return null;
+  if (read.kind !== "ok") return null;
   const bytes = bytesOf(read.base64);
   if (bytes === null || bytes.length !== read.version.preview.byteSize) return null;
   if ((await sha256Hex(bytes)) !== read.version.preview.sha256) return null;
-  return `data:${read.version.preview.mediaType};base64,${read.base64}`;
+  return imageAddress(bytes, read.version.preview.mediaType);
 }
