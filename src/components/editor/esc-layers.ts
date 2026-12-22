@@ -25,7 +25,7 @@ export interface EscLayerOptions {
 
 interface Layer extends EscLayerOptions {
   close: () => void;
-  opener: Element | null;
+  openedBy: Element | null;
   /** The modal dialogs already open under the layer. */
   modals: Set<Element>;
 }
@@ -65,42 +65,52 @@ function unused(event: Key): boolean {
   return !taken.has(event) && (!event.defaultPrevented || unusedBySheet.has(event));
 }
 
+/** The key that closed a layer is still down: its repeats must not reach a dialog under that layer either. */
+let held = false;
+
 function shut(layer: Layer, event: KeyboardEvent): void {
+  held = true;
   takeEsc(event);
   const before = document.activeElement;
   layer.close();
   // A layer that has already moved the focus itself knows better where it belongs.
   if (layer.returnTo === false || document.activeElement !== before) return;
-  const target = layer.returnTo?.() ?? layer.opener;
+  const target = layer.returnTo?.() ?? layer.openedBy;
   if (target instanceof HTMLElement && target.isConnected && target !== document.body && target !== before) target.focus({ preventScroll: true });
 }
 
 function onCapture(event: KeyboardEvent): void {
   if (event.key !== "Escape") return;
+  if (!event.repeat) held = false;
+  else if (held) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
   const foreground = layers.filter((layer) => !layer.background);
-  const top = foreground.at(-1);
-  if (!top) return;
+  const upper = foreground.at(-1);
+  if (!upper) return;
   if (composing(event)) {
     event.stopImmediatePropagation();
     return;
   }
   const modals = openModals();
-  if (modals.some((dialog) => !top.modals.has(dialog))) {
+  if (modals.some((dialog) => !upper.modals.has(dialog))) {
     // The dialog's own `cancel` is the key's default action, so it still comes.
     if (foreground.some((layer) => layer.popover)) event.stopImmediatePropagation();
     return;
   }
   event.stopImmediatePropagation();
   if (event.repeat) event.preventDefault();
-  else shut(top, event);
+  else shut(upper, event);
 }
 
 function onBubble(event: KeyboardEvent): void {
   if (event.key !== "Escape" || event.repeat || composing(event) || !unused(event)) return;
   const modals = openModals();
-  const top = layers.filter((layer) => layer.background).at(-1);
-  if (top) {
-    if (modals.every((dialog) => top.modals.has(dialog))) shut(top, event);
+  const upper = layers.filter((layer) => layer.background).at(-1);
+  if (upper) {
+    if (modals.every((dialog) => upper.modals.has(dialog))) shut(upper, event);
     return;
   }
   if (modals.length === 0 && finals.some((step) => step(event))) takeEsc(event);
@@ -132,7 +142,7 @@ function add<T>(list: T[], item: T): () => void {
 
 /** Puts a layer on top. The returned function takes it away; call it whenever the layer is gone, also after its own close. */
 export function openEscLayer(close: () => void, options: EscLayerOptions = {}): () => void {
-  return add(layers, { ...options, close, opener: document.activeElement, modals: new Set(openModals()) });
+  return add(layers, { ...options, close, openedBy: document.activeElement, modals: new Set(openModals()) });
 }
 
 /** A step for an Esc that nothing on the page used; it returns whether it did something. */
