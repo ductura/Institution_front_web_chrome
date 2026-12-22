@@ -391,7 +391,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       </>}
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
         {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
-        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={locked}>
+        {/* ED-OGL-15: the tool row stays in the reading view as in the sample; the sheet is vetoed above and the row draws no writing tool. */}
+        <div className={helpStyles.toolbar} data-student-tools="">
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, underlineAvailable, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>

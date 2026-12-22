@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
-import { toggleFocusMode } from "../layout-prefs/focus-mode";
+import { FocusModeState, toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
@@ -31,6 +31,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const editor = signedOut ? null : localEditor;
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [finding, setFinding] = useState(false);
+  const focusOn = useContext(FocusModeState);
   const toolbar = useRef<HTMLDivElement>(null);
   // Only whether the sheet is writable: the row wraps the whole toolbar, so following the text drew all of it again
   // after every letter (Daniel 7. 12.). The palette reads the editor when it opens, and no letter reaches the sheet meanwhile.
@@ -101,7 +102,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
   const actions = editor && dialog === "palette"
-    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)), ...replay.commands], moreEntries(), t.palette)
+    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn), ...replay.commands], moreEntries(), t.palette)
     : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };

@@ -138,6 +138,7 @@ import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } fr
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
 import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { FocusToolButton } from "./FocusToolButton";
+import { READING_OMIT, ReadingTools } from "./ReadingTools";
 import { requestStructureRail } from "@/components/editor/layout-prefs/structure-rail";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { askComment } from "../comments/ask-comment";
@@ -483,7 +484,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, workProfile);
-  const writeOk = live(editor) && state.editable;
+  // ED-OGL-15: the reading view keeps the sheet read-only whatever the editor state says (EditorPageWork vetoes editing too).
+  const writeOk = live(editor) && state.editable && !readingMode?.active;
   const resumeEdit = useLastEdit(editor, documentId, writeOk);
   const showUnderline = hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
   const onUnderline = useCallback(() => {
@@ -939,7 +941,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         strike: state.strike, sub: state.sub, sup: state.sup, formatOff: state.formatOff }}
         commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands,
           ...(openStyle ? { openStyle } : {}) }}
-        label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
+        label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={readingMode?.active ? [...omittedTools(editor), ...READING_OMIT] : omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
           onSelect: () => setMarkerOpen(true) }}
@@ -951,7 +953,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
             else runContextAction(editor, id, openCrossReference);
           },
-          overflowTools,
+          overflowTools: readingMode?.active
+            ? <ReadingTools editor={editor} zoom={zoom} onZoom={onZoom} onZoomTo={onZoomTo} trailingTools={trailingTools} />
+            : overflowTools,
           phoneMore: [
             ...(editor && assignmentId ? [{ id: "lekta", label: "Lekta" }] : []),
             ...(readingMode ? [{ id: "reading-view", label: toolbarBehaviourHr.readingView }] : []),
