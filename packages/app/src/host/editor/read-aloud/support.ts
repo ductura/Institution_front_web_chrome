@@ -1,5 +1,5 @@
 /** Read-aloud support check over the Web Speech API. Everything runs in the browser; nothing is sent anywhere. */
-export type SpeechVoice = { lang: string; name: string; voiceURI: string; default?: boolean };
+export type SpeechVoice = { lang: string; name: string; voiceURI: string; default?: boolean; localService?: boolean };
 
 export type SpeechUtteranceLike = {
   lang: string;
@@ -29,16 +29,18 @@ export const READ_ALOUD_LANG = "hr-HR";
 export const readAloudSupported = (host: ReadAloudHost = globalThis as ReadAloudHost): boolean =>
   !!(host.speechSynthesis && host.SpeechSynthesisUtterance);
 
-const isCroatian = (voice: SpeechVoice) => /^hr([-_]|$)/i.test(voice.lang);
-
 /**
- * Picks an hr-HR voice when the browser has one; `fallback` tells the UI the default voice is used instead.
- * A voice the user chose (`preferredURI`) wins while the browser still offers it.
+ * The only voices that may read a student's work: Croatian ones that run on the device (`localService`). A network
+ * voice sends the text to its provider, so it is never offered and never used, not even as the browser's default.
  */
-export function pickVoice(voices: readonly SpeechVoice[], preferredURI: string | null = null): { voice: SpeechVoice | null; fallback: boolean } {
-  const chosen = preferredURI ? voices.find((voice) => voice.voiceURI === preferredURI) : undefined;
-  if (chosen) return { voice: chosen, fallback: !isCroatian(chosen) };
-  const exact = voices.find((voice) => voice.lang.replace("_", "-").toLowerCase() === "hr-hr");
-  const voice = exact ?? voices.find(isCroatian) ?? null;
-  return { voice, fallback: voice === null };
+export function localCroatianVoices(voices: readonly SpeechVoice[]): SpeechVoice[] {
+  return voices.filter((voice) => voice.localService === true && /^hr([-_]|$)/i.test(voice.lang));
+}
+
+/** A voice the user chose (`preferredURI`) wins while it is still on offer, then hr-HR, then any local hr. Null: do not speak. */
+export function pickVoice(voices: readonly SpeechVoice[], preferredURI: string | null = null): SpeechVoice | null {
+  const local = localCroatianVoices(voices);
+  return local.find((voice) => voice.voiceURI === preferredURI)
+    ?? local.find((voice) => voice.lang.replace("_", "-").toLowerCase() === "hr-hr")
+    ?? local[0] ?? null;
 }
