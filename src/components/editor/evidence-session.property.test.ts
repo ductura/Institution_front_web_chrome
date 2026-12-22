@@ -16,7 +16,7 @@ import { Editor } from "@tiptap/core";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, expect } from "vitest";
 
-import { createBrowserEditStepsV1Replayer } from "@/adapters/evidence/edit-steps-v1-browser-replayer";
+import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit-steps-v1-browser-replayer";
 import { decodeBase64 } from "@/client/evidence-ingest";
 import type { CanonicalDocument } from "@/domain/document";
 import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2";
