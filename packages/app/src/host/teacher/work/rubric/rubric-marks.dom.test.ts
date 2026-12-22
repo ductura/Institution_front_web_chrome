@@ -19,7 +19,7 @@ const client = (over: Record<string, (input: { body?: unknown }) => unknown> = {
     "teacher.work.get": () => ok({ documentId: "d1", assignmentId: "a1" }),
     "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "k1", title: "Struktura", levels: LEVELS }] }),
     "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "k1", level: null, note: null }] }),
-    "teacher.work-rubric-mark.put": ({ body }) => ok({ criterionId: "k1", ...(body as object) }),
+    "teacher.work-rubric-mark-for-draft.put": ({ body }) => ok({ criterionId: "k1", ...(body as object) }),
     // NF-N-PRIGOVOR-WEB: the card also lists the student's objections to the work; here there are none.
     "teacher.assessment-objections.get": () => ok({ objections: [] }),
     ...over,
@@ -66,7 +66,7 @@ describe("RubricMarks", () => {
     expect(save.disabled).toBe(false);
     await act(async () => { save.click(); });
     await settle();
-    const put = call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark.put")!;
+    const put = call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark-for-draft.put")!;
     expect(put[1]).toMatchObject({ params: { documentId: "d1", criterionId: "k1" }, body: { level: 1, note: null } });
     expect(host.textContent).toContain("Spremljeno na poslužitelju.");
     expect(host.textContent).not.toMatch(/\d+\s*\/\s*\d+|zbroj ukupno/i);
@@ -74,7 +74,7 @@ describe("RubricMarks", () => {
 
   it.each(["saved", "refused"])("closes the level and the note while the save is on its way, and opens them when it is %s", async (outcome) => {
     let answer: (value: unknown) => void = () => undefined;
-    const call = client({ "teacher.work-rubric-mark.put": () => new Promise((resolve) => { answer = resolve; }) });
+    const call = client({ "teacher.work-rubric-mark-for-draft.put": () => new Promise((resolve) => { answer = resolve; }) });
     const host = await mount(call);
     const note = host.querySelector("textarea")!;
     const radio = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
@@ -107,7 +107,7 @@ describe("RubricMarks", () => {
   });
 
   it("keeps the old mark and says so when saving is refused", async () => {
-    const host = await mount(client({ "teacher.work-rubric-mark.put": () => ({ ok: false, status: 429 }) }));
+    const host = await mount(client({ "teacher.work-rubric-mark-for-draft.put": () => ({ ok: false, status: 429 }) }));
     await act(async () => { host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2]!.click(); });
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
     await settle();
@@ -119,7 +119,7 @@ describe("RubricMarks", () => {
     const call = client({
       "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Ogledni", levels: LEVELS }] }),
       "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "constructor", level: 2, note: "too-long" }] }),
-      "teacher.work-rubric-mark.put": ({ body }) => ok({ criterionId: "constructor", ...(body as object) }),
+      "teacher.work-rubric-mark-for-draft.put": ({ body }) => ok({ criterionId: "constructor", ...(body as object) }),
     });
     const host = await mount(call);
     const radios = host.querySelectorAll<HTMLInputElement>('input[type="radio"]');
@@ -128,7 +128,7 @@ describe("RubricMarks", () => {
     await act(async () => { radios[0]!.click(); });
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
     await settle();
-    expect(call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark.put")![1]).toMatchObject({ body: { level: 0, note: "too-long" } });
+    expect(call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark-for-draft.put")![1]).toMatchObject({ body: { level: 0, note: "too-long" } });
   });
 
   describe("the submission on screen (ARH-C2)", () => {

@@ -58,7 +58,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
   if (read.kind === "textOnly") {
     return (
       <section aria-label={t.heading}>
-        <PublishAndAnswer documentId={documentId} call={call} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
+        <PublishAndAnswer documentId={documentId} call={call} submission={submission} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
       </section>
     );
   }
@@ -140,7 +140,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
           );
         })}
       </ul>
-      <PublishAndAnswer documentId={documentId} call={call} rubric={read.rubric} rubricVersion={read.rubricVersion}
+      <PublishAndAnswer documentId={documentId} call={call} submission={submission} rubric={read.rubric} rubricVersion={read.rubricVersion}
         marks={marks} onSessionEnd={onSessionEnd} />
     </section>
   );

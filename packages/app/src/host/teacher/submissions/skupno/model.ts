@@ -12,11 +12,14 @@ export type Subject = {
   readonly studentId: string | null;
   /** For "return" and "publish": null while the server names no work. */
   readonly documentId: string | null;
-  /** A known unsubmitted work is null. A missing version never authorizes a return. */
+  /** A known unsubmitted work is null. A missing version never authorizes a return or a publication. */
   readonly submissionRevision?: number | null | undefined;
 };
 
 export type Selection = ReadonlySet<string>;
+/** ARH-C1: the actions that hold for the submission the teacher was shown. */
+export const bySubmission = (op: SkupnoOp): boolean => op !== "extend";
+
 export const EMPTY: Selection = new Set();
 
 export function toggle(selection: Selection, key: string): Selection {
@@ -79,17 +82,17 @@ export function requestOf(
   const ids = plan.sent.map((p) => p.id);
   if (ids.length === 0 || ids.length > SKUPNO_MAX) return null;
   const base = { assignmentId, requestKey, ids } as const;
-  if (op === "publish") return { op, ...base };
   if (op === "extend") {
     const dueAt = zagrebInstant(draft.due);
     if (dueAt === null || !["justified", "technical", "agreement"].includes(draft.reasonId)) return null;
     return { op, ...base, dueAt, reasonId: draft.reasonId as SkupnoReason };
   }
+  if (!expectedSubmissionIds || expectedSubmissionIds.length !== ids.length || plan.sent.some(({ subject }, index) =>
+    subject.submissionRevision === undefined || (subject.submissionRevision === null) !== (expectedSubmissionIds[index] === null))) return null;
+  if (op === "publish") return { op, ...base, expectedSubmissionIds };
   const comment = draft.comment.trim();
   const revisionDueAt = zagrebInstant(draft.revisionDue);
   if (comment.length < 1 || comment.length > COMMENT_MAX || revisionDueAt === null) return null;
-  if (!expectedSubmissionIds || expectedSubmissionIds.length !== ids.length || plan.sent.some(({ subject }, index) =>
-    subject.submissionRevision === undefined || (subject.submissionRevision === null) !== (expectedSubmissionIds[index] === null))) return null;
   return { op, ...base, expectedSubmissionIds, comment, revisionDueAt };
 }
 

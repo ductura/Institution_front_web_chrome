@@ -57,14 +57,14 @@ export async function readRubricMarks(call: Call, documentId: string): Promise<M
 }
 
 /**
- * teacher.work-rubric-mark-for-submission.put for a submitted work, teacher.work-rubric-mark.put for one that was not
- * submitted. Saved only when the answer names the criterion that was sent.
+ * teacher.work-rubric-mark-for-submission.put for a submitted work, teacher.work-rubric-mark-for-draft.put for one that was
+ * not submitted; the server refuses the second once the work is submitted. Saved only when the answer names the criterion that was sent.
  */
 export async function saveMark(call: Call, documentId: string, criterionId: string, level: Level | null, note: string | null, expectedSubmissionId?: string): Promise<MarkSave> {
   const params = { documentId, criterionId };
   const expected = (r: { body: { criterionId: string } }) => r.body.criterionId === criterionId;
   const sent = expectedSubmissionId === undefined
-    ? await settleWrite(() => call("teacher.work-rubric-mark.put", { params, query: undefined, body: { level, note } }), { expected })
+    ? await settleWrite(() => call("teacher.work-rubric-mark-for-draft.put", { params, query: undefined, body: { level, note } }), { expected })
     : await settleWrite(() => call("teacher.work-rubric-mark-for-submission.put", { params, query: undefined, body: { level, note, expectedSubmissionId } }), { expected });
   if (sent.kind === "unconfirmed") return sent;
   if (sent.kind === "done") return { kind: "saved", mark: { criterionId, level: sent.result.body.level, note: sent.result.body.note } };

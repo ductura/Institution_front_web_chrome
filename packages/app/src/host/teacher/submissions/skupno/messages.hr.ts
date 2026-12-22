@@ -5,6 +5,11 @@ import type { SkippedReason, SkupnoOp } from "./contract";
 const plural = (n: number, one: string, few: string, many: string): string =>
   n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 
+/** What of the teacher's work stays after a refusal. */
+const KEPT: Record<SkupnoOp, string> = {
+  extend: "", return: ", a vaša je uputa ostala u obrascu", publish: ", a komentari i odabir su zadržani",
+};
+
 export const skupnoMessages = {
   barLabel: "Radnje nad odabranima",
   selectAll: "Odaberi sve prikazane",
@@ -27,7 +32,7 @@ export const skupnoMessages = {
   checking: "Provjeravam odabrane predaje…",
   refreshList: "Osvježi popis predaja",
   retryTargets: "Ponovno provjeri predaje",
-  unconfirmed: "Nije moguće potvrditi sve predaje. Osvježite popis prije vraćanja na doradu.",
+  unconfirmed: "Nije moguće potvrditi sve predaje. Osvježite popis prije vraćanja na doradu ili objave komentara.",
   nothingToSend: "Za odabrane studente nema što poslati.",
   dueLabel: "Novi rok",
   dueHint: "Datum i sat po zagrebačkom vremenu (Europe/Zagreb).",
@@ -64,8 +69,8 @@ export const skupnoMessages = {
   notFound: "Zadatak ili neki od odabranih radova nije dostupan. Ništa nije promijenjeno.",
   conflict: "Stanje se u međuvremenu promijenilo. Osvježite popis i pokušajte ponovno.",
   conflictUnsure: "Ne znamo je li prethodna radnja provedena. Osvježite popis i provjerite stanje prije nastavka.",
-  newSubmissionUnsure: "Stigla je nova predaja. Ne znamo je li prethodna radnja provedena, a vaša je uputa ostala u obrascu. Osvježite popis i provjerite stanje prije nastavka.",
-  newSubmission: "Stigla je nova predaja. Ništa nije poslano, a vaša je uputa ostala u obrascu. Osvježite popis prije nastavka.",
+  newSubmissionUnsure: (op: SkupnoOp): string => `Stigla je nova predaja. Ne znamo je li prethodna radnja provedena${KEPT[op]}. Osvježite popis i provjerite stanje prije nastavka.`,
+  newSubmission: (op: SkupnoOp): string => `Stigla je nova predaja. ${op === "publish" ? "Ništa nije objavljeno" : "Ništa nije poslano"}${KEPT[op]}. Osvježite popis prije nastavka.`,
   newFor: "Nova predaja",
   openWork: (name: string): string => `${name}, otvori rad u novoj kartici`,
   tooMany: (max: number): string => `Odabrano je previše studenata. Odaberite najviše ${max}.`,

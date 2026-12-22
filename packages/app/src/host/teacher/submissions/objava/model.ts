@@ -1,10 +1,15 @@
 // NF-N-OBRAZ-WEB: pure rules of the publication state column and of the bulk dialog. No network call.
 import { objavaMessages as text } from "./messages.hr";
 import type { ObjavaOutcome } from "./contract";
+import type { TargetMap } from "../skupno/targets";
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 
 /** One chosen person: the name shown and the work the server names (null while it names none). */
-export type Candidate = { readonly name: string; readonly documentId: string | null };
+export type Candidate = {
+  readonly name: string; readonly documentId: string | null;
+  /** The submission the list shows for the work; null or missing while it shows none. */
+  readonly submissionRevision?: number | null;
+};
 
 /** Publication dates confirmed by the server on this page, by work. */
 export type Published = ReadonlyMap<string, string>;
@@ -14,6 +19,11 @@ export function planOf(people: readonly Candidate[]): { sent: readonly (Candidat
   const sorted = [...people].sort((a, b) => a.name.localeCompare(b.name, "hr"));
   const sent = sorted.flatMap((p) => (p.documentId === null ? [] : [{ ...p, documentId: p.documentId }]));
   return { sent, left: sorted.length - sent.length };
+}
+
+/** The works whose current submission is not the one the list shows. A work the server did not name counts too. */
+export function changedSince<P extends Candidate & { documentId: string }>(sent: readonly P[], targets: TargetMap): P[] {
+  return sent.filter((p) => targets.get(p.documentId)?.revision !== (p.submissionRevision ?? null));
 }
 
 /** "13. 12. 2026." in Zagreb time; null when unreadable. */

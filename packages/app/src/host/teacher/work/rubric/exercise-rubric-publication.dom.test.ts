@@ -4,6 +4,8 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { shownFixture } from "../shown-submission.fixture";
+import { shownSubmissionHr as shownText } from "../shown-submission.messages.hr";
 import { ExerciseRubricPublication } from "./ExerciseRubricPublication";
 import { exercisePublicationHr as t } from "./messages.hr";
 
@@ -17,7 +19,8 @@ describe("ExerciseRubricPublication", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); }); };
-  const mount = async (write: (body: object) => unknown) => {
+  let show: (submission: ReturnType<typeof shownFixture>) => Promise<void>;
+  const mount = async (write: (body: object) => unknown, submission = shownFixture()) => {
     const sent: object[] = [];
     const call = vi.fn(async (_id: string, input: { body?: object }) => {
       if (input.body === undefined) return { ok: true, status: 200, body: { version: 3, criteria } };
@@ -26,8 +29,11 @@ describe("ExerciseRubricPublication", () => {
     });
     root = createRoot(document.body.appendChild(document.createElement("div")));
     const current = () => true;
-    act(() => root!.render(h(ExerciseRubricPublication, { documentId: "d1", call: call as never, current })));
-    await settle();
+    show = async (next) => {
+      act(() => root!.render(h(ExerciseRubricPublication, { documentId: "d1", call: call as never, current, submission: next })));
+      await settle();
+    };
+    await show(submission);
     return sent;
   };
   const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name)!;
@@ -46,7 +52,7 @@ describe("ExerciseRubricPublication", () => {
     expect(sent).toEqual([]);
     await click(button(t.publish));
     await click(button(t.confirmSend));
-    expect(sent).toEqual([{ rubricVersion: 3, selectedLevels: [{ criterionId: "tema", level: 1 }], feedback: null }]);
+    expect(sent).toEqual([{ rubricVersion: 3, selectedLevels: [{ criterionId: "tema", level: 1 }], feedback: null, expectedSubmissionId: null }]);
     expect(document.body.textContent).toContain(t.published);
     expect(button(t.publish).disabled).toBe(true);
     await click(document.querySelector<HTMLElement>('input[type=radio][value="2"]')!);
@@ -73,5 +79,33 @@ describe("ExerciseRubricPublication", () => {
     await click(button(t.confirmSend));
     expect(document.body.textContent).toContain(t.unconfirmed);
     expect(button(t.publish).disabled).toBe(true);
+  });
+
+  it("ARH-C1: a newer submission refuses the publication, keeps the choice and is sent only once it was shown", async () => {
+    const answers = [{ ok: false, status: 409, code: "conflict" }];
+    const newer = async () => ({ kind: "submission", id: "s2", revision: 2 }) as const;
+    const sent = await mount((body) => answers.shift() ?? { ok: true, status: 200, body: { ...body, publishedAt: "2026-10-28T11:00:00.000Z" } }, shownFixture({ kind: "ready", id: "s1" }, newer));
+    await publish();
+    await click(button(t.confirmSend));
+    expect(sent).toMatchObject([{ expectedSubmissionId: "s1" }]);
+    await show(shownFixture({ kind: "other", id: "s2" }, newer));
+    expect(document.body.textContent).toContain(shownText.new);
+    expect(document.body.textContent).not.toContain(t.published);
+    expect(document.querySelector<HTMLInputElement>('input[type=radio][value="1"]')!.checked).toBe(true);
+    expect(button(t.publish).disabled).toBe(true);
+    await show(shownFixture({ kind: "ready", id: "s2" }));
+    expect(button(t.publish).disabled).toBe(true);
+    await click(button(shownText.useInput));
+    await click(button(t.publish));
+    await click(button(t.confirmSend));
+    expect(sent[1]).toMatchObject({ expectedSubmissionId: "s2", selectedLevels: [{ criterionId: "tema", level: 1 }] });
+    expect(document.body.textContent).toContain(t.published);
+  });
+
+  it("ARH-C1: a submission that is not confirmed on screen sends nothing", async () => {
+    const sent = await mount(() => ({ ok: false, status: 500, code: "x" }), shownFixture({ kind: "unshown" }));
+    expect(document.body.textContent).toContain(shownText.unshown);
+    expect(button(t.publish).disabled).toBe(true);
+    expect(sent).toEqual([]);
   });
 });

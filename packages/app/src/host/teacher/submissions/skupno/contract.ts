@@ -1,7 +1,9 @@
 // NF-N-SKUPNO-WEB: the three bulk actions of the teacher over a selection. Server operations (contract extract):
 //   teacher.deadline-extension-some.post  { scope: "some", requestKey, studentIds, dueAt, reasonId }
 //   teacher.returns-for-revision.post     { requestKey, documentIds, expectedSubmissionIds, comment, revisionDueAt }
-//   teacher.comments-publish.post         { requestKey, documentIds }
+//   teacher.comments-publish.post         { requestKey, documentIds, expectedSubmissionIds }
+// ARH-C1: "return" and "publish" name, work by work, the submission the teacher was shown (null: none was handed in).
+// One that has changed refuses the whole request (409) and nothing is done.
 // Each answers 200 with one item per id, in the order asked: done, or skipped with a reason. A state is shown only
 // from such an answer (B-6): an answer that does not name every id asked, in order, proves nothing and reads as
 // "nepoznato". The same requestKey is sent again on a retry, so a repeated send does not repeat the action.
@@ -30,7 +32,7 @@ export type SkupnoCall = (
 export type SkupnoRequest =
   | { readonly op: "extend"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly dueAt: string; readonly reasonId: SkupnoReason }
   | { readonly op: "return"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly expectedSubmissionIds: readonly (string | null)[]; readonly comment: string; readonly revisionDueAt: string }
-  | { readonly op: "publish"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[] };
+  | { readonly op: "publish"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly expectedSubmissionIds: readonly (string | null)[] };
 
 export type SkippedReason = "not_later" | "not_submitted" | "no_drafts";
 export type ItemResult =
@@ -63,15 +65,15 @@ export function bodyOf(request: SkupnoRequest): Record<string, unknown> | null {
     if (!ids.every((id) => UUID.test(id))) return null;
     return { scope: "some", requestKey, studentIds: ids, dueAt: request.dueAt, reasonId: request.reasonId };
   }
+  const targets = request.expectedSubmissionIds;
+  if (!Array.isArray(targets) || targets.length !== ids.length || Array.from(targets).some((id) =>
+    id !== null && (typeof id !== "string" || !UUID.test(id) || id !== id.toLowerCase()))) return null;
   if (request.op === "return") {
-    const targets = request.expectedSubmissionIds;
-    if (!Array.isArray(targets) || targets.length !== ids.length || Array.from(targets).some((id) =>
-      id !== null && (typeof id !== "string" || !UUID.test(id) || id !== id.toLowerCase()))) return null;
     const comment = request.comment.trim();
     if (comment.length < 1 || comment.length > COMMENT_MAX || Number.isNaN(Date.parse(request.revisionDueAt))) return null;
     return { requestKey, documentIds: ids, expectedSubmissionIds: targets, comment, revisionDueAt: request.revisionDueAt };
   }
-  return { requestKey, documentIds: ids };
+  return { requestKey, documentIds: ids, expectedSubmissionIds: targets };
 }
 
 /** Success only from a 200 answer that names every id asked, in the order asked (B-6). */

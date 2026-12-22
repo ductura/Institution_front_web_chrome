@@ -130,7 +130,7 @@ function SubmissionsForAssignment(
             {list?.refresh === "failed" && <p role="alert">{text.unavailable} <Button tone="secondary" size="small" onClick={refreshList}>{text.retry}</Button></p>}
             {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} workHref={workHref}
               onRefreshList={refreshList} listBlocked={list?.refresh !== undefined} />}
-            {list?.refresh === undefined && objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
+            {list?.refresh === undefined && objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava} workHref={workHref} onRefreshList={refreshList}
               onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
             {list?.refresh === undefined && <FocusList key={assignmentId} items={read.rows}>{visible=>
             <div className={styles.list}><TaskCardList label={text.caption}>
