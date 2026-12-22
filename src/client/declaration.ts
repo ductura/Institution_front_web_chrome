@@ -263,7 +263,7 @@ export function nextDraft(state: StudentState, change: Change): PutBody | null {
   };
 }
 
-/** declaration-v1 and v2: at most this many external printouts in a draft (externalAttachmentIds maxItems). */
+/** declaration-v1, v2 and v3: at most this many external printouts in a draft (externalAttachmentIds maxItems). */
 export const MAX_LINKED_PRINTOUTS = 10;
 
 /**

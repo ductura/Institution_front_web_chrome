@@ -758,7 +758,6 @@
                   }
                 },
                 "roles": {
-                  "minItems": 1,
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -833,6 +832,12 @@
                   ]
                 },
                 "mentorshipEligible": {
+                  "type": "boolean"
+                },
+                "operator": {
+                  "type": "boolean"
+                },
+                "appAdmin": {
                   "type": "boolean"
                 }
               }
@@ -15964,6 +15969,27 @@
               "type": "string"
             }
           ]
+        },
+        "disabledTextChecks": {
+          "maxItems": 3,
+          "description": "Lekta advice the faculty switched off in the text checks: lang (grammar-hr), numcons (numeric-consistency), cite (submission-lint). Each at most once. A version holds what was sent, so absent or empty means all are on.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "const": "lang",
+                "type": "string"
+              },
+              {
+                "const": "numcons",
+                "type": "string"
+              },
+              {
+                "const": "cite",
+                "type": "string"
+              }
+            ]
+          }
         }
       }
     },
@@ -16038,6 +16064,27 @@
                           "type": "string"
                         }
                       ]
+                    },
+                    "disabledTextChecks": {
+                      "maxItems": 3,
+                      "description": "Lekta advice the faculty switched off in the text checks: lang (grammar-hr), numcons (numeric-consistency), cite (submission-lint). Each at most once. A version holds what was sent, so absent or empty means all are on.",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "const": "lang",
+                            "type": "string"
+                          },
+                          {
+                            "const": "numcons",
+                            "type": "string"
+                          },
+                          {
+                            "const": "cite",
+                            "type": "string"
+                          }
+                        ]
+                      }
                     }
                   }
                 }
@@ -16167,6 +16214,27 @@
                                   "type": "string"
                                 }
                               ]
+                            },
+                            "disabledTextChecks": {
+                              "maxItems": 3,
+                              "description": "Lekta advice the faculty switched off in the text checks: lang (grammar-hr), numcons (numeric-consistency), cite (submission-lint). Each at most once. A version holds what was sent, so absent or empty means all are on.",
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "const": "lang",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "numcons",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "cite",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
                             }
                           }
                         }
@@ -16238,6 +16306,27 @@
                                 "type": "string"
                               }
                             ]
+                          },
+                          "disabledTextChecks": {
+                            "maxItems": 3,
+                            "description": "Lekta advice the faculty switched off in the text checks: lang (grammar-hr), numcons (numeric-consistency), cite (submission-lint). Each at most once. A version holds what was sent, so absent or empty means all are on.",
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "const": "lang",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "numcons",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "cite",
+                                  "type": "string"
+                                }
+                              ]
+                            }
                           }
                         }
                       }
@@ -99803,6 +99892,11 @@
               "type": "null"
             }
           ]
+        },
+        "expectedSubmissionId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "ARH-C1: the live submission the teacher was shown. When the work has another one, or none, the answer is 409 conflict and nothing is written. Without the field nothing is compared.",
+          "type": "string"
         }
       }
     },

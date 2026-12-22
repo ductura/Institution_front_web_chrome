@@ -93,6 +93,7 @@ import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
+import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
 const DEBOUNCE_MS = 400;
@@ -550,45 +551,7 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
-  // A click and a programmatic return from a dialog also match :focus-visible.
-  // Reserve the margin cue for Tab and the keyboard skip link. Keep pointer handling
-  // on the text itself so focus changes elsewhere never disturb a selection.
-  useEffect(() => {
-    if (!editor) return;
-    const dom = editor.view.dom;
-    const owner = dom.ownerDocument;
-    let tabbing = false;
-    const key = (event: KeyboardEvent) => { tabbing = event.key === "Tab"; };
-    const reset = () => { tabbing = false; };
-    const writing = () => { dom.dataset.manuscriptEntry = "writing"; };
-    const typing = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
-    const enter = (event: FocusEvent) => {
-      if (tabbing || (event.relatedTarget instanceof Element && event.relatedTarget.matches('a[href="#tekst-rada"]'))) {
-        dom.dataset.manuscriptEntry = "keyboard";
-      }
-      reset();
-    };
-    const left = () => { delete dom.dataset.manuscriptEntry; };
-    owner.addEventListener("keydown", key, true);
-    owner.addEventListener("keyup", reset, true);
-    owner.addEventListener("pointerdown", reset, true);
-    dom.addEventListener("focus", enter);
-    dom.addEventListener("pointerdown", writing);
-    dom.addEventListener("keydown", typing);
-    dom.addEventListener("beforeinput", writing);
-    dom.addEventListener("focusout", left);
-    return () => {
-      owner.removeEventListener("keydown", key, true);
-      owner.removeEventListener("keyup", reset, true);
-      owner.removeEventListener("pointerdown", reset, true);
-      dom.removeEventListener("focus", enter);
-      dom.removeEventListener("pointerdown", writing);
-      dom.removeEventListener("keydown", typing);
-      dom.removeEventListener("beforeinput", writing);
-      dom.removeEventListener("focusout", left);
-      left();
-    };
-  }, [editor]);
+  useEffect(() => (editor ? trackManuscriptEntry(editor.view.dom) : undefined), [editor]);
 
   // Daniel 7. 12.: at most 20 ms a letter. ProseMirror dispatches a typed letter inside the browser's input event, so every
   // panel that reads the editor on its events would be drawn before the letter. As transitions they are drawn right after it.

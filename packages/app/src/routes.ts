@@ -65,6 +65,7 @@ import { teacherGuideHr } from "./host/teacher/guide/messages.hr";
 import { adminGuideHr } from "./host/admin/guide/messages.hr";
 import { editorRepairMessages } from "./host/operator/editor-repair/messages.hr";
 import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
+import { MESSAGES_PATH } from "./host/poruke/path";
 import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
@@ -260,6 +261,8 @@ export const PAGES: readonly Page[] = [
   // WEB-V18-KODIRANJE-IZVOZ: the student's own codebook and marked passages as JSON and CSV.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V18-KODIRANJE-OZNAKE: the codebook and the marking of one material (`?gradivo=`), entered from the material list.
   { path: "/student/kodiranje", label: qualCodingText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // ED-SKICA: a blank work kept only on the student's device.
+  { path: "/student/skica/[skicaId]", label: "Skica", kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // HOST-S1: the editor of one work.
   { path: "/student/radni-prostor/[assignmentId]", label: t.workspace.title, kind: "pending", roles: ["student"], current: "/student/nastavi-pisati" },
   { path: "/student/radni-prostor/[assignmentId]/predaja", label: t.submission.title, kind: "pending", roles: ["student"] },
@@ -366,6 +369,9 @@ export const PAGES: readonly Page[] = [
   { path: ADMIN_GUIDE, label: adminGuideHr.title, kind: "pending", roles: ["admin"], current: ADMIN_GUIDE },
   // NF-7 OA-5: "Moja prava", static help for everyone signed in.
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
+  // PORUKE-WEB: the conversations of everyone signed in (any role of the institution), reached from the bell; the server decides who may read and write.
+  { path: MESSAGES_PATH, label: pageLabelsHr.conversations, kind: "pending", roles: [], current: MESSAGES_PATH },
+  { path: `${MESSAGES_PATH}/[conversationId]`, label: pageLabelsHr.conversation, kind: "pending", roles: [], current: MESSAGES_PATH },
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
   // ARH-B2: each page under /operater opens to the accounts the server admits to its reads.
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },
