@@ -69,6 +69,20 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(e.getText()).toContain("poveznica");
     expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
   });
+  it("leaves the caret after the link: what is typed next stands beside it, not in it or instead of it", () => {
+    for (const [range, text] of [[{ from: 1, to: 1 }, "upute"], [{ from: 1, to: 6 }, "upute"], [{ from: 1, to: 6 }, undefined]] as const) {
+      const editor = make();
+      expect(applyLink(editor, "primjer.hr", range, text)).toBe("done");
+      const { empty, from } = editor.state.selection;
+      expect(empty).toBe(true);
+      editor.view.dispatch(editor.state.tr.insertText("+"));
+      const plus = editor.state.doc.nodeAt(from)!;
+      expect(plus.text!.startsWith("+")).toBe(true);
+      expect(plus.marks).toEqual([]);
+      expect(listLinks(editor)).toHaveLength(1);
+    }
+  });
+
   it("ED-OGL-12: lists every link with its text and takes one off by its span, the text stays", () => {
     const e = make();
     expect(listLinks(e)).toEqual([]);

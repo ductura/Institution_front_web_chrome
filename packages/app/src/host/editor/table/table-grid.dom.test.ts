@@ -130,6 +130,20 @@ describe("table cells are edited in place (ED-TABLICA-UREDI)", () => {
     expect(rowsNow()).toEqual([["", "Broj"], ["", ""], ["", "15"]]);
   });
 
+  it("adds a row with Tab on the last cell and goes to its first cell, and Shift+Tab on the first cell adds none", async () => {
+    await render();
+    const before = rowsNow();
+    const last = cells().at(-1)!;
+    last.focus();
+    await type(last, "99");
+    await key(last, { key: "Tab" });
+    expect(rowsNow()).toEqual([...before.slice(0, -1), [before.at(-1)![0], "99"], ["", ""]]);
+    expect(document.activeElement).toBe(cellAt(before.length, 0));
+    cellAt(0, 0).focus();
+    await key(cellAt(0, 0), { key: "Tab", shiftKey: true });
+    expect(rowsNow()).toHaveLength(before.length + 1);
+  });
+
   it("refuses to delete the last row or column and says so", async () => {
     await render({ type: "table", attrs: { rows: [["a"]], header: false, stripes: false, landscape: false } });
     cellAt(0, 0).focus();
