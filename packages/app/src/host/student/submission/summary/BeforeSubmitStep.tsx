@@ -26,6 +26,8 @@ import CheckItem from "./CheckItem";
 import { checksView, choiceOpen, type Check } from "./checks-model";
 import { LoadAlert } from "../../../states/States";
 import SheetSummary from "../sheet/SheetSummary";
+import { LengthLine } from "../length/LengthNote";
+import { useRequirements, type RequirementsRead } from "../length/use-requirements";
 import StepLink from "../steps/StepLink";
 import { stepsText } from "../steps/messages.hr";
 import { checksText as c } from "./messages.hr";
@@ -71,11 +73,13 @@ export type BeforeSubmitStepProps = {
   readonly hasNewer?: (documentId: string) => Promise<boolean>;
   /** F4-PRE-R02: the conversations that go with the declaration; the server's by default. */
   readonly attachedConversations?: AttachedCountRead;
+  /** IDE-F3-WEB-PREDAJA-BLOK: the assignment's word range; the server's by default, a recorded one in tests. */
+  readonly readRequirements?: RequirementsRead;
 };
 
 export default function BeforeSubmitStep({
   assignmentId, stage, kind, hrefOf, workHref, onSignIn, declarationGate = serverGate, timing: given, hasNewer = deviceHasNewer,
-  attachedConversations = serverAttachedCount,
+  attachedConversations = serverAttachedCount, readRequirements,
 }: BeforeSubmitStepProps) {
   const [attached, setAttached] = useState<AttachedCount | null | "loading">("loading");
   const router = useRouter();
@@ -85,6 +89,8 @@ export default function BeforeSubmitStep({
   const [documentId, setDocumentId] = useState<string | null>(null);
   // NF-3 PR-3: the places left for a source in the server's text; null while unread or unreadable.
   const [places, setPlaces] = useState<readonly Place[] | null | "loading">("loading");
+  const [words, setWords] = useState<number | null>(null);
+  const requirements = useRequirements(assignmentId, readRequirements);
   const [attempt, setAttempt] = useState(0);
   const [notes, setNotes] = useState<NotesRead>({ kind: "loading" });
   const [noteOpen, setNoteOpen] = useState(false);
@@ -118,9 +124,11 @@ export default function BeforeSubmitStep({
     let live = true;
     setSummary({ kind: "loading" });
     setPlaces("loading");
-    void readStepChecks(assignmentId, PORTS).then(({ summary: read, places: found, confirmed: work }) => {
+    setWords(null);
+    void readStepChecks(assignmentId, PORTS).then(({ summary: read, places: found, words: counted, confirmed: work }) => {
       if (!live) return;
       setPlaces(found);
+      setWords(counted ?? null);
       setConfirmedWork(work ?? null);
       if (read.kind === "signIn") signIn.current();
       else {
@@ -267,6 +275,8 @@ export default function BeforeSubmitStep({
             </details>
           </div>
         </div>
+        {/* IDE-F3-WEB-PREDAJA-BLOK: too few or too many words, in the open and with the way to the text; "Dalje" stays open. */}
+        <LengthLine words={words} requirements={requirements} workHref={workHref} />
         {look.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-look`}>
           <h2 className={styles.groupTitle} id={`${hint}-look`}>{c.lookTitle}</h2>
           <div className={styles.cards}>{look.map((check) => item(check, "card"))}</div>

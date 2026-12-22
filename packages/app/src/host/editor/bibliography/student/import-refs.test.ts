@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { toBibtex, type ExportSource } from "./export-refs";
 import { parseBibtex, parseRis, planImport } from "./import-refs";
 
 const BIB = `@book{kovac2019,
@@ -46,4 +47,63 @@ it("imports valid records, skips doubles and counts incomplete ones", () => {
   const again = planImport(BIB, first.added, id, "2026-11-22");
   expect(again).toMatchObject({ added: [], skippedDuplicates: 2, incomplete: 1 });
   expect(planImport("nema zapisa", [], id, "2026-11-22").kind).toBe("none");
+});
+
+const one = (body: string) => parseBibtex(`@book{k, ${body}}`)[0]!;
+const names = (value: string) => one(`author = {${value}}`).authors;
+const person = (family: string, given: string) => ({ kind: "person", family, given });
+
+it("reads nested braces, one-line and parenthesised entries, quoted values and missing closers of fields", () => {
+  expect(one("title = {O {{LaTeX-u {i} {Bib{\\TeX}-u}}} danas}, year = 2020").title).toBe("O LaTeX-u i BibTeX-u danas");
+  expect(one('title = "Navod {"} unutra", year = "2020"')).toMatchObject({ title: 'Navod " unutra', year: 2020 });
+  expect(parseBibtex("@book(k, title = {A (b)}, year = 1999)")[0]).toMatchObject({ title: "A (b)", year: 1999 });
+  expect(parseBibtex("% bilj. ana@primjer.example\n@comment{@book{x, title={Ne}}}\n@preamble{\"x\"}\n@book{a, title={Da}}\n@book{b, title={I ovo}}")
+    .map((r) => r.title)).toEqual(["Da", "I ovo"]);
+});
+
+it("puts in @string macros and joins values with #, without growing them without end", () => {
+  const [ref] = parseBibtex('@string{nak = "Ogledna {naklada}"}\n@STRING(grad = {Zagreb})\n@book{a, publisher = NAK # ", " # grad, address = grad, month = jan}');
+  expect(ref).toMatchObject({ publisher: "Ogledna naklada, Zagreb", place: "Zagreb" });
+  const bomb = Array.from({ length: 40 }, (_, i) => `@string{s${i + 1} = s${i} # s${i}}`).join("\n");
+  const [broken] = parseBibtex(`@string{s0 = {aaaaaaaaaa}}\n${bomb}\n@book{a, author={Ana Anić}, title = s40, year = 2000}`);
+  expect(broken).toEqual({ type: "book", authors: [] });
+});
+
+it("decodes LaTeX accents, letters and escaped characters, and leaves an address as it is", () => {
+  const ref = one(String.raw`title = {\v{C}uvanje \'{c}irilice, \v s, \"o, \'{\i}, {\DJ}ur\dj{}evac \ss\ \& 5\% \textit{kurziv}~kraj}`);
+  expect(ref.title).toBe("Čuvanje ćirilice, š, ö, í, Đurđevac ß & 5% kurziv kraj");
+  expect(one(String.raw`url = {\url{https://primjer.example/~ana/a_b?x=1\&y=2}}`).url).toBe("https://primjer.example/~ana/a_b?x=1&y=2");
+});
+
+it("reads names: particles, suffixes, organizations, `and` inside braces and `and others`", () => {
+  expect(names("Ludwig van Beethoven and Charles de la Vallée Poussin and van der Berg, Jan")).toEqual(
+    [person("van Beethoven", "Ludwig"), person("de la Vallée Poussin", "Charles"), person("van der Berg", "Jan")]);
+  expect(names("Ford, Jr., Henry and Vincent {van Gogh}")).toEqual([person("Ford", "Henry Jr."), person("van Gogh", "Vincent")]);
+  expect(names("{Zavod za mir and suradnju, Zagreb} and others")).toEqual([{ kind: "organization", name: "Zavod za mir and suradnju, Zagreb" }]);
+  expect(names(String.raw`\v{Z}eljko Bari\'{c}`)).toEqual([person("Barić", "Željko")]);
+  expect(names("others")).toEqual([]);
+  expect(names("ana anić")).toEqual([person("anić", "ana")]);
+});
+
+it("counts a broken entry as incomplete and still reads the one after it", () => {
+  const text = "@book{a, author={Ana Anić}, title={Nezatvoreno, year=2000,\n@book{b, author={Iva Ivić}, title={Cijelo}, year={2001}, publisher={N}, address={Z}}\n@book{c}";
+  const plan = planImport(text, [], () => "00000000-0000-4000-8000-000000000001", "2026-12-22");
+  expect(plan.added.map((s) => s.title)).toEqual(["Cijelo"]);
+  expect(plan.incomplete).toBe(2);
+});
+
+it("reads back every exported source of the longest list, with the characters BibTeX treats as commands", () => {
+  const title = String.raw`Znakovi { } \ ~ ^ # $ % & _ and {nezatvoreno`;
+  const list: ExportSource[] = Array.from({ length: 500 }, (_, i) => ({
+    type: "book", year: 2000, title: `${title} ${i}`, place: "Zagreb", publisher: "A & B",
+    authors: [{ kind: "organization", name: "Ured za rad and mir" }, { kind: "person", family: "de la Cruz", given: "Ana" }],
+  }));
+  const back = parseBibtex(toBibtex(list));
+  expect(back.map((r) => r.title)).toEqual(list.map((s) => s.title));
+  expect(back[0]).toMatchObject({ publisher: "A & B", authors: list[0]!.authors });
+  let n = 0;
+  const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+  const plan = planImport(toBibtex(list.map((s, i) => ({ ...s, title: `${i} ${s.title}` }))), [], id, "2026-12-22");
+  expect(plan).toMatchObject({ incomplete: 0, skippedDuplicates: 0 });
+  expect(plan.added).toHaveLength(500);
 });

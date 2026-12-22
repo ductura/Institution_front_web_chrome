@@ -80,6 +80,9 @@ describe("wordCount", () => {
   it("counts words over blocks", () => {
     expect(wordCount([{ type: "paragraph", children: [{ text: "Jedan dva  tri", marks: [] }] }, { type: "heading", level: 1, children: [{ text: "Četiri", marks: [] }] }])).toBe(4);
   });
+  it("counts as the server does: a mark inside a word or before a full stop makes no new word", () => {
+    expect(wordCount([{ type: "paragraph", children: [{ text: "Jedan dv", marks: [] }, { text: "a", marks: ["bold"] }, { text: ". Tri", marks: [] }] }])).toBe(3);
+  });
 });
 
 describe("forbidden terms", () => {

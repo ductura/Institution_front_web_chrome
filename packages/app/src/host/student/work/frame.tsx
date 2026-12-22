@@ -54,7 +54,7 @@ export {  OfflineBanner } from "./offline-banner";
 
 /** The withdrawal's state of one work; the server's (student.submission-withdrawal.get) by default. */
 export type WithdrawalRead = (assignmentId: string) => Promise<StateRead>;
-const serverWithdrawal: WithdrawalRead = (assignmentId) => readWithdrawalState(createApi() as unknown as WithdrawCall, assignmentId);
+const serverWithdrawal: WithdrawalRead = (assignmentId) => readWithdrawalState(createApi(), assignmentId);
 
 /**
  * E-7a (NF-3 PR-1, G-21): the banner of a submitted work with its ways on. "Otvori potvrdu o predaji"

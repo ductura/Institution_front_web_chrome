@@ -26,7 +26,7 @@ export function workLine(work: WorkItem, currentId: string): string {
   return [work.courseName, work.state === "submitted" ? t.submitted : "", work.assignmentId === currentId ? t.open : ""].filter(Boolean).join(" · ");
 }
 
-const readOwnCourses = () => readCourses(createApi() as unknown as CoursesCall, true);
+const readOwnCourses = () => readCourses(createApi(), true);
 
 export function WorksDialog({ currentId, hrefOf, newHref, onClose, load = readOwnCourses }: {
   currentId: string;

@@ -24,7 +24,7 @@ function downloadReceipt(receipt: WithdrawalReceipt): void {
 }
 
 /** The routes are the server's own (student.submission-withdrawal.get and .post, SRV-2005), served by createApi from the contract excerpt. */
-const defaultCall = () => createApi() as unknown as WithdrawCall;
+const defaultCall = () => createApi();
 
 /**
  * Student: "Povuci predaju" (WEB-1903; P-D3). The button is shown only while the server says the
