@@ -160,6 +160,8 @@ const cover = (page: Page) => page.getByRole("dialog", { name: "Dvostruka potvrd
 /** Opens the page and sends the one action the server refuses for the missing factor. */
 async function loseTheFactor(page: Page) {
   await page.goto("/aplikacija/ustanova/kolegiji");
+  // The action sits with the tools of the course, under its chevron.
+  await page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true }).click();
   await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
   const own = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
   await own.getByLabel("Naziv kolegija").fill(NAME);
