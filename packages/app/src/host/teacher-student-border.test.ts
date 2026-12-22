@@ -131,13 +131,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "teacher/n13/Extensions.tsx": ["student/home/format"],
   "teacher/n16/WorksList.tsx": ["student/home/desk"],
   "teacher/peer-review/read.ts": ["student/peer-review/read"],
-  "teacher/practice-journal/MentorJournalPage.tsx": ["student/practice-journal/model"],
-  "teacher/practice-journal/model.test.ts": ["student/practice-journal/read"],
-  "teacher/practice-journal/model.ts": [
-    "student/practice-journal/model",
-    "student/practice-journal/read",
-  ],
-  "teacher/practice-journal/read.ts": ["student/practice-journal/read"],
   "teacher/provenance/composition-read.ts": ["student/work/origin/model"],
   "teacher/questionnaire/Questionnaires.tsx": [
     "student/home/TasksDesk.module.css",
