@@ -156,6 +156,7 @@ export const pageLabelsHr = {
   infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
+  facultyDefaults: "Zadane postavke fakulteta",
   courseOpenings: "Otvoreni kolegiji",
   legalAddendum: "Pravni dodatak",
   newYear: "Nova akademska godina",

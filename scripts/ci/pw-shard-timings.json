@@ -49,6 +49,7 @@
   "e2e/evidencija-izvoz.spec.ts": 57150,
   "e2e/exercise-rubric-publication.spec.ts": 49033,
   "e2e/export-menu.spec.ts": 69400,
+  "e2e/faculty-defaults.spec.ts": 20000,
   "e2e/faculty-settings.spec.ts": 40067,
   "e2e/fake-api.spec.ts": 1282,
   "e2e/http-zaglavlja.spec.ts": 6499,

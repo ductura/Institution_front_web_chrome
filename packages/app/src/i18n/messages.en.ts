@@ -164,6 +164,7 @@ export const pageLabelsEn = {
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
+  facultyDefaults: "Default settings of the faculty",
   courseOpenings: "Opened courses",
   legalAddendum: "Legal addendum",
   newYear: "New academic year",
