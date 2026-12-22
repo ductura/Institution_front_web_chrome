@@ -71,18 +71,18 @@ export type Gate = "pass" | "code" | "enrol" | "locked" | "unavailable";
  * active TOTP is asked for its code also where the server does not require it: they switched it on.
  * A read that failed lets the page through: the server still refuses what needs the factor.
  *
- * `demanded` (ARH-W1): the server has already refused a request of this session for the missing factor. It
- * decides, not the state: a read that fails then says so instead of showing the page again, and an account
- * without TOTP is asked to switch it on also where the state does not call it required.
+ * `demanded` (ARH-W1): the server has already refused a request of this session for the missing factor. A
+ * read that fails then says so instead of showing the page again. A read that answers decides by itself: it
+ * comes from the same place as the server's own check and is newer than the refusal.
  */
 export function gateOf(read: StateRead, demanded = false): Gate {
   if (read.kind === "unavailable" && demanded) return "unavailable";
   if (read.kind !== "ready") return "pass";
   const { state } = read;
   if (state.confirmed) return "pass";
-  if (state.locked && (demanded || state.required || state.totp === "active")) return "locked";
+  if (state.locked && (state.required || state.totp === "active")) return "locked";
   if (state.totp === "active") return "code";
-  return demanded || state.required ? "enrol" : "pass";
+  return state.required ? "enrol" : "pass";
 }
 
 type Call = ReturnType<typeof createApi>;

@@ -25,7 +25,7 @@ import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
-import { announceSecondFactor, asksSecondFactor } from "./second-factor-signal";
+import { announceSecondFactor, asksSecondFactor, heldUntil, holdEra } from "./second-factor-signal";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -550,11 +550,37 @@ export function shownVersionsApi(
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const transport: typeof fetch = options.fetchImpl ?? browserTransport;
+  // Reads that wait for the second factor, by what they ask: a page that asks on a timer sends one, not one per tick.
+  const waiting = new Map<string, Promise<unknown>>();
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
-    const result = await send(id, input);
-    if (!result.ok && "reason" in result && asksSecondFactor(result.reason)) announceSecondFactor();
-    return result;
+    const held = heldUntil(id);
+    if (held === null) return ask(id, input);
+    if (!id.endsWith(".get")) return afterHold(held, id, input);
+    const same = JSON.stringify([id, input.params as unknown, input.query as unknown]);
+    const asked = waiting.get(same) as Promise<ApiResult<Id>> | undefined;
+    if (asked !== undefined) return asked;
+    const answer = afterHold(held, id, input);
+    waiting.set(same, answer);
+    void held.then(() => waiting.delete(same));
+    return answer;
   };
+  async function afterHold<Id extends ApiOperationId>(held: Promise<boolean>, id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    if (await held) return ask(id, input);
+    return { ok: false, status: 0, code: "client_rejected" };
+  }
+  /**
+   * ARH-W1: a 403 for the missing second factor means the server did nothing, so once the person has confirmed
+   * the same request goes again, once: the page under the confirmation gets its answer instead of a refusal
+   * that no longer holds. A second refusal is the page's answer, so nothing turns in circles.
+   */
+  async function ask<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    const era = holdEra();
+    const result = await send(id, input);
+    if (result.ok || !("reason" in result) || !asksSecondFactor(result.reason)) return result;
+    announceSecondFactor();
+    const held = heldUntil(id);
+    return held !== null && era === holdEra() && await held ? send(id, input) : result;
+  }
   async function send<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
     let wire: WireInput;
