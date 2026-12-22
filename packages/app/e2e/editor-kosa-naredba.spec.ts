@@ -43,6 +43,15 @@ async function newLine(page: Page) {
   await skipGuide(page);
   await editor.locator("p").first().click();
   await page.keyboard.press("End");
+  // The browser reports a moved caret a moment after the key; an Enter before that splits the paragraph at the old place.
+  await expect.poll(() => editor.evaluate((el) => {
+    const { anchorNode, anchorOffset } = getSelection()!;
+    const rest = document.createRange();
+    rest.selectNodeContents(el.querySelector("p")!);
+    rest.setStart(anchorNode!, anchorOffset);
+    return rest.toString();
+  })).toBe("");
+  await editor.evaluate(() => new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done); }); }));
   await page.keyboard.press("Enter");
   return editor;
 }
