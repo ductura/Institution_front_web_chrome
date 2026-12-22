@@ -99,6 +99,23 @@ describe("portfolio exchange", () => {
     expect(link()).toBeNull();
   });
 
+  it.each(["America/New_York", "Europe/London"])("dates a new reflection by the day in Zagreb on a device in %s", async (zone) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      vi.setSystemTime(new Date("2027-07-01T22:30:00Z")); // 00:30 on 2 July in Zagreb
+      await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+      await click("Portfelj napretka");
+      await click("Novi osvrt");
+      await fill("Moj osvrt.");
+      await click("Spremi osvrt");
+      expect(write.mock.calls[0]?.[1]).toMatchObject({ op: "create", period: expect.stringMatching(/^0?2\. 0?7\. 2027\.$/) });
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
   it("reuses another work by title and requires fresh consent for the new selection", async () => {
     rows = [example];
     await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));

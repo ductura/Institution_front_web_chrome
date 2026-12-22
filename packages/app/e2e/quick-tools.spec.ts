@@ -2,17 +2,18 @@
 // keeps the bottom dock while writing (the old "Brzi alati" bar is gone). Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool } from "./fixtures/bar-tool";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d31";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0031";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -108,8 +109,8 @@ test.describe("ED-31 on a phone", () => {
     await expect(page.locator("[data-student-dock]")).toBeVisible();
 
     await bar.getByRole("button", { name: "Više", exact: true }).click();
-    const more = (await page.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
-    for (const name of ["Navod", "Komentar", "Za provjeru"]) expect(more.some((n) => n.startsWith(name)), `${name} in Više`).toBe(true);
+    const more = (await allTools(page).list.getByRole("option").allInnerTexts()).map((n) => n.trim());
+    for (const name of ["Navod", "Komentar", "Mjesto za dopunu"]) expect(more.some((n) => n.startsWith(name) || (name === "Komentar" && n.startsWith("Komentiraj"))), `${name} in Svi alati`).toBe(true);
   });
 });
 

@@ -952,7 +952,9 @@ describe("3d-1c QA t. 10: privacy", () => {
     ];
     for (const step of steps) {
       step();
-      const seen = t.observer.observation;
+      const { pasted, ...seen } = t.observer.observation;
+      // PASTE-IZVOR: the one thing added to the booleans is the closed class of a paste, never its text or markup.
+      if (pasted !== undefined) expect(pasted).toEqual({ kind: "external", external: "other" });
       expect(Object.keys(seen).sort()).toEqual(SHAPE);
       for (const [name, value] of Object.entries(seen)) {
         if (name === "clipboard") expect([null, "paste", "cut", "drop"]).toContain(value);
@@ -994,7 +996,9 @@ describe("3d-1c QA t. 10: privacy", () => {
     const byHand = new EvidenceRecorder();
     t.changes.forEach(({ transactions, at }, i) => {
       if (t.sources[i] === "paste") byHand.close();
-      byHand.record(changeOf(transactions, t.sources[i]!, at));
+      // PASTE-IZVOR: a paste also carries what was read from the clipboard; this one had only plain text.
+      const change = changeOf(transactions, t.sources[i]!, at);
+      byHand.record(t.sources[i] === "paste" ? { ...change, paste: { kind: "external", external: "other" } } : change);
       if (t.sources[i] === "paste") byHand.close();
     });
     const manual = await takeAll(byHand);

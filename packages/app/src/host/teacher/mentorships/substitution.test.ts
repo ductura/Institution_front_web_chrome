@@ -48,8 +48,8 @@ describe("periodBody", () => {
     expect(check.ok).toBe(true);
     if (check.ok) {
       expect(check.body.substituteId).toBe(SUB);
-      expect(new Date(check.body.startsAt)).toEqual(new Date(2027, 1, 1));
-      expect(new Date(check.body.endsAt)).toEqual(new Date(2027, 2, 1));
+      expect(new Date(check.body.startsAt)).toEqual(new Date("2027-01-31T23:00:00Z"));
+      expect(new Date(check.body.endsAt)).toEqual(new Date("2027-02-28T23:00:00Z"));
     }
   });
   it("one day is a period of one day", () => {
@@ -123,8 +123,8 @@ describe("what each person sees", () => {
     expect(fullName({ givenName: "Petar", familyName: "Primjerni" })).toBe("Petar Primjerni");
     expect(fullName(null)).toBeNull();
     expect(fullName({ givenName: " ", familyName: "" })).toBeNull();
-    const start = new Date(2027, 1, 1).toISOString();
-    const end = new Date(2027, 2, 1).toISOString();
+    const start = "2027-01-31T23:00:00.000Z"; // midnight in Zagreb
+    const end = "2027-02-28T23:00:00.000Z";
     expect(periodText(start, end)).toBe("1. 2. 2027. – 28. 2. 2027.");
     expect(periodText("nije datum", end)).toBe("");
   });

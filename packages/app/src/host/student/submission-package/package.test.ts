@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
-import { isPackageHref, packageFilePath, requestPackageLink } from "./contract";
+import { isPackageHref, packageFilePath, requestPackageLink, type PackageCall } from "./contract";
 import { SUBMISSION, TOKEN, fakePackageServer } from "./fake-port";
 import { submissionPackageText } from "./messages.hr";
+import { stubCall } from "../../shared/api-call-stub";
 
-const answer = (body: unknown, status = 201) => async () => ({ ok: true as const, status, body });
+const answer = (body: unknown, status = 201) => stubCall<PackageCall>(async () => ({ ok: true as const, status, body }));
 const good = { kind: "referada", downloadPath: `${packageFilePath(SUBMISSION, "referada")}?token=${TOKEN}`, expiresAt: "2026-12-01T12:00:00.000Z" };
 
 describe("registrar's package (WEB-1803, WEB-2004)", () => {
@@ -23,7 +24,7 @@ describe("registrar's package (WEB-1803, WEB-2004)", () => {
     expect(await requestPackageLink(answer({ ...good, kind: "package" }), SUBMISSION)).toEqual(unknown);
     expect(await requestPackageLink(answer(good, 200), SUBMISSION)).toEqual(unknown);
     expect(await requestPackageLink(async () => { throw new Error("offline"); }, SUBMISSION)).toEqual(unknown);
-    expect(await requestPackageLink(async () => ({ ok: false, status: 503 }), SUBMISSION)).toEqual(unknown);
+    expect(await requestPackageLink(stubCall<PackageCall>(async () => ({ ok: false, status: 503, code: "unavailable" })), SUBMISSION)).toEqual(unknown);
   });
 
   it("accepts only the file path of this submission with a token", () => {

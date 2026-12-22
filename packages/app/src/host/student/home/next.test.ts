@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { nextStep, openRevision, type ReturnedWork, type TaskRow } from "./model";
 import { readUnread } from "./next-read";
-import { readReturnsByAssignment } from "../submission/revision/contract";
+import { readReturnsByAssignment, type RevisionCall } from "../submission/revision/contract";
 import { homeText as t } from "./messages.hr";
+import { stubCall } from "../../shared/api-call-stub";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
 const DAY = 86_400_000;
@@ -105,10 +106,10 @@ describe("IDE-F3-WEB-POCETNA-SLJEDECE reads", () => {
       { id: id(1), targetId: id(7).toUpperCase(), documentId: id(2), comment: "Dopuni.", revisionDueAt: null, createdAt: "2026-11-10T10:00:00.000Z", readAt: null },
       { id: id(3), targetId: id(7), documentId: id(2), comment: "Opet.", revisionDueAt: "2026-11-25T10:00:00.000Z", createdAt: "2026-11-15T10:00:00.000Z", readAt: null },
     ], nextBefore: null };
-    const map = await readReturnsByAssignment(async () => ({ ok: true, status: 200, body: page }));
+    const map = await readReturnsByAssignment(stubCall<RevisionCall>(async () => ({ ok: true, status: 200, body: page })));
     expect(map?.get(id(7))).toEqual({ dueAt: "2026-11-25T10:00:00.000Z", createdAt: "2026-11-15T10:00:00.000Z" });
     expect(await readReturnsByAssignment(async () => ({ ok: false, status: 503, code: "unavailable" }))).toBeNull();
-    expect(await readReturnsByAssignment(async () => ({ ok: true, status: 200, body: { nope: 1 } }))).toBeNull();
+    expect(await readReturnsByAssignment(stubCall<RevisionCall>(async () => ({ ok: true, status: 200, body: { nope: 1 } })))).toBeNull();
   });
 
   it("keeps the unread, unarchived lines not snoozed past now", async () => {

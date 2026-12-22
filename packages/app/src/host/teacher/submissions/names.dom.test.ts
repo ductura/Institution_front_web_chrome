@@ -10,7 +10,7 @@ const STUDENT_B = "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d02";
 const ASSIGNMENT = "7a1b2c3d-1111-4222-8333-444455556666";
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
-const state: { overview: Answer } = { overview: { ok: false, status: 500, code: "x" } };
+const state: { overview: Answer; grading: Answer } = { overview: { ok: false, status: 500, code: "x" }, grading: { ok: false, status: 503, code: "unavailable" } };
 const asked: string[] = [];
 
 vi.mock("../../../../../../src/client/api.ts", async (original) => ({
@@ -30,11 +30,13 @@ vi.mock("../../../../../../src/client/api.ts", async (original) => ({
       };
     }
     if (id === "teacher.assignment-overview.get") return state.overview;
+    if (id === "teacher.anonymous-grading.get") return state.grading;
     return { ok: false, status: 500, code: "unavailable" };
   },
 }));
 
 import { HostContext } from "../../context";
+import { workCode } from "../anonymous-grading/codes";
 import { TeacherSubmissionsPage } from "./SubmissionsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,7 +59,11 @@ async function mount(): Promise<string> {
   return host.textContent ?? "";
 }
 
-beforeEach(() => { document.body.innerHTML = ""; asked.length = 0; });
+beforeEach(() => {
+  document.body.innerHTML = "";
+  asked.length = 0;
+  state.grading = { ok: false, status: 503, code: "unavailable" };
+});
 
 describe("names on the submissions page (WEB-PREDAJE-IMENA)", () => {
   it("shows the name of each student, not the id", async () => {
@@ -92,5 +98,36 @@ describe("names on the submissions page (WEB-PREDAJE-IMENA)", () => {
     expect(text).toContain("Student 2");
     expect(text).not.toContain(STUDENT_A);
     expect(text).not.toContain(STUDENT_B);
+  });
+});
+
+// ANON-OCJENJIVANJE-LOGIKA: graded anonymously the server leaves the names out, and the page shows codes.
+describe("codes on the submissions page while grading is anonymous", () => {
+  const unnamed = (studentId: string) => ({ ...overviewRow(studentId, "", ""), givenName: null, familyName: null });
+  const grading = (value: "off" | "hidden"): Answer =>
+    ({ ok: true, status: 200, body: { state: value, changedAt: null, changedByName: null, ungradedCount: 2 } });
+
+  it("shows each work's code and neither a name nor an id", async () => {
+    state.overview = { ok: true, status: 200, body: { students: [unnamed(STUDENT_A), unnamed(STUDENT_B)] } };
+    state.grading = grading("hidden");
+    const text = await mount();
+    expect(text).toContain(`Šifra ${workCode(ASSIGNMENT, STUDENT_A)}`);
+    expect(text).toContain(`Šifra ${workCode(ASSIGNMENT, STUDENT_B)}`);
+    expect(text).not.toContain("Student 1");
+    expect(text).not.toContain(STUDENT_A);
+  });
+
+  it("keeps the neutral labels when grading is not anonymous", async () => {
+    state.overview = { ok: true, status: 200, body: { students: [unnamed(STUDENT_A), unnamed(STUDENT_B)] } };
+    state.grading = grading("off");
+    const text = await mount();
+    expect(text).toContain("Student 1");
+    expect(text).not.toContain("Šifra");
+  });
+
+  it("does not ask for the state when every row has a name", async () => {
+    state.overview = { ok: true, status: 200, body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić")] } };
+    await mount();
+    expect(asked).not.toContain("teacher.anonymous-grading.get");
   });
 });

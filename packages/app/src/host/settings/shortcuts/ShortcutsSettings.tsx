@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Card, Checkbox, Select, ShortcutList } from "@ductura/ui";
 
 import fields from "../../shared/form/form-fields.module.css";
@@ -10,12 +9,8 @@ import { shellShortcutsHr } from "../../shell/shortcuts/messages.hr";
 import { isShortcutPreset, SHORTCUT_PRESETS, shellShortcutGroups } from "../../shell/shortcuts/shell-shortcuts";
 import { useShortcutSettings } from "../../shell/shortcuts/use-shortcut-settings";
 
-/** Ctrl on Windows and Linux, Cmd on a Mac; read after mount so the server and the first paint agree. */
-export function useIsMac(): boolean {
-  const [isMac, setIsMac] = useState(false);
-  useEffect(() => setIsMac(/Mac|iPhone|iPad/u.test(navigator.platform ?? "")), []);
-  return isMac;
-}
+import { shortcutGroupsForPlatform } from "../../shared/platform/shortcut-platform";
+import { useShortcutPlatform } from "../../shared/platform/use-shortcut-platform";
 
 /**
  * POST-WEB-PRECACI-IZGLED: "Prečaci" in the profile. Shortcuts on or off, the single-key shortcut and the layout,
@@ -25,7 +20,7 @@ export function ShortcutsSettings({ store }: { store?: PersonalStore }) {
   const s = useLocale().app.profile.shortcuts;
   const r = useLocale().app.profile.region;
   const view = useShortcutSettings(store);
-  const isMac = useIsMac();
+  const platform = useShortcutPlatform();
   const { settings, locked } = view;
   const error = view.problem === null ? undefined : view.problem === "signedOut" ? r.signedOut : r.failed;
   // The single key does nothing while shortcuts are off or the layout has none, so it is not offered then.
@@ -63,7 +58,7 @@ export function ShortcutsSettings({ store }: { store?: PersonalStore }) {
           onChange={(event) => void view.setSingleKey(event.target.checked)}
         />
       </div>
-      <ShortcutList groups={shellShortcutGroups(settings, isMac).map((group) => ({ ...group, title: s.now }))} emptyText={shellShortcutsHr.allOff} />
+      <ShortcutList groups={shortcutGroupsForPlatform(platform, (mac) => shellShortcutGroups(settings, mac)).map((group) => ({ ...group, title: s.now }))} emptyText={shellShortcutsHr.allOff} />
     </Card>
   );
 }

@@ -109,7 +109,9 @@ describe("step 4 declaration gate (PIL-K-IZJAVA-VRATA)", () => {
     };
     const closed = await mountWith({ kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" });
     expect([...closed.querySelectorAll("button")].some((b) => b.textContent === "Zatraži kasnu predaju")).toBe(true);
-    expect(read).toHaveBeenCalledWith(ASSIGNMENT, "late_exception");
+    // One list carries both kinds (ARH-E1), so the kind is what the panel asks for, not a parameter of the read.
+    expect(closed.querySelector('[data-testid="produljenje-panel"]')?.getAttribute("data-kind")).toBe("late_exception");
+    expect(read).toHaveBeenCalledWith(ASSIGNMENT);
     act(() => root?.unmount());
     root = null;
     read.mockClear();

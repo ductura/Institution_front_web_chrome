@@ -186,6 +186,29 @@ describe("ED-OFFLINE-OTVORI: the host frame opens offline only with the work, fo
     expect(offlineFrame(WORK, deps)).toEqual(frameOf(WORK, ASSIGNMENTS, WORK_ROWS));
   });
 
+  it.each(["submitted", "not_started", "in_progress"])("handles a failed %s frame update without touching the work", async (workState) => {
+    const store = memory();
+    const deps = await anaOpensOnline(store);
+    const open = store.getItem(KEY);
+    const frame = (state: string) => frameOf(WORK, ASSIGNMENTS, { assignments: [{ assignmentId: WORK, workState: state }] });
+    rememberFrame(WORK, frame("in_progress"), deps);
+    store.setItem = () => { throw new Error("quota"); };
+    rememberFrame(WORK, frame(workState), deps);
+    expect(offlineFrame(WORK, deps)).toEqual(workState === "in_progress" ? frame("in_progress") : null);
+    expect(store.getItem(KEY)).toBe(open);
+  });
+
+  it("does not evict another person's frame on a failed update", async () => {
+    const store = memory();
+    const deps = await anaOpensOnline(store);
+    const frame = frameOf(WORK, ASSIGNMENTS, WORK_ROWS);
+    rememberFrame(WORK, frame, deps);
+    store.setItem = () => { throw new Error("quota"); };
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, { assignments: [{ assignmentId: WORK, workState: "submitted" }] }),
+      { ...deps, person: () => BOR });
+    expect(offlineFrame(WORK, deps)).toEqual(frame);
+  });
+
   it("a page that confirmed nobody keeps no frame", () => {
     const store = memory();
     rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), { store, person: () => null, jar: null });

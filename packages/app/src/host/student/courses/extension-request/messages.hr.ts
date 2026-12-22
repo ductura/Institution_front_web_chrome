@@ -54,6 +54,8 @@ export const requestText = {
   approved: "Zahtjev je odobren.",
   approvedUntil: "Rok je {when}.",
   approvedLateUntil: "Predaju možete poslati do {when}.",
+  approvedPassed: "Taj je rok prošao: {when}.",
+  approvedLatePassed: "Predaju ste mogli poslati do {when}.",
   declined: "Zahtjev nije odobren.",
   teacherAnswer: "Odgovor nastavnika",
   again: "Možete poslati novi zahtjev.",

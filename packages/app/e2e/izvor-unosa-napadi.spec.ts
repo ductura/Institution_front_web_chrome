@@ -7,19 +7,20 @@ import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { generatedDefaults } from "./fixtures/contract-api";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 const SCOPE = "b".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0003";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 type Event = { source: string; [key: string]: unknown };
-type Seen = { source: string; json: string };
+type Seen = { source: string; json: string; path: string; external: unknown; origin: unknown };
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -44,6 +45,8 @@ function openedWithRunKey(): unknown {
   if (!answer) throw new Error("the contract has no default answer for evidence/open");
   const body = JSON.parse(String(answer.body)) as { receiptKeys: Record<string, unknown>[] };
   body.receiptKeys = body.receiptKeys.map((key) => ({ ...key, keyId: KEY_ID, keyBase64Url: PUBLIC_KEY }));
+  // A work's id is a UUID on the server; the editor's clipboard record is written only for one.
+  (body as { documentId?: string }).documentId = "5b0c2f1e-7a3d-4c9b-8e2f-1a6d4b9c0e11";
   return body;
 }
 const SCHEMA = "ductus-evidence-receipt-v2";
@@ -84,13 +87,14 @@ async function record(page: Page): Promise<Seen[]> {
   let head: { hash: string; receiptId: string } | null = null;
   const opened = openedWithRunKey();
   await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: opened }));
-  await page.route("**/api/v1/evidence/commit", (route) => {
+  // PASTE-IZVOR: a segment that names the source of a paste goes to the paste commit, which answers the same.
+  await page.route("**/api/v1/evidence/commit{,/paste}", (route) => {
     const body = route.request().postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[] };
     const known = answered.get(body.clientTransactionId);
     if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
     const bytes = Buffer.from(body.segments[0]!, "base64");
-    const segment = JSON.parse(bytes.toString("utf8")) as { evidenceSchema: string; events: (Event & { sequence: number })[] };
-    for (const event of segment.events) events.push({ source: event.source, json: insertedText(event) });
+    const segment = JSON.parse(bytes.toString("utf8")) as { evidenceSchema: string; events: (Event & { sequence: number; pasteExternal?: string; pasteOrigin?: { kind: string } })[] };
+    for (const event of segment.events) events.push({ source: event.source, json: insertedText(event), path: new URL(route.request().url()).pathname, external: event.pasteExternal, origin: event.pasteOrigin?.kind });
     const hash = body.clientTransactionId.replace(/^seg-/u, "");
     const revision = body.baseRevision + 1;
     const first = segment.events[0]!.sequence;
@@ -163,6 +167,21 @@ test("a trusted paste is recorded as paste", async ({ page, context }) => {
   const sources = await labels(page, seen, "zalijepljenobeta");
   expect(sources).toEqual(["paste"]);
   neverEditor(seen, "zalijepljenobeta");
+  // Plain text from outside Ductura, on the route that takes the source of a paste.
+  expect(seen.filter((e) => e.json.includes("zalijepljenobeta")).map((e) => [e.external, e.path])).toEqual([["other", "/api/v1/evidence/commit/paste"]]);
+});
+
+test("text copied in the editor and pasted back is claimed as a Ductura document", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { seen } = await open(page);
+  await page.keyboard.type(" vlastitadelta");
+  await labels(page, seen, "vlastitadelta");
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.press("Control+C");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Control+V");
+  await expect.poll(() => seen.filter((e) => e.source === "paste").map((e) => [e.origin, e.external, e.path]), { timeout: 30_000 })
+    .toEqual([["ductura-document", undefined, "/api/v1/evidence/commit/paste"]]);
 });
 
 test("a synthetic paste event from a script is unattributed", async ({ page }) => {

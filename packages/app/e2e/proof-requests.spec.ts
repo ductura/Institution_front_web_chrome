@@ -5,6 +5,7 @@ import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavije
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c15";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d15";
@@ -29,7 +30,7 @@ type Answer = { now: Reply };
 async function server(page: Page, answer: Answer) {
   const asked: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "f".repeat(64), sessionTag: "izmisljena-oznaka-0015" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "f".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ButtonHTMLAttributes } from "react";
 import { Button, Select, TextArea } from "@ductura/ui";
 
 import type { DeadlineRequest, DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
@@ -19,17 +19,23 @@ const REASONS = [
 /** The request decided: its kind picks the contract (an extension or a late submission, ARH-E1). */
 export type DecideRequest = (request: Pick<DeadlineRequest, "id" | "kind">, draft: DecisionDraft) => Promise<DecisionOutcome>;
 
+/** A quiet action of the inbox: plain text without a frame or a surface; the gold arrow only where it opens something. */
+function Action({ opens = false, busy = false, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { opens?: boolean; busy?: boolean }) {
+  return <button type="button" className={styles.requestAction} data-opens={opens || undefined} aria-busy={busy || undefined} {...rest} />;
+}
+
 /** The decision opens inline and can be folded without losing a drafted response. */
 function RequestRow({ request, who, decide, disabled }: {
   request: NonNullable<Exclude<RequestsRead, "unavailable">>[number]; who: string; decide: DecideRequest; disabled: boolean;
 }) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
-  // The reason the student named for an extension (N-13) is offered as the approval's reason; the teacher may change it.
+  // The reason the student named (N-13; both kinds have one) is offered as the approval's reason; the teacher may change it.
   const [reasonId, setReasonId] = useState<string>(request.reasonId ?? "");
   const [response, setResponse] = useState("");
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const late = request.kind === "late_exception";
   const tooLong = response.trim().length > 500;
 
   async function send(decision: "approve" | "decline") {
@@ -50,23 +56,23 @@ function RequestRow({ request, who, decide, disabled }: {
       <div className={styles.requestLine}>
         <div>
           <strong>{who}</strong>
-          <span className={styles.subline}>{text.until} {momentHr(request.proposedAt)}</span>
+          <span className={styles.subline}>{late ? text.rowLate : text.rowExtension}, {text.until} {momentHr(request.proposedAt)}</span>
         </div>
-        <Button tone="secondary" aria-expanded={expanded} aria-controls={panelId}
-          onClick={() => setExpanded(!expanded)}>{expanded ? t.hide : t.review}</Button>
+        <Action opens={!expanded} aria-expanded={expanded} aria-controls={panelId}
+          onClick={() => setExpanded(!expanded)}>{expanded ? t.hide : t.review}</Action>
       </div>
       <div className={styles.decision} id={panelId} hidden={!expanded} role="group" aria-label={text.decideRow(who)}>
           <p>{kindText(request)}, {text.askedAt} {momentHr(request.createdAt)}</p>
           <p>{text.proposed} {momentHr(request.proposedAt)}</p>
           <p className="meta">{text.reasonOf}: {REASONS.find((r) => r.value === request.reasonId)?.label}{request.reasonId ? ". " : ""}{request.reason}</p>
-          <p className="meta">{text.proposedHint} {text.privacy}</p>
+          <p className="meta">{late ? text.proposedHintLate : text.proposedHint} {text.privacy}</p>
           <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
             onChange={(e) => setReasonId(e.target.value)} />
           <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />
           {problem !== null && <p className="note" role="alert">{problem}</p>}
           <div className="sb-acts">
             <Button onClick={() => void send("approve")} busy={busy === "approve"}>{busy === "approve" ? text.deciding : text.approve}</Button>
-            <Button tone="secondary" onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Button>
+            <Action onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Action>
           </div>
       </div>
     </li>
@@ -94,7 +100,7 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
           <>
             <p className="note" role="alert">{text.unavailable}</p>
-            <div className="sb-acts"><Button tone="secondary" onClick={onRetry}>{t.retry}</Button></div>
+            <div className="sb-acts"><Action onClick={onRetry}>{t.retry}</Action></div>
           </>
         ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
           <ul className={styles.rows} aria-label={text.title}>

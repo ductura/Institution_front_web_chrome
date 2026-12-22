@@ -272,18 +272,59 @@ describe("bulk actions over a selection", () => {
     expect(publish).not.toHaveBeenCalled();
   });
 
-  it("rebinds the same recipients in their new name order only on explicit reopen", async () => {
-    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+  async function draftBeforeNames(port: SkupnoPort) {
     const read: TeacherSubmissionsPort = { list: async () => ROWS, open: async () => ({ kind: "nepoznato" }) };
     root = createRoot(document.body.appendChild(document.createElement("div")));
-    const render = (names: Record<string, string>) => act(async () => root!.render(h(HostContext.Provider,
-      { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names, skupno: port }))));
+    const render = (names: Record<string, string>, current = port) => act(async () => root!.render(h(HostContext.Provider,
+      { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names, skupno: current }))));
     await render({});
     await click(box(t.selectAll));
     await click(button(t.return));
     await fill(field(t.commentLabel), "Dopunite zaključak.");
     await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
-    const dialog = () => document.querySelector("dialog")!;
+    return { render, dialog: () => document.querySelector("dialog")! };
+  }
+
+  it("preserves an unsent draft when names arrive in a different order and requires explicit confirmation", async () => {
+    const { port, send } = skupno(done);
+    const { render, dialog } = await draftBeforeNames(port);
+    await render(NAMES);
+    expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    await click(button(t.send.return, dialog()));
+    await click(button(t.cancel, dialog()));
+    await click(button(t.return));
+    expect(send).not.toHaveBeenCalled();
+    expect([...dialog().querySelectorAll("[data-testid=skupno-names] li")].map(li => li.textContent)).toEqual(["Ana Kovač", "Šime Novak"]);
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    expect((field(t.revisionDueLabel) as HTMLInputElement).value).toContain("2030");
+    await click(button(t.send.return, dialog()));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({ ids: ["doc-b", "doc-a"], expectedSubmissionIds: [RECEIPT_B, RECEIPT_A],
+      comment: "Dopunite zaključak.", revisionDueAt: "2030-12-22T11:00:00.000Z" });
+  });
+
+  it.each(["ordinary cancel", "changed receipt", "changed selection"])("does not restore the unsent draft on %s", async change => {
+    const { port, send } = skupno(done);
+    const { render, dialog } = await draftBeforeNames(port);
+    if (change !== "ordinary cancel") await render(NAMES);
+    await click(button(t.cancel, dialog()));
+    if (change === "ordinary cancel") await render(NAMES);
+    if (change === "changed selection") await click(box(t.selectOne("Ana Kovač")));
+    if (change === "changed receipt") {
+      await render(NAMES, { ...port, targets: async () => new Map([
+        ["doc-a", { documentId: "doc-a", revision: 1, submissionId: RECEIPT_A }],
+        ["doc-b", { documentId: "doc-b", revision: 1, submissionId: "00000000-0000-4000-8000-000000000033" }],
+      ]) });
+    }
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("");
+    expect((field(t.revisionDueLabel) as HTMLInputElement).value).toBe("");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("rebinds the same recipients in their new name order only on explicit reopen", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    const { render, dialog } = await draftBeforeNames(port);
     await click(button(t.send.return, dialog()));
     expect(send.mock.calls[0]![0]).toMatchObject({ ids: ["doc-a", "doc-b"], expectedSubmissionIds: [RECEIPT_A, RECEIPT_B] });
     await render(NAMES);
