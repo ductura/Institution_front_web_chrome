@@ -1,7 +1,7 @@
 "use client";
 
 import { Grouped } from "../../shared/Grouped";
-import { Button, Card, DataTable, PageFrame, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { ActionRow, Button, Card, DataTable, Details, PageFrame, SectionPanel, Select, StatTile, Tag, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -9,7 +9,9 @@ import { problemReportsMessages as t } from "./messages.hr";
 import { categoryOptions, filterReports, NO_FILTER, parseChoice, stateOptions, type ReportFilter } from "./filter";
 import { escalateReport, readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
 import { routingFor, viewerOf, type RoutingRow } from "./routing";
+import { countByState } from "./summary";
 import { reportRows, type ReportRow } from "./view";
+import css from "./problem-reports.module.css";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 const routingColumns: DataTableColumn<RoutingRow>[] = [
@@ -57,32 +59,33 @@ export default function ProblemReportsPage() {
   }
 
   const nameOf = (row: ReportRow) => t.reportName.replace("{n}", String(row.n)).replace("{when}", date.format(new Date(row.createdAt)));
-  const columns: DataTableColumn<ReportRow>[] = [
-    { id: "number", header: t.number, cell: (row) => row.n, rowHeader: true },
-    { id: "createdAt", header: t.received, cell: (row) => <time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time> },
-    { id: "category", header: t.category, cell: (row) => row.category },
-    { id: "handler", header: t.routedTo, cell: (row) => row.handler },
-    { id: "description", header: t.description, cell: (row) => row.description },
-    { id: "status", header: t.state, cell: (row) => t.stateNames[row.status] },
-    {
-      id: "action", header: t.actionColumn,
-      cell: (row) => {
-        const next: ReportStatus = row.status === "received" ? "resolved" : "received";
-        return (
-          <>
-            <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${nameOf(row)}`} onClick={() => void change(row.reference, nameOf(row), next)}>
-              {next === "resolved" ? t.markResolved : t.markReceived}
+  const reportCard = (row: ReportRow) => {
+    const next: ReportStatus = row.status === "received" ? "resolved" : "received";
+    const action = next === "resolved" ? t.markResolved : t.markReceived;
+    const name = nameOf(row);
+    return (
+      <Card key={row.reference} title={t.cardTitle.replace("{n}", String(row.n))} level={3}>
+        <p>
+          <Tag tone={row.status === "received" ? "accent" : "neutral"}>{t.stateNames[row.status]}</Tag>{" "}
+          <Tag>{row.category}</Tag>
+        </p>
+        <p>
+          {t.received} <time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time>. {t.routedTo}: {row.handler}.
+        </p>
+        <p className={css.description}>{row.description}</p>
+        <ActionRow>
+          <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${action}: ${name}`} onClick={() => void change(row.reference, name, next)}>
+            {action}
+          </Button>
+          {row.status === "received" && (
+            <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${t.escalate}: ${name}`} onClick={() => void escalate(row, name)}>
+              {t.escalate}
             </Button>
-            {row.status === "received" && (
-              <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${t.escalate}: ${nameOf(row)}`} onClick={() => void escalate(row, nameOf(row))}>
-                {t.escalate}
-              </Button>
-            )}
-          </>
-        );
-      },
-    },
-  ];
+          )}
+        </ActionRow>
+      </Card>
+    );
+  };
 
   const shown = new Set(view.kind === "ready" ? filterReports(view.data.reports, filter).map((r) => r.reference) : []);
   return (
@@ -100,26 +103,34 @@ export default function ProblemReportsPage() {
         {view.kind === "ready" && (view.data.reports.length === 0
           ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
           : (
-            <Card title={t.reportsTitle} level={2}>
-              <div role="group" aria-label={t.filtersTitle}>
-                <Select label={t.filterCategory} options={categoryOptions} value={filter.category} onChange={(event) => setFilter({ ...filter, category: parseChoice(event.target.value, categoryOptions) })} />
-                <Select label={t.filterState} options={stateOptions} value={filter.status} onChange={(event) => setFilter({ ...filter, status: parseChoice(event.target.value, stateOptions) })} />
+            <>
+              <div className={css.tiles}>
+                {countByState(view.data.reports).map((tile) => (
+                  <StatTile key={tile.status} level={2} title={t.tileTitles[tile.status]} value={String(tile.count)}
+                    detail={view.data.truncated ? t.tileTruncated : undefined} />
+                ))}
               </div>
-              <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(view.data.reports.length))}</p>
-              {shown.size === 0
-                ? <Card title={t.filteredEmptyTitle} level={3} center empty={t.filteredEmptyBody} />
-                : <Grouped scope="admin-reports" label="Po statusu" items={reportRows(view.data.reports).filter(row=>shown.has(row.reference))}
-                    by={row=>t.stateNames[row.status]} alternative={{label:"Po vrsti zahtjeva",by:row=>row.category}}>
-                    {items=><DataTable caption={t.table} columns={columns} rows={items} rowKey={(row) => row.reference} empty="" />}
-                  </Grouped>}
-              {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
-              <p>{t.privacy}</p>
-            </Card>
+              <SectionPanel title={t.reportsTitle}>
+                <div role="group" aria-label={t.filtersTitle} className={css.filters}>
+                  <Select label={t.filterCategory} options={categoryOptions} value={filter.category} onChange={(event) => setFilter({ ...filter, category: parseChoice(event.target.value, categoryOptions) })} />
+                  <Select label={t.filterState} options={stateOptions} value={filter.status} onChange={(event) => setFilter({ ...filter, status: parseChoice(event.target.value, stateOptions) })} />
+                </div>
+                <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(view.data.reports.length))}</p>
+                {shown.size === 0
+                  ? <Card title={t.filteredEmptyTitle} level={3} center empty={t.filteredEmptyBody} />
+                  : <Grouped scope="admin-reports" label="Po statusu" items={reportRows(view.data.reports).filter(row=>shown.has(row.reference))}
+                      by={row=>t.stateNames[row.status]} alternative={{label:"Po vrsti zahtjeva",by:row=>row.category}}>
+                      {items => <div className={css.reports}>{items.map(reportCard)}</div>}
+                    </Grouped>}
+                {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
+                <p>{t.privacy}</p>
+              </SectionPanel>
+            </>
           ))}
-        <Card title={t.routingTitle} level={2}>
+        <Details summary={t.routingTitle}>
           <DataTable caption={t.routingCaption} columns={routingColumns} rows={routingFor(viewerOf(role))} rowKey={(row) => row.category} empty="" />
           <p>{t.states}</p>
-        </Card>
+        </Details>
       </PageFrame>
     </section>
   );

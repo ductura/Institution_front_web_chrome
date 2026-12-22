@@ -45,7 +45,10 @@ async function mount() {
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
 
 const text = () => host!.textContent ?? "";
-const rows = () => [...host!.querySelectorAll("table")].filter((table) => table.querySelector("caption")?.textContent === t.table).reduce((n, table) => n + table.querySelectorAll("tbody tr").length, 0);
+const cards = () => [...host!.querySelectorAll("h3")].filter((h) => /^Prijava br\. \d+$/.test(h.textContent ?? "")).map((h) => h.closest("section")!);
+const rows = () => cards().length;
+/** The number on the tile of one state. */
+const tile = (title: string) => [...host!.querySelectorAll("figure")].find((f) => f.querySelector("h2")?.textContent === title)?.querySelector("p")?.textContent;
 const button = (label: string) => [...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(label));
 const selects = () => [...host!.querySelectorAll("select")];
 const choose = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };
@@ -57,6 +60,11 @@ describe("Prijave problema: pretinac operatera", () => {
     const calls = stub(ok);
     await mount();
     expect(rows()).toBe(3);
+    expect(tile(t.tileTitles.received)).toBe("2");
+    expect(tile(t.tileTitles.resolved)).toBe("1");
+    const routing = host!.querySelector("details")!;
+    expect(routing.open).toBe(false);
+    expect(routing.querySelector("summary")!.textContent).toBe(t.routingTitle);
     const [category, state] = selects();
     await choose(category!, "technical");
     expect(rows()).toBe(2);
@@ -105,6 +113,19 @@ describe("Prijave problema: pretinac operatera", () => {
     await settle();
     expect(text()).toContain("je promijenjeno");
     expect(button(t.markResolved)).toHaveLength(1);
+    expect(tile(t.tileTitles.received)).toBe("1");
+    expect(tile(t.tileTitles.resolved)).toBe("2");
+  });
+
+  it("kartica nosi stanje riječju, a opis je čisti tekst; kraćeni popis to kaže i na pločicama", async () => {
+    stub(() => Response.json({ truncated: true, reports: [{ ...report(1, "course", "received"), description: "<img src=x> prvi redak\ndrugi" }] }));
+    await mount();
+    const [card] = cards();
+    expect(card!.textContent).toContain(t.stateNames.received);
+    expect(card!.textContent).toContain("<img src=x> prvi redak\ndrugi");
+    expect(card!.querySelector("img")).toBeNull();
+    expect(host!.textContent).toContain(t.tileTruncated);
+    await audit();
   });
 
   it("stanja: učitavanje, prazno, greška i odbijeno nisu isto što i 'nema podataka'", async () => {

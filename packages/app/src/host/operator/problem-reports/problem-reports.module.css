@@ -1,0 +1,20 @@
+/* OP-EKRAN-PRIJAVE: layout only; every surface, colour and type comes from @ductura/ui and its tokens. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: var(--space-4, 16px);
+  inline-size: 100%;
+}
+
+.tiles > * { display: grid; min-inline-size: 0; align-content: space-between; }
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-3, 12px);
+}
+
+.reports { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3, 12px); }
+
+/* The student's own text: their line breaks are kept and a long word never widens the card. */
+.description { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
