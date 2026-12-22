@@ -24,7 +24,7 @@ function declarationLine(gate: GateState, at: (iso: string) => string): string {
     case "confirmed": {
       return gate.confirmedAt ? t.givenDeclarationAt.replace("{at}", at(gate.confirmedAt)) : t.givenDeclaration;
     }
-    // A submitted work went with a confirmed declaration (submit-third checks it); a read that does not
+    // A submitted work went with a confirmed declaration (submit-fourth checks it); a read that does not
     // match the submitted revision says it could not be read, never that the declaration was missing.
     default: return t.givenDeclarationUnknown;
   }

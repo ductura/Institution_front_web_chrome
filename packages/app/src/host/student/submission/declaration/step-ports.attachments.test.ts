@@ -5,8 +5,8 @@ import { createApi } from "../../../../../../../src/client/api.ts";
 import { attachedCountReader } from "./attached-count";
 import { createStepPorts, type StepRead } from "./step-ports";
 
-// F4-PRE-R02: Asistent conversations attached to the declaration on declaration-v2, against a recorded
-// transport. Invented data only. The v2 operations are in the extract, so the fake answers them by operation id.
+// F4-PRE-R02: Asistent conversations attached to the declaration on declaration-v3, against a recorded
+// transport. Invented data only. The v3 operations are in the extract, so the fake answers them by operation id.
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
@@ -41,7 +41,7 @@ const MESSAGES = {
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 type Body = typeof DRAFT & { baseVersion: number; confirm: boolean };
 
-/** A v2 server: one declaration whose draft keeps the attachments of the last accepted write. */
+/** A v3 server: one declaration whose draft keeps the attachments of the last accepted write. */
 function v2Server(opts: { putAnswer?: (body: Body) => Answer | null; conversations?: Answer } = {}) {
   let state = { ...STATE, draft: { ...DRAFT, ai: { ...DRAFT.ai } } };
   const sent: { op: string; body?: Body }[] = [];
@@ -49,8 +49,8 @@ function v2Server(opts: { putAnswer?: (body: Body) => Answer | null; conversatio
   const call = async (op: string, input: { params: Record<string, string>; body?: unknown }): Promise<Answer> => {
     sent.push({ op, body: input.body as Body | undefined });
     switch (op) {
-      case "student.declaration-second.get": return ok(state);
-      case "student.declaration-second.put": {
+      case "student.declaration-third.get": return ok(state);
+      case "student.declaration-third.put": {
         const body = input.body as Body;
         const given = opts.putAnswer?.(body);
         if (given) return given;
@@ -76,7 +76,7 @@ function shown(read: StepRead) {
 
 const expectedHash = (hashes: string[]) => createHash("sha256").update(`[${hashes.map((h) => `"${h}"`).join(",")}]`).digest("hex");
 
-describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => {
+describe("conversations on the declaration (F4-PRE-R02, declaration-v3)", () => {
   it("lists the conversations oldest first, none attached and none required before a write", async () => {
     const s = v2Server();
     const view = shown(await s.ports.read(ASSIGNMENT));
@@ -84,7 +84,7 @@ describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => 
       { n: 1, id: C1, attached: false, required: false, date: expect.stringMatching(/^18\. ?11\. ?2026\.?$/) },
       { n: 2, id: C2, attached: false, required: false, date: expect.stringMatching(/^20\. ?11\. ?2026\.?$/) },
     ]);
-    expect(s.sent.filter((r) => r.op.startsWith("student.declaration")).map((r) => r.op)).toEqual(["student.declaration-second.get"]);
+    expect(s.sent.filter((r) => r.op.startsWith("student.declaration")).map((r) => r.op)).toEqual(["student.declaration-third.get"]);
   });
 
   it("attaches a whole conversation with the hash the server checks, and keeps it on later writes", async () => {
@@ -92,7 +92,7 @@ describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => 
     await s.ports.read(ASSIGNMENT);
     expect(await s.ports.attach!(ASSIGNMENT, C1, true)).toBe("saved");
     const ref = { conversationId: C1, throughSeq: 2, messagesSha256: expectedHash([H("a"), H("b")]) };
-    const put = s.sent.find((r) => r.op === "student.declaration-second.put");
+    const put = s.sent.find((r) => r.op === "student.declaration-third.put");
     expect(put?.body?.ai.attachments).toEqual([ref]);
     expect(put?.body?.baseVersion).toBe(4);
     // The step reads it back as attached; the statement's next write does not drop it.
@@ -150,10 +150,10 @@ describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => 
   });
 });
 
-describe("over the real client (the extract has declaration-v2)", () => {
+describe("over the real client (the extract has declaration-v3)", () => {
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
-  it("reads declaration-v2, lists the conversations, attaches nothing yet and counts them", async () => {
+  it("reads declaration-v3, lists the conversations, attaches nothing yet and counts them", async () => {
     const urls: string[] = [];
     const fetchImpl: typeof fetch = async (input) => {
       urls.push(String(input));
@@ -164,12 +164,12 @@ describe("over the real client (the extract has declaration-v2)", () => {
     const ports = createStepPorts(call);
     const view = shown(await ports.read(ASSIGNMENT));
     expect(view.chats.map((c) => [c.n, c.conversationId, c.attached])).toEqual([[1, C1, false], [2, C2, false]]);
-    expect(urls.some((u) => u.includes("declaration-v2"))).toBe(true);
+    expect(urls.some((u) => u.includes("declaration-v3"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/declaration"))).toBe(false);
     expect(await attachedCountReader(call)(ASSIGNMENT)).toEqual({ total: 2, attached: 0 });
   });
 
-  it("a v2 read that fails is said so (attached unknown), never shown as none attached", async () => {
+  it("a v3 read that fails is said so (attached unknown), never shown as none attached", async () => {
     const fetchImpl: typeof fetch = async (input) => String(input).includes("/assistant-conversations")
       ? json({ assignmentId: ASSIGNMENT, conversations: CONVERSATIONS })
       : new Response(JSON.stringify({ code: "unavailable" }), { status: 503, headers: { "content-type": "application/json" } });

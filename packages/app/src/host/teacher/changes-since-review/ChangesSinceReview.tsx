@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 
-import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
+import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, seenRevision, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
 import { ReviewBlockContent } from "./ReviewBlockContent";
 import { Icon } from "../n06/StudioIcons";
@@ -47,14 +47,16 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
     return () => { active = false; };
   }, [shown, documentId, port, attempt]);
 
-  const mark = async () => {
+  const mark = async (seen: number) => {
     setMarking(true);
     setNote(text.marking);
-    const result = await markWorkReviewed(port, documentId);
+    const result = await markWorkReviewed(port, documentId, seen);
     setMarking(false);
     setNote(markMessage(result));
     if (result.kind === "marked") setAttempt((n) => n + 1);
   };
+
+  const seen = read?.kind === "ready" ? seenRevision(read.snapshot) : null;
 
   // r.503: "Sljedeća promjena" moves focus through the changed blocks of the list, wrapping at the end.
   const nextChange = () => {
@@ -139,8 +141,8 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
                 </TaskCardList>
               </section>
             )}
-            {port.markReviewed !== undefined && read.snapshot.changed && (
-              <span className={styles.mark}><Button size="dense" busy={marking} onClick={() => void mark()}>{text.markReviewed}</Button></span>
+            {port.markReviewed !== undefined && read.snapshot.changed && seen !== null && (
+              <span className={styles.mark}><Button size="dense" busy={marking} onClick={() => void mark(seen)}>{text.markReviewed}</Button></span>
             )}
           </div>
         ) : null}

@@ -66,7 +66,7 @@ export type ReviewMark =
 /** markReviewed is absent when the contract has no route for it; the card then hides the action. */
 export interface ChangesPort {
   read(documentId: string): Promise<ChangesRead>;
-  readonly markReviewed?: (documentId: string) => Promise<ReviewMark>;
+  readonly markReviewed?: (documentId: string, seenRevision: number) => Promise<ReviewMark>;
 }
 
 /**
@@ -141,14 +141,22 @@ export function reviewLine(snapshot: ChangesSnapshot): string {
 const SERVER_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 /**
- * Marks the work reviewed. It counts as reviewed only when the server confirmed it with a valid
+ * The revision the card shows: the last submitted one, or the current one from a server that names no range.
+ * Null when there is no submitted range, so nothing was shown to review.
+ */
+export function seenRevision(snapshot: ChangesSnapshot): number | null {
+  return snapshot.toRevision === undefined ? snapshot.currentRevision : snapshot.toRevision;
+}
+
+/**
+ * Marks the seen revision reviewed. It counts as reviewed only when the server confirmed it with a valid
  * revision and time; a throwing port or a malformed answer is "unknown", never "marked".
  */
-export async function markWorkReviewed(port: ChangesPort, documentId: string): Promise<ReviewMark> {
+export async function markWorkReviewed(port: ChangesPort, documentId: string, seenRevision: number): Promise<ReviewMark> {
   if (port.markReviewed === undefined) return { kind: "rejected" };
   let result: ReviewMark;
   try {
-    result = await port.markReviewed(documentId);
+    result = await port.markReviewed(documentId, seenRevision);
   } catch {
     return { kind: "unknown" };
   }
