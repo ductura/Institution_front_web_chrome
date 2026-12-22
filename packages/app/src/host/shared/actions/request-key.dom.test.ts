@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { observeSession } from "@/client/session-marks";
-import { answerWithKey, sendWithKey, useRequestKey } from "./request-key";
+import { answerWithKey, MAX_REMEMBERED, MAX_REMEMBERED_CHARS, sendWithKey, useRequestKey } from "./request-key";
 import type { AnyAnswer } from "./write-outcome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +41,7 @@ it("keeps the key after an interruption, through closing and reopening, until th
   expect(await attempt(yes)).not.toBe(first);
 });
 
-it("frees the key when the content changes, not when it is typed and undone", async () => {
+it("changed content gets its own key, and the first content keeps its own, typed and undone or sent in between", async () => {
   open({ a: 1, b: undefined });
   const first = await attempt("lost");
   open({ a: 2 });
@@ -51,7 +51,78 @@ it("frees the key when the content changes, not when it is typed and undone", as
   const second = await attempt("lost");
   expect(second).not.toBe(first);
   open({ a: 1 });
-  expect(await attempt("lost")).not.toBe(first);
+  expect(await attempt("lost")).toBe(first);
+});
+
+const A = { text: "A" };
+const B = { text: "B" };
+/** Sends the content once and returns the key it went with. */
+async function sent(content: unknown, answer: AnyAnswer | "lost", to = operation): Promise<string> {
+  let used = "";
+  await sendWithKey(to, content, async (key) => { used = key; if (answer === "lost") throw new TypeError("network"); return answer; });
+  return used;
+}
+
+it.each([["unknown", "lost"], ["confirmed", yes], ["refused", no(422)]] as const)("A, B, A: with B %s, the unknown A goes again with its own key", async (_, answer) => {
+  const a = await sent(A, "lost");
+  const b = await sent(B, answer);
+  expect(b).not.toBe(a);
+  expect(await sent(A, yes)).toBe(a);
+  expect(await sent(A, yes)).not.toBe(a);
+});
+
+it("A, B, B, A: each content repeats its own key until its own outcome is known", async () => {
+  const a = await sent(A, "lost");
+  const b = await sent(B, "lost");
+  expect(await sent(B, yes)).toBe(b);
+  expect(await sent(A, no(503))).toBe(a);
+  expect(await sent(B, yes)).not.toBe(b);
+  expect(await sent(A, yes)).toBe(a);
+});
+
+it.each([["confirmed", yes], ["409", no(409)], ["422", no(422)]] as const)("A, B, A: an A that was %s goes with a new key", async (_, answer) => {
+  const a = await sent(A, "lost");
+  await sent(B, "lost");
+  expect(await sent(A, answer)).toBe(a);
+  await sent(B, "lost");
+  expect(await sent(A, yes)).not.toBe(a);
+});
+
+it("a 401 after B still says that the outcome of A is not known", async () => {
+  await sent(A, "lost");
+  await sent(B, yes);
+  expect(await sendWithKey(operation, A, async () => no(401))).toMatchObject({ kind: "refused", unconfirmed: true });
+});
+
+it("the same content of another write has its own key", async () => {
+  const a = await sent(A, "lost");
+  expect(await sent(A, "lost", `${operation}:other`)).not.toBe(a);
+  expect(await sent(A, "lost")).toBe(a);
+});
+
+it("remembers a limited number of writes: the longest unused is forgotten, one still being sent is not", async () => {
+  let answer!: (value: AnyAnswer) => void;
+  let openKey = "";
+  const pending = sendWithKey(operation, { n: "open" }, (key) => { openKey = key; return new Promise<AnyAnswer>((resolve) => { answer = resolve; }); });
+  const keys: string[] = [];
+  for (let n = 0; n < MAX_REMEMBERED - 1; n += 1) keys.push(await sent({ n }, "lost"));
+  expect(await sent({ n: 0 }, "lost")).toBe(keys[0]);
+  await sent({ n: "one more" }, "lost");
+  expect(await sent({ n: 0 }, "lost")).toBe(keys[0]);
+  expect(await sent({ n: "open" }, "lost")).toBe(openKey);
+  expect(await sent({ n: 1 }, "lost")).not.toBe(keys[1]);
+  answer(yes);
+  await pending;
+});
+
+it("remembers a limited size of content, and always the write being sent", async () => {
+  const large = (name: string) => ({ name, fileBase64: "a".repeat(MAX_REMEMBERED_CHARS / 2) });
+  const a = await sent(large("a"), "lost");
+  expect(await sent(large("a"), "lost")).toBe(a);
+  const b = await sent(large("b"), "lost");
+  expect(await sent(large("b"), "lost")).toBe(b);
+  expect(await sent(large("a"), yes)).not.toBe(a);
+  await sent(large("b"), yes);
 });
 
 it("does not count the order of keys as a change", async () => {
