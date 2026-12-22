@@ -5,7 +5,7 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { readAloudEntries } from "./ReadAloudControls";
 import { bindReading, createEditorReading, statusText } from "./ReadAloudHost";
 import { docRangeOf, readAloudPlugin, READ_ALOUD_KEY, scopeRange, sourceOfScope } from "./highlight";
-import type { ReadAloudHost, SpeechUtteranceLike } from "./support";
+import type { ReadAloudHost, SpeechUtteranceLike, SpeechVoice } from "./support";
 
 // WEB-V20-NAGLAS-UREDNIK: invented text; fake speechSynthesis; a plain ProseMirror state stands in for the editor.
 const schema = new Schema({
@@ -30,7 +30,9 @@ function fakeEditor(selFrom?: number, selTo?: number) {
   return { editor, dispatched, doc: () => state.doc };
 }
 
-function fakeSpeech() {
+const localVoice = { lang: "hr-HR", name: "Ogledni", voiceURI: "lokalni", localService: true };
+
+function fakeSpeech(voices: SpeechVoice[] = [localVoice]) {
   const spoken: (SpeechUtteranceLike & { text: string })[] = [];
   const calls: string[] = [];
   class Utterance {
@@ -41,7 +43,7 @@ function fakeSpeech() {
     SpeechSynthesisUtterance: Utterance as never,
     speechSynthesis: {
       speak: (u) => { calls.push("speak"); spoken.push(u as never); },
-      cancel: () => calls.push("cancel"), pause: () => calls.push("pause"), resume: () => calls.push("resume"), getVoices: () => [],
+      cancel: () => calls.push("cancel"), pause: () => calls.push("pause"), resume: () => calls.push("resume"), getVoices: () => voices,
     },
   };
   return { host, spoken, calls };
@@ -132,6 +134,15 @@ describe("reading in the editor", () => {
     expect(emptyPara.snapshot().notice).toBe("noText");
     expect(spoken).toEqual([]);
   });
+  it("says a local Croatian voice is needed, each time, and sends the text to no network voice", () => {
+    const { host, spoken } = fakeSpeech([{ lang: "hr-HR", name: "Mrežni", voiceURI: "mrezni", localService: false }]);
+    const reading = createEditorReading(fakeEditor(3).editor as never, host);
+    expect(reading.read("work")).toBe(false);
+    expect(reading.snapshot()).toMatchObject({ state: "idle", notice: "noVoice", refused: 1 });
+    expect(reading.read("work")).toBe(false);
+    expect(reading.snapshot().refused).toBe(2);
+    expect(spoken).toEqual([]);
+  });
   it("offers pause only while reading, resume only while paused", () => {
     const ids = (s: Parameters<typeof readAloudEntries>[0]) => readAloudEntries(s).filter((e) => e.kind === "item" && !(e as { disabled?: boolean }).disabled).map((e) => (e as { id: string }).id);
     expect(ids("idle")).toEqual(["paragraph", "selection", "work", "voice"]);
@@ -190,10 +201,10 @@ describe("ReadAloudHost wiring", () => {
     escape(); // no listener left: nothing throws, nothing changes
   });
   it("words the live region from the state", () => {
-    expect(statusText({ state: "idle", notice: null, voiceFallback: false })).toBe("");
-    expect(statusText({ state: "reading", notice: null, voiceFallback: false })).toBe("Čitanje u tijeku");
-    expect(statusText({ state: "paused", notice: null, voiceFallback: false })).toBe("Čitanje je na pauzi");
-    expect(statusText({ state: "unsupported", notice: "unsupported", voiceFallback: false })).toBe("Ovaj preglednik ne podržava čitanje naglas.");
-    expect(statusText({ state: "reading", notice: null, voiceFallback: true })).toContain("zadani glas");
+    expect(statusText({ state: "idle", notice: null, refused: 0 })).toBe("");
+    expect(statusText({ state: "reading", notice: null, refused: 0 })).toBe("Čitanje u tijeku");
+    expect(statusText({ state: "paused", notice: null, refused: 0 })).toBe("Čitanje je na pauzi");
+    expect(statusText({ state: "unsupported", notice: "unsupported", refused: 0 })).toBe("Ovaj preglednik ne podržava čitanje naglas.");
+    expect(statusText({ state: "idle", notice: "noVoice", refused: 1 })).toContain("lokalni hrvatski glas");
   });
 });

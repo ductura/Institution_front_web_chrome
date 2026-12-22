@@ -32,15 +32,52 @@ import type { Stage } from "../predaja/stage";
 import { SubmitDialog } from "../predaja/SubmitDialog";
 import { nextOf, OUTCOME_ID, SubmissionView, type Answer, type Next, type TextNode, type WorkRead } from "./SubmissionView";
 
-const TYPES: ReadonlySet<unknown> = new Set(["paragraph", "heading", "bulletItem", "quote"]);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
-function isTextNode(node: unknown): node is TextNode {
-  return isObject(node) && TYPES.has(node.type) && Array.isArray(node.children) && node.children.every((child: unknown) =>
-    isObject(child) && typeof child.text === "string" && Array.isArray(child.marks) && child.marks.every((m) => typeof m === "string"));
+/** Blocks with words, by the block the page shows them as; the same ones the server counts (documentWordCount). */
+const TEXT_BLOCKS: ReadonlyMap<unknown, TextNode["type"]> = new Map([
+  ["paragraph", "paragraph"], ["heading", "heading"], ["bulletItem", "bulletItem"], ["orderedItem", "paragraph"], ["quote", "quote"],
+]);
+/** Blocks of document v4 and v5 whose words the server does not count. */
+const OTHER_BLOCKS: ReadonlySet<unknown> = new Set(["codeBlock", "table", "image", "formula", "pageBreak"]);
+/** Inline nodes without a text of their own: a source cited as a node, and the others of document v3 to v5. */
+const ATOMS: ReadonlySet<unknown> = new Set(["citation", "footnote", "crossReference", "inlineFormula"]);
+/** An atom adds no word but separates the text on its two sides, as in documentWordCount. */
+const ATOM: TextNode["children"][number] = { text: " ", marks: [] };
+
+/** One inline node as the page reads it, or null when it is none of the document's. */
+function inlineOf(child: unknown): TextNode["children"][number] | null {
+  if (!isObject(child)) return null;
+  if (ATOMS.has(child.type)) return ATOM;
+  if (typeof child.text !== "string" || !Array.isArray(child.marks)) return null;
+  // A mark is its name, or from v4 an object with the name as its type (a link, a highlight).
+  const marks = child.marks.map((mark: unknown) => (isObject(mark) ? mark.type : mark));
+  return marks.every((mark) => typeof mark === "string") ? { ...child, text: child.text, marks } : null;
 }
 
-/** The blocks of a snapshot, or null when its bytes do not hash to `documentHash` or it is not a document. */
+/** The blocks with words one node holds (a box holds paragraphs), or null when it is no node of a document. */
+function blocksOf(node: unknown): TextNode[] | null {
+  if (!isObject(node)) return null;
+  if (OTHER_BLOCKS.has(node.type)) return typeof node.id === "string" ? [] : null;
+  if (!Array.isArray(node.children)) return null;
+  if (node.type === "box") return allOf(node.children, blocksOf)?.flat() ?? null;
+  const type = TEXT_BLOCKS.get(node.type);
+  const children = allOf(node.children, inlineOf);
+  return type === undefined || children === null ? null : [{ ...node, type, children }];
+}
+
+/** Every item read, or null when one of them is not readable: a part of the text is never left out unsaid. */
+function allOf<T>(items: readonly unknown[], read: (item: unknown) => T | null): T[] | null {
+  const out: T[] = [];
+  for (const item of items) {
+    const found = read(item);
+    if (found === null) return null;
+    out.push(found);
+  }
+  return out;
+}
+
+/** The blocks with words of a snapshot, or null when its bytes do not hash to `documentHash` or it is not a document. */
 export async function textOf(document: string, documentHash: string): Promise<TextNode[] | null> {
   try {
     const bytes = Uint8Array.from(atob(document), (char) => char.charCodeAt(0));
@@ -48,7 +85,7 @@ export async function textOf(document: string, documentHash: string): Promise<Te
     if ([...digest].map((b) => b.toString(16).padStart(2, "0")).join("") !== documentHash) return null;
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     const nodes = isObject(parsed) ? parsed.nodes : undefined;
-    return Array.isArray(nodes) && nodes.every(isTextNode) ? nodes : null;
+    return Array.isArray(nodes) ? allOf(nodes, blocksOf)?.flat() ?? null : null;
   } catch {
     return null;
   }

@@ -8,6 +8,8 @@ import { wordsHr } from "@/lib/i18n/hr";
 import { countTextWords, groupHr, wordRangeHr, type WordRange } from "@/lib/i18n/length-line";
 
 import { sectionKey } from "../../../../packages/app/src/host/editor/format-check/format-check";
+import { aliasesOf } from "../../../../packages/app/src/host/editor/lekta-core/sections";
+import { matchesAlias } from "../../../../packages/app/src/host/editor/lekta-core/text";
 import { rehearsalMessagesHr as t } from "./messages.hr";
 
 /** "1 499 riječi": a count with the noun that agrees with it. */
@@ -43,20 +45,39 @@ export function submittedNotices(warnings: readonly WordWarning[] | undefined): 
     : noticeOf("high", t.lengthSubmitted, actual, required, { min: null, max: required }));
 }
 
+/** Words as documentWordCountV4 counts them: none in a code block or a table, and an inline atom separates words. */
+export function countedWords(node: Node): number {
+  if (node.type.name === "codeBlock" || node.type.name === "table") return 0;
+  if (node.isTextblock) return countTextWords(node.textBetween(0, node.content.size, " ", " "));
+  let words = 0;
+  node.forEach((child) => { words += countedWords(child); });
+  return words;
+}
+
+const APPENDICES = aliasesOf("prilozi");
+/** Headings that stay behind the text once the literature or the appendices have begun (the summary follows them). */
+const BACK_MATTER = [...APPENDICES, ...aliasesOf("sažetak"), ...aliasesOf("abstract"), ...aliasesOf("ključne riječi"), ...aliasesOf("keywords")];
+
 /** Where the student can mend the length: the end of the text before the literature, and the start of the longest part. */
 export function lengthPlaces(doc: Node): { readonly low: number; readonly high: number } {
   let end = 1;
   let part = { pos: 1, words: 0 };
   let longest = part;
-  let literature = false;
+  // Level of the heading that opened the literature or the appendices; 0 while in the text. Its subheadings stay in it.
+  let back = 0;
   doc.forEach((block, offset) => {
     if (block.type.name === "heading") {
-      literature = sectionKey(block.textContent) === "literatura";
+      const level = Number(block.attrs.level ?? 1);
+      if (sectionKey(block.textContent) === "literatura" || matchesAlias(block.textContent, APPENDICES)) {
+        back = back === 0 ? level : Math.min(back, level);
+      } else if (level <= back && !matchesAlias(block.textContent, BACK_MATTER)) {
+        back = 0;
+      }
       part = { pos: offset + 1, words: 0 };
     }
-    if (literature) return;
-    if (block.isTextblock) end = offset + block.nodeSize - 1;
-    part.words += countTextWords(block.textBetween(0, block.content.size, " ", " "));
+    if (back > 0) return;
+    if (block.isTextblock && block.type.name !== "codeBlock") end = offset + block.nodeSize - 1;
+    part.words += countedWords(block);
     if (part.words > longest.words) longest = part;
   });
   return { low: end, high: longest.pos };

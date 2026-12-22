@@ -42,6 +42,7 @@ export function SubstitutionRequests() {
   const [result, setResult] = useState<{ text: string; ok: boolean } | null>(null);
   const [declining, setDeclining] = useState<SubstitutionRequest | null>(null);
   const safe = useRef<HTMLButtonElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
   const ticket = useRef(0);
 
@@ -50,6 +51,8 @@ export function SubstitutionRequests() {
     void readRequests().then((read) => { if (mine === ticket.current) setState(read); });
   }, [attempt]);
   useEffect(() => { if (state.kind === "signedOut") goToSignIn(window.location.pathname); }, [state.kind]);
+  // The decided row and its button leave the list, so the focus goes to what happened.
+  useEffect(() => { if (result !== null) feedback.current?.focus(); }, [result]);
 
   const decide = useCallback(async (row: SubstitutionRequest, decision: "confirm" | "decline") => {
     if (inFlight.current) return;
@@ -91,7 +94,9 @@ export function SubstitutionRequests() {
   return (
     <PlainSection title={t.title}>
       <p>{t.lead}</p>
-      {result !== null && <div role={result.ok ? "status" : "alert"}>{result.text}</div>}
+      {result === null ? null : (
+        <div ref={feedback} tabIndex={-1} className={styles.roleResult}><p role={result.ok ? "status" : "alert"}>{result.text}</p></div>
+      )}
       {body}
       <Dialog open={declining !== null} title={t.declineDialog.title} dismissible onClose={leave} initialFocus={safe}
         actions={<>

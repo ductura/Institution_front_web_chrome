@@ -30,4 +30,12 @@ describe("the key that opens the editor's shortcut list (PIL-D8-PRECACI)", () =>
     expect(on("BODY", { defaultPrevented: true })).toBe(false);
     expect(on("BODY", { altKey: true })).toBe(false);
   });
+  it("does not open when the person switched it off or chose the other layout (POST-WEB-PRECACI-EDITOR)", () => {
+    const press = (settings: Parameters<typeof opensEditorShortcutList>[1]) =>
+      opensEditorShortcutList({ ...base, key: "?", target: null }, settings);
+    expect(press({ enabled: true, singleKey: true, preset: "standardni" })).toBe(true);
+    expect(press({ enabled: false, singleKey: true, preset: "standardni" })).toBe(false);
+    expect(press({ enabled: true, singleKey: false, preset: "standardni" })).toBe(false);
+    expect(press({ enabled: true, singleKey: true, preset: "zamjenski" })).toBe(false);
+  });
 });

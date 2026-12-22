@@ -13,15 +13,18 @@ import { recoveryCode, totpCode, type CodeCheck, type SecondFactorPort } from ".
  * sent; a refused one is said under the field and the field keeps it for correcting. Only a 204 of
  * the server calls `onConfirmed`.
  */
-export function CodeEntry({ port, onConfirmed, onSignedOut }: {
+export function CodeEntry({ port, onConfirmed, onSignedOut, checking = false }: {
   port: Pick<SecondFactorPort, "verify" | "recover">;
   onConfirmed: () => void;
   /** A 401: the session ended while the person was typing. */
   onSignedOut?: () => void;
+  /** The code was right and the state is being read again: the entry waits instead of asking for another one. */
+  checking?: boolean;
 }) {
   const [mode, setMode] = useState<"totp" | "recovery">("totp");
   const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const busy = sending || checking;
   const [error, setError] = useState<string | undefined>(undefined);
 
   const submit = async (event: FormEvent) => {

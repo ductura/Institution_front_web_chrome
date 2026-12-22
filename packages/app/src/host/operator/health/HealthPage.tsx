@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, Icon, PageFrame, StatTile, StatusMark, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Icon, ListRow, ListRows, PageFrame, StatusMark, type Tone } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
@@ -13,34 +13,30 @@ import { APP_SWITCH_ACCOUNTS, OPERATOR_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsBar, versionTile, type BoardTile } from "./board";
 import BackupsCard from "./BackupsCard";
+import { FactRows, Toned } from "./Facts";
 import ReleaseCard from "./ReleaseCard";
 import { healthMessages as t } from "./messages.hr";
 import { readSystemHealth, type HealthState, type SystemHealth } from "./read";
 import styles from "./HealthPage.module.css";
 import { versionWarnings, type VersionWarning } from "./versions";
-import { healthRows, isDegraded, type HealthRow, type HealthTone } from "./view";
+import { healthRows, isDegraded, type HealthTone } from "./view";
 
 const clock = new Intl.DateTimeFormat("hr-HR", { timeStyle: "medium", timeZone: "Europe/Zagreb" });
 
-/** The word with its mark, light blue when fine and red when not; the mark is decoration, the word carries the state. */
-function Toned({ tone, children }: { tone: HealthTone; children: string }) {
+const SIGN: Partial<Record<Tone, HealthTone>> = { ok: "ok", high: "bad", critical: "bad" };
+
+/** One line of the summary: what it is, its value and detail, and the state in a word on the right. */
+function SummaryRow({ title, tile }: { title: string; tile: BoardTile }) {
+  const word = tile.state ?? levelWord(tile.tone);
+  const sign = tile.tone && SIGN[tile.tone];
   return (
-    <span className={styles.tone} data-tone={tone}>
-      <span className={styles.mark} aria-hidden="true">{tone === "ok" ? "✓" : "!"}</span>
-      {children}
-    </span>
+    <ListRow
+      name={title}
+      meta={<>{tile.value !== word && <span className={styles.value}>{tile.value}</span>}{tile.detail}</>}
+      status={word && (sign ? <Toned tone={sign}>{word}</Toned> : <span className={styles.plainState}>{word}</span>)}
+    />
   );
 }
-
-const columns: DataTableColumn<HealthRow>[] = [
-  { id: "label", header: t.measure, cell: (row) => row.label, rowHeader: true },
-  { id: "value", header: t.value, cell: (row) => (row.tone ? <Toned tone={row.tone}>{row.value}</Toned> : row.value) },
-];
-
-function Tile({ title, tile }: { title: string; tile: BoardTile }) {
-  return <StatTile level={2} title={title} value={tile.value} detail={tile.detail} tone={tile.tone} state={tile.state ?? levelWord(tile.tone)} />;
-}
-
 /** The parts split by state: the bar is decoration, the legend beside it says every group in words and numbers. */
 function PartsBar({ data }: { data: SystemHealth }) {
   const groups = partsBar(data);
@@ -66,14 +62,14 @@ function VersionRow({ warning }: { warning: VersionWarning }) {
   );
 }
 
-/** OP-EKRAN-STANJE: three tiles, the parts as cards with what each needs (the former topology), and every fact as a table. */
+/** OP-EKRAN-STANJE: the summary, the parts with what each needs (the former topology) and every fact, all as flat rows with a thin line. */
 function Board({ data }: { data: SystemHealth }) {
   return (
     <>
-      <div className={`${pageStyles.tiles} ${styles.tiles}`}>
-        <Tile title={t.board.overall} tile={overallTile(data)} />
-        <Tile title={t.board.version} tile={versionTile(data)} />
-      </div>
+      <ListRows label={t.board.summary}>
+        <SummaryRow title={t.board.overall} tile={overallTile(data)} />
+        <SummaryRow title={t.board.version} tile={versionTile(data)} />
+      </ListRows>
       <PartsBar data={data} />
       {data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
       {data.notReady === null && isDegraded(data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
@@ -94,7 +90,7 @@ function Board({ data }: { data: SystemHealth }) {
             <Icon name="chevronDown" size={16} aria-hidden="true" className={styles.dataIcon} />
             {t.board.data}
           </summary>
-          <DataTable caption={t.table} columns={columns} rows={healthRows(data)} rowKey={(row) => row.id} empty={t.unavailable} />
+          <FactRows label={t.table} rows={healthRows(data)} />
         </details>
       </Card>
     </>

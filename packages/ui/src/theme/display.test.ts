@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  applyDisplay, DEFAULT_DISPLAY, DISPLAY_EVENT, DISPLAY_KEY, onDisplayChange, parseDisplay, readDisplay, reducedMotion, saveDisplay, textScale,
+  applyDisplay, browserStorage, DEFAULT_DISPLAY, DISPLAY_EVENT, DISPLAY_KEY, onDisplayChange, parseDisplay, readDisplay, reducedMotion, saveDisplay, textScale,
   type DisplayPrefs,
 } from "./display";
 
@@ -78,6 +78,14 @@ describe("saveDisplay and onDisplayChange", () => {
     expect(root.getAttribute("data-display-spacing")).toBe("wide");
   });
 
+  it("goes back to the defaults when another tab clears the storage (an event without a key)", () => {
+    const heard: DisplayPrefs[] = [];
+    const stop = onDisplayChange((p) => heard.push(p));
+    window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }));
+    stop();
+    expect(heard).toEqual([DEFAULT_DISPLAY]);
+  });
+
   it("follows another tab through the storage event, only for its own key", () => {
     const heard: DisplayPrefs[] = [];
     const stop = onDisplayChange((p) => heard.push(p));
@@ -85,6 +93,19 @@ describe("saveDisplay and onDisplayChange", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: DISPLAY_KEY, newValue: JSON.stringify({ motion: "reduce" }) }));
     stop();
     expect(heard).toEqual([{ ...DEFAULT_DISPLAY, motion: "reduce" }]);
+  });
+});
+
+describe("browserStorage", () => {
+  it("is undefined, not an error, when the browser blocks even reaching it", () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, "localStorage")!;
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new DOMException("blocked", "SecurityError"); } });
+    try {
+      expect(browserStorage()).toBeUndefined();
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", own);
+    }
+    expect(browserStorage()).toBe(localStorage);
   });
 });
 

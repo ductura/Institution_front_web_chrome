@@ -23,7 +23,7 @@ import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
-import { aiTransferOfTransaction, isFindReplaceTransaction, isStoredLoad } from "@/editor";
+import { aiTransferOfTransaction, isDictation, isFindReplaceTransaction, isStoredLoad } from "@/editor";
 
 /**
  * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
@@ -144,7 +144,8 @@ export function originOfChange(transactions: readonly Transaction[], source: str
     if (transactions.some((tr) => aiTransferOfTransaction(tr) !== undefined)) return "assistant_inserted";
   }
   if (source === "unattributed" && isEditorOwnChange(transactions)) return null;
-  if (source === "keyless-input" && composed) return "typed";
+  // A dictated phrase is no part of a composition that happens to be open when it arrives.
+  if (source === "keyless-input" && composed && !transactions.some(isDictation)) return "typed";
   return originOfSource(source);
 }
 

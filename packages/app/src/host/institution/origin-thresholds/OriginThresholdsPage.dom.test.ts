@@ -311,4 +311,15 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(row("typed").querySelector("input")!.value).toBe("33");
     expect(row("typed").querySelector("select")!.value).toBe("hard");
   });
+
+  it("a kind without a threshold can be emptied again, and a stored one cannot lose its strictness", async () => {
+    await show("admin");
+    const empty = (origin: Parameters<typeof row>[0]) => row(origin).querySelector<HTMLOptionElement>('option[value=""]')!;
+    expect(empty("typed").disabled).toBe(false);
+    expect(empty("pasted_unknown").disabled).toBe(true);
+    await fill("typed", "20", "soft");
+    expect(saves()).toHaveLength(1);
+    await fill("typed", "", "");
+    expect(saves()).toHaveLength(0);
+  });
 });

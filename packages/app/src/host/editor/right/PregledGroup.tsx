@@ -20,6 +20,7 @@ import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/
 import { TextFixesPanel } from "../../../../../../src/components/editor/text-fixes/TextFixesPanel";
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
 import { readAloudSupported } from "../read-aloud/support";
+import { readAloudHr } from "../read-aloud/messages.hr";
 import { readAloudRate } from "../reading-settings/rate-store";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { listProofs } from "../../../../../../src/client/source-proofs";
@@ -239,7 +240,6 @@ function Nacrt({ editor, doc, scope }: { editor: Editor; doc: NonNullable<Return
   const [state, setState] = useState<ReadAloudState>("idle");
   const [supported, setSupported] = useState<boolean | null>(null);
   const [rate, setRate] = useState<number>(() => readAloudRate());
-  const [fallback, setFallback] = useState(false);
   const [note, setNote] = useState("");
   const reader = useRef<ReadAloudController | null>(null);
   useEffect(() => {
@@ -257,8 +257,7 @@ function Nacrt({ editor, doc, scope }: { editor: Editor; doc: NonNullable<Return
     if (!controller) return;
     if (active) { controller.stop(); return; }
     const started = controller.start(text);
-    setNote(started ? "" : t.listenEmpty);
-    setFallback(started && controller.voiceFallback);
+    setNote(started ? "" : controller.voiceMissing ? readAloudHr.status.noVoice : t.listenEmpty);
   };
   const pauseOrResume = () => { if (state === "paused") reader.current?.resume(); else reader.current?.pause(); };
   const changeRate = (value: string) => { const next = Number(value); setRate(next); reader.current?.setRate(next); };
@@ -279,7 +278,6 @@ function Nacrt({ editor, doc, scope }: { editor: Editor; doc: NonNullable<Return
         )
         : supported === false && <p role="status">{t.listenUnsupported}</p>}
       {supported && <p className={v.note}>„{t.listen}” {scope.kind === "chapter" ? t.listenChapter : t.listenWork}. {t.listenLocal}</p>}
-      {fallback && active && <p role="status">{t.listenVoiceFallback}</p>}
       {note && <p role="status">{note}</p>}
       {rows.length === 0 ? <p className={v.empty}>{t.nacrtEmpty}</p> : (
         <ol className={nacrt.list} data-nacrt>

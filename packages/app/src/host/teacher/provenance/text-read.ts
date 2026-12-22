@@ -5,11 +5,13 @@
 // The ranges are read first, so the text shown is always the revision they belong to. The student and every reader
 // of the work get the same answer (origin-segments-v1); nothing is written.
 // PODRIJETLO-TEKST-KOLEGIJ: work.version.get lets only the owner and the mentor read; a course teacher gets 404
-// there. Then the text comes from the teacher route, which reads only the submitted revision:
-//   teacher.work.submitted-version.get { documentId, revision } -> 200 { revision, document }, 404 for any other
-// The marks are placed only when the submitted revision is the revision of the ranges; when they differ the ranges
+// there. Then the text comes from the teacher route, which reads only submitted revisions,
+// the live one and the earlier ones (ARH-E3):
+//   teacher.work.submission-version.get { documentId, revision } -> 200 { revision, current, round, document },
+//   404 for any other
+// The marks are placed only when the revision of the ranges was submitted; when it was not, the ranges
 // describe a draft the teacher may not read, so no text is drawn with them and the reader says why ("notSubmitted":
-// the recorded marks are not for the submitted version).
+// the recorded marks are not for a submitted version).
 import { createApi, type ApiOptions } from "@/client/api";
 
 import { placeRanges, textBlocksOfDocument, type MarkedText, type OriginRange } from "./marked-text";
@@ -55,7 +57,7 @@ export function markedTextReader(options?: ApiOptions): TextCall {
         document = version.body.document;
       } else {
         if (version.status !== 404) return failed(version.status);
-        const submitted = await call("teacher.work.submitted-version.get", { params, query: undefined, body: undefined });
+        const submitted = await call("teacher.work.submission-version.get", { params, query: undefined, body: undefined });
         if (!submitted.ok) return submitted.status === 404 ? { kind: "notSubmitted" } : failed(submitted.status);
         if (submitted.body.revision !== revision) return { kind: "notSubmitted" };
         document = submitted.body.document;
