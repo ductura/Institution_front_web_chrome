@@ -593,6 +593,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-OGL-3b: "Izmjene od zadnje predaje" and "Stil citiranja" in Svi alati open the dialogs of the View menu.
   useToolbarActionRequest("diff", () => setDialog("diff"), Boolean(documentId));
+  useToolbarActionRequest("structure", () => setDialog("missingStructure"), writeOk && !newSkeletonState.enabled);
   useToolbarActionRequest("citation", () => setDialog("citation"));
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
   const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");

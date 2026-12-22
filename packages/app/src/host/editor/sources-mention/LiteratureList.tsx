@@ -18,7 +18,7 @@ import {
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 import { CiteWindow } from "./CiteWindow";
-import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST } from "./new-source-request";
+import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -87,6 +87,14 @@ export function LiteratureList({ assignmentId, sync }: {
     document.addEventListener(IMPORT_SOURCES_REQUEST, listen);
     return () => document.removeEventListener(IMPORT_SOURCES_REQUEST, listen);
   }, []);
+  // "Uskladi literaturu" in Svi alati opens the window behind this list's own button.
+  const canSync = Boolean(sync);
+  useEffect(() => {
+    if (!canSync) return undefined;
+    const listen = (event: Event) => { event.preventDefault(); setOpen({ kind: "sync" }); };
+    document.addEventListener(SYNC_SOURCES_REQUEST, listen);
+    return () => document.removeEventListener(SYNC_SOURCES_REQUEST, listen);
+  }, [canSync]);
   const allPlaces = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
   // ED-PROTO-IZVORI (prototype right.js scopeBar, vSrc): "Ovo poglavlje / Cijeli rad", the chapter under the cursor.
   const chapter = useChapterScope(editor);

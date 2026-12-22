@@ -222,7 +222,6 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
   const present = new Map(commands.map((command) => [command.id, command]));
   const editable = editor.isEditable;
   const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
-    ...sampleDoorsB(later),
     lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
     page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
     export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,
@@ -233,6 +232,8 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
     sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
     sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
     unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    structure: { run: later(() => requestStructureRail()) },
+    ...sampleDoorsB(later),
     ...sampleDoorsA(editor, later),
     ...sampleDoorsC(editor, later, edit),
   };

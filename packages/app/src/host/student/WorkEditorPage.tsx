@@ -72,6 +72,7 @@ import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
 import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
+import { ReadAloudDialogHost } from "../editor/read-aloud/ReadAloudDialog";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { TypewriterHost } from "../editor/ogl-alati/TypewriterHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
@@ -386,6 +387,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
               <ReadAloudHost />
+              <ReadAloudDialogHost />
               <TypewriterHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />

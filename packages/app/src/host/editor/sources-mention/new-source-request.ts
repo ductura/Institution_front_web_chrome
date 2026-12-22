@@ -73,3 +73,17 @@ export function openImportSources(target: EventTarget = document): void {
   requestPanel("sources", target);
   setTimeout(() => { requestImportSources(target); }, 150);
 }
+
+export const SYNC_SOURCES_REQUEST = "ductura:source-sync-request";
+
+/** Asks the open Literatura list to open "Uskladi literaturu"; false when no list is listening. */
+export function requestSyncSources(target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new Event(SYNC_SOURCES_REQUEST, { cancelable: true }));
+}
+
+/** The palette's "Uskladi literaturu": opens the Literatura panel first when its list is not on the page yet. */
+export function openSyncSources(target: EventTarget = document): void {
+  if (requestSyncSources(target)) return;
+  requestPanel("sources", target);
+  setTimeout(() => { requestSyncSources(target); }, 150);
+}
