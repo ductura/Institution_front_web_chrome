@@ -56,7 +56,7 @@ export const isvuPageMessages = {
   dialogConfirm: "Potvrdi upis",
   dialogCancel: "Odustani",
   confirming: "Upis u tijeku…",
-  confirmFailed: "Upis nije uspio. Pregled je sačuvan; pokušajte ponovno.",
+  confirmFailed: "Nije potvrđeno jesu li studenti upisani. Pregled je sačuvan. Potvrdu možete ponoviti: nitko neće biti upisan dvaput.",
   resultHeading: "Rezultat upisa",
   result: {
     enrolled: (n: number): string => `Upisano: ${n}`,
@@ -105,7 +105,7 @@ export const csvImportMessages = {
   dialogConfirm: "Potvrdi upis",
   dialogCancel: "Odustani",
   confirming: "Upis u tijeku…",
-  confirmFailed: "Upis nije uspio. Pregled je sačuvan; pokušajte ponovno.",
+  confirmFailed: "Nije potvrđeno jesu li studenti upisani. Pregled je sačuvan. Potvrdu možete ponoviti: nitko neće biti upisan dvaput.",
   resultHeading: "Rezultat upisa iz CSV-a",
   invalid: "Zalijepite neprazan CSV popis do 200000 znakova.",
   columns: "U popisu nedostaju obavezni stupci. Provjerite prvi redak.",

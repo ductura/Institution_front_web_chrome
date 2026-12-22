@@ -7,7 +7,7 @@ import { createFakeServer, FAKE_VECTOR_HEADER, VECTORS, type FakeVector } from "
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readMentoredWorks, type MentoredWorksCall } from "../components/teacher/mentored-works-read";
 import { readTeacherCourses, type TeacherCoursesCall } from "../components/teacher/teacher-courses-read";
-import { createApi } from "./api";
+import { createApi, type ApiResult, type Input } from "./api";
 import { readSubmissionState, type SubmissionReceipt } from "./submission";
 import { readAssignmentOverview, readCourseStudents, readTeacherReceipt, type TeacherCall } from "./teacher-reads";
 import contractVectors from "./migration-contract-vectors.generated.json" with { type: "json" };
@@ -93,9 +93,9 @@ describe("WEB-30 teacher reads (TODO(ugovor))", () => {
   const ASSIGNMENT = RECEIPT.payload.assignmentId;
   const STUDENT = "0b6f1c2e-4a5d-4e8f-9a1b-2c3d4e5f6a7b";
   const OTHER = "1c7a2d3f-5b6e-4f90-8b2c-3d4e5f6a7b8c";
-  const answer = (status: number, body: unknown, calls: Parameters<TeacherCall>[] = []): TeacherCall => async (...call) => {
+  const answer = (status: number, body: unknown, calls: Parameters<TeacherCall>[] = []): TeacherCall => async <Id extends Parameters<TeacherCall>[0]>(...call: [Id, Input<Id>]) => {
     calls.push(call);
-    return status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" };
+    return (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" }) as ApiResult<Id>;
   };
   const student = { studentId: STUDENT, name: "Ana Ogledna", group: "A", works: [{ assignmentId: ASSIGNMENT, state: "predano" }] };
   const row = {

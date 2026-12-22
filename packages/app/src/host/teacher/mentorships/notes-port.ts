@@ -4,6 +4,7 @@
 // result is read only from the server's answer (B-6, 2164); what the contract does not name is "unknown".
 import migrationContracts from "../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
+import type { ApiCall } from "../../shared/api-call";
 
 export type MentorNote = { readonly id: string; readonly body: string; readonly createdAt: string };
 export type NotesRead =
@@ -15,10 +16,7 @@ export type NoteOutcome = "saved" | "invalid" | "forbidden" | "notFound" | "sign
 export type NoteWrite = { readonly outcome: NoteOutcome; readonly note?: MentorNote };
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code?: string };
-export type NotesCall = (
-  id: "mentorship.notes.get" | "mentorship.notes.post",
-  input: { readonly params: { readonly id: string }; readonly query: undefined; readonly body: unknown },
-) => Promise<Answer>;
+export type NotesCall = ApiCall<"mentorship.notes.get" | "mentorship.notes.post">;
 
 const LIST = migrationContracts["mentorship.notes.get"].responses["200"].content["application/json"].schema as Schema;
 const ONE = migrationContracts["mentorship.notes.post"].responses["201"].content["application/json"].schema as Schema;

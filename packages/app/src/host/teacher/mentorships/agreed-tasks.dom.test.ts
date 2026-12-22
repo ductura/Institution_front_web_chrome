@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MAX_TASKS, addTask, failure, markTask, taskTextProblem, tasksOf, type AgreedTask, type TasksCall } from "./agreed-tasks";
 import { AgreedTasks } from "./AgreedTasks";
 import { mentorPlanText } from "./messages.hr";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,16 +22,16 @@ const task = (n: number, over: Partial<AgreedTask> = {}): AgreedTask => ({
   text: `Ogledni zadatak ${n}`, done: false, markedAt: null, createdAt: "2026-11-20T10:00:00.000Z", ...over,
 });
 
-type Answer = Awaited<ReturnType<TasksCall>>;
+type Answer = LooseReply;
 type Seen = { id: string; params: unknown; body: unknown };
 
 function server(list: AgreedTask[], answers: Answer[]) {
   const seen: Seen[] = [];
-  const call = (async (id, input) => {
+  const call = stubCall<TasksCall>(async (id, input) => {
     seen.push({ id, params: input.params, body: input.body });
     if (id === "work.consultation-tasks.get") return { ok: true, status: 200, body: { tasks: list } };
     return answers.shift()!;
-  }) as TasksCall;
+  });
   return { seen: () => seen.filter((s) => s.id !== "work.consultation-tasks.get"), call: () => call };
 }
 

@@ -41,13 +41,13 @@ import { SubstitutionCard } from "./SubstitutionCard";
 import type { SubstitutionCall } from "./substitution";
 
 const HREF = "/nastavnik/radovi-uz-mentora";
-const requestsCall = () => createApi() as unknown as MentorshipCall;
-const worksCall = () => createApi() as unknown as MentoredWorksCall;
-const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
-const overviewCall = () => createApi() as unknown as OverviewCall;
-const openCall = () => createApi() as unknown as OpenCall;
-const notesCall = () => createApi() as unknown as NotesCall;
-const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
+const requestsCall = () => createApi();
+const worksCall = () => createApi();
+const keyDatesCall = () => createApi();
+const overviewCall = () => createApi();
+const openCall = () => createApi();
+const notesCall = () => createApi();
+const substitutionsCall = () => createApi();
 
 const actions = [
   ["zahtjevi", "Zahtjevi"],

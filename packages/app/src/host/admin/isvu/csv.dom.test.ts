@@ -165,7 +165,8 @@ describe("Uvoz popisa iz CSV-a", () => {
   it("a failed confirmation keeps the preview", async () => {
     stub((c) => (isPreview(c) ? Response.json(mixed) : isConfirm(c) ? new Response("{}", { status: 503 }) : undefined));
     await mount(); await fill(); await click("Pregledaj CSV"); await click("Potvrdi upis…"); await click("Potvrdi upis");
-    expect(document.body.textContent).toContain("Upis nije uspio");
+    expect(document.body.textContent).toContain("Nije potvrđeno jesu li studenti upisani");
+    expect(document.body.textContent).not.toContain("Upis nije uspio");
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
   });
 

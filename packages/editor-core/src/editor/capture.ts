@@ -45,6 +45,7 @@ import { removesContent } from "../document/forensics/replay/edit-steps-v1-rules
 import { removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
+import { blockSteps } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
 import type { PasteClaim } from "./paste-claim";
@@ -225,8 +226,38 @@ async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue 
  * - `removedSha256` and `structure` follow BACKEND 4.1 on that document; a
  *   range whose hash cannot be computed (half of a surrogate pair) refuses
  *   the change.
+ * - A change of the text refused in the form of its own steps is written block
+ *   by block (`blockSteps`), under the same checks.
  */
 async function changeSteps(change: CapturedChange, version: CaptureVersion): Promise<JcsJsonValue[]> {
+  try {
+    const steps = await checkedSteps(change, version);
+    if (version >= 4 && steps.some(bringsBlocks)) {
+      const parsed = parseEditSteps(academicStepFormat[version as AcademicSchemaVersion], steps);
+      if (!parsed.ok && parsed.code !== "too_large") throw new CaptureError("unsupported_step");
+    }
+    return steps;
+  } catch (error) {
+    const before = change.docs[0]!;
+    if (version < 4 || !(error instanceof CaptureError) || error.code !== "unsupported_step" || !before.hasMarkup(change.after.type, change.after.attrs)) throw error;
+    let written: Record<string, unknown>[];
+    try {
+      written = blockSteps(before, change.after);
+    } catch {
+      throw error;
+    }
+    return checkedSteps(change, version, written);
+  }
+}
+
+/** A step with blocks in its slice: only those can have a form that ends in the right document and is still not the format's. */
+function bringsBlocks(step: JcsJsonValue): boolean {
+  const content = (step as { slice?: { content?: { type?: unknown }[] } }).slice?.content;
+  return content !== undefined && content.some((item) => item.type !== "text");
+}
+
+/** The steps of `changeSteps` in one form: the change's own steps rewritten, or `byBlocks` in their place. */
+async function checkedSteps(change: CapturedChange, version: CaptureVersion, byBlocks?: Record<string, unknown>[]): Promise<JcsJsonValue[]> {
   const steps: JcsJsonValue[] = [];
   let doc = change.docs[0]!;
   const apply = (json: Record<string, unknown>) => {
@@ -248,7 +279,18 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
     doc = next;
     steps.push(json as JcsJsonValue);
   };
-  const own = change.steps.filter((step) => nodeIdFixesOf(step) === null);
+  const write = async (written: Record<string, unknown>[]) => {
+    for (const json of written) {
+      const { stepType, from, to, structure } = json;
+      if (stepType === "replace" && typeof from === "number" && typeof to === "number" && from < to && structure !== true) {
+        if ((version >= 4 ? removesContentV4 : removesContent)(doc, from, to)) json.removedSha256 = await removedSliceSha256(doc, from, to);
+        else json.structure = true;
+      }
+      apply(json);
+    }
+  };
+  if (byBlocks) await write(byBlocks);
+  const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null);
   for (let index = 0; index < own.length; index++) {
     const step = own[index]!;
     const json = step.toJSON() as Record<string, unknown>;
@@ -282,14 +324,7 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
       } catch {
         throw new CaptureError("unsupported_step");
       }
-      for (const json of written) {
-        const { stepType, from, to, structure } = json;
-        if (stepType === "replace" && typeof from === "number" && typeof to === "number" && from < to && structure !== true) {
-          if ((version >= 4 ? removesContentV4 : removesContent)(doc, from, to)) json.removedSha256 = await removedSliceSha256(doc, from, to);
-          else json.structure = true;
-        }
-        apply(json);
-      }
+      await write(written);
     }
   }
   if (doc.childCount !== change.after.childCount) throw new CaptureError("unsupported_step");
