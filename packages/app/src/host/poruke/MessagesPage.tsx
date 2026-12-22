@@ -350,12 +350,12 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
     setAlert("");
     if (local !== null) { setProblem(composeProblem[local]); field.current?.focus(); return; }
     setProblem(undefined);
-    // The field is read-only until the answer: a sent text is cleared, and nothing typed meanwhile may go with it.
     setBusy(true);
     const outcome = await sendMessage(call, conversationId, body);
     setBusy(false);
     if (outcome.kind === "sent") {
-      setText("");
+      // The person may write on while the message is on its way: only the text that was sent is cleared.
+      setText((now) => (now === text ? "" : now));
       setSaid(t.compose.sent);
       onSent(outcome.value);
       field.current?.focus();
@@ -379,7 +379,7 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
 
   return (
     <form onSubmit={onSubmit} noValidate className={styles.stack}>
-      <TextArea ref={field} label={t.compose.label} hint={problem === undefined ? t.compose.hint : undefined} error={problem} value={text} rows={3} busy={busy}
+      <TextArea ref={field} label={t.compose.label} hint={problem === undefined ? t.compose.hint : undefined} error={problem} value={text} rows={3}
         onChange={(event) => { setText(event.target.value); if (problem !== undefined) setProblem(undefined); }} onKeyDown={onKey} />
       <div className="acts">
         <Button type="submit" tone="primary" busy={busy} busyLabel={t.compose.sending}>{t.compose.send}</Button>
@@ -447,6 +447,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
     if (textIssue !== null) found.text = composeProblem[textIssue];
     setProblems(found);
     if (Object.keys(found).length > 0) return;
+    // The form closes with the answer, so its texts are read-only until then: nothing typed meanwhile can be lost with it.
     setBusy(true);
     const outcome = await startConversation(call, { participantIds: [...chosen], title: groupTitle, body });
     setBusy(false);

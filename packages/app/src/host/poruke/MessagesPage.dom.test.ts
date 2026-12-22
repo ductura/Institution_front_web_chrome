@@ -264,20 +264,24 @@ describe("MessagesView in the browser", () => {
     expect(shownAtMark).toEqual([3, 64]);
   });
 
-  it("the field takes no text while a message is being sent, so none is cleared with it", async () => {
-    let answer: (a: Answer) => void = () => {};
-    const api = apiOf(teacherRoutes({ "messages.conversation-messages.post": () => new Promise<Answer>((resolve) => { answer = resolve; }) as unknown as Answer }));
+  it("a text written while a message is being sent stays; a text left as it was is cleared", async () => {
+    const answers: ((a: Answer) => void)[] = [];
+    const api = apiOf(teacherRoutes({ "messages.conversation-messages.post": () => new Promise<Answer>((resolve) => { answers.push(resolve); }) as unknown as Answer }));
     await render(api.call, C1);
     const area = field(t.compose.label) as HTMLTextAreaElement;
     await type(area, "Prva.");
     await press(area, "Enter");
-    expect(area.readOnly).toBe(true);
-    expect(area.value).toBe("Prva.");
-    await act(async () => { answer(ok({ message: msg(3, ME, "Prva.", "2026-12-14T09:02:00.000Z") }, 201)); });
-    expect(area.value).toBe("");
     expect(area.readOnly).toBe(false);
-    await type(area, "Druga.");
-    expect(area.value).toBe("Druga.");
+    await type(area, "Druga koju pišem dok se šalje.");
+    // Enter waits for the first answer: nothing is sent twice.
+    await press(area, "Enter");
+    expect(answers).toHaveLength(1);
+    await act(async () => { answers[0]!(ok({ message: msg(3, ME, "Prva.", "2026-12-14T09:02:00.000Z") }, 201)); });
+    expect(area.value).toBe("Druga koju pišem dok se šalje.");
+    await press(area, "Enter");
+    await act(async () => { answers[1]!(ok({ message: msg(4, ME, "Druga koju pišem dok se šalje.", "2026-12-14T09:03:00.000Z") }, 201)); });
+    expect(area.value).toBe("");
+    expect(api.calls.filter((c) => c.id === "messages.conversation-messages.post").map((c) => c.input.body)).toEqual([{ body: "Prva." }, { body: "Druga koju pišem dok se šalje." }]);
   });
 
   it("the first message and the title of a new conversation take no text while it is being started", async () => {
