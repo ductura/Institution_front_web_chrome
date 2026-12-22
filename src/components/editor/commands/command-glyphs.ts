@@ -207,7 +207,6 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   copy: "Stavi tekst rada u međuspremnik",
   outline: "Struktura",
   chapter: "Novo poglavlje",
-  stash: "Spremi isječak",
   dictate: "Diktiranje",
   cite: "Navod",
   newSource: "Novi izvor",

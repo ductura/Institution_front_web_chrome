@@ -376,7 +376,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
-              <OglViewsHost />
+              <OglViewsHost workId={assignmentId} />
               <ImportHost key={documentId} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />

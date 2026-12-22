@@ -1,24 +1,61 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Popover, type PopoverProps } from "@ductura/ui";
+import { Popover } from "@ductura/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { useEscLayer } from "../esc-layers";
+import { OglEmpty, OglEntry, OglModal, OglNote } from "../ogl-modal/OglModal";
 import { crossReferenceMessages as t } from "./messages.hr";
 import styles from "./CrossReferenceDialog.module.css";
 
-type CrossReferenceDialogProps = {
+type InsertProps = {
+  mode: "insert";
+  document: ProseMirrorNode;
+  onInsert: (targetId: string) => boolean;
+  includeFirstLevelChapters?: boolean;
+  onClose: () => void;
+};
+type ReadProps = {
+  mode: "read";
   document: ProseMirrorNode;
   anchor: HTMLElement | null;
+  targetId: string;
+  onFollow: (targetId: string, touch: boolean) => boolean | void;
+  onRemove?: () => boolean;
   onClose: () => void;
-} & (
-  | { mode: "insert"; getAnchorRect: NonNullable<PopoverProps["getAnchorRect"]>; onInsert: (targetId: string) => boolean; includeFirstLevelChapters?: boolean }
-  | { mode: "read"; targetId: string; onFollow: (targetId: string, touch: boolean) => boolean | void; onRemove?: () => boolean }
-);
+};
 
-export function CrossReferenceDialog(props: CrossReferenceDialogProps) {
+/** Inserting opens the sample's window; a marker already in the text keeps its small popover. */
+export function CrossReferenceDialog(props: InsertProps | ReadProps) {
+  return props.mode === "insert" ? <InsertReference {...props} /> : <ReadReference {...props} />;
+}
+
+function InsertReference({ document, onInsert, includeFirstLevelChapters, onClose }: InsertProps) {
+  const [error, setError] = useState(false);
+  const options = crossReferenceTargets(document)
+    .filter(({ inPicker, group }) => inPicker || (includeFirstLevelChapters && group === "chapters"));
+  const sections = Object.entries(t.groups).map(([group, label]) => ({
+    label,
+    items: options.filter((target) => target.group === group),
+  })).filter(({ items }) => items.length > 0);
+  return (
+    <OglModal title={t.title} onClose={onClose} error={error ? t.unavailable : undefined}>
+      {options.length === 0 && <OglEmpty>{t.empty}</OglEmpty>}
+      {sections.map(({ label, items }) => (
+        <section aria-label={label} key={label}>
+          <h3>{label}</h3>
+          {items.map((target) => <OglEntry key={target.id} icon="Hash" title={target.label}
+            onClick={() => { if (onInsert(target.id)) onClose(); else setError(true); }} />)}
+        </section>
+      ))}
+      {options.length > 0 && <OglNote>{t.hint}</OglNote>}
+    </OglModal>
+  );
+}
+
+function ReadReference(props: ReadProps) {
   const [error, setError] = useState(false);
   const touched = useRef(false);
   const firstOption = useRef<HTMLButtonElement>(null);
@@ -30,56 +67,31 @@ export function CrossReferenceDialog(props: CrossReferenceDialogProps) {
     // Never put initial focus on the destructive action of a broken link.
     const frame = requestAnimationFrame(() => { firstOption.current?.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(frame);
-  }, [props.mode, props.anchor]);
+  }, [props.anchor]);
 
   function finish(applied: boolean) {
     if (applied) props.onClose();
     else setError(true);
   }
 
-  if (props.mode === "read") {
-    const target = targets.find(({ id }) => id === props.targetId);
-    const remove = props.onRemove;
-    return (
-      <Popover open label={t.title} anchor={anchor} onClose={props.onClose}>
-        <p className={styles.name}>{t.title}</p>
-        <p className={styles.text}>
-          {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : target.label) : t.missing}
-        </p>
-        {target && <p className={styles.hint}>{t.hint}</p>}
-        {error && <p className={styles.error} role="alert">{t.unavailable}</p>}
-        <div className={styles.actions}>
-          {target && <button type="button" className={styles.lnk} ref={firstOption}
-            onPointerDown={(event) => { touched.current = event.pointerType === "touch"; }}
-            onClick={(event) => {
-              if (props.onFollow(target.id, event.detail > 0 && touched.current) === false) setError(true);
-            }}>{t.follow}</button>}
-          {remove && <button type="button" className={styles.lnk} onClick={() => finish(remove())}>{t.remove}</button>}
-        </div>
-      </Popover>
-    );
-  }
-
-  const options = targets.filter(({ inPicker, group }) => inPicker || (props.includeFirstLevelChapters && group === "chapters"));
-  const sections = Object.entries(t.groups).map(([group, label]) => ({
-    label,
-    items: options.filter((target) => target.group === group),
-  })).filter(({ items }) => items.length > 0);
-  const first = sections[0]?.items[0];
+  const target = targets.find(({ id }) => id === props.targetId);
+  const remove = props.onRemove;
   return (
-    <Popover open label={t.title} anchor={anchor} getAnchorRect={props.getAnchorRect} onClose={props.onClose}>
-      <h3 className={styles.title}>{t.title}</h3>
-      <p className={styles.hint}>{t.hint}</p>
+    <Popover open label={t.title} anchor={anchor} onClose={props.onClose}>
+      <p className={styles.name}>{t.title}</p>
+      <p className={styles.text}>
+        {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : target.label) : t.missing}
+      </p>
+      {target && <p className={styles.hint}>{t.hint}</p>}
       {error && <p className={styles.error} role="alert">{t.unavailable}</p>}
-      {options.length === 0 && <p className={styles.hint}>{t.empty}</p>}
-      {sections.map(({ label, items }) => (
-        <section aria-label={label} key={label}>
-          <h4 className={styles.title}>{label}</h4>
-          {items.map((target) => <Button key={target.id} className={styles.option} tone="quiet"
-            ref={target === first ? firstOption : undefined}
-            onClick={() => finish(props.onInsert(target.id))}>{target.label}</Button>)}
-        </section>
-      ))}
+      <div className={styles.actions}>
+        {target && <button type="button" className={styles.lnk} ref={firstOption}
+          onPointerDown={(event) => { touched.current = event.pointerType === "touch"; }}
+          onClick={(event) => {
+            if (props.onFollow(target.id, event.detail > 0 && touched.current) === false) setError(true);
+          }}>{t.follow}</button>}
+        {remove && <button type="button" className={styles.lnk} onClick={() => finish(remove())}>{t.remove}</button>}
+      </div>
     </Popover>
   );
 }

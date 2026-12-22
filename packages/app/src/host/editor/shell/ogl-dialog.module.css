@@ -152,14 +152,22 @@
   background: var(--exercise-card); border-color: var(--line2); color: var(--text);
 }
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) button[data-tone="ghost"] { padding-inline: 7px; font-size: 13.76px; color: var(--sub); }
+/* The row of actions is the second block after the head; "Odustani" there is the sample's borderless .quiet. */
+:global(:root[data-editor-look]) dialog[aria-modal="true"] > header + div + div > button[data-tone="quiet"]:not([aria-pressed="true"]):not(:hover) { border-color: transparent; background: transparent; }
+:global(:root[data-editor-look]) dialog[aria-modal="true"] > header + div + div > button[data-tone="quiet"]:not([aria-pressed="true"]) { padding-inline: 7px; border-color: transparent; font-size: 13.76px; color: var(--sub); }
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) button:is([data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"]):not(:disabled, [aria-disabled="true"]):hover { background: var(--hover); }
-:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label:is([class*="TextField-module"], [class*="Forms-module"])[class*="label"] {
+/* The build hashes the class names of packages/ui, so its fields are found by their shape: a label[for] followed by the control. */
+:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for]:has(~ :is(input:not([type="checkbox"], [type="radio"]), textarea, select)) {
   font-size: 13.92px; font-weight: 550; color: var(--text);
 }
-:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) :is(input, textarea, select):is([class*="TextField-module"], [class*="Forms-module"])[class*="input"] {
-  padding: 10px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--exercise-field); font-size: 15.2px; line-height: 1.45; color: var(--text);
+:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for] ~ :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+  padding: 10px 12px; border-radius: 9px; font-size: 15.2px; line-height: 1.45;
 }
+:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for] ~ :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):not(:disabled, [aria-invalid="true"]) {
+  border: 1px solid var(--line2); background: var(--exercise-field); color: var(--text);
+}
+:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for] ~ :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus-within { outline: 2px solid var(--gold); outline-offset: 1px; box-shadow: none; }
 @media (max-width: 760px) {
   :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) button:is([data-tone="primary"], [data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"]) { min-height: 40px; }
-  :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) :is(input, textarea, select):is([class*="TextField-module"], [class*="Forms-module"])[class*="input"] { font-size: 16px; }
+  :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for] ~ :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { font-size: 16px; }
 }

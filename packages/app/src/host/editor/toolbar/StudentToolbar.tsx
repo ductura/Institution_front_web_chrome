@@ -596,7 +596,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("citation", () => setDialog("citation"));
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
   const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
-  const tableItem = blocks.items.find((i) => i.id === "table");
   const openFormula = (kind: "block" | "inline") => formula.open(kind);
   const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
     link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
@@ -607,7 +606,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },
     workParts: { run: () => openWorkParts(null), enabled: true },
     marker: { run: () => setMarkerOpen(true), enabled: markerSupported },
-    editTable: { run: () => blocks.run("table"), enabled: !!tableItem && !tableItem.disabled } });
+    editTable: { run: () => { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }, enabled: writeOk } });
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.

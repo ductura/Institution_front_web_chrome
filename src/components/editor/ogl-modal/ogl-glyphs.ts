@@ -5,6 +5,7 @@ export const OGL_GLYPHS: Record<string, string> = {
   X: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   Search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
   Replace: '<path d="M14 4a1 1 0 0 1 1-1"/><path d="M15 10a1 1 0 0 1-1-1"/><path d="M21 4a1 1 0 0 0-1-1"/><path d="M21 9a1 1 0 0 1-1 1"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a2 2 0 0 1 2-2h2"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  Hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
   ChevronRight: '<path d="m9 18 6-6-6-6"/>',
   ArrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   ArrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',

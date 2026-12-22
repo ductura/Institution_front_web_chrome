@@ -1825,7 +1825,7 @@ export const hr = {
       table: "Tablica",
       image: "Slika",
       footnote: "Fusnota",
-      xref: "Unakrsna referenca",
+      xref: "Unakrsna uputnica",
       hole: "Za provjeru",
       phrase: "Fraza",
       variant: "Inačica odlomka",

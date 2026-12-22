@@ -23,6 +23,8 @@ export function sampleDoorsB(later: Later): Record<string, Door | undefined> {
   }
   // "Duljina rečenica" lives in the sample-tools step (ed/ogl-alati); its dialog answers to "shape".
   if (dialogOffered("shape")) doors.shape = { run: later(() => { requestDialog("shape"); }) };
+  // "Spremi isječak": the sample's window with the text to keep. Our own "Odloži", which takes the text out, stays beside it.
+  if (dialogOffered("stash")) doors.stash = { run: later(() => { requestDialog("stash"); }) };
   // The existing panels answer these: nothing is built a second time (the plan and the consultation records live in the
   // right panel's work tab, the goal and deadlines and the stash in the left panel).
   doors.plan = { run: later(() => { requestPanel("work"); }) };

@@ -9,6 +9,7 @@ import { createEditorExtensionsV2 } from "@/editor";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { promptFor } from "../assistant-chat/defense-prompts";
 import { OglViewsHost } from "./OglViewsHost";
+import { StashDialog } from "./StashDialog";
 import { TextViewsDialog } from "./TextViewsDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,9 +47,44 @@ describe("Smjernice za pisanje", () => {
 
 describe("Prilagodi panele", () => {
   it("opens on request, also when no text is open", () => {
-    render(h(OglViewsHost));
+    render(h(OglViewsHost, { workId: "w" }));
     expect(document.querySelector("dialog")).toBeNull();
     act(() => { expect(requestDialog("panels")).toBe(true); });
     expect(document.querySelector("dialog h2")!.textContent).toBe("Prilagodi panele");
+  });
+});
+
+describe("Osobni isječak", () => {
+  const snippet = () => {
+    editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljena rečenica." }] }] } });
+    const before = editor.state.doc;
+    let closed = 0;
+    const host = render(h(StashDialog, { editor, workId: "stash-w", onClose: () => { closed++; } }));
+    const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
+    return { before, host, button, closed: () => closed, kept: () => Object.values({ ...localStorage }).join() };
+  };
+  afterEach(() => localStorage.clear());
+
+  it("keeps the paragraph at the cursor among the work's snippets and leaves the text in the work", () => {
+    const { before, host, button, closed, kept } = snippet();
+    expect(host.querySelector("h2")!.textContent).toBe("Osobni isječak");
+    expect(host.querySelector("textarea")!.value).toBe("Izmišljena rečenica.");
+    act(() => button("Potvrdi").click());
+    expect(kept()).toContain("Izmišljena rečenica.");
+    expect(editor!.state.doc.eq(before)).toBe(true);
+    expect(closed()).toBe(1);
+  });
+
+  it("asks for the text when the field is empty and keeps nothing", () => {
+    const { host, button, closed, kept } = snippet();
+    const field = host.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "  ");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => button("Potvrdi").click());
+    expect(host.textContent).toContain("Dodaj tekst isječka.");
+    expect(kept()).toBe("");
+    expect(closed()).toBe(0);
   });
 });

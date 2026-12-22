@@ -23,7 +23,7 @@ export const editorTriggersHr = {
     tablica: ["Tablica", "s brojem i izvorom"],
     slika: ["Slika", "s brojem, naslovom i izvorom"],
     fusnota: ["Fusnota", "objašnjenje na dnu"],
-    ref: ["Unakrsna referenca", "poglavlje, tablica, slika"],
+    ref: ["Unakrsna uputnica", "poglavlje, tablica, slika"],
     fakultet: ["Fakultet i profil", "alati i pravila po fakultetu"],
     sastavnice: ["Sve sastavnice", "tablica fakulteta po područjima"],
     podrijetlo: ["Podrijetlo teksta", "kako je rad nastao; vide ga student i mentor"],

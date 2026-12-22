@@ -118,6 +118,7 @@
 :global(:root[data-editor-look]) .soft:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .modal button:focus-visible,
 :global(:root[data-editor-look]) .modal input:focus-visible,
+:global(:root[data-editor-look]) .modal textarea:focus-visible,
 :global(:root[data-editor-look]) .modal select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :global(:root[data-editor-look]) .modalBody .foot > .primary { max-width: 100%; }
 /* mobile.css, 400 px */

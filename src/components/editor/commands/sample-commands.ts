@@ -71,7 +71,7 @@ export const SAMPLE_COMMANDS: readonly SampleCommand[] = [
   { group: "Pisanje", id: "editWork", name: "Naslov i profil", icon: "PencilLine", ours: null, reason: "izvan editora" },
   { group: "Pisanje", id: "order", name: "Redoslijed poglavlja", icon: "ListOrdered", ours: null, reason: "ED-OGL-PANELI" },
   { group: "Pisanje", id: "bookmark", name: "Označi mjesto", icon: "Bookmark", ours: null, reason: "nema vrata u paleti" },
-  { group: "Pisanje", id: "stash", name: "Spremi isječak", icon: "BookmarkPlus", ours: "stash" },
+  { group: "Pisanje", id: "stash", name: "Spremi isječak", icon: "BookmarkPlus", ours: null, reason: "kroz prozor Osobni isječak" },
   // Answered through addParagraphVariant (palette.ts), the toolbar's Umetni item.
   { group: "Pisanje", id: "variant", name: "Varijante odlomka", icon: "CopyPlus", ours: null, reason: "kroz inačicu odlomka" },
   { group: "Umetanje", id: "chapter", name: "Novo poglavlje", icon: "Plus", ours: "chapter" },
