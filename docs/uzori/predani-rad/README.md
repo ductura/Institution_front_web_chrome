@@ -7,6 +7,7 @@ Datoteke su bajt po bajt iz `ductura/.github` @ `35b3386b2b6656383099b9cffdf5d4d
 | `style.css` | `editor-nastavnik-predano/dist/style.css` |
 | `reader.css` | `editor-nastavnik-predano/dist/predaja/reader.css` |
 | `student.css` | `editor-student-predano/predaja/student.css` (bez crteža, kartica i crte uz citat; vrijedi i za nastavnika) |
+| `reader.js` | `editor-nastavnik-predano/dist/predaja/reader.js` |
 
 - Izvornici se ne učitavaju na zaslon. Zaslon učitava inačicu ograničenu na `[data-predani-rad]`; ona je u `packages/app` i prolazi sve provjere.
 - `workshop.css` nije ovdje jer ga ekran predanog rada (`dist/predaja/index.html`) ne učitava.
@@ -22,3 +23,47 @@ Obojena lijeva crta ne ide na zaslon (`crta-lint`; odluka orkestratora, Ductus #
 | Istaknuti odlomak (`.paragraph.spotlight:before`, `.paragraph.comp-here:before`) | crta 3 px | bez crte |
 | Reproducirani odlomak (`.playing-para`) | crta 3 px | bez crte |
 | `.stacked p` | crvenkasta crta 2 px | bez crte |
+
+## Skripta
+
+`reader.js` je izvornik (`editor-nastavnik-predano/dist/predaja/reader.js`). Aplikacija pokreće `packages/app/src/host/submitted/reader.ts`: iste funkcije, istim imenima i redoslijedom. `wordDiff` je iz `dist/ui.js`, izračuni iz `predaja/model.js`, ikone iz `studio/icons.js` (Lucide, ISC).
+
+### Namjerne zamjene
+
+| Mjesto u izvorniku | Kod nas | Razlog |
+|---|---|---|
+| `FolioModel`, `seed()`, `content()` iz oglednih podataka | `ReaderData` izvana | stvarni podaci |
+| tekst odlomka u `markText` | `ports.fill` (naš motor) ili `textContent`; oznaka mjesta dodaje se u čvorove teksta | motor teksta |
+| `localStorage`, događaj `storage`, `prepareDemo` | nema; postavke čitanja idu kroz `ports.onLook` | bez podataka rada u pregledniku |
+| `document`, `<html>`, `<body>` | korijen i unutarnji element zaslona | zaslon živi unutar aplikacije |
+| osluškivači i brojači bez gašenja | `destroy()` gasi sve | izlazak sa zaslona |
+| `<main id="reading">` | `<section>` | stranica oko zaslona već ima `main` |
+| fiksni naslov, „LH”, „Diplomski rad”, 7 poglavlja, V1 do V3 | iz podataka; bez ranijih verzija nema „Usporedbe” | stvarni podaci |
+| znak „·” | zarez, dvotočka ili razmak | dogovor o izgledu |
+| `swallow.svg`, crtež na naslovnici | naš znak, bez crteža | dogovor o izgledu |
+| „Studentica” u potvrdi | „Autor” | kao u studentskom uzoru |
+| razlike samo za poglavlja predane verzije | i „Uklonjeni odlomci” na kraju | naš odlomak može posve nestati |
+| fokus se gubi kad `innerHTML` zamijeni gumb | vraća se na istu radnju | tipkovnica |
+| tipke `F` i strelice svugdje | ne dok se piše u polje ni izvan zaslona | pristupačnost |
+| `download`, `print` | `ports.onReceipt`, `onText`, `onPrint` | naša potvrda i ispis |
+| „Ogledni primjer”, „nema službenu valjanost”, prilozi | nema | tekst prototipa |
+
+Bilješke, oznake čitanja, mjesto za nastavak, završni osvrt i „Prikaz studenta” samo su nastavnikovi. Dolaze s ED-NAST-PREDAN-OSNOVA kroz `parts`, kao što `student.js` zamjenjuje dijelove za studenta.
+
+### Gdje stvarni podatak ulazi u HTML
+
+Izvornik slaže oznake kroz `innerHTML`. Kod nas svaki od ovih podataka prolazi kroz `esc`; tekst odlomka i poruke idu kroz `textContent`.
+
+| Podatak | Funkcije | U izvorniku |
+|---|---|---|
+| naslov rada | `cover`, `receipt` | u `cover` upisan ravno u oznake |
+| vrsta rada, ustanova | `cover`, `receipt` | upisane ravno u oznake |
+| autor, inicijali, nastavnik | `cover`, `receipt` | `h()`; inicijali upisani |
+| naslov poglavlja | `label`, `toc`, `chapterName`, oznake gumba | **bez `h()` u `label` i `toc`** |
+| tekst odlomka | `difference`, `wordDiff`, `results` | `h()`; `wordDiff` ima vlastiti `esc` |
+| citat, tekst komentara, odgovor, ime | `commentBox` | `h()` |
+| upit pretrage | `search` | `h()` u `value` |
+| oznaka i datum predaje | `receipt`, `receiptCard`, `timeline` | oznaka upisana, datum kroz `h()` |
+| oznake odlomaka i komentara | `data-p`, `data-act` | **bez `h()`** |
+
+Test u `SubmittedView.dom.test.ts` stavlja `<img src=x onerror=…>` i navodnike u svako polje, a drugi provjerava da u složenim oznakama nema `style=`, `on…=`, `<style>` ni `<script>`.

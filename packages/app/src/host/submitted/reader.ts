@@ -1,0 +1,553 @@
+// The script of the submitted work's prototype (ductura/.github, prototipovi/editor-nastavnik-predano/dist/predaja/reader.js;
+// the untouched original is in docs/uzori/predani-rad). The functions keep their names and order, so the two can be read
+// side by side. Only the joints differ: the data comes from the caller instead of a sample, the text of a paragraph from
+// our engine, and what belongs to one role only (review, private notes, letter) from `parts`, as student.js does it.
+// Every value from the server goes through esc() or textContent, and nothing is kept in globals or in localStorage.
+import { GLYPHS, type Glyph } from "./glyphs";
+import { changed, counted, esc, quoted, shortDate, timeOf, wordDiff, words, type Anchor, type ReaderComment, type ReaderData } from "./reader-model";
+
+export type Mode = "read" | "diff" | "receipt";
+export type Look = { paper: "light" | "dark"; sans: boolean; size: number };
+export type Theme = "light" | "dark";
+
+/** What the script asks of the application. An absent one takes its control away. */
+export type Ports = {
+  /** Our engine's own rendering of a paragraph. It must keep the paragraph's text, which the marks and quotes count on. */
+  readonly fill?: (paragraph: HTMLElement, id: string) => void;
+  readonly theme?: { readonly get: () => Theme; readonly set: (theme: Theme) => void };
+  readonly look?: Partial<Look>;
+  readonly onLook?: (look: Look) => void;
+  readonly onReceipt?: () => void;
+  readonly onText?: () => void;
+  readonly onPrint?: () => void;
+  /** An older version is about to be compared and its text is not in the data yet. */
+  readonly onVersion?: (revision: number) => void;
+};
+
+type Tab = readonly [id: string, label: string, icon: Glyph, count?: number];
+/** What a role may replace. Each returns markup, so a value in it must have gone through `kit.esc`. */
+export type Parts = {
+  tabs: () => readonly Tab[];
+  mainAction: () => string;
+  para: (id: string) => string;
+  beforeSheet: () => string;
+  endChapter: (i: number) => string;
+  receiptCard: () => string;
+  commentBox: (c: ReaderComment) => string;
+  panelBody: () => string;
+  /** The tabs over the panel; the student's prototype leaves them out while the submission is open. */
+  pills: () => string;
+  foot: () => string;
+  /** The buttons over a selection; none leaves the selection alone. */
+  selectionTools: () => string;
+  atBlock: (id: string) => void;
+  menuOptions: () => string;
+  downloadOptions: () => string;
+  perform: (action: string, key: string, value: string) => void;
+};
+export type Reader = ReturnType<typeof createReader>;
+
+// The prototype's page body. Its <main> is a section here, because the page around it already has one.
+const SKELETON = `<a class="skip" href="#material">Na rad</a>
+<div id="folio">
+<header id="mast"></header>
+<div id="spread">
+<section id="reading" aria-label="Predani rad"><div id="bar"></div>
+<div id="flow" tabindex="0" role="region" aria-label="Čitanje rada"><article id="material" tabindex="-1"></article></div>
+</section>
+<button type="button" id="veil" aria-label="Zatvori bočni pregled" data-act="hideAside" hidden></button>
+<aside id="rail"></aside>
+</div>
+<nav id="pocket" aria-label="Alati pregleda"></nav>
+</div>
+<div id="return-spot"></div>
+<div id="float" hidden></div>
+<dialog id="popup" aria-labelledby="modalHeading"></dialog>
+<div id="notice" role="status" aria-live="polite"></div>`;
+const LOGO = "/aplikacija/favicon.svg";
+
+/** `root` stands for the prototype's <html>, `body` for its <body>. */
+export function createReader(root: HTMLElement, body: HTMLElement, initial: ReaderData, ports: Ports = {}, own?: (kit: ReaderKit) => Partial<Parts>) {
+  let data = initial;
+  body.innerHTML = SKELETON;
+  const h = esc;
+  const $ = (s: string) => body.querySelector<HTMLElement>(s);
+  const el = (id: string) => $("#" + id)!;
+  const all = (s: string) => [...body.querySelectorAll<HTMLElement>(s)];
+  const flow = el("flow"), article = el("material"), side = el("rail"), popup = el("popup") as HTMLDialogElement, float = el("float");
+  side.setAttribute("aria-label", data.railLabel);
+
+  let infoTimer: ReturnType<typeof setTimeout> | undefined, flashTimer: typeof infoTimer, timeoutBack: typeof infoTimer, st: typeof infoTimer;
+  let drawerOpener: Element | null = null, returnFocus: Element | null = null;
+  let query = "", highlight: Anchor | null = null, active = 0, mode: Mode = "read", panel = "contents", filter: "open" | "all" = "open";
+  let diffOnly = true, prevMark: string | null = null, found: Anchor[] = [], captured: Anchor | null = null, frame = 0;
+  const earlier = () => data.versions.filter((v) => v.revision < data.revision);
+  let from = earlier().at(-1)?.revision ?? 0;
+  const look: Look = { paper: "light", sans: false, size: 100, ...ports.look };
+
+  const versionOf = (v: number) => data.versions.find((x) => x.revision === v);
+  const content = (id: string, v = data.revision) => versionOf(v)?.text?.get(id) ?? "";
+  const chapterOf = (id: string) => data.chapters.findIndex((c) => c.blocks.includes(id));
+  const chapterName = (id?: string | null) => (id ? data.chapters[chapterOf(id)]?.title : "") || "Cijeli rad";
+  const validAnchor = (a: Anchor | null | undefined): a is Anchor => !!a && a.start >= 0 && a.end > a.start && content(a.block).slice(a.start, a.end) === a.quote;
+  const unresolved = () => data.comments.filter((x) => !x.resolved);
+  const linked = (id: string) => unresolved().filter((c) => c.anchor?.block === id && validAnchor(c.anchor));
+  const paraOf = (id: string) => all("#material .fr-para").find((x) => x.querySelector<HTMLElement>("[data-p]")?.dataset.p === id);
+  const paragraph = (id: string) => quoted(id, content(id), 0, content(id).length);
+  const wordCount = (v = data.revision) => counted(words(versionOf(v)?.text), "riječ", "riječi", "riječi");
+  const chapterCount = () => counted(data.chapters.length, "poglavlje", "poglavlja", "poglavlja");
+  const small = () => matchMedia("(max-width:980px)").matches;
+  const short = (n: number) => String(n).padStart(2, "0");
+
+  function message(text: string, sticky = false) {
+    const box = el("notice"); clearTimeout(infoTimer); box.textContent = text;
+    if (!sticky) infoTimer = setTimeout(() => { box.textContent = ""; }, 2950);
+  }
+  function theme() {
+    root.dataset.paper = look.paper;
+    root.style.setProperty("--reading-size", String(look.size / 100));
+    body.classList.toggle("sanserif", look.sans);
+  }
+  function mast() {
+    const readings = [["read", "Cijeli rad", "BookOpen"], ["diff", "Usporedba", "Columns2"], ["receipt", "O predaji", "FileCheck2"]] as const;
+    el("mast").innerHTML = `<div class="fr-brand">${btn("menu", `<img width="34" height="31" alt="" src="${LOGO}"><span>Ductura</span>`, "fr-logo", "Izbornik Ducture")}<i></i><span>Predani rad</span></div>
+ <nav aria-label="Prikazi rada">${readings.filter(([m]) => m !== "diff" || from > 0).map(([m, t, i]) => B("view:" + m, t, i, "fr-nav", m === mode ? 'aria-current="page"' : "")).join("")}</nav>
+ <div class="fr-actions">${IB("exports", "Download", "Preuzmi ili ispiši", 19)}
+ ${P.mainAction()}
+ ${IB("menu", "Menu", "Više mogućnosti", 21, "fr-phone")}</div>`;
+    const items = [...P.tabs(), ["info", "Predaja", "FileCheck2"] as Tab];
+    el("pocket").style.setProperty("--stupaca", String(items.length));
+    el("pocket").innerHTML = items.map(([a, t, i]) => B("panel:" + a, t, i, "fr-navitem")).join("");
+  }
+  function bar() {
+    const full = body.classList.contains("fr-full");
+    el("bar").innerHTML = `<div class="fr-metabar">${mode === "read"
+      ? I("LockKeyhole", 15) + "<strong>Verzija " + data.revision + "</strong><span>" + wordCount() + '</span><span class="fr-ext">' + chapterCount() + "</span>"
+      : B("view:read", "Cijeli rad", "BookOpen", "quiet") + "<span> / </span>" + (mode === "diff" ? "Usporedba" : "O predaji")}</div><div class="fr-row">
+ ${mode === "read" ? IB("search", "Search", "Pronađi u radu") + btn("appearance", "Aa", "icon-btn fr-aa", "Postavke čitanja") : IB("appearance", "SunMoon", "Postavke čitanja")}
+ ${IB("focus", full ? "Minimize" : "Maximize", full ? "Izađi iz fokusa" : "Čitanje bez ometanja", 17)}</div>`;
+  }
+  const initials = () => data.student.split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2).toLocaleUpperCase("hr");
+  const cover = () => `<header class="fr-cover"><div class="fr-imprint"><div class="fr-eyebrow"><em></em> ${h(data.workType)}</div>
+<h1>${h(data.title)}</h1>
+<div class="fr-who"><span class="fr-monogram" aria-hidden="true">${h(initials())}</span><span><b>${h(data.student)}</b>${data.institution ? `<small>${h(data.institution)}</small>` : ""}</span></div></div></header>`;
+  /** Puts the paragraph's text in place, drawn by our engine when it is given, and marks the found place in it. */
+  function markText(p: HTMLElement) {
+    const id = p.dataset.p!, tx = content(id);
+    const focus = highlight?.block === id && validAnchor(highlight) ? highlight : null;
+    p.replaceChildren();
+    if (ports.fill) ports.fill(p, id); else p.textContent = tx;
+    if (!focus || p.textContent !== tx) return;
+    // The range may cross our engine's own elements, so each text node gets its own mark.
+    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), nodes: Text[] = [];
+    while (walk.nextNode()) nodes.push(walk.currentNode as Text);
+    let at = 0;
+    for (const node of nodes) {
+      const a = Math.max(focus.start - at, 0), b = Math.min(focus.end - at, node.length);
+      at += node.length;
+      if (a >= b) continue;
+      const part = a > 0 ? node.splitText(a) : node;
+      if (b - a < part.length) part.splitText(b - a);
+      const mark = document.createElement("mark"); mark.className = "fr-hit";
+      part.replaceWith(mark); mark.append(part);
+    }
+  }
+  const label = (i: number) => h(data.chapters[i]!.title);
+  function manuscript() {
+    article.className = "fr-sheet";
+    article.innerHTML = P.beforeSheet() + cover() + `<div class="fr-blocks">${data.chapters.map((c, i) => `<section class="fr-chapter" id="part-${i}" data-ch="${i}">${c.title ? `<header><h2>${label(i)}</h2></header>` : ""}
+ ${c.blocks.map((id) => P.para(id)).join("")}${P.endChapter(i)}</section>`).join("")}
+ <footer class="fr-colophon"><img src="${LOGO}" width="23" alt="">Kraj rada</footer></div>`;
+    all("#material [data-p]").forEach(markText);
+  }
+  function jump(node: Element | null | undefined, offset = 27) {
+    if (!node) return;
+    const v = flow.scrollTop + node.getBoundingClientRect().top - flow.getBoundingClientRect().top - offset;
+    flow.scrollTop = Math.max(0, v);
+  }
+  function locateAnchor(a: Anchor | null | undefined) {
+    if (!validAnchor(a)) return message("Odabrani dio nije dostupan u ovoj verziji.");
+    const here = mode === "read" ? closestPassage() : undefined;
+    prevMark = here && a.block !== here ? here : null;
+    hideAside(); if (popup.open) popup.close();
+    if (mode !== "read") view("read", false);
+    highlight = a; manuscript(); active = Math.max(0, chapterOf(a.block)); positionSide();
+    const place = paraOf(a.block); if (prevMark) offerBack(prevMark);
+    jump(place?.querySelector(".fr-hit") ?? place, Math.min(142, flow.clientHeight * .26));
+    clearTimeout(flashTimer); flashTimer = setTimeout(() => {
+      if (highlight !== a) return;
+      highlight = null; place?.classList.remove("targeted");
+      const p = place?.querySelector<HTMLElement>("[data-p]"); if (p && !getSelection()?.toString()) markText(p);
+    }, 6700);
+  }
+  function offerBack(id: string) {
+    const back = el("return-spot"); clearTimeout(timeoutBack);
+    back.innerHTML = B("backTo:" + id, "Natrag: " + h(chapterName(id)), "Undo2", "secondary");
+    timeoutBack = setTimeout(() => back.replaceChildren(), 7700);
+  }
+  function closestPassage() {
+    const box = flow.getBoundingClientRect(), steps = all("#material [data-p]");
+    const first = steps.find((n) => n.getBoundingClientRect().bottom >= box.top + Math.min(90, box.height * .15)) ?? steps.at(-1);
+    return first?.dataset.p;
+  }
+  function goChapter(i: number) {
+    hideAside(); if (popup.open) popup.close(); el("return-spot").replaceChildren();
+    if (mode === "receipt" || (mode === "diff" && !$("#part-" + i))) view("read", false);
+    highlight = null; active = i; positionSide(); if (i === 0) flow.scrollTop = 0; else jump($("#part-" + i), 9);
+  }
+  function positionSide() {
+    all(".fr-tocrow").forEach((row, i) => {
+      row.classList.toggle("is-current", i === active); const b = row.querySelector("button");
+      if (i === active) b?.setAttribute("aria-current", "location"); else b?.removeAttribute("aria-current");
+    });
+  }
+  function syncChapter() {
+    if (mode === "receipt") return;
+    let n = 0; const top = flow.getBoundingClientRect().top, sections = all("[data-ch]");
+    sections.forEach((x) => { if (x.getBoundingClientRect().top <= top + Math.min(160, flow.clientHeight * .33)) n = Number(x.dataset.ch); });
+    if (flow.scrollTop > 0 && flow.scrollTop + flow.clientHeight >= flow.scrollHeight - 4) n = Number(sections.at(-1)?.dataset.ch ?? 0);
+    if (n !== active) { active = n; positionSide(); }
+  }
+  const submittedAt = () => versionOf(data.revision)?.at ?? "";
+  const timeline = () => `<div class="fr-timeline">${[...earlier().slice(-2), ...data.versions.filter((v) => v.revision === data.revision)].map(({ revision: n, at }) => {
+    const last = n === data.revision, day = shortDate(at);
+    return btn(last ? "view:receipt" : "compare:" + n, `<b>V${n}</b><i></i><small>${h(day)}</small>`, last ? "final" : "", `V${n} ${day}, ` + (last ? "otvori potvrdu predaje" : "usporedi s predanom verzijom"));
+  }).join("")}</div>`;
+  function receiptCard() {
+    return `<section class="fr-proof">
+ <div class="fr-between"><h2>Predaja</h2><span class="fr-status">${I("CircleCheck", 15)} Predano</span></div>
+ <div class="fr-dateline">${I("CalendarDays", 16)} ${h(timeOf(submittedAt()))}</div>
+ ${timeline()}
+ </section>`;
+  }
+  function toc() {
+    return `<div class="fr-toc">${data.chapters.map((c, i) => `<div class="fr-tocrow${i === active ? " is-current" : ""}">
+ ${btn("jump:" + i, `<span class="fr-num">${c.title.trim().toLocaleLowerCase("hr") === "literatura" ? I("BookMarked", 15) : short(i + 1)}</span><span>${h(c.title || "Početak rada")}</span>`, "fr-chlink", "", i === active ? 'aria-current="location"' : "")}</div>`).join("")}</div>`;
+  }
+  function commentBox(c: ReaderComment) {
+    const a = validAnchor(c.anchor) ? c.anchor : null;
+    return `<section class="fr-record"><div class="fr-between"><span class="fr-tag">${I(c.resolved ? "CheckCheck" : "MessagesSquare", 15)} ${h(chapterName(c.anchor?.block))}, ${c.resolved ? "riješeno" : "otvoreno"}</span></div>
+ ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}<p>${h(c.body)}</p>
+ ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}
+ ${a ? `<div class="fr-row">${B("remark:" + c.id, "U radu", "ScanText", "quiet")}</div>` : ""}</section>`;
+  }
+  function remarks() {
+    const rows = data.comments.filter((c) => filter === "all" || !c.resolved);
+    const choice = (k: typeof filter, text: string) => B("filter:" + k, text, "", "quiet " + (filter === k ? "gold" : ""), 'aria-pressed="' + (filter === k) + '"');
+    return `<div class="fr-stack"><div class="fr-between">${choice("open", "Otvoreni: " + unresolved().length)}${choice("all", "Svi: " + data.comments.length)}</div>${rows.map((c) => P.commentBox(c)).join("")
+      || `<p class="fr-fine">${filter === "open" ? "Nema otvorenih komentara za ovu verziju." : "Nema komentara za ovu verziju."}</p>`}</div>`;
+  }
+  function panelBody() {
+    if (panel === "contents") return toc();
+    if (panel === "remarks") return remarks();
+    return P.receiptCard() + B("view:receipt", "Podaci i potvrda predaje", "FileCheck2", "secondary fr-w100");
+  }
+  const pills = () => `<nav class="fr-side-tabs" aria-label="Pregled rada">${P.tabs().map(([a, l, , n]) => B("panel:" + a, l + (n ? `<span>${n}</span>` : ""), "", "", 'aria-pressed="' + (a === panel) + '"')).join("")}</nav>`;
+  function renderSide() {
+    side.innerHTML = `<div class="fr-phone fr-dhead"><b>${panel === "info" ? "O predaji" : h(data.railTitle)}</b>${IB("hideAside", "X", "Zatvori pregled")}</div>
+ <div class="fr-wide">${P.receiptCard()}</div>
+ ${P.pills()}
+ <div class="fr-sidebody">${P.panelBody()}</div>
+ <div class="fr-last">${P.foot()}${IB("menu", "Ellipsis", "Ostali alati")}</div>`;
+  }
+  const behind = () => ["return-spot", "mast", "reading", "pocket"].map(el);
+  function hideAside() {
+    if (!side.classList.contains("shown")) return;
+    side.classList.remove("shown"); el("veil").hidden = true;
+    behind().forEach((x) => x.removeAttribute("inert"));
+    if (drawerOpener?.isConnected) (drawerOpener as HTMLElement).focus({ preventScroll: true });
+  }
+  function showPanel(k: string) {
+    panel = k; renderSide();
+    if (small()) {
+      if (!side.classList.contains("shown")) drawerOpener = document.activeElement;
+      side.classList.add("shown"); el("veil").hidden = false;
+      behind().forEach((x) => x.setAttribute("inert", ""));
+      side.querySelector<HTMLElement>("[data-act=hideAside]")?.focus({ preventScroll: true });
+    } else body.classList.remove("fr-full");
+  }
+
+  function difference() {
+    const before = versionOf(from), old = before?.text, now = versionOf(data.revision)?.text;
+    if (!old && !before?.failed) ports.onVersion?.(from);
+    const ids = old && now ? changed(old, now) : [];
+    const rowsOf = (list: readonly string[]) => list.filter((id) => !diffOnly || ids.includes(id)).map((id) => {
+      const was = content(id, from), is = content(id);
+      if (!was && !is) return "";
+      const pick = is ? B("passage:" + id, "Otvori u radu", "ScanText", "fr-endmark") : "";
+      const big = was.length * is.length > 3200000;
+      return `<div class="fr-differ"><p>${big ? "<del>" + h(was) + "</del> <ins>" + h(is) + "</ins>" : wordDiff(was, is)}</p>${pick}</div>`;
+    }).join("");
+    const group = data.chapters.map((c, i) => {
+      const rows = rowsOf(c.blocks);
+      return rows ? `<section class="fr-chapter" id="part-${i}" data-ch="${i}">${c.title ? `<h2>${label(i)}</h2>` : ""}${rows}</section>` : "";
+    }).join("");
+    // Our versions may lose a paragraph altogether; it has no chapter in the submitted text, so it comes last.
+    const gone = rowsOf(ids.filter((id) => chapterOf(id) < 0));
+    const body = old && now
+      ? `<div class="fr-between fr-wrap"><span>Izmijenjeni odlomci: ${ids.length}</span>${B("filterdiff", "Samo razlike", diffOnly ? "CircleCheck" : "Circle", "fr-endmark", 'aria-pressed="' + diffOnly + '"')}</div>
+ ${group + (gone ? `<section class="fr-chapter"><h2>Uklonjeni odlomci</h2>${gone}</section>` : "") || '<p class="fr-caption">U ovim verzijama nema razlike u tekstu.</p>'}`
+      : `<p class="fr-caption" role="status">${before?.failed ? `Tekst verzije ${from} nije se učitao.` : `Učitavam verziju ${from}.`}</p>`;
+    article.className = "fr-sheet fr-alt";
+    article.innerHTML = `<div class="fr-eyebrow"><em></em> Poslane verzije</div><h1>Usporedba rada</h1>
+ <div class="fr-row fr-wrap">${earlier().map(({ revision: t }) => B("compare:" + t, "V" + t + " i V" + data.revision, "", "fr-option", 'aria-pressed="' + (t === from) + '"')).join("")}</div>
+ <div class="fr-legend"><span><del>Uklonjeno</del> iz V${from}</span><span><ins>Dodano</ins> u V${data.revision}</span></div>
+ ${body}`;
+  }
+  function receipt() {
+    const exports = (ports.onReceipt ? B("proof", "Preuzmi potvrdu", "FileDown", "fr-option") : "") + (ports.onText ? B("text", "Preuzmi rad", "Download", "fr-option") : "");
+    article.className = "fr-sheet fr-alt";
+    article.innerHTML = `<h1>Potvrda predaje</h1>
+ <h2 class="fr-receipt-title">${h(data.title)}</h2>
+ <div class="fr-details">${H("Autor", h(data.student))}${data.institution ? H("Ustanova", h(data.institution)) : ""}${H("Vrsta rada", h(data.workType))}${data.teacher ? H("Nastavnik", h(data.teacher)) : ""}${H("Datum predaje", h(timeOf(submittedAt())))}${data.receiptId ? H("Oznaka predaje", h(data.receiptId)) : ""}${H("Dokument", wordCount() + ", " + chapterCount())}${H("Stanje", I("LockKeyhole", 16) + " Zaključana verzija " + data.revision)}</div>
+ ${exports ? `<div class="fr-row fr-wrap">${exports}</div>` : ""}
+ <section class="fr-records"><h2>Poslane verzije</h2>${data.versions.filter((v) => v.revision <= data.revision).map((v) => `<div class="fr-pair"><span>V${v.revision}, ${h(shortDate(v.at))}</span><b>${v.text ? wordCount(v.revision) : ""}</b>${v.revision === data.revision ? B("view:read", "Čitaj", "BookOpen", "fr-endmark") : B("compare:" + v.revision, "Usporedi", "Columns2", "fr-endmark")}</div>`).join("")}</section>`;
+  }
+  const draw = () => { if (mode === "read") manuscript(); else if (mode === "diff") difference(); else receipt(); };
+  function view(m: Mode, top = true) {
+    if (popup.open) popup.close(); hideAside(); float.hidden = true; mode = m; el("return-spot").replaceChildren();
+    mast(); bar(); draw();
+    if (top) flow.scrollTop = 0; syncChapter(); if (panel === "info") panel = "contents"; renderSide();
+  }
+  /** `title`, `html` and `foot` are markup. */
+  function dlg(title: string, html: string, foot = "", kind = "") {
+    if (!popup.open) returnFocus = document.activeElement;
+    float.hidden = true;
+    popup.className = "fr-dialog " + kind;
+    popup.innerHTML = `<div class="fr-dtop"><h2 id="modalHeading">${title}</h2>${IB("dismiss", "X", "Zatvori")}</div><div class="fr-dbody">${html}</div>${foot ? `<div class="fr-dfoot">${foot}</div>` : ""}`;
+    if (!popup.open) popup.showModal();
+    popup.querySelector(".fr-dbody")!.scrollTop = 0;
+    (popup.querySelector<HTMLElement>("[data-first]") ?? popup.querySelector("button"))?.focus({ preventScroll: true });
+  }
+  function atBlock(id: string) {
+    const threads = linked(id); if (!threads.length) return;
+    dlg(h(chapterName(id)) + ", komentari", `<div class="fr-stack">${threads.map((c) => P.commentBox(c)).join("")}</div>`, B("passage:" + id, "U radu", "ScanText", "soft") + B("dismiss", "Zatvori", "", "soft"));
+  }
+  function menu() {
+    dlg("Predani rad", `<div class="fr-stack fr-list">
+ ${option("view:read", "BookOpen", "Cijeli rad", "Zaključana verzija " + data.revision)}
+ ${from > 0 ? option("view:diff", "Columns2", "Usporedba", "Razlike između poslanih verzija") : ""}
+ ${option("view:receipt", "FileCheck2", "O predaji", "Podaci, potvrda i prethodne verzije")}
+ ${option("exports", "Download", "Preuzmi ili ispiši", "Tekst rada i potvrda predaje")}
+ ${option("appearance", "SunMoon", "Postavke čitanja", "Sučelje, list i veličina slova")}
+ ${P.menuOptions()}</div>`);
+  }
+  function downloads() {
+    dlg("Preuzmi ili ispiši", `<div class="fr-stack fr-list">
+ ${ports.onText ? option("text", "BookOpen", "Predani rad", "Tekst verzije " + data.revision) : ""}
+ ${ports.onReceipt ? option("proof", "FileCheck2", "Potvrda predaje", "Datum, oznaka i podaci o radu") : ""}
+ ${P.downloadOptions()}
+ ${option("print", "Printer", "Ispiši rad ili spremi kao PDF", "Otvara ispis predane verzije")}</div>`);
+  }
+  function appearance() {
+    const pair = (k: string, now: string, options: readonly (readonly [string, string, Glyph])[]) => `<div class="fr-settings">${options.map(([v, name, icon]) => B("set:" + k + ":" + v, name, icon, "fr-type", 'aria-pressed="' + (now === v) + '"')).join("")}</div>`;
+    dlg("Postavke čitanja", `<div class="fr-stack">
+ ${ports.theme ? `<div>Sučelje</div>${pair("theme", ports.theme.get(), [["dark", "Grafitno", "Moon"], ["light", "Svijetlo", "Sun"]])}` : ""}
+ <div>List</div>${pair("paper", look.paper, [["light", "Svijetli", "FileText"], ["dark", "Tamni", "Moon"]])}
+ <div>Pismo</div>${pair("sans", String(look.sans), [["false", "Newsreader", "BookOpen"], ["true", "Instrument", "Type"]])}
+ <div class="fr-between"><span>Veličina teksta</span><div class="fr-row">${IB("size:-10", "Minus", "Smanji tekst")}<b>${look.size} %</b>${IB("size:10", "Plus", "Povećaj tekst")}</div></div></div>`,
+    B("normal", "Zadani prikaz", "", "soft") + B("dismiss", "Gotovo", "Check", "primary"));
+  }
+  function search() {
+    hideAside();
+    dlg("Pronađi u radu", `<div class="fr-stack"><input type="search" data-first aria-label="Pronađi u radu" id="query" placeholder="Riječ ili dio rečenice" value="${h(query)}"><div id="fr-results"></div></div>`);
+    results();
+  }
+  function results() {
+    found = []; const q = query.trim().toLocaleLowerCase("hr");
+    if (q) for (const id of data.chapters.flatMap((c) => c.blocks)) {
+      const t = content(id).toLocaleLowerCase("hr"); let i = t.indexOf(q);
+      while (i >= 0 && found.length < 150) { const a = quoted(id, content(id), i, i + q.length); if (a) found.push(a); i = t.indexOf(q, i + q.length); }
+    }
+    $("#fr-results")!.innerHTML = !q ? '<p class="fr-fine">Pretraži cijelu predanu verziju, uključujući literaturu.</p>' : `<div class="fr-fine" role="status">${found.length ? "Rezultati: " + found.length : "Nema rezultata za ovaj upit."}</div><div class="fr-picker">${found.map((a, i) => {
+      const t = content(a.block);
+      return btn("result:" + i, "<strong>" + h(chapterName(a.block)) + "</strong><span>…" + h(t.slice(Math.max(0, a.start - 45), a.start)) + "<mark>" + h(a.quote) + "</mark>" + h(t.slice(a.end, a.end + 55)) + "…</span>", "fr-pick");
+    }).join("")}</div>`;
+  }
+  function selection() {
+    const tools = P.selectionTools();
+    if (!tools || popup.open || mode !== "read") return;
+    const s = getSelection(); if (!s?.rangeCount || s.isCollapsed) return;
+    const range = s.getRangeAt(0), start = range.startContainer;
+    const node = (start instanceof Element ? start : start.parentElement)?.closest<HTMLElement>("[data-p]");
+    if (!node || !article.contains(node) || !node.contains(range.endContainer)) return;
+    const prefix = range.cloneRange(); prefix.selectNodeContents(node); prefix.setEnd(start, range.startOffset);
+    const t = range.toString(), off = prefix.toString().length, id = node.dataset.p!;
+    captured = quoted(id, content(id), off, off + t.length);
+    if (!captured || t !== captured.quote) return;
+    const rect = range.getBoundingClientRect();
+    float.innerHTML = tools;
+    float.hidden = false;
+    const top = rect.top - float.offsetHeight - 9;
+    float.style.top = (top < 58 ? Math.min(rect.bottom + 8, innerHeight - float.offsetHeight - 12) : top) + "px";
+    float.style.left = Math.max(6, Math.min(innerWidth - float.offsetWidth - 6, (rect.left + rect.right - float.offsetWidth) / 2)) + "px";
+  }
+  /** The prototype redraws a part with innerHTML; the control that did it must keep the keyboard focus. */
+  function focusOn(command: string) {
+    const scope = popup.open ? popup : body;
+    [...scope.querySelectorAll<HTMLElement>("[data-act]")].find((x) => x.dataset.act === command)?.focus({ preventScroll: true });
+  }
+  function perform(command: string) {
+    const [a = "", k = "", val = ""] = command.split(":"), i = Number(k);
+    if (a !== "sel") float.hidden = true;
+    switch (a) {
+      case "view": view(k as Mode); break;
+      case "menu": menu(); break;
+      case "backTo": jump(paraOf(k)); el("return-spot").replaceChildren(); prevMark = null; break;
+      case "exports": downloads(); break;
+      case "appearance": appearance(); break;
+      case "set": case "size": case "normal":
+        if (a === "size") look.size = Math.max(80, Math.min(150, look.size + i));
+        if (a === "set" && k === "theme") ports.theme?.set(val as Theme);
+        if (a === "set" && k === "paper") look.paper = val as Look["paper"];
+        if (a === "set" && k === "sans") look.sans = val === "true";
+        if (a === "normal") Object.assign(look, { paper: "light", sans: false, size: 100 });
+        theme(); ports.onLook?.({ ...look }); appearance(); focusOn(command); break;
+      case "focus": {
+        const here = closestPassage(), place = here ? paraOf(here) : undefined, atTop = flow.scrollTop < 3;
+        const y = place ? place.getBoundingClientRect().top - flow.getBoundingClientRect().top : 0;
+        body.classList.toggle("fr-full"); bar(); focusOn("focus");
+        if (place && !atTop) jump(place, y);
+        break;
+      }
+      case "compare": from = i; view("diff"); break;
+      case "filterdiff": diffOnly = !diffOnly; difference(); flow.scrollTop = 0; break;
+      case "jump": goChapter(i); break;
+      case "panel": showPanel(k); break;
+      case "hideAside": hideAside(); break;
+      case "search": search(); break;
+      case "result": locateAnchor(found[i]); break;
+      case "passage": locateAnchor(paragraph(k)); break;
+      case "filter": filter = k === "all" ? "all" : "open"; renderSide(); break;
+      case "remark": locateAnchor(data.comments.find((x) => x.id === k)?.anchor); break;
+      case "at": P.atBlock(k); break;
+      case "dismiss": popup.close(); break;
+      case "proof": popup.close(); ports.onReceipt?.(); break;
+      case "text": popup.close(); ports.onText?.(); break;
+      case "print": popup.close(); if (ports.onPrint) ports.onPrint(); else window.print(); break;
+      default: P.perform(a, k, val);
+    }
+  }
+
+  const kit: ReaderKit = {
+    esc: h, I, B, IB, H, btn, option, dlg, message, view, showPanel, hideAside, renderSide, mast, locateAnchor, atBlock, paragraph, timeline, toc, remarks, panelBody, pills,
+    popup, chapterName, linked, validAnchor, content, wordCount,
+    data: () => data, panel: () => panel, mode: () => mode, captured: () => captured,
+    openPanel: (k) => { panel = k; },
+  };
+  const P: Parts = {
+    tabs: () => [["contents", "Sadržaj", "ListTree"], ["remarks", "Komentari", "MessagesSquare", unresolved().length]],
+    mainAction: () => "",
+    para: (id) => {
+      const n = linked(id).length;
+      return `<div class="fr-para${highlight?.block === id ? " targeted" : ""}"><p data-p="${h(id)}"></p>${n ? `<div class="fr-margin">${btn("at:" + id, I("MessageSquareText", 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin is-voice", "Komentari uz odlomak, " + chapterName(id))}</div>` : ""}</div>`;
+    },
+    beforeSheet: () => "", endChapter: () => "", receiptCard, commentBox, panelBody, pills, foot: () => "", selectionTools: () => "", atBlock,
+    menuOptions: () => "", downloadOptions: () => "", perform: () => {},
+    ...own?.(kit),
+  };
+
+  const off = new AbortController(), on = { signal: off.signal };
+  popup.addEventListener("close", () => { if (!popup.open && returnFocus?.isConnected) (returnFocus as HTMLElement).focus({ preventScroll: true }); }, on);
+  body.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLElement>("[data-act]"); if (!button) return;
+    const command = button.dataset.act!;
+    perform(command);
+    if (!button.isConnected && (document.activeElement === document.body || document.activeElement === null)) focusOn(command);
+  }, on);
+  body.addEventListener("input", (e) => {
+    const input = e.target as HTMLInputElement;
+    if (input.id === "query") { query = input.value; results(); }
+  }, on);
+  document.addEventListener("keydown", (e) => {
+    const target = e.target as HTMLElement;
+    // The page around the frame has its own keys and dialogs.
+    if (e.defaultPrevented || (target !== document.body && !body.contains(target))) return;
+    if (popup.open) {
+      if (e.key === "Enter" && target.id === "query" && found.length) { e.preventDefault(); locateAnchor(found[0]); }
+      return;
+    }
+    if (e.key === "Escape") {
+      if (!float.hidden) { float.hidden = true; getSelection()?.removeAllRanges(); return; }
+      if (side.classList.contains("shown")) hideAside(); else if (body.classList.contains("fr-full")) perform("focus");
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search(); return; }
+    if (e.ctrlKey || e.altKey || e.metaKey || target.closest("input,textarea,select,[contenteditable]")) return;
+    if (side.classList.contains("shown")) return;
+    if (e.key.toLowerCase() === "f") { e.preventDefault(); perform("focus"); }
+    if (["ArrowRight", "ArrowLeft"].includes(e.key) && mode === "read" && getSelection()?.isCollapsed !== false) {
+      e.preventDefault(); goChapter(Math.min(data.chapters.length - 1, Math.max(0, active + (e.key === "ArrowRight" ? 1 : -1))));
+    }
+  }, on);
+  document.addEventListener("selectionchange", () => { clearTimeout(st); if (getSelection()?.isCollapsed) float.hidden = true; else st = setTimeout(selection, 180); }, on);
+  float.addEventListener("pointerdown", (e) => e.preventDefault(), on);
+  flow.addEventListener("scroll", () => { float.hidden = true; if (!frame) frame = requestAnimationFrame(() => { frame = 0; syncChapter(); }); }, { passive: true, ...on });
+  window.addEventListener("resize", () => { if (!small()) { hideAside(); if (panel === "info") { panel = "contents"; renderSide(); } } float.hidden = true; syncChapter(); }, on);
+
+  theme(); view("read");
+
+  return {
+    kit,
+    /** Opens a panel from outside; under 981 px as the drawer. */
+    show: showPanel,
+    hide: hideAside,
+    /** New data in the same reading: the place, the open panel and an open dialog stay. */
+    update(next: ReaderData) {
+      if (next === data) return;
+      const top = flow.scrollTop;
+      data = next;
+      if (!versionOf(from) || from >= data.revision) from = earlier().at(-1)?.revision ?? 0;
+      mast(); bar(); draw(); renderSide();
+      flow.scrollTop = top; syncChapter();
+    },
+    destroy() {
+      off.abort();
+      for (const timer of [infoTimer, flashTimer, timeoutBack, st]) clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      if (popup.open) popup.close();
+      body.replaceChildren(); body.className = "";
+      delete root.dataset.paper; root.style.removeProperty("--reading-size");
+    },
+  };
+}
+
+// The prototype's helpers that build markup. `label` and `html` are markup, `name`d texts are escaped here.
+const I = (k: Glyph, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPHS[k]}</svg>`;
+const btn = (a: string, html: string, cl = "", name = "", extra = "") => `<button type="button" class="${cl}" data-act="${esc(a)}" ${name ? `aria-label="${esc(name)}" title="${esc(name)}" ` : ""}${extra}>${html}</button>`;
+const B = (id: string, label: string, icon: Glyph | "" = "", cls = "soft", attrs = "") => btn(id, (icon ? I(icon) : "") + label, cls, "", attrs);
+const IB = (a: string, i: Glyph, name: string, s = 18, c = "") => btn(a, I(i, s), "icon-btn " + c, name);
+const H = (label: string, v: string) => `<div class="fr-pair"><span>${label}</span><strong>${v}</strong></div>`;
+const option = (id: string, icon: Glyph, label: string, sub: string) => btn(id, I(icon, 21) + "<span><b>" + label + "</b><small>" + sub + "</small></span>", "fr-navrow");
+
+/** What a role's parts are built from: the prototype's own functions. */
+export type ReaderKit = {
+  readonly esc: typeof esc; readonly I: typeof I; readonly B: typeof B; readonly IB: typeof IB; readonly H: typeof H; readonly btn: typeof btn; readonly option: typeof option;
+  readonly dlg: (title: string, html: string, foot?: string, kind?: string) => void;
+  readonly message: (text: string, sticky?: boolean) => void;
+  readonly view: (mode: Mode, top?: boolean) => void;
+  readonly showPanel: (id: string) => void;
+  readonly hideAside: () => void;
+  readonly renderSide: () => void;
+  readonly mast: () => void;
+  readonly locateAnchor: (a: Anchor | null | undefined) => void;
+  readonly atBlock: (id: string) => void;
+  readonly paragraph: (id: string) => Anchor | null;
+  readonly timeline: () => string;
+  readonly toc: () => string;
+  readonly remarks: () => string;
+  readonly panelBody: () => string;
+  readonly pills: () => string;
+  readonly popup: HTMLDialogElement;
+  readonly chapterName: (id?: string | null) => string;
+  readonly linked: (id: string) => readonly ReaderComment[];
+  readonly validAnchor: (a: Anchor | null | undefined) => a is Anchor;
+  readonly content: (id: string, revision?: number) => string;
+  readonly wordCount: (revision?: number) => string;
+  readonly data: () => ReaderData;
+  readonly panel: () => string;
+  readonly mode: () => Mode;
+  readonly captured: () => Anchor | null;
+  /** Chooses the panel without drawing it or opening the drawer, e.g. the first one of a role. */
+  readonly openPanel: (id: string) => void;
+};
