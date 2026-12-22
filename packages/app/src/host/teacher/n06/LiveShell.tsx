@@ -12,6 +12,7 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { requestRevealSection } from "@/components/editor/layout-prefs/reveal-section";
 import { FocusToolButton } from "../../editor/toolbar/FocusToolButton";
 import { TeacherReadAloud } from "./TeacherReadAloud";
+import DraftPins from "./DraftPins";
 import bar from "@/components/editor/WorkspaceTopBar.module.css";
 import { appHref } from "@/components/shell/nav";
 import { ReviewTextProvider } from "../comments/CommentChange";
@@ -64,6 +65,9 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const [planOpen, setPlanOpen] = useState(false);
   const planComments = useRef<HTMLDivElement>(null);
   const planFacts = useRef<HTMLDivElement>(null);
+  // Opens the comments group and the card with this number (the plan and the numbers in the margin).
+  const showThread = (number: number) =>
+    planComments.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: number }));
   function leavePlan(thread?: number) {
     setPlanOpen(false);
     setStudent(false);
@@ -71,7 +75,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     // The target may be inside the newly mounted phone sheet or hidden by the student preview.
     requestAnimationFrame(() => {
       if (thread !== undefined) {
-        planComments.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: thread }));
+        showThread(thread);
       } else {
         planFacts.current?.focus({ preventScroll: true });
         planFacts.current?.scrollIntoView?.({ block: "start" });
@@ -172,6 +176,11 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <FocusToolButton />
     </div>
   );
+  const openThread = (number: number) => {
+    closeStudio();
+    requestPanel("comments");
+    requestAnimationFrame(() => showThread(number));
+  };
   const mentor = useMentorTools(!student, documentId);
   const teacher = {
     newComment: comments != null ? newComment : undefined,
@@ -196,7 +205,11 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           } : null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
           rightGroups={student || below != null ? READER_GROUPS : WITHOUT_SOURCES}>
-          <div ref={manuscript} {...typography.manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
+          {/* The numbers stand outside the zoomed text, so their positions are screen pixels. */}
+          <div style={{ position: "relative" }}>
+            <div ref={manuscript} {...typography.manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
+            {!student && comments != null && <DraftPins manuscript={manuscript} placed={placed} onSelect={openThread} />}
+          </div>
         </StudentWorkFrame>
         </div>
       </PlanContext.Provider>
