@@ -121,8 +121,9 @@ jobs:
           # Root markdown files are documentation: they need no job.
           if grep -Ev '^[^/]+\.md$' <<< "$files" | grep -Eq '^([^/]+|\.github/.*)$'; then all "root file or .github/"; fi
           hit() { if grep -Eq "$1" <<< "$files"; then echo true; else echo false; fi; }
-          t=false
-          if grep -Ev '^src/client/' <<< "$files" | grep -Eq '^(src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)'; then t=true; fi
+          # The root e2e fixtures render packages/app components with the client in
+          # src/client, on the Vite server of catalog/, so those paths need `test`.
+          t="$(hit '^(packages/|catalog/|src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)')"
           c="$(hit '^(src/client/|packages/editor-core/)')"
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
           a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
