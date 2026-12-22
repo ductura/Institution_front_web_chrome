@@ -21,8 +21,8 @@ import { readFeedback, type FeedbackDeps, type FeedbackRead } from "./port";
 export const feedbackPath = (assignmentId: string) => `/student/radni-prostor/${encodeURIComponent(assignmentId)}/povratno`;
 
 export const browserFeedbackDeps = (defaults: ExerciseRubricDefaults): FeedbackDeps => ({
-  history: (id) => readStudentHistory(createApi() as unknown as HistoryCall, id),
-  returns: (id) => readReturns(createApi() as unknown as RevisionCall, id),
+  history: (id) => readStudentHistory(createApi(), id),
+  returns: (id) => readReturns(createApi(), id),
   document: async (id) => {
     const read = await readSubmittedWork(id, { baseUrl: window.location.origin, fetchImpl: browserTransport });
     if (read.kind === "session-expired") return { kind: "signedOut" };

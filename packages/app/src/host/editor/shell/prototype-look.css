@@ -959,3 +959,11 @@
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-align][data-indent] {
   margin-inline-start: calc(var(--pg-w) * 0.635 / 21 * var(--paragraph-step));
 }
+
+/* Top-level draft paragraphs match the sample's manual hyphenation on screen.
+   Keep nested content, paged sheets and printed output unchanged. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > [data-sheet-theme]:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not([data-submitted-text] *, [data-submitted-editor] *) {
+    hyphens: manual;
+  }
+}

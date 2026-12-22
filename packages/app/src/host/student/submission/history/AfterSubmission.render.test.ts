@@ -9,6 +9,7 @@ import vectors from "../../../../../../../src/client/migration-contract-vectors.
 import { ASSIGNMENT, fakeWithdrawServer } from "../withdraw/fake-port";
 import AfterSubmission from "./AfterSubmission";
 import type { HistoryCall } from "./contract";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const saved = vi.fn();
 vi.mock("../../../../../../../src/components/editor/EarlierDraft", () => ({ downloadBlob: (...args: unknown[]) => saved(...args) }));
@@ -22,7 +23,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 const HISTORY = (vectors as { route: string; name: string; response: { body: unknown } }[])
   .find((v) => v.route === "student.submission-history.get" && v.name === "history")!.response.body as { events: unknown[] };
-const history = (body: unknown): HistoryCall => async () => ({ ok: true, status: 200, body });
+const history = (body: unknown): HistoryCall => stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body }));
 const NO_EVENTS = { withdrawalAllowed: true, dueAt: "2099-12-20T22:59:00.000Z", events: [] };
 
 let root: Root | null = null;

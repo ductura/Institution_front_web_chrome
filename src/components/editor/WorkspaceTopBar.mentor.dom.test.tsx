@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { mentorView, setMentorView, useSubmittedMentorPreview } from "./experience/mentor-view";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./layout-prefs/open-panel";
-import { TopBarCenterSlot, WorkspaceTopBarView } from "./WorkspaceTopBar";
+import { TopBarCenterSlot, WorkspaceRoleButton, WorkspaceTopBarView } from "./WorkspaceTopBar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,6 +31,24 @@ function Submitted({ revision }: { revision: number | undefined }) {
   useSubmittedMentorPreview("00000000-0000-4000-8000-000000000033", revision);
   return bar({ readOnly: true });
 }
+
+it("keeps the same role button and icon but gives only a preview a pressed state", () => {
+  act(() => root.render(bar()));
+  const mentor = toggle();
+  expect(mentor.title).toBe("Komentari mentora");
+  expect(mentor.hasAttribute("aria-pressed")).toBe(false);
+  let clicked = false;
+  act(() => root.render(h(WorkspaceRoleButton, { target: "student", label: "Student", title: "Vrati nastavničke alate",
+    pressed: true, onClick: () => { clicked = true; } })));
+  const student = host.querySelector<HTMLButtonElement>("button[data-student-switch]")!;
+  expect(student.className).toBe(mentor.className);
+  expect(student.querySelector("svg")!.outerHTML).toBe(mentor.querySelector("svg")!.outerHTML);
+  expect(student.getAttribute("aria-label")).toBe("Student");
+  expect(student.getAttribute("aria-pressed")).toBe("true");
+  expect(student.hasAttribute("data-mentor-switch")).toBe(false);
+  act(() => student.click());
+  expect(clicked).toBe(true);
+});
 
 it("opens draft comments without switching role, including when a stale preview command fires", () => {
   act(() => root.render(bar()));

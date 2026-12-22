@@ -11,7 +11,7 @@ import { citationStyleText } from "../../citation-styles/messages.hr";
 import { styleNameOf } from "../../citation-styles/catalog";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import type { FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
-import { returnToNote } from "./note-return";
+import { returnToNote, stopReturningToNote } from "./note-return";
 import { footnoteList, type FootnoteList } from "./footnote-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./SheetLiterature.module.css";
@@ -80,8 +80,13 @@ function useDocumentJson(editor: LiteratureEditor | null) {
       previous = editor.state.doc;
       reads.textChanged();
     };
+    const root = editor.view?.dom;
     editor.on("transaction", changed);
-    return () => { editor.off("transaction", changed); reads.cancel(); };
+    return () => {
+      editor.off("transaction", changed);
+      reads.cancel();
+      if (root) stopReturningToNote(root);
+    };
   }, [editor]);
   const jump: Jump = (number, total) => {
     if (!editor || editor.isDestroyed || editor.state.doc !== current.doc || !editor.view) return false;

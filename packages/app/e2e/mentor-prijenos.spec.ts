@@ -4,8 +4,9 @@
 // Invented data only; the administrator sees people, kinds of work and dates, never the content of a work.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: ["institution_admin"], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const OLD = "a2074000-0000-4000-8000-000000000001";
 const NEW = "a2074000-0000-4000-8000-000000000002";
 const SUB = "a2074000-0000-4000-8000-000000000003";

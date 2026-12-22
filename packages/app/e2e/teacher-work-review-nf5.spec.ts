@@ -1,25 +1,16 @@
 // WEB-NF5-PREGLED (NF-5 PG-3, PG-5, PG-7, PG-9): "Pregled rada", against a fake institution server.
 // Invented work, student and course only; no request leaves the browser.
-import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "./fixtures/test";
 
-import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
+import { assignmentId, documentId, profileBody, receiptPath, signed, studentId } from "./fixtures/confirmed-review";
 
 import { axe, setTheme } from "./a11y/check";
 import { reviewMessages as t } from "../src/host/teacher/work/review/messages.hr";
 import { markedTextMessages as markedText } from "../src/host/teacher/provenance/text-messages.hr";
 import { pgMessages as p } from "../src/host/teacher/work/review/pg-messages.hr";
 
-const vectors = JSON.parse(readFileSync(
-  new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
-)) as typeof ContractVectors;
-const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
-const profileBody = { ...profile, roles: ["teacher"] };
-const documentId = "rad-izmisljeni-pregled";
 const previousId = "rad-izmisljeni-prethodni";
-const assignmentId = "00000000-0000-4000-8000-0000000000a1";
-const studentId = "00000000-0000-4000-8000-0000000000e1";
 const review = `/aplikacija/nastavnik/rad/${documentId}/pregled`;
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -47,8 +38,9 @@ async function fakeServer(page: Page) {
         assignments: [{ id: assignmentId, title: "Lokalni mediji", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
           dueAt: "2026-11-30T22:59:00.000Z", currentVersion: 1, enrolledStudents: 12 }],
       }] } });
+      case receiptPath: return route.fulfill({ json: signed });
       case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: {
-        documentId, studentId, studentName: "Student A", assignmentId, state: "nije_predano", prevDocumentId: previousId, nextDocumentId: null,
+        documentId, studentId, studentName: "Student A", assignmentId, state: "predano", prevDocumentId: previousId, nextDocumentId: null,
       } });
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return route.fulfill({ json: { eligible: true } });
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });

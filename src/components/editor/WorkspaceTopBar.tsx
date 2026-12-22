@@ -114,6 +114,19 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
   );
 }
 
+/** Both hosts use the same eye and label. Only a genuine preview toggle has a pressed state. */
+export function WorkspaceRoleButton({ target, label, title, pressed, disabled, onClick }: {
+  target: "mentor" | "student"; label: string; title: string; pressed?: boolean | undefined; disabled?: boolean; onClick: () => void;
+}) {
+  return (
+    <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
+      data-mentor-switch={target === "mentor" ? "" : undefined} data-student-switch={target === "student" ? "" : undefined}
+      title={title} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      <Icon name="eye" /><span>{label}</span>
+    </button>
+  );
+}
+
 /** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
 export const ReadingSlot = createContext<{ active: boolean; change: (active: boolean) => void } | null>(null);
 
@@ -242,10 +255,10 @@ export function WorkspaceTopBarView({
               : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
+            <WorkspaceRoleButton target="mentor" label={MODES.mentor}
               title={inert && inertReason ? inertReason : !readOnly ? mentorViewHr.comments : mentorOn ? mentorViewHr.on : mentorViewHr.off}
-              aria-label={MODES.mentor} aria-pressed={readOnly && previewAvailable ? mentorOn : undefined} data-mentor-switch="" disabled={inert || (readOnly && !previewAvailable)}
-              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")}><Icon name="eye" /><span>{MODES.mentor}</span></button>
+              pressed={readOnly && previewAvailable ? mentorOn : undefined} disabled={inert || (readOnly && !previewAvailable)}
+              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")} />
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
             {end === null ? null : <span className={styles.endNarrow}>{end}</span>}
           </span>

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { isUnconfirmed } from "./unconfirmed";
 
-const session = (roles: string[]) => ({
+const session = (roles: string[], lists: { operator?: true; appAdmin?: true } = {}) => ({
   kind: "signedIn" as const,
-  session: { role: null, roles, displayName: "Ogledna Osoba", institution: "Ogledni fakultet", institutionSlug: "ogledni" } as never,
+  session: { role: null, roles, displayName: "Ogledna Osoba", institution: "Ogledni fakultet", institutionSlug: "ogledni", ...lists } as never,
 });
 
 describe("ARH-B1a: a session without a confirmed role", () => {
@@ -19,5 +19,9 @@ describe("ARH-B1a: a session without a confirmed role", () => {
     expect(isUnconfirmed(session(["network_engineer"]))).toBe(false);
     expect(isUnconfirmed({ kind: "signedOut" })).toBe(false);
     expect(isUnconfirmed({ kind: "unavailable" })).toBe(false);
+  });
+  it("is not unconfirmed for the platform's operator or the application administrator without a role (ARH-B2)", () => {
+    expect(isUnconfirmed(session([], { operator: true }))).toBe(false);
+    expect(isUnconfirmed(session([], { appAdmin: true }))).toBe(false);
   });
 });

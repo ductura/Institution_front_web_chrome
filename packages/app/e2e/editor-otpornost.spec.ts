@@ -13,6 +13,7 @@ import { skipGuide } from "./fixtures/guide";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { me } from "./fixtures/me";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -46,7 +47,7 @@ const KEY_ID = "izmisljeni-kljuc-potvrde-zv-1";
 const PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).toString("base64url");
 const SCHEMA = "ductus-evidence-receipt-v2";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0042";
+const TAG = "f".repeat(64);
 const DOMAIN = "d21fe0a3-103c-42e5-a29e-c102f9030af5";
 
 /** Flat payload with sorted keys: its JCS text (strings, integers and nulls only). */
@@ -105,7 +106,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }) });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -185,6 +186,50 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+test("430px: undo an accepted edit with a lost reply and keep the replacement after reopening", async ({ page, context }) => {
+  await page.setViewportSize({ width: 430, height: 844 });
+  const undone = "IzmisljenaRijecZaPonistavanje";
+  const replacement = "IzmisljenaZamjenskaRijec";
+  const server = newServer();
+  const loss: LostReply = { sentence: undone, retried: false };
+  server.lostReply = loss;
+  await serve(page, server);
+  const editor = await open(page);
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(` ${undone}`);
+  await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
+  expect(textOf(server.stored.document)).toContain(undone);
+
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(editor).not.toContainText(undone);
+  await page.keyboard.insertText(` ${replacement}`);
+  await expect(editor).toContainText(replacement);
+  await expect.poll(() => page.evaluate(localCopies, replacement), { timeout: 15_000 }).toBe(1);
+  await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+
+  await context.setOffline(false);
+  await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => {
+    const final = textOf(server.stored.document);
+    return { replacementCount: final.split(replacement).length - 1, undone: final.includes(undone) };
+  }, { timeout: 30_000 }).toEqual({ replacementCount: 1, undone: false });
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+  expect(server.commits.filter(doc => textOf(doc).includes(undone))).toHaveLength(1);
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    const reopened = await open(again);
+    await expect(reopened).toContainText(replacement);
+    await expect(reopened).not.toContainText(undone);
+    expect((await reopened.innerText()).split(replacement)).toHaveLength(2);
+  } finally {
+    await fresh.close();
+  }
+});
 
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
