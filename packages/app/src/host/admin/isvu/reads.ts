@@ -1,6 +1,8 @@
 // WEB-V22-UVOZ-EKRAN: the trial ISVU import over the contract (only ApiOperationId routes, one attempt per call).
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite } from "../../shared/actions/write-outcome";
+
 type SourceCourses = Extract<ApiResult<"institution.isvu-courses.get">, { ok: true }>["body"];
 type Preview = Extract<ApiResult<"institution.isvu-roster-imports.post">, { ok: true }>["body"];
 type Confirmed = Extract<ApiResult<"institution.roster-import-confirm.post">, { ok: true }>["body"];
@@ -44,13 +46,10 @@ export async function previewImport(courseId: string, sourceCourseKey: string, o
 
 /** Confirms a preview the administrator has seen. */
 export async function confirmImport(importId: string, options?: ApiOptions): Promise<Outcome<ImportResult>> {
-  try {
-    const call = createApi(options);
-    const answer = await call("institution.roster-import-confirm.post", { params: { importId }, query: undefined, body: {} });
-    return answer.ok ? { kind: "ok", value: answer.body } : { kind: failure(answer.status) };
-  } catch {
-    return { kind: "unavailable" };
-  }
+  // 410 is an expired preview: the server gives it before it enrols anyone.
+  const outcome = await settleWrite(() => createApi(options)("institution.roster-import-confirm.post", { params: { importId }, query: undefined, body: {} }), { notWrittenAt: [410] });
+  if (outcome.kind === "done") return { kind: "ok", value: outcome.result.body };
+  return { kind: outcome.kind === "refused" ? failure(outcome.status) : "unavailable" };
 }
 
 type CsvPreview = Extract<ApiResult<"institution.roster-imports.post">, { ok: true }>["body"];

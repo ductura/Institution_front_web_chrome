@@ -8,6 +8,8 @@
 
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite } from "../shared/actions/write-outcome";
+
 type Roles = Extract<ApiResult<"institution.teacher-roles.get">, { ok: true }>["body"];
 type Courses = Extract<ApiResult<"institution.admin-courses.get">, { ok: true }>["body"];
 
@@ -23,6 +25,9 @@ export function failed(status: number): FailedKind {
   if (status === 401) return "signedOut";
   return status === 403 ? "denied" : "unavailable";
 }
+
+/** A refused write whose values were not accepted; 0 is the client's own check, which stopped it before it left. */
+export const invalidInput = (status: number): boolean => [0, 400, 413, 415, 422].includes(status);
 
 export async function readTeacherRoles(options: ApiOptions = {}): Promise<Read<TeacherRoles>> {
   let result: ApiResult<"institution.teacher-roles.get">;
@@ -77,26 +82,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function changeTeacherRole(action: RoleAction, personId: string, options: ApiOptions = {}): Promise<RoleOutcome> {
   if (!UUID.test(personId)) return { kind: "invalid" };
   const input = { params: { teacherId: personId }, query: undefined, body: {} } as const;
-  try {
-    const api = createApi(options);
-    if (action === "confirm") {
-      const result = await api("institution.role-confirmation.post", input);
-      if (result.ok) return { kind: "confirmed" };
-      return { kind: statusKind(result.status, true) };
-    }
-    const result = await api("institution.role-revocation.post", input);
-    if (result.ok) return { kind: result.body.revoked ? "revoked" : "notConfirmed",
-      ...(result.body.pendingTransfer === undefined ? {} : { pendingTransfer: result.body.pendingTransfer }) };
-    return { kind: statusKind(result.status, false) };
-  } catch {
-    return { kind: "unknown" };
+  if (action === "confirm") {
+    const outcome = await settleWrite(() => createApi(options)("institution.role-confirmation.post", input));
+    if (outcome.kind === "done") return { kind: "confirmed" };
+    return { kind: outcome.kind === "refused" ? statusKind(outcome.status, true) : "unknown" };
   }
+  const outcome = await settleWrite(() => createApi(options)("institution.role-revocation.post", input));
+  if (outcome.kind !== "done") return { kind: outcome.kind === "refused" ? statusKind(outcome.status, false) : "unknown" };
+  const { revoked, pendingTransfer } = outcome.result.body;
+  return { kind: revoked ? "revoked" : "notConfirmed", ...(pendingTransfer === undefined ? {} : { pendingTransfer }) };
 }
 
 function statusKind(status: number, confirming: boolean): RoleOutcome["kind"] {
   if (status === 401) return "unauthorized";
   if (status === 403) return "forbidden";
-  if ([400, 413, 415, 422].includes(status)) return "invalid";
+  if (invalidInput(status)) return "invalid";
   return confirming && status === 404 ? "notCandidate" : "unknown";
 }
 
@@ -117,25 +117,17 @@ export async function changeCourseStudent(
 ): Promise<StudentOutcome> {
   if (!UUID.test(courseId) || !UUID.test(studentId)) return { kind: "invalid" };
   const input = { params: { courseId, studentId }, query: undefined, body: {} } as const;
-  try {
-    const api = createApi(options);
-    const result = action === "remove"
-      ? await api("institution.student-removal.post", input)
-      : await api("institution.student-return.post", input);
-    if (result.ok) {
-      const yes = action === "remove"
-        ? (result.body as { removed: boolean }).removed
-        : (result.body as { allowed: boolean }).allowed;
-      return { kind: yes ? "done" : "nothing" };
-    }
-    return { kind: studentStatus(result.status) };
-  } catch {
-    return { kind: "unknown" };
-  }
+  const api = createApi(options);
+  const outcome = action === "remove"
+    ? await settleWrite(() => api("institution.student-removal.post", input))
+    : await settleWrite(() => api("institution.student-return.post", input));
+  if (outcome.kind !== "done") return { kind: outcome.kind === "refused" ? studentStatus(outcome.status) : "unknown" };
+  const { body } = outcome.result;
+  return { kind: ("removed" in body ? body.removed : body.allowed) ? "done" : "nothing" };
 }
 
 function studentStatus(status: number): StudentOutcome["kind"] {
   if (status === 401) return "unauthorized";
   if (status === 403) return "forbidden";
-  return [400, 413, 415, 422].includes(status) ? "invalid" : "unknown";
+  return invalidInput(status) ? "invalid" : "unknown";
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ConsultationSlot, SlotDetail } from "../../../../../../../src/client/consultation-slots";
 import { CRITERION_IDS, NOTE_MAX, type WorkingCriterion } from "../../../../../../../src/client/teacher-working-criteria";
@@ -29,6 +29,21 @@ describe("consultation actions", () => {
     expect(localToIso("2026-11-21T13:00")).not.toBeNull();
     expect(localToIso("")).toBeNull();
     expect(localToIso("sutra")).toBeNull();
+  });
+  it.each(["UTC", "Europe/Zagreb", "America/Los_Angeles", "Pacific/Auckland"])("means Zagreb time with TZ=%s, winter and summer", (zone) => {
+    vi.stubEnv("TZ", zone);
+    try {
+      expect(localToIso("2026-11-21T13:00")).toBe("2026-11-21T12:00:00.000Z");
+      expect(localToIso("2027-07-01T13:00")).toBe("2027-07-01T11:00:00.000Z");
+      expect(localToIso("2027-07-01T13:00:30")).toBe("2027-07-01T11:00:30.000Z");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+  it("refuses a time that does not exist in Zagreb instead of moving it", () => {
+    expect(localToIso("2027-03-28T02:30")).toBeNull();
+    expect(localToIso("2027-02-30T10:00")).toBeNull();
+    expect(localToIso("2027-07-01T13:00:99")).toBeNull();
   });
 });
 

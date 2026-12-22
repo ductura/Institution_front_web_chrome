@@ -2,10 +2,10 @@
 // practice" form and of the "sign through a date" form (val19-razlika §4 t. 1 and 3), the join of a practice
 // with its mentorship's student name, and what is still waiting for a signature. The server checks it all
 // again; these only spare a round trip.
-import { isIsoDate } from "../../student/practice-journal/model";
+import { isIsoDate } from "../../shared/practice-journal/model";
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
 import { byFamilyName, studentName } from "../../../../../../src/components/teacher/mentored-works-view";
-import type { Entry, Placement, Signoff } from "../../student/practice-journal/read";
+import type { Entry, Placement, Signoff } from "../../shared/practice-journal/read";
 
 export const MAX_ORGANISATION = 120;
 export const MAX_COMMENT = 1000;

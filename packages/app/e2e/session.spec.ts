@@ -485,7 +485,7 @@ test("course creation reports a failed write and confirms only after the API res
   const submit = page.getByRole("button", { name: "Izradi kolegij" });
   const confirmed = page.getByText(new RegExp(`^Kolegij „${COURSE_NAME}” je izrađen za akademsku godinu`));
   await submit.click();
-  await expect(page.getByRole("alert").filter({ hasText: "Kolegij trenutačno nije moguće izraditi." }))
+  await expect(page.getByRole("alert").filter({ hasText: "Nije potvrđeno je li kolegij izrađen." }))
     .toContainText("Provjerite popis kolegija prije ponovnog pokušaja.");
   await expect(confirmed).toHaveCount(0);
   await page.unroute(ADMIN_COURSES, failing);

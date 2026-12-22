@@ -8,7 +8,7 @@ import { porukeMessages as t } from "./messages.hr";
 export type Person = {
   readonly id: string;
   readonly name: string;
-  /** What the page knows of the person ("Student · Kolegij · Grupa"), or null. */
+  /** What the page knows of the person ("Student, Kolegij, Grupa"), or null. */
   readonly detail: string | null;
 };
 export type Directory = ReadonlyMap<string, Person>;

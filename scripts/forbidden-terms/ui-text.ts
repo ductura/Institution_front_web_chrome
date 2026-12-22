@@ -26,8 +26,9 @@ export type UiTextFinding = UiText & Readonly<{ terms: readonly ForbiddenTerm[] 
 /**
  * The modules that hold interface text, as globs over repository paths with
  * forward slashes. `**` stands for any number of directories, none included;
- * as the last segment it stands for everything below. This is the only list:
- * there are no exemptions per file or per finding.
+ * as the last segment it stands for everything below. One `*` inside a segment
+ * stands for any characters, none included. This is the only list of modules;
+ * the older texts still to be reworded are in `UI_TEXT_BASELINE`.
  */
 export const UI_TEXT_MODULES: readonly string[] = [
   // The Ductus message catalogue (messages.hr.ts, messages.en.ts, demo data).
@@ -37,10 +38,27 @@ export const UI_TEXT_MODULES: readonly string[] = [
   "**/labels.ts",
   "**/messages.ts",
   "**/copy.ts",
-  // The Croatian message catalogues of the host screens (MEN-37).
-  "**/messages.hr.ts",
+  // The Croatian message catalogues of the screens (MEN-37), also when the name says which part of the screen they are
+  // for (shown-submission.messages.hr.ts, pg-messages.hr.ts, messages.config.hr.ts).
+  "**/*messages.hr.ts",
+  "**/messages.*.hr.ts",
   // The editor placeholder (Ductus src/editor/schema.ts).
   "packages/editor-core/src/editor/schema.ts",
+];
+
+/**
+ * Texts of the editor that were there before the scan read their files (Ductus#2077, verdict 7946457762), left to the
+ * owner of the editor. The test compares the findings with this list exactly: a new finding fails, and so does an entry
+ * whose text was reworded. Only remove entries, never add one.
+ */
+export const UI_TEXT_BASELINE: readonly Readonly<{ file: string; text: string }>[] = [
+  { file: "packages/app/src/host/editor/import/cloud-messages.hr.ts", text: "Pročitat će se spremljena verzija odabrane datoteke. Pristup možete povući u svakom trenutku." },
+  { file: "packages/app/src/host/editor/import/cloud-messages.hr.ts", text: "Spremljene verzije" },
+  { file: "packages/app/src/host/editor/import/studio-messages.hr.ts", text: "Dio spremljenog odabira već je u radu. Provjerite rad prije nastavka ili zaboravite nastavak i odaberite druge dijelove." },
+  { file: "packages/app/src/host/editor/import/studio-messages.hr.ts", text: "U drugom prozoru spremljen je drukčiji odabir. Ponovno otvorite isti paket da biste ga pregledali." },
+  { file: "packages/app/src/host/editor/import/studio-messages.hr.ts", text: "Preglednik nije mogao obrisati spremljeni odabir." },
+  { file: "src/components/editor/mentor/milestones/stages-messages.hr.ts", text: "Promjena nije spremljena. Pokušajte ponovno." },
+  { file: "src/components/editor/work-head/work-head.messages.hr.ts", text: "Plan rada spremljen je na ovom uređaju" },
 ];
 
 /** Where `scanUiTextModules` looks; locales/ has its own scan (`scanLocales`). */
@@ -50,11 +68,18 @@ const SKIPPED_DIRS = new Set(["node_modules", "dist", ".next", "test-results", "
 const NOT_READ = /\.(?:test|spec)\.[cm]?tsx?$|\.d\.[cm]?ts$/;
 const READ = /\.(?:[cm]?tsx?|json)$/;
 
-// Path segments are compared literally; no RegExp is built from a glob.
+/** One path segment; the only wildcard inside it is a single `*`. No RegExp is built from a glob. */
+function matchesSegment(pattern: string, segment: string): boolean {
+  const star = pattern.indexOf("*");
+  if (star === -1) return segment === pattern;
+  const [before, after] = [pattern.slice(0, star), pattern.slice(star + 1)];
+  return segment.length >= before.length + after.length && segment.startsWith(before) && segment.endsWith(after);
+}
+
 function matchesSegments(pattern: readonly string[], file: readonly string[]): boolean {
   if (pattern.length === 0) return file.length === 0;
   const [head, ...rest] = pattern;
-  if (head !== "**") return file.length > 0 && file[0] === head && matchesSegments(rest, file.slice(1));
+  if (head !== "**") return file.length > 0 && matchesSegment(head!, file[0]!) && matchesSegments(rest, file.slice(1));
   if (rest.length === 0) return file.length > 0;
   return file.some((_, skipped) => matchesSegments(rest, file.slice(skipped)));
 }

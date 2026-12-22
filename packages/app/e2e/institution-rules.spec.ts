@@ -40,6 +40,10 @@ test("the administrator reads the history, compares and publishes a new version"
   await page.getByLabel("Uvoz teksta je dopušten").check();
   await page.getByRole("button", { name: "Pregledaj razliku" }).click();
   await expect(page.getByRole("heading", { name: "Razlika prema verziji 2" })).toBeVisible();
+  // toBeVisible passes for a cell clipped by a zero-width scroller, so ask for what the viewport really shows.
+  const added = page.getByRole("region", { name: "Razlika prema verziji 2" }).getByText("Uvoz teksta je dopušten");
+  await added.scrollIntoViewIfNeeded();
+  await expect(added).toBeInViewport({ ratio: 0.9 });
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 

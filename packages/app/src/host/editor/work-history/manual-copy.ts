@@ -6,6 +6,7 @@
 // text is never announced as saved. While a dialog is open the key is left alone, as in the sample.
 import type { CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { workHistoryHr as t } from "./messages.hr";
+import { editorShortcutsOn } from "@/components/editor/commands/shortcut-settings";
 
 /** How long the key waits for the changes in this tab to reach the server before it says the copy was not made. */
 export const MANUAL_COPY_WAIT_MS = 8_000;
@@ -72,7 +73,8 @@ export function listenManualCopyKey(deps: ManualCopyDeps, target: Document = doc
     if (event.defaultPrevented || !isManualCopyKey(event)) return;
     if (target.querySelector('dialog[open][aria-modal="true"]') !== null) return;
     event.preventDefault();
-    if (busy || event.repeat) return;
+    // Shortcuts switched off: still no "Save page" over the work, and no copy.
+    if (busy || event.repeat || !editorShortcutsOn()) return;
     busy = true;
     void saveManualCopy(deps).then((outcome) => {
       if (!live) return;

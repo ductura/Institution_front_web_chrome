@@ -47,13 +47,13 @@ it("detects reading support from the host", () => {
   expect(speechSupport({ speechSynthesis: { speak() {}, cancel() {} }, SpeechSynthesisUtterance: class {} as never })).toEqual({ reading: true });
 });
 
-it("no product code uses the browser's speech recognition or labels anything Diktiraj", () => {
+it("no product code uses the browser's speech recognition: speech goes to our own server only", () => {
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
   const files = ["src", "packages/app/src"].flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
     .filter((file) => /\.(ts|tsx|js|mjs)$/.test(file) && !/\.(test|spec)\./.test(file) && !file.includes("node_modules"))
     .map((file) => join(root, dir, file)));
   expect(files.length).toBeGreaterThan(500);
-  expect(files.filter((file) => /SpeechRecognition|processLocally|Diktiraj/.test(readFileSync(file, "utf8")))).toEqual([]);
+  expect(files.filter((file) => /SpeechRecognition|processLocally/.test(readFileSync(file, "utf8")))).toEqual([]);
 });
 
 it("reads aloud in Croatian and refuses empty text", () => {

@@ -1,6 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
-import { failed, type Read } from "../../institution/reads";
+import { failed, invalidInput, type Read } from "../../institution/reads";
+import { settleWrite } from "../../shared/actions/write-outcome";
 import { isAcademicYear, type PreviewCourse } from "./model";
 
 const PREVIEW = "institution.admin-year-opening-preview.post";
@@ -32,25 +33,23 @@ export type OpenOutcome =
  */
 export async function openYear(year: string, sourceCourseIds: readonly string[], options: ApiOptions = {}): Promise<OpenOutcome> {
   if (!isAcademicYear(year) || sourceCourseIds.length === 0) return { kind: "invalid" };
-  let result: ApiResult<typeof OPEN>;
-  try {
-    result = await createApi(options)(OPEN, { params: undefined, query: undefined, body: { academicYear: year, sourceCourseIds: [...sourceCourseIds] } });
-  } catch {
-    return { kind: "unavailable" };
-  }
-  if (result.ok) {
-    const asked = new Set(sourceCourseIds.map((id) => id.toLowerCase()));
-    const got = result.body.courses.map((c) => c.sourceCourseId.toLowerCase());
-    const gotSet = new Set(got);
-    const same = result.body.academicYear === year && got.length === asked.size && gotSet.size === asked.size && got.every((id) => asked.has(id));
-    return same ? { kind: "opened", opened: got.length } : { kind: "unavailable" };
-  }
-  switch (result.status) {
+  const asked = new Set(sourceCourseIds.map((id) => id.toLowerCase()));
+  const outcome = await settleWrite(
+    () => createApi(options)(OPEN, { params: undefined, query: undefined, body: { academicYear: year, sourceCourseIds: [...sourceCourseIds] } }),
+    {
+      expected: ({ body }) => {
+        const got = body.courses.map((c) => c.sourceCourseId.toLowerCase());
+        return body.academicYear === year && got.length === asked.size && new Set(got).size === asked.size && got.every((id) => asked.has(id));
+      },
+    },
+  );
+  if (outcome.kind === "done") return { kind: "opened", opened: outcome.result.body.courses.length };
+  if (outcome.kind === "unconfirmed") return { kind: "unavailable" };
+  switch (outcome.status) {
     case 401: return { kind: "signedOut" };
     case 403: return { kind: "forbidden" };
     case 409: return { kind: "conflict" };
-    case 400: case 404: case 413: case 415: case 422: return { kind: "invalid" };
-    default: return { kind: "unavailable" };
+    default: return { kind: outcome.status === 404 || invalidInput(outcome.status) ? "invalid" : "unavailable" };
   }
 }
 

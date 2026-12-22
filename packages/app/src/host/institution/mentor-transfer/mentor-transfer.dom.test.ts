@@ -221,10 +221,12 @@ describe("Zahtjevi za privremenu zamjenu", () => {
     await decline();
     await settle();
     expect(text()).toContain(m.requests.outcome.declined);
+    expect(document.activeElement!.textContent).toBe(m.requests.outcome.declined);
     status = 409;
     await decline();
     await settle();
     expect(host.querySelector("[role=alert]")?.textContent).toContain(m.requests.outcome.settled);
+    expect(document.activeElement!.textContent).toBe(m.requests.outcome.settled);
     expect(text()).not.toContain(m.requests.outcome.declined);
   });
 

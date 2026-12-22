@@ -17,3 +17,26 @@
 
 /* ED-CIJELI: axe target-size, every Details summary of a chapter card is at least 32 px tall. */
 .help > details > summary { min-block-size: 32px; box-sizing: border-box; }
+
+/* ED-POGLAVLJE-BEZ-OKVIRA: in the rail the help is plain text too (as in the "⋯" menu, prototype-look.css): a hairline between
+   the parts, ▸ / ▾ before the words, no frame, no ground of its own. */
+.help > details { border: 0; border-block-start: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
+.help > details > summary { padding-inline: 0; gap: 6px; border: 0; list-style: none; font-weight: 500; }
+.help > details > summary::-webkit-details-marker { display: none; }
+.help > details > summary::before { content: "▸"; inline-size: 10px; font-size: 10px; }
+.help > details[open] > summary::before { content: "▾"; }
+.help > details > div { padding: 0 0 var(--space-2h); }
+
+/* ED-POGLAVLJE-BEZ-OKVIRA, rhythm: one even gap between the parts of the rail help, no frame and no ground. */
+.help { display: grid; gap: var(--space-2, 8px); }
+.help > select, .help > div:has(select) { margin: 0; }
+.help > p, .help > ul, .help > details > div > p, .help > details > div > ul { margin: 0; }
+.help > details { padding-block-start: var(--space-1, 4px); }
+/* "Pregledaj poglavlje": the quiet text button of the sample (underlined, no box), with a visible focus ring. */
+.help [data-chapter-review] { justify-self: start; margin: 0; padding: 4px 0; border: 0; border-radius: var(--radius-control, 6px); background: transparent; font: inherit; font-size: 12.5px; color: var(--ink-2, inherit); text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px; cursor: pointer; text-align: start; }
+.help [data-chapter-review]:hover { color: var(--ink, inherit); }
+.help [data-chapter-review]:focus-visible { outline: 2px solid var(--focus, var(--accent, currentColor)); outline-offset: 2px; }
+/* Label and text of the mentor line: the label on its own line, the text under it. */
+.help [data-chapter-mentor] { display: grid; gap: 2px; }
+.help [data-chapter-mentor] > b { display: block; font-weight: 600; font-size: 11.5px; color: var(--ink-3, var(--ink-soft, inherit)); }
+.help [data-chapter-mentor] > span { display: block; color: var(--ink-2, inherit); }
