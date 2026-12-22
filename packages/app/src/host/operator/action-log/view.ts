@@ -1,11 +1,12 @@
 import { matchesIgnoringDiacritics } from "@ductura/ui";
 
 import { actionLogMessages as t } from "./messages.hr";
-import { kindKey, kindName, type KindNames } from "../kind-names";
+import { kindKey, kindName, OTHER_KIND, type KindNames } from "../kind-names";
 import type { ActionLogEntry } from "./read";
 
 export type ActionRow = {
   readonly id: string;
+  readonly entry: ActionLogEntry;
   readonly at: string;
   readonly actionKey: string;
   readonly action: string;
@@ -32,6 +33,7 @@ export function rowsOf(entries: readonly ActionLogEntry[], names: KindNames = t.
       const role = t.roles[entry.actorRole];
       return {
         id: `${entry.at}#${index}`,
+        entry,
         at: entry.at,
         actionKey: kindKey(names, entry.action),
         action: kindName(names, entry.action),
@@ -53,13 +55,18 @@ export function filterRows(rows: readonly ActionRow[], filter: ActionFilter): Ac
     (filter.name.trim() === "" || (row.actorName !== null && matchesIgnoringDiacritics(row.actorName, filter.name))));
 }
 
-export type PageView<T> = { readonly page: number; readonly pages: number; readonly from: number; readonly to: number; readonly total: number; readonly items: T[] };
+export type PageView = { readonly page: number; readonly pages: number; readonly from: number; readonly to: number };
 
-/** The 1-based `page` of `rows`, clamped into range; an empty list is one empty page. */
-export function pageOf<T>(rows: readonly T[], page: number, size: number = PAGE_SIZE): PageView<T> {
-  const pages = Math.max(1, Math.ceil(rows.length / size));
+/** Which entries of `total` the 1-based `page` shows; the page is clamped into range and an empty list is one empty page. */
+export function pageOf(total: number, page: number, size: number = PAGE_SIZE): PageView {
+  const pages = Math.max(1, Math.ceil(total / size));
   const at = Math.min(Math.max(1, Math.trunc(page) || 1), pages);
-  const start = (at - 1) * size;
-  const items = rows.slice(start, start + size);
-  return { page: at, pages, from: rows.length === 0 ? 0 : start + 1, to: start + items.length, total: rows.length, items };
+  return { page: at, pages, from: total === 0 ? 0 : (at - 1) * size + 1, to: Math.min(at * size, total) };
 }
+
+/**
+ * The kinds the filter offers. The server filters the whole log, so every named kind is offered, also one that is not on
+ * the page in view; "other" is no kind of the server's and cannot be asked for.
+ */
+export const kindFilterOptions = (names: KindNames): { value: string; label: string }[] =>
+  Object.entries(names).filter(([value]) => value !== OTHER_KIND).map(([value, label]) => ({ value, label }));

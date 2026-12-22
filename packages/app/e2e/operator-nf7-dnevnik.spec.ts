@@ -221,6 +221,29 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   expect(await serious(page)).toEqual([]);
 });
 
+test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filter returns to page 1", async ({ page }) => {
+  await fakeServer(page, ["institution_admin"]);
+  await answer(page, LOG, 200, { truncated: false, entries: Array.from({ length: 60 }, (_, n) => ({
+    at: new Date(Date.UTC(2026, 10, 28, 12) - n * 3_600_000).toISOString(), actorRole: "institution_admin",
+    action: n === 59 ? "hold_placed" : "rule_published", subjectRole: null, outcome: "completed", actorName: `Ogledna Osoba ${n}`,
+  })) });
+  await page.goto("/aplikacija/ustanova/dnevnik-radnji");
+  const log = page.getByRole("table", { name: "Radnje administratora, referade i operatera" });
+  await expect(page.getByText("Prikazano 1–25 od 60")).toBeVisible();
+  const next = page.getByRole("button", { name: "Sljedeća stranica" });
+  await next.click();
+  await expect(page.getByText("Prikazano 26–50 od 60")).toBeVisible();
+  await next.click();
+  await expect(page.getByText("Prikazano 51–60 od 60")).toBeVisible();
+  await expect(log.getByRole("row")).toHaveCount(11);
+  await expect(log).toContainText("Ogledna Osoba 59");
+  expect(await serious(page)).toEqual([]);
+
+  await page.getByLabel("Radnja", { exact: true }).selectOption("hold_placed");
+  await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
+  await expect(log).toContainText("Ogledna Osoba 59");
+});
+
 // ARH-S9d (Institution_server claude/arh-s9d-objava-vrsta): kinds the contract here does not list yet.
 for (const width of [400, 1440]) {
   test(`ARH-S9d: new kinds of action are named and can be filtered, an unknown one is described in words (${width} px)`, async ({ page }) => {

@@ -28,6 +28,8 @@ export const actionLogMessages = {
   next: "Sljedeća stranica",
   pageOf: "Stranica {page} od {pages}",
   truncated: "Prikazano je samo najnovijih {count} radnji. Starije su u dnevniku, ali se ovdje ne vide.",
+  loading: "Učitavanje radnji",
+  failedTitle: "Radnje se ne mogu prikazati",
   emptyTitle: "Još nema zabilježenih radnji",
   emptyBody: "Kad administrator fakulteta, referada ili operater obavi radnju koja se bilježi, pojavit će se ovdje s vremenom i ulogom.",
   denied: "Nemate ovlasti za dnevnik radnji.",
