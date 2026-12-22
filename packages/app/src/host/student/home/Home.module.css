@@ -5,7 +5,7 @@
 /* DIZ-ZADACI-SREDINA (Daniel 13. 12., DAN-1623): the title stands left over the list, today's date quiet under it. */
 .hero { display: grid; justify-items: start; gap: 6px; text-align: start; padding-inline-end: 290px; }
 .today { margin: 0; color: var(--ink-3); font-size: .9375rem; }
-.hero h1 { margin: 0; font: 480 clamp(2rem, 1.72rem + 1.25vw, 2.875rem)/1.16 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
+.hero h1 { margin: 0; font: var(--fw-heading, 480) clamp(2rem, 1.72rem + 1.25vw, 2.875rem)/1.16 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
 .hero em { font-style: italic; color: var(--ink); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 /* DIZ S-02: the parts of the line are separate elements 12 px apart, no "·". */

@@ -10,7 +10,7 @@
 .week {grid-area:1/2/2/3}
 .layout h2,.line h2 {
   margin:0;
-  font:500 1.8rem/1.2 var(--ff-display);
+  font:var(--fw-heading, 500) 1.8rem/1.2 var(--ff-display);
   letter-spacing:-.02em;
 }
 .layout .line {min-height:44px}
@@ -120,7 +120,7 @@
   }
 }
 dialog:has(.compose) {background:var(--ground)}
-dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
+dialog:has(.compose) > header h2 {font:var(--fw-heading, 480) 1.65rem/1.2 var(--ff-display)}
 .compose,.compose form {display:grid;gap:16px;min-width:0}
 .course {
   display:grid;grid-template-columns:minmax(0,1.45fr) minmax(135px,1.1fr) 7em 20px;

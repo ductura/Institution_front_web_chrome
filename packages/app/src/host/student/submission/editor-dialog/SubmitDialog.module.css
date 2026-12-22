@@ -19,7 +19,7 @@
 }
 
 .infoBox > b {
-  font: 500 1.25rem/1.28 "Ductura Display", Georgia, serif;
+  font: 500 1.25rem/1.28 var(--ff-heading, "Ductura Display", Georgia, serif);
   letter-spacing: -.015em;
 }
 
