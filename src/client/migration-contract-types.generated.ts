@@ -110,6 +110,7 @@
 // ARH-D3: institution.legal-addendum-proposals.get, institution.legal-addendum-decision.post from Institution_server 2feb76cc9 (API 1.424.0).
 // ARH-C1: teacher.assessment-publication.post, teacher.assessment-publications.post, teacher.exercise-rubric-publication.put, teacher.comments-publish.post, work.milestones.approve.post, work.milestones.request-revision.post, teacher.work-rubric-mark-for-draft.put from Institution_server 9be7d974 (API 1.432.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
+// ARH-C1: teacher.work-grade.put, teacher.work-rubric-mark-for-submission.put from Institution_server e7c6776a (API 1.431.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -2319,7 +2320,7 @@ export type MigrationOperations = {
   "teacher.work-rubric-mark-for-submission.put": {
     params: { "documentId": string; "criterionId": string };
     query: undefined;
-    body: { "level": 0 | 1 | 2 | null; "note": string | null; "expectedSubmissionId": string };
+    body: { "level": 0 | 1 | 2 | null; "note": string | null; "expectedSubmissionId": string; "requestKey"?: string };
     success: { status: 200; body: { "criterionId": string; "level": 0 | 1 | 2 | null; "note": string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "conflict" | "invalid_input" | "unavailable" | "forbidden";
   };
@@ -4069,7 +4070,7 @@ export type MigrationOperations = {
   "teacher.work-grade.put": {
     params: { "documentId": string };
     query: undefined;
-    body: { "grade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail"; "reason": string | null; "publish": boolean; "points"?: { "value": number; "max": number } | null; "expectedSubmissionId"?: string };
+    body: { "grade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail"; "reason": string | null; "publish": boolean; "points"?: { "value": number; "max": number } | null; "expectedSubmissionId"?: string; "requestKey"?: string };
     success: { status: 200; body: { "official": false; "current": { "id": string; "grade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail"; "previousGrade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail" | null; "reason": string | null; "published": boolean; "justificationId": string | null; "authorId": string; "recordedAt": string; "points"?: { "value": number; "max": number } | null; "previousPoints"?: { "value": number; "max": number } | null } | null; "shown": { "id": string; "grade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail"; "previousGrade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail" | null; "reason": string | null; "published": boolean; "justificationId": string | null; "authorId": string; "recordedAt": string; "points"?: { "value": number; "max": number } | null; "previousPoints"?: { "value": number; "max": number } | null } | null; "history": ({ "id": string; "grade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail"; "previousGrade": "1" | "2" | "3" | "4" | "5" | "pass" | "fail" | null; "reason": string | null; "published": boolean; "justificationId": string | null; "authorId": string; "recordedAt": string; "points"?: { "value": number; "max": number } | null; "previousPoints"?: { "value": number; "max": number } | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
   };

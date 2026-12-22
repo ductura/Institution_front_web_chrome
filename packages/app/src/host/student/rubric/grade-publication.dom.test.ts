@@ -22,7 +22,8 @@ it("shows only the last published working grade when the teacher saves a later d
     const path = new URL(String(input)).pathname;
     if (init?.method === "PUT" && path === `/api/v1/teacher/works/${documentId}/grade`) {
       const expected = writes.shift()!;
-      const body = JSON.parse(String(init.body));
+      const { requestKey, ...body } = JSON.parse(String(init.body));
+      expect(requestKey).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
       expect(body).toEqual(expected.request.body);
       if (body.publish) published = true;
       return Response.json(expected.response.body);
