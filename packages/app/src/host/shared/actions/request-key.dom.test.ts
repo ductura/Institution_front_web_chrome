@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { observeSession } from "@/client/session-marks";
-import { useRequestKey } from "./request-key";
+import { answerWithKey, useRequestKey } from "./request-key";
 import type { AnyAnswer } from "./write-outcome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,10 +76,10 @@ it("keeps the key when a refusal follows an attempt whose answer was lost", asyn
   expect(await attempt(yes)).toBe(first);
 });
 
-it("frees the key on a 409, also after a lost answer", async () => {
+it.each([409, 422])("frees the key on a %i, also after a lost answer", async (status) => {
   open({ a: 1 });
   const first = await attempt("lost");
-  expect(await attempt(no(409))).toBe(first);
+  expect(await attempt(no(status))).toBe(first);
   expect(await attempt(yes)).not.toBe(first);
 });
 
@@ -124,4 +124,22 @@ it("keeps the key when the answer is not the expected one", async () => {
   await once(true);
   expect(used[1]).toBe(used[0]);
   expect(used[2]).not.toBe(used[0]);
+});
+
+it("answerWithKey gives back the very answer or throws the very error, and keeps the key until the outcome is known", async () => {
+  const keys: string[] = [];
+  const run = (answer: AnyAnswer | Error, options?: Parameters<typeof answerWithKey>[3]) => answerWithKey(operation, { a: 1 }, async (key) => {
+    keys.push(key);
+    if (answer instanceof Error) throw answer;
+    return answer;
+  }, options);
+  const lost = new TypeError("network");
+  await expect(run(lost)).rejects.toBe(lost);
+  const failed = no(503);
+  expect(await run(failed)).toBe(failed);
+  expect(await run(yes, { expected: () => false })).toBe(yes);
+  expect(await run(yes)).toBe(yes);
+  expect(new Set(keys).size).toBe(1);
+  await run(yes);
+  expect(keys[4]).not.toBe(keys[0]);
 });

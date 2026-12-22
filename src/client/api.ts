@@ -118,6 +118,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // AI-RAZINE-KOLEGIJ-SRV (SRV #1846): the package's course bodies name no `aiLevelKey` (the institution's AI level
   // for the course); the extract's routes take it. A course without one still goes by the package.
   "institution.courses.post", "institution.admin-courses.post",
+  // ARH-S9b (SRV claude/arh-s9b-objave-poruke): the package's body names no `requestKey`; the extract's route takes
+  // it. A message without one still goes by the package.
+  "work.messages.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */

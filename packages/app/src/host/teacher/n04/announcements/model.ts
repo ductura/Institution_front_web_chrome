@@ -1,8 +1,9 @@
 // NF-N-OBJAVA-WEB: the teacher's "Nova objava". Pure rules (the draft, its problems, the group choice) and the
 // port to the server. The state changes only after the server confirmed (B-6): a 201 with the contract's body is
 // "posted"; anything that does not prove it is told apart (signed out, refused, not found, unknown) and the
-// text is kept, never retried on its own.
+// text is kept, never retried on its own. Posting the same text again repeats the same `requestKey`.
 import { createApi } from "../../../../../../../src/client/api";
+import { answerWithKey } from "../../../shared/actions/request-key";
 import { announcementOf, MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
 
 export type Draft = { readonly title: string; readonly body: string; /** "": the whole course; else a group id. */ readonly groupId: string };
@@ -48,19 +49,24 @@ export type AnnouncementsPort = {
   readonly groups: (courseId: string) => Promise<readonly Group[] | null>;
 };
 
+const announced = (body: unknown) => announcementOf((body as { announcement?: unknown } | null)?.announcement);
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const serverPort: AnnouncementsPort = {
   async post(courseId, draft) {
+    const content = bodyOf(draft);
     try {
-      const result = await createApi()("teacher.course-announcements.post", { params: { courseId }, query: undefined, body: bodyOf(draft) });
+      const result = await answerWithKey(`teacher.course-announcements.post:${courseId}`, content, (requestKey) =>
+        createApi()("teacher.course-announcements.post", { params: { courseId }, query: undefined, body: { ...content, requestKey } }),
+      { expected: (answer) => announced(answer.body) !== null });
       if (!result.ok) {
         if (result.status === 401) return { kind: "signedOut" };
         if (result.status === 403) return { kind: "forbidden" };
         if (result.status === 404) return { kind: "notFound" };
         return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
       }
-      const announcement = announcementOf((result.body as { announcement?: unknown } | null)?.announcement);
+      const announcement = announced(result.body);
       return announcement === null ? { kind: "unknown" } : { kind: "posted", announcement };
     } catch {
       return { kind: "unknown" };

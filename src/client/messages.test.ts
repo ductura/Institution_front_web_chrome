@@ -78,7 +78,7 @@ describe("sendMessage", () => {
     expect(sent).toEqual({ kind: "sent", value: (answer.body as { message: unknown }).message });
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ method: "POST" });
-    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ body: "Prvi red.\nDrugi red." });
+    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ body: "Prvi red.\nDrugi red.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
   it("tells a refusal of the text, of the member, of the rate and an unclear outcome apart", async () => {
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "body-over-4000")).call, C1, "x")).toEqual({ kind: "invalid" });
@@ -105,7 +105,7 @@ describe("startConversation", () => {
     const { call, seen } = answering(answer);
     const started = await startConversation(call, { participantIds: [OTHER, OTHER.toUpperCase()], title: null, body: "Dobar dan." });
     expect(started).toEqual({ kind: "sent", value: answer.body });
-    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ participantIds: [OTHER], body: "Dobar dan." });
+    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ participantIds: [OTHER], body: "Dobar dan.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
   it("sends a group's title", async () => {
     const { call, seen } = answering(vector("messages.conversations.post", "start-group-with-title"));
@@ -148,5 +148,26 @@ describe("text checks", () => {
   });
   it("normalizes line endings of another system", () => {
     expect(normalizeText("a\r\nb\rc")).toBe("a\nb\nc");
+  });
+});
+
+describe("requestKey", () => {
+  const LOST = { status: 503, body: { error: "unavailable", code: "unavailable" } };
+  const keyOf = async (send: (call: ReturnType<typeof answering>["call"]) => Promise<unknown>, response: { status: number; body?: unknown }) => {
+    const { call, seen } = answering(response);
+    await send(call);
+    return (JSON.parse(seen[0]?.body ?? "{}") as { requestKey?: string }).requestKey;
+  };
+  it.each([
+    ["a message", "messages.conversation-messages.post", "write", (text: string) => (call: ReturnType<typeof answering>["call"]) => sendMessage(call, C1, text)],
+    ["a new conversation", "messages.conversations.post", "start-direct", (text: string) => (call: ReturnType<typeof answering>["call"]) => startConversation(call, { participantIds: [OTHER], body: text })],
+  ] as const)("%s repeats its key until the outcome is known; another text or a final answer takes a new one", async (_, route, name, send) => {
+    const first = await keyOf(send("Prvi pokušaj."), LOST);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await keyOf(send("Prvi pokušaj."), LOST)).toBe(first);
+    const other = await keyOf(send("Drugi tekst."), LOST);
+    expect(other).not.toBe(first);
+    expect(await keyOf(send("Drugi tekst."), vector(route, name))).toBe(other);
+    expect(await keyOf(send("Drugi tekst."), vector(route, name))).not.toBe(other);
   });
 });

@@ -34,10 +34,35 @@ function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
   slot.open -= 1;
   if (outcome.kind === "unconfirmed") slot.unconfirmed = true;
   // A 401, 403 or 429 says nothing about an earlier attempt with this key whose answer was lost: that one may be
-  // written, so the key stays. A 409 always frees it: the server will not take this key with this content again.
+  // written, so the key stays. A 409 or a 422 always frees it: the server will not take this key with this content again.
   const known = outcome.kind === "done"
-    || (outcome.kind === "refused" && (outcome.status === 409 || (!slot.unconfirmed && slot.open === 0)));
+    || (outcome.kind === "refused" && (outcome.status === 409 || outcome.status === 422 || (!slot.unconfirmed && slot.open === 0)));
   if (known && slots.get(operation) === slot) slots.delete(operation);
+}
+
+/** `useRequestKey` for a write outside a component: the content is the one sent now. */
+export async function sendWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> {
+  const slot = take(operation, content);
+  const outcome = await settleWrite(() => write(slot.key), options);
+  settle(operation, slot, outcome);
+  return outcome;
+}
+
+/** `sendWithKey` for a caller that reads the answer itself: gives back the answer, or throws, just as `write` did. */
+export async function answerWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<R> {
+  let settled: { answer: R } | { error: unknown } | undefined;
+  await sendWithKey(operation, content, async (requestKey) => {
+    try {
+      const answer = await write(requestKey);
+      settled = { answer };
+      return answer;
+    } catch (error) {
+      settled = { error };
+      throw error;
+    }
+  }, options);
+  if (settled !== undefined && "answer" in settled) return settled.answer;
+  throw settled?.error;
 }
 
 /**
@@ -49,11 +74,6 @@ function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
 export function useRequestKey(operation: string, content: unknown) {
   const latest = useRef({ operation, content });
   useEffect(() => { latest.current = { operation, content }; });
-  return useCallback(async <R extends AnyAnswer>(write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> => {
-    const now = latest.current;
-    const slot = take(now.operation, now.content);
-    const outcome = await settleWrite(() => write(slot.key), options);
-    settle(now.operation, slot, outcome);
-    return outcome;
-  }, []);
+  return useCallback(<R extends AnyAnswer>(write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> =>
+    sendWithKey(latest.current.operation, latest.current.content, write, options), []);
 }

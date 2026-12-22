@@ -15,6 +15,7 @@ type Answer = { ok: true; status: number; body: unknown } | { ok: false; status:
 const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body });
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
 
+const KEY = expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown;
 const ME = "00000000-0000-4000-8000-0000000000a1";
 const ANA = "00000000-0000-4000-8000-0000000000a2";
 const BORNA = "00000000-0000-4000-8000-0000000000a3";
@@ -128,7 +129,7 @@ describe("MessagesView in the browser", () => {
     await press(area, "Enter", true);
     expect(api.calls.some((c) => c.id === "messages.conversation-messages.post")).toBe(false);
     await press(area, "Enter");
-    expect(api.calls.filter((c) => c.id === "messages.conversation-messages.post").map((c) => c.input.body)).toEqual([{ body: "Može u srijedu." }]);
+    expect(api.calls.filter((c) => c.id === "messages.conversation-messages.post").map((c) => c.input.body)).toEqual([{ body: "Može u srijedu.", requestKey: KEY }]);
     expect(area.value).toBe("");
     expect(text()).toContain(t.compose.sent);
     const last = [...host.querySelectorAll('[role="log"] li')].at(-1)!;
@@ -162,7 +163,7 @@ describe("MessagesView in the browser", () => {
     await type(field(t.start.message), "Dobar dan svima.");
     await click(button(t.start.submit));
     const post = api.calls.find((c) => c.id === "messages.conversations.post")!;
-    expect(post.input.body).toEqual({ participantIds: [ANA, BORNA], title: "Ogledni kolegij, Grupa A", body: "Dobar dan svima." });
+    expect(post.input.body).toEqual({ participantIds: [ANA, BORNA], title: "Ogledni kolegij, Grupa A", body: "Dobar dan svima.", requestKey: KEY });
     expect(go).toHaveBeenCalledWith(`/poruke/${C2}`);
   });
 
@@ -192,7 +193,7 @@ describe("MessagesView in the browser", () => {
     await click(host.querySelector(`#${CSS.escape(someone.htmlFor)}`)!);
     await type(field(t.start.message), "Dobar dan.");
     await click(button(t.start.submit));
-    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [BORNA], body: "Dobar dan." });
+    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [BORNA], body: "Dobar dan.", requestKey: KEY });
     // The same 404 covers an unknown account, one of another institution and one whose settings refuse the sender.
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.start.notFound);
     expect(t.start.notFound).toContain("ne možete pisati");
@@ -281,7 +282,7 @@ describe("MessagesView in the browser", () => {
     await press(area, "Enter");
     await act(async () => { answers[1]!(ok({ message: msg(4, ME, "Druga koju pišem dok se šalje.", "2026-12-14T09:03:00.000Z") }, 201)); });
     expect(area.value).toBe("");
-    expect(api.calls.filter((c) => c.id === "messages.conversation-messages.post").map((c) => c.input.body)).toEqual([{ body: "Prva." }, { body: "Druga koju pišem dok se šalje." }]);
+    expect(api.calls.filter((c) => c.id === "messages.conversation-messages.post").map((c) => c.input.body)).toEqual([{ body: "Prva.", requestKey: KEY }, { body: "Druga koju pišem dok se šalje.", requestKey: KEY }]);
   });
 
   it("the first message and the title of a new conversation take no text while it is being started", async () => {
@@ -355,7 +356,7 @@ describe("MessagesView in the browser", () => {
     expect(field(t.start.titleLabel).value).toBe("");
     await type(field(t.start.message), "Dobar dan.");
     await click(button(t.start.submit));
-    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan." });
+    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan.", requestKey: KEY });
   });
 
   it("after a sent message a quiet thread is read again at once", async () => {
@@ -399,7 +400,7 @@ describe("MessagesView in the browser", () => {
     expect(title()).toBe("");
     await type(field(t.start.message), "Dobar dan.");
     await click(button(t.start.submit));
-    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan." });
+    expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [ANA], body: "Dobar dan.", requestKey: KEY });
     await type(field(t.start.titleLabel), "Konzultacije");
     await click(checkbox("Ogledni kolegij, Grupa A"));
     await click(checkbox("Ogledni kolegij, Grupa A"));

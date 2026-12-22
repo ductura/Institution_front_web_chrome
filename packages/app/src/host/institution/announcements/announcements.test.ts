@@ -45,13 +45,13 @@ describe("sendAnnouncement", () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${BASE}/api/v1/institution/admin/announcements`);
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ audience: "course", courseId: COURSE, title: "Naslov", body: "Tekst" });
+    expect(JSON.parse(String(init?.body))).toEqual({ audience: "course", courseId: COURSE, title: "Naslov", body: "Tekst", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
 
   it("sends a study year as a number and no course field", async () => {
     const fetchImpl = reply(200, SENT);
     await sendAnnouncement(draft({ audience: { kind: "study_year", studyYear: 3 } }), { baseUrl: BASE, fetchImpl });
-    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ audience: "study_year", studyYear: 3, title: "Ogledna obavijest", body: "Tekst za probu." });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ audience: "study_year", studyYear: 3, title: "Ogledna obavijest", body: "Tekst za probu.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
 
   it("sends nothing for a draft the contract would refuse", async () => {
@@ -71,5 +71,18 @@ describe("sendAnnouncement", () => {
       expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl })).toEqual({ kind: "unknown" });
       expect(fetchImpl).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("sent again after an unproven answer the same notice repeats its key; a changed or a sent one takes a new key", async () => {
+    const keyOf = async (over: Partial<Draft>, fetchImpl: ReturnType<typeof reply>) => {
+      await sendAnnouncement(draft(over), { baseUrl: BASE, fetchImpl });
+      return (JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as { requestKey: string }).requestKey;
+    };
+    const first = await keyOf({ title: "Ključ" }, reply(503, error("unavailable", 503)));
+    expect(await keyOf({ title: "Ključ" }, reply(200, { announcementId: "x" }))).toBe(first);
+    const changed = await keyOf({ title: "Ključ, ispravak" }, reply(503, error("unavailable", 503)));
+    expect(changed).not.toBe(first);
+    expect(await keyOf({ title: "Ključ, ispravak" }, reply(200, SENT))).toBe(changed);
+    expect(await keyOf({ title: "Ključ, ispravak" }, reply(200, SENT))).not.toBe(changed);
   });
 });

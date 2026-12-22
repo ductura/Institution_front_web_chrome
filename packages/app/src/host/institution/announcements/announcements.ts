@@ -4,6 +4,7 @@
 // The extract has no preview of recipients and no list of what was sent (the list route is the recipient's inbox),
 // so the page counts recipients only from what the server answers after sending and lists what this session sent.
 import { createApi, type ApiOptions, type ApiResult, type Input } from "@/client/api";
+import { answerWithKey } from "../../shared/actions/request-key";
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 4000;
@@ -63,14 +64,19 @@ export type SendOutcome =
   | { readonly kind: "invalid" } // 400, 413, 415, 422: nothing was sent
   | { readonly kind: "signedOut" } // 401
   | { readonly kind: "denied" } // 403
-  | { readonly kind: "unknown" }; // anything else: it may or may not have been sent, and is never retried
+  | { readonly kind: "unknown" }; // anything else: it may or may not have been sent; the page does not retry it
 
-/** Sends one notice, once. An answer that does not prove the outcome is "unknown": the page never sends again by itself. */
+/**
+ * Sends one notice, once. An answer that does not prove the outcome is "unknown": the page never sends again
+ * by itself, and when the administrator does, the same notice repeats its `requestKey`, so no one gets it twice.
+ */
 export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): Promise<SendOutcome> {
   if (draftProblems(draft).length > 0) return { kind: "invalid" };
+  const body = wireBody(draft);
   let result: ApiResult<"notifications.institution-announcements.post">;
   try {
-    result = await createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: wireBody(draft) });
+    result = await answerWithKey("notifications.institution-announcements.post", body, (requestKey) =>
+      createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: { ...body, requestKey } }));
   } catch {
     return { kind: "unknown" };
   }

@@ -56,7 +56,7 @@ describe("serverPort.post", () => {
     api.mockResolvedValue({ ok: true, status: 201, body: { announcement: ROW } });
     const out = await serverPort.post(COURSE, draft);
     expect(out.kind).toBe("posted");
-    expect(api).toHaveBeenCalledWith("teacher.course-announcements.post", { params: { courseId: COURSE }, query: undefined, body: { title: "Naslov", body: "Tekst" } });
+    expect(api).toHaveBeenCalledWith("teacher.course-announcements.post", { params: { courseId: COURSE }, query: undefined, body: { title: "Naslov", body: "Tekst", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
   });
   it("a success without a provable body is unknown, not posted", async () => {
     api.mockResolvedValue({ ok: true, status: 201, body: {} });
@@ -65,6 +65,20 @@ describe("serverPort.post", () => {
   it.each([[401, "signedOut"], [403, "forbidden"], [404, "notFound"], [422, "invalid"], [413, "invalid"], [500, "unknown"], [409, "unknown"]])("status %i is %s", async (status, kind) => {
     api.mockResolvedValue({ ok: false, status });
     expect((await serverPort.post(COURSE, draft)).kind).toBe(kind);
+  });
+  it("the same text repeats its key until the post is proven; another text or group takes a new one", async () => {
+    const keyOf = async (over: Partial<typeof draft>, answer: unknown) => {
+      api.mockReset().mockResolvedValue(answer);
+      await serverPort.post(COURSE, { ...draft, title: "Ključ", ...over });
+      return (api.mock.calls[0]![1] as { body: { requestKey: string } }).body.requestKey;
+    };
+    const posted = { ok: true, status: 201, body: { announcement: ROW } };
+    const first = await keyOf({}, { ok: false, status: 503 });
+    expect(await keyOf({}, { ok: true, status: 201, body: {} })).toBe(first);
+    expect(await keyOf({}, posted)).toBe(first);
+    const next = await keyOf({}, { ok: false, status: 503 });
+    expect(next).not.toBe(first);
+    expect(await keyOf({ groupId: GROUP }, { ok: false, status: 503 })).not.toBe(next);
   });
   it("a throw is unknown", async () => {
     lift.fail = true;

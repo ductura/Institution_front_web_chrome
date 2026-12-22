@@ -3,6 +3,7 @@
 // messages.read.post). Who may read and write comes from the server (C-23): a conversation the caller is
 // not a member of, an unknown id and an account of another institution are the same 404. A refusal is never
 // an empty list: "signed out", "not found", "too many" and "unavailable" are states of their own.
+import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import type { ApiOperationId, ApiResult, createApi, Input } from "./api";
 
 type Api = ReturnType<typeof createApi>;
@@ -92,21 +93,24 @@ export async function readMessages(call: Api, conversationId: string, before?: s
   })));
 }
 
-/** Writes one message to a conversation of the caller. */
+/** Writes one message to a conversation of the caller. Sent again after a lost answer it repeats the same `requestKey`, so it is never written twice. */
 export async function sendMessage(call: Api, conversationId: string, text: string): Promise<SendOutcome<Message>> {
   if (!isId(conversationId)) return { kind: "notFound" };
   if (textProblem(text) !== null) return { kind: "invalid" };
-  const sent = sentOf(await attempt(() => call("messages.conversation-messages.post", { params: { conversationId: conversationId.toLowerCase() }, query: undefined, body: { body: text } })));
+  const id = conversationId.toLowerCase();
+  const sent = sentOf(await attempt(() => answerWithKey(`messages.conversation-messages.post:${id}`, { body: text }, (requestKey) =>
+    call("messages.conversation-messages.post", { params: { conversationId: id }, query: undefined, body: { body: text, requestKey } }))));
   return sent.kind === "sent" ? { kind: "sent", value: sent.value.message } : sent;
 }
 
-/** Starts a conversation with its first message; one other member without a title goes to the pair's existing conversation. */
+/** Starts a conversation with its first message; one other member without a title goes to the pair's existing conversation. The key is repeated as in `sendMessage`. */
 export async function startConversation(call: Api, start: NewConversation): Promise<SendOutcome<Ok<"messages.conversations.post">["body"]>> {
   const others = [...new Set(start.participantIds.map((id) => id.toLowerCase()))];
   if (others.length === 0 || others.length > MAX_OTHERS || !others.every(isId)) return { kind: "invalid" };
   if (textProblem(start.body) !== null || (typeof start.title === "string" && titleProblem(start.title) !== null)) return { kind: "invalid" };
   const body: NewConversation = { participantIds: others, body: start.body, ...(typeof start.title === "string" ? { title: start.title } : {}) };
-  return sentOf(await attempt(() => call("messages.conversations.post", { params: undefined, query: undefined, body })));
+  return sentOf(await attempt(() => answerWithKey("messages.conversations.post", body, (requestKey) =>
+    call("messages.conversations.post", { params: undefined, query: undefined, body: { ...body, requestKey } }))));
 }
 
 /** The caller has read the conversation up to its newest message; their notifications of it are marked read too. */

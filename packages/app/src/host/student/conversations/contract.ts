@@ -5,6 +5,7 @@
 import migrationContracts from "../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import type { ApiResult, createApi } from "../../../../../../src/client/api";
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
+import { answerWithKey } from "../../shared/actions/request-key";
 
 export type ConversationsCall = ReturnType<typeof createApi>;
 
@@ -79,9 +80,12 @@ export async function readThread(call: ConversationsCall, conversationId: string
   }
 }
 
+/** A message sent again after a lost or unreadable answer repeats the same `requestKey`, so it is never written twice. */
 export async function sendMessage(call: ConversationsCall, conversationId: string, body: string): Promise<Sent<Message>> {
   try {
-    const r = await call("messages.conversation-messages.post", { params: { conversationId }, query: undefined, body: { body } });
+    const r = await answerWithKey(`messages.conversation-messages.post:${conversationId.toLowerCase()}`, { body }, (requestKey) =>
+      call("messages.conversation-messages.post", { params: { conversationId }, query: undefined, body: { body, requestKey } }),
+    { expected: (answer) => matchesSchema(SENT, answer.body) });
     if (!r.ok) return refusal(r);
     if (!matchesSchema(SENT, r.body)) return { kind: "unavailable" };
     return { kind: "sent", value: r.body.message as Message };
@@ -90,10 +94,13 @@ export async function sendMessage(call: ConversationsCall, conversationId: strin
   }
 }
 
-/** A new conversation with the chosen people and its first message. */
+/** A new conversation with the chosen people and its first message; the key is repeated as in `sendMessage`. */
 export async function startConversation(call: ConversationsCall, participantIds: readonly string[], body: string, title: string | null = null): Promise<Sent<{ conversation: Conversation; message: Message }>> {
   try {
-    const r = await call("messages.conversations.post", { params: undefined, query: undefined, body: { participantIds: [...participantIds], title, body } });
+    const content = { participantIds: [...participantIds], title, body };
+    const r = await answerWithKey("messages.conversations.post", content, (requestKey) =>
+      call("messages.conversations.post", { params: undefined, query: undefined, body: { ...content, requestKey } }),
+    { expected: (answer) => matchesSchema(STARTED, answer.body) });
     if (!r.ok) return refusal(r);
     if (!matchesSchema(STARTED, r.body)) return { kind: "unavailable" };
     return { kind: "sent", value: { conversation: r.body.conversation as Conversation, message: r.body.message as Message } };
