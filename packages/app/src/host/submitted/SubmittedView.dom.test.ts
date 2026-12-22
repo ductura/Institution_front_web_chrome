@@ -170,6 +170,27 @@ describe("reading", () => {
     expect($("#material .fr-differ ins").textContent).toBe("dopunjeni");
   });
 
+  it("names a changed heading as changed, not as removed", () => {
+    const text = (heading: string) => new Map([["n", heading], ["a", "Isti odlomak."]]);
+    again({ data: { ...sample, comments: [], chapters: [{ title: "Novi naslov", blocks: ["a"] }],
+      versions: [{ revision: 2, at: "2026-11-28T09:00:00Z", text: text("Stari naslov") }, { revision: 3, at: "2026-12-11T13:32:00Z", text: text("Novi naslov") }] } });
+    click(actOn("view:diff", "#mast"));
+    expect([...document.querySelectorAll("#material h2")].map((x) => x.textContent)).toEqual(["Promijenjeni naslovi"]);
+    expect($("#material .fr-differ p").innerHTML).toBe("<del>Stari</del> <ins>Novi</ins> naslov");
+    expect($("#material .fr-differ").querySelector("button")).toBeNull();
+  });
+
+  it("gives the application a place under the submission and takes it back", () => {
+    const onReceiptShown = vi.fn();
+    again({ ports: { onReceiptShown } });
+    expect(onReceiptShown).not.toHaveBeenCalled();
+    click(actOn("view:receipt", "#mast"));
+    expect(onReceiptShown.mock.lastCall![0]).toBe($("#material").lastElementChild);
+    click(actOn("view:read", "#mast"));
+    expect(onReceiptShown).toHaveBeenLastCalledWith(null);
+    expect(onReceiptShown).toHaveBeenCalledTimes(2);
+  });
+
   it("lets a role replace a part, as the student's prototype does", () => {
     again({ parts: (kit) => ({ pills: () => (kit.panel() === "info" ? "" : kit.pills()), mainAction: () => kit.B("panel:info", "Potvrda", "FileCheck2", "primary fr-mainact") }) });
     expect(document.querySelector("#rail .fr-side-tabs")).not.toBeNull();
@@ -227,6 +248,16 @@ describe("safety of the copied script", () => {
     const pressed = new KeyboardEvent("keydown", { key: "f", bubbles: true, cancelable: true });
     document.body.dispatchEvent(pressed);
     expect(pressed.defaultPrevented).toBe(false);
+  });
+
+  it("puts every reading setting back, the theme too", () => {
+    let theme: "light" | "dark" = "light";
+    again({ ports: { theme: { get: () => theme, set: (next) => { theme = next; } } } });
+    for (const command of ["appearance", "set:paper:dark", "set:sans:true", "size:10", "normal"]) click(actOn(command));
+    expect(theme).toBe("dark");
+    expect($("[data-predani-rad]").dataset.paper).toBe("light");
+    expect($("[data-predani-tijelo]").className).toBe("");
+    expect($("#popup .fr-between b").textContent).toBe("100 %");
   });
 
   it("leaves the keys to a field the reader is typing in", () => {

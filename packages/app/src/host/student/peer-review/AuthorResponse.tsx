@@ -13,8 +13,8 @@ import { sendResponse, type ReceivedView } from "./read";
 const m = t.moderation;
 
 // Only the anonymous received projection reaches this component. There is no lookup of a reviewer.
-export function AuthorResponse({ assignmentId, review, call, here }: {
-  assignmentId: string; review: ReceivedView["reviews"][number]; call: () => ReturnType<typeof createApi>; here: string;
+export function AuthorResponse({ assignmentId, review, call, here, onReread }: {
+  assignmentId: string; review: ReceivedView["reviews"][number]; call: () => ReturnType<typeof createApi>; here: string; onReread: () => void;
 }) {
   const [draft, setDraft] = useState("");
   const [confirmed, setConfirmed] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export function AuthorResponse({ assignmentId, review, call, here }: {
       <TextArea label={m.response} hint={m.responseHint} placeholder={m.responsePlaceholder} maxLength={MAX_TEXT * 2}
         value={draft} busy={busy} readOnly={blocked} onChange={(e) => { setDraft(e.target.value); setError(null); }} />
       {error && <p role="alert">{error}</p>}
-      <p>{blocked ? <a href={here}>{t.list.receivedLink}</a> : <Button onClick={ask} disabled={busy}>{m.save}</Button>}</p>
+      <p>{blocked ? <Button tone="secondary" onClick={onReread}>{t.list.receivedLink}</Button> : <Button onClick={ask} disabled={busy}>{m.save}</Button>}</p>
       <StudentConfirmation open={confirmed !== null} title={m.confirmResponse} onClose={() => { if (!busy) setConfirmed(null); }} dismissible={!busy}
         actions={(
           <>
