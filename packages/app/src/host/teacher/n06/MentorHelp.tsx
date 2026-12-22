@@ -89,7 +89,8 @@ function shortcuts(submitted: boolean) {
       ["Ctrl / ⌘ Shift \\", "Desna ploča"],
       ["Ctrl / ⌘ .", "Uključi ili isključi fokus"],
     ]),
-    ["? ili Ctrl / ⌘ + /", "Tipkovni prečaci izvan polja za unos"],
+    ["?", "Tipkovni prečaci dok je fokus na gumbu Mentorski alati"],
+    ["Ctrl / ⌘ + /", "Tipkovni prečaci izvan polja za unos"],
     ["Esc", "Zatvori dijalog ili izađi iz fokusa"],
   ];
 }

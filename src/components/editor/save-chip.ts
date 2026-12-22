@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useMemo } from "react";
+import { createSaveMirror } from "./save-state/save-mirror";
 
 /**
  * ED-DIZ (gornja traka): the status bar's save chip, mirrored for the top bar's dot beside the title. Display only: the
@@ -8,28 +9,15 @@ import { useEffect, useSyncExternalStore } from "react";
  */
 export type SaveChip = { readonly text: string; readonly dot: string };
 
-let current: SaveChip | null = null;
-const listeners = new Set<() => void>();
-
-function set(chip: SaveChip | null) {
-  if (current?.text === chip?.text && current?.dot === chip?.dot) return;
-  current = chip;
-  listeners.forEach((l) => l());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+const chip = createSaveMirror<SaveChip>();
 
 /** Rendered inside the status bar's chip: publishes it while it is shown. */
 export function SaveChipMirror({ text, dot }: SaveChip) {
-  useEffect(() => { set({ text, dot }); }, [text, dot]);
-  useEffect(() => () => set(null), []);
+  chip.usePublish(useMemo(() => ({ text, dot }), [text, dot]));
   return null;
 }
 
 /** The chip the status bar shows now, or null when there is no status bar. */
 export function useSaveChip(): SaveChip | null {
-  return useSyncExternalStore(subscribe, () => current, () => null);
+  return chip.useValue();
 }

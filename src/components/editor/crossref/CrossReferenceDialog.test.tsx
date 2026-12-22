@@ -35,3 +35,16 @@ it("shows a broken reference when the block becomes a paragraph", () => {
   expect(html).toContain("Ono na što referenca upućuje više ne postoji.");
   expect(html).not.toContain("Idi na cilj");
 });
+
+it("offers first-level manuscript chapters only when the host includes them", () => {
+  const title = "Sintetičko glavno poglavlje";
+  const document = work(heading(targetId, title), heading(otherId, "Sintetičko drugo poglavlje"));
+  const insert = {
+    mode: "insert", anchor: null, document, getAnchorRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }),
+    onInsert: () => true, onClose() {},
+  } as const;
+  expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} />)).not.toContain(title);
+  const expanded = renderToStaticMarkup(<CrossReferenceDialog {...insert} includeFirstLevelChapters />);
+  expect(expanded).toContain(title);
+  expect(expanded).toContain("Sintetičko drugo poglavlje");
+});

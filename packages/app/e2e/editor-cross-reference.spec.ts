@@ -17,10 +17,10 @@ for (const node of manuscript.nodes) {
     delete node.crop;
   }
 }
-const jcs = canonicalizeJcs(manuscript);
 const tableId = manuscript.nodes.find(({ type }) => type === "table")!.id;
 
-async function openWork(page: Page) {
+async function openWork(page: Page, document = manuscript) {
+  const jcs = canonicalizeJcs(document);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -133,4 +133,46 @@ test("sheet lists all present V4 element types and fit at 320 px", async ({ page
   await box.getByRole("button", { name: "Tablica 1. Kućno kompostiranje po gradovima" }).click();
   await expect(editor.locator(`[data-node-id="${tableId}"].ProseMirror-selectednode`)).toBeVisible();
   await expect(editor).toBeFocused();
+});
+
+test("the Word picker links to a first-level manuscript chapter at 430px", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 844 });
+  const document = structuredClone(manuscript);
+  const heading = document.nodes.find(node => node.type === "heading");
+  if (heading?.type !== "heading") throw new Error("Missing synthetic heading");
+  heading.level = 1;
+  heading.children = [{ type: "text", text: "Sintetičko glavno poglavlje", marks: [] }];
+  const editor = await openWork(page, document);
+  await expect(editor.locator(`h1[data-node-id="${heading.id}"]`)).toHaveText("Sintetičko glavno poglavlje");
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText("Vidi ");
+  const insert = page.locator('button[data-tool="insert"]');
+  if (await insert.isVisible()) await insert.click();
+  else {
+    await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
+      .getByRole("button", { name: "Više", exact: true }).click();
+    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Umetni\b/u }).click();
+  }
+  await page.getByRole("dialog", { name: "Umetni", exact: true })
+    .getByRole("button", { name: /^Unakrsna uputnica/u }).click();
+  const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("heading", { name: "Poglavlja", exact: true })).toBeVisible();
+  const chapter = picker.getByRole("button", { name: /Sintetičko glavno poglavlje/u });
+  await expect(chapter).toBeVisible();
+  await chapter.click();
+  await expect(picker).toHaveCount(0);
+  const marker = editor.locator("p").first().locator(`[data-cross-reference][data-target-id="${heading.id}"]`);
+  await expect(marker).toHaveCount(1);
+  await marker.press("Enter");
+  await picker.getByRole("button", { name: "Idi na cilj", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect.poll(() => editor.evaluate(field => {
+    const node = getSelection()?.anchorNode;
+    if (!node || !field.contains(node)) return null;
+    const element = node instanceof Element ? node : node.parentElement;
+    return element?.closest("h1")?.getAttribute("data-node-id") ?? null;
+  })).toBe(heading.id);
 });
