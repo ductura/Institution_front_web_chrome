@@ -1,6 +1,7 @@
 // WEB-PRILOG-CRTEZ-VERZIJE: the picture of a drawing is really drawn under the page's own policy (img-src 'self',
 // style-src 'self'). An <img> with a data: address passes in jsdom and stays empty here. All data is invented.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
 import { expect } from "@playwright/test";
@@ -49,11 +50,11 @@ async function serve(page: Page, picture: Buffer): Promise<void> {
   await page.route(/\/work-drawing-versions\/[^/]+\/preview$/, (route) => route.fulfill({ status: 200, headers, json: { drawingId: DRAWING.drawingId, version: VERSION, previewBase64: picture.toString("base64") } }));
 }
 
-/** Opens the "Crteži" window of the student's work and asks for the picture; returns what the policy refused from then on. */
-async function openPicture(page: Page, picture: Buffer): Promise<string[]> {
+/** Opens the "Crteži" window of the student's work; returns what the policy refuses from then on. */
+async function openWindow(page: Page, mock: () => Promise<void>): Promise<string[]> {
   const refused: string[] = [];
   await otvori(page, SCREENS.find((s) => s.name === "student: rad")!, "puno");
-  await serve(page, picture);
+  await mock();
   await skipGuide(page);
   const tab = page.getByRole("tab", { name: /^Rad/ });
   if (!(await tab.isVisible())) await page.getByRole("button", { name: "Bočni panel" }).first().click();
@@ -61,6 +62,12 @@ async function openPicture(page: Page, picture: Buffer): Promise<string[]> {
   await page.locator("[data-work-drawings]").scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: /^Crteži/ }).click();
   page.on("console", (message) => { if (/Content Security Policy/i.test(message.text())) refused.push(message.text()); });
+  await expect(page.getByRole("dialog", { name: "Crteži" })).toBeVisible();
+  return refused;
+}
+
+async function openPicture(page: Page, picture: Buffer): Promise<string[]> {
+  const refused = await openWindow(page, () => serve(page, picture));
   await page.getByRole("dialog", { name: "Crteži" }).getByRole("button", { name: "Prikaži sliku" }).first().click();
   return refused;
 }
@@ -93,3 +100,28 @@ test("a picture that does not match its digest is not shown", async ({ page }) =
   await expect(dialog.getByText("Prikaz nije dostupan u pregledniku. Preuzmite izvornik.")).toBeVisible();
   await expect(dialog.getByRole("img", { name: /Prikaz crteža/ })).toHaveCount(0);
 });
+
+// Somebody else's SVG never enters the page, and a PDF has no picture: both offer the original, and the preview is not even asked for.
+for (const mediaType of ["image/svg+xml", "application/pdf"]) {
+  test(`a drawing with a preview of ${mediaType} offers the original`, async ({ page }) => {
+    const version = { ...VERSION, preview: { ...VERSION.preview, mediaType } };
+    let asked = 0;
+    const refused = await openWindow(page, async () => {
+      await serve(page, PICTURE);
+      const headers = { "cache-control": "no-store" };
+      await page.route(/\/drawings$/, (route) => route.fulfill({ status: 200, headers, json: { drawings: [{ ...DRAWING, versions: [version] }] } }));
+      await page.route(/\/work-drawing-versions\/[^/]+\/preview$/, (route) => { asked += 1; return route.abort(); });
+      await page.route(/\/work-drawing-versions\/[^/]+\/file$/, (route) => route.fulfill({ status: 200, headers, json: { drawingId: DRAWING.drawingId, version, contentBase64: FILE.toString("base64") } }));
+    });
+    const dialog = page.getByRole("dialog", { name: "Crteži" });
+    await expect(dialog.getByText("Prikaz nije dostupan u pregledniku. Preuzmite izvornik.").first()).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Prikaži sliku" })).toHaveCount(0);
+    const saved = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Preuzmi izvornik" }).first().click();
+    const download = await saved;
+    expect(download.suggestedFilename()).toBe("tlocrt-prizemlja.dwg");
+    expect(readFileSync(await download.path())).toEqual(FILE);
+    expect(asked).toBe(0);
+    expect(refused).toEqual([]);
+  });
+}
