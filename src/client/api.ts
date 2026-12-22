@@ -289,6 +289,8 @@ type WireInput = Record<Part, unknown>;
 
 /** Refused before the request was sent: the input breaks the contract. */
 export type Rejected = { ok: false; status: 0; code: "client_rejected" };
+/** What every refusal has, whatever its route. */
+type Refusal = { ok: false; status: number; code: string; reason?: string };
 export type ApiResult<Id extends ApiOperationId> =
   | (ApiOperations[Id]["success"] & { ok: true })
   | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason?: string }
@@ -622,11 +624,11 @@ export function createApi(options: ApiOptions = {}) {
       return response;
     });
     if (result.ok || result.status === 0) return result;
-    if (refused && result.status === 422) return { ...result, reason: COURSE_NOT_TAUGHT } as ApiResult<Id>;
+    if (refused && result.status === 422) return { ...(result as Refusal), reason: COURSE_NOT_TAUGHT } as unknown as ApiResult<Id>;
     // A 403 keeps its reason (ARH-W1), except this one: only a 422 says that the course is not taught.
     if (!("reason" in result) || result.reason !== COURSE_NOT_TAUGHT) return result;
-    const { reason: _, ...plain } = result;
-    return plain as ApiResult<Id>;
+    const { reason: _, ...plain } = result as Refusal;
+    return plain as unknown as ApiResult<Id>;
   }
 
   async function call<Id extends ApiOperationId>(id: Id, input: Input<Id>, transport: typeof fetch): Promise<ApiResult<Id>> {
@@ -702,8 +704,9 @@ export function createApi(options: ApiOptions = {}) {
       // package knows without that answer) is read as sent, not as a contract break (orchestrator 27. 11., 403 is the general forbidden).
       const extractDeclares = result.code === "unexpected" && sentError !== undefined
         && (MIGRATION_ROUTES.get(id)?.errors[String(result.status)] ?? []).includes(sentError);
-      const read = { ...result, ...(extractDeclares ? { code: sentError } : {}), ...reason };
-      return (kept === undefined ? read : { ...read, body: kept }) as ApiResult<Id>;
+      // Joined as one plain shape: a spread over the answers of every route makes a type for each of them.
+      const refusal: Refusal = { ...(result as Refusal), ...(extractDeclares ? { code: sentError } : {}), ...reason };
+      return (kept === undefined ? refusal : { ...refusal, body: kept }) as unknown as ApiResult<Id>;
     }
     const { status, body: read } = result as unknown as { status: number; body: unknown };
     // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.
