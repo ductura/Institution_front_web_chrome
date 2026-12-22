@@ -39,11 +39,11 @@ async function student(page: Page, { draft = false } = {}) {
     const answer = (method = req.method()) => {
       const result = server.answer("student", method, path, method === req.method() ? req.postData() : null);
       if (result === "hang") return undefined;
-      if (method === "POST" && path.endsWith("/submission/v3") && result.status === 200) submitted = true;
+      if (method === "POST" && path.endsWith("/submission/v4") && result.status === 200) submitted = true;
       return route.fulfill(result);
     };
     if (req.method() !== "GET") writes.push({ method: req.method(), path, body: req.postDataJSON() });
-    if (path.endsWith("/declaration-v2")) {
+    if (path.endsWith("/declaration-v3")) {
       if (req.method() === "PUT") {
         await held;
         if (refuse) return route.fulfill({ status: 503, json: { code: "unavailable" } });
@@ -104,7 +104,7 @@ test.describe("izjava: prva potvrda", () => {
     await expect(main(page).getByText("Potvrda izjave je spremljena na poslužitelju.", { exact: false })).toBeVisible();
     await expect(box).toBeChecked();
     await expect(box).toBeFocused();
-    const sent = server.sent("PUT", "/declaration-v2");
+    const sent = server.sent("PUT", "/declaration-v3");
     expect(sent).toHaveLength(1);
     expect(sent[0]!.body).toMatchObject({ ownWork: { confirmed: true }, ai: { use: "not_used" }, confirm: true });
 
@@ -148,7 +148,7 @@ test("without a connection nothing is submitted; back online the submission work
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(/^Predano/)).toHaveCount(0);
-  expect(server.sent("POST", "/submission/v3")).toHaveLength(0);
+  expect(server.sent("POST", "/submission/v4")).toHaveLength(0);
 
   await context.setOffline(false);
   await expect(submit).not.toHaveAttribute("aria-disabled", "true");
@@ -162,7 +162,7 @@ test("the receipt opens again after a reload, and its whole fingerprint goes to 
   await student(page);
   await page.goto(`${STEPS}/slanje`);
   await button(page, "Predaj rad").click();
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/submission/v3"));
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/submission/v4"));
   await page.getByRole("dialog", { name: "Predati rad?" }).getByRole("button", { name: "Predaj rad" }).click();
   const { receipt } = await (await answered).json();
   expect(receipt.payload).toMatchObject({ documentId: DOKUMENT_T1, revision: REVIZIJA_T1 });

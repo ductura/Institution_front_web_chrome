@@ -241,7 +241,7 @@ test.describe("dnevnik pristupa", () => {
   /** The student's log is read for a submitted work: its receipt is what names the document. */
   const log = async (page: Page, answer: () => object) => {
     const server = generatedServer("puno");
-    const sent = server.answer("student", "POST", "/api/v1/submission/v3", JSON.stringify({ assignmentId: T1, documentId: DOKUMENT_T1, revision: REVIZIJA_T1 }));
+    const sent = server.answer("student", "POST", "/api/v1/submission/v4", JSON.stringify({ assignmentId: T1, documentId: DOKUMENT_T1, revision: REVIZIJA_T1 }));
     if (sent === "hang" || sent.status !== 200) throw new Error("The scenario's server did not take the submission.");
     await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
     await page.route("**/api/v1/**", (route) => {
