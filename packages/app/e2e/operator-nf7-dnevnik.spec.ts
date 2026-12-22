@@ -221,7 +221,7 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   expect(await serious(page)).toEqual([]);
 });
 
-// ARH-S9d (Institution_server claude/arh-s9d-potpun-trag, claude/arh-s9d-dijeljene-rute): kinds the contract here does not list yet.
+// ARH-S9d (Institution_server claude/arh-s9d-objava-vrsta): kinds the contract here does not list yet.
 for (const width of [400, 1440]) {
   test(`ARH-S9d: new kinds of action are named and can be filtered, an unknown one is described in words (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -238,7 +238,7 @@ for (const width of [400, 1440]) {
     await expect(page.locator("main")).not.toContainText("brand_new_kind");
     await page.getByLabel("Radnja", { exact: true }).selectOption("mentor_substitution_ended");
     await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
-    await expect(log).toContainText("Zamjena mentora prekinuta");
+    await expect(log).toContainText("Zamjena mentora završena");
     expect(await serious(page)).toEqual([]);
 
     await answer(page, "/api/v1/institution/operator-actions", 200, { truncated: false, entries: ["app_state", "infrastructure_permission", "institution_branding", "first_admin", "institution_onboarding"].map((action, n) => ({
@@ -249,7 +249,7 @@ for (const width of [400, 1440]) {
     const actions = page.getByRole("table", { name: "Radnje operatera na ustanovi" });
     await expect(actions).toContainText("Promjena stanja aplikacije");
     await page.getByLabel("Radnja", { exact: true }).selectOption("institution_branding");
-    await expect(actions).toContainText("Promjena znaka ustanove");
+    await expect(actions).toContainText("Promjena izgleda ustanove");
     await expect(actions).not.toContainText("Promjena stanja aplikacije");
     expect(await serious(page)).toEqual([]);
   });

@@ -10,14 +10,14 @@ import { kindKey, kindName, kindOptions, OTHER_KIND } from "./kind-names";
  * This is their only list in the web. When the extract brings them, `contractKinds` below covers them and they leave this list.
  */
 const SERVER_ONLY = {
-  // claude/arh-s9d-dijeljene-rute @ 608fc4c6, server/database/admin-action-log/index.ts, UNPUBLISHED.
+  // claude/arh-s9d-objava-vrsta @ 1a3ff989, read by the v2 route of the administrator's log.
   admin: [
     "roster_import_confirmed", "tool_repair_completed", "mentorship_transferred", "teacher_import_confirmed",
     "institution_announcement_sent", "person_offboarded", "role_expiry_set", "role_expiry_cleared",
     "thesis_stage_changed", "thesis_form_changed", "problem_report_status_changed", "institution_setting_changed",
     "course_group_created", "course_group_teacher_assigned", "mentor_substitution_ended", "course_setting_changed",
   ],
-  // claude/arh-s9d-potpun-trag @ f8f620af, db/main/migrations/20261227260000_operator_action_sources.sql, identity.operator_action_rows.
+  // claude/arh-s9d-objava-vrsta @ 1a3ff989, read by the two v2 routes of the operator's actions.
   operator: ["institution_branding", "infrastructure_permission", "app_state"],
 };
 
