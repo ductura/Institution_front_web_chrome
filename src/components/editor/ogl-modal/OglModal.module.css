@@ -17,6 +17,7 @@
 :global(:root[data-editor-look]) .modal header {
   padding: 14px 18px 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--rule);
 }
+:global(:root[data-editor-look]) .modal :is(h2, h3) { font-family: inherit; line-height: inherit; }
 :global(:root[data-editor-look]) .modal h2 { font-size: 1.18rem; letter-spacing: -.02em; margin: 0; font-weight: 600; }
 :global(:root[data-editor-look]) .modal h3 { font-size: 1.03rem; margin: 14px 0 9px; font-weight: 600; }
 :global(:root[data-editor-look]) .modal header .ib { border-radius: 8px; }
