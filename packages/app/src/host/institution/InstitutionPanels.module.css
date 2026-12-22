@@ -7,7 +7,7 @@
   margin-block-end: var(--dens-gap, 12px);
 }
 .courses > ul { border-block-start: 1px solid var(--rule-2); }
-.courses .course[class] {
+.courses .course.course[class] {
   padding: 6px 0;
   font-size: var(--dens-text, 14px);
 }
@@ -122,6 +122,8 @@
   /* On a phone an action stands under its text, across the whole width. */
   .takeover { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
   /* The action's 44 px already hold the space; the empty grid rows add none. */
-  .person[class] { row-gap: 0; }
+  .person.person[class] { row-gap: 0; padding-left: 0; padding-right: 0; }
+  /* Heavier than the list's own phone rule; a dense list and the Focus look keep their padding. */
+  :root:not([data-look="Focus"]) :not([data-dense]) > .person.person { padding-top: 6px; padding-bottom: 6px; }
   .appoint { flex-direction: column; }
 }

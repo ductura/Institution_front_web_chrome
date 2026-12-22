@@ -55,7 +55,8 @@
 .icon { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The search at the top right, level with the page title (the wrap is its containing block). */
-.search { position: absolute; inset-block-start: 20px; inset-inline-end: 0; inline-size: 270px; }
+.search { position: absolute; inset-block-start: 20px; inset-inline-end: 0; }
+.search:not(:focus-within) { inline-size: 270px; }
 
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -337,7 +338,8 @@ label.title { cursor: pointer; }
 }
 
 @media (max-width: 900px) {
-  .search { position: static; inline-size: 100%; margin-block-end: 8px; }
+  .search { position: static; margin-block-end: 8px; }
+  .search:not(:focus-within) { inline-size: 100%; }
 }
 
 @media (max-width: 640px) {

@@ -18,7 +18,7 @@
   color: var(--paper-ink, var(--ink));
   font-weight: 600;
 }
-.strip time { display: block; margin-top: 4px; color: var(--paper-note, var(--ink-2)); }
+.strip.strip time { display: block; margin-top: 4px; color: var(--paper-note, var(--ink-2)); }
 .strip .play {
   display: inline-flex;
   align-items: center;

@@ -11,6 +11,7 @@
 import { type Page, expect, test } from "@playwright/test";
 
 import { openAllFolds } from "../fixtures/folds";
+import { noNewTies } from "../css-ties/check";
 import { otvori } from "../viz/otvori";
 import { axe, hiddenFocus, setTheme, settle } from "./check";
 import { SCREENS } from "./screens";
@@ -119,6 +120,7 @@ for (const screen of SCREENS) {
       await page.keyboard.press("Enter");
       await expect(page.locator("#sadrzaj")).toBeFocused();
     });
+    await test.step("no new CSS tie between modules, 1250 px", () => noNewTies(page, "1250 px"));
     await test.step("axe, dark theme, 1250 px", () => axe(page, info, "dark-1250"));
     await test.step("keyboard focus is visible on every Tab stop", async () => {
       expect(await hiddenFocus(page)).toEqual([]);
@@ -155,6 +157,7 @@ for (const screen of SCREENS) {
       if (await shell.count() > 0) await expect(shell).toHaveAttribute("data-mode", "mobile");
       await settle(page);
       await axe(page, info, "dark-400");
+      await noNewTies(page, "400 px");
     });
     await test.step("at 400 px the focused skip link covers no control of the shell's bar (DIZ-PRESKOCI-MOB)", async () => {
       // Only screens in the shell, whose phone bar the skip link now steps above; the editor lays out its own

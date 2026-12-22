@@ -16,10 +16,10 @@
   gap: 12px;
 }
 .filters > *, .assignment > * { min-width: 0; max-width: 100%; }
-.filters :is(select,button) { min-height: 44px; }
+.filters.filters :is(select,button) { min-height: 44px; }
 .filters select { font-size: 16px; width: 100%; text-overflow: ellipsis; }
 .filters .view { display: flex; width: 100%; box-sizing: border-box; }
-.view button { flex: 1 1 0; justify-content: center; min-width: 0; white-space: normal; }
+.view.view button { flex: 1 1 0; justify-content: center; min-width: 0; white-space: normal; }
 .downloads {
   padding-block: 4px;
   border-block: 1px solid var(--rule-2);

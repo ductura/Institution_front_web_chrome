@@ -82,7 +82,7 @@
 @media (forced-colors: active) {
   .choices button[aria-pressed="true"] { text-decoration: underline; }
 }
-.wrap button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
+.wrap.wrap button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
   :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"],[data-look="Focus"])) .track {
     transition: grid-template-rows var(--motion-enter) var(--motion-ease), opacity 240ms ease, visibility var(--motion-enter);

@@ -7,7 +7,7 @@
   font-weight: 600;
 }
 
-.statement ul {
+.statement.statement ul {
   margin: 8px 0 0;
   padding-left: 1.25em;
   display: flex;
@@ -19,6 +19,11 @@
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Hover stays with the plain rule above, so the back link keeps its own hover colour. */
+.statement.statement a:not(:hover) {
+  color: inherit;
 }
 
 .body {

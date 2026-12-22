@@ -22,6 +22,8 @@
   padding-block: 0.65rem;
   box-sizing: border-box;
 }
+/* Outweighs the 24 px minimum of MobileReview.module.css, whatever the order of the built files. */
+html .review summary { min-block-size: 44px; }
 .review .compare { display: inline-block; font-weight: 600; }
 .review .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .review button { min-block-size: 44px; block-size: auto; white-space: normal; }
