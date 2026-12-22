@@ -91,3 +91,18 @@ test("Tab in a list item keeps the caret in the text", async ({ page }) => {
   await page.keyboard.type(" i dalje");
   await expect(editor.locator('[data-block="bullet-item"]', { hasText: "Ogledna stavka i dalje" })).toHaveCount(1);
 });
+
+test("the lines of a passage from a PDF are joined on the student's click", async ({ page }) => {
+  const editor = await newLine(page);
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo se-\r\nlo, a brašno je u platnenim vrećama nosio na sajam u susjedno\r\nmjesto.");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const joined = editor.locator("p", { hasText: "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo selo, a brašno je u platnenim vrećama nosio na sajam u susjedno mjesto." });
+  await expect(joined).toHaveCount(0);
+  await page.getByRole("button", { name: "Spoji retke" }).click();
+  await expect(joined).toHaveCount(1);
+  await page.keyboard.type(" Dalje.");
+  await expect(joined).toContainText("mjesto. Dalje.");
+});
