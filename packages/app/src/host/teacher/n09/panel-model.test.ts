@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import type { SessionSpan } from "./model";
-import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
+import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, pinKindOf, wordHere, wordPlace, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
 import type { Histories, SessionPiece } from "./video";
 
 type C = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">;
@@ -102,6 +102,9 @@ describe("wordsOf", () => {
     expect(out.rows[1]![0]).toMatchObject({ text: "xy", kind: "paste", last: 3 });
     expect(wordHere(out.rows[0]![1]!, 2)).toBe(true);
     expect(wordHere(out.rows[0]![1]!, 3)).toBe(false);
+    // The word a change stands in, counted over the sessions; for a change without words the last one written before it.
+    const later = wordsOf(3, [piece("text", "ef", [[7, 2]])]);
+    expect([1, 2, 3, 5, 7, 9].map((n) => wordPlace([out, later], n))).toEqual([0, 1, 2, 2, 3, 3]);
   });
 });
 

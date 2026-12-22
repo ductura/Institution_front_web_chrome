@@ -73,7 +73,7 @@ import { changeTexts, groupChanges, groupIndexAt, type ChangeGroup } from "./pan
 import { PAUSE_PATH, PLAY_PATH } from "./icons";
 import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
-import { wholeWords, type ShownEdit } from "./whole-word";
+import { wholeWords } from "./whole-word";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -632,11 +632,11 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // The single-page replay groups consecutive typing. Here the two pages are
   // one verified step apart, so highlight only that step, even inside a run.
   const sheetEdits = () => {
-    if (n === 0 || held || peek) return new Map<string, ShownEdit>();
+    if (n === 0 || held || peek) return new Map<string, ParagraphEdit>();
     const shownTexts = new Map(nodes.map((node) => [node.id, nodeText(node)]));
     // The mark covers whole words; what the change itself did stays as the record has it.
     const whole = (found: ReadonlyMap<string, ParagraphEdit>) =>
-      new Map<string, ShownEdit>([...found].map(([id, edit]) => [id, wholeWords(shownTexts.get(id) ?? "", edit)] as const));
+      new Map<string, ParagraphEdit>([...found].map(([id, edit]) => [id, wholeWords(shownTexts.get(id) ?? "", edit)] as const));
     if (!compare) return whole(paragraphEdits(touchedHistories, n, nodes));
     const edits = new Map<string, ParagraphEdit>();
     const touched = new Set(change?.blockIds);

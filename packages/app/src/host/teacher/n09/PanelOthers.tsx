@@ -1,13 +1,13 @@
 "use client";
 
 // REP-3: the tabs "Riječi", "Sesije" and "Oznake" of the right panel, in the flat rows of REPRODUKCIJA-IZGLED-2.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { kindCounts, kindDone, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m } from "./messages.hr";
 import { sessionDate, sessionMinutes, type SessionSpan } from "./model";
-import { wordHere, type WordKind, type WordRows } from "./panel-model";
+import { wordHere, wordPlace, type WordKind, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
 import type { Bookmarks } from "./bookmarks";
@@ -40,25 +40,35 @@ function useCurrentInView(at: number | null) {
   return ref;
 }
 
-/** Words of the work by session and paragraph; pasted ones are underlined, removed ones struck through, a click goes to the change. */
+/**
+ * Words of the work by session and paragraph; pasted ones are underlined, removed ones struck through, a click goes to the
+ * change. A long work is drawn from near the words the replay stands in, with the earlier ones and the later ones to ask for.
+ */
 export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRows[]; n: number | null; onJump: (index: number) => void }) {
   const [limit, setLimit] = useState(WORD_STEP);
   const box = useCurrentInView(n);
+  const [back, setBack] = useState(0);
   const total = sessions.reduce((sum, s) => sum + s.total, 0);
+  const place = useMemo(() => (total > WORD_STEP && n !== null ? wordPlace(sessions, n) : 0), [sessions, n, total]);
+  const from = Math.max(0, (Math.floor(place / WORD_STEP) - back) * WORD_STEP);
+  const to = Math.max(from + limit, place + WORD_STEP / 2);
   if (total === 0) return <p className={panel.lead}>{pm.wordsEmpty}</p>;
-  let budget = limit;
+  let at = 0;
   return (
     <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabWords} tabIndex={0}>
       <p className={panel.lead}>{pm.wordsLead}</p>
+      {from > 0 && <button type="button" className={panel.small} onClick={() => setBack((b) => b + 1)}>{pm.earlierWords}</button>}
       {sessions.map((s) => {
-        if (budget <= 0) return null;
+        const first = at;
+        if (first + s.total <= from || first >= to) { at += s.total; return null; }
         return (
           <div key={s.session ?? 0}>
             {s.session !== null && <h3 className={panel.wline}>{pm.session(s.session)}</h3>}
             {s.rows.map((row, r) => {
-              if (budget <= 0) return null;
-              const shown = row.slice(0, budget);
-              budget -= shown.length;
+              const start = at;
+              at += row.length;
+              if (at <= from || start >= to) return null;
+              const shown = row.slice(Math.max(0, from - start), to - start);
               return (
                 <p key={r} className={panel.wordRow}>
                   {shown.map((w, i) => (
@@ -73,7 +83,7 @@ export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRow
           </div>
         );
       })}
-      {total > limit && <button type="button" className={panel.small} onClick={() => setLimit((l) => l + WORD_STEP)}>{pm.moreWords}</button>}
+      {total > to && <button type="button" className={panel.small} onClick={() => setLimit((l) => l + WORD_STEP)}>{pm.moreWords}</button>}
     </div>
   );
 }

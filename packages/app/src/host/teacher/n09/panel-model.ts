@@ -147,6 +147,19 @@ export function wordsOf(session: number | null, pieces: readonly SessionPiece[])
 /** Whether a word is where the replay stands: the change it was written by has been reached and not left. */
 export const wordHere = (word: WordItem, n: number): boolean => n >= word.first && n <= word.last;
 
+/** Which word, counted through the whole list, change `n` stands in; for a change without words, the last one written before it. */
+export function wordPlace(sessions: readonly WordRows[], n: number): number {
+  let at = 0;
+  let nearest = 0;
+  let last = 0;
+  for (const s of sessions) for (const row of s.rows) for (const word of row) {
+    if (wordHere(word, n)) return at;
+    if (word.last < n && word.last > last) { last = word.last; nearest = at; }
+    at++;
+  }
+  return nearest;
+}
+
 /** A sorted set of bookmarked change numbers; adding twice or removing a missing one changes nothing. */
 export const withBookmark = (list: readonly number[], n: number): number[] => (list.includes(n) || n < 1 ? [...list] : [...list, n].sort((a, b) => a - b));
 export const withoutBookmark = (list: readonly number[], n: number): number[] => list.filter((b) => b !== n);

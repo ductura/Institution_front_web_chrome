@@ -7,7 +7,6 @@ import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player
 import { characters, editOf, splitByEdit, type ParagraphEdit } from "@/components/replay/replay-view";
 
 import { pasted } from "./video";
-import type { ShownEdit } from "./whole-word";
 
 export type Origin = "typed" | "pasted";
 
@@ -54,10 +53,9 @@ export type SheetPiece = { kind: "plain" | "inserted" | "removed"; text: string;
 
 /**
  * The pieces of each text of a paragraph (null for an inline atom, which has none), cut at the shown change and wherever
- * pasted text begins or ends. The caret stands after what the change put in, or after what it took out; an edit widened to
- * whole words says itself where that is, and the caret may then stand inside the marked word.
+ * pasted text begins or ends. The caret stands after what the change put in, or after what it took out.
  */
-export function blockPieces(texts: readonly (string | null)[], edit: ShownEdit | null, origins: readonly Origin[] | null): (SheetPiece[] | null)[] {
+export function blockPieces(texts: readonly (string | null)[], edit: ParagraphEdit | null, origins: readonly Origin[] | null): (SheetPiece[] | null)[] {
   if (origins === null && edit === null) {
     return texts.map(text => text === null ? null : text ? [{ kind: "plain", text, pasted: false }] : []);
   }
@@ -85,30 +83,10 @@ export function blockPieces(texts: readonly (string | null)[], edit: ShownEdit |
     return pieces;
   });
   if (edit === null) return out;
-  if (edit.caret !== undefined) { placeCaret(out, edit.caret); return out; }
   for (let i = out.length - 1; i >= 0; i--) {
     const pieces = out[i];
     const k = pieces?.findLastIndex((p) => p.kind === "inserted" || p.kind === "removed") ?? -1;
     if (k >= 0) { pieces!.splice(k + 1, 0, { kind: "caret" }); break; }
   }
   return out;
-}
-
-/** Puts the caret after the last piece that ends at `caret`, or into the piece that goes over it. */
-function placeCaret(out: (SheetPiece[] | null)[], caret: number): void {
-  let end = 0;
-  let after: [SheetPiece[], number] | null = null;
-  for (const pieces of out) {
-    for (const [k, p] of (pieces ?? []).entries()) {
-      const chars = p.kind === "plain" || p.kind === "inserted" ? [...p.text] : [];
-      if (end < caret && end + chars.length > caret && p.kind !== "caret") {
-        const cut = caret - end;
-        pieces!.splice(k, 1, { ...p, text: chars.slice(0, cut).join("") }, { kind: "caret" }, { ...p, text: chars.slice(cut).join("") });
-        return;
-      }
-      end += chars.length;
-      if (end === caret) after = [pieces!, k + 1];
-    }
-  }
-  after?.[0].splice(after[1], 0, { kind: "caret" });
 }

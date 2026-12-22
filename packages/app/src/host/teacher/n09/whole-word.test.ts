@@ -65,13 +65,13 @@ describe("the caret of a widened mark", () => {
     return blockPieces(texts, wholeWords(after, editOf(before, after, after)!), null)
       .map((pieces) => pieces!.map((p) => (p.kind === "caret" ? "|" : p.kind === "plain" ? p.text : `${p.kind === "inserted" ? "+" : "-"}${p.text}`)));
   };
-  it("stays where the change ended, inside the marked word", () => {
-    expect(drawn(["Izlazak na"], "Izlazk na")).toEqual([["+Izlaza", "|", "+k", " na"]]);
+  it("stands after the marked word, never in it", () => {
+    expect(drawn(["Izlazak na"], "Izlazk na")).toEqual([["+Izlazak", "|", " na"]]);
     expect(drawn(["odluku."], "odluk.")).toEqual([["+odluku", "|", "."]]);
-    expect(drawn(["odluk."], "odluku.")).toEqual([["-odluku", "odluk", "|", "."]]);
+    expect(drawn(["odluk."], "odluku.")).toEqual([["-odluku", "|", "odluk."]]);
   });
   it("is drawn once when the word runs over two texts", () => {
-    expect(drawn(["Izla", "zak na"], "Izlazk na")).toEqual([["+Izla"], ["+za", "|", "+k", " na"]]);
+    expect(drawn(["Izla", "zak na"], "Izlazk na")).toEqual([["+Izla"], ["+zak", "|", " na"]]);
   });
 });
 

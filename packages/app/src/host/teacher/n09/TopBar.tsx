@@ -36,7 +36,7 @@ export function TopBar({ review, work, compare, onCompare, note, onSearch, onLoo
         <span className={styles.divider} aria-hidden="true" />
         <div className={styles.heading}>
           <h2 className={styles.title}>{m.barTitle}</h2>
-          {work != null && <p className={styles.work}>{work}</p>}
+          {work != null && <p className={styles.work} data-work>{work}</p>}
         </div>
         <div className={styles.tools} role="toolbar" aria-label={m.barTools}>
           {onCompare && <button type="button" className={styles.btn} aria-label="Usporedi verzije" title="Usporedi verzije"

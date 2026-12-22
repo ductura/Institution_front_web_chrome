@@ -119,9 +119,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const go = (label: string) => act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
     const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] button span span")!.textContent];
     go(m.first);
-    // The caret stays after the letter put in; the mark goes on to the end of the word.
-    expect(window.querySelector("[role=document] ins")!.textContent).toBe("Odš");
-    expect([...window.querySelectorAll("[role=document] ins")].map((el) => el.textContent).join("")).toBe("Odšlomak");
+    expect([...window.querySelectorAll("[role=document] ins")].map((el) => el.textContent)).toEqual(["Odšlomak"]);
     expect(window.querySelector("li[data-kind=type]")!.textContent).toContain("Odšlomak");
     go(m.stepForward);
     expect(named()).toEqual([km.newParagraph, km.newParagraph]);

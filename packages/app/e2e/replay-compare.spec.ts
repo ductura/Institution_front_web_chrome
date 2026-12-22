@@ -74,7 +74,8 @@ test("comparison separates two consecutive keystrokes in one paragraph", async (
   const pages = pop.getByRole("document");
   await expect(pages.first()).toHaveText("A");
   await expect(pages.last()).toHaveText("AB");
-  await expect(pages.last().locator("ins")).toHaveText("B");
+  // The mark covers the whole word the keystroke changed, not the letter alone.
+  await expect(pages.last().locator("ins")).toHaveText("AB");
 });
 
 test("comparison marks removed and new text on their own pages", async ({ page }) => {

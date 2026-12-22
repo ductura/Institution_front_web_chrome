@@ -242,6 +242,7 @@ export const panelMessages = {
   wordKindPaste: "Zalijepljeno",
   wordKindDelete: "Uklonjeno",
   wordLabel: (kind: string, word: string, change: number): string => `${kind}: ${word}, promjena ${change}`,
+  earlierWords: "Prikaži ranije riječi",
   moreWords: "Prikaži još riječi",
   wholeWork: "Cijeli rad",
 

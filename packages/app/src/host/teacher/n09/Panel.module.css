@@ -283,7 +283,9 @@
 
 .go strong,
 .rowLink strong { font-weight: 600; }
-.go strong { display: block; color: var(--tone, var(--rp-ink)); }
+/* A row has one line for its name; the row that is open shows all of it. */
+.go strong { display: block; overflow: hidden; color: var(--tone, var(--rp-ink)); text-overflow: ellipsis; white-space: nowrap; }
+.current .go strong { white-space: normal; }
 
 .go:hover strong,
 .rowLink:hover strong {
@@ -318,8 +320,8 @@
   white-space: nowrap;
 }
 
-/* The excerpt ends where the change's number begins above it. */
-.preview {
+/* The excerpt ends where the change's number begins above it, whatever the page around the window says of its paragraphs. */
+.entry .preview {
   margin: 2px 28px 0 0;
   overflow: hidden;
   color: var(--rp-ink);
@@ -388,8 +390,8 @@
 
 .removedWord { color: var(--rp-k-delete); text-decoration: line-through; }
 
-.word.here,
-.word.removedWord.here { background: var(--rp-ink); color: var(--rp-bg); }
+/* The words of the change shown stand on the quiet ground of the list; their own colour and line stay. */
+.word.here { background: var(--rp-hover); }
 
 /* The rows of the sessions and of the marks: number or icon, name, count, and what is said under them. */
 .row {

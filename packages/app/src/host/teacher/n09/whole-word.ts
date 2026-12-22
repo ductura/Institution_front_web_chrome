@@ -1,15 +1,12 @@
 /**
  * The mark of a change always covers whole words (decision of 22 December 2026): a letter put into "odluk." is shown as the
  * word it made, on the paper and in the list. Presentation only: the record, its counts and the order of its changes stay as
- * they are, and the caret stays where the change ended.
+ * they are. The caret stands after the mark, as it always has.
  */
 import { editOf, type ParagraphEdit } from "@/components/replay/replay-view";
 
 import type { ChangeGroup } from "./panel-model";
 import type { Histories } from "./video";
-
-/** `caret`: where the change itself ended, as a place in the text after it, when the mark reaches further than the change. */
-export type ShownEdit = ParagraphEdit & { caret?: number };
 
 const LETTER = /[\p{L}\p{M}\p{N}]/u;
 const HYPHEN = /[-‐‑]/;
@@ -23,7 +20,7 @@ function inside(chars: readonly string[], i: number): boolean {
 }
 
 /** The edit of a paragraph widened to whole words. `after` is the text the edit is placed in. */
-export function wholeWords(after: string, edit: ParagraphEdit): ShownEdit & { left: string } {
+export function wholeWords(after: string, edit: ParagraphEdit): ParagraphEdit & { left: string } {
   const now = [...after];
   const removed = [...edit.removed];
   const inserted = [...edit.inserted];
@@ -39,7 +36,6 @@ export function wholeWords(after: string, edit: ParagraphEdit): ShownEdit & { le
       if (at === 0 || chars[at - 1] !== chars[at - 1 + size]) break;
     }
   }
-  const caret = edit.start + inserted.length;
   let wasTo = from + removed.length;
   let nowTo = from + inserted.length;
   while (inside(was, from) || inside(now, from)) from--;
@@ -51,7 +47,6 @@ export function wholeWords(after: string, edit: ParagraphEdit): ShownEdit & { le
     inserted: inserted.length === 0 ? "" : kept,
     // What is left of the words a deletion went into; nothing when whole words were taken out.
     left: inserted.length === 0 ? kept : "",
-    ...(caret === (inserted.length === 0 ? from : nowTo) ? {} : { caret }),
   };
 }
 
