@@ -9,8 +9,8 @@ import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { AnnouncementList, type AnnouncementsReader } from "../../../student/courses/AnnouncementList";
-import { MAX_BODY, MAX_TITLE } from "../../../student/courses/announcements";
-import { EMPTY_DRAFT, problemOf, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
+import { MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
+import { EMPTY_DRAFT, problemOf, releasePosted, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
 import { newAnnouncementText as t } from "./messages.hr";
 import ui from "./CourseAnnouncements.module.css";
 
@@ -63,6 +63,12 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
   const [signedOut, setSignedOut] = useState(false);
   const [version, setVersion] = useState(0);
   const live = useRef(true);
+  // Which announcements the list has shown; undefined while nothing was read, so nothing is claimed about repeats.
+  const shownIds = useRef<ReadonlySet<string> | undefined>(undefined);
+  const noteShown = useCallback((announcements: readonly Announcement[]) => {
+    releasePosted(courseId, announcements);
+    shownIds.current = new Set([...(shownIds.current ?? []), ...announcements.map((a) => a.announcementId)]);
+  }, [courseId]);
   const opener = useRef<HTMLButtonElement>(null);
   const id = useId();
   const surface = useRef<HTMLElement>(null);
@@ -134,7 +140,7 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     if (busy || groupPageBlocked || missingTarget) return;
     setBusy(true);
     onBusyChange?.(true);
-    const outcome = await port.post(courseId, effective).catch(() => ({ kind: "unknown" } as const));
+    const outcome = await port.post(courseId, effective, shownIds.current).catch(() => ({ kind: "unknown" } as const));
     if (!live.current) return;
     setBusy(false);
     onBusyChange?.(false);
@@ -144,10 +150,10 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
       setVersion((n) => n + 1);
     } else if (outcome.kind === "signedOut") {
       setSignedOut(true);
-      setNote({ tone: "alert", bold: t.signedOut, rest: null });
-    } else if (outcome.kind === "forbidden") setNote({ tone: "alert", bold: t.forbidden, rest: null });
-    else if (outcome.kind === "notFound") setNote({ tone: "alert", bold: t.notFound, rest: null });
-    else if (outcome.kind === "invalid") { setNote({ tone: "alert", bold: t.invalid, rest: null }); setPreviewing(false); }
+      setNote({ tone: "alert", bold: t.signedOut, rest: outcome.unconfirmed ? t.signedOutUnknownRest : null });
+    } else if (outcome.kind === "forbidden") setNote({ tone: "alert", bold: t.forbidden, rest: outcome.unconfirmed ? t.forbiddenUnknownRest : null });
+    else if (outcome.kind === "notFound") setNote({ tone: "alert", bold: t.notFound, rest: outcome.unconfirmed ? t.forbiddenUnknownRest : null });
+    else if (outcome.kind === "invalid") { setNote({ tone: "alert", bold: t.invalid, rest: outcome.unconfirmed ? t.forbiddenUnknownRest : null }); setPreviewing(false); }
     else { setNote({ tone: "alert", bold: t.unknown, rest: t.unknownRest }); setVersion((n) => n + 1); }
   }, [busy, courseId, effective, groupPageBlocked, missingTarget, port, onBusyChange]);
 
@@ -224,7 +230,7 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
         </Dialog>
       )}
       {!closeComposer && !groupPageBlocked && <AnnouncementList role="teacher" courseId={courseId} groupNames={groupNames} onlyGroupId={fixed?.id ?? null}
-        version={version} {...(read === undefined ? {} : { read })} onSignedOut={() => setSignedOut(true)} />}
+        version={version} {...(read === undefined ? {} : { read })} onSignedOut={() => setSignedOut(true)} onShown={noteShown} />}
     </section>
   );
 }

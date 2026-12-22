@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { api, lift } = vi.hoisted(() => ({ api: vi.fn(), lift: { fail: false } }));
 vi.mock("../../../../../../../src/client/api", async (original) => ({ ...(await original<object>()), createApi: () => (...args: unknown[]) => { if (lift.fail) throw new Error("mreža"); return api(...args); } }));
-import { bodyOf, EMPTY_DRAFT, problemOf, serverPort, sortedGroups } from "./model";
+import { bodyOf, EMPTY_DRAFT, problemOf, releasePosted, serverPort, sortedGroups } from "./model";
 
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e10";
 const GROUP = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e11";
@@ -66,6 +66,15 @@ describe("serverPort.post", () => {
     api.mockResolvedValue({ ok: false, status });
     expect((await serverPort.post(COURSE, draft)).kind).toBe(kind);
   });
+  it.each([[401, "signedOut"], [403, "forbidden"], [404, "notFound"], [413, "invalid"], [422, "invalid"]])("status %i after an unproven answer is marked", async (status, kind) => {
+    const text = { ...draft, title: `Nepoznat ishod ${status}` };
+    api.mockResolvedValue({ ok: false, status });
+    expect(await serverPort.post(COURSE, text)).toEqual({ kind });
+    api.mockResolvedValue({ ok: false, status: 503 });
+    await serverPort.post(COURSE, text);
+    api.mockResolvedValue({ ok: false, status });
+    expect(await serverPort.post(COURSE, text)).toEqual({ kind, unconfirmed: true });
+  });
   it("the same text repeats its key until the post is proven; another text or group takes a new one", async () => {
     const keyOf = async (over: Partial<typeof draft>, answer: unknown) => {
       api.mockReset().mockResolvedValue(answer);
@@ -79,6 +88,27 @@ describe("serverPort.post", () => {
     const next = await keyOf({}, { ok: false, status: 503 });
     expect(next).not.toBe(first);
     expect(await keyOf({ groupId: GROUP }, { ok: false, status: 503 })).not.toBe(next);
+  });
+  it("an answer about a notice already on the list is a repeat: the notice goes once more, with a new key", async () => {
+    const second = { ...ROW, announcementId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e02" };
+    api.mockReset().mockResolvedValueOnce({ ok: true, status: 201, body: { announcement: ROW } }).mockResolvedValueOnce({ ok: true, status: 201, body: { announcement: second } });
+    expect(await serverPort.post(COURSE, draft, new Set([ROW.announcementId]))).toMatchObject({ kind: "posted", announcement: { announcementId: second.announcementId } });
+    const [one, two] = api.mock.calls.map((c) => (c[1] as { body: { requestKey: string } }).body.requestKey);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(two).not.toBe(one);
+  });
+  it("a lost notice that the list shows is settled, one that is not there keeps its key", async () => {
+    const same = { ...draft, title: "Izgubljena" };
+    const key = async () => {
+      api.mockReset().mockResolvedValue({ ok: false, status: 503 });
+      await serverPort.post(COURSE, same, new Set());
+      return (api.mock.calls[0]![1] as { body: { requestKey: string } }).body.requestKey;
+    };
+    const first = await key();
+    releasePosted(COURSE, [ROW as never]);
+    expect(await key()).toBe(first);
+    releasePosted(COURSE, [{ ...ROW, title: "Izgubljena" } as never]);
+    expect(await key()).not.toBe(first);
   });
   it("a throw is unknown", async () => {
     lift.fail = true;

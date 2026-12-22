@@ -45,5 +45,8 @@ export const newAnnouncementText = {
   notFound: "Kolegij ili grupa nije pronađena.",
   unknown: "Nije potvrđeno je li objava poslana.",
   unknownRest: "Provjerite popis ranijih objava prije nego što je pošaljete ponovno.",
+  // After an attempt whose answer was lost, beside `signedOut` and `forbidden`.
+  signedOutUnknownRest: "Nije poznato je li objava poslana; nakon prijave provjerite popis ranijih objava prije ponovnog slanja.",
+  forbiddenUnknownRest: "Nije poznato je li objava prije toga poslana; provjerite popis ranijih objava.",
   check: "Provjeri popis",
 } as const;

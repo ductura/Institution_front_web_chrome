@@ -533,4 +533,10 @@ export const actionsEn: ActionsText = {
     tooLarge: "The change was not applied. The content is too large.",
     tooMany: "The change was not applied. Too many requests in a short time. Try again a little later.",
   },
+  afterUnknown: {
+    signedOut: "Your sign-in has expired. Sign in again. It is not known whether the change was saved on the server; after you sign in, check before you send it again.",
+    secondFactor: "Confirm your sign-in with the second step. It is not known whether the change was saved on the server; after you confirm, check before you send it again.",
+    denied: "You do not have the right to this action. It is not known whether the change was saved on the server before that; check the state before you send it again.",
+    other: "The request was not accepted. It is not known whether the change was saved on the server before that; check the state before you send it again.",
+  },
 };
