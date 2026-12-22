@@ -40,7 +40,7 @@ export const repositoryHr = {
   howTitle: "Kako predati u Dabar ili ZIR fakulteta",
   how: [
     "Prijavite se u repozitorij svoje ustanove (Dabar ili ZIR fakulteta) svojim AAI@EduHr računom.",
-    "Započnite novu predaju za završni ili diplomski rad i prepišite metapodatke iz preuzete datoteke.",
+    "Započnite novu predaju za završni ili diplomski rad i unesite metapodatke iz preuzete datoteke.",
     "Priložite preuzeti PDF i odaberite isti pristup (licencu ili embargo) koji ste ovdje odabrali.",
     "Potvrdite predaju. Ako repozitorij traži potpis mentora ili referade, javite se njima.",
   ],

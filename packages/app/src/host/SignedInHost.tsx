@@ -43,7 +43,8 @@ import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
 import { startRedirect } from "./shell/start-page";
 import { useStartPage } from "./shell/use-start-page";
-import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
+import { PageCover } from "./auth/PageCover";
+import { useSecondFactorGate } from "./auth/SecondFactorGate";
 import { useActiveSpace } from "./shell/active-space/use-active-space";
 import { SpaceSwitch } from "./shell/active-space/SpaceSwitch";
 
@@ -107,7 +108,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const standalone = withoutShell(screenRoute, frameRole);
   const face = useOwnFace(signedIn !== null && !standalone);
   // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
-  const secondFactor = useSecondFactorGate(signedIn !== null);
+  const secondFactor = useSecondFactorGate(owner ?? null, undefined, load);
   useRememberWorkspace(visits, role === "student" && resolved?.kind === "page" && secondFactor.gate === "pass" ? screenRoute : null);
 
   // The saved interface language (D-70) is read once the person is signed in.
@@ -148,9 +149,11 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   }
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
   if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
-  if (secondFactor.gate !== "pass") return <SecondFactorScreen gate={secondFactor.gate} recheck={secondFactor.recheck} />;
+  const { gate, shown, checking, recheck } = secondFactor;
+  // ARH-W1: every page below stands under the confirmation; another person starts with a page of their own.
+  const cover = (body: ReactNode) => <PageCover key={owner} gate={gate} shown={shown} checking={checking} recheck={recheck}>{body}</PageCover>;
   // A shelled public page ("Kako Ductura radi") stays open to a person without a role.
-  if (!keepsSignIn && isUnconfirmed(session)) return <NoRoleScreen onEnrolled={load} />;
+  if (!keepsSignIn && isUnconfirmed(session)) return cover(<NoRoleScreen onEnrolled={load} />);
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side
@@ -220,10 +223,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   if (resolved.kind === "notFound") {
     // Figma 7. 12.: the page that is not found stands alone, without a bar, like the other public pages.
-    return <ErrorScreen title={t.errorPage.notFoundTitle} body={t.errorPage.notFoundBody} />;
+    return cover(<ErrorScreen title={t.errorPage.notFoundTitle} body={t.errorPage.notFoundBody} />);
   }
   if (resolved.kind === "noRole") {
-    return shell(undefined, <section className="card"><h1>{t.home.welcome}</h1><p className="note">{hostText.noRole}</p></section>);
+    return cover(shell(undefined, <section className="card"><h1>{t.home.welcome}</h1><p className="note">{hostText.noRole}</p></section>));
   }
   const { page } = resolved;
   // Only a signed-in student's own workspace needs a byline. Keep it in memory.
@@ -232,19 +235,19 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // VIZ-CSS: the frame of each screen is the prototype's (ljuska-po-ekranu.ts). VIZ-S3 (S: E-7):
   // the student's workspace has `shell: 'none'`: the page is the whole window, with its own top bar and status bar.
   if (standalone) {
-    return (
+    return cover(
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
         <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext></StudentToasts>
-      </EditorSignOutSlot>
+      </EditorSignOutSlot>,
     );
   }
-  return (
+  return cover(
     <ReturnContext value={visits}>
       <PinsProvider storeKey={pinsStore}>
         {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
       </PinsProvider>
-    </ReturnContext>
+    </ReturnContext>,
   );
 }

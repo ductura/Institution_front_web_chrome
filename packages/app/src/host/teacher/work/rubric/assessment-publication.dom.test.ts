@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { shownFixture } from "../shown-submission.fixture";
 import { RubricMarks } from "./RubricMarks";
 import type { Call } from "./port";
 
@@ -32,7 +33,7 @@ describe("AssessmentPublication", () => {
   const mount = async (call: Call) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(RubricMarks, { documentId: "d1", call })));
+    act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission: shownFixture() })));
     await settle();
     return host;
   };
