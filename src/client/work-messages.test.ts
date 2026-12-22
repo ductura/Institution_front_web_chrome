@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 
 import { createApi } from "./api";
-import { sendWorkMessage } from "./work-messages";
+import { sendWorkMessage, settleShownMessages } from "./work-messages";
 
 const DOC = "00000000-0000-4000-8000-0000000000d1";
 const OTHER_DOC = "00000000-0000-4000-8000-0000000000d2";
@@ -31,4 +31,14 @@ it("a 422 is final: the same text goes out with a new key", async () => {
   const first = await sent(DOC, "Treća poruka.", 503);
   expect(await sent(DOC, "Treća poruka.", 422)).toEqual(first);
   expect((await sent(DOC, "Treća poruka.", 503)).requestKey).not.toBe(first.requestKey);
+});
+
+it("a lost message that the list shows is settled; one that was there before, or from the other side, is not", async () => {
+  const message = (id: string, senderRole: "student" | "teacher") => ({ id, senderRole, text: "Da", createdAt: "2026-10-01T10:00:00Z" });
+  const lost = createApi({ baseUrl: "https://app.test", fetchImpl: (async () => { throw new TypeError("lost"); }) as typeof fetch });
+  await Promise.resolve(sendWorkMessage(DOC, "Da", lost, [message("old", "student")])).catch(() => undefined);
+  expect(settleShownMessages(DOC, [message("old", "student"), message("theirs", "teacher")], "student")).toEqual([]);
+  expect(settleShownMessages(OTHER_DOC, [message("new", "student")], "student")).toEqual([]);
+  expect(settleShownMessages(DOC, [message("old", "student"), message("new", "student")], "student")).toEqual(["Da"]);
+  expect(settleShownMessages(DOC, [message("new", "student")], "student")).toEqual([]);
 });
