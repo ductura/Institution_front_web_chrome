@@ -118,7 +118,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   ],
   "teacher/assignment-card/TeacherDashboard.tsx": ["student/home/format"],
   "teacher/assignment-facts/AssignmentFacts.tsx": ["student/home/TasksDesk.module.css"],
-  "teacher/comment-bank-page/BankPage.tsx": ["student/home/format"],
   "teacher/first-visit/FirstVisit.dom.test.ts": ["student/home/stored"],
   "teacher/first-visit/FirstVisit.tsx": ["student/home/stored"],
   "teacher/mentorships/mentorship-texts.test.ts": ["student/mentorship-request/messages.hr"],
