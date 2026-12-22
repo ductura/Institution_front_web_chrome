@@ -184,16 +184,14 @@ describe("the teacher's direct edits in the student's editor", () => {
     expect(run.applied).toEqual([]);
   });
 
-  it("does not name an edit the student then accepted by hand, and reads the list again when its text enters", async () => {
+  it("does not name an edit the student then accepted by hand", async () => {
     const run = start([edit(1, "u gradu", "u velikom gradu")], { answer: () => "unavailable" });
     await wait(WRITING_PAUSE_MS);
     run.decide(true);
     run.server[0] = { ...run.server[0]!, state: "accepted" };
     run.list();
     expect(run.lost()).toEqual([]);
-    const before = run.log.length;
     editor.view.dispatch(acceptanceTransaction(editor.state, planAcceptance(editor.state.doc, run.server[0]!)!, id(1)));
-    expect(run.log.slice(before)).toEqual(["list"]);
     run.decide(false);
     run.list();
     expect(run.lost()).toEqual([]);
@@ -205,7 +203,7 @@ describe("the teacher's direct edits in the student's editor", () => {
     expect(again.lost()).toEqual([]);
   });
 
-  it("still names an edit accepted by hand whose text never entered", async () => {
+  it("still names an edit accepted by hand whose text never entered, until it does", async () => {
     const run = start([edit(1, "u gradu", "u velikom gradu")], { answer: () => "unavailable" });
     await wait(WRITING_PAUSE_MS);
     run.decide(true);
@@ -213,6 +211,11 @@ describe("the teacher's direct edits in the student's editor", () => {
     run.decide(false);
     run.list();
     expect(run.lost().map((s) => s.id)).toEqual([id(1)]);
+    // A card not read since still offers it: once its text enters, the list is read again by itself.
+    const before = run.log.length;
+    editor.view.dispatch(acceptanceTransaction(editor.state, planAcceptance(editor.state.doc, run.server[0]!)!, id(1)));
+    expect(run.log.slice(before)).toEqual(["list"]);
+    expect(run.lost()).toEqual([]);
   });
 
   it("tries again after an attempt stopped between the permission and the sending", async () => {

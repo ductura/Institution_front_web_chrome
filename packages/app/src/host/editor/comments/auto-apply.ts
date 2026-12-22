@@ -92,7 +92,6 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
   const writing = watchWriting(editor);
   let rows: readonly Suggestion[] = [];
   let missing: readonly Suggestion[] = [];
-  let applying: string | null = null;
   let running = false;
   let stopped = false;
   let retryAt = 0;
@@ -113,10 +112,10 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
     return !stopped;
   }
 
-  // An edit accepted by hand entered the text: what the last list said of it no longer holds.
+  // An edit named as missing entered the text after all, accepted by hand on its comment: the list is read again.
   const byHand = (event: AcceptEvent) => {
     const id = enteredId(event);
-    if (id !== undefined && id !== applying) deps.refresh();
+    if (missing.some((s) => s.id === id)) deps.refresh();
   };
   editor.on("transaction", byHand);
 
@@ -132,9 +131,8 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
       if (!free()) { refused = "busy"; return false; }
       return true;
     };
-    applying = s.id;
     let out: ActionOutcome;
-    try { out = await deps.accept(s, allow, () => { sent.set(s.id, "sending"); }); } catch { out = "unavailable"; } finally { applying = null; }
+    try { out = await deps.accept(s, allow, () => { sent.set(s.id, "sending"); }); } catch { out = "unavailable"; }
     if (sent.has(s.id)) {
       failures = 0;
       if (sent.get(s.id) === "applied") deps.onApplied(out === "ok" ? "ok" : "pending");
