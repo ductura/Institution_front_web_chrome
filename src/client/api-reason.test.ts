@@ -1,12 +1,14 @@
 // ARH-W1: the reason of a 403 reaches the caller, and a missing second factor is announced to the shell.
 import { describe, expect, it, vi } from "vitest";
+import openapi from "@ductura/contracts/openapi/v1.json" with { type: "json" };
 import { createApi, type ApiOperationId } from "./api";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import { onSecondFactorAsked } from "./second-factor-signal";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const PACKAGE_ROUTE = "profile.me.get";
-const EXTRACT_ROUTE = "institution.thesis-forms.get";
+// Not in the package, so its answer is read by callMigrationRoute and not by the package's client.
+const EXTRACT_ROUTE = "profile.isvu-sync.get";
 
 async function answered(id: ApiOperationId, status: number, body: unknown) {
   const heard = vi.fn();
@@ -18,6 +20,10 @@ async function answered(id: ApiOperationId, status: number, body: unknown) {
 }
 
 describe("the reason of a 403", () => {
+  it("is tested on one route of the package and one outside it", () => {
+    const inPackage = JSON.stringify(openapi);
+    expect([PACKAGE_ROUTE, EXTRACT_ROUTE].map((id) => inPackage.includes(`"operationId":"${id}"`))).toEqual([true, false]);
+  });
   for (const id of [PACKAGE_ROUTE, EXTRACT_ROUTE] as const) {
     it(`${id}: keeps it next to the code and announces a missing second factor once`, async () => {
       for (const reason of ["second_factor_required", "second_factor_enrolment_required"]) {

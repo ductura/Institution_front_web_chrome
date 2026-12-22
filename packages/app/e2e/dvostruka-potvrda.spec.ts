@@ -115,7 +115,8 @@ test("a locked second factor says so, with no code field, and sign-out stays", a
 });
 
 // ARH-W1: the server asks for the second factor in the middle of the work (403 with `reason`). The session was confirmed
-// when the page opened; one refused action leads to the code screen instead of "no right", and nothing asks in a loop.
+// when the page opened; one refused request leads to the code over the page instead of "no right". The page stays under it
+// with what was typed, the refused request goes once more after the confirmation, and nothing asks in a loop.
 const REFUSED = { status: 403, json: { code: "forbidden", reason: "second_factor_required" } };
 const TEACHER = { personId: "33333333-3333-4333-8333-333333333333", name: { givenName: "Ana", familyName: "Ogledna" }, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false };
 const COURSE = { courseId: "11111111-1111-4111-8111-111111111111", name: "Ogledni seminar", students: 3, holder: { personId: TEACHER.personId, name: TEACHER.name }, team: [], groups: [] };
@@ -123,7 +124,7 @@ const COURSE = { courseId: "11111111-1111-4111-8111-111111111111", name: "Ogledn
 /** The course page of the administrator, whose session can lose its confirmation; `asked` holds every request to the server. */
 async function fakeCourses(page: Page) {
   const state: State = { required: true, totp: "active", webauthn: false, confirmed: true, recoveryCodesLeft: 9, locked: false };
-  const server = { state, verified: true, refuseReads: false, asked: [] as string[], posts: 0 };
+  const server = { state, verified: true, refuseAll: false, asked: [] as string[], posts: 0 };
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
     if (pathname.includes("/api/v1/")) server.asked.push(`${request.method()} ${pathname.split("/api/v1/")[1]}`);
@@ -140,20 +141,28 @@ async function fakeCourses(page: Page) {
   await page.route("**/api/v1/institution/admin/courses**", (route) => {
     if (route.request().method() === "POST") {
       server.posts += 1;
-      state.confirmed = false;
-      return route.fulfill(REFUSED);
+      if (server.posts === 1) state.confirmed = false;
+      if (!state.confirmed || server.refuseAll) return route.fulfill(REFUSED);
+      return route.fulfill({ json: { id: "66666666-6666-4666-8666-666666666666", groups: [] } });
     }
-    if (server.refuseReads) return route.fulfill(REFUSED);
     return route.fulfill({ json: { academicYear: "2026/2027", courses: [COURSE] } });
   });
+  // The bell of the page: it asks by itself, also while the person is typing.
+  await page.route("**/api/v1/notifications**", (route) => route.fulfill(state.confirmed ? { status: 503, json: { code: "unavailable" } } : REFUSED));
   return server;
 }
+
+const NAME = "Naziv koji je osoba upisala";
+/** The confirmation over the page; the page under it is hidden, so by role only the cover is found. */
+const cover = (page: Page) => page.getByRole("dialog", { name: "Dvostruka potvrda" });
 
 /** Opens the page and sends the one action the server refuses for the missing factor. */
 async function loseTheFactor(page: Page) {
   await page.goto("/aplikacija/ustanova/kolegiji");
   await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Izradi kolegij" }).click();
+  const own = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
+  await own.getByLabel("Naziv kolegija").fill(NAME);
+  await own.getByRole("button", { name: "Izradi kolegij" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dvostruka potvrda");
 }
 
@@ -179,17 +188,54 @@ test("a 403 for the missing factor in the middle of the work leads to the code, 
   const server = await fakeCourses(page);
   await loseTheFactor(page);
   await expect(page.getByText("Kolegij može izraditi samo administrator ustanove.")).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator("#main")).toBeFocused();
+  // The dialog of the page was open and stays under the confirmation, out of reach.
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(cover(page).getByRole("main")).toBeFocused();
+  await expect(page.getByLabel("Naziv kolegija").last()).toBeHidden();
   expect(await serious(page)).toEqual([]);
   await expectQuiet(page, server.asked);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(cover(page)).toBeVisible();
 
+  // Until the confirmation the refused action waits; after it the server gets the same action once more.
+  expect(server.posts).toBe(1);
   await giveCode(page, RIGHT);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji");
-  await expect(page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true })).toBeVisible();
-  // The refused action is never sent again by itself.
-  expect(server.posts).toBe(1);
+  await expect(page.getByText(`Kolegij „${NAME}” je izrađen`)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectQuiet(page, server.asked);
+  expect(server.posts).toBe(2);
+});
+
+test("a 403 for a request the page sends by itself takes nothing the person has typed", async ({ page }) => {
+  const server = await fakeCourses(page);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  await page.getByRole("button", { name: "Novi kolegij", exact: true }).click();
+  const field = page.getByLabel("Naziv kolegija");
+  await field.fill(NAME);
+  await expectQuiet(page, server.asked);
+
+  server.state.confirmed = false;
+  const from = server.asked.length;
+  // Back in the tab, the bell reads at once.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(cover(page)).toBeVisible();
+  await expect(field).toBeHidden();
+  await expect(field).toHaveValue(NAME);
+  await giveCode(page, "000000");
+  await expect(page.getByText("Kod nije prihvaćen. Provjerite ga i upišite ponovno.")).toHaveAttribute("role", "alert");
+  await expect(field).toHaveValue(NAME);
+  await expectQuiet(page, server.asked);
+  await giveCode(page, RIGHT);
+  await expect(cover(page)).toHaveCount(0);
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue(NAME);
+  await expect(field).toBeFocused();
+  await expectQuiet(page, server.asked);
+  // The page was never loaded again.
+  expect(server.asked.slice(from).filter((request) => request.includes("institution/"))).toEqual([]);
+  expect(server.posts).toBe(0);
 });
 
 test("a confirmation that does not succeed stays on the code screen and asks nothing in a loop", async ({ page }) => {
@@ -216,19 +262,27 @@ test("a confirmation that does not succeed stays on the code screen and asks not
   expect(server.posts).toBe(1);
 });
 
-test("a server that keeps refusing a confirmed session does not make the page load over and over", async ({ page }) => {
+test("a server that keeps refusing a confirmed session does not make the page ask over and over", async ({ page }) => {
   const server = await fakeCourses(page);
   await loseTheFactor(page);
   await expectQuiet(page, server.asked);
-  server.refuseReads = true;
-  const from = server.asked.length;
+  server.refuseAll = true;
+  let from = server.asked.length;
   await giveCode(page, RIGHT);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji");
+  // The second refusal is the answer of the action: its own dialog is back over the page, with what was typed.
+  const own = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
+  await expect(own).toBeVisible();
+  await expect(cover(page)).toHaveCount(0);
+  await expect(own.getByLabel("Naziv kolegija")).toHaveValue(NAME);
   await expectQuiet(page, server.asked);
-  // The page reads its courses once; the state is read after the code and once more after the refusal, and the page stays.
-  const after = server.asked.slice(from);
-  expect(after.filter((request) => request === "GET institution/admin/courses")).toHaveLength(1);
-  expect(after.filter((request) => request === "GET auth/second-factor")).toHaveLength(2);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji");
-  expect(server.posts).toBe(1);
+  const pageAsked = (requests: string[]) => requests.filter((request) => !request.includes("notifications"));
+  expect(pageAsked(server.asked.slice(from))).toEqual(["POST auth/totp/verify", "GET auth/second-factor", "POST institution/admin/courses"]);
+
+  // Pressed again: the state says the session is confirmed, so the action goes once more and the page stays.
+  from = server.asked.length;
+  await own.getByRole("button", { name: "Izradi kolegij" }).click();
+  await expect.poll(() => server.posts).toBe(4);
+  await expectQuiet(page, server.asked);
+  expect(pageAsked(server.asked.slice(from))).toEqual(["POST institution/admin/courses", "GET auth/second-factor", "POST institution/admin/courses"]);
+  await expect(own.getByLabel("Naziv kolegija")).toHaveValue(NAME);
 });
