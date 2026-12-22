@@ -3,10 +3,10 @@
 // version; one refresh reads the declaration once for both, so both show the same version and
 // neither writes on a version the other has already replaced (no 409 between them).
 //
-// F4-PRE-R02: the step reads the student's Asistent conversations and attaches them on declaration-v2
-// (Institution_server#890). The extract has student.declaration-second.*, so every read and write of the
-// step goes through v2, and each write keeps the attachments the server holds (the v1 draft builder sends
-// none). Only a client that rejects v2 without a request (client_rejected) falls back to v1 and offers no
+// F4-PRE-R02: the step reads the student's Asistent conversations and attaches them on declaration-v3
+// (Institution_server#890). The extract has student.declaration-third.*, so every read and write of the
+// step goes through v3, and each write keeps the attachments the server holds (the v1 draft builder sends
+// none). Only a client that rejects v3 without a request (client_rejected) falls back to v1 and offers no
 // attaching.
 import { createApi, type ApiOperationId, type Input } from "../../../../../../../src/client/api.ts";
 import { secondCall } from "./second-call";
@@ -69,12 +69,12 @@ type StepInput = { readonly params: { readonly assignmentId: string }; readonly 
 
 /** The step's ports over `call` (createApi by default). */
 export function createStepPorts(call: Call = createApi()): StepPorts {
-  // The v2 operations go through the narrow SecondCall shape of declaration-attachments.
+  // The v3 operations go through the narrow SecondCall shape of declaration-attachments.
   const second = secondCall(call);
-  // Whether the client knows declaration-v2: unknown until the first read tries it. Since WEB-IZJAVA-V2
+  // Whether the client knows declaration-v3: unknown until the first read tries it. Since WEB-IZJAVA-V2
   // the extract has it, so `unsupported` is only a stale extract: the step then says unavailable.
   let onSecond: boolean | null = null;
-  // The refs the server holds, by assignment, from the last v2 answer.
+  // The refs the server holds, by assignment, from the last v3 answer.
   const refs = new Map<string, readonly ConversationRef[]>();
   // The refs the next write sends instead of the held ones (attaching), and only that write.
   let pending: readonly ConversationRef[] | null = null;
@@ -96,7 +96,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
       }
       onSecond = false;
     }
-    // A stale extract without declaration-v2: nothing is sent, the step says it cannot read.
+    // A stale extract without declaration-v3: nothing is sent, the step says it cannot read.
     return { ok: false, status: 0, code: "unsupported" };
   }
 
@@ -105,7 +105,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     const assignmentId = input.params.assignmentId;
     const body = input.body as { readonly ai: Record<string, unknown> };
     const attachments = pending ?? refs.get(assignmentId) ?? [];
-    const answer = await second("student.declaration-second.put", { ...input, query: undefined, body: { ...body, ai: { ...body.ai, attachments } } });
+    const answer = await second("student.declaration-third.put", { ...input, query: undefined, body: { ...body, ai: { ...body.ai, attachments } } });
     if (answer.ok) refs.set(assignmentId, attachments);
     return answer as Answer;
   }

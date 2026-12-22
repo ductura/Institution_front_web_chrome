@@ -56,7 +56,7 @@ async function fakeServer(page: Page) {
         { kind: "assistant_match", percent: 4, characters: 120, changes: 4 }, { kind: "imported_file", percent: 0, characters: 0, changes: 0 },
         { kind: "pasted_known", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_unknown", percent: 10, characters: 300, changes: 6 },
       ], basis: { characters: 3000, changes: 30 } } });
-      case `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/declaration-v2`:
+      case `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/declaration-v3`:
         return route.fulfill({ json: { state: "none", payload: null, declarationSha256: null } });
       // NF5-Q4-RITAM-PREGLED: invented bursts, as work.input-rhythm.get gives them.
       case `/api/v1/works/${documentId}/input-rhythm`: return route.fulfill({ json: { bursts: [
@@ -171,7 +171,7 @@ for (const [width, tab, label] of [[320, "izjava", t.tabDeclaration], [1440, "po
     const reads: string[] = [];
     page.on("request", req => {
       const path = new URL(req.url()).pathname;
-      if (/\/(declaration-v2|origin-composition|process-summary|origin-thresholds|assistant-match)$/.test(path)) reads.push(path);
+      if (/\/(declaration-v3|origin-composition|process-summary|origin-thresholds|assistant-match)$/.test(path)) reads.push(path);
     });
     let state: "nije_predano" | "predano" | "ceka" = "nije_predano";
     let confirmed = false;
