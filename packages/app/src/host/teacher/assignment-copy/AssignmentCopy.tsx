@@ -80,13 +80,18 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
   }
 
   async function submit() {
-    if (!courseId || inFlight.current || copy?.kind === "copied" || copy?.kind === "conflict") return;
+    if (!courseId || inFlight.current || copy?.kind === "copied") return;
     inFlight.current = true;
     setPending(true);
     // On an uncertain reply, keep both the target and key across retries and dialog dismissal.
     requestKey.current ??= crypto.randomUUID();
     const result = await copyAssignment(current.assignmentId, courseId, requestKey.current);
-    if (result.kind === "unconfirmed" || result.kind === "conflict") setKeepTarget(true);
+    if (result.kind === "unconfirmed") setKeepTarget(true);
+    if (result.kind === "conflict") {
+      // The server never takes this key again, so the next copy is a new request with a free choice.
+      setKeepTarget(false);
+      requestKey.current = null;
+    }
     setCopy(result);
     setPending(false);
     inFlight.current = false;
@@ -120,7 +125,7 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
           <Button tone="quiet" onClick={close} disabled={pending}>{t.close}</Button>
           {read?.kind === "unavailable" && <Button onClick={loadCourses}>{messagesHr.teacherCourses.retry}</Button>}
           {!done && courses.length > 0 && (
-            <Button className={styles.confirm} onClick={submit} busy={pending} disabled={!courseId || signedOut || copy?.kind === "conflict"}>
+            <Button className={styles.confirm} onClick={submit} busy={pending} disabled={!courseId || signedOut}>
               {pending ? t.pending : copy?.kind === "unconfirmed" ? t.retry : t.confirm}
             </Button>
           )}
