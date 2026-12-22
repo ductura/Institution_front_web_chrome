@@ -11949,6 +11949,59 @@
                                   "properties": {}
                                 }
                               },
+                              "place": {
+                                "description": "ED-OGL-18-MJESTO-SRV: the title or the whole node the thread stands on (collaboration.placed-comment.post), with the quote it had when the comment was written; the client shows the place as changed when the work no longer has that quote there. On the opening comment (position 1), whose anchor is then null. Null on every other comment, on a general comment and on a thread with a text anchor.",
+                                "anyOf": [
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "type": "object",
+                                        "required": [
+                                          "type",
+                                          "quote"
+                                        ],
+                                        "properties": {
+                                          "type": {
+                                            "const": "title",
+                                            "type": "string"
+                                          },
+                                          "quote": {
+                                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,500}(?![\\s\\S])",
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "additionalProperties": false,
+                                        "type": "object",
+                                        "required": [
+                                          "type",
+                                          "nodeId",
+                                          "quote"
+                                        ],
+                                        "properties": {
+                                          "type": {
+                                            "const": "node",
+                                            "type": "string"
+                                          },
+                                          "nodeId": {
+                                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                                            "type": "string"
+                                          },
+                                          "quote": {
+                                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){0,500}(?![\\s\\S])",
+                                            "type": "string"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "suggestion": {
                                 "description": "ED-D-PRIJEDLOG-SRV: the suggestion written with the thread (create with suggestion), on the opening comment (position 1): its id for /api/v1/suggestions/accept and /reject, its text and its state, also after the student owner decided it. It is for the thread's own anchor, not for a further place. Null on every other comment and on a thread without one.",
                                 "anyOf": [
@@ -12145,6 +12198,59 @@
                                   "type": "object",
                                   "properties": {}
                                 }
+                              },
+                              "place": {
+                                "description": "ED-OGL-18-MJESTO-SRV: the title or the whole node the thread stands on (collaboration.placed-comment.post), with the quote it had when the comment was written; the client shows the place as changed when the work no longer has that quote there. On the opening comment (position 1), whose anchor is then null. Null on every other comment, on a general comment and on a thread with a text anchor.",
+                                "anyOf": [
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "type": "object",
+                                        "required": [
+                                          "type",
+                                          "quote"
+                                        ],
+                                        "properties": {
+                                          "type": {
+                                            "const": "title",
+                                            "type": "string"
+                                          },
+                                          "quote": {
+                                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,500}(?![\\s\\S])",
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "additionalProperties": false,
+                                        "type": "object",
+                                        "required": [
+                                          "type",
+                                          "nodeId",
+                                          "quote"
+                                        ],
+                                        "properties": {
+                                          "type": {
+                                            "const": "node",
+                                            "type": "string"
+                                          },
+                                          "nodeId": {
+                                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                                            "type": "string"
+                                          },
+                                          "quote": {
+                                            "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){0,500}(?![\\s\\S])",
+                                            "type": "string"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               },
                               "suggestion": {
                                 "description": "ED-D-PRIJEDLOG-SRV: the suggestion written with the thread (create with suggestion), on the opening comment (position 1): its id for /api/v1/suggestions/accept and /reject, its text and its state, also after the student owner decided it. It is for the thread's own anchor, not for a further place. Null on every other comment and on a thread without one.",
