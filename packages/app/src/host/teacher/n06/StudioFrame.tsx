@@ -1,6 +1,7 @@
 "use client";
 
 import { DucturaMark } from "@ductura/ui";
+import { useRouter } from "next/navigation";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
@@ -66,6 +67,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | "versions" | null>(null);
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
   const [showSubmission, setShowSubmission] = useState(() => typeof window !== "undefined" &&
@@ -240,8 +242,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const studioWindowViews: StudioView[] = ["remarks", ...(submitted ? ["diff" as const] : []), ...(predano ? ["receipt" as const] : [])];
   function openStudioView(view: StudioView) {
     if (view === "remarks") reveal("comments");
-    else if (view === "diff") window.location.assign(workHref + "/usporedba");
-    else if (view === "receipt") window.location.assign(workHref + "/predaja");
+    else if (view === "diff") router.push(workHref + "/usporedba");
+    else if (view === "receipt") router.push(workHref + "/predaja");
   }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
