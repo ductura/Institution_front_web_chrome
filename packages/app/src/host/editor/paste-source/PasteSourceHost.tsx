@@ -73,7 +73,10 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
       });
     };
     const onUpdate = ({ transaction }: { transaction: { docChanged: boolean } }) => {
-      if (transaction.docChanged) setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
+      if (!transaction.docChanged) return;
+      setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
+      // The answer floats over the sheet: the next change of the text takes it away.
+      setNote(null);
     };
     dom.addEventListener("paste", onPaste);
     editor.on("update", onUpdate);

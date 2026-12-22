@@ -64,7 +64,10 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
       });
     };
     const onUpdate = ({ transaction }: { transaction: { docChanged: boolean } }) => {
-      if (transaction.docChanged) setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
+      if (!transaction.docChanged) return;
+      setOffer((o) => (o !== null && editor.state.doc !== o.doc ? null : o));
+      // The answer floats over the sheet: the next change of the text takes it away.
+      setNote(null);
     };
     // Capture: the start of the selection is read before the editor applies the paste.
     dom.addEventListener("paste", onPaste, true);

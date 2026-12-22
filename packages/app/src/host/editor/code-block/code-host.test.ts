@@ -43,6 +43,8 @@ async function render(version: 3 | 4, actions?: CodeBlockActions, content: JSONC
   await act(async () => { root!.render(createElement(Harness)); });
   return { api: () => latest, element };
 }
+/** The editor gives its blocks their ids a moment after it opens; a document compared as a whole must have them already. */
+const created = () => act(async () => { await vi.waitFor(() => expect(JSON.stringify(editor!.getJSON())).not.toContain('"nodeId":null')); });
 const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === label);
 const choose = async (selector: string, value: string, proto: typeof HTMLSelectElement.prototype | typeof HTMLInputElement.prototype) => {
   const el = document.querySelector(selector)!;
@@ -184,6 +186,7 @@ describe("useCodeBlockHost", () => {
   it("redraws the header when the work becomes editable or read-only, with no change to the document", async () => {
     const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
     const head = () => element.querySelector("[data-code-block]")!.firstElementChild!;
+    await created();
     const before = editor!.getJSON();
     await act(async () => { editor!.setEditable(false, false); });
     expect(head().textContent).toBe("Ispis 1.U međuspremnik");
@@ -194,6 +197,7 @@ describe("useCodeBlockHost", () => {
   });
   it("keeps keys pressed on a header button away from the editor's shortcuts", async () => {
     const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    await created();
     const before = editor!.getJSON();
     const naslov = element.querySelector("[data-code-block]")!.firstElementChild!.querySelectorAll("button")[1]!;
     for (const key of ["Enter", "Tab", "Backspace"]) {

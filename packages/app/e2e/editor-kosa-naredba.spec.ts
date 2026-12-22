@@ -117,16 +117,50 @@ test("the lines of a passage from a PDF are joined on the student's click", asyn
   await expect(joined).toContainText("mjesto. Dalje.");
 });
 
-for (const width of [1440, 1250, 1050, 400]) test(`the offers after a paste are on the screen at ${width} px`, async ({ page }) => {
+/** The boxes of the offers and of the line with the caret, the top of the sheet, and whether every button can be hit. */
+const placed = (page: Page) => page.evaluate(async () => {
+  // What is painted: the place is chosen after the layout of the frame the offer appears in, before its paint.
+  for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+  const box = document.querySelector("[data-paste-offers]")!;
+  const range = getSelection()!.getRangeAt(0).cloneRange();
+  const line = range.getClientRects()[0] ?? (range.startContainer as Element).getBoundingClientRect();
+  const { top, bottom, left, right } = box.getBoundingClientRect();
+  const buttons = [...box.querySelectorAll("button")].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { height: r.height, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+  });
+  return { inside: top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth, buttons,
+    covered: line.bottom > top && line.top < bottom, sheet: document.querySelector(".ProseMirror")!.getBoundingClientRect().top };
+});
+
+for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) test(`the offers after a paste are on the screen at ${width} px${low ? ", with the caret low" : ""}`, async ({ page }) => {
   const editor = await newLine(page);
   await page.setViewportSize({ width, height: 900 });
-  await editor.evaluate((el) => {
-    const data = new DataTransfer();
-    data.setData("text/plain", "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo se-\r\nlo, a brašno je u platnenim vrećama nosio na sajam u susjedno\r\nmjesto.");
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  if (low) await editor.evaluate((el) => {
+    let stage = el.parentElement!;
+    while (stage.scrollHeight <= stage.clientHeight || !/auto|scroll/u.test(getComputedStyle(stage).overflowY)) stage = stage.parentElement!;
+    const line = getSelection()!.anchorNode as Element;
+    // The sheet scrolls smoothly by itself; here it must be in place before the paste.
+    stage.scrollBy({ top: line.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + 130, behavior: "instant" });
   });
-  // Without a click: Playwright would scroll the page to a button the student does not see.
-  await expect(page.getByRole("button", { name: "Spoji retke" })).toBeInViewport({ ratio: 1 });
+  const paste = (text: string) => editor.evaluate((el, pasted) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", pasted);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+  // Measured without a click: Playwright would scroll the page to a button the student does not see.
+  const seen = async (buttons: number) => {
+    await expect.poll(async () => (await placed(page)).buttons.length).toBe(buttons);
+    const now = await placed(page);
+    expect(now).toMatchObject({ inside: true, covered: false });
+    for (const button of now.buttons) {
+      expect(button.hit).toBe(true);
+      if (width === 400) expect(button.height).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await paste("Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo se-\r\nlo, a brašno je u platnenim vrećama nosio na sajam u susjedno\r\nmjesto.");
+  await seen(2);
+  expect(await page.locator("[data-paste-offers]").getAttribute("data-at")).toBe(low ? "top" : null);
   // The caret stays in the text. Alt+F10 goes to the tool row, and the offer comes right after its tools.
   await expect(editor).toBeFocused();
   await page.keyboard.press("Alt+F10");
@@ -135,15 +169,14 @@ for (const width of [1440, 1250, 1050, 400]) test(`the offers after a paste are 
   let tabs = 0;
   while (tabs < 12 && !(await join.evaluate((el) => el === document.activeElement))) { await page.keyboard.press("Tab"); tabs++; }
   await expect(join).toBeFocused();
-  // Esc in the text leaves the paste as it is.
-  await editor.focus();
+  // Esc in the text leaves the paste as it is, and the sheet has not moved for the offer. By now the scroll of the
+  // paste itself, to the line with the caret, is over.
+  const open = (await placed(page)).sheet;
+  await editor.evaluate((el) => { (el as HTMLElement).focus({ preventScroll: true }); });
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Spoji retke" })).toHaveCount(0);
-  await editor.evaluate((el) => {
-    const data = new DataTransfer();
-    data.setData("text/plain", "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo selo.");
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  });
-  await expect(page.getByText("Zalijepljeno. Što je ovo?")).toBeInViewport({ ratio: 1 });
+  await expect(join).toHaveCount(0);
+  expect((await placed(page)).sheet).toBe(open);
+  await paste("Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo selo.");
+  await seen(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

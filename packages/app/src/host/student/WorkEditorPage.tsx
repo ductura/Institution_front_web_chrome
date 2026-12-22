@@ -16,7 +16,6 @@ import { appHref } from "../../../../../src/components/shell/nav.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
 import { editorWorkRead, frameFailureOf } from "../../../../../src/components/editor/EditorPage.read.ts";
 import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.tsx";
-import { BelowBar } from "../../../../../src/components/editor/layout-prefs/below-bar.tsx";
 import { browserOfflineDeps, forgetFrame, frameOf, offlineFrame, rememberFrame } from "../../../../../src/components/editor/offline-open.ts";
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
@@ -42,6 +41,7 @@ import { usePageTitle, workTitle } from "../page-title";
 import { ChapterReads, chapterReadsFor } from "../editor/chapter-length/chapter-reads";
 import { EditorSessionControls } from "../editor/save-status/EditorSessionControls";
 import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/AssistantMatchNoticeHost";
+import { PasteOffers } from "../editor/paste-offers/PasteOffers";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
 import { PasteLinesHost } from "../editor/paste-lines/PasteLinesHost";
 import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
@@ -284,15 +284,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} bare />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} />
-              {/* The offers after a paste stand under the tool row: below the shell they were off the screen. */}
-              <BelowBar>
+              <PasteOffers>
                 {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
                 <PasteSourceHost documentId={ctx.documentId} />
                 {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
                 <PasteWhatHost documentId={ctx.documentId} workId={assignmentId} />
                 {/* ED-POB-11: after a passage from a PDF, "Spoji retke" joins its printed lines into paragraphs. */}
                 <PasteLinesHost />
-              </BelowBar></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
+              </PasteOffers></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
             literature={({ documentId }) => <LiteratureList assignmentId={assignmentId}
