@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const id = (n: number) => `7d3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c${String(n).padStart(2, "0")}`;
@@ -15,9 +16,9 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
   { id: id(2), kind: "praise", text: "Jasno izložena teza.", label: null, createdAt: "2026-11-02T10:00:00.000Z" },
 ] as Entry[] } = {}) {
   const held = [...entries];
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/teacher/comment-bank", async (route) => {
     if (route.request().method() === "POST") {

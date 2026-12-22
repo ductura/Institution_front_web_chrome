@@ -15,6 +15,7 @@ import type { BrowserContext } from "@playwright/test";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
+import { me } from "./fixtures/me";
 
 const INSTITUTION = "Ogledni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
@@ -49,7 +50,7 @@ async function fakeStudent(page: Page, context: BrowserContext) {
 
 async function fakeOn(page: Page | BrowserContext, seen: { logout: number }) {
   await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } } }));
+    route.fulfill({ json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } }) }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
