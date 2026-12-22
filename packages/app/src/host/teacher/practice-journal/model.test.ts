@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
-import type { Entry, Placement, Signoff } from "../../student/practice-journal/read";
+import type { Entry, Placement, Signoff } from "../../shared/practice-journal/read";
 import { bulkPreview, checkOpen, checkSign, MAX_LISTED_MISSING, missingDays, placementRows, studentIndex, suggestedThrough, waitingFor } from "./model";
 
 const entry = (id: string, date: string, createdAt = `${date}T10:00:00.000Z`): Entry => ({ entryId: id, date, hours: 1, text: "Ogledni zapis", correctsEntryId: null, createdAt });

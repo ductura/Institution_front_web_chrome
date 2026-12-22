@@ -3,7 +3,7 @@
 // unknown and malformed ids read the same), "signed out" and "unavailable" are states of their own, and a write
 // whose answer was lost is "unknown", never "done".
 import type { createApi } from "@/client/api";
-import { attempt, isNotFound, isSignedOut } from "../../student/peer-review/read";
+import { attempt, isNotFound, isSignedOut } from "../../shared/api-outcome";
 import type { CodeTestsBody, CodeTestsView } from "./model";
 
 type Api = ReturnType<typeof createApi>;
