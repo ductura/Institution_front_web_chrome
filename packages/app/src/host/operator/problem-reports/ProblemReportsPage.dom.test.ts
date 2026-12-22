@@ -11,6 +11,8 @@ import { problemReportsMessages as t } from "./messages.hr";
 import ProblemReportsPage from "./ProblemReportsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -50,6 +52,9 @@ const button = (label: string) => [...host!.querySelectorAll("button")].filter((
 const selects = () => [...host!.querySelectorAll("select")];
 const choose = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };
 const audit = async () => { const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } }); expect(r.violations.map((v) => v.id)).toEqual([]); };
+const click = async (label: string) => { await act(async () => { button(label)[0]!.click(); }); await settle(); };
+/** Opens the question and confirms it. */
+const escalate = async () => { await click(t.escalate); await click(t.confirmConfirm); };
 const ok = (key: string) => key.startsWith("GET") ? Response.json(demo) : Response.json(incident);
 
 describe("Prijave problema: pretinac operatera", () => {
@@ -75,26 +80,57 @@ describe("Prijave problema: pretinac operatera", () => {
     const calls = stub(ok);
     await mount();
     expect(button(t.escalate)).toHaveLength(2);
-    await act(async () => { button(t.escalate)[0]!.click(); });
-    await settle();
+    await click(t.escalate);
+    expect(calls).toEqual(["GET /api/v1/problem-reports"]);
+    expect(text()).toContain(t.confirmTitle);
+    await click(t.confirmCancel);
+    expect(calls).toEqual(["GET /api/v1/problem-reports"]);
+    await escalate();
     expect(calls).toEqual(["GET /api/v1/problem-reports", "POST /api/v1/ops/incidents"]);
     expect(text()).toContain("je eskalirana u incident");
+    expect(document.activeElement?.textContent).toContain("je eskalirana u incident");
     expect(rows()).toBe(3);
   });
 
   it("odbijena i neuspjela eskalacija ne javljaju uspjeh", async () => {
     stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({}, { status: 403 }));
     await mount();
-    await act(async () => { button(t.escalate)[0]!.click(); });
-    await settle();
+    await escalate();
     expect(text()).toContain("Nemate ovlasti za otvaranje incidenta");
     expect(text()).not.toContain("je eskalirana");
     act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
     stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 500 }));
     await mount();
-    await act(async () => { button(t.escalate)[0]!.click(); });
-    await settle();
-    expect(text()).toContain("nije otvoren");
+    await escalate();
+    expect(host!.querySelector("dialog [role='alert']")?.textContent).toContain("Nije potvrđeno je li incident");
+    expect(text()).not.toContain("je eskalirana");
+    expect(text()).not.toContain("nije otvoren");
+  });
+
+  it("nepoznat ishod promjene stanja ne tvrdi da promjene nema; poruka dobiva fokus", async () => {
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({ error: "unavailable" }, { status: 503 }));
+    await mount();
+    await click(t.markResolved);
+    expect(text()).toContain("Nije potvrđeno je li stanje prijave");
+    expect(text()).not.toContain("nije promijenjeno");
+    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+    expect(button(t.markResolved)).toHaveLength(2);
+  });
+
+  it("kad prijave više nema, a popis se ne učita, ostaju ishod i popis", async () => {
+    let reads = 0;
+    stub((key) => key.startsWith("GET")
+      ? (reads++ === 1 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json(demo))
+      : Response.json({ error: "not_found" }, { status: 404 }));
+    await mount();
+    await click(t.markResolved);
+    expect(text()).toContain("više ne postoji");
+    expect(text()).not.toContain("Popis je ponovno učitan");
+    expect(rows()).toBe(3);
+    expect(text()).toContain(t.rereadFailed);
+    await click(t.refresh);
+    expect(text()).not.toContain(t.rereadFailed);
+    expect(rows()).toBe(3);
   });
 
   it("promjena stanja pokazuje novo stanje tek nakon odgovora", async () => {
