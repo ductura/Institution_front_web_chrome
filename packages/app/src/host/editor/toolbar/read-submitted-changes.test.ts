@@ -96,6 +96,13 @@ describe("which submission, and when there is none", () => {
     expect(reads.version).toHaveBeenCalledExactlyOnceWith("d", 7);
   });
 
+  it.each([["after", false], ["before", true]])("names the submission when a point of the same revision is listed %s it", async (_where, first) => {
+    const same = [sent(7), { ...point(7), name: "Moja točka" }];
+    reads.versions.mockResolvedValue({ kind: "ready", versions: [...(first ? same.toReversed() : same), sent(3)] });
+    expect(await readSubmittedChanges(workWith(), "d")).toMatchObject({ kind: "ready", label: "Predaja 2" });
+    expect(reads.version).toHaveBeenCalledExactlyOnceWith("d", 7);
+  });
+
   it("says the work was never sent only when the whole history says so", async () => {
     reads.versions.mockResolvedValue({ kind: "ready", versions: [point(9)] });
     expect(await readSubmittedChanges(workWith(), "d")).toMatchObject({ kind: "notice", unsent: true });
