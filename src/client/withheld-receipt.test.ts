@@ -141,6 +141,16 @@ describe("the teacher's declaration while names are hidden", () => {
     expect(got).not.toHaveProperty("confirmedAt");
   });
 
+  it("names shown in between: the declaration reads as on the first route, with the student's reflection too", async () => {
+    const { body } = fourth("bound-declaration");
+    const first = await read({ "/declaration-v2": { status: 200, body } }).outcome;
+    expect(["confirmed", "no_use"]).toContain(first.kind);
+    for (const reflection of [undefined, null, "Izmišljeni osvrt."]) {
+      const reply = { status: 200, body: { ...body, reflection } };
+      expect(await read({ "/declaration-v2": unavailable, "/declaration-v4": reply }).outcome).toEqual(first);
+    }
+  });
+
   it("without the new route it is as unavailable as before, and any other answer asks once", async () => {
     expect((await read({ "/declaration-v2": unavailable, "/declaration-v4": fourth("not-found") }).outcome).kind).toBe("unavailable");
     const missing = read({ "/declaration-v2": fourth("not-found") });
