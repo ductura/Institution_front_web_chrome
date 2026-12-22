@@ -16,7 +16,7 @@ const OURS: Record<string, PaletteGroup> = Object.fromEntries([
   ...IN("Uz tekst", ["find", "comment", "nextComment", "prevComment", "tab:sources", "tab:comments", "tab:assistant", "notes", "timer", "noteSelf", "writingStart", "writingEnd"]),
   ...IN("Pregled", ["nextChange", "prevChange", "textHelp", "defenceSkeleton"]),
   ...IN("Dokument", ["docx", "print", "copy", "sheetToc"]),
-  ...IN("Pisanje", ["paragraph", "heading1", "heading2", "heading3", "chapter", "stash", "phrase"]),
+  ...IN("Pisanje", ["paragraph", "heading1", "heading2", "heading3", "chapter", "stash", "dictate", "phrase"]),
   ...IN("Umetanje", ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "specialChar"]),
   ...IN("Oblikovanje", ["undo", "redo", "bold", "italic", "underline", "bulletItem", "numberedList", "quote", "toQuote", "toFootnote", "cleanText",
     "moveParagraphUp", "moveParagraphDown", "caseUp", "caseLow", "caseFirst"]),

@@ -8,6 +8,21 @@ import { HostContext } from "../../context";
 import DataRetentionPage from "./DataRetentionPage";
 import { retentionMessages as t } from "./messages.hr";
 
+/** What the page answered to LegalHolds.onPlace: the component keeps the entry on false and does not catch a rejection. */
+const answers = vi.hoisted(() => [] as unknown[]);
+vi.mock("@ductura/ui", async (original) => {
+  const ui = await original<typeof import("@ductura/ui")>();
+  const LegalHolds = (props: Parameters<typeof ui.LegalHolds>[0]) => ui.LegalHolds({
+    ...props,
+    onPlace: (input) => {
+      const answer = props.onPlace(input);
+      answers.push(answer);
+      return answer;
+    },
+  });
+  return { ...ui, LegalHolds };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let host: HTMLElement;
@@ -20,6 +35,7 @@ let reads = 0;
 
 async function mount(write: () => Response | Promise<Response>) {
   reads = 0;
+  answers.length = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(url), "https://ductura.example.invalid").pathname;
     if (path.endsWith("/retention")) return Response.json({ classes: [] });
@@ -65,6 +81,8 @@ describe("legal holds", () => {
       expect(alerts()).toContain(t.errors.placeUnconfirmed);
       expect(host.textContent).not.toContain(t.holds.placed);
       expect(reads).toBe(before + 1);
+      expect(answers).toHaveLength(1);
+      await expect(answers[0]).resolves.toBe(false);
     });
 
   it("a placed hold is a status and empties the form", async () => {
@@ -72,6 +90,7 @@ describe("legal holds", () => {
     await place();
     expect([...host.querySelectorAll('[role="status"]')].map((el) => el.textContent)).toContain(t.holds.placed);
     expect(field(t.holds.subject).value).toBe("");
+    await expect(answers[0]).resolves.toBe(true);
   });
 
   it("a lost answer to a release is unconfirmed and reads the list again", async () => {

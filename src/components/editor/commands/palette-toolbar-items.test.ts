@@ -121,11 +121,23 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     expect(got).toEqual(["sheetToc"]);
   });
 
-  it("has no Diktiraj command, not even a grey one", () => {
+  it("has no Diktiraj command, not even a grey one, until the toolbar offers dictation; then asks the toolbar", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    expect(find(editor, "dictate")).toBeUndefined();
+    expect(find(editor, "sample:dictate")).toBeUndefined();
+    const got: unknown[] = [];
+    const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };
+    document.addEventListener("ductura:toolbar-palette-request", on);
     const stop = offerToolbarAction("dictate");
-    expect(find(editorWith(true), "dictate")).toBeUndefined();
-    expect(find(editorWith(true), "sample:dictate")).toBeUndefined();
+    expect(find(editor, "dictate")).toMatchObject({ label: "Diktiraj", disabled: false, group: "Pisanje" });
+    expect(find(editorWith(false), "dictate")).toBeUndefined();
+    find(editor, "dictate")!.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:toolbar-palette-request", on);
     stop();
+    expect(find(editor, "dictate")).toBeUndefined();
+    expect(got).toEqual(["dictate"]);
   });
 
   it("lists the change steps grey until the toolbar offers them, then asks it", () => {

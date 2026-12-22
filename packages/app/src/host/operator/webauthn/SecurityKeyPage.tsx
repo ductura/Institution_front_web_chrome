@@ -12,7 +12,7 @@ type Shown = { which: "register" | "confirm"; result: CeremonyResult } | null;
 
 const text = (which: "register" | "confirm", result: CeremonyResult): string => {
   if (result.kind === "done") return which === "register" ? t.registered : t.confirmed;
-  return { unsupported: t.unsupported, cancelled: t.cancelled, "no-key": t.noKey, already: t.already, denied: t.denied, rejected: t.rejected, replay: t.replay, unavailable: t.unavailable, unconfirmed: which === "register" ? t.registerUnconfirmed : t.confirmUnconfirmed }[result.kind];
+  return { unsupported: t.unsupported, cancelled: t.cancelled, "no-key": t.noKey, already: t.already, "signed-out": t.signedOut, forbidden: which === "register" ? t.registerForbidden : t.confirmForbidden, refused: t.refused, rejected: t.rejected, replay: t.replay, unavailable: t.unavailable, unconfirmed: which === "register" ? t.registerUnconfirmed : t.confirmUnconfirmed }[result.kind];
 };
 
 /** F4-PM2-R16: add and use a security key. The result is shown only after the server's answer; one ceremony at a time. */
