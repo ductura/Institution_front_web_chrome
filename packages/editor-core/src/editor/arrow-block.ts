@@ -3,12 +3,14 @@
  * selected stays selected. With another such block on either side of it,
  * Chromium moves its own caret to the first text of the sheet right after,
  * and ProseMirror would read that as the student's move: the next letter
- * would go into the title of the work. Only the reading of the browser's
+ * would go into the title of the work. It may do so again much later (370 ms
+ * was seen, more on a busy device), so a caret at the start of the text is not
+ * believed until the next key or press, however late it comes. Only the reading of the browser's
  * caret changes here; no transaction is made.
  */
-import { NodeSelection, Plugin } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, Selection } from "@tiptap/pm/state";
 
-/** How long after an arrow selected a block a caret move with no new key or press is the browser's own. */
+/** How long after an arrow selected a block any caret move with no new key or press is the browser's own. */
 const SETTLE_MS = 300;
 
 /** Keeps a block that an arrow key has just selected (the note above). */
@@ -30,9 +32,12 @@ export function keepArrowedBlock(now: () => number = () => performance.now()): P
         mousedown: () => input(false),
         touchstart: () => input(false),
       },
-      createSelectionBetween(view) {
-        const { selection } = view.state;
-        return selection instanceof NodeSelection && now() - selectedAt < SETTLE_MS ? selection : null;
+      createSelectionBetween(view, $anchor, $head) {
+        const { doc, selection } = view.state;
+        if (!(selection instanceof NodeSelection) || selectedAt === -Infinity) return null;
+        const start = Selection.findFrom(doc.resolve(0), 1, true);
+        const strayed = $anchor.pos === $head.pos && $head.pos === start?.from;
+        return strayed || now() - selectedAt < SETTLE_MS ? selection : null;
       },
     },
   });
