@@ -25,6 +25,9 @@ export const objavaMessages = {
     invalid: "Poslužitelj je odbio objavu. Provjerite da su razine označene u pregledu svakog rada.",
     conflict: "Kriteriji su u međuvremenu izmijenjeni. Ponovno učitajte stranicu.",
     unknown: "Objava nije potvrđena na poslužitelju; možda nije provedena. Pokušajte ponovno.",
+    not_sent: "Objava nije provedena. Pokušajte ponovno malo kasnije.",
     signedOut: "Prijava je istekla. Prijavite se ponovno.",
   },
+  /** Follows a refusal of a repeated attempt: the refusal says nothing about the one before it. */
+  earlierUnknown: "Nije poznato je li prethodna objava provedena.",
 } as const;

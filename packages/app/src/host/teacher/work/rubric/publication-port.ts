@@ -4,12 +4,14 @@ import type { ApiResult } from "@/client/api";
 import { answerWithKey } from "../../../shared/actions/request-key";
 import type { Call } from "./port";
 import type { PublicationInput } from "./publication-model";
+import { publicationOrder } from "./publication-order";
 
 export type Published = { readonly kind: "published"; readonly id: string; readonly publishedAt: string; readonly replaces: string | null };
-export type PublishAnswer =
-  | Published
-  | { readonly kind: "conflict" } | { readonly kind: "invalid" } | { readonly kind: "signedOut" }
-  | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
+/** `unavailable`: the outcome is not known. `notSent`: nothing was published. `unconfirmed`: refused, but an earlier attempt may be published. */
+export type PublishFailure = {
+  readonly kind: "conflict" | "invalid" | "signedOut" | "notFound" | "notSent" | "unavailable"; readonly unconfirmed?: true;
+};
+export type PublishAnswer = Published | PublishFailure;
 
 type Stored = Extract<ApiResult<"teacher.assessment-publication.post">, { ok: true }>["body"];
 const proves = (b: Stored, input: PublicationInput): boolean =>
@@ -18,24 +20,31 @@ const proves = (b: Stored, input: PublicationInput): boolean =>
   && b.selectedLevels.every((l, i) => l.criterionId === input.selectedLevels[i]?.criterionId && l.level === input.selectedLevels[i]?.level)
   && Number.isFinite(Date.parse(b.publishedAt)) && typeof b.id === "string" && b.id !== "";
 
+function failureOf(status: number, code: string): PublishFailure["kind"] {
+  switch (status) {
+    case 401: return "signedOut";
+    case 403: case 404: return "notFound";
+    case 409: return "conflict";
+    case 400: case 413: case 415: case 422: return "invalid";
+    // After an attempt whose outcome is unknown `answerWithKey` throws instead, so this one says nothing was published.
+    case 429: return "notSent";
+    default: return code === "client_rejected" ? "invalid" : "unavailable";
+  }
+}
+
 /** Sent again after a lost or unproven answer it repeats the same `requestKey`, so one press never publishes twice. */
 export async function publishAssessment(call: Call, documentId: string, input: PublicationInput): Promise<PublishAnswer> {
   try {
     const content = { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback };
-    const result = await answerWithKey(`teacher.assessment-publication.post:${documentId}`, content, (requestKey) =>
+    const keyed = { ...content, order: publicationOrder(documentId, JSON.stringify(content)) };
+    const result = await answerWithKey(`teacher.assessment-publication.post:${documentId}`, keyed, (requestKey) =>
       call("teacher.assessment-publication.post", { params: { documentId }, query: undefined, body: { ...content, requestKey } }),
     { expected: (answer) => proves(answer.body, input) });
     if (result.ok) {
       const b = result.body;
       return proves(b, input) ? { kind: "published", id: b.id, publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
     }
-    switch (result.status) {
-      case 401: return { kind: "signedOut" };
-      case 403: case 404: return { kind: "notFound" };
-      case 409: return { kind: "conflict" };
-      case 400: case 413: case 415: case 422: return { kind: "invalid" };
-      default: return result.code === "client_rejected" ? { kind: "invalid" } : { kind: "unavailable" };
-    }
+    return { kind: failureOf(result.status, result.code), ...(result.unconfirmed && { unconfirmed: true }) };
   } catch {
     return { kind: "unavailable" };
   }

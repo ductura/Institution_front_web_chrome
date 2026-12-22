@@ -112,6 +112,26 @@ describe("the same publication again", () => {
     expect(state.reads).toBe(2);
     expect(state.bodies[1]!.requestKey).not.toBe(state.bodies[0]!.requestKey);
   });
+  it.each([
+    [401, { kind: "session-expired" }], [404, { kind: "greska", code: "not_found" }],
+    [409, { kind: "greska", code: "conflict" }], [422, { kind: "greska", code: "invalid" }],
+  ])("a %i after a lost answer says that the earlier outcome is unknown", async (status, refused) => {
+    const { call } = keyedServer([status, "lost", status]);
+    const port = objavaPort(call);
+    expect(await port.publish("a1", ["w1"])).toEqual(refused);
+    await port.publish("a1", ["w1"]);
+    expect(await port.publish("a1", ["w1"])).toEqual({ ...refused, unconfirmed: true });
+  });
+  it("a 429 or an unread rubric means nothing was sent; a 429 after a lost answer stays unknown", async () => {
+    const { call } = keyedServer([429, "lost", 429]);
+    const port = objavaPort(call);
+    expect(await port.publish("a1", ["w1"])).toEqual({ kind: "greska", code: "not_sent" });
+    await port.publish("a1", ["w1"]);
+    expect(await port.publish("a1", ["w1"])).toEqual({ kind: "nepoznato" });
+    for (const read of [async () => ({ ok: false, status: 503, code: "x" }), async () => ok({}), async () => { throw new TypeError("network"); }]) {
+      expect(await objavaPort(read as unknown as ObjavaCall).publish("a1", ["w1"])).toEqual({ kind: "greska", code: "not_sent" });
+    }
+  });
   it("other works or another assignment are another request", async () => {
     const { call, state } = keyedServer(["lost", "lost"]);
     const port = objavaPort(call);
@@ -136,6 +156,8 @@ describe("model", () => {
   });
   it("failure texts exist for every outcome and name no grade or ranking", () => {
     expect(failureText({ kind: "nepoznato" })).toContain("možda nije provedena");
+    expect(failureText({ kind: "greska", code: "conflict" })).toBe(objavaMessages.failed.conflict);
+    expect(failureText({ kind: "greska", code: "conflict", unconfirmed: true })).toBe(`${objavaMessages.failed.conflict} ${objavaMessages.earlierUnknown}`);
     expect(JSON.stringify(objavaMessages)).not.toMatch(/ocjen|poredak|sumnji|bod/i);
   });
 });

@@ -10,11 +10,9 @@ import type { Call } from "./port";
 import {
   inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, type PublicationInput,
 } from "./publication-model";
-import { publishAssessment, type Published, type PublishAnswer } from "./publication-port";
+import { publishAssessment, type Published, type PublishFailure } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
 import { useRegion } from "../../../settings/region/use-region";
-
-type Failure = Exclude<PublishAnswer, { kind: "published" }>["kind"];
 
 /**
  * NF-N-OBRAZ-WEB: publishing to the student. The private notes are kept apart (they sit above, labelled private);
@@ -31,7 +29,7 @@ export function AssessmentPublication({ documentId, call, rubric, rubricVersion,
   const [text, setText] = useState("");
   const [confirming, setConfirming] = useState<PublicationInput | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const [failure, setFailure] = useState<PublishFailure | null>(null);
   const [published, setPublished] = useState<string | null>(null);
   const sending = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
@@ -58,7 +56,7 @@ export function AssessmentPublication({ documentId, call, rubric, rubricVersion,
       setConfirming(null);
     } else {
       setConfirming(null);
-      setFailure(answer.kind);
+      setFailure(answer);
       if (answer.kind === "signedOut") onSessionEnd?.();
     }
   };
@@ -84,7 +82,7 @@ export function AssessmentPublication({ documentId, call, rubric, rubricVersion,
       {tooLong && <LoadAlert body={t.tooLong(STUDENT_TEXT_MAX)} />}
       <Button type="button" disabled={busy || input === null} onClick={() => setConfirming(input)}>{published === null ? t.publish : t.correct}</Button>
       {busy && <p role="status">{t.working}</p>}
-      {failure !== null && <LoadAlert body={t[failure]} />}
+      {failure !== null && <LoadAlert body={failure.unconfirmed ? `${t[failure.kind]} ${t.earlierUnknown}` : t[failure.kind]} />}
       <Dialog open={confirming !== null} title={t.confirmTitle} initialFocus={safe} dismissible={!busy} onClose={() => { if (!busy) setConfirming(null); }}
         actions={<>
           <Button tone="primary" busy={busy} onClick={() => void send()}>{t.confirmSend}</Button>

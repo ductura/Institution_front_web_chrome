@@ -46,3 +46,9 @@ it("other text, another mentorship and the same text after a 422 go out with a n
   expect(refused).toBe(changed);
   expect(new Set([first, other, changed, after]).size).toBe(4);
 });
+
+it.each([403, 404, 422])("a %i after a lost answer does not claim that the note was not saved", async (status) => {
+  const { api } = server("lost", status);
+  await addNote(api, id(4), `Bilješka ${status}.`);
+  expect((await addNote(api, id(4), `Bilješka ${status}.`)).outcome).toBe("unknown");
+});

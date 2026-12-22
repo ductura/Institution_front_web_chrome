@@ -77,6 +77,20 @@ describe("AssessmentPublication", () => {
     expect(host.querySelector("[role=alert]")?.textContent).toContain("nije potvrđena");
   });
 
+  it("a refusal after a lost answer also says that the earlier outcome is unknown", async () => {
+    let attempts = 0;
+    const host = await mount(client({ "teacher.assessment-publication.post": () => ({ ok: false, status: (attempts += 1) === 1 ? 503 : 409, code: "x" }) }));
+    await act(async () => { tick("Argument: Razina 1").click(); });
+    await act(async () => { button("Objavi")!.click(); });
+    await act(async () => { button("Objavi studentu")!.click(); });
+    await settle();
+    await act(async () => { button("Objavi")!.click(); });
+    await act(async () => { button("Objavi studentu")!.click(); });
+    await settle();
+    expect(attempts).toBe(2);
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije poznato je li prethodna objava provedena.");
+  });
+
   it("a text over the limit is refused with a message and nothing is sent", async () => {
     const host = await mount(client());
     await type(textArea(), "a".repeat(2001));

@@ -33,3 +33,9 @@ it("another work, another question, other text and a 422 mean a new key", async 
   expect(keys[4]).toBe(keys[3]);
   expect(new Set(keys).size).toBe(5);
 });
+
+it.each([403, 404, 422])("a %i after a lost answer leaves the outcome unknown", async (status) => {
+  const input = { ...TEXT, text: `Objašnjenje ${status}.` };
+  await sent(id(31), input, 503);
+  expect((await sent(id(31), input, status)).kind).toBe("unavailable");
+});

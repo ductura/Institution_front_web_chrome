@@ -63,8 +63,11 @@ export const assessmentPublicationHr = {
   conflict: "Kriteriji su u međuvremenu izmijenjeni. Ponovno učitajte kriterije prije objave.",
   invalid: "Provjerite odabrane razine i tekst obrazloženja.",
   unavailable: "Objava nije potvrđena na poslužitelju. Pokušajte ponovno.",
+  notSent: "Objava nije provedena. Pokušajte ponovno malo kasnije.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
+  /** Follows a refusal of a repeated attempt: the refusal says nothing about the one before it. */
+  earlierUnknown: "Nije poznato je li prethodna objava provedena.",
 } as const;
 
 // NF-N-OCJENA-WEB: the working grade. Ductura keeps it, but it is neither official nor final: the official grade is in ISVU.

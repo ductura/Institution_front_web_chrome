@@ -68,10 +68,14 @@ export const readInterviewPdf = (documentId: string, options?: ApiOptions) =>
 export const readInterviewAsStudent = (documentId: string, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview.get", { params: { documentId }, ...none, body: undefined }), "notInvited");
 
-/** One explanation, up to 2000 characters; the answer is the explanation as the server stored it. Sent again after a lost answer it repeats the same `requestKey`, so it is never written twice. */
+/** One explanation, up to 2000 characters; the answer is the explanation as the server stored it. Sent again after a lost answer it repeats the same `requestKey`, so it is never written twice.
+ * A refusal of such a repeated attempt says nothing about the first one, so it reads as unknown (`unavailable`); only the ended session is told as it is. */
 export const sendInterviewExplanation = (documentId: string, input: { questionId: string | null; text: string }, options?: ApiOptions) =>
-  run(() => answerWithKey(`work.interview-explanations.post:${documentId}`, input, (requestKey) =>
-    createApi(options)("work.interview-explanations.post", { params: { documentId }, ...none, body: { ...input, requestKey } })), "notInvited");
+  run(async () => {
+    const answer = await answerWithKey(`work.interview-explanations.post:${documentId}`, input, (requestKey) =>
+      createApi(options)("work.interview-explanations.post", { params: { documentId }, ...none, body: { ...input, requestKey } }));
+    return !answer.ok && answer.unconfirmed && answer.status !== 401 ? { ok: false, status: 0 } : answer;
+  }, "notInvited");
 
 // PIL-K-RAZGOVOR-PRILOG (SRV #644): the owning student's note to the preparation, after the invitation.
 export type InterviewNoteInput = Input<"work.interview-notes.post">["body"];

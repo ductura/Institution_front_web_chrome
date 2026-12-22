@@ -4,6 +4,7 @@
 // A state is shown only from an answer that names every work asked, in order (B-6). No network primitive here.
 import type { ApiResult } from "@/client/api";
 import type { ApiCall } from "../../../shared/api-call";
+import { publicationOrder } from "../../work/rubric/publication-order";
 import { settleWrite, type WriteOutcome } from "../../../shared/actions/write-outcome";
 export const OBJAVA_MAX = 50;
 
@@ -11,20 +12,23 @@ export type ObjavaCall = ApiCall<"teacher.assignment-rubric.get" | "teacher.asse
 
 export type ObjavaOutcome =
   | { readonly kind: "odgovor"; readonly published: ReadonlyMap<string, string> }
-  | { readonly kind: "session-expired" }
-  | { readonly kind: "greska"; readonly code: "not_found" | "invalid" | "conflict" }
+  /** `unconfirmed`: this attempt was refused, but the one before it, whose answer was lost, may be published. */
+  | { readonly kind: "session-expired"; readonly unconfirmed?: true }
+  | { readonly kind: "greska"; readonly code: "not_found" | "invalid" | "conflict" | "not_sent"; readonly unconfirmed?: true }
   | { readonly kind: "nepoznato" };
 
 const UNKNOWN = { kind: "nepoznato" } as const;
+const NOT_SENT = { kind: "greska", code: "not_sent" } as const;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-const refusal = (status: number, code: string): ObjavaOutcome => {
+const refusal = (status: number, code: string): Exclude<ObjavaOutcome, { kind: "odgovor" | "nepoznato" }> => {
   switch (status) {
     case 401: return { kind: "session-expired" };
     case 403: case 404: return { kind: "greska", code: "not_found" };
     case 409: return { kind: "greska", code: "conflict" };
     case 400: case 413: case 415: case 422: return { kind: "greska", code: "invalid" };
-    default: return code === "client_rejected" ? { kind: "greska", code: "invalid" } : UNKNOWN;
+    // An answer that leaves the outcome unknown never gets here (`settleWrite`), so nothing was published.
+    default: return code === "client_rejected" ? { kind: "greska", code: "invalid" } : NOT_SENT;
   }
 };
 
@@ -32,11 +36,14 @@ type Body = { rubricVersion: number; works: { documentId: string; feedback: null
 type Sent = ApiResult<"teacher.assessment-publications.post">;
 
 /**
- * The request whose answer was lost, whole. Trying again repeats it as it was, rubric version included: a version read
- * anew would be other content under the same key, a 409 for works that are published. It lives as long as the page:
- * the levels are not in the request, so after the teacher went to change them the next publication is a new one.
+ * The requests whose answer was lost, whole. Trying again repeats one as it was, rubric version included: a version read
+ * anew would be other content under the same key, a 409 for works that are published. They live as long as the
+ * page: the levels are not in the request, so after the teacher went to change them the next publication is a new one.
+ * `orders` (see `publicationOrder`) end the repeating once another publication of one of the works was sent.
  */
-export type Unanswered = { current: { readonly assignmentId: string; readonly body: Body } | null };
+type Lost = { readonly assignmentId: string; readonly orders: string; readonly body: Body };
+export type Unanswered = { requests: readonly Lost[] };
+const MAX_LOST = 20;
 
 /** The dates of the works sent, or null when the answer does not name every one of them in order. */
 function publishedOf(status: number, answer: unknown, body: Body): ReadonlyMap<string, string> | null {
@@ -54,33 +61,39 @@ function publishedOf(status: number, answer: unknown, body: Body): ReadonlyMap<s
 }
 
 /** Never throws. `documentIds` are the works to publish (1..50, no repeats). */
-export async function publishPrepared(call: ObjavaCall, assignmentId: string, documentIds: readonly string[], unanswered: Unanswered = { current: null }): Promise<ObjavaOutcome> {
+export async function publishPrepared(call: ObjavaCall, assignmentId: string, documentIds: readonly string[], unanswered: Unanswered = { requests: [] }): Promise<ObjavaOutcome> {
   const asked = new Set(documentIds);
   if (documentIds.length < 1 || documentIds.length > OBJAVA_MAX || asked.size !== documentIds.length) return { kind: "greska", code: "invalid" };
-  const lost = unanswered.current;
-  const again = lost !== null && lost.assignmentId === assignmentId && lost.body.works.length === asked.size && lost.body.works.every((w) => asked.has(w.documentId));
+  const works = JSON.stringify([assignmentId, [...asked].sort()]);
+  const orders = JSON.stringify([...asked].sort().map((id) => [id, publicationOrder(id, works)]));
+  const lost = unanswered.requests.find((one) => one.assignmentId === assignmentId && one.orders === orders);
+  let request = lost;
   try {
-    let request = lost;
-    if (!again) {
+    if (request === undefined) {
       const rubric = await call("teacher.assignment-rubric.get", { params: { assignmentId }, query: undefined, body: undefined });
       if (!rubric.ok) return refusal(rubric.status, rubric.code);
       const version = isRecord(rubric.body) ? rubric.body.version : undefined;
-      if (typeof version !== "number" || !Number.isInteger(version)) return UNKNOWN;
-      request = { assignmentId, body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })), requestKey: crypto.randomUUID() } };
+      if (typeof version !== "number" || !Number.isInteger(version)) return NOT_SENT;
+      request = { assignmentId, orders, body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })), requestKey: crypto.randomUUID() } };
     }
-    const { body } = request!;
+    const { body } = request;
     const outcome: WriteOutcome<Sent> = await settleWrite(
       () => call("teacher.assessment-publications.post", { params: { assignmentId }, query: undefined, body }),
       { expected: (answer) => publishedOf(answer.status, answer.body, body) !== null });
+    const others = unanswered.requests.filter((one) => one !== lost);
     if (outcome.kind === "unconfirmed") {
-      unanswered.current = request;
+      unanswered.requests = [...others, request].slice(-MAX_LOST);
       return UNKNOWN;
     }
     // A 401, 403 or 429 says nothing about the earlier attempt whose answer was lost, so that request is kept.
-    if (again && (outcome.kind === "done" || outcome.status === 409 || outcome.status === 422)) unanswered.current = null;
-    if (outcome.kind === "refused") return refusal(outcome.status, outcome.code);
+    if (outcome.kind === "done" || outcome.status === 409 || outcome.status === 422) unanswered.requests = others;
+    if (outcome.kind === "refused") {
+      if (lost === undefined) return refusal(outcome.status, outcome.code);
+      return outcome.status === 429 ? UNKNOWN : { ...refusal(outcome.status, outcome.code), unconfirmed: true };
+    }
     return { kind: "odgovor", published: publishedOf(outcome.result.status, outcome.result.body, body)! };
   } catch {
-    return UNKNOWN;
+    // `settleWrite` does not throw: only reading the version can, and then nothing was sent.
+    return NOT_SENT;
   }
 }

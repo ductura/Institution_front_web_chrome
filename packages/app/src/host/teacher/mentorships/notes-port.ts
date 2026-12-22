@@ -45,6 +45,8 @@ export async function addNote(call: NotesCall, mentorshipId: string, body: strin
     const result = await answerWithKey<NoteAnswer>(`mentorship.notes.post:${mentorshipId}`, { body }, (requestKey) =>
       call("mentorship.notes.post", { params: { id: mentorshipId }, query: undefined, body: { body, requestKey } }), { expected: stored });
     if (result.ok) return stored(result) ? { outcome: "saved", note: result.body as MentorNote } : { outcome: "unknown" };
+    // The refusal is about this attempt only; the note may be written since the one whose answer was lost.
+    if (result.unconfirmed && result.status !== 401) return { outcome: "unknown" };
     switch (result.status) {
       case 401: return { outcome: "signedOut" };
       case 403: return { outcome: result.code === "forbidden" ? "forbidden" : "unknown" };

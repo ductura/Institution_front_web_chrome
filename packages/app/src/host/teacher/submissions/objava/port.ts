@@ -7,7 +7,7 @@ export interface ObjavaPort {
 }
 
 export function objavaPort(call: ObjavaCall, onExpired: () => void = () => {}): ObjavaPort {
-  const unanswered: Unanswered = { current: null };
+  const unanswered: Unanswered = { requests: [] };
   return {
     publish: async (assignmentId, documentIds) => {
       const outcome = await publishPrepared(call, assignmentId, documentIds, unanswered);
