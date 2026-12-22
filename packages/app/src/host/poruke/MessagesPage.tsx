@@ -4,7 +4,7 @@
 // their own conversations, the messages of one with a field to write, and a new conversation with recipients of their
 // own institution (any role) or, for a teacher, a whole group of a course. Everything goes through src/client/messages.ts
 // (the contract of PORUKE-SRV); who may read and write is the server's (C-23), so a refusal is shown as it is.
-import { Button, Checkbox, ListRow, ListRows, PageFrame, PageState, SectionPanel, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, CalmGroup, CalmRow, CalmRows, Checkbox, PageFrame, PageState, Tag, TextArea, TextField } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
@@ -153,40 +153,49 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
             go(conversationPath(conversation.conversationId));
           }} />
       ) : null}
-      <div className={styles.layout} data-open={conversationId !== null ? "true" : "false"}>
-        <div className={`${styles.stack} ${styles.list}`}>
-          <SectionPanel title={t.listLabel}>
+      <div className={styles.frame}><div className={styles.layout} data-open={conversationId !== null ? "true" : "false"}>
+        <div className={styles.list}>
+          <CalmGroup heading={t.listLabel} foldable={false} headingLevel={2}>
             {list.kind === "loading" ? <PageState kind="loading" label={t.loading} />
               : list.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => { setList({ kind: "loading" }); void refreshList(); }} />
               : list.conversations.length === 0 ? <PageState kind="empty" text={t.empty} />
               : (
                 <>
-                  <ListRows label={t.listLabel}>
+                  <CalmRows label={t.listLabel}>
                     {list.conversations.map((c) => {
                       const name = conversationName(c, directory, selfId);
                       const current = c.conversationId.toLowerCase() === conversationId;
                       return (
-                        <ListRow key={c.conversationId}
-                          name={<a href={appHref(base, conversationPath(c.conversationId))} aria-current={current ? "page" : undefined}>{name}</a>}
-                          meta={c.lastMessage === null ? t.noMessages : `${nameOf(c.lastMessage.senderId, directory, selfId)}: ${preview(c.lastMessage.body)} · ${stampOf(c.lastMessage.createdAt)}`}
-                          status={c.unreadCount > 0 ? <Tag>{t.unread(c.unreadCount)}</Tag> : c.kind === "group" ? <Tag>{t.group}</Tag> : undefined} />
+                        <CalmRow key={c.conversationId}
+                          title={(
+                            <span className={styles.name}>
+                              <a className={styles.open} href={appHref(base, conversationPath(c.conversationId))} aria-current={current ? "page" : undefined}>{name}</a>
+                              {c.unreadCount > 0 ? <Tag>{t.unread(c.unreadCount)}</Tag> : c.kind === "group" ? <Tag>{t.group}</Tag> : null}
+                            </span>
+                          )}
+                          meta={c.lastMessage === null ? t.noMessages : (
+                            <>
+                              <span className={styles.preview}>{`${nameOf(c.lastMessage.senderId, directory, selfId)}: ${preview(c.lastMessage.body)}`}</span>
+                              <time className={styles.when} dateTime={c.lastMessage.createdAt}>{stampOf(c.lastMessage.createdAt)}</time>
+                            </>
+                          )} />
                       );
                     })}
-                  </ListRows>
+                  </CalmRows>
                   {list.nextBefore !== null ? <div className="acts"><Button tone="secondary" onClick={() => void loadOlder()}>{t.more}</Button></div> : null}
                 </>
               )}
-          </SectionPanel>
+          </CalmGroup>
         </div>
-        <div className={styles.stack}>
+        <div className={styles.thread}>
           {conversationId === null ? (
-            <p className="note">{t.thread.choose}</p>
+            <p className={`note ${styles.choose}`}>{t.thread.choose}</p>
           ) : (
             <Thread key={conversationId} base={base} call={call} conversationId={conversationId} conversation={open} directory={directory} selfId={selfId}
               onLearnSelf={learn} onChanged={() => void refreshList()} onSignedOut={onSignedOut} />
           )}
         </div>
-      </div>
+      </div></div>
     </PageFrame>
   );
 }
@@ -292,7 +301,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const title = conversation === null ? t.title : conversationName(conversation, directory, selfId);
   const now = Date.now();
   return (
-    <SectionPanel title={title}>
+    <CalmGroup heading={<span className={styles.title}>{title}</span>} foldable={false} headingLevel={2}><div className={styles.stack}>
       <a className={styles.backLink} href={appHref(base, MESSAGES_PATH)}>{t.thread.back}</a>
       {conversation !== null && conversation.kind === "group" ? <p className="note">{t.members(conversation.memberIds.length)}</p> : null}
       {state.kind === "loading" ? <PageState kind="loading" label={t.thread.loading} />
@@ -328,7 +337,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
               }} />
           </>
         )}
-    </SectionPanel>
+    </div></CalmGroup>
   );
 }
 
@@ -462,7 +471,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
 
   return (
     <div id={id} onKeyDown={onKey}>
-      <SectionPanel title={t.start.title}>
+      <CalmGroup heading={<span className={styles.title}>{t.start.title}</span>} foldable={false} headingLevel={2}><div className={styles.stack}>
         <p className="note">{t.start.lede}</p>
         <form onSubmit={(event) => void submit(event)} noValidate className={styles.stack}>
           <TextField ref={search} type="search" label={t.start.search} hint={t.start.searchHint} value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -506,7 +515,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
           </div>
           {alert !== "" ? <p role="alert" className="note">{alert}</p> : null}
         </form>
-      </SectionPanel>
+      </div></CalmGroup>
     </div>
   );
 }
