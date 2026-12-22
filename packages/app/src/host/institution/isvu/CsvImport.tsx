@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
 
-import { readAcademicYears, readAdminCourses, type InstitutionCourse } from "../../institution/reads";
+import { readAcademicYears, readAdminCourses, type InstitutionCourse } from "../reads";
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
 import styles from "./isvu.module.css";

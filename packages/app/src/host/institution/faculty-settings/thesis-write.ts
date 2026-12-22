@@ -2,7 +2,7 @@
 //   -> 200 { mentorConsentRequired, changedAt }. A refusal or a wrong shape is never read as "saved".
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { invalidInput } from "../../institution/reads";
+import { invalidInput } from "../reads";
 import { settleWrite } from "../../shared/actions/write-outcome";
 import { parseThesisSettings, type ThesisSettings } from "./thesis-read";
 

@@ -17,7 +17,7 @@ import { stageHr as tg } from "../src/host/thesis/stage/messages.hr";
 import { stagesStudentHr as te } from "../src/host/thesis/stages-student/messages.hr";
 import { thesisHr } from "../src/host/thesis/messages.hr";
 import { committeeHr as tc } from "../src/host/thesis/committee/messages.hr";
-import { thesisOverviewMessages as to } from "../src/host/admin/thesis-overview/messages.hr";
+import { thesisOverviewMessages as to } from "../src/host/institution/thesis-overview/messages.hr";
 
 const FORM_CODE = "izmisljeni-obrazac";
 const MILESTONE = "00000000-0000-4000-8000-00000000f161";

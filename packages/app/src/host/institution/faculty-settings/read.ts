@@ -1,7 +1,7 @@
 import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { offeredKinds, readThresholds, type OriginThreshold } from "../../institution/origin-thresholds/contract";
+import { offeredKinds, readThresholds, type OriginThreshold } from "../origin-thresholds/contract";
 import { currentOf, readRules, type RuleRow, type RuleVersion } from "../institution-config/rules";
 
 export const WORK_TYPES = ["short_paper", "essay", "seminar_paper", "bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"] as const;

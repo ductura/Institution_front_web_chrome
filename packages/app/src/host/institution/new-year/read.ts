@@ -1,6 +1,6 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
-import { failed, invalidInput, type Read } from "../../institution/reads";
+import { failed, invalidInput, type Read } from "../reads";
 import { settleWrite } from "../../shared/actions/write-outcome";
 import { isAcademicYear, type PreviewCourse } from "./model";
 

@@ -1,6 +1,6 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
-import { failed, readAdminCourses, type Read } from "../../institution/reads";
+import { failed, readAdminCourses, type Read } from "../reads";
 import { settleWrite, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { MergeTarget, Opening } from "./model";
 

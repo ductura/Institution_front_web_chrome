@@ -17,7 +17,7 @@
 //
 // The confirmation enrols the invented students of the trial source, so a second run on the same seed finds nobody new;
 // the first test handles both runs (it says which one it was). Only invented names; the texts are those of
-// packages/app (host/admin/isvu, host/public/studomat-entry).
+// packages/app (host/institution/isvu, host/public/studomat-entry).
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { axe } from './support/axe.js';

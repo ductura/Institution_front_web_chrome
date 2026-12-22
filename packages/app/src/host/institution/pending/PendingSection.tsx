@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { appHref } from "@/components/index";
 
 import { readOpenings } from "../course-openings/read";
-import { displayName } from "../../institution/views";
-import { readTeacherRoles } from "../../institution/reads";
+import { displayName } from "../views";
+import { readTeacherRoles } from "../reads";
 import { pendingMessages as t } from "./messages.hr";
 import { ageOf, pendingItems, type Age, type PendingInput, type PendingItem } from "./model";
 import styles from "./pending.module.css";

@@ -1,7 +1,7 @@
 import { createApi, type ApiResult } from "@/client/api";
 
 import { gateOf, secondFactorPort, type SecondFactorPort } from "../../auth/second-factor";
-import { failed, invalidInput, type Read } from "../../institution/reads";
+import { failed, invalidInput, type Read } from "../reads";
 import { settleWrite } from "../../shared/actions/write-outcome";
 import type { Proposal } from "./model";
 

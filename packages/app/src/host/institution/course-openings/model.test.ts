@@ -52,6 +52,6 @@ describe("ruta /ustanova/otvaranja-kolegija", () => {
   });
   it("stranica je montirana u app/(host)", () => {
     const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/otvoreni-kolegiji/page.tsx"), "utf8");
-    expect(page).toContain("admin/course-openings/routes");
+    expect(page).toContain("institution/course-openings/routes");
   });
 });

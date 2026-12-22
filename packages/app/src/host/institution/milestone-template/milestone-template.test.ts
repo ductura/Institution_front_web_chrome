@@ -56,7 +56,7 @@ describe("ruta /ustanova/etape", () => {
   });
   it("stranica je montirana u app/(host)", () => {
     const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/predlozak-etapa/page.tsx"), "utf8");
-    expect(page).toContain("admin/milestone-template/routes");
+    expect(page).toContain("institution/milestone-template/routes");
   });
 });
 
