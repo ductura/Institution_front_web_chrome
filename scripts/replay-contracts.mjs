@@ -1,5 +1,6 @@
-// Refresh the exact-revision restore route from the canonical server's generated contract.
-// node scripts/replay-contracts.mjs ../Institution_server
+// Refresh one route already in the extract from the canonical server's generated contract. Without a route id it
+// is the exact-revision restore route.
+// node scripts/replay-contracts.mjs ../Institution_server [collaboration.comments.post]
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -9,10 +10,12 @@ const local = (path) => new URL("../src/client/" + path, import.meta.url);
 const read = (path) => readFileSync(local(path), "utf8");
 const write = (path, value) => writeFileSync(local(path), value);
 const { paths, info } = JSON.parse(server("openapi/v1.json"));
-const id = "work.restore.post";
-const [path, methods] = Object.entries(paths).find(([, methods]) => methods.post?.operationId === id);
+const RESTORE = "work.restore.post";
+const id = process.argv[3] ?? RESTORE;
+const [path, methods] = Object.entries(paths).find(([, methods]) => methods.post?.operationId === id) ?? [];
+if (!methods) throw Error("No POST route " + id + " on the server");
 const { parameters = [], requestBody, responses } = methods.post;
-if (parameters.some((p) => p.in !== "path" || !p.required)) throw Error("Unexpected restore parameters");
+if (parameters.some((p) => p.in !== "path" || !p.required)) throw Error("Unexpected parameters of " + id);
 const errors = {};
 for (const [status, response] of Object.entries(responses)) {
   if (status.startsWith("2")) continue;
@@ -20,6 +23,7 @@ for (const [status, response] of Object.entries(responses)) {
   errors[status] = (schema.oneOf ?? [schema]).map((item) => item.properties.error.const);
 }
 const routes = JSON.parse(read("migration-contracts.generated.json"));
+if (!routes[id]) throw Error("The extract has no route " + id);
 routes[id] = {
   path, method: "POST",
   params: { type: "object", required: parameters.map((p) => p.name),
@@ -34,7 +38,7 @@ const remaining = new Map(fresh.map((v) => [v.name, v]));
 const updated = vectors.map((vector) => {
   if (vector.route !== id) return vector;
   const replacement = remaining.get(vector.name);
-  if (!replacement) throw Error("Missing restore vector " + vector.name);
+  if (!replacement) throw Error("Missing vector " + vector.name);
   remaining.delete(vector.name);
   return replacement;
 });
@@ -43,11 +47,11 @@ write("migration-contract-vectors.generated.json", JSON.stringify(updated, null,
 const source = server("server/contracts/generated/types.ts");
 const start = source.indexOf('  "' + id + '": {');
 const end = source.indexOf("\n  };", start);
-if (start < 0 || end < 0) throw Error("Missing generated restore type");
+if (start < 0 || end < 0) throw Error("Missing generated type of " + id);
 let declarations = read("migration-contract-types.generated.ts");
 const offset = declarations.indexOf('  "' + id + '": {');
-if (offset < 0) throw Error("Missing migration restore type");
+if (offset < 0) throw Error("Missing migration type of " + id);
 declarations = declarations.slice(0, offset) + source.slice(start, end + 5) + declarations.slice(declarations.indexOf("\n  };", offset) + 5);
-declarations = declarations.replace(/^\/\/ Replay restore: .*\n/m, "")
+if (id === RESTORE) declarations = declarations.replace(/^\/\/ Replay restore: .*\n/m, "")
   .replace("export type MigrationOperations", "// Replay restore: work.restore.post from Institution_server API " + info.version + ".\nexport type MigrationOperations");
 write("migration-contract-types.generated.ts", declarations);
