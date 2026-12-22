@@ -67,6 +67,40 @@ export function chronological(known: readonly Message[], page: readonly Message[
   return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.messageId.localeCompare(b.messageId));
 }
 
+/** Where the known run of a newest-first list starts: the newest item the server has answered with, and its time. */
+export type Head = { readonly id: string; readonly at: string };
+export const messageHead = (m: Message): Head => ({ id: m.messageId.toLowerCase(), at: m.createdAt });
+export const conversationHead = (c: Conversation): Head => ({ id: c.conversationId.toLowerCase(), at: activityOf(c) });
+
+type NewestFirst<T> = { readonly items: readonly T[]; readonly nextBefore: string | null };
+/** joined: the items reach what was known, so the two are one run without a gap; else they stand alone, with their own cursor. */
+export type Run<T> = NewestFirst<T> & { readonly joined: boolean };
+
+/** The most pages one refresh reads to reach what is known; a longer absence starts again from the newest page. */
+export const MAX_JOIN_PAGES = 10;
+
+/**
+ * Reads on from the newest page until it reaches the known head, so more than one page of news leaves no gap that
+ * "older" could not fill. A shared id alone proves nothing: a message the person has just sent, or a conversation that
+ * moved to the top, may stand above items never read. So the head must be there unmoved, or the run must go past its time.
+ */
+export async function readToHead<T>(first: NewestFirst<T>, known: Head | null, headOf: (item: T) => Head, next: (before: string) => Promise<NewestFirst<T> | null>): Promise<Run<T>> {
+  let { items, nextBefore } = first;
+  if (known === null) return { items, nextBefore, joined: false };
+  const reached = () => {
+    const last = items[items.length - 1];
+    return last !== undefined && (headOf(last).at < known.at || items.some((item) => headOf(item).id === known.id && headOf(item).at === known.at));
+  };
+  for (let pages = 1; !reached(); pages++) {
+    if (nextBefore === null || pages >= MAX_JOIN_PAGES) return { items, nextBefore, joined: false };
+    const page = await next(nextBefore);
+    if (page === null) return { items, nextBefore, joined: false };
+    items = [...items, ...page.items];
+    nextBefore = page.nextBefore;
+  }
+  return { items, nextBefore, joined: true };
+}
+
 /** The teacher's course groups: one per named group of a course, and the whole course. A course without students has none. */
 export function courseGroupsOf(courses: readonly { readonly id: string; readonly name: string; readonly students: readonly { readonly studentId: string; readonly groupName: string | null }[] }[]): CourseGroup[] {
   const out: CourseGroup[] = [];

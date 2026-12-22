@@ -16,11 +16,11 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.replace
 const message = { id: "m", text: "Nova poruka u razgovoru", when: "14. 12. 2026.", read: false, href: "/poruke/c1", kind: "message" as const };
 const comment = { id: "c", text: "Novi komentar na radu", when: "14. 12. 2026.", read: false, href: "/student/radni-prostor/a", kind: "comment" as const };
 
-function mount(props: { unmutable?: readonly ("message" | "comment")[]; place?: { href: string; label: string } } = {}) {
+function mount(props: { unmutable?: readonly ("message" | "comment")[]; place?: { href: string; label: string } } = {}, words = labels) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(<NotificationBell entries={[message, comment]} unread={2} status="ready" labels={labels} onOpenEntry={() => {}} defaultOpen {...props} />));
+  act(() => root!.render(<NotificationBell entries={[message, comment]} unread={2} status="ready" labels={words} onOpenEntry={() => {}} defaultOpen {...props} />));
 }
 
 const named = (name: string) => [...document.querySelectorAll("button, a")].filter((el) => el.getAttribute("aria-label") === name);
@@ -32,14 +32,22 @@ describe("a new message in the bell", () => {
     expect(link?.getAttribute("href")).toBe("/poruke/c1");
     expect([...document.querySelectorAll('[aria-label="Vrsta obavijesti"] button')].map((b) => b.textContent)).toContain(`${labels.kinds.message}1`);
   });
-  it("an unmutable kind offers no 'stop showing'; another kind still does", () => {
-    mount({ unmutable: ["message"] });
+  // The words for "stop showing" are given here, so only `unmutable` can take the menu away.
+  const mutableWords = { ...labels, muteKind: { ...labels.muteKind, message: "Ne prikazuj nove poruke" } };
+  it("an unmutable kind offers no 'stop showing', even with words for it; another kind still does", () => {
+    mount({ unmutable: ["message"] }, mutableWords);
     expect(named(labels.more("Nova poruka u razgovoru"))).toHaveLength(0);
     expect(named(labels.more("Novi komentar na radu"))).toHaveLength(1);
   });
-  it("without the list the kind stays mutable as before", () => {
-    mount();
-    expect(named(labels.more("Nova poruka u razgovoru"))).toHaveLength(labels.muteKind.message === undefined ? 0 : 1);
+  it("without the list a kind with words for it stays mutable as before", () => {
+    mount({}, mutableWords);
+    expect(named(labels.more("Nova poruka u razgovoru"))).toHaveLength(1);
+  });
+  it("a kind without words for it offers no 'stop showing'", () => {
+    const { message: _none, ...muteKind } = mutableWords.muteKind;
+    mount({}, { ...labels, muteKind });
+    expect(named(labels.more("Nova poruka u razgovoru"))).toHaveLength(0);
+    expect(named(labels.more("Novi komentar na radu"))).toHaveLength(1);
   });
   it("the head links to the conversations when the host gives a place", () => {
     mount({ place: { href: "/aplikacija/poruke", label: "Poruke" } });

@@ -46,7 +46,7 @@ function apiOf(routes: Record<string, (n: number, input: { params?: unknown; que
   return { calls, call: fn as never };
 }
 
-const teacherRoutes = (extra: Record<string, (n: number, input: { body?: unknown }) => Answer> = {}) => ({
+const teacherRoutes = (extra: Record<string, (n: number, input: { query?: unknown; body?: unknown }) => Answer> = {}) => ({
   "messages.conversations.get": () => ok(LIST),
   "messages.conversation-messages.get": () => ok(THREAD),
   "messages.read.post": () => ok(undefined, 204),
@@ -196,6 +196,136 @@ describe("MessagesView in the browser", () => {
     // The same 404 covers an unknown account, one of another institution and one whose settings refuse the sender.
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.start.notFound);
     expect(t.start.notFound).toContain("ne možete pisati");
+  });
+
+  // A server that pages as the contract says: newest first, 50 a page, `before` an id of the caller's own list.
+  const uid = (kind: string, n: number) => `00000000-0000-4000-8000-${kind}${String(n).padStart(8, "0")}`;
+  const at = (n: number) => new Date(Date.UTC(2026, 11, 14, 9, 0, n)).toISOString();
+  const text60 = (n: number) => ({ messageId: uid("eeee", n), conversationId: C1, senderId: ANA, body: `Poruka ${n}.`, createdAt: at(n) });
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const pageOf = <T>(newestFirst: readonly T[], idOf: (item: T) => string, query: unknown) => {
+    const before = (query as { before?: string }).before;
+    const start = before === undefined ? 0 : newestFirst.findIndex((item) => idOf(item) === before) + 1;
+    const items = newestFirst.slice(start, start + 50);
+    return { items, nextBefore: newestFirst.length > start + 50 ? idOf(items.at(-1)!) : null };
+  };
+  const threadServer = (stored: { messageId: string; createdAt: string }[]) => (_: number, input: { query?: unknown }) => {
+    const { items, nextBefore } = pageOf([...stored].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), (m) => m.messageId, input.query);
+    return ok({ conversationId: C1, messages: structuredClone(items), nextBefore });
+  };
+  const bodies = () => [...host.querySelectorAll('[role="log"] p')].map((p) => p.textContent);
+  const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const show = async (visible: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await wait();
+  };
+  afterEach(() => { delete (document as { hidden?: boolean }).hidden; });
+
+  it("60 messages that came while the tab was hidden are all shown before the conversation is marked read", async () => {
+    const stored = range(1, 55).map(text60);
+    let shownAtMark: number[] = [];
+    const api = apiOf(teacherRoutes({
+      "messages.conversation-messages.get": threadServer(stored),
+      "messages.read.post": () => { shownAtMark = [...shownAtMark, bodies().length]; return ok(undefined, 204); },
+    }));
+    await render(api.call, C1);
+    expect(bodies()).toEqual(range(6, 55).map((n) => `Poruka ${n}.`));
+    await show(false);
+    stored.push(...range(56, 115).map(text60));
+    await show(true);
+    expect(bodies()).toEqual(range(6, 115).map((n) => `Poruka ${n}.`));
+    expect(shownAtMark).toEqual([50, 110]);
+    await click(button(t.thread.older));
+    expect(bodies()).toEqual(range(1, 115).map((n) => `Poruka ${n}.`));
+    expect(button(t.thread.older)).toBeUndefined();
+  });
+
+  it("a message the person sends above 60 unread ones does not hide them", async () => {
+    const stored: ReturnType<typeof text60>[] = range(1, 3).map(text60);
+    const sent = { ...text60(64), senderId: ME, body: "Moj odgovor." };
+    const api = apiOf(teacherRoutes({
+      "messages.conversation-messages.get": threadServer(stored),
+      "messages.conversation-messages.post": () => { stored.push(...range(4, 63).map(text60), sent); return ok({ message: sent }, 201); },
+    }));
+    await render(api.call, C1);
+    const area = field(t.compose.label) as HTMLTextAreaElement;
+    await type(area, "Moj odgovor.");
+    await press(area, "Enter");
+    expect(bodies()).toEqual(["Poruka 1.", "Poruka 2.", "Poruka 3.", "Moj odgovor."]);
+    // The messages between are not on the page yet, so nothing is marked for them.
+    expect(api.calls.filter((c) => c.id === "messages.read.post")).toHaveLength(1);
+    await show(true);
+    expect(bodies()).toEqual([...range(1, 63).map((n) => `Poruka ${n}.`), "Moj odgovor."]);
+    expect(api.calls.filter((c) => c.id === "messages.read.post")).toHaveLength(2);
+  });
+
+  it("when the pages between cannot be read, the thread starts again from the newest and 'older' fills the rest", async () => {
+    const stored = range(1, 55).map(text60);
+    const serve = threadServer(stored);
+    let broken = false;
+    const api = apiOf(teacherRoutes({ "messages.conversation-messages.get": (n, input: { query?: unknown }) => (broken && (input.query as { before?: string }).before !== undefined ? fail(503, "unavailable") : serve(n, input)) }));
+    await render(api.call, C1);
+    await show(false);
+    stored.push(...range(56, 115).map(text60));
+    broken = true;
+    await show(true);
+    expect(bodies()).toEqual(range(66, 115).map((n) => `Poruka ${n}.`));
+    broken = false;
+    await click(button(t.thread.older));
+    await click(button(t.thread.older));
+    expect(bodies()).toEqual(range(1, 115).map((n) => `Poruka ${n}.`));
+  });
+
+  it("60 newly active conversations leave no gap in the list, even when a known one is among them", async () => {
+    const line = (n: number, active = n) => ({ ...GROUP, conversationId: uid("cccc", n), title: `Razgovor ${n}`, lastMessage: { ...text60(active), conversationId: uid("cccc", n) } });
+    let stored = range(1, 55).map((n) => line(n));
+    const api = apiOf(teacherRoutes({ "messages.conversations.get": (_, input: { query?: unknown }) => {
+      const { items, nextBefore } = pageOf([...stored].sort((a, b) => b.lastMessage.createdAt.localeCompare(a.lastMessage.createdAt)), (c) => c.conversationId, input.query);
+      return ok({ conversations: structuredClone(items), nextBefore });
+    } }));
+    await render(api.call);
+    const titles = () => [...host.querySelectorAll("li a")].map((a) => a.textContent);
+    expect(titles()).toHaveLength(50);
+    await show(false);
+    stored = [...stored.filter((c) => c.title !== "Razgovor 55"), ...range(56, 115).map((n) => line(n)), line(55, 116)];
+    await show(true);
+    expect(titles()).toEqual([55, ...range(56, 115).reverse(), ...range(6, 54).reverse()].map((n) => `Razgovor ${n}`));
+    await click(button(t.more));
+    expect(titles()).toHaveLength(115);
+    expect(button(t.more)).toBeUndefined();
+  });
+
+  it("a conversation opened in a hidden tab is marked read once the tab is visible", async () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    const api = apiOf(teacherRoutes());
+    await render(api.call, C1);
+    expect(bodies()).toHaveLength(2);
+    const marks = () => api.calls.filter((c) => c.id === "messages.read.post").length;
+    expect(marks()).toBe(0);
+    await show(true);
+    expect(marks()).toBe(1);
+    await show(false);
+    await show(true);
+    expect(marks()).toBe(1);
+  });
+
+  it("back in a visible tab, a newer list does not mark the thread read before the thread itself has answered", async () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    let broken = false;
+    const api = apiOf(teacherRoutes({
+      "messages.conversations.get": () => ok(structuredClone(LIST)),
+      "messages.conversation-messages.get": () => (broken ? fail(503, "unavailable") : ok(structuredClone(THREAD))),
+    }));
+    await render(api.call, C1);
+    const marks = () => api.calls.filter((c) => c.id === "messages.read.post").length;
+    broken = true;
+    await show(true);
+    expect(marks()).toBe(0);
+    broken = false;
+    await show(false);
+    await show(true);
+    expect(marks()).toBe(1);
   });
 
   it("a signed-out answer leaves for sign-in", async () => {

@@ -21,8 +21,8 @@ import { visiblePoll } from "../shared/visible-poll";
 import { useHost } from "../context";
 import { porukeMessages as t } from "./messages.hr";
 import {
-  chronological, conversationName, EMPTY_DIRECTORY, matches, mergeConversations, nameOf, pickablePeople, selfIdOf, stampOf,
-  type CourseGroup, type Directory,
+  chronological, conversationHead, conversationName, EMPTY_DIRECTORY, matches, mergeConversations, messageHead, nameOf, pickablePeople,
+  readToHead, selfIdOf, stampOf, type CourseGroup, type Directory, type Head,
 } from "./model";
 import { conversationPath, MESSAGES_PATH } from "./path";
 import { readPeople, type People } from "./people";
@@ -69,30 +69,45 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
   const opener = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
   const lastAnswer = useRef("");
+  const head = useRef<Head | null>(null);
+  const turn = useRef({ asked: 0, applied: 0 });
 
   const refreshList = useCallback(async (): Promise<boolean> => {
+    const mine = ++turn.current.asked;
     const read = await readConversations(call);
     if (!alive.current) return false;
     if (read.kind === "signedOut") { onSignedOut(); return false; }
     const answer = JSON.stringify(read);
     const changed = answer !== lastAnswer.current;
     lastAnswer.current = answer;
-    setList((now) => {
-      if (read.kind !== "ok") return now.kind === "ready" ? now : { kind: "unavailable" };
-      // Older pages the person asked for stay; the first page brings what changed at the top.
-      const kept = now.kind === "ready" ? now.conversations : [];
-      return { kind: "ready", conversations: mergeConversations(kept, read.page.conversations), nextBefore: now.kind === "ready" && kept.length > read.page.conversations.length ? now.nextBefore : read.page.nextBefore };
+    if (read.kind !== "ok") {
+      setList((now) => (now.kind === "ready" ? now : { kind: "unavailable" }));
+      return changed;
+    }
+    const run = await readToHead({ items: read.page.conversations, nextBefore: read.page.nextBefore }, head.current, conversationHead, async (before) => {
+      const more = await readConversations(call, before);
+      return more.kind === "ok" ? { items: more.page.conversations, nextBefore: more.page.nextBefore } : null;
     });
+    // An answer that a later refresh has overtaken says nothing new.
+    if (!alive.current || mine < turn.current.applied) return false;
+    turn.current.applied = mine;
+    head.current = run.items[0] === undefined ? null : conversationHead(run.items[0]);
+    // Older pages the person asked for stay while the news reaches them; otherwise the list starts again from the newest.
+    setList((now) => (now.kind === "ready" && run.joined
+      ? { kind: "ready", conversations: mergeConversations(now.conversations, run.items), nextBefore: run.nextBefore === null ? null : now.nextBefore }
+      : { kind: "ready", conversations: mergeConversations([], run.items), nextBefore: run.nextBefore }));
     return changed;
   }, [call, onSignedOut]);
 
   const loadOlder = useCallback(async () => {
     if (list.kind !== "ready" || list.nextBefore === null) return;
-    const read = await readConversations(call, list.nextBefore);
+    const before = list.nextBefore;
+    const read = await readConversations(call, before);
     if (!alive.current) return;
     if (read.kind === "signedOut") { onSignedOut(); return; }
     if (read.kind !== "ok") return;
-    setList((now) => (now.kind === "ready" ? { kind: "ready", conversations: mergeConversations(now.conversations, read.page.conversations), nextBefore: read.page.nextBefore } : now));
+    // A page of a cursor the list no longer has would leave a gap above it.
+    setList((now) => (now.kind === "ready" && now.nextBefore === before ? { kind: "ready", conversations: mergeConversations(now.conversations, read.page.conversations), nextBefore: read.page.nextBefore } : now));
   }, [call, list, onSignedOut]);
 
   useEffect(() => {
@@ -185,7 +200,8 @@ function preview(body: string): string {
 
 type ThreadState =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly messages: readonly Message[]; readonly older: string | null; readonly away: NonNullable<MessagePage["awayNotices"]> }
+  /** newest: the newest message the server has answered with; every message from it down to the cursor `older` is shown. watched: that answer came to a visible tab. */
+  | { readonly kind: "ready"; readonly messages: readonly Message[]; readonly newest: string | null; readonly watched: boolean; readonly older: string | null; readonly away: NonNullable<MessagePage["awayNotices"]> }
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" };
 
@@ -206,19 +222,37 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const alive = useRef(true);
   const marked = useRef<string | null>(null);
   const lastAnswer = useRef("");
+  const head = useRef<Head | null>(null);
+  const turn = useRef({ asked: 0, applied: 0 });
 
   const refresh = useCallback(async (): Promise<boolean> => {
+    const mine = ++turn.current.asked;
     const read = await readMessages(call, conversationId);
     if (!alive.current) return false;
     if (read.kind === "signedOut") { onSignedOut(); return false; }
     const answer = JSON.stringify(read);
     const changed = answer !== lastAnswer.current;
     lastAnswer.current = answer;
+    if (read.kind !== "ok") {
+      setState((now) => (read.kind === "notFound" ? { kind: "notFound" } : now.kind === "ready" ? now : { kind: "unavailable" }));
+      return changed;
+    }
+    const run = await readToHead({ items: read.page.messages, nextBefore: read.page.nextBefore }, head.current, messageHead, async (before) => {
+      const more = await readMessages(call, conversationId, before);
+      return more.kind === "ok" ? { items: more.page.messages, nextBefore: more.page.nextBefore } : null;
+    });
+    // An answer that a later refresh has overtaken says nothing new.
+    if (!alive.current || mine < turn.current.applied) return false;
+    turn.current.applied = mine;
+    const top = run.items[0];
+    head.current = top === undefined ? null : messageHead(top);
+    const seen = { kind: "ready", newest: top?.messageId ?? null, watched: !document.hidden, away: read.page.awayNotices ?? [] } as const;
     setState((now) => {
-      if (read.kind === "notFound") return { kind: "notFound" };
-      if (read.kind !== "ok") return now.kind === "ready" ? now : { kind: "unavailable" };
-      const kept = now.kind === "ready" ? now.messages : [];
-      return { kind: "ready", messages: chronological(kept, read.page.messages), older: now.kind === "ready" ? now.older : read.page.nextBefore, away: read.page.awayNotices ?? [] };
+      if (now.kind !== "ready") return { ...seen, messages: chronological([], run.items), older: run.nextBefore };
+      if (run.joined) return { ...seen, messages: chronological(now.messages, run.items), older: now.older };
+      // The news does not reach what was shown: start again from it. Only a message sent since this answer stays.
+      const sent = now.messages.filter((m) => top === undefined || m.createdAt >= top.createdAt);
+      return { ...seen, messages: chronological(sent, run.items), older: run.nextBefore };
     });
     return changed;
   }, [call, conversationId, onSignedOut]);
@@ -231,23 +265,26 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   }, [refresh]);
 
   // Reading the conversation marks it read up to its newest message (and its notifications in the bell), once per newest message.
-  const newest = state.kind === "ready" ? state.messages[state.messages.length - 1] ?? null : null;
+  // The server marks everything up to its own newest, so only an answer that came to a visible tab counts: a thread opened in a
+  // hidden tab is marked by the read that follows its becoming visible (shared/visible-poll.ts), with its messages on the page.
   useEffect(() => {
-    if (newest === null || marked.current === newest.messageId || document.hidden) return;
-    marked.current = newest.messageId;
+    if (state.kind !== "ready" || state.newest === null || !state.watched || marked.current === state.newest) return;
+    marked.current = state.newest;
     void markConversationRead(call, conversationId).then((mark) => {
       if (mark.kind === "signedOut") onSignedOut();
       else if (mark.kind === "marked" && (conversation?.unreadCount ?? 0) > 0) onChanged();
     });
-  }, [newest, call, conversationId, conversation, onChanged, onSignedOut]);
+  }, [state, call, conversationId, conversation, onChanged, onSignedOut]);
 
   const loadOlder = async () => {
     if (state.kind !== "ready" || state.older === null) return;
-    const read = await readMessages(call, conversationId, state.older);
+    const before = state.older;
+    const read = await readMessages(call, conversationId, before);
     if (!alive.current) return;
     if (read.kind === "signedOut") { onSignedOut(); return; }
     if (read.kind !== "ok") return;
-    setState((now) => (now.kind === "ready" ? { ...now, messages: chronological(now.messages, read.page.messages), older: read.page.nextBefore } : now));
+    // A page of a cursor the thread no longer has would leave a gap above it.
+    setState((now) => (now.kind === "ready" && now.older === before ? { ...now, messages: chronological(now.messages, read.page.messages), older: read.page.nextBefore } : now));
   };
 
   const title = conversation === null ? t.title : conversationName(conversation, directory, selfId);
@@ -282,7 +319,6 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
             <Compose call={call} conversationId={conversationId} onSignedOut={onSignedOut}
               onSent={(message) => {
                 onLearnSelf(message.senderId);
-                marked.current = message.messageId;
                 setState((s) => (s.kind === "ready" ? { ...s, messages: chronological(s.messages, [message]) } : s));
                 onChanged();
               }} />

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Conversation, Message } from "@/client/messages";
 
-import { chronological, conversationName, courseGroupsOf, matches, mergeConversations, nameOf, pickablePeople, selfIdOf, stampOf, type Directory } from "./model";
+import { chronological, conversationName, courseGroupsOf, matches, MAX_JOIN_PAGES, mergeConversations, nameOf, pickablePeople, readToHead, selfIdOf, stampOf, type Directory } from "./model";
 
 // Invented ids and names only.
 const ME = "00000000-0000-4000-8000-0000000000a1";
@@ -89,5 +89,32 @@ describe("stampOf", () => {
   it("writes Zagreb time and nothing for an unreadable instant", () => {
     expect(stampOf("2026-12-14T09:05:00.000Z")).toBe("14. 12. 2026. u 10:05");
     expect(stampOf("nije-vrijeme")).toBe("");
+  });
+});
+
+describe("readToHead", () => {
+  type Item = { id: string; at: string };
+  const item = (n: number): Item => ({ id: `i${n}`, at: `t${String(n).padStart(4, "0")}` });
+  // Items n, n-1, ... 1, two a page.
+  const from = (n: number) => ({ items: [item(n), item(n - 1)], nextBefore: n > 2 ? `i${n - 1}` : null });
+  const next = async (before: string) => from(Number(before.slice(1)) - 1);
+  const read = (top: number, known: Item | null) => readToHead(from(top), known, (i) => i, next);
+
+  it("reads on until the known head, and no further", async () => {
+    const run = await read(8, item(5));
+    expect(run.items.map((i) => i.id)).toEqual(["i8", "i7", "i6", "i5"]);
+    expect(run).toMatchObject({ joined: true, nextBefore: "i5" });
+  });
+  it("a head that has moved to the top (same id, later time) does not count as reached", async () => {
+    const run = await readToHead(from(8), { id: "i8", at: item(5).at }, (i) => i, next);
+    expect(run.joined).toBe(true);
+    expect(run.items.map((i) => i.id)).toEqual(["i8", "i7", "i6", "i5", "i4", "i3"]);
+  });
+  it("nothing known, or a head further than the most pages, stands alone with its own cursor", async () => {
+    expect(await read(8, null)).toMatchObject({ joined: false, nextBefore: "i7" });
+    const far = await read(100, item(1));
+    expect(far.joined).toBe(false);
+    expect(far.items).toHaveLength(2 * MAX_JOIN_PAGES);
+    expect(far.nextBefore).toBe(far.items.at(-1)?.id);
   });
 });
