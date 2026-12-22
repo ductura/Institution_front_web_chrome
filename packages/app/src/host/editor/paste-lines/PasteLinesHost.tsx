@@ -6,6 +6,7 @@ import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
 import { pasteLinesHr as t } from "./messages.hr";
@@ -22,6 +23,8 @@ export function PasteLinesHost() {
 export function PasteLines({ editor }: { editor: Editor }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [note, setNote] = useState<"joined" | "stale" | null>(null);
+  // Esc leaves the text as pasted.
+  useEscLayer(offer !== null, () => setOffer(null), { background: true });
 
   useEffect(() => {
     let live = true;

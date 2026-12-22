@@ -112,6 +112,38 @@ test("the lines of a passage from a PDF are joined on the student's click", asyn
   await expect(joined).toHaveCount(0);
   await page.getByRole("button", { name: "Spoji retke" }).click();
   await expect(joined).toHaveCount(1);
+  await expect(page.getByText("Retci su spojeni.")).toBeInViewport({ ratio: 1 });
   await page.keyboard.type(" Dalje.");
   await expect(joined).toContainText("mjesto. Dalje.");
+});
+
+for (const width of [1440, 1250, 1050, 400]) test(`the offers after a paste are on the screen at ${width} px`, async ({ page }) => {
+  const editor = await newLine(page);
+  await page.setViewportSize({ width, height: 900 });
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo se-\r\nlo, a brašno je u platnenim vrećama nosio na sajam u susjedno\r\nmjesto.");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  // Without a click: Playwright would scroll the page to a button the student does not see.
+  await expect(page.getByRole("button", { name: "Spoji retke" })).toBeInViewport({ ratio: 1 });
+  // The caret stays in the text. Alt+F10 goes to the tool row, and the offer comes right after its tools.
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Alt+F10");
+  await expect(editor).not.toBeFocused();
+  const join = page.getByRole("button", { name: "Spoji retke" });
+  let tabs = 0;
+  while (tabs < 12 && !(await join.evaluate((el) => el === document.activeElement))) { await page.keyboard.press("Tab"); tabs++; }
+  await expect(join).toBeFocused();
+  // Esc in the text leaves the paste as it is.
+  await editor.focus();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Spoji retke" })).toHaveCount(0);
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Ogledni mlinar je svako jutro mljeo pšenicu i ječam za cijelo selo.");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText("Zalijepljeno. Što je ovo?")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -1,11 +1,11 @@
-/* ED-POB-11: the "Spoji retke" offer after a paste, as the "Prepoznat izvor" one (PasteSource.module.css). */
+/* ED-POB-11: the "Spoji retke" offer after a paste: a row between two rules under the tools, no card. */
 .banner {
-  font-family: var(--ff-ui); font-size: 13px; background: var(--well); color: var(--ink);
-  border-radius: var(--radius); padding: 10px 12px; margin: 8px 0;
+  font-family: var(--ff-ui); font-size: 13px; color: var(--ink);
+  border-block: 1px solid var(--rule); padding: 10px;
   display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap;
 }
 .banner b { font-weight: 600; }
 .why { color: var(--ink-3); font-size: 12px; }
 .grow { flex: 1; }
-.note { font-family: var(--ff-ui); font-size: 12.5px; color: var(--ink-2); margin: 8px 0; }
-@media (max-width: 640px) { .banner { font-size: 12.5px; padding: 8px 10px; } }
+.note { font-family: var(--ff-ui); font-size: 12.5px; color: var(--ink-2); margin: 0; padding: 8px 10px; }
+@media (max-width: 640px) { .banner { font-size: 12.5px; padding-block: 8px; } }

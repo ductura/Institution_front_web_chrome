@@ -9,6 +9,7 @@ import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import type { readSourceNotes } from "@/client/source-notebook";
@@ -31,6 +32,8 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
   const [offer, setOffer] = useState<Offer | null>(null);
   const [note, setNote] = useState<"added" | "failed" | null>(null);
   const live = useRef(true);
+  // Esc leaves the text as pasted.
+  useEscLayer(offer !== null, () => setOffer(null), { background: true });
 
   // PASTE-IZVOR: a copy or cut from this work carries the work's id, so a later paste can name it.
   // These listeners are added after the editor's own, which has already filled the clipboard.
