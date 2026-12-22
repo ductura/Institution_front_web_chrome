@@ -344,8 +344,9 @@
 
 /* The sample's `.saved` (mobile.css 8, 23, 56): only the cloud from 1090 px, 30 px wide, and none on the narrowest phones. */
 @media (max-width: 1090px) {
-  .one .savedChip { justify-content: center; inline-size: 30px; padding-inline: 0; }
-  .one .savedChip > span, .one .acts .rule { display: none; }
+  /* The teacher's bar has no cloud: its state ("U pisanju") keeps its words. */
+  .one .cloud ~ .acts .savedChip { justify-content: center; inline-size: 30px; padding-inline: 0; }
+  .one .cloud ~ .acts .savedChip > span, .one .acts .rule { display: none; }
 }
 /* Below 641 px the phone's own cloud (.cloud) stands in its place. */
 @media (max-width: 640px) {
