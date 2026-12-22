@@ -43,6 +43,14 @@ describe("gateOf", () => {
   it("never blocks on a read that failed: the server still refuses", () => {
     for (const kind of ["absent", "signedOut", "unavailable"] as const) expect(gateOf({ kind })).toBe("pass");
   });
+  it("once the server refused for the factor, a failed read and a state that does not call it required no longer pass", () => {
+    expect(gateOf({ kind: "unavailable" }, true)).toBe("unavailable");
+    expect(gateOf(ready({ required: false, totp: "none" }), true)).toBe("enrol");
+    expect(gateOf(ready({ required: false, totp: "none", locked: true }), true)).toBe("locked");
+    expect(gateOf(ready({}), true)).toBe("code");
+    expect(gateOf(ready({ confirmed: true }), true)).toBe("pass");
+    for (const kind of ["absent", "signedOut"] as const) expect(gateOf({ kind }, true), kind).toBe("pass");
+  });
 });
 
 describe("failureOf", () => {

@@ -99,6 +99,11 @@ function inputFor(vector: Vector) {
   return { params, query, body } as Input<ApiOperationId>;
 }
 
+/** ARH-W1: the reason a 403 gives is part of the result, exactly as the server sent it. */
+function expectedReason({ response: { status, body } }: Vector): { reason?: unknown } {
+  return status === 403 && typeof body === "object" && body !== null && "reason" in body ? { reason: body.reason } : {};
+}
+
 describe("WEB-07 temporary API contracts", () => {
   for (const vector of vectors) {
     const id = vector.route as ApiOperationId;
@@ -117,7 +122,7 @@ describe("WEB-07 temporary API contracts", () => {
       }
       expect(fetchImpl).toHaveBeenCalledTimes(1);
       if (status < 400 || declaredAnswer(vector)) expect(result).toEqual({ ok: true, status, body: binary(vector) ? undefined : body, headers: {} });
-      else expect(result).toEqual({ ok: false, status, code: expectedCode(vector) });
+      else expect(result).toEqual({ ok: false, status, code: expectedCode(vector), ...expectedReason(vector) });
     });
 
     if ((vector.response.status < 400 || declaredAnswer(vector)) && !NULL_BODY_STATUS.has(vector.response.status) && !binary(vector)
