@@ -63,6 +63,7 @@
   "e2e/izvor-unosa-napadi.spec.ts": 65900,
   "e2e/izvoz-stanja.spec.ts": 18467,
   "e2e/konzultacije-termini.spec.ts": 72633,
+  "e2e/legal-addendum.spec.ts": 24332,
   "e2e/mentor-kartica.spec.ts": 53267,
   "e2e/mentor-mobile-round.spec.ts": 14400,
   "e2e/mentor-prijenos.spec.ts": 8200,

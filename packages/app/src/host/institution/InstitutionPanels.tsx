@@ -24,6 +24,7 @@ import { thesisReportMessages } from "../admin/thesis-overview/report/messages.h
 import { deletionRequestsMessages } from "../admin/deletion-requests/messages.hr";
 import { MESSAGES_HR as examTermsMessages } from "../admin/faculty-exam-terms/model";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
+import { legalAddendumMessages } from "../admin/legal-addendum/messages.hr";
 import { newYearMessages } from "../admin/new-year/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
@@ -116,6 +117,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
     { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title },
     { path: "/ustanova/zahtjevi-za-brisanje", label: deletionRequestsMessages.title },
+    { path: "/ustanova/pravni-dodatak", label: legalAddendumMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>

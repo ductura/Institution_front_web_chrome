@@ -94,6 +94,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/izvjesce-za-dekanat": (c) => c.app.pages.thesisReport,
   "/ustanova/ispitni-rokovi": (c) => c.app.pages.examTerms,
   "/ustanova/zahtjevi-za-brisanje": (c) => c.app.pages.deletionRequests,
+  "/ustanova/pravni-dodatak": (c) => c.app.pages.legalAddendum,
   "/operater/topologija": (c) => c.app.pages.systemTopology,
   "/ustanova/trag-pristupa": (c) => c.app.pages.workAccess,
   "/ustanova/radnje-operatera": (c) => c.app.pages.operatorActions,
