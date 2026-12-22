@@ -7,11 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { RevisionCall } from "./contract";
 import RevisionNotice from "./RevisionNotice";
+import { stubCall } from "../../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
-const page = (notifications: unknown[]): RevisionCall => async () => ({ ok: true, status: 200, body: { notifications, nextBefore: null } });
+const page = (notifications: unknown[]): RevisionCall => stubCall<RevisionCall>(async () => ({ ok: true, status: 200, body: { notifications, nextBefore: null } }));
 const REQUEST = {
   id: "00000000-0000-4000-8000-000000001711", targetId: ASSIGNMENT, documentId: "izmisljeni-rad-1",
   comment: "Ogledni komentar: doradite uvod.", revisionDueAt: "2026-12-15T12:00:00.000Z", createdAt: "2026-11-21T09:00:00.000Z", readAt: null,

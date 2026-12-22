@@ -64,7 +64,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
     // A discarded Strict Mode mount must not start a second set of course requests.
     queueMicrotask(() => {
       if (!live) return;
-      void readCourses(createApi() as unknown as CoursesCall, true).then((r) => { if (live) setRead(r); });
+      void readCourses(createApi(), true).then((r) => { if (live) setRead(r); });
     });
     return () => { live = false; };
   }, [attempt]);

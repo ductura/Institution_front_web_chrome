@@ -3,6 +3,7 @@
 // stalls. The explicit public destination also works without the edge host.
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
+import { me } from "./fixtures/me";
 
 const LOGOUT = "/api/v1/auth/logout";
 const PUBLIC_HOME = "/aplikacija/naslovnica";
@@ -26,9 +27,9 @@ async function signedIn(page: Page, role: string) {
       submit.call(this);
     };
   });
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({
     roles: [role], displayName: "Osoba za test", institution: { displayName: "Ogledna ustanova" },
-  } }));
+  }) }));
   await page.route("**/api/v1/app-state", (route) => route.fulfill({ json: { state: "running", message: null, changedAt: null } }));
   for (const path of ["health", "ready", "infrastructure/metrics**", "ops/sessions/live**", "ops/events**"]) {
     await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));

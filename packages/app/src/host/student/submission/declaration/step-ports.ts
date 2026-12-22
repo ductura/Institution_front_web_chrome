@@ -8,10 +8,11 @@
 // step goes through v2, and each write keeps the attachments the server holds (the v1 draft builder sends
 // none). Only a client that rejects v2 without a request (client_rejected) falls back to v1 and offers no
 // attaching.
-import { createApi } from "../../../../../../../src/client/api.ts";
+import { createApi, type ApiOperationId, type Input } from "../../../../../../../src/client/api.ts";
+import { secondCall } from "./second-call";
 import {
   conversationRef, readConversationMessages, readConversations, readSecond, withRef,
-  type ConversationRef, type ConversationsRead, type SecondCall,
+  type ConversationRef, type ConversationsRead,
 } from "../../../../../../../src/client/declaration-attachments.ts";
 import {
   createDeclarationPort, createDeclarationSession, declarationGateFrom, STUDENT_GET, STUDENT_PUT, writeDraft, type ConfirmResult, type StudentDeclarationRead,
@@ -63,14 +64,13 @@ export type StepPorts = {
 const TECHNICAL = (status: number | null) => status === null || status === 0 || status >= 500;
 
 type Answer = { readonly ok: boolean; readonly status?: number; readonly code?: string; readonly body?: Parameters<typeof declarationGateFrom>[0] };
-type Input = { readonly params: { readonly assignmentId: string }; readonly query?: undefined; readonly body?: unknown };
+type StepInput = { readonly params: { readonly assignmentId: string }; readonly query?: undefined; readonly body?: unknown };
 
 
 /** The step's ports over `call` (createApi by default). */
 export function createStepPorts(call: Call = createApi()): StepPorts {
-  const send = call as unknown as (op: string, input: unknown) => Promise<Answer>;
   // The v2 operations go through the narrow SecondCall shape of declaration-attachments.
-  const second = call as unknown as SecondCall;
+  const second = secondCall(call);
   // Whether the client knows declaration-v2: unknown until the first read tries it. Since WEB-IZJAVA-V2
   // the extract has it, so `unsupported` is only a stale extract: the step then says unavailable.
   let onSecond: boolean | null = null;
@@ -100,7 +100,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     return { ok: false, status: 0, code: "unsupported" };
   }
 
-  async function put(input: Input): Promise<Answer> {
+  async function put(input: StepInput): Promise<Answer> {
     if (onSecond !== true) return { ok: false, status: 0, code: "unsupported" };
     const assignmentId = input.params.assignmentId;
     const body = input.body as { readonly ai: Record<string, unknown> };
@@ -110,12 +110,12 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     return answer as Answer;
   }
 
-  const shared = (async (op: string, input: Input) => {
-    if (op === STUDENT_GET) return held ?? getDeclaration(input.params.assignmentId);
-    if (op !== STUDENT_PUT) return send(op, input);
-    if ((input.body as { confirm?: boolean } | undefined)?.confirm !== true) return put(input);
+  const shared = (async (op: ApiOperationId, input: Input<ApiOperationId>) => {
+    if (op === STUDENT_GET) return held ?? getDeclaration((input as StepInput).params.assignmentId);
+    if (op !== STUDENT_PUT) return call(op, input);
+    if ((input.body as { confirm?: boolean } | undefined)?.confirm !== true) return put(input as StepInput);
     confirmStatus = 0;
-    const result = await put(input);
+    const result = await put(input as StepInput);
     confirmStatus = result.ok ? 200 : result.status ?? 0;
     return result;
   }) as unknown as Call;

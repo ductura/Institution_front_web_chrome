@@ -34,8 +34,11 @@ export type ExportDeps = {
  * There is no operation for a PDF of the summary or of the review, so none is offered; the print carries both.
  * A practice assignment is neither exported nor printed. Nothing here writes to the server.
  */
-export default function ExportPanel({ assignmentId, documentId, student, grade, deps = {} }: {
+export default function ExportPanel({ assignmentId, documentId, student, grade, deps = {}, beginPdf, interrupted }: {
   assignmentId: string; documentId: string; student: string | null; grade: Grade; deps?: ExportDeps;
+  /** Returns a completion guard for this request, also covering background transitions. */
+  beginPdf?: () => () => boolean;
+  interrupted?: boolean;
 }) {
   const [shown, setShown] = useState<ExportShown>({ kind: "idle" });
   const mounted = useRef(true);
@@ -53,9 +56,10 @@ export default function ExportPanel({ assignmentId, documentId, student, grade, 
   }
 
   async function exportPdf() {
+    const finish = beginPdf?.();
     setShown({ kind: "loading" });
     const result = await readPdf((deps.call ?? defaultCall)(), assignmentId, documentId);
-    if (!mounted.current) return;
+    if (!mounted.current || (finish && !finish())) return;
     if (result.kind === "signed-out") {
       (deps.signIn ?? (() => goToSignIn(window.location.pathname + window.location.search)))();
       return;
@@ -76,6 +80,7 @@ export default function ExportPanel({ assignmentId, documentId, student, grade, 
             <Button onClick={() => void exportPdf()} disabled={shown.kind === "loading"}>{failure === null ? t.pdf : t.retry}</Button>
             <Button tone="secondary" onClick={() => (deps.print ?? (() => window.print()))()}>{t.print}</Button>
           </div>
+          {shown.kind === "idle" && interrupted && <p role="status">{t.interrupted}</p>}
           {shown.kind === "loading" && <p role="status">{t.pdfLoading}</p>}
           {failure !== null && <p role="alert">{failure}</p>}
           {shown.kind === "ready" && (

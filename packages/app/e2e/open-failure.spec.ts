@@ -6,6 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
+import { me } from "./fixtures/me";
 
 const t = messagesHr.workspace;
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
@@ -13,7 +14,7 @@ const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 const TITLE = "Ogledni seminar o gradskim vrtovima";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const SCOPE = "a".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0001";
+const TAG = "f".repeat(64);
 
 type Answer = (route: Route) => Promise<void>;
 const refuse = (status: number, code?: string): Answer => (route) =>
@@ -24,7 +25,7 @@ const drop: Answer = (route) => route.abort("internetdisconnected");
 async function server(page: Page, open: Answer[], frame?: Answer) {
   const seen = { opens: 0 };
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => frame ? frame(route) : route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
@@ -83,8 +84,12 @@ test("sheet: no network, then Pokušaj ponovno reads again and names the new cau
 
 test("sheet: a sign-in without a journal scope, sign in again and come back to this work", async ({ page }) => {
   const seen = await server(page, [refuse(503)]);
-  await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
+  // The shell's read of the session gets the whole body, the sheet's own read one without the scope.
+  let reads = 0;
+  await page.route("**/api/v1/me", (route) => {
+    const { journalScope, ...rest } = me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG });
+    return route.fulfill({ json: reads++ === 0 ? { ...rest, journalScope } : rest });
+  });
   await page.goto(PATH);
   const box = alert(page);
   await expect(box).toHaveAttribute("data-open-failure", "signedOut");

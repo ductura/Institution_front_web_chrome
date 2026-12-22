@@ -17,6 +17,24 @@ async function openTeacher(page: Page, width: number) {
   };
 }
 
+test("teacher draft: touch targets for the course link, actions and focus survive rotation", async ({ page }) => {
+  const verify = await openTeacher(page, 320);
+  const back = header(page).getByRole("link", { name: /^Ductura:/ });
+  const focus = tools(page).locator('button[data-tool="focus"]');
+  const actions = header(page).locator('button[aria-haspopup="dialog"], button[data-student-switch]');
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [921, 768], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => back.or(focus).or(actions).evaluateAll(controls =>
+      controls.length === 5 && controls.every(el => {
+        const r = el.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth
+          && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })), { message: `44px touch targets at ${width}px` }).toBe(true);
+    await expect.poll(() => header(page).evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await verify();
+});
+
 for (const width of [1440, 320]) {
   test(`teacher draft: reading, history, voice, focus and side panels at ${width}px`, async ({ page }) => {
     // Exercise the no-local-voice path without invoking an operating system voice.

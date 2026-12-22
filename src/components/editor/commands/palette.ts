@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
+import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
+import { displayKeys, SHORTCUTS } from "./shortcut-definitions";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
@@ -85,6 +87,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const tools = editorToolbarActions.get(editor);
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
+  const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   const commands = [
     action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
     action("find", text.findAndReplace, openFind, "Ctrl+F"),
@@ -99,6 +102,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       tool.key, tool.label, edit(() => tool.run(editor)), tool.keys,
       !state.editable || !(tool.enabled?.(state) ?? true),
     )),
+    ...(numbered && editor.schema.nodes[ORDERED_ITEM] ? [action(numbered.id, numbered.label, edit(() => {
+      editor.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run();
+    }), displayKeys(numbered))] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
     action("toQuote", text.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
       !state.editable || editor.state.selection.empty),
