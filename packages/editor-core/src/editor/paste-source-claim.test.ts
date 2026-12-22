@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 
 import { Editor } from "@tiptap/core";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
@@ -129,6 +130,45 @@ describe("the source of a paste in the segment", () => {
     for (const bad of ["Word", "pdf", null, { url: "x" }]) expect(await editorSegment({ pasteExternal: bad })).toBe(false);
     expect(await editorSegment({ source: "drop", pasteExternal: "web" })).toBe(false);
     expect(await editorSegment({ source: "editor", pasteOrigin: origin })).toBe(false);
+  });
+});
+
+// The hash is of the text the segment's own steps insert, also where the paste is rewritten before it is written.
+describe("the hash of a pasted slice of two paragraphs", () => {
+  const heading = { type: "heading", attrs: { level: 1, nodeId: "bbbbbbbb-0000-4000-8000-bbbbbbbbbbbb" }, content: [{ type: "text", text: "Naslov" }] };
+  const paragraph = (text?: string) => ({
+    type: "paragraph", attrs: { nodeId: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa" }, ...(text && { content: [{ type: "text", text }] }),
+  });
+
+  it.each([
+    ["into an empty paragraph under a heading", [heading, paragraph()], 9, "\nAlfa\nBeta"],
+    ["at the start of a paragraph under a heading", [heading, paragraph("Uvod")], 9, "\nAlfaBeta"],
+    ["at the start of the document", [paragraph("Uvod")], 1, "AlfaBeta"],
+    ["in the middle of a paragraph", [paragraph("Uvod")], 3, "Alfa\nBeta"],
+  ])("%s", async (_name, content, at, written) => {
+    const editor = new Editor({ element: null, extensions: createEditorExtensions(), content: { type: "doc", content } });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    const recorder = new EvidenceRecorder();
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      recordWithSource(recorder, [transaction, ...appendedTransactions],
+        { ...NO_OBSERVATION, clipboard: "paste", pasted: { kind: "ductura-document", refId: DOC } }, 1_000);
+    });
+    const block = (text: string) => editor.schema.nodes.paragraph!.create(null, editor.schema.text(text));
+    editor.view.dispatch(editor.state.tr.replace(at, at, new Slice(Fragment.from([block("Alfa"), block("Beta")]), 1, 1)).setMeta("uiEvent", "paste"));
+    recorder.close();
+    const built = await recorder.takeSegment({
+      documentId: DOC, sessionId: "s", segmentId: "g", evidenceProfileId: "p", sequenceFrom: 1, predecessorSegmentHash: null,
+    });
+    editor.destroy();
+    const [event] = (JSON.parse(new TextDecoder().decode(built!.bytes)) as {
+      events: { pasteOrigin: { textSha256: string }; steps: { slice?: { content?: { text?: string }[] } }[] }[];
+    }).events;
+    // Each written block of each slice on its own line, read from the bytes.
+    type Written = { text?: string; content?: Written[] };
+    const textOf = (node: Written): string => node.text ?? (node.content ?? []).map(textOf).join("");
+    const inBytes = event!.steps.map((step) => (step.slice?.content ?? []).map(textOf).join("\n")).join("");
+    expect(inBytes).toBe(written);
+    expect(event!.pasteOrigin.textSha256).toBe(createHash("sha256").update(written, "utf8").digest("hex"));
   });
 });
 

@@ -22,9 +22,9 @@
  *   step 3d-1b, DAN-282; contract #476 `issuecomment-6383232090`).
  */
 
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { ReplaceAroundStep, ReplaceStep, Step } from "@tiptap/pm/transform";
+import { Step } from "@tiptap/pm/transform";
 
 import { EDIT_STEP_FORMAT_V1, parseEditSteps } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
@@ -487,24 +487,30 @@ class EventFailure extends Error {
 
 /**
  * The text of an event as the v4 contract names it ("Tekst događaja"): every
- * inserted slice in step order, blocks joined by a line break, nothing normalised.
+ * inserted slice of the steps the segment carries, in step order, blocks joined
+ * by a line break, nothing normalised. Read from the written steps, not the
+ * editor's: `writtenSteps` rewrites some pastes, and the server has only these.
  */
-function eventText(changes: readonly CapturedChange[]): string {
+function eventText(schema: Schema, steps: readonly unknown[]): string {
+  // Marks carry no text, and their written form is not the editor's.
+  const unmarked = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(unmarked);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "marks").map(([key, item]) => [key, unmarked(item)]));
+  };
   let text = "";
-  for (const { steps } of changes) {
-    for (const step of steps) {
-      if (step instanceof ReplaceStep || step instanceof ReplaceAroundStep) {
-        text += step.slice.content.textBetween(0, step.slice.content.size, "\n");
-      }
-    }
+  for (const step of steps as readonly { slice?: unknown }[]) {
+    if (step.slice === undefined) continue;
+    const { content } = Slice.fromJSON(schema, mapStepAtoms(schema, unmarked(step.slice), true));
+    text += content.textBetween(0, content.size, "\n");
   }
   return text;
 }
 
 /** The source keys of a `paste` event; a Ductura claim about no text says nothing and is left out. */
-async function pasteFields(paste: PasteClaim, changes: readonly CapturedChange[]) {
+async function pasteFields(paste: PasteClaim, schema: Schema, steps: readonly unknown[]) {
   if (paste.kind === "external") return { pasteExternal: paste.external };
-  const text = eventText(changes);
+  const text = eventText(schema, steps);
   if (text === "") return {};
   return { pasteOrigin: { kind: "ductura-document" as const, refId: paste.refId, textSha256: await sha256WebCrypto(text) } };
 }
@@ -551,7 +557,7 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
         const { aiTransferId, aiTransferSha256 } = event.aiTransfer;
         events.push({ ...base, source: "ai-transfer", aiTransferId, aiTransferSha256 });
       } else if (event.source === "paste" && event.paste) {
-        events.push({ ...base, source: "paste", ...(await pasteFields(event.paste, event.changes)) });
+        events.push({ ...base, source: "paste", ...(await pasteFields(event.paste, event.changes[0]!.docs[0]!.type.schema, parsed.steps)) });
       } else {
         events.push({ ...base, source: event.source });
       }
