@@ -616,8 +616,8 @@ export function createApi(options: ApiOptions = {}) {
 
 // ---------------------------------------------------------------------------
 // Session of the institution front (contract #2028 c.6993786629 §3.3).
-// The existing shell uses this reader for the older session shapes. New callers
-// can use createApi("profile.me.get") for the closed migration contract.
+// readSession is the shell's reading of createApi("profile.me.get"): the answer
+// is checked against the closed contract before the shell sees it.
 
 /** The session route of the institution server (same origin). */
 export const SESSION_PATH = "/api/v1/me";
@@ -701,38 +701,41 @@ export function parseSession(body: unknown): Session | null {
 }
 
 /**
- * One read of the session: 200 with a JSON object is signed in, 401 signed
- * out, anything else (a broken connection included) unavailable; 403 is
- * unavailable too, marked `noRole` (signed in through AAI@EduHr, no role: E-1
- * "bezuloge"). Same origin, with the session cookie.
+ * One read of the session: a 200 that matches the contract is signed in (with
+ * no role too: `roles: []`), 401 signed out, anything else (a broken connection
+ * included) unavailable; 403 is unavailable too, marked `noRole` (signed in
+ * through AAI@EduHr, no role: E-1 "bezuloge"). Same origin, with the session
+ * cookie. 401 and 403 are read from the wire status, so a sign-out counts even
+ * when its body cannot be read.
  */
 export async function readSession(options: ApiOptions = {}): Promise<SessionRead> {
-  const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const transport: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  try {
-    const res = await transport(new URL(SESSION_PATH, baseUrl), {
-      method: "GET",
-      credentials: "include",
-      redirect: "manual",
-      headers: { accept: "application/json" },
-    });
-    if (res.status === 401) {
-      notePagePerson(null);
-      return { kind: "signedOut" };
-    }
-    if (res.status === 403) {
-      notePagePerson(null);
-      return { kind: "unavailable", noRole: true };
-    }
-    if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
-    const body: unknown = await res.json();
-    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
-    notePagePerson(typeof body === "object" && body !== null && Object.hasOwn(body, "journalScope") ? (body as { journalScope?: unknown }).journalScope : null);
-    const session = parseSession(body);
-    return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
-  } catch {
-    return { kind: "unavailable" };
+  const wire = { status: 0, json: false };
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const res = await transport(input, { ...init, credentials: "include", headers: { accept: "application/json" } });
+    wire.status = res.status;
+    wire.json = res.headers.get("content-type")?.startsWith("application/json") === true;
+    return res;
+  };
+  const result = await createApi({ ...options, fetchImpl })("profile.me.get", { params: undefined, query: undefined, body: undefined })
+    .catch(() => null);
+  if (wire.status === 401) {
+    notePagePerson(null);
+    return { kind: "signedOut" };
   }
+  if (wire.status === 403) {
+    notePagePerson(null);
+    return { kind: "unavailable", noRole: true };
+  }
+  if (result?.ok) {
+    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
+    notePagePerson(result.body.journalScope);
+    const session = parseSession(result.body);
+    return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
+  }
+  // A readable 200 outside the contract names nobody; no answer, or one that cannot be read, keeps the person.
+  if (result?.status === 200 && wire.json) notePagePerson(null);
+  return { kind: "unavailable" };
 }
 
 /**

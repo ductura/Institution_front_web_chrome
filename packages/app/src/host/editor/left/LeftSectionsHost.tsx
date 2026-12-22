@@ -47,6 +47,7 @@ import type { LeftSections } from "../../../../../../src/components/editor/layou
 import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
 import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
+import { SourceSearchHost } from "../source-search/SourceSearchHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import { useSessionGoal } from "../writing-session/session-goal";
@@ -695,6 +696,7 @@ export function NotebookMount({ documentId }: { documentId: string }) {
   }), { sources: [], supported: false, canInsert: false });
   if (!editor || signedOut) return null;
   return <>
+    <SourceSearchHost documentId={documentId} sources={read.sources} supported={read.supported} />
     <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />
     <PdfReaderHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />
   </>;

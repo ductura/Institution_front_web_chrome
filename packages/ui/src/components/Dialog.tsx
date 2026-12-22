@@ -27,6 +27,8 @@ export type DialogProps = {
   sheet?: boolean;
   /** The close X's accessible name; required wording of the caller when `sheet` is set. */
   closeLabel?: string;
+  /** A weighty confirmation with content of its own: more room inside and a larger title. The editor look keeps its own measures. */
+  roomy?: boolean;
 };
 
 /**
@@ -36,7 +38,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, sheet = false, closeLabel = "Zatvori",
+  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, sheet = false, closeLabel = "Zatvori", roomy = false,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -92,7 +94,7 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", sheet ? styles.sheet : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", sheet ? styles.sheet : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
       onCancel={onCancel} onKeyDown={onKeyDown} onClick={onBackdropClick}>
       {sheet ? (

@@ -6,9 +6,10 @@
 // their state in words, and a second request for the same student is refused (on the page and on 409).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 // The operator and the application's administrator are no roles of the institution: the session carries each as a field of its own (SRV #1865).
-const ME = (accounts: string[]) => ({
+const ME = (accounts: string[]) => me({
   roles: accounts.filter((account) => account !== "operator" && account !== "app_admin"),
   ...(accounts.includes("operator") ? { operator: true } : {}),
   ...(accounts.includes("app_admin") ? { appAdmin: true } : {}),
