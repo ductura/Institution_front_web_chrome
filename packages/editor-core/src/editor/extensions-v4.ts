@@ -170,6 +170,17 @@ function flatListTab(editor: Editor): boolean {
 }
 
 /**
+ * Tab before the first letter of a block, as one indents a paragraph, moved the focus to the next button on the sheet,
+ * and what was typed next was lost. It is taken only while the author writes (manuscript-entry.ts): who came to the
+ * sheet by Tab goes on by Tab, and Shift-Tab always leaves it.
+ */
+function blockStartTab(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection;
+  return editor.isEditable && empty && $from.depth === 1 && $from.parentOffset === 0
+    && editor.view.dom.dataset.manuscriptEntry === "writing";
+}
+
+/**
  * The document holds no line break inside a paragraph, and Shift+Enter did nothing: the words on its two sides grew
  * together. It answers as Enter, by the same handlers, so the step it writes is the one Enter writes.
  */
@@ -182,7 +193,7 @@ function plainEnter(editor: Editor): boolean {
 /** The v4 paragraph: the Tiptap paragraph with `variantGroup` (§2.1). */
 export const ParagraphV4 = Paragraph.extend({
   addKeyboardShortcuts() {
-    return { ...this.parent?.(), Tab: () => flatListTab(this.editor), "Shift-Enter": () => plainEnter(this.editor) };
+    return { ...this.parent?.(), Tab: () => flatListTab(this.editor) || blockStartTab(this.editor), "Shift-Enter": () => plainEnter(this.editor) };
   },
   transformPastedHTML(html) {
     const { empty, $from } = this.editor.state.selection;
