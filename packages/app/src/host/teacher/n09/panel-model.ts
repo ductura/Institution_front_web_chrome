@@ -58,10 +58,11 @@ const mergeable = (kind: PinKind): boolean => kind === "type" || kind === "delet
 
 /**
  * The changes as the list shows them: neighbouring typing, neighbouring deletions and neighbouring formatting in one paragraph
- * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone.
+ * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone,
+ * and so does each change in `alone`.
  */
 export function groupChanges(
-  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[],
+  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[], alone?: ReadonlySet<number>,
 ): ChangeGroup[] {
   const groups: ChangeGroup[] = [];
   let s = 0;
@@ -80,7 +81,7 @@ export function groupChanges(
       before.inserted += text?.inserted ?? "";
       continue;
     }
-    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1) {
+    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1 && !alone?.has(c.index) && !alone?.has(before.last)) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
       before.inserted += text?.inserted ?? "";

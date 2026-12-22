@@ -5,7 +5,8 @@ import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV1 } from "@/client/replay-record/replay-steps";
 import { BLOCK_D, buildRecord, jcsOf, recordSchema, startNode } from "@/client/replay-record/replay-record.fixture";
 
-import { blockStep, newParagraphReader } from "./new-paragraph";
+import { blockStep } from "./block-step";
+import { newParagraphs } from "./new-paragraph";
 import { changeTexts, groupChanges } from "./panel-model";
 import { historiesOf } from "./video";
 
@@ -20,9 +21,8 @@ async function read(edit: (tr: Transform) => void) {
   if (!player.ok) throw new Error(player.reason);
   const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
   const texts = changeTexts(historiesOf(changes, player.paragraphHistory));
-  const groups = groupChanges(changes, texts, []);
-  const isNew = newParagraphReader(changes, player);
-  return { player, changes, texts, groups, names: groups.map((g) => [g.kind, isNew(g)]) };
+  const added = newParagraphs(changes, texts, player);
+  return { player, changes, names: groupChanges(changes, texts, [], added).map((g) => [g.kind, added.has(g.first)]) };
 }
 
 describe("a new empty paragraph in a real record", () => {
@@ -81,16 +81,22 @@ describe("blockStep", () => {
   });
 });
 
-it("compares documents only for the group asked for, and once", () => {
-  const empty = { type: "doc", content: [] };
+it("compares documents only for a change without text and without a name of its own", () => {
   const documentAt = vi.fn(() => ({ type: "doc", content: [{ type: "paragraph" }] }));
-  const documentBefore = vi.fn(() => empty);
-  const changes = Array.from({ length: 5000 }, (_, i) => ({ index: i + 1, kind: "structure" }));
-  const isNew = newParagraphReader(changes, { documentAt, documentBefore });
-  expect(documentAt).not.toHaveBeenCalled();
-  for (let i = 0; i < 3; i++) expect(isNew({ first: 40, last: 40, kind: "format" })).toBe(true);
+  const documentBefore = vi.fn(() => ({ type: "doc", content: [] }));
+  const texts = new Map([[1, { removed: "", inserted: "a" }], [2, { removed: "", inserted: "" }]]);
+  const suggestion = { beforeRevision: 1, authorRole: "teacher" } as const;
+  const changes = [{ index: 1, kind: "structure" }, { index: 2, kind: "structure" }, { index: 3, kind: "format" }, { index: 4, kind: "structure", suggestion }, { index: 5, kind: "insert" }] as const;
+  expect([...newParagraphs(changes, texts, { documentAt, documentBefore })]).toEqual([2]);
   expect(documentAt).toHaveBeenCalledTimes(1);
-  expect(isNew({ first: 41, last: 41, kind: "type" })).toBe(false);
-  expect(isNew({ first: 42, last: 42, kind: "format", annotation: "Vraćena verzija" })).toBe(false);
-  expect(documentAt).toHaveBeenCalledTimes(1);
+});
+
+it("is an entry of its own in the list, beside formatting of the same paragraph as well", async () => {
+  const { names } = await read((tr) => { enter(tr, END_OF_A); tr.addMark(1, 5, recordSchema.marks.bold!.create()).addMark(1, 5, recordSchema.marks.italic!.create()); });
+  expect(names.filter(([, isNew]) => isNew)).toHaveLength(1);
+  const texts = new Map();
+  const step = (index: number) => ({ index, kind: "structure" as const, source: "editor" as const, blockIds: ["a"] });
+  const rows = (alone?: ReadonlySet<number>) => groupChanges([1, 2, 3, 4].map(step), texts, [], alone).map((g) => [g.first, g.last]);
+  expect(rows()).toEqual([[1, 4]]);
+  expect(rows(new Set([2]))).toEqual([[1, 1], [2, 2], [3, 4]]);
 });

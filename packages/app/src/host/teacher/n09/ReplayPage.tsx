@@ -14,6 +14,7 @@ import { displayMessages as dm } from "./display.messages.hr";
 import { appearanceOpen, openAppearance, useAppearanceOpen, useReplayDisplay } from "./display";
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
+import { shownRecord } from "./shown-record";
 import { kindRuns, lookKinds, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog } from "./PartDialogs";
@@ -60,7 +61,7 @@ import { Help } from "./Help";
 import { Search } from "./SearchDialog";
 import { buildSearchIndex } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
-import { newParagraphReader } from "./new-paragraph";
+import { newParagraphs } from "./new-paragraph";
 import { originsAt, originsBefore } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
@@ -84,6 +85,7 @@ const sw = messagesHr.workspace;
 /** The letters a mark is shown on in the key: a type specimen, not a word (hidden from assistive technology). */
 const LEGEND_SAMPLE = "Abc";
 type Player = Extract<ReplayPlayer, { ok: true }>;
+const NO_SESSIONS: readonly ReplaySession[] = [];
 
 /** A row closed until its title is clicked (Daniel 10. 12.: the controls and notes under the sessions take no room until asked for). */
 function Fold({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
@@ -117,7 +119,7 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, positionKey = null, positionSession = null, sessions = [], target = null, intro, pasteAbove = null, submitted = null, paper = null, work = null, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, intro, pasteAbove = null, submitted = null, paper = null, work = null, onBookmark, onTextOnly, onParagraph }: {
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
   /** The number of the submitted version the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
@@ -127,10 +129,17 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   paper?: PaperFormat | null;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
   onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
+  // From here on every number is a shown change; only the link, the place kept for this tab and what opened the page name the
+  // record's own steps.
+  const { player, shownOf, stepOf } = useMemo(() => shownRecord(record, sessions), [record, sessions]);
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
   const spans = useMemo(() => sessionSpans(sessions, allChanges), [sessions, allChanges]);
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
-  const [start] = useState(() => replayStart(target, allChanges, spans));
+  const [start] = useState(() => {
+    const steps = record.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
+    const found = replayStart(target, steps, sessionSpans(sessions, steps));
+    return found === null ? null : { ...found, index: shownOf(found.index) };
+  });
   const [n, setN] = useState(start?.index ?? player.total);
   const [portion, setPortion] = useState<Portion | null>(null);
   const [quick, setQuick] = useState(0);
@@ -151,7 +160,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
-  const saved = useReplayPosition(positionKey, player.total, popOpen && !quick, n, positionSession);
+  const savedStep = useReplayPosition(positionKey, record.total, popOpen && !quick, n === player.total ? record.total : stepOf(n), positionSession);
+  const saved = savedStep === null ? null : shownOf(savedStep);
   const openRef = useRef<HTMLButtonElement>(null);
   const jumpOrigin = useRef<{ button: HTMLElement; anchorY: number } | null>(null);
   const fromRef = useRef<HTMLElement | null>(null);
@@ -231,9 +241,10 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const marks = useMemo(() => marksOf(histories), [histories]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
-  const groups = useMemo(() => groupChanges(allChanges, texts, spans), [allChanges, texts, spans]);
+  const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
+  const isNewParagraph = useCallback((group: ChangeGroup) => paragraphs.has(group.first), [paragraphs]);
+  const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs), [allChanges, texts, spans, paragraphs]);
   const kinds = useMemo(() => lookKinds(allChanges, texts), [allChanges, texts]);
-  const isNewParagraph = useMemo(() => newParagraphReader(allChanges, player), [allChanges, player]);
   const runs = useMemo(() => kindRuns(kinds), [kinds]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
@@ -854,7 +865,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // The link is this page's own address with the change's number: whoever opens it goes through the same check as here.
   const copyLink = (from: HTMLElement) => {
     if (n < 1 || held) return;
-    const href = changeLink(window.location, n);
+    const href = changeLink(window.location, stepOf(n));
     const byHand = () => { setPlaying(false); dialogFrom.current = from; setLinkHref(href); };
     if (navigator.clipboard === undefined) { byHand(); return; }
     navigator.clipboard.writeText(href).then(() => setNote(tm.copied), byHand);
