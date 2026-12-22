@@ -9,7 +9,7 @@ export type SkicaStoreState = { kind: "loading" } | { kind: "ready"; store: Skic
 
 /**
  * The person's skice on this device. Only the opaque person scope is read (as the editor does);
- * skice are kept apart from the works' journal, so a sign-out never touches them.
+ * skice are kept apart from the works' journal, and a sign-out leaves them for the person's next sign-in.
  */
 export function useSkicaStore(read: () => Promise<ScopeRead> = () => readJournalScope()): SkicaStoreState {
   const [state, setState] = useState<SkicaStoreState>({ kind: "loading" });
@@ -17,8 +17,8 @@ export function useSkicaStore(read: () => Promise<ScopeRead> = () => readJournal
     let live = true;
     read().then((scope) => {
       if (!live) return;
-      if (scope.kind !== "scope" || typeof localStorage === "undefined") setState({ kind: "unavailable" });
-      else setState({ kind: "ready", store: new SkicaStore(localStorage, scope.scope) });
+      if (scope.kind !== "scope") return setState({ kind: "unavailable" });
+      setState({ kind: "ready", store: new SkicaStore(scope.scope) });
     }, () => live && setState({ kind: "unavailable" }));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

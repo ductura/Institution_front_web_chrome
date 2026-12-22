@@ -1,0 +1,17 @@
+/* Skice: the list on Moji zadaci (rows on hairlines, no cards) and the page of one skica (the editor's own sheet). */
+.list { display: grid; gap: 10px; min-width: 0; padding: 4px 0 20px; border-bottom: 1px solid var(--rule-2); color: var(--ink); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.head h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
+.note { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; min-height: 48px; border-top: 1px solid var(--rule-2); }
+.rows a { flex: 1 1 200px; min-width: 0; padding: 10px 0; color: var(--ink); overflow-wrap: anywhere; text-underline-offset: .2em; }
+
+.page { display: grid; gap: 14px; width: 100%; max-width: 720px; min-width: 0; margin: 0 auto; color: var(--ink); }
+.back { margin: 0; }
+.back a { color: var(--ink-2); text-underline-offset: .2em; }
+.problem { display: grid; justify-items: start; gap: 10px; margin: 0; color: var(--error); overflow-wrap: anywhere; }
+.problem p { margin: 0; }
+.sheet { width: 100%; box-sizing: border-box; margin: 0; }
+.sheet :global(.ProseMirror) { min-height: 60vh; overflow-wrap: anywhere; }
+.sheet :global(.ProseMirror):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 8px; }

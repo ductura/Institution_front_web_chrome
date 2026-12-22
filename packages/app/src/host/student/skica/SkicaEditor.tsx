@@ -1,70 +1,130 @@
 "use client";
 
-// A skica opens in the real editor (same schema and `manuscript` sheet as the oglednog rada), but with no Mentor,
-// no comments, no sync and no predaja: it is a blank work on this device only. Every change goes to the local
-// hash chain (variant B: deleted text is stored only as length plus salted hash, secret stays on the device).
+// A skica opens on the editor's own sheet (same schema and `manuscript` text), but with no Mentor, no comments, no sync
+// and no predaja: it is a blank work on this device only. How it was written is not recorded, and the page says so.
 import { Editor } from "@tiptap/core";
-import type { Transaction } from "@tiptap/pm/state";
+import { Button, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
+import { useSheetTheme } from "../../../../../../src/components/shell/useSheetTheme";
 import { skicaText as t } from "./messages.hr";
-import type { SkicaStore } from "./store.ts";
+import { SkicaSaver, type SaveState } from "./saver.ts";
+import styles from "./Skica.module.css";
+import type { SkicaDoc, SkicaStore } from "./store.ts";
 
-export type SkicaChange = { kind: "insert"; at: number; text: string } | { kind: "delete"; at: number; deleted: string };
+type Props = { store: SkicaStore; id: string; base: string; onOpen: (id: string) => void; now?: () => number };
 
-/** The text changes of one transaction, read from its step maps (before and after documents). */
-export function changesOf(tr: Transaction): SkicaChange[] {
-  const out: SkicaChange[] = [];
-  tr.steps.forEach((step, i) => {
-    const before = tr.docs[i]!;
-    const after = i + 1 < tr.docs.length ? tr.docs[i + 1]! : tr.doc;
-    step.getMap().forEach((oldStart, oldEnd, newStart, newEnd) => {
-      if (oldEnd > oldStart) out.push({ kind: "delete", at: oldStart, deleted: before.textBetween(oldStart, oldEnd, "\n") });
-      if (newEnd > newStart) out.push({ kind: "insert", at: newStart, text: after.textBetween(newStart, newEnd, "\n") });
-    });
-  });
-  return out.filter((c) => (c.kind === "delete" ? c.deleted.length > 0 : c.text.length > 0));
+const contentOf = (text: string | null): never => {
+  try { return (text === null ? "" : JSON.parse(text)) as never; } catch { return "" as never; }
+};
+
+export function SkicaEditor(props: Props) {
+  const { store, id, base } = props;
+  const [doc, setDoc] = useState<SkicaDoc | null | "loading" | "failed">("loading");
+  useEffect(() => {
+    let live = true;
+    store.read(id).then((read) => { if (live) setDoc(read); }, () => { if (live) setDoc("failed"); });
+    return () => { live = false; };
+  }, [store, id]);
+
+  return (
+    <div className={styles.page} data-skica-editor="">
+      <p className={styles.back}><a href={appHref(base, "/student/moji-zadaci")}>{t.back}</a></p>
+      {doc === "loading" ? <p role="status">{t.loading}</p>
+        : doc === "failed" ? <p role="alert">{t.unavailable}</p>
+        : doc === null ? <p role="status">{t.notFound}</p>
+        : <Sheet {...props} doc={doc} />}
+    </div>
+  );
 }
 
-export function SkicaEditor({ store, id, base, now = Date.now }: { store: SkicaStore; id: string; base: string; now?: () => number }) {
+const PROBLEM = { full: t.full, unavailable: t.saveUnavailable, conflict: t.conflict, gone: t.gone } as const;
+
+function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaDoc }) {
   const host = useRef<HTMLDivElement>(null);
-  const meta = store.get(id);
-  const [title, setTitle] = useState(meta?.title ?? "");
+  const saver = useRef<SkicaSaver | null>(null);
+  const read = useRef<() => { title: string; text: string }>(() => ({ title: doc.title, text: doc.text ?? "" }));
+  const titleNow = useRef(doc.title);
+  const [title, setTitle] = useState(doc.title);
+  const [state, setState] = useState<SaveState>("saved");
+  const [copyFailed, setCopyFailed] = useState(false);
+  const theme = useSheetTheme();
 
   useEffect(() => {
     const element = host.current;
-    if (!element || !store.get(id)) return;
-    const saved = store.readText(id);
-    let content: unknown;
-    try { content = saved === null ? undefined : JSON.parse(saved); } catch { content = undefined; }
+    if (!element) return;
     const editor = new Editor({
       element,
       extensions: createEditorExtensionsV4(),
-      content: content as never,
+      content: contentOf(doc.text),
       injectCSS: false,
       editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": t.textLabel, class: "manuscript" } },
     });
-    editor.on("transaction", ({ transaction }) => {
-      if (!transaction.docChanged) return;
-      const at = now();
-      for (const change of changesOf(transaction)) void store.append(id, change, at);
-      store.saveText(id, JSON.stringify(editor.getJSON()), at);
-    });
-    return () => editor.destroy();
-  }, [store, id, now]);
+    read.current = () => ({ title: titleNow.current, text: JSON.stringify(editor.getJSON()) });
+    const own = new SkicaSaver(store, id, doc.rev, () => read.current(), now, setState);
+    saver.current = own;
+    let adopting = false;
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged && !adopting) own.changed(); });
 
-  if (!meta) return <p role="status">{t.notFound}</p>;
+    // Back in this tab with nothing unsaved: show what another tab saved meanwhile, instead of a conflict on the next key.
+    const refresh = async () => {
+      if (!own.clean) return;
+      const newer = await store.read(id).catch(() => null);
+      if (!newer || newer.rev <= own.revision || !own.clean || editor.isDestroyed) return;
+      adopting = true;
+      editor.commands.setContent(contentOf(newer.text), { emitUpdate: false });
+      adopting = false;
+      titleNow.current = newer.title;
+      setTitle(newer.title);
+      own.adopt(newer.rev);
+    };
+    const visibility = () => void (document.visibilityState === "hidden" ? own.flush() : refresh());
+    const leave = () => void own.flush();
+    const ask = (event: BeforeUnloadEvent) => {
+      void own.flush();
+      if (own.failed) event.preventDefault();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("beforeunload", ask);
+      void own.flush();
+      editor.destroy();
+    };
+  }, [store, id, doc, now]);
+
+  const saveAsNew = async () => {
+    const { title: name, text } = read.current();
+    const made = await store.create(now(), name, text);
+    if (made.kind === "created") onOpen(made.id);
+    else setCopyFailed(true);
+  };
+  const problem = state === "saved" || state === "waiting" ? null : state;
+  const elsewhere = problem === "conflict" || problem === "gone";
+
   return (
-    <div data-skica-editor="">
-      <p><a href={appHref(base, "/student/moji-zadaci")}>{t.back}</a></p>
-      <label>
-        {t.titleLabel}
-        <input value={title} onChange={(e) => { setTitle(e.target.value); store.rename(id, e.target.value, now()); }} />
-      </label>
-      <p>{t.localNote}</p>
-      <div ref={host} />
-    </div>
+    <>
+      <TextField label={t.titleLabel} value={title} maxLength={200} onChange={(event) => {
+        titleNow.current = event.target.value;
+        setTitle(event.target.value);
+        saver.current?.changed();
+      }} />
+      <p className={styles.note}>{t.localNote} {t.historyNote}</p>
+      {problem ? (
+        <div className={styles.problem} role="alert" data-skica-problem={problem}>
+          <p>{PROBLEM[problem]}</p>
+          {copyFailed && elsewhere && <p>{t.createFailed}</p>}
+          <Button tone="secondary" onClick={() => void (elsewhere ? saveAsNew() : saver.current?.flush())}>{elsewhere ? t.saveAsNew : t.retry}</Button>
+        </div>
+      ) : <p className={styles.note} role="status" data-skica-state={state}>{state === "saved" ? t.saved : t.waiting}</p>}
+      <article className={`sheet ${styles.sheet}`} data-sheet-theme={theme}><div ref={host} /></article>
+    </>
   );
 }

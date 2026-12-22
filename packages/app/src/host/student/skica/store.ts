@@ -1,96 +1,108 @@
-// Device-only store of skice: list entries and their hash chains. Nothing here is sent anywhere.
-import { appendRecord, outgoingOp, randomSalt, type SkicaOp, type SkicaRecord } from "./chain.ts";
+// Skice on this device: one IndexedDB database per person scope, apart from the works' journal. Nothing here is sent
+// anywhere, and how a skica was written is not recorded.
 
 export type SkicaMeta = { readonly id: string; readonly title: string; readonly updatedAt: number };
+export type SkicaDoc = SkicaMeta & {
+  /** The document JSON as the editor last saved it; null before the first save. */
+  readonly text: string | null;
+  /** Grows with every save. A save names the revision it was typed on, so another tab's text is never overwritten. */
+  readonly rev: number;
+};
 
-/** The slice of Storage the store needs; localStorage fits, tests pass a Map. */
-export interface SkicaStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
+export type SaveFailure = "full" | "unavailable" | "conflict" | "gone";
+export type SaveResult = { readonly kind: "saved"; readonly rev: number } | { readonly kind: SaveFailure };
 
-export function memoryStorage(): SkicaStorage {
-  const map = new Map<string, string>();
-  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v), removeItem: (k) => void map.delete(k) };
-}
+const RECORDS = "skice";
+export const skicaDatabase = (owner: string): string => `ductura-skice-v1-${owner}`;
+
+const failureOf = (error: unknown): "full" | "unavailable" =>
+  (error as { name?: string } | null)?.name === "QuotaExceededError" ? "full" : "unavailable";
 
 export class SkicaStore {
-  /** `owner` separates people on one device; skice never share a key with the person's works. */
-  constructor(private readonly storage: SkicaStorage, private readonly owner: string, private readonly newId: () => string = () => globalThis.crypto.randomUUID()) {}
+  private opened: Promise<IDBDatabase> | null = null;
 
-  private key(suffix: string): string {
-    return `ductura:skica:${this.owner}:${suffix}`;
+  /** `owner` is the opaque person scope; each person on the device has a database of their own. */
+  constructor(
+    private readonly owner: string,
+    private readonly factory: IDBFactory | undefined = globalThis.indexedDB,
+    private readonly newId: () => string = () => globalThis.crypto.randomUUID(),
+  ) {}
+
+  private database(): Promise<IDBDatabase> {
+    this.opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+      if (!this.factory) throw new Error("no IndexedDB");
+      const request = this.factory.open(skicaDatabase(this.owner), 1);
+      request.onupgradeneeded = () => { request.result.createObjectStore(RECORDS, { keyPath: "id" }); };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { db.close(); this.opened = null; };
+        db.onclose = () => { this.opened = null; };
+        resolve(db);
+      };
+    }).catch((error: unknown) => { this.opened = null; throw error; });
+    return this.opened;
   }
 
-  list(): SkicaMeta[] {
+  /** One transaction; resolves only after it is committed, so "saved" is never said too early. */
+  private async run<T>(mode: IDBTransactionMode, work: (records: IDBObjectStore, done: (value: T) => void) => void): Promise<T> {
+    const db = await this.database();
+    return new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(RECORDS, mode);
+      let value: T;
+      tx.oncomplete = () => resolve(value);
+      tx.onabort = () => reject(tx.error);
+      work(tx.objectStore(RECORDS), (result) => { value = result; });
+    });
+  }
+
+  /** Newest first. Rejects when the storage cannot be read. */
+  async list(): Promise<SkicaMeta[]> {
+    const docs = await this.run<SkicaDoc[]>("readonly", (records, done) => {
+      const request = records.getAll() as IDBRequest<SkicaDoc[]>;
+      request.onsuccess = () => done(request.result);
+    });
+    return docs.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  read(id: string): Promise<SkicaDoc | null> {
+    return this.run<SkicaDoc | null>("readonly", (records, done) => {
+      const request = records.get(id) as IDBRequest<SkicaDoc | undefined>;
+      request.onsuccess = () => done(request.result ?? null);
+    });
+  }
+
+  /** The new skica's id, or why it could not be kept. */
+  async create(now: number, title = "", text: string | null = null): Promise<{ kind: "created"; id: string } | { kind: "full" | "unavailable" }> {
+    const id = this.newId();
     try {
-      const parsed: unknown = JSON.parse(this.storage.getItem(this.key("list")) ?? "[]");
-      return Array.isArray(parsed) ? (parsed as SkicaMeta[]).slice().sort((a, b) => b.updatedAt - a.updatedAt) : [];
-    } catch {
-      return [];
+      await this.run<void>("readwrite", (records) => { records.add({ id, title, updatedAt: now, text, rev: 0 } satisfies SkicaDoc); });
+      return { kind: "created", id };
+    } catch (error) {
+      return { kind: failureOf(error) };
     }
   }
 
-  private writeList(list: readonly SkicaMeta[]): void {
-    this.storage.setItem(this.key("list"), JSON.stringify(list));
-  }
-
-  create(now: number, title = ""): SkicaMeta {
-    const meta = { id: this.newId(), title, updatedAt: now };
-    this.writeList([...this.list(), meta]);
-    return meta;
-  }
-
-  get(id: string): SkicaMeta | null {
-    return this.list().find((m) => m.id === id) ?? null;
-  }
-
-  rename(id: string, title: string, now: number): void {
-    this.writeList(this.list().map((m) => (m.id === id ? { ...m, title, updatedAt: now } : m)));
-  }
-
-  remove(id: string): void {
-    this.writeList(this.list().filter((m) => m.id !== id));
-    this.storage.removeItem(this.key(`chain:${id}`));
-    this.storage.removeItem(this.key(`text:${id}`));
-  }
-
-  chain(id: string): SkicaRecord[] {
+  /** Saves only over the revision the text was typed on: reading and writing are one transaction across all tabs. */
+  async save(id: string, content: { title: string; text: string }, rev: number, now: number): Promise<SaveResult> {
     try {
-      const parsed: unknown = JSON.parse(this.storage.getItem(this.key(`chain:${id}`)) ?? "[]");
-      return Array.isArray(parsed) ? (parsed as SkicaRecord[]) : [];
-    } catch {
-      return [];
+      return await this.run<SaveResult>("readwrite", (records, done) => {
+        const request = records.get(id) as IDBRequest<SkicaDoc | undefined>;
+        request.onsuccess = () => {
+          const found = request.result;
+          if (!found) return done({ kind: "gone" });
+          if (found.rev !== rev) return done({ kind: "conflict" });
+          records.put({ id, ...content, updatedAt: now, rev: rev + 1 } satisfies SkicaDoc);
+          done({ kind: "saved", rev: rev + 1 });
+        };
+      });
+    } catch (error) {
+      return { kind: failureOf(error) };
     }
   }
 
-  /** The text of the skica as the editor last saved it (document JSON). */
-  readText(id: string): string | null {
-    return this.storage.getItem(this.key(`text:${id}`));
+  remove(id: string): Promise<void> {
+    return this.run<void>("readwrite", (records) => { records.delete(id); });
   }
 
-  saveText(id: string, json: string, now: number): void {
-    this.storage.setItem(this.key(`text:${id}`), json);
-    this.writeList(this.list().map((m) => (m.id === id ? { ...m, updatedAt: now } : m)));
-  }
-
-  /** Appends one change. A delete is stored as its description plus a device-only secret. Writes are serial per store. */
-  private queue: Promise<unknown> = Promise.resolve();
-  append(id: string, change: { kind: "insert"; at: number; text: string } | { kind: "delete"; at: number; deleted: string }, now: number): Promise<SkicaRecord> {
-    const run = async (): Promise<SkicaRecord> => {
-      const chain = this.chain(id);
-      const text = change.kind === "insert" ? change.text : change.deleted;
-      const salt = randomSalt();
-      const op: SkicaOp = await outgoingOp(change.kind, change.at, text, salt);
-      const secret = { salt, text };
-      const record = await appendRecord(chain, op, now, secret);
-      this.storage.setItem(this.key(`chain:${id}`), JSON.stringify([...chain, record]));
-      this.writeList(this.list().map((m) => (m.id === id ? { ...m, updatedAt: now } : m)));
-      return record;
-    };
-    const next = this.queue.then(run, run);
-    this.queue = next.catch(() => undefined);
-    return next;
-  }
 }
