@@ -24,7 +24,7 @@
 import { matchesSchema, type Schema } from "./schema-check";
 import { readSubmissionState, type LocalCall, type Read, type SubmissionRead } from "./submission";
 
-export type TeacherRoute = "teacher.course-students.get" | "teacher.assignment-overview.get" | "teacher.submission-receipt.get";
+export type TeacherRoute = "teacher.course-students.get" | "teacher.assignment-overview.get" | "teacher.submission-receipt.get" | "teacher.submission-receipt-second.get";
 
 /** TODO(ugovor): the transport of a route that is not in the published contract yet. */
 export type TeacherCall = (
@@ -165,4 +165,64 @@ export function readTeacherReceipt(call: TeacherCall, assignmentId: string, stud
       ? call("teacher.submission-receipt.get", { params: { assignmentId, studentId } })
       : Promise.reject(new Error(`teacher-reads: ${id} is not a teacher read`));
   return readSubmissionState(local, assignmentId);
+}
+
+/** A submission whose receipt the server holds back while the assignment hides its students' names (ARH-S8c). */
+export type WithheldSubmission =
+  | { readonly kind: "zadrzano"; readonly revision: number; readonly evidenceRecord: EvidenceRecord }
+  | { readonly kind: "zadrzano_ceka"; readonly revision: number };
+
+const REVISION = { type: "integer", minimum: 1 } as const;
+const WITHHELD: Schema = {
+  oneOf: [
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["state", "revision", "assignmentVersion", "evidenceRecord"],
+      properties: { state: { const: "zadrzano" }, revision: REVISION, assignmentVersion: REVISION, evidenceRecord: { anyOf: [{ const: "continuous" }, { const: "with_gaps" }] } },
+    },
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["state", "revision"],
+      properties: { state: { const: "zadrzano_ceka" }, revision: REVISION },
+    },
+  ],
+};
+
+export function isWithheld(read: { readonly kind: string }): read is WithheldSubmission {
+  return read.kind === "zadrzano" || read.kind === "zadrzano_ceka";
+}
+
+/**
+ * readTeacherReceipt that also knows a withheld receipt. The first route is asked first and only its
+ * 503 asks the second one, so a server without the second route (404) gives the same outcome as before.
+ */
+export async function readTeacherReceiptOrWithheld(
+  call: TeacherCall, assignmentId: string, studentId: string,
+): Promise<SubmissionRead | WithheldSubmission> {
+  let busy = false;
+  const first = await readTeacherReceipt(async (id, input) => {
+    const answer = await call(id, input);
+    busy = !answer.ok && answer.status === 503;
+    return answer;
+  }, assignmentId, studentId);
+  if (!busy) return first;
+
+  let second: Awaited<ReturnType<TeacherCall>>;
+  try {
+    second = await call("teacher.submission-receipt-second.get", { params: { assignmentId, studentId } });
+  } catch {
+    return first;
+  }
+  if (!second.ok) return second.status === 401 ? EXPIRED : first;
+  if (second.status === 200 && matchesSchema(WITHHELD, second.body)) {
+    const body = second.body as { state: "zadrzano"; revision: number; evidenceRecord: EvidenceRecord } | { state: "zadrzano_ceka"; revision: number };
+    return body.state === "zadrzano"
+      ? { kind: "zadrzano", revision: body.revision, evidenceRecord: body.evidenceRecord }
+      : { kind: "zadrzano_ceka", revision: body.revision };
+  }
+  // Names shown in between: the other states have the first route's shape and pass its checks.
+  const answer = second;
+  return readTeacherReceipt(() => Promise.resolve(answer), assignmentId, studentId);
 }

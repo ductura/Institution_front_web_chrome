@@ -55,6 +55,16 @@ export function ReceiptPanel({ view, onRetry, onCopy, verifyHref, intro }: {
   if (view.kind === "error") return <PageState kind="error" text={text.error} retryLabel={text.retry} onRetry={onRetry} />;
   if (view.kind === "notFound") return <PageState kind="empty" text={text.notFound} />;
   if (view.kind === "notSubmitted") return <PageState kind="empty" text={view.body} />;
+  if (view.kind === "withheld") {
+    return (
+      <Card level={2} title={view.title}>
+        <div className={stack.stack}>
+          <p className="note" role="status">{view.body}</p>
+          {rows(view.rows)}
+        </div>
+      </Card>
+    );
+  }
   if (view.kind === "pending") {
     return (
       <Card level={2} title={view.title}>
@@ -197,7 +207,7 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
   };
   const submitted = isSubmittedRead(input);
   const submission = input?.kind === "ready" ? input.submission : null;
-  const submittedRevision = submission?.kind === "potvrdeno" ? submission.receipt.payload.revision : submission?.kind === "ceka" ? submission.revision : undefined;
+  const submittedRevision = submission?.kind === "potvrdeno" ? submission.receipt.payload.revision : submission === null || submission.kind === "none" ? undefined : submission.revision;
   const summary = useProcessSummary(documentId, current, submitted);
   // S-08: the server's code, asked only for a signed receipt; a failed read shows no row.
   const [code, setCode] = useState<string | null>(null);
@@ -220,7 +230,8 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
   // F4-NAS-R12: "Student, Seminarski rad „Naslov”" once read; until then, or when the work cannot be read, the name alone.
   const crumb = useTaskCrumb(documentId) ?? name ?? undefined;
 
-  const full = view.kind === "pending" || view.kind === "submitted";
+  const withheld = view.kind === "withheld";
+  const full = view.kind === "pending" || view.kind === "submitted" || withheld;
   return (
     <RevisionSection documentId={documentId} current={current}
       visibleSubmissionId={submission?.kind === "potvrdeno" ? submission.receipt.payload.submissionId : null}>
@@ -229,14 +240,15 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
       {full && rev.banner}
       {practice && <PracticeNotice />}
       {submitted && <PreSubmitPanel outcome={summary.outcome} summaryHref={summaryHref} onReload={() => void summary.load()} documentId={documentId} revision={submittedRevision} />}
-      <ReceiptPanel view={view} onRetry={retry} onCopy={copy} verifyHref={(path) => appHref(base, path)} intro={full ? text.intro : undefined} />
+      <ReceiptPanel view={view} onRetry={retry} onCopy={copy} verifyHref={(path) => appHref(base, path)} intro={full && !withheld ? text.intro : undefined} />
       {submitted && showFallback(fallbackKey(view)) && <FallbackPanel fallback={{ kind: "unavailable" }} />}
       {input?.kind === "ready" && <AiDeclarationSection submissionId={documentId} />}
+      {withheld && <p className="note">{text.withheldAttachments}</p>}
       {/* WEB-PRILOZI-ISTR: the research attachments of the work and the package fixed by the submission. */}
-      {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
+      {!withheld && input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
         <MentorAttachments assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
       {/* WEB-PRILOG-CRTEZ-VERZIJE: the technical drawings of the work with their versions. */}
-      {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
+      {!withheld && input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
         <MentorDrawings assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
       {full && (
         <Card level={2} title={text.actions}>

@@ -9,12 +9,17 @@ export const n07Messages = {
   loading: "Učitavam potvrdu s poslužitelja.",
   error: "Potvrdu trenutačno nije moguće učitati. Ako je rad predan, predaja i vrijeme predaje time se ne mijenjaju.",
   retry: "Pokušaj ponovno",
-  notFound: "Ovaj rad nije dostupan ovom računu.",
+  notFound: "Ova poveznica ne otvara rad. Otvori ga iz popisa predaja tog zadatka.",
   notSubmitted: (line: string): string => `Ovaj rad nije predan, pa potvrde nema. ${line}.`,
   pendingTitle: "Predaja u obradi",
   pendingBody: (when: string): string =>
     oneDot(`Predaja je zabilježena ${when}. Potpis potvrde još se izdaje; vrijeme predaje se time ne mijenja.`),
   check: "Provjeri stanje predaje",
+  // nacrt (ARH-S8c): anonimno ocjenjivanje, potvrda se otvara s imenima
+  withheldTitle: "Rad je predan",
+  withheldBody: "U ovom se zadatku imena studenata ne prikazuju. Potvrda predaje, s vremenom, kodom i PDF-om, otvara se kad se prikažu imena.",
+  withheldPendingBody: "U ovom se zadatku imena studenata ne prikazuju. Potpis potvrde još se izdaje; potvrda se otvara kad se prikažu imena.",
+  withheldAttachments: "Prilozi, tehnički crteži i razgovori uz ovaj rad otvaraju se kad se prikažu imena studenata.",
   submittedTitle: (when: string, late: boolean): string => `Predano ${when}${late ? ", nakon roka" : ""}`,
   submittedAt: "Vrijeme predaje",
   dueAt: "Rok",

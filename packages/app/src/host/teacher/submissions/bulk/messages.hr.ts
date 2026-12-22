@@ -2,6 +2,8 @@
 export const bulkText = {
   title: "Skupno preuzimanje predaja",
   idle: "Predaje zadatka preuzimaju se u jednoj ZIP datoteci: za svakog studenta predani rad, potvrda i Izvještaj procesa. Poslužitelj daje poveznicu koja vrijedi ograničeno vrijeme.",
+  // ARH-S8c: while the names are hidden.
+  idleHidden: "Predaje zadatka preuzimaju se u jednoj ZIP datoteci. Dok se imena studenata ne prikazuju, u njoj su predani radovi bez potvrda, a u nazivima datoteka stoji oznaka umjesto imena. Poslužitelj daje poveznicu koja vrijedi ograničeno vrijeme.",
   formatLegend: "Oblik predanog rada",
   formatPdf: "PDF",
   formatDocx: "DOCX",

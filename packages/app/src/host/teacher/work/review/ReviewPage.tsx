@@ -145,8 +145,9 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
 
   const { header } = read;
   // Direct links, adjacent works and replay returns all enter here. Keep the
-  // review's readers and export unmounted until this document has a receipt.
-  if (!isSubmitted(header.facts) || !header.facts.receipt) {
+  // review's readers and export unmounted until this document has a receipt,
+  // or the server says that the receipt exists and opens with the students' names.
+  if (!isSubmitted(header.facts) || (!header.facts.receipt && !header.withheld)) {
     return <PageFrame title={t.stateTitle} back={{ href: workHref, label: t.textOpen }}>
       <PageState kind="empty" text={t.awaitingReceipt}
         action={<Button tone="secondary" onClick={() => setAttempt(n => n + 1)}>{t.retry}</Button>} />

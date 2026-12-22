@@ -87,7 +87,20 @@ export type TeacherDeclarationRead =
       readonly transfers: readonly TeacherTransfer[];
       readonly conversations: readonly TeacherConversation[];
       readonly external: readonly ExternalConversation[];
-    } & TeacherQuestionPart);
+    } & TeacherQuestionPart)
+  | ({ readonly kind: "withheld" } & WithheldDeclaration & TeacherQuestionPart);
+
+/**
+ * A bound declaration while the assignment hides its students' names (ARH-S8c): what the student
+ * declared, without the time of the confirmation. The attached files and conversations are counted
+ * only: they open with the names.
+ */
+export type WithheldDeclaration = {
+  readonly used: boolean;
+  readonly uses: readonly DeclarationUse[];
+  readonly conversations: number;
+  readonly files: number;
+};
 
 export interface DeclarationPort {
   readStudent(submissionId: string): Promise<StudentDeclarationRead>;
@@ -108,6 +121,8 @@ export { browserTransport, createApi, responseMatches };
 export const STUDENT_GET = "student.declaration-second.get";
 export const STUDENT_PUT = "student.declaration-second.put";
 export const TEACHER_GET = "teacher.declaration-second.get";
+/** Read only after TEACHER_GET answers 503: the route that also has the state "withheld" (ARH-S8c). */
+export const TEACHER_WITHHELD_GET = "teacher.declaration-fourth.get";
 
 type StudentState = MigrationOperations["student.declaration-second.get"]["success"]["body"];
 type PutBody = MigrationOperations["student.declaration-second.put"]["body"];
@@ -411,9 +426,12 @@ export function createDeclarationPort(call: Call = createApi(), options: Declara
     async readTeacher(submissionId) {
       const target = options.teacherTarget?.(submissionId) ?? null;
       if (target === null) return { kind: "unavailable" };
-      let result: ApiResult<typeof TEACHER_GET>;
+      const input = { params: { assignmentId: target.assignmentId, studentId: target.studentId }, query: undefined, body: undefined };
+      let result: ApiResult<typeof TEACHER_GET> | ApiResult<typeof TEACHER_WITHHELD_GET>;
       try {
-        result = await call(TEACHER_GET, { params: { assignmentId: target.assignmentId, studentId: target.studentId }, query: undefined, body: undefined });
+        result = await call(TEACHER_GET, input);
+        // A server without the route answers 404 here, which reads as the 503 did.
+        if (!result.ok && result.status === 503) result = await call(TEACHER_WITHHELD_GET, input);
       } catch {
         return { kind: "unavailable" };
       }
@@ -423,6 +441,18 @@ export function createDeclarationPort(call: Call = createApi(), options: Declara
       const answered = result.body.questionAnswer ?? null;
       const qa: TeacherQuestionPart = { ...(asked === null ? {} : { question: asked }), ...(answered === null ? {} : { answer: answered }) };
       if (result.body.state === "none") return { kind: "pending", ...qa };
+      if (result.body.state === "withheld") {
+        const { ai } = result.body.payload;
+        const files = ai.attachments.filter((a) => a.reason === "external_upload").length;
+        return {
+          ...qa,
+          kind: "withheld",
+          used: ai.use === "used",
+          uses: ai.declaredTools.map((t) => ({ purpose: t.purposeText, provider: t.toolLabel, phase: t.phaseText })),
+          conversations: ai.attachments.length - files,
+          files,
+        };
+      }
       const payload = result.body.payload;
       if (payload.ai.use === "not_used") return { kind: "no_use", confirmedAt: payload.confirmedAt, ...qa };
       // The attached conversations, each in the version the student confirmed (D-41). A read that

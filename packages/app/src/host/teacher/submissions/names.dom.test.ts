@@ -31,12 +31,16 @@ vi.mock("../../../../../../src/client/api.ts", async (original) => ({
     }
     if (id === "teacher.assignment-overview.get") return state.overview;
     if (id === "teacher.anonymous-grading.get") return state.grading;
+    if (id === "teacher.assignment-grade.get") return { ok: true, status: 200, body: { eligible: true } };
+    if (id === "teacher.anonymous-grading.reveal.post") return { ok: true, status: 200, body: { changed: true } };
     return { ok: false, status: 500, code: "unavailable" };
   },
 }));
 
 import { HostContext } from "../../context";
 import { workCode } from "../anonymous-grading/codes";
+import { anonymousGradingMessages as gradingText } from "../anonymous-grading/messages.hr";
+import { bulkText } from "./bulk/messages.hr";
 import { TeacherSubmissionsPage } from "./SubmissionsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -129,5 +133,43 @@ describe("codes on the submissions page while grading is anonymous", () => {
     state.overview = { ok: true, status: 200, body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić")] } };
     await mount();
     expect(asked).not.toContain("teacher.anonymous-grading.get");
+  });
+
+  it("shows the switch only while the names are hidden, and never offers to hide them (ARH-S8c)", async () => {
+    state.overview = { ok: true, status: 200, body: { students: [unnamed(STUDENT_A), unnamed(STUDENT_B)] } };
+    state.grading = grading("hidden");
+    const text = await mount();
+    expect(text).toContain(gradingText.state.hidden);
+    expect(text).toContain(bulkText.idleHidden);
+    state.overview = { ok: true, status: 200, body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić"), overviewRow(STUDENT_B, "Ivo", "Oglednić")] } };
+    document.body.innerHTML = "";
+    const named = await mount();
+    expect(named).not.toContain(gradingText.title);
+    expect(named).not.toContain(gradingText.actions.enable);
+    expect(named).not.toContain(bulkText.idleHidden);
+    expect(named).toContain(bulkText.idle);
+  });
+
+  it("reads every list again once the names are shown (ARH-S8c)", async () => {
+    state.overview = { ok: true, status: 200, body: { students: [unnamed(STUDENT_A), unnamed(STUDENT_B)] } };
+    state.grading = { ok: true, status: 200, body: { state: "hidden", changedAt: null, changedByName: null, ungradedCount: 0 } };
+    await mount();
+    const press = async (label: string) => {
+      const button = [...document.querySelectorAll("button")].find((b) => b.textContent === label);
+      if (button === undefined) throw new Error(`no button ${label}`);
+      await act(async () => { button.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    };
+    await press(gradingText.actions.reveal);
+    expect(asked).not.toContain("teacher.anonymous-grading.reveal.post");
+    asked.length = 0;
+    state.overview = { ok: true, status: 200, body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić"), overviewRow(STUDENT_B, "Ivo", "Oglednić")] } };
+    state.grading = { ok: true, status: 200, body: { state: "revealed", changedAt: null, changedByName: null, ungradedCount: 0 } };
+    await press(gradingText.actions.reveal);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(asked).toEqual(expect.arrayContaining(["teacher.anonymous-grading.reveal.post", "teacher.submissions.get", "teacher.assignment-overview.get"]));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Ana Primjerić");
+    expect(text).toContain(gradingText.done.reveal);
+    expect(text).not.toContain(workCode(ASSIGNMENT, STUDENT_A));
   });
 });

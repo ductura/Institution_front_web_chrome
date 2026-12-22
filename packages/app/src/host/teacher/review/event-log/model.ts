@@ -15,7 +15,8 @@ export type PublicKey = { readonly algorithm: string; readonly keyId: string; re
 
 /** The signed receipt as read: none yet (not submitted, or not bound), not readable, or the envelope with the server's keys (null: not readable). */
 export type ReceiptRead =
-  | { readonly kind: "none" | "unavailable" }
+  /** "withheld": the receipt exists and opens when the assignment shows its students' names. */
+  | { readonly kind: "none" | "unavailable" | "withheld" }
   | { readonly kind: "signed"; readonly envelope: unknown; readonly keys: readonly PublicKey[] | null };
 
 export type EventLogRead =
@@ -28,7 +29,7 @@ export type ChainState =
   | { readonly kind: "broken"; readonly event: number; readonly segment: number };
 
 export type SignatureState =
-  | { readonly kind: "verified" | "none" | "unavailable" | "failed" }
+  | { readonly kind: "verified" | "none" | "unavailable" | "withheld" | "failed" }
   /** The receipt signs another head; `segment` when that head is a segment of this record. */
   | { readonly kind: "otherHead"; readonly segment: number | null };
 

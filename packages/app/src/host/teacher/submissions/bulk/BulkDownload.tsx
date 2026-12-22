@@ -21,7 +21,7 @@ const FORMAT_LABEL: Record<BulkFormat, string> = { pdf: t.formatPdf, docx: t.for
  * to the link or the button that replaces the focused element; one live status region only changes its text.
  */
 export default function BulkDownload(
-  { call, assignmentId, now = () => new Date(), onSignedOut }: { call: BulkCall; assignmentId: string; now?: () => Date; onSignedOut?: () => void },
+  { call, assignmentId, namesHidden = false, now = () => new Date(), onSignedOut }: { call: BulkCall; assignmentId: string; namesHidden?: boolean; now?: () => Date; onSignedOut?: () => void },
 ) {
   const port = useMemo(() => bulkPort(call, () => onSignedOut?.()), [call, onSignedOut]);
   const region = useRegion("hr");
@@ -106,7 +106,7 @@ export default function BulkDownload(
   const status = busy ? t.requesting : view?.kind === "ready" ? (started ? t.started : t.ready) : view?.kind === "expired" ? t.expired : "";
   return (
     <Card level={2} title={t.title}>
-      <p>{t.idle}</p>
+      <p>{namesHidden ? t.idleHidden : t.idle}</p>
       <div className={styles.formats}>
         <span>{t.formatLegend}</span>
         <SegmentedControl slide label={t.formatLegend} value={format} onChange={(value) => choose(value as BulkFormat)}

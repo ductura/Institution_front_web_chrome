@@ -32,7 +32,11 @@ export type Context = {
 /** teacher.assignment-grade.get: eligible, a practice assignment (409), or not known. */
 export type Grade = "eligible" | "practice" | "unknown";
 
-export type Header = { readonly facts: Facts; readonly context: Context | null; readonly grade: Grade };
+export type Header = {
+  readonly facts: Facts; readonly context: Context | null; readonly grade: Grade;
+  /** The work is submitted and its receipt opens with the students' names; the review opens without it. */
+  readonly withheld?: true;
+};
 
 /** „Kolegij A, zadatak „Naslov”, probni zadatak”. */
 export function contextLine(h: Header): string {

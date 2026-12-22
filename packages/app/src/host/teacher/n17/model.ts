@@ -114,6 +114,8 @@ export type RowJoin = {
   readonly followUp?: ReadonlyMap<string, FollowUpStudent> | null;
   /** F4-PM2-R08: teacher.student-accommodation.get, by student; null or absent when it was not read. */
   readonly accommodations?: ReadonlyMap<string, boolean> | null;
+  /** ARH-S8c: the works graded anonymously. Nothing recorded about a named student is joined to them. */
+  readonly anonymous?: ReadonlySet<string>;
 };
 
 /**
@@ -123,13 +125,14 @@ export type RowJoin = {
  */
 export function joinRows(rows: readonly N17Row[], join: RowJoin, now: number): readonly N17Row[] {
   return rows.map((row) => {
-    const work = join.works?.get(row.studentId);
+    const anonymous = join.anonymous?.has(row.studentId) === true;
+    const work = anonymous ? undefined : join.works?.get(row.studentId);
     const sub = join.submissions?.get(row.studentId);
     const documentId = work?.documentId ?? sub?.documentId ?? row.documentId ?? null;
-    const deadline = join.extensions === null ? null : deadlineOf(row.studentId, join.dueAt, join.extensions);
+    const deadline = anonymous || join.extensions === null ? null : deadlineOf(row.studentId, join.dueAt, join.extensions);
     const passed = deadline !== null && Date.parse(deadline.dueAt) <= now;
-    const follow = join.followUp?.get(row.studentId);
-    const marked = join.accommodations?.get(row.studentId);
+    const follow = anonymous ? undefined : join.followUp?.get(row.studentId);
+    const marked = anonymous ? undefined : join.accommodations?.get(row.studentId);
     const base: N17Row["phase"] = row.submitted || work === undefined ? row.phase
       : work.state === "not_started" ? "notStarted" : work.state === "in_progress" && !passed ? "writing" : row.phase;
     // NAS-08: a student who has not acknowledged the notice and has not submitted is "obavijest nije potvrđena".

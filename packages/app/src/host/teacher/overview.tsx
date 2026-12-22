@@ -94,7 +94,9 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
           // F4-PM2-R08 (D-50): the accommodation mark of each student's work, after the rows say who is there.
           // ANON-OCJENJIVANJE-LOGIKA: graded anonymously, a row shows the work's code where the name is left out.
           const rows = overview.kind === "ready" ? await withWorkCodes(call, a.id, overview.rows) : null;
-          const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId) : [];
+          // ARH-S8c: a row that got a code stands alone; nothing about a named student is asked for or joined to it.
+          const anonymous = new Set(overview.kind !== "ready" || rows === null ? [] : overview.rows.filter((r, i) => r.name === null && rows[i]?.name != null).map((r) => r.studentId));
+          const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId).filter((id) => !anonymous.has(id)) : [];
           let pending: ReturnType<typeof readStudentAccommodations> | undefined;
           const loadMarks = () => pending ??= readStudentAccommodations(call, a.id, ids);
           const deferred = ids.length > 0 && scope.deferMarks;
@@ -106,6 +108,7 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
             extensions: extensions.kind === "ready" ? extensions.extensions : null,
             followUp: follow,
             accommodations,
+            anonymous,
           };
           return {
             assignmentId: a.id, title: a.title, courseName: course.name, courseId: course.id, dueAt: a.dueAt, role: cardRole,

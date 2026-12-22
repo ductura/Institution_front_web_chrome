@@ -56,6 +56,33 @@ describe("WEB-NUZ-PG reads", () => {
     expect(await readGrade(ASSIGNMENT, server({}).options)).toBe("unknown");
   });
 
+  const RECEIPT = `/api/v1/teacher/assignments/${ASSIGNMENT}/students/${STUDENT}/submission`;
+  const submitted = (answers: Record<string, () => Response>) => server({
+    [`/api/v1/teacher/works/${DOCUMENT}`]: () => json(200, { ...WORK, studentName: null, state: "predano" }), ...answers,
+  });
+  it("marks a submitted work whose receipt is withheld", async () => {
+    const { options } = submitted({ [`${RECEIPT}-v2`]: () => json(200, { state: "zadrzano", revision: 7, assignmentVersion: 2, evidenceRecord: "continuous" }) });
+    const read = await readHeader(DOCUMENT, options);
+    expect(read.kind === "ready" && read.header).toMatchObject({ withheld: true, facts: { state: "predano", receipt: null } });
+  });
+
+  it.each([
+    ["the receipt is still being written", () => json(200, { state: "zadrzano_ceka", revision: 7 })],
+    ["the server does not know the second route", () => error(404, "not_found")],
+    ["the second route fails too", () => error(503, "unavailable")],
+  ])("does not mark it when %s", async (_, answer) => {
+    const read = await readHeader(DOCUMENT, submitted({ [`${RECEIPT}-v2`]: answer }).options);
+    expect(read.kind === "ready" && "withheld" in read.header).toBe(false);
+  });
+
+  it("never asks the second route when the first one answers or the work is not submitted", async () => {
+    const none = submitted({ [RECEIPT]: () => json(200, { state: "none" }) });
+    await readHeader(DOCUMENT, none.options);
+    const live = server({ [`/api/v1/teacher/works/${DOCUMENT}`]: () => json(200, WORK) });
+    await readHeader(DOCUMENT, live.options);
+    expect([...none.sent, ...live.sent].filter((path) => path.endsWith("-v2"))).toEqual([]);
+  });
+
   it("passes on 401 and 404 of the work itself", async () => {
     expect(await readHeader(DOCUMENT, server({ [`/api/v1/teacher/works/${DOCUMENT}`]: () => error(401, "unauthorized") }).options)).toEqual({ kind: "signedOut" });
     expect(await readHeader(DOCUMENT, server({ [`/api/v1/teacher/works/${DOCUMENT}`]: () => error(404, "not_found") }).options)).toEqual({ kind: "notFound" });

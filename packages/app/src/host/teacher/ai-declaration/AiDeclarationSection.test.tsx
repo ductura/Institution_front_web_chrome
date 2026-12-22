@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { DeclarationPort, TeacherDeclarationRead } from "../../../../../../src/client/declaration.ts";
 import AiDeclarationSection from "./AiDeclarationSection";
+import { aiDeclarationMessages as text } from "./messages.hr";
 import { unavailableDeclarationPort } from "./ports";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,5 +83,24 @@ describe("AiDeclarationSection", () => {
     const close = [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Zatvori")!;
     await act(async () => { close.click(); });
     expect(el.querySelector("dialog")).toBeNull();
+  });
+});
+
+describe("the declaration while the assignment hides its students' names (ARH-S8c)", () => {
+  const withheld: TeacherDeclarationRead = {
+    kind: "withheld", used: true, uses: [{ purpose: "Provjera stila", provider: "Ogledni alat", phase: "pisanje" }], conversations: 2, files: 1,
+  };
+
+  it("shows what was declared, counts what opens later and offers nothing to open", async () => {
+    const el = await show(withheld);
+    for (const line of [text.withheldUsed, "Provjera stila", "Ogledni alat, pisanje", text.withheldText, text.withheldConversations(2), text.withheldFiles(1), text.withheldTime]) {
+      expect(el.textContent).toContain(line);
+    }
+    expect(el.querySelectorAll('[data-part="withheld-declaration"] :is(a, button)')).toHaveLength(0);
+  });
+
+  it("without tools and attachments says only that", async () => {
+    const el = await show({ kind: "withheld", used: false, uses: [], conversations: 0, files: 0 });
+    expect(el.querySelector('[data-part="withheld-declaration"]')!.textContent).toBe(text.withheldNotUsed + text.withheldTime);
   });
 });

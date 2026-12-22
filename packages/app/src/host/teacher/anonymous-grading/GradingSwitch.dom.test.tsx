@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// ARH-S8c: the rows of anonymous grading over a stand-in client. Nothing changes before the server's answer.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import GradingSwitch from "./GradingSwitch";
+import { anonymousGradingMessages as t } from "./messages.hr";
+import { OFFER_ENABLE } from "./offer";
+import type { GradingCall } from "./port";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type State = "off" | "hidden" | "revealed";
+let root: Root | null = null;
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+
+/** A server that holds one state; `write` is what the next write answers and what it leaves behind. */
+function server(start: State | number, ungradedCount = 0) {
+  const s = { state: start, ungradedCount, write: { status: 200, leaves: start as State | number }, sent: [] as unknown[][] };
+  const call = (async (id: string, input: { body?: unknown }) => {
+    if (id === "teacher.anonymous-grading.get") {
+      return typeof s.state === "number" ? { ok: false, status: s.state, code: "x" }
+        : { ok: true, status: 200, body: { state: s.state, changedAt: null, changedByName: null, ungradedCount: s.ungradedCount } };
+    }
+    s.sent.push([id, input.body]);
+    s.state = s.write.leaves;
+    return s.write.status === 200 ? { ok: true, status: 200, body: { changed: true } } : { ok: false, status: s.write.status, code: "x" };
+  }) as unknown as GradingCall;
+  return { s, call };
+}
+
+async function show(call: GradingCall, offerEnable = false) {
+  const onChanged = vi.fn();
+  const onSignedOut = vi.fn();
+  const el = document.body.appendChild(document.createElement("div"));
+  root = createRoot(el);
+  await act(async () => { root!.render(<GradingSwitch call={call} assignmentId="a-1" offerEnable={offerEnable} onChanged={onChanged} onSignedOut={onSignedOut} />); });
+  const names = () => [...el.querySelectorAll("button")].map((b) => b.textContent);
+  const press = async (label: string) => {
+    const button = [...el.querySelectorAll("button")].find((b) => b.textContent === label);
+    if (button === undefined) throw new Error(`no button ${label}`);
+    await act(async () => { button.click(); });
+  };
+  return { el, names, press, onChanged, onSignedOut };
+}
+
+describe("anonymous grading of an assignment", () => {
+  it("is not offered yet, and then a shown assignment has no rows at all", async () => {
+    expect(OFFER_ENABLE).toBe(false);
+    expect((await show(server("off").call)).el.textContent).toBe("");
+  });
+
+  it("an unknown assignment has no rows; an unread state says so", async () => {
+    expect((await show(server(404).call)).el.textContent).toBe("");
+    act(() => root?.unmount());
+    expect((await show(server(503).call)).el.textContent).toContain(t.unavailable);
+  });
+
+  it("warns before turning on, and sends nothing until confirmed", async () => {
+    const { s, call } = server("off");
+    const { el, press, onChanged } = await show(call, true);
+    await press(t.actions.enable);
+    for (const line of [...t.confirm.enable, t.freeText, t.untilReveal]) expect(el.textContent).toContain(line);
+    expect(document.activeElement?.textContent).toBe(t.actions.cancel);
+    expect(s.sent).toEqual([]);
+    await press(t.actions.cancel);
+    expect(document.activeElement?.textContent).toBe(t.title);
+    expect(s.sent).toEqual([]);
+    s.write = { status: 200, leaves: "hidden" };
+    await press(t.actions.enable);
+    await press(t.actions.enable);
+    expect(s.sent).toEqual([["teacher.anonymous-grading.put", { enabled: true }]]);
+    expect(el.textContent).toContain(t.state.hidden);
+    expect(el.querySelector('[role="status"]')!.textContent).toBe(t.done.enable);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the names only once every submitted work has a published grade", async () => {
+    const waiting = await show(server("hidden", 2).call);
+    expect(waiting.el.textContent).toContain(t.waiting(2));
+    expect(waiting.names()).toEqual([t.actions.disable]);
+    act(() => root?.unmount());
+    const { s, call } = server("hidden");
+    const { el, names, press, onChanged } = await show(call);
+    expect(names()).toEqual([t.actions.reveal, t.actions.disable]);
+    s.write = { status: 200, leaves: "revealed" };
+    await press(t.actions.reveal);
+    expect(el.textContent).toContain(t.confirm.reveal[0]);
+    await press(t.actions.reveal);
+    expect(s.sent).toEqual([["teacher.anonymous-grading.reveal.post", undefined]]);
+    expect(el.textContent).toContain(t.state.revealed);
+    expect(names()).toEqual([]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [409, t.conflict.disable, 0],
+    [404, t.notHolder, 0],
+    [503, t.unknown, 1],
+  ])("a %i to turning off keeps the server's state and says why", async (status, message, reloads) => {
+    const { s, call } = server("hidden", 1);
+    s.write = { status, leaves: "hidden" };
+    const { el, press, onChanged } = await show(call);
+    await press(t.actions.disable);
+    await press(t.actions.disable);
+    expect(el.querySelector('[role="alert"]')!.textContent).toBe(message);
+    expect(el.textContent).toContain(t.state.hidden);
+    expect(onChanged).toHaveBeenCalledTimes(reloads);
+  });
+
+  it("an ended session is handed back", async () => {
+    const { s, call } = server("hidden", 1);
+    s.write = { status: 401, leaves: "hidden" };
+    const { press, onChanged, onSignedOut } = await show(call);
+    await press(t.actions.disable);
+    await press(t.actions.disable);
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});

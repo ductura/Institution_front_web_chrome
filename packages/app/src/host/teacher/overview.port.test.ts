@@ -186,6 +186,16 @@ describe("N-17 overview port while grading is anonymous", () => {
     expect(await names(answers)).toEqual([`Šifra ${workCode(A1, S1)}`, `Šifra ${workCode(A1, S2)}`]);
   });
 
+  it("asks nothing about a named student for a row with a code (ARH-S8c)", async () => {
+    const asked: string[] = [];
+    await overviewPort({ course: K1, task: null }, client(answers, asked)).read();
+    expect(asked.filter((path) => path.startsWith(`/teacher/assignments/${A1}/students/`))).toEqual([]);
+    forgetTeamReads();
+    const named: string[] = [];
+    await overviewPort({ course: K1, task: null }, client(ANSWERS, named)).read();
+    expect(named).toContain(`/teacher/assignments/${A1}/students/${S1}/accommodation`);
+  });
+
   it("leaves the names out when the state cannot be read", async () => {
     const { [`/teacher/assignments/${A1}/anonymous-grading`]: _state, ...without } = answers;
     expect(await names(without)).toEqual([null, null]);

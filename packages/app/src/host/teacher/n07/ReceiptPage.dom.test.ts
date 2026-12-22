@@ -13,6 +13,7 @@ const SHA = "fedcba9876543210".repeat(4);
 const receiptId = "00000000-0000-4000-8000-0000000000c7";
 let frameId = receiptId;
 let returned = false;
+let withheld: { kind: string; revision: number; evidenceRecord?: string } | null = null;
 let receiptReads = 0;
 let receiptDelay: Promise<void> | undefined;
 const returnStatus = vi.fn(async (..._a: unknown[]) => 200);
@@ -25,6 +26,7 @@ vi.mock("@/client/teacher-work", () => ({
   readTeacherWorkReceipt: async () => {
     receiptReads++;
     if (receiptDelay) await receiptDelay;
+    if (withheld) return { kind: "ready", state: "predano", studentName: null, submission: withheld };
     if (returned) return { kind: "ready", state: "nije_predano", studentName: "Iva Ogledna", submission: { kind: "none" } };
     return {
       kind: "ready", state: "predano", studentName: "Iva Ogledna",
@@ -51,7 +53,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; returnStatus.mockClear(); frameId = receiptId; returned = false; receiptReads = 0; receiptDelay = undefined; vi.restoreAllMocks(); });
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; returnStatus.mockClear(); frameId = receiptId; returned = false; withheld = null; receiptReads = 0; receiptDelay = undefined; vi.restoreAllMocks(); });
 
 async function show(loadPdf?: (id: string) => Promise<ReceiptPdfRead>) {
   const { default: Page } = await import("./ReceiptPage");
@@ -195,5 +197,24 @@ describe("N-07 restored signed receipt", () => {
     await act(async () => { window.dispatchEvent(cachedPageEvent("pagehide")); });
     await act(async () => { finish({ kind: "ok", blob: PDF, filename: "potvrda.pdf" }); });
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe("N-07 while the assignment hides its students' names (ARH-S8c)", () => {
+  it("says when the receipt opens, shows the version and the record, and offers no PDF", async () => {
+    withheld = { kind: "zadrzano", revision: 2, evidenceRecord: "continuous" };
+    const loadPdf = vi.fn(async (_id: string): Promise<ReceiptPdfRead> => ({ kind: "ok", blob: PDF, filename: "x.pdf" }));
+    await show(loadPdf);
+    for (const line of [text.withheldTitle, text.withheldBody, text.versionValue(2), text.records.continuous]) expect(host!.textContent).toContain(line);
+    expect(button(text.pdf)).toBeNull();
+    expect(loadPdf).not.toHaveBeenCalled();
+    expect(host!.textContent).not.toContain(SHA.slice(0, 8));
+  });
+
+  it("a receipt still being made says so", async () => {
+    withheld = { kind: "zadrzano_ceka", revision: 1 };
+    await show();
+    expect(host!.textContent).toContain(text.withheldPendingBody);
+    expect(button(text.pdf)).toBeNull();
   });
 });

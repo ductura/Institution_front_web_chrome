@@ -48,6 +48,7 @@ function statusLines(log: EventLog): string[] {
   if (signature?.kind === "verified") return [t.verified, t.keysNote];
   const second = signature === null || signature.kind === "unavailable" ? t.signatureUnavailable
     : signature.kind === "none" ? t.signatureNone
+    : signature.kind === "withheld" ? t.signatureWithheld
     : signature.kind === "failed" ? t.signatureFailed
     : signature.kind === "otherHead" && signature.segment !== null ? t.signatureOtherHeadAt(signature.segment)
     : t.signatureOtherHead;

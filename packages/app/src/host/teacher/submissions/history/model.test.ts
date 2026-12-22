@@ -34,6 +34,14 @@ describe("submission history (WEB-1903, LOK-WEB-21)", () => {
     expect(eventTime(FAKE_EVENTS[0] as never)).toContain("2026");
   });
 
+  it("a submission without its receipt still stands in the history (ARH-S8c)", async () => {
+    const events = FAKE_EVENTS.map((e) => ("receipt" in e ? { ...e, receipt: null } : e));
+    expect(events.some((e) => "receipt" in e)).toBe(true);
+    const read = await readSubmissionHistory(fakeHistoryServer(events).call, ASSIGNMENT, STUDENT);
+    if (read.kind !== "ready") throw new Error(read.kind);
+    expect(read.events.map((e) => e.id)).toEqual(FAKE_EVENTS.map((e) => (e as { eventId?: string; id?: string }).eventId ?? (e as { id: string }).id));
+  });
+
   it("an empty history is a ready empty list; a broken answer is unknown, never empty", async () => {
     expect(await readSubmissionHistory(fakeHistoryServer([]).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "ready", events: [] });
     expect(await readSubmissionHistory(fakeHistoryServer([{ ...FAKE_EVENTS[0], note: "x" }]).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "nepoznato" });

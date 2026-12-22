@@ -93,3 +93,17 @@ describe("N-17 follow-up (NAS-08, NAS-10, NAS-12)", () => {
     expect(summaryLine([a!])).not.toContain("potvrdilo");
   });
 });
+
+// ARH-S8c: the id of a work graded anonymously is a label; nothing recorded about a named student joins it.
+describe("N-17 joinRows while grading is anonymous", () => {
+  it("joins neither the extension, the work nor the student's other records, even under the same id", () => {
+    const followUp = new Map([["s2", {}]]) as unknown as RowJoin["followUp"];
+    const [s1, s2] = joinRows([row("s1", true), row("s2")], { ...full, followUp, anonymous: new Set(["s2"]) }, NOW);
+    expect(workHref(s1!)).toBe("/nastavnik/rad/doc-1");
+    expect(workHref(s2!)).toBeNull();
+    expect(stateText(s2!)).not.toContain("rok produljen");
+    expect(deadlineText(s2!) ?? "").not.toContain("Rok produljen");
+    const [alone] = joinRows([row("s2")], { ...full, works: null, submissions: null, extensions: null, anonymous: new Set(["s2"]) } as RowJoin, NOW);
+    expect(s2).toEqual(alone);
+  });
+});
