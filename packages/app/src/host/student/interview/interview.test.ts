@@ -91,7 +91,10 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     expect(html(failed.read)).not.toContain(draft);
 
     const { port: refusing } = port(json(422, { error: "invalid_input" }));
-    expect(afterSend(ready, await refusing.explain(DOCUMENT, { questionId: Q1, text: draft })).message).toBe(text.rejected);
+    // This text may already be there from the lost attempts, so its refusal does not say that it is not; one of a new text does.
+    expect(afterSend(ready, await refusing.explain(DOCUMENT, { questionId: Q1, text: draft })).message).toBe(text.unknown);
+    const { port: refusingNew } = port(json(422, { error: "invalid_input" }));
+    expect(afterSend(ready, await refusingNew.explain(DOCUMENT, { questionId: Q1, text: `${draft} Drugi ogled.` })).message).toBe(text.rejected);
 
     const { transport, port: real } = port(json(201, { id: E1, questionId: Q1, text: draft, createdAt: AT }));
     const done = afterSend(ready, await real.explain(DOCUMENT, { questionId: Q1, text: draft }));
