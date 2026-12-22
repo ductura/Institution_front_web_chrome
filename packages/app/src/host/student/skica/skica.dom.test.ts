@@ -170,7 +170,8 @@ describe("skica editor", () => {
     const host = await open(own.store);
     await own.store.save("s1", { title: "Noviji", text: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Iz druge kartice" }] }] }) }, 0, 2);
     await act(async () => { window.dispatchEvent(new Event("focus")); });
-    expect(host.querySelector("input")!.value).toBe("Noviji");
+    // The other tab's text is read first, which can outlast one act.
+    await vi.waitFor(async () => { await act(async () => undefined); expect(host.querySelector("input")!.value).toBe("Noviji"); });
     expect(host.querySelector('[role="textbox"]')!.textContent).toBe("Iz druge kartice");
     expect(own.docs.get("s1")?.rev).toBe(1);
   });
