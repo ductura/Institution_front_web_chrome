@@ -169,7 +169,7 @@ export default function TeacherDirectEdit(
             {rows.length > 0 ? (
               <ListRows label={text.listTitle}>
                 {rows.map((row) => (
-                  <ListRow key={row.id} name={row.name} meta={<><span className={styles.state}>{row.state}</span>{row.meta ? <> · {row.meta}</> : null}</>} />
+                  <ListRow key={row.id} name={row.name} meta={<><span className={styles.state}>{row.state}</span>{row.meta ? <>, {row.meta}</> : null}</>} />
                 ))}
               </ListRows>
             ) : <p>{text.listFailed}</p>}
