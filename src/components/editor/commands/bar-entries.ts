@@ -11,12 +11,16 @@ import type { PaletteGroup } from "./palette-groups";
 
 type Action = ToolCommand & { run?: () => void };
 
+/** The phone's own entries are offered as `phone:<id>` (ToolbarBehaviour readMore). */
+const onPhone = <T>(entries: Readonly<Record<string, T>>): Record<string, T> =>
+  Object.fromEntries(Object.entries(entries).map(([id, value]) => [`phone:${id}`, value]));
+
 /** The palette command that is the same as an entry of the row, by the row's id. */
 export const SAME: Readonly<Record<string, string>> = {
   undo: "undo", redo: "redo", bold: "bold", italic: "italic", underline: "underline", bulletList: "bulletItem", numberedList: "numberedList",
   quote: "quote", strike: "sample:strike", sub: "sample:sub", sup: "sample:sup", clean: "sample:clean", marker: "sample:highlight",
   "row:cite": "cite", "row:comment": "comment", "row:hole": "hole", "row:find": "find", "row:focus": "focus", "row:export": "sample:export",
-  "phone:lekta": "sample:lekta", "phone:reading-view": "sample:mode:read", "phone:self-note": "noteSelf",
+  ...onPhone({ lekta: "sample:lekta", "reading-view": "sample:mode:read", "self-note": "noteSelf" }),
   "reading-settings": "reading", customise: "customise",
 };
 
@@ -27,7 +31,7 @@ const GROUP: Readonly<Record<string, PaletteGroup>> = {
   quote: "Oblikovanje", block: "Pisanje", "row:marks": "Pisanje", "row:convert": "Oblikovanje", "row:insert": "Umetanje", "row:cite": "Umetanje",
   "row:hole": "Umetanje", "row:comment": "Uz tekst", "row:find": "Uz tekst", "row:send": "Rad", "row:export": "Rad",
   "row:counter:cntHole": "Uz tekst", "row:counter:cntCmt": "Uz tekst", "row:counter:cntSrc": "Uz tekst",
-  "phone:lekta": "Rad", "phone:words": "Rad", "phone:self-note": "Uz tekst",
+  ...onPhone<PaletteGroup>({ lekta: "Rad", words: "Rad", "self-note": "Uz tekst" }),
 };
 
 /** The sample's group of an entry of the row; Pogled (the sample's place for the editor's own settings) when none fits better. */

@@ -101,7 +101,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
   const actions = editor && dialog === "palette"
-    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)), ...replay], moreEntries(), t.palette)
+    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)), ...replay.commands], moreEntries(), t.palette)
     : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
@@ -126,6 +126,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
+      {replay.link}
       <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false)} onClose={close} />
