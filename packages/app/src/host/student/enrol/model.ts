@@ -1,6 +1,6 @@
 import { studentHostHr } from "../i18n/messages.hr.ts";
 
-import { CODE_RAW_MAX, cleanCode } from "./code";
+import { CODE_RAW_MAX, cleanCode } from "../../shared/enrol-code";
 import { enrolErrors } from "./messages.hr";
 import type { EnrollResult } from "./enroll.ts";
 
