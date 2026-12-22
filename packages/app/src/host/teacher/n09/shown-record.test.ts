@@ -101,6 +101,86 @@ describe("a step that only writes an identifier", () => {
   });
 });
 
+/** Freezes everything the adapter is given, so a write to the record would throw. */
+function frozen<T>(value: T): T {
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  Object.values(value).forEach(frozen);
+  return value;
+}
+const everything = (record: Player) => JSON.stringify([record.total, record.entries, Array.from({ length: record.total + 1 }, (_, i) => record.documentAt(i)),
+  [...new Set(changesOf(record).flatMap((c) => c.blockIds))].map((id) => record.paragraphHistory(id))]);
+
+/** What must hold for every record and every way of joining: the shown changes are the record's steps, only read together. */
+function losesNothing(record: Player, sessions: readonly ReplaySession[]) {
+  const before = everything(record);
+  frozen(record.entries);
+  const { player, shownOf, stepOf } = shownRecord(record, sessions);
+  const steps = changesOf(record);
+  const shown = changesOf(player);
+  expect(shown.map((c) => c.index)).toEqual(Array.from({ length: player.total }, (_, i) => i + 1));
+  // Each step stands in exactly one shown change, in the record's order, and every shown change begins with a step of its own.
+  const held = shown.map((c) => steps.filter((step) => step.index >= stepOf(c.index) && step.index < (c.index === player.total ? record.total + 1 : stepOf(c.index + 1))));
+  expect(held.flat().map((step) => step.index)).toEqual(steps.map((step) => step.index));
+  held.forEach((group, i) => {
+    const change = shown[i]!;
+    expect(group.map((step) => shownOf(step.index))).toEqual(group.map(() => change.index));
+    // The row carries all that its first step says and every paragraph its steps touched; the others are identifiers alone.
+    expect(change).toEqual({ ...group[0], index: change.index, blockIds: [...new Set(group.flatMap((step) => step.blockIds))] });
+    expect(group.slice(1).every((step) => step.kind === "structure" && step.segment >= group[0]!.segment)).toBe(true);
+    // The paper before the row and after it is the record's own paper before its first and after its last step.
+    expect(player.documentBefore(change.index)).toEqual(record.documentBefore(group[0]!.index));
+    expect(player.documentAt(change.index)).toEqual(record.documentAt(group[group.length - 1]!.index));
+    // An old link to any of the steps opens this row, and the link the row gives names a step it holds.
+    for (const step of group) expect(shownOf(replayStart({ kind: "step", index: step.index }, steps, [])!.index)).toBe(change.index);
+    expect(shownOf(stepOf(change.index))).toBe(change.index);
+  });
+  // The work ends with the same text, and what was typed and taken out is the same, piece by piece.
+  expect(player.documentAt(player.total)).toEqual(record.documentAt(record.total));
+  const said = (p: Player, id: string) => p.paragraphHistory(id).flatMap((e) => (e.entry === "change" && (e.inserted !== "" || e.removed !== "") ? [[e.removed, e.inserted]] : []));
+  for (const id of new Set(steps.flatMap((c) => c.blockIds))) expect(said(player, id)).toEqual(said(record, id));
+  expect(player.entries.filter((e) => e.entry === "gap")).toHaveLength(record.entries.filter((e) => e.entry === "gap").length);
+  expect(everything(record)).toBe(before);
+  return [record.total, player.total];
+}
+
+describe("nothing of the record is lost by showing steps together", () => {
+  const E = END_OF_A;
+  it("with typing, two Enters in a row, a format and a second session", async () => {
+    const twice: Edit = (tr) => { enter(tr, E + 1); tr.split(E + 3, 1, [{ type: paragraph, attrs: { nodeId: null } }]).setNodeAttribute(E + 4, "nodeId", BLOCK_E); };
+    const record = await read([
+      plan("10:00", type("X", 1), twice, type("no", E + 3)),
+      plan("11:00", (tr) => { tr.addMark(1, 4, recordSchema.marks.bold!.create()); }, type("Y", 1)),
+    ]);
+    expect(losesNothing(record, [session(1, 0, 0), session(2, 1, 1)])).toEqual([8, 6]);
+  });
+
+  it("when a session, a segment or the whole record ends with such a step, as a submitted version may", async () => {
+    const record = await read([plan("10:00", type("X", 1)), plan("10:10", (tr) => enter(tr, E + 1))]);
+    expect(losesNothing(record, [session(1, 0, 1)])).toEqual([3, 2]);
+    const { player, shownOf } = shownRecord(record, [session(1, 0, 1)]);
+    // The version ends with the identifier; its mark stands on the last row, and its link opens that row.
+    expect(shownOf(record.total)).toBe(player.total);
+    expect(shownOf(replayStart({ kind: "revision", revision: 2 }, changesOf(record), [])!.index)).toBe(player.total);
+  });
+
+  it("when the record begins with an identifier, and when several stand one after another", () => {
+    const steps = [{}, {}, {}, {}, {}];
+    expect(losesNothing(standIn(steps), [session(1, 0, 0)])).toEqual([5, 1]);
+    // The first of all has nothing before it and stays a row of its own; so does the first of a session.
+    const two = [{ segment: 0 }, { segment: 0 }, { segment: 1 }, { segment: 1 }, { segment: 1 }];
+    expect(losesNothing(standIn(two), [session(1, 0, 0), session(2, 1, 1)])).toEqual([5, 2]);
+    expect(losesNothing(standIn(two, [4]), [session(1, 0, 0), session(2, 1, 1)])).toEqual([5, 3]);
+  });
+
+  it("when a mark of the record stands on such a step: the mark keeps a row of its own", () => {
+    const restore = { revision: 7, restoredFromRevision: 3 };
+    expect(losesNothing(standIn([{}, { restore }, {}]), [])).toEqual([3, 2]);
+    const { player, shownOf } = shownRecord(standIn([{}, { restore }, {}]), []);
+    expect(changesOf(player)[1]!.restore).toEqual(restore);
+    expect([1, 2, 3].map(shownOf)).toEqual([1, 2, 2]);
+  });
+});
 describe("what is not joined", () => {
   const total = async (...edits: Edit[]) => {
     const record = await read([plan("10:00", ...edits)]);
