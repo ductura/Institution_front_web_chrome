@@ -26,7 +26,7 @@ export const metadata = { title: `${t.title}, ${messagesHr.app.name}` };
  * src/client (lane W-A) gives it a transport, the read is not wired and the
  * page says the overview is unavailable: never an empty or invented list.
  */
-const overviewCall: TeacherCall = async () => ({ ok: false, status: 503, code: "not_wired" });
+const overviewCall: TeacherCall = async () => ({ ok: false, status: 503, code: "unavailable" });
 
 function hrefFor(assignmentId: string): string {
   return `${HREF}?zadatak=${encodeURIComponent(assignmentId)}`;

@@ -19,7 +19,7 @@ const PORTS: CourseCodesPorts = {
 export default function CourseCodesRoot() {
   const { base } = useHost();
   const [read, retry] = useTeacherRead(base, async () => {
-    const result = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
+    const result = await readTeacherCourses(createApi());
     return result.kind === "ready" ? { kind: "ready", value: result.courses } : result;
   });
   return <TeacherPage align="start" title={t.title} lead={t.lead} loading={t.loading} read={read} retry={retry}

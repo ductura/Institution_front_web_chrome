@@ -5,6 +5,7 @@ import {
   asMentor, asStudent, asSubstitute, canEnd, endSubstitution, fullName, periodBody, periodText, proposeSubstitution, readSubstitutions,
   type SubstitutionCall,
 } from "./substitution";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 const SUB = "00000000-0000-4000-8000-0000000a7a01";
 const MENTORSHIP = "00000000-0000-4000-8000-0000000a7b01";
@@ -14,10 +15,10 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   substituteId: SUB, substituteName: { givenName: "Petar", familyName: "Primjerni" }, startsAt: "2027-02-01T00:00:00.000Z",
   endsAt: "2027-03-01T00:00:00.000Z", status: "pending", proposedAt: "2027-01-10T10:00:00.000Z", decidedAt: null, endedAt: null, ...over,
 });
-const answering = (answer: Awaited<ReturnType<SubstitutionCall>> | Error): SubstitutionCall => async () => {
+const answering = (answer: LooseReply | Error) => stubCall<SubstitutionCall>(async () => {
   if (answer instanceof Error) throw answer;
   return answer;
-};
+});
 
 describe("readSubstitutions", () => {
   it("reads every row of the contract", async () => {
@@ -70,7 +71,7 @@ describe("proposeSubstitution and endSubstitution", () => {
   const body = { substituteId: SUB, startsAt: "2027-02-01T00:00:00.000Z", endsAt: "2027-03-01T00:00:00.000Z" };
   it("only a 201 pending proposal counts as sent", async () => {
     const seen: unknown[] = [];
-    const call: SubstitutionCall = async (id, input) => { seen.push({ id, params: input.params, body: input.body }); return { ok: true, status: 201, body: { substitutionId: row(1).substitutionId, status: "pending" } }; };
+    const call = stubCall<SubstitutionCall>(async (id, input) => { seen.push({ id, params: input.params, body: input.body }); return { ok: true, status: 201, body: { substitutionId: row(1).substitutionId, status: "pending" } }; });
     expect(await proposeSubstitution(call, MENTORSHIP, body)).toEqual({ kind: "proposed", substitutionId: row(1).substitutionId });
     expect(seen).toEqual([{ id: "mentorship.substitution.post", params: { mentorshipId: MENTORSHIP }, body }]);
     expect(await proposeSubstitution(answering({ ok: true, status: 200, body: {} }), MENTORSHIP, body)).toEqual({ kind: "unknown" });
@@ -85,7 +86,7 @@ describe("proposeSubstitution and endSubstitution", () => {
     expect(await outcome(500)).toEqual({ kind: "unknown" });
     expect(await proposeSubstitution(answering(new Error("offline")), MENTORSHIP, body)).toEqual({ kind: "unknown" });
     let sent = 0;
-    expect(await proposeSubstitution(async () => { sent++; return { ok: false, status: 500, code: "x" }; }, "../x", body)).toEqual({ kind: "notFound" });
+    expect(await proposeSubstitution(stubCall<SubstitutionCall>(async () => { sent++; return { ok: false, status: 500, code: "x" }; }), "../x", body)).toEqual({ kind: "notFound" });
     expect(sent).toBe(0);
   });
   it("ending: only a 200 ended counts; 409 is already over; 404 is gone", async () => {
