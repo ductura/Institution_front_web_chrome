@@ -347,7 +347,8 @@
   .one .savedChip { justify-content: center; inline-size: 30px; padding-inline: 0; }
   .one .savedChip > span, .one .acts .rule { display: none; }
 }
-@media (max-width: 382px) {
+/* Below 641 px the phone's own cloud (.cloud) stands in its place. */
+@media (max-width: 640px) {
   .one .savedChip { display: none; }
 }
 @media (min-width: 761px) and (max-width: 920px) and (max-height: 540px) {

@@ -259,15 +259,22 @@
     content: ""; position: absolute; top: 50%; translate: 0 -50%; width: 1px; height: 17px;
     pointer-events: none; background: var(--rule-2);
   }
-  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::before { inset-inline-start: -5px; }
-  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::after { inset-inline-end: 0; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::before { inset-inline-start: -3px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::after { inset-inline-end: -3px; }
   :global([data-above-sheet]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
     margin-inline: 0; padding-inline-start: 2px; background-position: right 8px center;
   }
-  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"]
-    :is([data-toolbar-action="redo"], [data-toolbar-action="bold"], [data-toolbar-action="italic"]) > svg {
-    translate: -4px 0;
+  /* Sample mobile.css 24-26: `.ib` 36 x 38 px without a gap, `.format` .84rem with 6 px beside it and 4 px to its arrow, the
+     two rules 2 px from their neighbours, `.toolEnd` 1 px apart. The 3 px of transparent border keep 44 px to touch. */
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action],
+  :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) {
+    box-sizing: border-box; inline-size: 36px; min-inline-size: 36px; padding: 0; border-block: 3px solid transparent; background-clip: padding-box;
   }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] {
+    inline-size: auto; padding-inline: 6px; gap: 4px; font-size: .84rem; font-weight: 550;
+  }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group="block"] { margin-inline: 5px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { margin-inline-start: 1px; }
 }
 
 /* Only the writing toolbar has the direct Navod action. Keep the sample's
