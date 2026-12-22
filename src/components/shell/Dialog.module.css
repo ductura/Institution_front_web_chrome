@@ -96,8 +96,8 @@
 
 .primary {
   border: 0;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--cta-fill, var(--accent));
+  color: var(--cta-fill-ink, var(--accent-ink));
   font-weight: 600;
 }
 

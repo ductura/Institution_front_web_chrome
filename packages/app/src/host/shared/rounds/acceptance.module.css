@@ -46,8 +46,8 @@
 .decision .actions button:hover { background: var(--field, var(--well)); }
 .decision .actions button.primary {
   border-color: transparent;
-  background: var(--btn, var(--accent));
-  color: var(--btn-text, var(--accent-ink));
+  background: var(--btn, var(--cta-fill, var(--accent)));
+  color: var(--btn-text, var(--cta-fill-ink, var(--accent-ink)));
 }
-.decision .actions button.primary:hover { background: var(--btn-hover, var(--accent-hover)); }
+.decision .actions button.primary:hover { background: var(--btn-hover, var(--cta-fill-hover, var(--accent-hover))); }
 .actions button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }

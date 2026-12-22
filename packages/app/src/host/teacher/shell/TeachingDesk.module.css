@@ -53,7 +53,7 @@
   gap: 8px;
 }
 :global(html[data-look] main[data-page]) .desk > div > header h1 {
-  font: 430 calc(clamp(2.875rem,4.6vw,4.75rem) * var(--appearance-zoom,1))/1.08 var(--ff-display);
+  font: var(--fw-heading, 430) calc(clamp(2.875rem,4.6vw,4.75rem) * var(--appearance-zoom,1))/1.08 var(--ff-display);
   letter-spacing: -.043em;
   text-wrap: balance;
   overflow-wrap: anywhere;

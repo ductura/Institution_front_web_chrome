@@ -291,8 +291,8 @@ label.title { cursor: pointer; }
   --tag: #7a571d;
   --line-2: rgb(122 87 29 / 0.18);
   --hover: rgb(38 36 30 / 0.05);
-  --cta: #2a2822;
-  --cta-ink: #f7f3ea;
+  --cta: var(--cta-fill);
+  --cta-ink: var(--cta-fill-ink);
   border-color: rgb(122 87 29 / 0.2);
   background:
     radial-gradient(120% 140% at 100% 0%, rgb(222 193 138 / 0.28), transparent 55%),
@@ -307,7 +307,7 @@ label.title { cursor: pointer; }
 .lead .icon { inline-size: 14px; block-size: 14px; }
 /* No dot between the parts (Daniel: bez „·”): a short upright hairline. */
 .sep { inline-size: 1px; block-size: 11px; background: currentColor; opacity: 0.45; }
-.item[data-lead] .title { font: 500 30px/35px var(--ff-display); letter-spacing: -0.6px; }
+.item[data-lead] .title { font: var(--fw-heading, 500) 30px/35px var(--ff-display); letter-spacing: -0.6px; }
 .item[data-lead] .when { font: 450 14px/1.4 var(--ff-ui); color: var(--ink-2); margin-block-start: 2px; }
 .item[data-lead] .open { min-block-size: 44px; padding: 9px 19px; border: 0; background: var(--cta); color: var(--cta-ink); font: 550 14px/1.1 var(--ff-ui); }
 .item[data-lead] .open:hover, .item[data-lead] .open:focus-visible { background: var(--cta); color: var(--cta-ink); filter: brightness(1.15); }
@@ -497,7 +497,7 @@ label.title { cursor: pointer; }
   color: #24211a;
   font-weight: 600;
 }
-:global(:root[data-theme="light"]) .desk .item[data-next-step] .actions > .open { color: #fff; }
+:global(:root[data-theme="light"]) .desk .item[data-next-step] .actions > .open { background: var(--cta-fill); color: var(--cta-fill-ink); }
 
 /* Let the following tasks move down with the panel. Never move a focused field
    while the phone keyboard is opening. Other engines keep the fade above. */

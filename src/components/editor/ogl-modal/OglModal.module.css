@@ -108,7 +108,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 15px; border-radius: 8px;
   font: 500 .88rem/1.28 var(--ff-ui); cursor: pointer; white-space: normal;
 }
-:global(:root[data-editor-look]) .primary { background: var(--accent); color: var(--on-accent, var(--chrome)); border: 1px solid transparent; }
+:global(:root[data-editor-look]) .primary { background: var(--cta-fill, var(--accent)); color: var(--cta-fill-ink, var(--on-accent, var(--chrome))); border: 1px solid transparent; }
 :global(:root[data-editor-look]) .soft { background: var(--card); border: 1px solid var(--rule-2); color: var(--ink); }
 :global(:root[data-editor-look]) .quiet { background: transparent; border: 1px solid transparent; color: var(--ink-2); }
 :global(:root[data-editor-look]) .quiet:hover,

@@ -8,7 +8,7 @@
 .root {
   /* Daniel 6. 12.: the bell and its panel belong to the rail, so they keep its faces, not Literata (faces.css). */
   --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
-  --ff-display: var(--font-display-plain), Georgia, serif;
+  --ff-display: var(--ff-heading, var(--font-display-plain)), Georgia, serif;
   font-family: var(--ff-ui);
   --nb-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
   --nb-blue-ink: var(--rail-badge-ink, oklch(0.2 0.02 260));
