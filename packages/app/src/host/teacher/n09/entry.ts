@@ -86,8 +86,7 @@ export function comparisonFrom(search: string): number | null {
 
 export function replayEntry(search: string, workHref: string, role: "student" | "teacher"): ReplayEntry {
   const params = new URLSearchParams(search);
-  const requested = readTarget(params);
-  const target = requested?.kind === "revision" && role !== "student" ? null : requested;
+  const target = readTarget(params);
   const from = single(params, "iz");
   const session = target?.kind === "session" ? `?sesija=${encodeURIComponent(target.at)}#odabrana-sesija` : "";
   if (role === "teacher") {

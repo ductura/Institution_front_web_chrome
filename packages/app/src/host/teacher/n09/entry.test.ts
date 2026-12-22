@@ -19,13 +19,16 @@ describe("context passed to replay", () => {
     expect(replayEntry(query(link), student, "student")).toEqual({
       from: "history", target: { kind: "revision", revision: 3 }, backHref: student + "?povijest=1",
     });
-    expect(replayEntry(query(link), work, "teacher").target).toBeNull();
+    expect(replayEntry(query(link), work, "teacher")).toEqual({
+      from: "work", target: { kind: "revision", revision: 3 }, backHref: work,
+    });
     for (const path of ["/r?predano=3", "/r?iz=history&promjena=1", "/r?iz=review", "//other/r", "https://other/r"]) {
       expect(historyReplayLink(path, 3)).toBeNull();
     }
     for (const revision of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) expect(historyReplayLink("/r", revision)).toBeNull();
     for (const param of ["-1", "0", "03", "1.5", "9007199254740992", "3&verzija=3", "3&promjena=1", "3&iz=history"]) {
       expect(replayEntry("?iz=history&verzija=" + param, student, "student").target).toBeNull();
+      expect(replayEntry("?iz=history&verzija=" + param, work, "teacher").target).toBeNull();
     }
   });
 

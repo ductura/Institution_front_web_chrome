@@ -7,7 +7,7 @@ import { goToSignIn } from "@/client/api";
 import { appHref } from "@/components/index";
 
 import { useStepUp } from "../../auth/StepUp";
-import { useAddendumDates } from "../../admin/legal-addendum/dates";
+import { useAddendumDates } from "../../institution/legal-addendum/dates";
 import { useHost } from "../../context";
 import type { FailedKind } from "../../institution/reads";
 import { RowAction } from "../../institution/RowAction";

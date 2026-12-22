@@ -108,7 +108,7 @@ describe("N-07 declaration through the teacher port (PIL-K-AI-PRILOZI)", () => {
       const el = await show(server(answer).call);
       expect(el.textContent).toContain(ERROR);
       expect(el.textContent).toContain("Pokušaj ponovno");
-      expect(el.textContent).not.toContain("nije koristio/koristila AI alate");
+      expect(el.textContent).not.toContain("AI alati nisu korišteni");
       expect(el.textContent).not.toMatch(/\(0\)/u);
     });
   }

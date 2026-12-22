@@ -170,7 +170,7 @@ describe("Postavke mrežnog inženjera", () => {
   });
 
   it("for the faculty's administrator shows the network level as refused (the server's 404) and their own settings", async () => {
-    stub({ network_security: () => answerOf("settings.values.get", "other-course"), appAdmin: NOT_APP_ADMIN });
+    stub({ catalogue: () => json(catalogueWithInstitution(false)), network_security: () => answerOf("settings.values.get", "other-course"), appAdmin: NOT_APP_ADMIN });
     await mount("admin");
     expect(text()).toContain(t.levelDenied);
     expect(input("view.show_completed")).not.toBeNull();

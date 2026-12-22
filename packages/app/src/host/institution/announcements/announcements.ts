@@ -58,6 +58,8 @@ export type Sent = {
   readonly announcementId: string;
   readonly recipientCount: number;
   readonly emailSentCount: number;
+  /** The server does not know how many e-mails went out; `emailSentCount` is then 0 and says nothing. */
+  readonly emailCountUnknown?: true;
   readonly createdAt: string;
 };
 
@@ -74,8 +76,8 @@ export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): 
   const outcome = await settleWrite(() => createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: wireBody(draft) }));
   if (outcome.kind === "unconfirmed") return { kind: "unknown" };
   if (outcome.kind === "done") {
-    const { announcementId, recipientCount, emailSentCount, createdAt } = outcome.result.body;
-    return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, createdAt } };
+    const { announcementId, recipientCount, emailSentCount, emailCountUnknown, createdAt } = outcome.result.body;
+    return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, ...(emailCountUnknown ? { emailCountUnknown } : {}), createdAt } };
   }
   if (outcome.status === 401) return { kind: "signedOut" };
   if (outcome.status === 403) return { kind: "denied" };
