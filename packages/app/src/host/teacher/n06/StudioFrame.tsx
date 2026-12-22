@@ -329,7 +329,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
             <div ref={manuscript} {...typography.manuscript}>
               <StudioPaper submitted={!!confirmed} context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
-                {!reading && !predano && overview}
+                {!reading && overview}
                 {children}
               </StudioPaper>
             </div>
@@ -346,8 +346,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
             <SubmittedRail receipt={confirmed} versions={versions} outline={outline} placed={placed} open={open.length} manuscript={manuscript}
               summary={summary} workHref={workHref} backHref={backHref} tab={tab} setTab={setTab} onTool={reveal}
-              onVersions={() => setDialog("versions")} onPreview={togglePreview} onClose={hide} search={dialog === "search"} closeSearch={close}
-              comments={commentsTool} tools={<>{mentorTool}{overview}{sourcesTool}</>} />
+              onVersions={() => setDialog("versions")} onPreview={narrow ? undefined : togglePreview} onClose={hide} search={dialog === "search"} closeSearch={close}
+              comments={commentsTool} tools={<>{mentorTool}{sourcesTool}</>} />
           </aside> : <>
             <aside aria-label="Alati pregleda">
               {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}

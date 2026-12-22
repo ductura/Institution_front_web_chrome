@@ -358,9 +358,12 @@
 .frame[data-layout="predano"] .header { grid-template-columns: minmax(max-content,1fr) max-content minmax(max-content,1fr); }
 .frame[data-layout="predano"] .tabs { padding-left: 0; justify-content: center; }
 .frame[data-layout="predano"] .actions { justify-content: flex-end; }
-.place { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--stripe); color: var(--subtle); font-size: .9rem; white-space: nowrap; }
-.frame[data-layout="predano"] .toolbar .desktop,
-.frame[data-layout="predano"][data-preview="false"] .header .preview { display: none; }
+.place { margin-left: 22px; color: var(--subtle); font-size: .9rem; white-space: nowrap; }
+.frame[data-layout="predano"] .toolbar .desktop { display: none; }
+/* The rail's footer holds "Prikaz studenta" while the rail is a column; in the drawer layout the header keeps it. */
+@media (min-width:1051px) {
+  .frame[data-layout="predano"][data-preview="false"] .header .preview { display: none; }
+}
 .frame[data-layout="predano"] .panel > aside { min-height: 100%; }
 @media (max-width:1260px) { .place { display: none; } }
 @media (max-width:1050px) {

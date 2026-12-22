@@ -35,7 +35,9 @@ type Props = {
   receipt: NonNullable<Facts["receipt"]>; versions: readonly N11Version[]; outline: readonly OutlineEntry[];
   placed: readonly PlacedThread[]; open: number; manuscript: RefObject<HTMLDivElement | null>;
   summary: SummaryOutcome | null; workHref: string; backHref: string;
-  tab: SubmittedTab; setTab: (tab: SubmittedTab) => void; onTool: Tool; onVersions: () => void; onPreview: () => void;
+  tab: SubmittedTab; setTab: (tab: SubmittedTab) => void; onTool: Tool; onVersions: () => void;
+  /** Absent in the drawer layout, where the header keeps the only "Prikaz studenta". */
+  onPreview?: () => void;
   onClose: () => void; search: boolean; closeSearch: () => void;
   comments: ReactNode; tools: ReactNode;
 };
@@ -98,7 +100,7 @@ export default function SubmittedRail({ receipt, versions, outline, placed, open
       </div>
     </div>
     <div className={s.foot}>
-      <button type="button" onClick={onPreview}><StudioIcon name="eye" size={16} />Prikaz studenta</button>
+      {onPreview && <button type="button" onClick={onPreview}><StudioIcon name="eye" size={16} />Prikaz studenta</button>}
       <button type="button" aria-label="Svi alati" onClick={pick("tools")}><SampleIcon name="Ellipsis" size={18} /></button>
     </div>
     {search && <SearchDialog blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
