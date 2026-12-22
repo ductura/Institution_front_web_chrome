@@ -32,7 +32,7 @@
   }
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header { padding: 11px 15px 11px 18px; }
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header h2 { font-size: 17.6px; }
-  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) button { min-height: 40px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) button { min-height: 44px; }
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div:not(:last-child) { padding-bottom: 8px; }
   /* actions passed to the frame stay one wrapping row like the sample's .foot, not the stacked column of the other sheets */
@@ -126,7 +126,7 @@
 /* mobile.css: the sheet at 760 px and below (the frame itself belongs to Dialog), 382 px and the short landscape case */
 @media (max-width: 760px) {
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
-  :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 40px; }
+  :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 44px; }
   :global([data-editor-look]) .foot { gap: 6px; }
   :global([data-editor-look]) .foot :is(.primary, .soft) { font-size: 13.6px; padding-inline: 11px; }
   :global([data-editor-look]) .grid2 { gap: 9px; }
@@ -181,6 +181,6 @@
 }
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for] ~ :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus-within { outline: 2px solid var(--gold); outline-offset: 1px; box-shadow: none; }
 @media (max-width: 760px) {
-  :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) button:is([data-tone="primary"], [data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"]) { min-height: 40px; }
+  :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) button:is([data-tone="primary"], [data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"]) { min-height: 44px; }
   :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for] ~ :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { font-size: 16px; }
 }

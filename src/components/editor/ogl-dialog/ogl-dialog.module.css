@@ -100,7 +100,7 @@
 
 /* #modal (editor.css): centred by margin:auto, at most 90dvh high, the font of the sample, a 35 px wide X */
 :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
-  font-family: Instrument, "Segoe UI", sans-serif; margin: auto; inset: 0; max-height: 90dvh;
+  font-family: Instrument, "Segoe UI", sans-serif; margin: auto; inset: 0; max-height: calc(90dvh / var(--shell-zoom, 1));
 }
 :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { width: 35px; min-width: 35px; }
 /* #modal[open] (editor.css): the window rises 7 px and fades in from 0.4 over 0.15 s; mobile.css turns it off under reduced motion. */
@@ -134,7 +134,7 @@
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { height: 40px; }
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
-  :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 40px; }
+  :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 44px; }
   :global([data-editor-look]) .foot { gap: 6px; }
   :global([data-editor-look]) .foot :is(.primary, .soft) { font-size: 13.6px; padding-inline: 11px; }
   :global([data-editor-look]) .grid2 { gap: 9px; }

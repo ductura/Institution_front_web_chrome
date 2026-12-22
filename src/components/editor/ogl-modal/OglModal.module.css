@@ -3,16 +3,16 @@
    colour variables read our tokens (--panel = --chrome, --line = --rule, --line2 = --rule-2, --text = --ink, --sub = --ink-2,
    --muted = --ink-3, --gold = --accent, --exercise-field = --field, --exercise-card = --card, --exercise-danger = --error). */
 :global(:root[data-editor-look]) .modal {
-  padding: 0; margin: auto; max-height: 90dvh; color: var(--ink); background: var(--chrome);
-  border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, 94vw); box-shadow: 0 22px 70px #0005;
+  padding: 0; margin: auto; max-height: calc(90dvh / var(--shell-zoom, 1)); color: var(--ink); background: var(--chrome);
+  border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, calc(94vw / var(--shell-zoom, 1))); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
 }
 /* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. Under more contrast every
    line of the window takes the quiet text's colour, at least 3:1 on the window and on a field in both themes. */
 :global(:root[data-editor-look]:not([data-display-contrast="more"])) .modal { --rule-2: var(--line2); }
 :global(:root[data-editor-look][data-display-contrast="more"]) .modal { --rule: var(--ink-3); --rule-2: var(--ink-3); }
-:global(:root[data-editor-look]) .modal.wide { width: min(690px, 95vw); }
-:global(:root[data-editor-look]) .modal.compare { width: min(960px, 95vw); }
+:global(:root[data-editor-look]) .modal.wide { width: min(690px, calc(95vw / var(--shell-zoom, 1))); }
+:global(:root[data-editor-look]) .modal.compare { width: min(960px, calc(95vw / var(--shell-zoom, 1))); }
 :global(:root[data-editor-look]) .modal[open] { display: flex; flex-direction: column; animation: open .15s ease-out; }
 @keyframes open { from { opacity: .4; transform: translateY(7px); } }
 :global(:root[data-editor-look]) .modal::backdrop { background: #080b0c85; backdrop-filter: blur(4px); }
@@ -133,7 +133,7 @@
   :global(:root[data-editor-look]) .modal input:not([type=checkbox], [type=radio], [type=range], [type=color]),
   :global(:root[data-editor-look]) .modal textarea,
   :global(:root[data-editor-look]) .modal select { font-size: 16px; }
-  :global(:root[data-editor-look]) .modal button { min-height: 40px; }
+  :global(:root[data-editor-look]) .modal button { min-height: 44px; }
   :global(:root[data-editor-look]) .foot { gap: 6px; }
   :global(:root[data-editor-look]) .foot .primary,
   :global(:root[data-editor-look]) .foot .soft { font-size: .85rem; padding-inline: 11px; }
