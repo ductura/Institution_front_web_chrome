@@ -38,6 +38,6 @@ export const configMessages = {
   invalid: "Poslužitelj nije prihvatio ove vrijednosti. Provjerite polja i pokušajte ponovno.",
   stale: "U međuvremenu je objavljena novija verzija. Podaci su ponovno učitani; pregledajte razliku i objavite ponovno.",
   published: "Objavljena je verzija {n}.",
-  formUnavailable: "Objava trenutačno nije uspjela. Ništa nije promijenjeno; pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li verzija objavljena. Vaš unos je ostao u obrascu. Provjerite stanje; ponovna objava neće zamijeniti noviju verziju.",
   errorSummary: "Objava nije moguća dok se ne ispravi:",
 } as const;

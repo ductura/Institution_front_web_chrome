@@ -104,6 +104,29 @@ test("a paste from Word keeps its paragraphs and bold and drops the Word junk", 
   await expect(page.locator("[data-paste-what]")).toHaveCount(0);
 });
 
+// ED-LIJEPLJENJE-TABLICA-GUBI-TEKST: only the first table of such a paste arrived and the rest was lost without a word.
+test("a paste from Word with text around two tables keeps every paragraph and both tables in their places", async ({ page }) => {
+  const editor = await openWork(page);
+  const table = (cells: string[][]) => `<table class="MsoTableGrid" border="1">${cells.map((row) =>
+    `<tr>${row.map((cell) => `<td style="border:solid windowtext 1.0pt"><p class="MsoNormal">${cell}<o:p></o:p></p></td>`).join("")}</tr>`).join("")}</table>`;
+  const html = `<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><!--StartFragment--><p class="MsoNormal">Ogledni uvod.</p>${
+    table([["Ogledni grad", "Broj"], ["Sintetograd", "17"]])}<p class="MsoNormal">Ogledna sredina.</p>${
+    table([["Godina", "Udio"], ["2031.", "8 %"]])}<p class="MsoNormal">Ogledni kraj.</p><!--EndFragment--></body></html>`;
+  const tables = await editor.locator("table").count();
+  await pasteAtStart(page, editor, html, "Ogledni uvod.\r\nOgledni grad\tBroj", true);
+
+  await expect(editor.locator("table")).toHaveCount(tables + 2);
+  const text = (await editor.innerText()).replace(/\s+/gu, " ");
+  const places = ["Ogledni uvod.", "Sintetograd", "Ogledna sredina.", "2031.", "Ogledni kraj."].map((part) => text.indexOf(part));
+  expect(Math.min(...places)).toBeGreaterThanOrEqual(0);
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+  expect(await editor.innerHTML()).not.toMatch(/Mso|mso-|o:p|windowtext/u);
+
+  await page.keyboard.press("Control+z");
+  await expect(editor.locator("table")).toHaveCount(tables);
+  await expect(editor).not.toContainText("Ogledna sredina.");
+});
+
 test("a paste of a few words from Word in one block asks what it is, and stays when asked to", async ({ page }) => {
   const editor = await openWork(page);
   await pasteAtStart(

@@ -42,6 +42,15 @@ describe("bank insertion into the new comment (WEB-V17-BANK-INSERT)", () => {
     expect(field()!.value).toBe("Moj uvod.\n\nNavedite izvor.");
   });
 
+  it("does not count a use itself: the bank card that sent the text already did (ARH-E7)", async () => {
+    const counted: string[] = [];
+    const bank: CommentBankPort = { ...fakeCommentBankPort(), used: async (id) => { counted.push(id); } };
+    await render(null, ANCHOR, bank);
+    await render({ n: 1, text: "Navedite izvor." }, ANCHOR, bank);
+    expect(field()!.value).toBe("Navedite izvor.");
+    expect(counted).toEqual([]);
+  });
+
   it("does not apply an insertion that was already there when the form opened", async () => {
     await render({ n: 5, text: "Stari unos" }, null);
     await render({ n: 5, text: "Stari unos" });
@@ -121,14 +130,17 @@ describe("Spremi u banku", () => {
 it("inserts a saved comment into the whole-work draft with its bank category and never sends it automatically", async () => {
   HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
-  const bank = fakeCommentBankPort();
+  const counted: string[] = [];
+  const bank: CommentBankPort = { ...fakeCommentBankPort(), used: async (id) => { counted.push(id); throw new Error("not counted"); } };
   await render(null, null, bank);
   await act(async () => host!.querySelector<HTMLButtonElement>("[data-new-comment]")!.click());
   await type("Početak.");
   const click = (name: string) => act(async () => [...host!.querySelectorAll<HTMLButtonElement>("dialog button")].find((item) => item.textContent === name)!.click());
   await click("Moji komentari");
   const entry = FAKE_BANK[0]!;
+  expect(counted).toEqual([]);
   await click(entry.body);
+  expect(counted).toEqual([entry.id]);
   expect(field()!.value).toBe("Početak.\n\n" + entry.body);
   expect(host!.querySelector<HTMLSelectElement>("dialog select")?.value).toBe(entry.kind);
   await click("Moji komentari");

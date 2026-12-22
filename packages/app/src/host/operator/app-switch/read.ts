@@ -1,5 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite } from "../../shared/actions/write-outcome";
+
 const READ = "ops.app-state.get";
 const SWITCH = "ops.app-state.put";
 
@@ -14,7 +16,7 @@ export type SwitchState = SwitchRead | { kind: "loading" };
 /** What the operator asks for: the state, the reason for the log and, when stopping, the text of the entry screen. */
 export type SwitchRequest = { state: AppRunState; reason: string; message: string | null };
 
-export type RefusedReason = "forbidden" | "conflict" | "invalid" | "unavailable";
+export type RefusedReason = "forbidden" | "conflict" | "invalid";
 /** A change is shown only once the server confirms it; anything short of that is "unconfirmed", never done. */
 export type SwitchAnswer = { kind: "confirmed"; change: SwitchChange } | { kind: "refused"; reason: RefusedReason } | { kind: "unconfirmed" };
 
@@ -47,15 +49,12 @@ export async function flipSwitch(request: SwitchRequest, options?: ApiOptions): 
   const body = request.state === "stopped" && request.message !== null
     ? { state: request.state, reason: request.reason, message: request.message }
     : { state: request.state, reason: request.reason };
-  try {
-    const result = await createApi(options)(SWITCH, { ...none, body });
-    if (result.ok) return result.body.change.state === request.state ? { kind: "confirmed", change: result.body.change } : { kind: "unconfirmed" };
-    if (result.status === 403 && result.code === "forbidden") return { kind: "refused", reason: "forbidden" };
-    if (result.status === 409) return { kind: "refused", reason: "conflict" };
-    if (result.status === 422) return { kind: "refused", reason: "invalid" };
-    if (result.status === 503) return { kind: "refused", reason: "unavailable" };
-  } catch {
-    return { kind: "unconfirmed" };
+  const outcome = await settleWrite(() => createApi(options)(SWITCH, { ...none, body }), { expected: (result) => result.body.change.state === request.state });
+  if (outcome.kind === "done") return { kind: "confirmed", change: outcome.result.body.change };
+  if (outcome.kind === "refused") {
+    if (outcome.status === 403 && outcome.code === "forbidden") return { kind: "refused", reason: "forbidden" };
+    if (outcome.status === 409) return { kind: "refused", reason: "conflict" };
+    if (outcome.status === 422) return { kind: "refused", reason: "invalid" };
   }
   return { kind: "unconfirmed" };
 }

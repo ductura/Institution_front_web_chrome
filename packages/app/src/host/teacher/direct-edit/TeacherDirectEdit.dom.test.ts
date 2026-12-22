@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fakeDirectEditPort } from "../../student/direct-edit-setting/fake-port";
+import { fakeDirectEditPort } from "../../shared/direct-edit-setting/fake-port";
 import TeacherDirectEdit from "./TeacherDirectEdit";
 import { directEditMessages as text } from "./messages.hr";
 import type { TeacherEditPort } from "./model";

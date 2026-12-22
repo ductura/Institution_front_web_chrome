@@ -40,8 +40,8 @@ export const rulesMessages = {
     aiPurposes: "Poslužitelj nije prihvatio odabrane uporabe.",
     evidenceProfile: "Poslužitelj nije prihvatio ovaj profil zapisa.",
   },
-  stale: "U međuvremenu je objavljena novija verzija. Podaci su ponovno učitani; pregledajte razliku i objavite ponovno.",
+  stale: "U međuvremenu je objavljena novija verzija. Vaš unos nije objavljen, ali je ostao u obrascu: pregledajte razliku i objavite ponovno.",
   published: "Objavljena je verzija {n}.",
-  formUnavailable: "Objava trenutačno nije uspjela. Ništa nije promijenjeno; pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li verzija objavljena. Vaš unos je ostao u obrascu. Provjerite stanje; ponovna objava neće zamijeniti noviju verziju.",
   errorSummary: "Objava nije moguća dok se ne ispravi:",
 } as const;

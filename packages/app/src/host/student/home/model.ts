@@ -1,7 +1,7 @@
 import type { MyAssignment, MyCourse } from "../read/assignments";
 import type { WorkState } from "../read/works";
 import { deadlineTagOf, extensionText, nearTag, practiceOf, submittedLine, type DeadlineTag, type ExtensionNote, type Submitted } from "../courses/model";
-import { cleanCode } from "../enrol/code";
+import { cleanCode } from "../../shared/enrol-code";
 import { homeText as t } from "./messages.hr";
 
 /** The row kinds of the prototype's `kind(t, s)`, in the order of its checks. */
@@ -139,7 +139,7 @@ export function deadlineTag(row: Pick<TaskRow, "kind" | "dueAt" | "extended" | "
   return deadlineTagOf({ submitted: row.kind === "predano", dueAt: row.dueAt, extended: row.extended, originalDueAt: row.originalDueAt }, now);
 }
 
-/** P-11: the one code rule (enrol/code.ts), the same as on E-5 and before sending. */
+/** P-11: the one code rule (shared/enrol-code.ts), the same as on E-5 and before sending. */
 export const normalizeCode = cleanCode;
 
 /**

@@ -41,7 +41,6 @@ export const pregledHr = {
   listenResume: "Nastavi",
   listenRate: "Brzina čitanja",
   listenRateValue: (r: number) => `${String(r).replace(".", ",")}×`,
-  listenVoiceFallback: "Nema hrvatskog glasa u pregledniku; čita zadani glas.",
   listenEmpty: "Nema teksta za slušanje u ovom opsegu.",
   listenUnsupported: "Ovaj preglednik ne podržava čitanje naglas.",
   // prototype right.js 103: what the button reads, by the scope, beside "Poslušaj".

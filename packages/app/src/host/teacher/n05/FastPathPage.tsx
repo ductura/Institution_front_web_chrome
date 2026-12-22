@@ -35,7 +35,7 @@ function useTasks(): Tasks | null {
   const [tasks, setTasks] = useState<Tasks | null>(null);
   useEffect(() => {
     let live = true;
-    void readTeacherCourses(createApi() as unknown as TeacherCoursesCall).catch(() => null).then((read) => {
+    void readTeacherCourses(createApi()).catch(() => null).then((read) => {
       if (live) setTasks(read?.kind === "ready" ? fastPathTasks(read.courses, Date.now()) : []);
     });
     return () => {

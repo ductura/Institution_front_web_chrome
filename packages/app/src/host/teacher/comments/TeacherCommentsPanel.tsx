@@ -8,7 +8,7 @@ import {
 import type { CommentState } from "@/client/shown-versions";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import {
-  BANK_KINDS, insertIntoComment, saveBankEntry, saveEntryMessage, type BankEntry, type BankKind, type CommentBankPort,
+  BANK_KINDS, insertIntoComment, recordUse, saveBankEntry, saveEntryMessage, type BankEntry, type BankKind, type CommentBankPort,
 } from "../comment-bank/model";
 import { commentBankPort } from "../comment-bank/port";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, limitBody, type TextAnchor } from "@/domain/collaboration";
@@ -383,6 +383,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
                   write({ body: insertIntoComment(body, item.body, COMMENT_LIMIT), kind: item.kind });
                   setShowBank(false);
                   inputRef.current?.focus();
+                  recordUse(bank, item.id);
                 }}>{item.body}</button>
               </li>)}</ul>}
             {saveButton}

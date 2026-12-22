@@ -49,6 +49,7 @@ import {
   type NodeId,
 } from "../document/document";
 import { createTableView } from "./table-view";
+import { pastedTables } from "./paste-tables";
 import { wordPaste } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import {
@@ -164,7 +165,8 @@ export const ParagraphV4 = Paragraph.extend({
     const { empty, $from } = this.editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
     // A closed paste after an atom has no preceding text block for the evidence rewrite.
-    return wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true));
+    const clean = wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true));
+    return pastedTables(clean, (fields) => validBlockAtom("table", fields) !== null);
   },
   addAttributes() {
     return {

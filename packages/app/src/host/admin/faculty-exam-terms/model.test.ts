@@ -35,22 +35,24 @@ describe("WEB-ROK-V2: the calls", () => {
   const answer = (status: number, ok = status < 400, body: unknown = {}): TermsCall => stubCall<TermsCall>(async () => (ok ? { ok: true, status, body } : { ok: false, status, code: "x" }));
   it("a period is saved only on 201; 409 and 422 are named refusals, an error is not a save", async () => {
     const body = (validateDraft(draft()) as unknown as { body: never }).body;
-    expect(await saveTerm(answer(201), body)).toEqual({ kind: "saved" });
-    expect(await saveTerm(answer(409), body)).toEqual({ kind: "refused", status: 409 });
-    expect(await saveTerm(answer(422), body)).toEqual({ kind: "refused", status: 422 });
-    expect(await saveTerm(answer(503), body)).toEqual({ kind: "unavailable" });
-    expect(await saveTerm(async () => { throw new Error("x"); }, body)).toEqual({ kind: "unavailable" });
+    expect(await saveTerm(answer(201), body)).toMatchObject({ kind: "done" });
+    expect(await saveTerm(answer(409), body)).toMatchObject({ kind: "refused", status: 409 });
+    expect(await saveTerm(answer(422), body)).toMatchObject({ kind: "refused", status: 422 });
+    expect(await saveTerm(answer(503), body)).toEqual({ kind: "unconfirmed" });
+    expect(await saveTerm(async () => { throw new Error("x"); }, body)).toEqual({ kind: "unconfirmed" });
   });
   it("the list tells denied, signed out and unavailable apart and never turns an error into an empty list", async () => {
     expect(await readAdminTerms(answer(403))).toEqual({ kind: "denied" });
     expect(await readAdminTerms(answer(401))).toEqual({ kind: "signedOut" });
     expect(await readAdminTerms(answer(503))).toEqual({ kind: "unavailable" });
     expect(await readAdminTerms(answer(200, true, { nope: 1 }))).toEqual({ kind: "unavailable" });
-    expect(await readAdminTerms(answer(200, true, { terms: [] }))).toEqual({ kind: "ready", terms: [] });
+    expect(await readAdminTerms(answer(200, true, { terms: [] }))).toEqual({ kind: "ok", value: [] });
   });
   it("a withdrawal counts only on 204", async () => {
-    expect(await withdrawTerm(answer(204), "00000000-0000-4000-8000-000000000001")).toBe(true);
-    expect(await withdrawTerm(answer(404), "00000000-0000-4000-8000-000000000001")).toBe(false);
+    expect(await withdrawTerm(answer(204), "00000000-0000-4000-8000-000000000001")).toMatchObject({ kind: "done" });
+    expect(await withdrawTerm(answer(200), "00000000-0000-4000-8000-000000000001")).toEqual({ kind: "unconfirmed" });
+    expect(await withdrawTerm(answer(404), "00000000-0000-4000-8000-000000000001")).toMatchObject({ kind: "refused", status: 404 });
+    expect(await withdrawTerm(answer(503), "00000000-0000-4000-8000-000000000001")).toEqual({ kind: "unconfirmed" });
   });
   it("the form renders its fields with the end and the kind", () => {
     const html = renderToStaticMarkup(createElement(FacultyExamTermForm, { call: () => answer(200, true, { terms: [] }) }));
