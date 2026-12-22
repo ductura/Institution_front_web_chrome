@@ -9,10 +9,11 @@ import { describe, expect, it } from "vitest";
 // for the term scanner, and editor/lekta-core/contents.ts matches it in documents people import.
 const ROOT = import.meta.dirname;
 const MIDDLE_DOT = /·|\\u00b7|\\xb7|&middot;|&#183;/i;
-const COMMENT = /^\s*(\/\/|\/?\*)/;
+const COMMENT = /^\s*(\/\/|\{?\/\*|\*)/;
+const CLOSED_COMMENT = /\{?\/\*.*?\*\/\}?/g;
 
 const countDotLines = (source: string): number =>
-  source.split("\n").filter((line) => MIDDLE_DOT.test(line) && !COMMENT.test(line)).length;
+  source.split("\n").map((line) => line.replace(CLOSED_COMMENT, "")).filter((line) => MIDDLE_DOT.test(line) && !COMMENT.test(line)).length;
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -22,7 +23,6 @@ const sourceFiles = (dir: string): string[] =>
   });
 
 const BASELINE: Readonly<Record<string, number>> = {
-  "admin/faculty-exam-terms/FacultyExamTermForm.tsx": 1,
   "editor/assist/messages.hr.ts": 2,
   "editor/attachments/AttachmentItem.tsx": 1,
   "editor/comments/CommentsPanel.tsx": 1,
@@ -47,7 +47,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   "student/courses/WorksPage.tsx": 1,
   "student/home/OfflineDesk.tsx": 1,
   "student/home/WeekPage.tsx": 4,
-  "student/notice/NoticeMeta.tsx": 1,
   "student/portfolio/PortfolioReflections.tsx": 1,
   "student/practice-journal/PracticeJournalPage.tsx": 1,
   "student/submission/receipt/messages.hr.ts": 1,
@@ -80,6 +79,8 @@ describe("screens show no middle dot", () => {
 
   it("catches the sign and its escapes, and leaves comments alone", () => {
     expect(countDotLines('const a = `${x} · ${y}`;\nconst b = "\\u00B7";\n<i>&middot;</i>')).toBe(3);
+    expect(countDotLines("{/* a, b */} {x} · {y}")).toBe(1);
+    expect(countDotLines("  {/* a · b */}\n  {/* a · b\n")).toBe(0);
     expect(countDotLines("// a · b\n/* a · b */\n * a · b\nconst c = `${x}, ${y}`;")).toBe(0);
   });
 });
