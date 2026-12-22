@@ -343,10 +343,10 @@
 }
 
 /* The sample's `.saved` (mobile.css 8, 23, 56): only the cloud from 1090 px, 30 px wide, and none on the narrowest phones. */
-@media (max-width: 1090px) {
-  /* The teacher's bar has no cloud: its state ("U pisanju") keeps its words. */
-  .one .cloud ~ .acts .savedChip { justify-content: center; inline-size: 30px; padding-inline: 0; }
-  .one .cloud ~ .acts .savedChip > span, .one .acts .rule { display: none; }
+@media (max-width: 1090px) { .one .acts .rule { display: none; } }
+@media (min-width: 641px) and (max-width: 1090px) {
+  .one .savedChip { justify-content: center; inline-size: 30px; padding-inline: 0; }
+  .one .savedChip > span { display: none; }
 }
 /* Below 641 px the phone's own cloud (.cloud) stands in its place. */
 @media (max-width: 640px) {
@@ -354,7 +354,7 @@
   /* 5 px before the eye, as in the sample: the shell's empty slot between them adds no gap. */
   .one .cloud { margin-inline-end: -6px; }
 }
-/* The teacher's bar has no cloud: its state ("U pisanju") stays in sight down to the narrowest phones. */
+/* The teacher's bar has no cloud on a phone: its state ("U pisanju") stays in words down to 383 px. */
 @media (max-width: 382px) {
   .one .savedChip { display: none; }
 }
