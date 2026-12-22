@@ -46,11 +46,14 @@ const SHAPE_OFFERS = {
 export type ShapeTab = keyof typeof SHAPE_OFFERS;
 export type OfferId = (typeof SHAPE_OFFERS)[ShapeTab][number][0];
 
-export const TABS = ["basic", "sums", "matrices", "greek", "signs", "science", "ready"] as const;
+export const TABS = ["basic", "sums", "matrices", "signs", "science", "ready"] as const;
 export type FormulaTab = (typeof TABS)[number];
 
 export const offersOf = (tab: ShapeTab): ShapeOffer[] => SHAPE_OFFERS[tab].map(([id, shape, opts]) => ({ id, shape, opts }));
 export const isShapeTab = (tab: FormulaTab): tab is ShapeTab => tab in SHAPE_OFFERS;
+/** The tab a part comes from, so that its formula opens where more of the same is. */
+export const tabOfShape = (id: ShapeId | undefined): FormulaTab =>
+  (Object.keys(SHAPE_OFFERS) as ShapeTab[]).find((tab) => SHAPE_OFFERS[tab].some(([, shape]) => shape === id)) ?? "basic";
 export const offerTex = (offer: ShapeOffer): string => buildShape(offer.shape, offer.opts, {}).tex;
 
 const GREEK = [
@@ -70,7 +73,8 @@ export type SignId = (typeof GREEK)[number][0] | (typeof SIGNS)[number][0];
 
 // A command needs a space after it, or it would swallow the next letter.
 const asSign = ([id, sign]: readonly [SignId, string]): Sign => ({ id, sign, tex: id === "%" ? "\\%" : `\\${id} ` });
-export const signsOf = (tab: "greek" | "signs"): Sign[] => (tab === "greek" ? GREEK : SIGNS).map(asSign);
+export const SIGN_GROUPS = ["greek", "signs"] as const;
+export const signsOf = (group: (typeof SIGN_GROUPS)[number]): Sign[] => (group === "greek" ? GREEK : SIGNS).map(asSign);
 
 /** Finished formulas; their sums and powers are written as shapes, so every part has its field. */
 export const READY_FORMULAS = [

@@ -5,13 +5,17 @@ const place = (key: string) => key.split("x").map(Number) as [number, number];
 export const formulaDialogEn: FormulaDialogText = {
   title: "Formula",
   inlineTitle: "Inline formula",
+  chemTitle: "Chemical formula",
   previewLabel: "Formula preview",
   previewEmpty: "Choose a shape or a ready formula. This is how it will look in your work.",
   tabsLabel: "What to add",
   tabs: {
-    basic: "Basics", sums: "Sums and integrals", matrices: "Matrices and systems", greek: "Greek letters",
-    signs: "Signs", science: "Chemistry and units", ready: "Ready formulas",
+    basic: "Basics", sums: "Sums and integrals", matrices: "Matrices and systems",
+    signs: "Letters and signs", science: "Chemistry and units", ready: "Ready",
   },
+  signGroups: { greek: "Greek letters", signs: "Signs" },
+  intoField: (label) => `Goes into the field: ${label}`,
+  intoFormula: "Goes into the formula",
   templateNames: {
     fraction: "fraction", power: "power", index: "index", root: "root", brackets: "brackets", absolute: "absolute value",
     accent: "mark above", func: "function", log: "logarithm", binomial: "binomial", text: "plain text",
@@ -90,6 +94,7 @@ export const formulaDialogEn: FormulaDialogText = {
   blanks: (count) => `${count} ${count === 1 ? "blank" : "blanks"} left`,
   undo: "Undo",
   clear: "Clear",
+  source: "Write or correct the text yourself",
   field: "Formula text (LaTeX)",
   placeholder: "e.g. \\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i",
   counter: (length, max) => `${length} of ${max} characters`,

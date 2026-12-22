@@ -8,13 +8,17 @@ const place = (key: string) => key.split("x").map(Number) as [number, number];
 export const formulaDialogHr = {
   title: "Formula",
   inlineTitle: "Formula u retku",
+  chemTitle: "Kemijska formula",
   previewLabel: "Pregled formule",
   previewEmpty: "Odaberite oblik ili gotovu formulu. Ovdje se vidi kako će izgledati u radu.",
   tabsLabel: "Što dodajete",
   tabs: {
-    basic: "Osnovno", sums: "Sume i integrali", matrices: "Matrice i sustavi", greek: "Grčka slova",
-    signs: "Znakovi", science: "Kemija i jedinice", ready: "Gotove formule",
+    basic: "Osnovno", sums: "Sume i integrali", matrices: "Matrice i sustavi",
+    signs: "Slova i znakovi", science: "Kemija i jedinice", ready: "Gotove",
   } satisfies Record<FormulaTab, string>,
+  signGroups: { greek: "Grčka slova", signs: "Znakovi" },
+  intoField: (label: string) => `Dodaje se u polje: ${label}`,
+  intoFormula: "Dodaje se u formulu",
   templateNames: {
     fraction: "razlomak", power: "potencija", index: "indeks", root: "korijen", brackets: "zagrade", absolute: "apsolutna vrijednost",
     accent: "oznaka iznad", func: "funkcija", log: "logaritam", binomial: "povrh", text: "običan tekst",
@@ -98,6 +102,7 @@ export const formulaDialogHr = {
   },
   undo: "Poništi",
   clear: "Očisti",
+  source: "Napišite ili ispravite zapis sami",
   field: "Zapis formule (LaTeX)",
   placeholder: "npr. \\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i",
   counter: (length: number, max: number) => `${length} od ${max} znakova`,

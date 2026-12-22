@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { READY_FORMULAS, TABS, isShapeTab, offerTex, offersOf, signsOf } from "./catalogue.ts";
+import { READY_FORMULAS, SIGN_GROUPS, TABS, isShapeTab, offerTex, offersOf, signsOf } from "./catalogue.ts";
 import { FormulaDialog, type FormulaDialogProps } from "./FormulaDialog.tsx";
 import { MAX_FORMULA_TEX_CODE_POINTS, MAX_INLINE_FORMULA_TEX_CODE_POINTS } from "./limits.ts";
 import { formulaDialogEn } from "./messages.en.ts";
@@ -38,6 +38,7 @@ const field = () => document.querySelector("textarea")!;
 const nameOf = (el: Element) => el.getAttribute("aria-label")
   ?? Array.from(el.childNodes).filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("");
 const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => nameOf(b) === label)!;
+const source = () => document.querySelector("details")!;
 const place = (key: string) => document.querySelector<HTMLInputElement>(`[data-place="${key}"]`)!;
 const status = () => document.querySelector("[role=status]")?.textContent;
 const preview = () => document.querySelector(`[aria-label="${t.previewLabel}"]`)!;
@@ -81,7 +82,7 @@ describe("formula dialog", () => {
     for (const tab of TABS.filter(isShapeTab)) {
       await click(button(t.tabs[tab]));
       for (const offer of offersOf(tab)) {
-        await click(button(t.clear));
+        if (field().value) await click(button(t.clear));
         await click(button(t.templateNames[offer.id]));
         expect(field().value).toBe(offerTex(offer));
         expect(preview().hasAttribute("data-ok"), `${offer.id} with blanks`).toBe(true);
@@ -96,10 +97,11 @@ describe("formula dialog", () => {
 
   it("every letter, sign and ready formula renders", async () => {
     await render();
-    for (const tab of ["greek", "signs"] as const) {
-      await click(button(t.tabs[tab]));
-      for (const sign of signsOf(tab)) {
-        await click(button(t.clear));
+    await click(button(t.tabs.signs));
+    for (const group of SIGN_GROUPS) {
+      expect(document.querySelector(`[role=group][aria-label="${t.signGroups[group]}"]`)).not.toBeNull();
+      for (const sign of signsOf(group)) {
+        if (field().value) await click(button(t.clear));
         await click(button(t.signNames[sign.id]));
         expect(field().value).toBe(sign.tex);
         expect(button(t.confirm).disabled, sign.id).toBe(false);
@@ -271,7 +273,9 @@ describe("fields and settings of a part", () => {
     expect(field().value).toBe("\\frac{□}{□}");
     await click(button(t.undo));
     expect(field().value).toBe("");
-    expect(button(t.undo).disabled).toBe(true);
+    // Nothing is left to take back: the buttons go away and the focus stays in the dialog.
+    expect(button(t.undo)).toBeUndefined();
+    expect(document.activeElement).toBe(button(t.tabs.basic));
   });
 
   it("continuing after a part writes behind it", async () => {
@@ -297,6 +301,65 @@ describe("fields and settings of a part", () => {
     mount!.remove();
     await render({ initialTex: "a" });
     expect(document.querySelector("[type=radio]")).toBeNull();
+  });
+
+  it("an empty dialog shows the drawing and the tiles, with the text closed", async () => {
+    await render();
+    expect(source().open).toBe(false);
+    expect(button(t.undo)).toBeUndefined();
+    expect(button(t.clear)).toBeUndefined();
+    expect(document.querySelector("[data-place]")).toBeNull();
+    expect(document.querySelector("[data-formula-into]")).toBeNull();
+  });
+
+  it("the fields come before the tiles, and a line says where a tile goes", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    expect(source().open).toBe(false);
+    const tabs = document.querySelector("[role=tablist]")!;
+    expect(place("num").compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tabs.compareDocumentPosition(source()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const into = () => document.querySelector("[data-formula-into]")!.textContent;
+    expect(into()).toBe(t.intoField(t.fields.fraction!.num!.label));
+    await act(async () => { place("den").focus(); });
+    expect(into()).toBe(t.intoField(t.fields.fraction!.den!.label));
+    await click(button(t.continueAfter));
+    expect(into()).toBe(t.intoFormula);
+  });
+
+  it("the text opens when no field can reach the formula, and whenever it takes the focus", async () => {
+    await render();
+    await click(button(t.templateNames.fraction));
+    await click(button(t.continueAfter));
+    expect(source().open).toBe(true);
+    expect(document.activeElement).toBe(field());
+    act(() => root!.unmount());
+    mount!.remove();
+    for (const initialTex of ["a+b", "\\frac{1}{"]) {
+      await render({ initialTex });
+      expect(source().open, initialTex).toBe(true);
+      expect(document.activeElement, initialTex).toBe(field());
+      act(() => root!.unmount());
+      mount!.remove();
+    }
+    await render({ initialTex: "\\frac{1}{2}" });
+    expect(source().open).toBe(false);
+    expect(document.activeElement).toBe(place("num"));
+  });
+
+  it("a longer formula opens on its parts", async () => {
+    await render({ initialTex: "x+\\frac{1}{2}" });
+    expect(source().open).toBe(false);
+    expect(document.activeElement).toBe(button(`1. ${t.shapeNames.fraction.toLowerCase()}`));
+  });
+
+  it("chemistry opens under its own name, on its tab, with the example selected", async () => {
+    await render({ kind: "inline", initialTex: "\\ce{H2SO4}", canChoosePlace: true });
+    expect(document.querySelector("h2")!.textContent).toBe(t.chemTitle);
+    expect(button(t.tabs.science).getAttribute("aria-selected")).toBe("true");
+    const first = document.querySelector<HTMLInputElement>("[data-place]")!;
+    expect(document.activeElement).toBe(first);
+    expect([first.selectionStart, first.selectionEnd]).toEqual([0, first.value.length]);
   });
 
   it("the arrows move between tabs", async () => {

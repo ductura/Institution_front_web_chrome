@@ -15,14 +15,20 @@
 .preview { display: grid; align-items: center; min-height: 104px; max-height: 210px; overflow: auto; color: var(--text); font-size: 25px; text-align: center; }
 .preview .empty { max-width: 44ch; margin: auto; color: var(--muted); font-size: 14.4px; line-height: 1.5; }
 .bar { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--sub); font-size: 13.68px; }
+.bar[data-empty] { min-height: 12px; }
 .edits { display: flex; gap: 6px; margin-left: auto; }
 .edits button:disabled { opacity: .45; cursor: default; }
 
-.tabs { display: flex; flex-wrap: wrap; column-gap: 17px; margin: 8px 0 14px; border-bottom: 1px solid var(--line); }
-.tabs button { position: relative; padding: 8px 0 11px; border: 0; border-radius: 0; background: none; color: var(--sub); font: inherit; font-size: 13.76px; white-space: nowrap; cursor: pointer; }
+/* One row, so that the gold line stays on the hairline; a narrow window moves it sideways. */
+.tabs { display: flex; column-gap: 17px; margin: 8px 0 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.tabs button { position: relative; flex: none; padding: 8px 0 11px; border: 0; border-radius: 0; background: none; color: var(--sub); font: inherit; font-size: 13.76px; white-space: nowrap; cursor: pointer; }
 .tabs button:hover, .tabs button[aria-selected="true"] { color: var(--gold); }
-.tabs button[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 4px; background: var(--gold); }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 4px; background: var(--gold); }
 
+.gallery > .label { margin: 16px 0 0; }
+.panel + .gallery { margin-top: 18px; border-top: 1px solid var(--line); }
+.signGroup + .signGroup { margin-top: 14px; }
+.signGroup > .label { display: block; margin-bottom: 4px; }
 .shapes, .signs, .ready { display: grid; gap: 4px; }
 .shapes { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .signs { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); }
@@ -43,7 +49,7 @@
 :is(.parts, .units) button[aria-pressed="true"] { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
 .units { margin: 0 0 12px; }
 
-.panel { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--line); }
+.panel { margin-top: 4px; }
 .panelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); column-gap: 14px; }
 .fields[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -68,13 +74,18 @@
 .switch { min-height: 38px; cursor: pointer; }
 .switch input { width: 17px; height: 17px; margin: 0; accent-color: var(--gold); }
 
-.source { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* The sample's details and summary (editor.css). */
+.source { margin: 18px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.source summary { width: fit-content; padding: 4px 0; color: var(--sub); font-size: 14.96px; font-weight: 560; cursor: pointer; }
+.source summary:hover { color: var(--gold); }
+.source[open] summary { margin-bottom: 10px; }
 .source textarea { min-height: 62px; font-family: var(--mono, ui-monospace, Consolas, monospace); }
 .source p { margin: -6px 0 0; }
 .place { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 22px; margin: 16px 0 0; padding: 0; border: 0; color: var(--sub); font-size: 13.92px; }
 .place legend { float: left; margin-right: 0; padding: 0; line-height: 38px; }
 
-:is(.tabs, .shapes, .signs, .ready, .parts, .units, .stepper) button:focus-visible, .choice select:focus-visible, .switch input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+:is(.tabs, .shapes, .signs, .ready, .parts, .units, .stepper) button:focus-visible, .choice select:focus-visible, .switch input:focus-visible, .source summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.tabs button:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 760px) {
   .stage { top: -15px; margin: -15px -17px 0; padding: 8px 17px 0; }
@@ -86,6 +97,7 @@
   .shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) and (pointer: coarse) {
-  .bar button, .signs button, .stepper button, .switch, .choice select, :is(.parts, .units) button { min-height: 44px; }
+  .bar button, .signs button, .stepper button, .switch, .choice select, :is(.tabs, .parts, .units) button, .source summary { min-height: 44px; }
+  .source summary { line-height: 36px; }
   .stepper button { width: 44px; }
 }

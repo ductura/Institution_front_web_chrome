@@ -3,7 +3,7 @@
 /** What can be put into a formula, by tab: drawn shapes, letters and signs, ready formulas. */
 import { useId, useRef, type KeyboardEvent } from "react";
 
-import { READY_FORMULAS, TABS, isShapeTab, offerTex, offersOf, signsOf, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
+import { READY_FORMULAS, SIGN_GROUPS, TABS, isShapeTab, offerTex, offersOf, signsOf, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
 import styles from "./FormulaDialog.module.css";
 import { FormulaMath } from "./FormulaMath.tsx";
 import type { FormulaDialogText } from "./messages.hr.ts";
@@ -11,6 +11,8 @@ import type { FormulaDialogText } from "./messages.hr.ts";
 export type FormulaGalleryProps = {
   tab: FormulaTab;
   t: FormulaDialogText;
+  /** Where a tile will go, once there is a formula. */
+  into?: string;
   tabRef: (element: HTMLButtonElement | null) => void;
   onTab: (tab: FormulaTab) => void;
   onShape: (offer: ShapeOffer) => void;
@@ -18,7 +20,7 @@ export type FormulaGalleryProps = {
   onReady: (tex: string) => void;
 };
 
-export function FormulaGallery({ tab, t, tabRef, onTab, onShape, onText, onReady }: FormulaGalleryProps) {
+export function FormulaGallery({ tab, t, into, tabRef, onTab, onShape, onText, onReady }: FormulaGalleryProps) {
   const id = useId();
   const list = useRef<HTMLDivElement | null>(null);
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -35,7 +37,8 @@ export function FormulaGallery({ tab, t, tabRef, onTab, onShape, onText, onReady
   };
 
   return (
-    <>
+    <div className={styles.gallery}>
+      {into ? <p className={styles.label} data-formula-into="">{into}</p> : null}
       <div ref={list} role="tablist" aria-label={t.tabsLabel} className={styles.tabs} onKeyDown={keys}>
         {TABS.map((name) => (
           <button key={name} ref={name === tab ? tabRef : undefined} type="button" role="tab" id={`${id}-${name}`} aria-selected={name === tab}
@@ -64,15 +67,20 @@ export function FormulaGallery({ tab, t, tabRef, onTab, onShape, onText, onReady
             ))}
           </div>
         ) : (
-          <div className={styles.signs}>
-            {signsOf(tab).map((sign) => (
-              <button key={sign.id} type="button" aria-label={t.signNames[sign.id]} title={t.signNames[sign.id]} onClick={() => onText(sign.tex)}>
-                {sign.sign}
-              </button>
-            ))}
-          </div>
+          SIGN_GROUPS.map((group) => (
+            <div key={group} role="group" aria-label={t.signGroups[group]} className={styles.signGroup}>
+              <span className={styles.label} aria-hidden="true">{t.signGroups[group]}</span>
+              <div className={styles.signs}>
+                {signsOf(group).map((sign) => (
+                  <button key={sign.id} type="button" aria-label={t.signNames[sign.id]} title={t.signNames[sign.id]} onClick={() => onText(sign.tex)}>
+                    {sign.sign}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))
         )}
       </div>
-    </>
+    </div>
   );
 }
