@@ -16,12 +16,19 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { courseSlot } from "../home/desk";
-import { protoDateTime, protoToday } from "../home/format";
+import { protoDateTime, protoToday, relativeDateTime } from "../home/format";
+import { useHomeClock } from "../home/clock";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
+import { TaskItem } from "./CoursesPages";
+import { PreviousSubmission } from "./PreviousSubmission";
+import { useReturnsFor } from "./useCourseRevisions";
 import { AnnouncementList } from "./AnnouncementList";
 import RequestPanel from "./extension-request/RequestPanel";
+import { homeText } from "../home/messages.hr";
+import { weeklyPlanText } from "./weekly-plan/messages.hr";
+import { syllabusText } from "./syllabus/messages.hr";
 import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
 import { Syllabus } from "./syllabus/Syllabus";
 import { daysUntil, isNearDays, yearLabel } from "./model";
@@ -36,7 +43,7 @@ function useCoursePage(courseId: string): [CoursePageRead | null, () => void] {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readCoursePage(() => createApi() as unknown as CoursePageCall, courseId).then((r) => { if (live) setRead(r); });
+    void readCoursePage(() => createApi(), courseId).then((r) => { if (live) setRead(r); });
     return () => { live = false; };
   }, [courseId, attempt]);
   return [read, useCallback(() => setAttempt((n) => n + 1), [])];
@@ -59,20 +66,81 @@ function Header({ c }: { c: CourseHeader }) {
   if (c.holder !== null) facts.push([t.holder, c.holder]);
   if (hours !== null) facts.push([t.hours, hours]);
   const source = sourceLine(c);
+  const term = (
+    <span className={own.eyebrow}>
+      <span>{yearLabel(c.academicYear)}</span>
+      {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
+    </span>
+  );
   return (
-    <section className={own.course} aria-label={t.facts}>
-      <p className={own.eyebrow}>
-        <span>{yearLabel(c.academicYear)}</span>
-        {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
-      </p>
-      {facts.length === 0 ? null : (
-        <dl className={page.facts}>
-          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
+    <section className={page.info} aria-label={t.facts}>
+      {facts.length === 0 && source === null ? (
+        <>{term}<p className={own.note}>{t.factsEmpty}</p></>
+      ) : (
+        <details>
+          <summary>{term}<span>{t.facts}</span></summary>
+          {facts.length > 0 && (
+            <dl className={page.facts}>
+              {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          )}
+          {source !== null && <p className={page.muted}>{source}</p>}
+        </details>
       )}
-      {source === null ? null : <p className={page.muted}>{source}</p>}
-      {facts.length === 0 && source === null ? <p className={own.note}>{t.factsEmpty}</p> : null}
     </section>
+  );
+}
+
+function taskPath(a: CourseAssignment) {
+  const work = `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
+  return a.workState === "submitted" ? `${work}/predaja/potvrda` : work;
+}
+
+// A shortcut above the announcements. Leave the full list and any open request forms mounted.
+// A returned work belongs to one group only, even when its revision deadline is near.
+function CourseActions({ tasks, returns, now }: {
+  tasks: CourseAssignment[]; returns: ReturnType<typeof useReturnsFor>; now: Date;
+}) {
+  const { base } = useHost();
+  const at = now.getTime();
+  const actions = tasks.flatMap(task => {
+    if (task.workState === "submitted") return [];
+    const revision = task.workState === "returned";
+    const due = revision ? returns.get(task.assignmentId.toLowerCase())?.dueAt : task.dueAt;
+    const end = due ? Date.parse(due) : NaN;
+    if (!revision) {
+      const open = Date.parse(task.opensAt) <= at && end >= at;
+      if (!open || !isNearDays(daysUntil(task.dueAt, now))) return [];
+    }
+    return [{ task, revision, due, end: Number.isFinite(end) ? end : Infinity }];
+  });
+  if (!actions.length) return null;
+  const revisions = actions.filter(a => a.revision).length;
+  const soon = actions.length - revisions;
+  return (
+    <details className={page.actions}>
+      <summary>
+        <span>
+          {revisions > 0 && <span>{t.forRevision} <b>{revisions}</b></span>}
+          {soon > 0 && <span>{t.dueSoon} <b>{soon}</b></span>}
+        </span>
+      </summary>
+      <ul>
+        {actions.sort((a, b) => a.end - b.end).map(({ task, revision, due }) => {
+          const when = due ? relativeDateTime(due, at) : "";
+          return (
+            <li key={task.assignmentId}>
+              <a href={appHref(base, taskPath(task))}>
+                <span>{task.title}</span>
+                <span>{revision ? homeText.next.revise : t.open[task.workState]}
+                  {due && when && <> · <time dateTime={due}>{t.due.replace("{when}", when)}</time></>}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -80,10 +148,10 @@ function Header({ c }: { c: CourseHeader }) {
 // deadline's leaf, the title, one line (the deadline, and the state or that it passed), the link and the time left.
 function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Date }) {
   const { base } = useHost();
-  const done = a.workState === "submitted" || a.workState === "returned";
+  const done = a.workState === "submitted";
   const days = done ? null : daysUntil(a.dueAt, now);
   const late = days !== null && Date.parse(a.dueAt) < now.getTime();
-  const route = a.workState === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
+  const route = taskPath(a);
   const action = t.open[a.workState];
   const whenId = `rok-${a.assignmentId}`;
   const tone = late ? "late" : days !== null && isNearDays(days) ? "near" : undefined;
@@ -91,7 +159,7 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
     <TaskCard as="li" slot={slot} leaf={leafOf(a.dueAt, tone)} title={a.title} metaId={whenId}
       meta={<>
         <span>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span>
-        {done ? <span>{a.workState === "returned" ? t.returned : t.submitted}</span>
+        {done ? <span>{t.submitted}</span>
           : late ? <span data-tone="late">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</span> : null}
       </>}
       action={
@@ -99,15 +167,18 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
           aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</TaskCardLink>
       }
       time={done ? null : timeLeftOf(a.dueAt, now.getTime(), timeLabels)}
-      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open.
-      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind="extension" dueAt={a.dueAt} />}
-      detailsLabel={done ? undefined : t.requestDetails.replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
+      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open; once the deadline
+      // has passed the same place asks for a late submission (ARH-E1).
+      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind={late ? "late_exception" : "extension"} dueAt={a.dueAt} />}
+      detailsLabel={done ? undefined : (late ? t.requestDetailsLate : t.requestDetails).replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
     />
   );
 }
 
-function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; slot: number; now: Date }) {
-  const done = assignments.filter((a) => a.workState === "submitted" || a.workState === "returned").length;
+function Tasks({ assignments, slot, now, returns }: { assignments: CourseAssignment[]; slot: number; now: Date; returns: ReturnType<typeof useReturnsFor> }) {
+  // The course contract distinguishes a live return from a resubmission. Never reuse
+  // the original task deadline if the revision deadline cannot be read.
+  const done = assignments.filter((a) => a.workState === "submitted").length;
   return (
     <section className={page.tasks} aria-labelledby="kolegij-zadaci">
       <div className={page.head}>
@@ -115,7 +186,12 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
         {assignments.length === 0 ? null : <span className={page.muted}>{t.tasksDone.replace("{n}", String(done)).replace("{total}", String(assignments.length))}</span>}
       </div>
       {assignments.length === 0 ? <p className={own.note}>{t.noTasks}</p> : (
-        <TaskCardList label={t.tasks}>{assignments.map((a) => <TaskRow key={a.assignmentId} a={a} slot={slot} now={now} />)}</TaskCardList>
+        <TaskCardList label={t.tasks}>{assignments.map((a) => a.workState === "returned"
+          ? <TaskItem key={a.assignmentId} kind="work" course={null} slot={slot} now={now}
+              a={{ id: a.assignmentId, title: a.title, noticeFirst: false, dueAt: a.dueAt }}
+              foot={<PreviousSubmission task={a} returnedAt={returns.get(a.assignmentId.toLowerCase())?.createdAt} />}
+              revision={returns.get(a.assignmentId.toLowerCase()) ?? { dueAt: null }} />
+          : <TaskRow key={a.assignmentId} a={a} slot={slot} now={now} />)}</TaskCardList>
       )}
     </section>
   );
@@ -239,7 +315,7 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    void readCourseLiterature(() => createApi() as unknown as LiteratureCall, courseId).then((r) => { if (live) setItems(r); });
+    void readCourseLiterature(() => createApi(), courseId).then((r) => { if (live) setItems(r); });
     return () => { live = false; };
   }, [courseId, ready]);
   return items;
@@ -247,13 +323,33 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
 
 /** KOL-WEB-STRANICA: /zadaci/kolegiji/{courseId}. */
 export function CoursePage({ courseId }: { courseId: string }) {
+  // Reset the optional sections and jump targets together when switching courses.
+  return <CourseDetail key={courseId} courseId={courseId} />;
+}
+
+function CourseDetail({ courseId }: { courseId: string }) {
   const { base } = useHost();
+  const [hasPlan, setHasPlan] = useState(false);
+  const [hasMaterials, setHasMaterials] = useState(false);
+  const [hasSyllabus, setHasSyllabus] = useState(false);
   const [read, retry] = useCoursePage(courseId);
   const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
-  const now = new Date();
+  const now = new Date(useHomeClock() ?? Date.now());
   const slot = ready === null ? 0 : courseSlot(ready.course.name);
+  const assignments = ready?.assignments;
+  const returns = useReturnsFor(assignments?.some(a => a.workState === "returned") ? assignments : null);
+  const hasLinks = ready && Object.values(ready.course.links).some(link => link !== null);
+  // Only link a week to tasks actually available on this student's course page.
+  const taskLinks = new Map(assignments?.filter(a => a.courseId === ready?.course.courseId).map(a => {
+    const revision = a.workState === "returned";
+    const due = revision ? returns.get(a.assignmentId.toLowerCase())?.dueAt : a.dueAt;
+    const when = due ? protoDateTime(due) : "";
+    const detail = revision ? (when ? homeText.revisionDue.replace("{due}", when) : homeText.revisionState)
+      : a.workState === "submitted" ? t.submitted : when ? t.due.replace("{when}", when) : "";
+    return [a.assignmentId, { href: appHref(base, taskPath(a)), detail }] as const;
+  }));
   return (
     <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/student/moji-kolegiji"), label: t.back }}>
       {read === null ? <PageState kind="loading" label={coursesText.loading} /> : null}
@@ -269,18 +365,22 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {ready === null ? null : (
         <>
           <Header c={ready.course} />
-          {ready.assignments.length === 0 ? null : (
+          {ready.assignments.length || hasPlan || hasSyllabus || literature.length || hasLinks ? (
             <nav className={page.jumps} aria-label={ready.course.name}>
-              <a href="#kolegij-zadaci">{t.tasks}</a>
+              {ready.assignments.length > 0 && <a href="#kolegij-zadaci">{t.tasks}</a>}
+              {hasPlan && <a href="#kolegij-tjedni-plan">{weeklyPlanText.title}</a>}
+              {hasMaterials && <a href="#kolegij-materijali">{weeklyPlanText.materials}</a>}
+              {hasSyllabus && <a href="#kolegij-silabus">{syllabusText.title}</a>}
               <a href="#kolegij-polaganje">{t.passing}</a>
               {literature.length > 0 ? <a href="#kolegij-literatura">{t.literature}</a> : null}
-              {Object.values(ready.course.links).some((link) => link !== null) ? <a href="#kolegij-vise">{t.more}</a> : null}
+              {hasLinks ? <a href="#kolegij-vise">{t.more}</a> : null}
             </nav>
-          )}
+          ) : null}
+          <CourseActions tasks={ready.assignments.filter(a => a.courseId === ready.course.courseId)} returns={returns} now={now} />
           <AnnouncementList role="student" courseId={courseId} />
-          <Tasks assignments={ready.assignments} slot={slot} now={now} />
-          <WeeklyPlan courseId={courseId} role="student" />
-          <Syllabus courseId={courseId} />
+          <Tasks assignments={ready.assignments} slot={slot} now={now} returns={returns} />
+          <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} />
+          <Syllabus courseId={courseId} onPublished={setHasSyllabus} />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />
         </>

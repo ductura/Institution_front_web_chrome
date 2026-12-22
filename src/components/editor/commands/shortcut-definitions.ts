@@ -24,6 +24,9 @@ export const SHORTCUT_GROUP_TITLES = { writing: "Pisanje", moving: "Kretanje i u
 export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "undo", group: "writing", label: "Poništi", keys: "Mod+Z", writes: true },
   { id: "redo", group: "writing", label: "Ponovi", keys: "Ctrl+Y", macKeys: "Cmd+Shift+Z", writes: true },
+  // ED-OGL-20-RUCNA-KOPIJA (sample: "Ctrl / ⌘ S, Spremi radnu kopiju"): "Ručna kopija" in the work's history
+  // (host/editor/work-history/manual-copy.ts); not for a submitted work.
+  { id: "manualCopy", group: "writing", label: "Spremi radnu kopiju", keys: "Mod+S", writes: true },
   { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
   { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
   { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },

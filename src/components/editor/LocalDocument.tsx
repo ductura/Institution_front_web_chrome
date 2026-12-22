@@ -55,7 +55,7 @@ import {
   createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
-  createEditorExtensionsV5, tiptapToCanonicalV5,
+  createEditorExtensionsV5, tiptapToCanonicalV5, coreExtensionsFor,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -93,6 +93,7 @@ import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
 import { scheduleOpeningPreview } from "./opening-preview";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
+import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
 const DEBOUNCE_MS = 400;
@@ -513,6 +514,7 @@ export function LocalDocumentProvider({
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
     extensions,
+    enableCoreExtensions: coreExtensionsFor(extensions),
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -536,51 +538,20 @@ export function LocalDocumentProvider({
       saverRef.current?.edit();
       dirtyRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      timerRef.current = timer;
+      // The final keyboard update can arrive after visibilitychange. A phone
+      // may suspend the 400 ms timer. Finish the transaction first, then
+      // propose only the latest update, unless pagehide or cleanup already did.
+      if (document.visibilityState === "hidden") {
+        queueMicrotask(() => { if (timerRef.current === timer) void flushRef.current(); });
+      }
     },
   }, [sheet]);
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
-  // A click and a programmatic return from a dialog also match :focus-visible.
-  // Reserve the margin cue for Tab and the keyboard skip link. Keep pointer handling
-  // on the text itself so focus changes elsewhere never disturb a selection.
-  useEffect(() => {
-    if (!editor) return;
-    const dom = editor.view.dom;
-    const owner = dom.ownerDocument;
-    let tabbing = false;
-    const key = (event: KeyboardEvent) => { tabbing = event.key === "Tab"; };
-    const reset = () => { tabbing = false; };
-    const writing = () => { dom.dataset.manuscriptEntry = "writing"; };
-    const typing = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
-    const enter = (event: FocusEvent) => {
-      if (tabbing || (event.relatedTarget instanceof Element && event.relatedTarget.matches('a[href="#tekst-rada"]'))) {
-        dom.dataset.manuscriptEntry = "keyboard";
-      }
-      reset();
-    };
-    const left = () => { delete dom.dataset.manuscriptEntry; };
-    owner.addEventListener("keydown", key, true);
-    owner.addEventListener("keyup", reset, true);
-    owner.addEventListener("pointerdown", reset, true);
-    dom.addEventListener("focus", enter);
-    dom.addEventListener("pointerdown", writing);
-    dom.addEventListener("keydown", typing);
-    dom.addEventListener("beforeinput", writing);
-    dom.addEventListener("focusout", left);
-    return () => {
-      owner.removeEventListener("keydown", key, true);
-      owner.removeEventListener("keyup", reset, true);
-      owner.removeEventListener("pointerdown", reset, true);
-      dom.removeEventListener("focus", enter);
-      dom.removeEventListener("pointerdown", writing);
-      dom.removeEventListener("keydown", typing);
-      dom.removeEventListener("beforeinput", writing);
-      dom.removeEventListener("focusout", left);
-      left();
-    };
-  }, [editor]);
+  useEffect(() => (editor ? trackManuscriptEntry(editor.view.dom) : undefined), [editor]);
 
   // Daniel 7. 12.: at most 20 ms a letter. ProseMirror dispatches a typed letter inside the browser's input event, so every
   // panel that reads the editor on its events would be drawn before the letter. As transitions they are drawn right after it.
@@ -1252,12 +1223,16 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
   // INT-11: the saver's own result of the receipt check, not a guess from the state.
-  return { phase: value.phase, state, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  const sendError = state === "ERROR" && value.phase === "ready" && failureOf(value) === null;
+  const awaitingReply = sendError && value.snapshot?.awaitingReply === true;
+  // ERROR also masks local failures and a stopped recorder that may still be writing.
+  const localOnError = sendError && (value.snapshot?.state === "ERROR" || stoppedSaved(value.snapshot));
+  return { phase: value.phase, state, awaitingReply, localOnError, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**

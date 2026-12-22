@@ -7,7 +7,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import {
-  addColumnAfter, addRowAfter, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
+  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
   setLandscape, setStripes, unmergeCell, type Cell, type Rect, type TableState,
 } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
@@ -99,8 +99,10 @@ export function canMergeRect(table: TableState, rect: Rect): boolean {
 /** The table after a bar action; the caret cell and the selected rectangle are the caller's. */
 export function tableAfter(table: TableState, action: TableAction, cell: Cell, rect: Rect): TableState {
   switch (action) {
+    case "rowBefore": return addRowBefore(table, cell.row);
     case "rowAdd": return addRowAfter(table, cell.row);
     case "rowDelete": return deleteRow(table, cell.row);
+    case "columnBefore": return addColumnBefore(table, cell.column);
     case "columnAdd": return addColumnAfter(table, cell.column);
     case "columnDelete": return deleteColumn(table, cell.column);
     case "header": return setHeader(table, !table.header);

@@ -3,12 +3,3 @@
   color: var(--danger, inherit);
 }
 
-.retry {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent, inherit);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}

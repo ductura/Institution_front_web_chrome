@@ -22,7 +22,7 @@ type Props = {
   onOpen: (button: HTMLElement, step: number) => void;
 };
 
-const kinds: PinKind[] = ["type", "delete", "replace", "paste", "format"];
+const kinds: PinKind[] = ["type", "delete", "replace", "paste", "studio", "format"];
 const batch = 30;
 const title = (g: ChangeGroup) => g.annotation ?? groupTitle(g.kind);
 function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, after: boolean) {

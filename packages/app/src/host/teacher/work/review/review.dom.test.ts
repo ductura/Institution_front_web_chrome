@@ -2,7 +2,7 @@
 // WEB-NUZ-PG: "Pregled rada" as a teacher meets it, over stand-in reads. Invented work, student and course only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
 import { HostContext, type HostValue } from "../../../context";
@@ -22,11 +22,13 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/rad/[id]/pregled" }, role: "teacher" } as unknown as HostValue;
 const DOCUMENT = "rad-izmisljeni-b";
-const READY: HeaderRead = { kind: "ready", header: {
-  facts: { studentName: "Student A", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "nije_predano", previousId: "rad-izmisljeni-a", nextId: null, receipt: null },
+const READY = { kind: "ready", header: {
+  facts: { studentName: "Student A", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "predano", previousId: "rad-izmisljeni-a", nextId: null, receipt: {
+        submittedAt: "2026-11-28T15:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", afterDeadline: false, version: 7, record: "continuous",
+      } },
   context: { course: "Kolegij A", title: "Lokalni mediji", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" },
   grade: "eligible",
-} };
+} } satisfies HeaderRead;
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
   sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 2, items: [] },
@@ -82,6 +84,81 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     return el;
   };
 
+  it.each([
+    ["nije_predano", null], ["nije_predano", READY.header.facts.receipt],
+    ["ceka", null], ["predano", null], ["nakon_roka", null],
+  ] as const)("holds back review tools for %s until the receipt is confirmed (%j)", async (state, receipt) => {
+    window.history.replaceState(null, "", "/aplikacija/nastavnik/rad/rad-izmisljeni-b/pregled?kartica=izjava");
+    let header: HeaderRead = { kind: "ready", header: { ...READY.header, facts: { ...READY.header.facts, state, receipt } } };
+    let summaries = 0;
+    const el = await mount(reads({ header: async () => header, summary: () => { summaries++; return ok(SUMMARY as never); } }));
+    expect(el.querySelector("[data-review-print], [role=tab], [data-nf5]")).toBeNull();
+    expect(summaries).toBe(0);
+    expect(el.querySelector('a[href="/aplikacija/nastavnik/rad/rad-izmisljeni-b"]')).not.toBeNull();
+    header = READY;
+    await act(async () => { [...el.querySelectorAll("button")].find(b => b.textContent === t.retry)!.click(); });
+    await settle();
+    expect(el.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(t.tabDeclaration);
+    expect(el.querySelector("[data-review-print]")).not.toBeNull();
+  });
+
+  it("never starts the next work’s readers under the previous document's receipt", async () => {
+    const requested: string[] = [];
+    const given = reads({
+      header: async id => id === DOCUMENT ? READY : { kind: "unavailable" },
+      summary: id => { requested.push(id); return ok(SUMMARY as never); },
+    });
+    const el = await mount(given);
+    expect(requested).toContain(DOCUMENT);
+    await act(async () => {
+      root!.render(h(HostContext.Provider, { value: HOST },
+        h(ReviewPage, { documentId: "rad-izmisljeni-a", reads: given, extras: QUIET, provenanceCall: provenance, declarationPort: DECLARATION })));
+    });
+    await settle();
+    expect(el.querySelector("[data-review-print]")).toBeNull();
+    expect(requested).not.toContain("rad-izmisljeni-a");
+  });
+
+  it("rechecks a returned work on tab resume and ignores an older response", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const visibility = (value: boolean) => {
+      hidden.mockReturnValue(value);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    let resolve!: (value: HeaderRead) => void;
+    const slow = new Promise<HeaderRead>(done => { resolve = done; });
+    const returned: HeaderRead = { kind: "ready", header: { ...READY.header,
+      facts: { ...READY.header.facts, state: "nije_predano", receipt: null, revisionDue: { round: 1, dueAt: null } },
+    } };
+    const header = vi.fn<ReviewReads["header"]>().mockResolvedValueOnce(READY).mockReturnValueOnce(slow).mockResolvedValue(returned);
+    try {
+      const el = await mount(reads({ header }));
+      expect(el.querySelector("[data-review-print]")).not.toBeNull();
+      await act(async () => { visibility(true); });
+      expect(header).toHaveBeenCalledTimes(1);
+      await act(async () => { visibility(false); });
+      await act(async () => { visibility(false); });
+      expect(header).toHaveBeenCalledTimes(2);
+      expect(el.querySelector("[data-review-print]")).toBeNull();
+      await act(async () => { visibility(true); visibility(false); });
+      expect(header).toHaveBeenCalledTimes(3);
+      await act(async () => { resolve(READY); });
+      await settle();
+      expect(el.textContent).toContain(t.awaitingReceipt);
+      expect(el.querySelector("[role=tab]")).toBeNull();
+      await act(async () => {
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        visibility(true);
+        visibility(false);
+      });
+      expect(header).toHaveBeenCalledTimes(3);
+      await act(async () => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+      expect(header).toHaveBeenCalledTimes(4);
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
   it("offers the observed session outside the tab panels and keeps the selected tab in replay links", async () => {
     const item = { from: "2026-11-02T13:00:00.000Z", to: "2026-11-02T14:00:00.000Z" };
     const el = await mount(reads({ summary: () => ok({
@@ -102,7 +179,7 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     // The page frame holds the context as the line under the one h1.
     expect(el.querySelector("h1 + p")?.textContent).toBe("Kolegij A, zadatak „Lokalni mediji”");
     expect(el.querySelector("h1")?.textContent).toBe("Student A, Esej „Lokalni mediji”");
-    expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30. studenoga 2026.");
+    expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30.11.2026.");
     expect(el.querySelector("[data-review-grade]")?.textContent).toContain(t.gradeExternal);
     const tabs = [...el.querySelectorAll('[role="tab"]')];
     expect(tabs.map((tab) => tab.textContent)).toEqual([t.tabText, t.tabSummary, t.tabOrigin, t.tabReplay, t.tabCompare, t.tabDeclaration]);

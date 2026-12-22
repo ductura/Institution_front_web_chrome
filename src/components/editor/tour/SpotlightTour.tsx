@@ -53,11 +53,13 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
   }, [place, step.target]);
   useEffect(() => {
     window.addEventListener("resize", place);
+    // Bringing the part into view can scroll an inner pane (the A4 pages) after the first measure, so follow scrolling too.
+    window.addEventListener("scroll", place, true);
     // The lit part can change size on its own (the save state text changes), so follow it.
     const el = visible(step.target);
     const watch = el ? new ResizeObserver(place) : null;
     if (el) watch!.observe(el);
-    return () => { window.removeEventListener("resize", place); watch?.disconnect(); };
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); watch?.disconnect(); };
   }, [place, step.target]);
   // Closing hands the focus back to where it was (the Pomoć button when started from there). Declared before the
   // effect that moves focus onto the card, so it reads the opener first.
@@ -89,7 +91,8 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
   const narrow = vw < 600;
   // The card sits under the lit part, or above it when there is no room; on a phone at the bottom.
   const below = b.y + b.h + 14;
-  const cardTop = narrow ? undefined : below + 220 < vh ? below : Math.max(12, b.y - 14 - 200);
+  // Kept on screen even when the lit part is taller than the window or lies past its edge.
+  const cardTop = narrow ? undefined : Math.min(Math.max(12, below + 220 < vh ? below : b.y - 14 - 200), Math.max(12, vh - 220));
   const cardLeft = narrow ? undefined : Math.min(Math.max(12, b.x + b.w / 2 - CARD_W / 2), vw - CARD_W - 12);
   const arrowLeft = narrow || cardLeft === undefined ? undefined : Math.min(Math.max(18, b.x + b.w / 2 - cardLeft - 7), CARD_W - 32);
   const arrowUp = cardTop !== undefined && cardTop >= below;

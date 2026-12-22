@@ -32,3 +32,48 @@ it("announces a teacher setting only after the server confirms the change", asyn
     act(() => root.unmount());
   }
 });
+
+it("shows only the three fields advertised by the older host", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const { createFakeNotificationSettings } = await import("../../../i18n/notification-settings");
+  try {
+    await act(async () => root.render(createElement(NotificationSettingsForm, { notifications: createFakeNotificationSettings() })));
+    expect(host.querySelectorAll("form input")).toHaveLength(3);
+  } finally {
+    act(() => root.unmount());
+  }
+});
+
+it("offers the three additional student switches and shows the confirmed selection", async () => {
+  const { StudentMutes, muteQueue } = await import("./student-settings");
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  let kinds: readonly string[] = ["deadline_reminder", "revision_sent"];
+  const inbox: InboxTransport = {
+    list: async () => ({ ok: false, status: 503 }),
+    markRead: async () => ({ ok: false, status: 503 }),
+    mutedKinds: async () => ({ ok: true, body: { kinds } }),
+    setMutedKinds: async next => {
+      kinds = next;
+      return { ok: true, body: { kinds } };
+    },
+  };
+  document.body.append(host);
+  try {
+    await act(async () => root.render(createElement(StudentMutes.Provider, { value: muteQueue() },
+      createElement(NotificationSettingsForm, { studentInbox: inbox }))));
+    const inputs = [...host.querySelectorAll<HTMLInputElement>("form input")];
+    expect(inputs.map(input => input.checked)).toEqual([true, true, true, false, true, true]);
+    await act(async () => inputs[3]!.click());
+    await act(async () => inputs[4]!.click());
+    await act(async () => inputs[5]!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("form button")!.click());
+    expect(kinds).toEqual(["revision_sent", "mentorship_opened", "returned_for_revision"]);
+    expect(inputs.map(input => input.checked)).toEqual([true, true, true, true, false, false]);
+    expect(host.querySelector('form [role="status"]')?.textContent).toMatch(/spremljene/);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

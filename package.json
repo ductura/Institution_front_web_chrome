@@ -22,6 +22,7 @@
     "next:dev": "next dev -p 3000",
     "next:build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:brzo": "pnpm -r run typecheck --incremental --tsBuildInfoFile .tsbuildinfo && tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile .tsbuildinfo",
     "ci:local": "node scripts/ci-local.mjs",
     "dizajn:dokaz": "node scripts/dizajn-dokaz.cjs",
     "mrtvi-kod": "node scripts/mrtvi-kod/cli.mjs",
@@ -31,18 +32,18 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.2",
-    "@tiptap/core": "3.35.1",
-    "@tiptap/pm": "3.35.1",
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@playwright/test": "1.66.0",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "knip": "6.56.2",
     "typescript": "5.9.3",
     "yaml": "2.9.1"
   },
   "dependencies": {
-    "next": "16.5.0",
+    "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

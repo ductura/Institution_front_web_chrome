@@ -53,6 +53,8 @@ export interface MerlinPort {
   /** Hands the browser the contract path of the ZIP or of the CSV. */
   leaveFor(path: string): void;
   csvPath(assignmentId: string): string;
+  /** NTE-MER-1: overview of the exports; absent until the server has the route (assumed contract in sync.ts). */
+  readSync?(assignmentId: string): Promise<import("./sync").SyncRead>;
 }
 
 export type ExportStatus =

@@ -7,6 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const K1 = "7d1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "7d1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
@@ -32,9 +33,9 @@ const PEOPLE: { id: string; given: string; family: string; group: string | null;
 
 async function teacher(page: Page, { roster = "ok" as "ok" | "fail" } = {}) {
   await page.route("**/api/v1/teacher/assignments/**", (route) => route.fulfill(json({ code: "not_found" }, 404)));
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
-  })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(me({
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+  }))));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/teacher/courses/${K1}/students`, (route) => roster === "fail"
     ? route.fulfill(json({ code: "unavailable" }, 500))
@@ -116,6 +117,8 @@ for (const width of [390, 1280]) {
       await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await expect(page.getByTestId("grupa-student")).toHaveCount(3);
+      // Measure the settled theme after the staggered card entrance, including its opacity transition.
+      await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined))));
       expect(await axe(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     });

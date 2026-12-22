@@ -16,7 +16,8 @@
 .input:focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; }
 /* editor.css r.173 `#modal h3` and r.210 `.modalBody h3`: the UI face (the sample resets h1-h4 to font-family inherit), not the serif. */
 /* Longhands: `font: 600 1.03rem/inherit …` is invalid (inherit cannot stand in the shorthand), so the browser dropped it whole. */
-.section h3 { margin: 14px 0 9px; font-family: var(--ff-ui, inherit); font-size: 1.03rem; font-weight: 600; line-height: inherit; letter-spacing: normal; color: var(--ink); }
+.section h3 { margin: 14px 0 9px; font-family: var(--ff-ui, inherit); font-size: 1.03rem; font-weight: 600; line-height: inherit; letter-spacing: normal; color: var(--accent); }
+/* ED-SVI-ALATI (Daniel 20. 12.): group names in gold, so what a group is reads apart from the tools that run. */
 .commands {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
@@ -52,6 +53,9 @@
 .entry > .icon:last-child { display: none; }
 .root { display: none; }
 .entry { min-height: 44px; }
+/* ED-OGL-12: the sample's plain `.entry` row outside `.commands` (editor.css r.169: padding 13px 6px, bottom line only, square, chevron shown), as in "Promijeni odabir". */
+.entry.row { height: auto; padding: 13px 6px; border: 0; border-bottom: 1px solid var(--pk-line); border-radius: 0; }
+.entry.row > .icon:last-child { display: block; }
 
 /*
  * mobile.css r.40-43 (@media max-width:760px): #modal becomes a bottom sheet. The shared Dialog's own rules are not touched; the

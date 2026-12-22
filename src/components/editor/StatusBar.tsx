@@ -9,7 +9,6 @@ import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { requestDialog, useDialogOffered } from "./commands/dialog-request";
 import { editorCommandsHr } from "./commands/messages.hr";
 import packageStyles from "./PackageBar.module.css";
-import { useEscLayer } from "./esc-layers";
 import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
 import styles from "./StatusBar.module.css";
@@ -208,6 +207,7 @@ export default function StatusBar({
   trailing,
   online,
   waiting = null,
+  awaitingReply = false,
   said = null,
   zoom,
   profile,
@@ -230,15 +230,19 @@ export default function StatusBar({
   online?: boolean;
   /** Offline only: what waits to be sent, as `waitingText` writes it. */
   waiting?: string | null;
+  awaitingReply?: boolean;
   said?: string | null;
 }) {
   const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
+  const activeChip = (value: StatusSave) => awaitingReply && !value.blocked && value.state === "LOCAL_DURABLE"
+    ? <Chip text={t.workspace.awaitingReply} dot="local" live={!calm} />
+    : <Chip {...chipOf(shownSaveState(value), value.blocked, online !== false, waitingLine)} live={!calm} />;
   if (zoom !== undefined) {
     const chip = readOnly ? <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
       : save === null ? <Chip text={idleText ?? t.workspace.statusNoJournal} dot="local" live={!calm} />
-      : <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />;
+      : activeChip(save);
     return (
       <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
         scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
@@ -251,7 +255,7 @@ export default function StatusBar({
       ) : save === null ? (
         <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
       ) : (
-        <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />
+        activeChip(save)
       )}
       {afterSave}
       {calm ? <span className={styles.said} role="status">{said ?? ""}</span> : null}
@@ -315,10 +319,14 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
   useEffect(() => {
     if (!open) return undefined;
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || (e.target instanceof Element && e.target.closest("dialog[open]"))) return;
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", outside);
-    return () => { document.removeEventListener("pointerdown", outside); };
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
   }, [open]);
-  useEscLayer(open, () => setOpen(false));
   return (
     <footer className={packageStyles.bar} aria-label={t.workspace.status} data-status-bar="package">
       <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
@@ -333,7 +341,10 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
       {scope === null ? null : <span className={packageStyles.scope}>{scope}</span>}
       <span className={packageStyles.grow} />
       <span className={packageStyles.right}>{zoom}</span>
-      <div className={packageStyles.more} ref={root}>
+      <div className={packageStyles.more} ref={root} onBlur={(event) => {
+        // A page jump deliberately moves focus to the reading surface, outside the status menu.
+        if (event.relatedTarget instanceof Element && event.relatedTarget.hasAttribute("data-work-scroll")) setOpen(false);
+      }}>
         <button type="button" className={packageStyles.moreButton} aria-haspopup="true" aria-expanded={open} aria-label={MORE} title={MORE} onClick={() => setOpen(!open)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
         </button>

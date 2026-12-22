@@ -4,7 +4,7 @@
 // signature holds AND the receipt signs exactly this head. Events have no time of their own (D-24, D-56): a row
 // shows the whole minutes its segment carries, as the student's device wrote them. Nothing here sums, rates or
 // compares events, and nothing is said about the student.
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import { sha256WebCrypto } from "../../../../../../editor-core/src/document/forensics/crypto";
 import { verifyEvidenceChainV2, type EvidenceChainHeadV2, type EvidenceChainVerificationV2 } from "../../../../../../editor-core/src/document/forensics/evidence-chain-v2";
 import type { EvidenceStepFormat } from "../../../../../../editor-core/src/document/forensics/evidence-segment-v2";
@@ -53,7 +53,7 @@ type Segment = {
   documentId?: unknown; sequenceFrom?: unknown; sequenceTo?: unknown; observedStartedAt?: unknown; observedEndedAt?: unknown;
   events?: unknown; captureContext?: { transactionFormat?: unknown };
 };
-type Event = { sequence?: unknown; source?: unknown; steps?: unknown; pasteOrigin?: { kind?: unknown } };
+type Event = { sequence?: unknown; source?: unknown; steps?: unknown; pasteOrigin?: { kind?: unknown }; pasteExternal?: unknown };
 
 function parse(text: string): Segment | null {
   try {
@@ -69,13 +69,16 @@ const label = (key: unknown, table: Readonly<Record<string, string>>): string | 
   typeof key === "string" && Object.hasOwn(table, key) ? table[key]! : null;
 
 /** One row per event of `segments`, oldest first, in the order the record holds them. */
-export function rowsOf(segments: readonly (Segment | null)[]): EventRow[] {
+export function rowsOf(segments: readonly (Segment | null)[], stamp: Stamp = DEFAULT_STAMP): EventRow[] {
   return segments.flatMap((segment, index) => {
     if (segment === null || !Array.isArray(segment.events)) return [];
-    const from = typeof segment.observedStartedAt === "string" ? formatDateTimeHr(segment.observedStartedAt) : "";
-    const to = typeof segment.observedEndedAt === "string" ? formatDateTimeHr(segment.observedEndedAt) : from;
+    const from = typeof segment.observedStartedAt === "string" ? stamp.dateTime(segment.observedStartedAt) : "";
+    const to = typeof segment.observedEndedAt === "string" ? stamp.dateTime(segment.observedEndedAt) : from;
     return (segment.events as Event[]).map((event, at) => {
-      const origin = event.source === "paste" ? label(event.pasteOrigin?.kind, t.pasteOrigin) : null;
+      // PASTE-IZVOR: a `ductura-document` claim has no label, so it reads as unobserved until the server can confirm it.
+      const origin = event.source === "paste"
+        ? label(event.pasteOrigin?.kind, t.pasteOrigin) ?? label(event.pasteExternal, t.pasteExternal)
+        : null;
       return {
         id: `${index}-${at}`, sequence: num(event.sequence) ?? 0, time: t.range(from, to),
         kind: origin ?? label(event.source, t.sources) ?? t.sources.other, steps: Array.isArray(event.steps) ? event.steps.length : 0,
@@ -109,7 +112,7 @@ async function signatureOf(
 
 /** The chain, the signature, the gaps and the rows of one read record. Never throws. */
 export async function checkEventLog(
-  documentId: string, read: Extract<EventLogRead, { kind: "ready" }>, supported: () => Promise<boolean> = ed25519Supported,
+  documentId: string, read: Extract<EventLogRead, { kind: "ready" }>, supported: () => Promise<boolean> = ed25519Supported, stamp: Stamp = DEFAULT_STAMP,
 ): Promise<EventLog> {
   const none = (chain: ChainState): EventLog => ({ chain, signature: null, notes: [], rows: [] });
   const parsed = read.segments.map(parse);
@@ -128,16 +131,16 @@ export async function checkEventLog(
     return none({ kind: "unavailable" });
   }
   if (!chain.ok) {
-    if (chain.index === null) return { chain: { kind: "head" }, signature: null, notes: [], rows: rowsOf(parsed) };
+    if (chain.index === null) return { chain: { kind: "head" }, signature: null, notes: [], rows: rowsOf(parsed, stamp) };
     const at = chain.index;
     const event = num(parsed[at]?.sequenceFrom) ?? (num(parsed[at - 1]?.sequenceTo) ?? 0) + 1;
-    return { chain: { kind: "broken", event, segment: at + 1 }, signature: null, notes: [], rows: rowsOf(parsed.slice(0, at)) };
+    return { chain: { kind: "broken", event, segment: at + 1 }, signature: null, notes: [], rows: rowsOf(parsed.slice(0, at), stamp) };
   }
   try {
     const signature = await signatureOf(read.receipt, documentId, chain.head, read.segments, supported);
-    return { chain: { kind: "intact" }, signature, notes: notesOf(chain), rows: rowsOf(parsed) };
+    return { chain: { kind: "intact" }, signature, notes: notesOf(chain), rows: rowsOf(parsed, stamp) };
   } catch {
-    return { chain: { kind: "intact" }, signature: { kind: "unavailable" }, notes: notesOf(chain), rows: rowsOf(parsed) };
+    return { chain: { kind: "intact" }, signature: { kind: "unavailable" }, notes: notesOf(chain), rows: rowsOf(parsed, stamp) };
   }
 }
 

@@ -1,0 +1,14 @@
+.card {
+  padding: 15px 16px;
+  background: var(--card);
+  border: 1px solid var(--line2);
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+  margin: 10px 0 14px;
+}
+.card[class] > p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  color: var(--sub);
+}
+.card:first-child { margin-top: 0; }

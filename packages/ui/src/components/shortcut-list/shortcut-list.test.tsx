@@ -44,10 +44,25 @@ describe("shortcut list rendering", () => {
   it("says so when there is nothing to show", () => {
     expect(html(<ShortcutList groups={[]} />)).toContain("Nema prečaca");
   });
+  it("says what the host tells it when there is nothing to show", () => {
+    expect(html(<ShortcutList groups={[]} emptyText="Prečaci su isključeni." />)).toContain("Prečaci su isključeni.");
+    expect(html(<ShortcutListDialog open groups={[]} emptyText="Prečaci su isključeni." onClose={() => undefined} />)).toContain("Prečaci su isključeni.");
+  });
   it("is a dialog with a close button, and nothing while closed", () => {
     const open = html(<ShortcutListDialog open groups={groups} onClose={() => undefined} />);
     expect(open).toContain("Prečaci");
     expect(open).toContain("Zatvori");
     expect(html(<ShortcutListDialog open={false} groups={groups} onClose={() => undefined} />)).toBe("");
   });
+});
+
+it("reads the Command glyph and fallback aloud without a platform banner", () => {
+  const withGlyph = [{ id: "keys", title: "Pisanje", items: [
+    { id: "copy", label: "Kopiraj", keys: "⌘+C" },
+    { id: "open", label: "Otvori", keys: "Ctrl/⌘+K" },
+  ] }];
+  const open = html(<ShortcutListDialog open groups={withGlyph} onClose={() => undefined} />);
+  expect(open).toContain("Command plus C");
+  expect(open).toContain("Control ili Command plus K");
+  expect(open).not.toContain("Na Macu");
 });

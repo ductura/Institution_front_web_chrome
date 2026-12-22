@@ -17,8 +17,8 @@ const VIEW_FALLBACK = 600;
 const PHRASE = 62;
 const LONG = 240;
 
-const TITLE: Record<PinKind, string> = { type: pm.kindType, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
-const ICON: Record<PinKind, PanelIconName> = { type: "type", paste: "paste", delete: "delete", replace: "replace", format: "format" };
+const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
+const ICON: Record<PinKind, PanelIconName> = { type: "type", studio: "paste", paste: "paste", delete: "delete", replace: "replace", format: "format" };
 export const groupTitle = (kind: PinKind): string => TITLE[kind];
 const marked = (kind: PinKind): boolean => kind === "paste" || kind === "delete" || kind === "replace";
 
@@ -120,7 +120,7 @@ function Detail({ g, n, texts, peek, onPeek, onRepeat }: ChangesProps & { g: Cha
     <div className={panel.detail}>
       {removed !== "" && <div className={`${panel.diff} ${panel.minus}`}><span aria-hidden="true">{pm.removedMark}</span><del>{excerpt(removed, LONG)}</del></div>}
       {g.kind === "type" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{lastChars(insertedUpTo(g, n, texts), PHRASE)}</span></div>}
-      {(g.kind === "paste" || g.kind === "replace") && g.inserted.trim() !== "" && (
+      {(g.kind === "studio" || g.kind === "paste" || g.kind === "replace") && g.inserted.trim() !== "" && (
         <div className={`${panel.diff} ${long(g.inserted)}`}><span aria-hidden="true">{pm.insertedMark}</span><ins>{excerpt(g.inserted, LONG)}</ins></div>
       )}
       <div className={panel.actions}>

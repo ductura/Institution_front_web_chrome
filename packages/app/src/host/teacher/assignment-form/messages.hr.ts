@@ -17,6 +17,7 @@ export const assignmentFormHr = {
     title: "Naslov zadatka", titleHint: "Do 160 znakova.", workType: "Vrsta rada", description: "Opis zadatka",
     opens: "Otvaranje", opensHint: "Od tada student može započeti rad. Vrijeme u Zagrebu.",
     due: "Rok", dueHint: "Po zagrebačkom vremenu; mora biti nakon otvaranja.",
+    duePrefilled: "Po zagrebačkom vremenu; mora biti nakon otvaranja. Rok je predpopunjen prema vašim zadanim postavkama, a možete ga promijeniti.",
     wordMin: "Najmanje riječi", wordMax: "Najviše riječi",
   },
   practice: {
@@ -52,6 +53,7 @@ export const assignmentFormHr = {
     failed: {
       withdrawal: "Pravilo o povlačenju nije spremljeno na poslužitelju. Zadatak je objavljen; pravilo postavite na stranici zadatka.",
       declaration: "Pravilo o izjavi nije spremljeno na poslužitelju. Zadatak je objavljen; pravilo postavite na stranici zadatka.",
+      declarationMandatory: "Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti. Zadatak je objavljen, a izjava ostaje obavezna.",
       late: "Zabrana predaje nakon roka nije spremljena na poslužitelju. Zadatak je objavljen, a predaja nakon roka zasad je dopuštena.",
     },
     live: {
@@ -62,6 +64,9 @@ export const assignmentFormHr = {
       save: "Spremi pravila predaje",
       saved: "Pravila predaje su spremljena na poslužitelju.",
       notSaved: "Pravila predaje nisu spremljena na poslužitelju. Pokušajte ponovno.",
+      declarationMandatory: "Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti.",
+      othersSaved: "Ostale su izmjene spremljene na poslužitelju.",
+      othersNotSaved: "Ostale izmjene nisu spremljene na poslužitelju. Pokušajte ponovno.",
       unchanged: "Nema izmjena za spremanje.",
       confirmTitle: "Promjena pravila predaje",
       confirmBody: "Ova izmjena mijenja pravila koja su studenti već vidjeli.",
@@ -107,7 +112,7 @@ export const assignmentFormHr = {
     dueBeforeOpen: "rok mora biti nakon otvaranja.",
     words: "broj riječi mora biti cijeli broj, a najmanji ne smije biti veći od najvećeg.",
   },
-  reviewHeading: "Podaci zadatka",
+  reviewHeading: "Pravila zadatka",
   reviewIntro: "Provjerite podatke. Zadatak se objavljuje tek kad ovdje potvrdite objavu.",
   labels: { course: "Kolegij", title: "Naslov", workType: "Vrsta rada", opens: "Otvaranje", due: "Rok", words: "Opseg", groups: "Grupe", ai: "Asistent", tools: "Vanjski alati", kind: "Vrsta zadatka", documentKind: "Vrsta dokumenta", withdrawal: "Povlačenje predaje", declaration: "Izjava pri predaji", late: "Predaja nakon roka" },
   values: {

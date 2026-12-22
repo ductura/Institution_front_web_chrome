@@ -242,6 +242,13 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
   }), [current]);
 
   const key = feedKey(documentId, session);
+  const replyMemory = useMemo(() => feed && !submitted && !stopped ? {
+    read: () => feed.readReplies(key),
+    save: (values: ReturnType<StudentFeed["readReplies"]>) => feed.keepReplies(key, values),
+  } : undefined, [feed, key, stopped, submitted]);
+  useLayoutEffect(() => {
+    if (submitted || stopped) feed?.clearReplies();
+  }, [feed, submitted, stopped]);
   const publish = useCallback((load: PanelSnapshot["load"], refresh: () => void) => {
     feed?.publish({ key, load, refresh, anchorOf: port.anchorOf, onSessionEnd: () => setEnded(true) });
   }, [feed, key, port]);
@@ -336,7 +343,7 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
+      <CommentsPanel key={submitted ? "submitted" : "writing"} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />

@@ -1,0 +1,42 @@
+/* The bank page in the shape of Moji kolegiji: the title with its one gold button beside it, one quiet line under it,
+   then the filters and the rows on hairlines. Only this page's own arrangement; the shared parts stay as they are. */
+.page {
+  --quiet-gold: #dec18a;
+  min-inline-size: 0;
+}
+:global(html[data-theme="light"]) .page { --quiet-gold: #76551e; }
+:global(html[data-look] [data-page="true"]) div.page > div { grid-template-columns: minmax(0, 1fr) auto; }
+.page > div > * { grid-column: 1 / -1; }
+.page > div > header { grid-area: 1 / 1; }
+.page > div > [data-align]:not(header) { grid-area: 1 / 2; align-self: center; margin: 0; }
+:global(html[data-look] [data-page="true"]) .page .add { border-radius: 12px; box-shadow: none; }
+.add::before { content: "＋" / ""; }
+
+.intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; color: var(--ink-3); font-size: 14px; line-height: 1.5; }
+.intro > p { margin: 0; }
+.count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.back { display: inline-flex; align-items: center; min-block-size: 44px; margin-inline-start: auto; color: var(--quiet-gold); font-weight: 500; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+
+.form { display: grid; gap: 12px; }
+.filters { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; align-items: end; gap: 12px 24px; min-inline-size: 0; }
+.filters > :only-child { grid-column: 2; }
+
+/* The text starts on the hairline's own edge. */
+li.row { padding-inline: 0; }
+/* A row holding an open form or its opened actions is a place to work, not a target: only its hairline stays. */
+li.row.open, li.row.open:is(:hover, :focus-within), li.row:has(button[aria-expanded="true"]) { background: none; }
+
+@media (max-width: 900px) {
+  .filters { grid-template-columns: minmax(0, 1fr); }
+  .filters > :only-child { grid-column: 1; }
+}
+@media (max-width: 640px) {
+  :global(html[data-look] [data-page="true"]) div.page > div { grid-template-columns: minmax(0, 1fr); }
+  .page > div > [data-align]:not(header) { grid-area: 2 / 1; align-self: auto; }
+  .page > div > [data-align]:not(header) > .add { inline-size: 100%; }
+  .back { display: none; }
+  /* The form's quiet way out stands under its gold button. */
+  .page li.row :global(.acts), .page .form > :global(.acts) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .page :global(.acts) > button { inline-size: 100%; justify-content: center; }
+}

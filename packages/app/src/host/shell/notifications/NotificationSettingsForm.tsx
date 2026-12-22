@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { StudentMutes, studentSettings } from "./student-settings";
+import { useContext, useMemo, useRef, useEffect, useState, type FormEvent } from "react";
 
 import { Button, Checkbox } from "@ductura/ui";
 
@@ -9,8 +10,11 @@ import {
   type NotificationSettings, type NotificationSettingsPort,
 } from "../../../i18n";
 
-import { readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
+import { contractInbox, readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
+import { DigestSettings } from "./DigestSettings";
+import { QuietHoursSettings } from "./QuietHoursSettings";
 import { teacherSettings } from "./text";
+import type { PersonalStore } from "../../settings/personal/store";
 
 type Status = { readonly tone: "status" | "alert"; readonly text: string } | null;
 
@@ -18,7 +22,15 @@ type Status = { readonly tone: "status" | "alert"; readonly text: string } | nul
  * The in-app notification settings behind their port (M11.5): the same form in the
  * profile and in the window the bell's gear opens (Daniel 3. 12.).
  */
-export function NotificationSettingsForm({ notifications = unavailableNotificationSettings, teacher }: { notifications?: NotificationSettingsPort; teacher?: InboxTransport }) {
+export function NotificationSettingsForm({ notifications: port, teacher, studentInbox, personal }: { notifications?: NotificationSettingsPort; teacher?: InboxTransport; studentInbox?: InboxTransport; personal?: PersonalStore }) {
+  const queue = useContext(StudentMutes);
+  const notifications = useMemo(() => port ?? (queue ? studentSettings(studentInbox ?? contractInbox(), queue) : unavailableNotificationSettings), [port, queue, studentInbox]);
+  const [revision, retry] = useState(0);
+  const dirty = useRef(false);
+  const pending = useRef(false);
+  useEffect(() => queue?.subscribe(() => {
+    if (!dirty.current && !pending.current) retry(n => n + 1);
+  }), [queue]);
   const p = useLocale().app.profile;
   const [settings, setSettings] = useState<NotificationSettings | "loading" | "unavailable">("loading");
   const [saving, setSaving] = useState(false);
@@ -26,22 +38,27 @@ export function NotificationSettingsForm({ notifications = unavailableNotificati
 
   useEffect(() => {
     let live = true;
+    setSettings("loading");
+    setStatus(null);
     void notifications.read().then((read) => {
       if (live) setSettings(read.kind === "ready" ? read.settings : "unavailable");
     });
     return () => {
       live = false;
     };
-  }, [notifications]);
+  }, [notifications, revision]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (typeof settings === "string") return;
+    if (typeof settings === "string" || pending.current) return;
+    pending.current = true;
     setSaving(true);
     setStatus(null);
     const saved = await notifications.save(settings);
+    pending.current = false;
     setSaving(false);
     if (saved.kind === "saved") {
+      dirty.current = false;
       setSettings(saved.settings);
       setStatus({ tone: "status", text: p.notifications.saved });
     } else setStatus({ tone: "alert", text: p.notifications.failed });
@@ -51,22 +68,30 @@ export function NotificationSettingsForm({ notifications = unavailableNotificati
     <>
       <p>{p.notifications.hint}</p>
       {settings === "loading" ? <p role="status">{p.notifications.loading}</p>
-        : settings === "unavailable" ? <p role="status">{p.notifications.unavailable}</p>
+        : settings === "unavailable" ? <><p role="status">{p.notifications.unavailable}</p>
+          {queue && <Button type="button" onClick={() => retry(n => n + 1)}>{p.notifications.retry}</Button>}</>
         : (
           <form onSubmit={(event) => void save(event)}>
-            {NOTIFICATION_KINDS.map((kind) => (
+            {NOTIFICATION_KINDS.map((kind) => settings[kind] === undefined ? null : (
               <Checkbox
                 key={kind}
                 label={p.notifications.kinds[kind]}
                 checked={settings[kind]}
-                onChange={(event) => setSettings({ ...settings, [kind]: event.target.checked })}
+                disabled={saving}
+                onChange={(event) => {
+                  dirty.current = true;
+                  setStatus(null);
+                  setSettings({ ...settings, [kind]: event.target.checked });
+                }}
               />
             ))}
             <Button type="submit" busy={saving}>{saving ? p.notifications.saving : p.notifications.save}</Button>
             {status === null ? null : <p role={status.tone}>{status.text}</p>}
           </form>
         )}
+      <DigestSettings store={personal} />
       {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
+      <QuietHoursSettings store={personal} />
     </>
   );
 }

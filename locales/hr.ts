@@ -77,6 +77,8 @@ export const hr = {
       actionLog: "Dnevnik radnji",
       problemReports: "Prijave problema",
       institutionBranding: "Znak ustanove",
+      // ARH-E8 (D-199): what the operator did on this institution, for its administrator.
+      operatorActions: "Radnje operatera",
       // Figma 7. 12.: the flat institution bar and the operator's bar.
       facultySettings: "Postavke fakulteta",
       milestoneTemplate: "Predložak etapa",
@@ -85,7 +87,6 @@ export const hr = {
       thesisOverview: "Završni i diplomski radovi",
       pilotMetrics: "Mjerila pilota",
       systemEvents: "Događaji sustava",
-      consoleLog: "Dnevnik radnji konzole",
       operatorLog: "Dnevnik radnji operatera",
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
@@ -94,6 +95,7 @@ export const hr = {
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Alati",
       operatorSettings: "Postavke",
+      editorRepair: "Lektin popravak",
       operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
@@ -696,7 +698,7 @@ export const hr = {
       empty: "Nitko ne čeka potvrdu uloge.",
       emptyNote:
         "Osoba se pojavi ovdje nakon prijave preko AAI@EduHr koja joj da pravo nastavnika na ovoj ustanovi.",
-      revokedOn: "uloga opozvana",
+      revokedOn: "Uloga opozvana",
     },
     confirmed: {
       heading: "Potvrđeni nastavnici",
@@ -1673,7 +1675,7 @@ export const hr = {
     title: "Kolegiji i akademske godine",
     lead: "Kolegiji vaše ustanove po akademskoj godini, s nastavnim timom i seminarskim grupama. Radovi studenata i njihov sadržaj ovdje se ne prikazuju.",
     yearHeading: "Akademska godina {year}",
-    yearsLabel: "Akademske godine",
+    yearsLabel: "Akademska godina",
     enrolled: { one: "upisan student", few: "upisana studenta", many: "upisanih studenata" },
     students: { one: "student", few: "studenta", many: "studenata" },
     holder: "Nositelj",

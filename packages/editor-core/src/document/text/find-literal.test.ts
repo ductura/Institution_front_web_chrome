@@ -30,6 +30,38 @@ describe("findLiteral, whole word", () => {
   });
 });
 
+describe("findLiteral, diacritics ignored", () => {
+  const loose = (text: string, query: string, extra: { matchCase?: boolean; wholeWord?: boolean } = {}) =>
+    findLiteral(text, { text: query, matchCase: false, ignoreDiacritics: true, ...extra }).map(({ from, to }) => text.slice(from, to));
+
+  it("finds Croatian letters by their base letter, both ways", () => {
+    expect(loose("Čaša, casa i ćaša", "casa")).toEqual(["Čaša", "casa", "ćaša"]);
+    expect(loose("zakljucak", "Zaključak")).toEqual(["zakljucak"]);
+    expect(loose("Đak i đon", "d")).toEqual(["Đ", "đ"]);
+    expect(loose("djak", "đak")).toEqual([]);
+  });
+  it("still respects the case and whole word options", () => {
+    expect(loose("Čas cas", "cas", { matchCase: true })).toEqual(["cas"]);
+    expect(loose("čas časovi", "cas", { wholeWord: true })).toEqual(["čas"]);
+  });
+  it("covers the marks of a decomposed letter and keeps the word whole", () => {
+    const text = "c\u030Cas i c\u030C".normalize("NFD");
+    expect(loose(text, "cas")).toEqual(["c\u030Cas"]);
+    expect(loose(text, "c")).toEqual(["c\u030C", "c\u030C"]);
+    expect(loose(text, "as", { wholeWord: true })).toEqual([]);
+  });
+  it("finds nothing for a mark alone and never cuts a character", () => {
+    expect(loose("čas", "\u030C")).toEqual([]);
+    expect(loose("😀č", "c")).toEqual(["č"]);
+  });
+  it("leaves the marks of other scripts alone", () => {
+    expect(loose("が", "か")).toEqual([]);
+  });
+  it("tells the letters apart without the option", () => {
+    expect(findLiteral("čas", { text: "cas", matchCase: false })).toEqual([]);
+  });
+});
+
 describe("findLiteral", () => {
   it.each([
     // K1 empty query: never a match, never a loop.

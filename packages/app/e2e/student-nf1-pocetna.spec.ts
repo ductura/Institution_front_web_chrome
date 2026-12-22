@@ -3,6 +3,7 @@
 // with several courses and no task sees all of them. Invented people, courses and ids.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const COURSE_A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d31";
 const COURSE_B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d32";
@@ -19,11 +20,12 @@ async function axe(page: Page) {
 
 async function session(page: Page, courses: unknown[], states: Array<{ assignmentId: string; workState: string }> = [], notifications: unknown[] = []) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications, nextBefore: null } }));
@@ -59,8 +61,15 @@ for (const width of [390, 1280]) {
       await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
       await expect(tasks.getByRole("listitem").nth(1)).toContainText("Esej o dalekom roku");
       // DIZ-ZADACI-SREDINA: the order sits behind one button that names the current order and opens the group.
-      await page.getByRole("button", { name: "Poredak: Po roku" }).click();
-      await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
+      const orderButton = page.getByRole("button", { name: "Poredak: Po roku" });
+      await orderButton.click();
+      await expect(orderButton).toHaveAttribute("aria-expanded", "true");
+      const orders = page.getByRole("group", { name: "Poredak" });
+      // The choices unfold (grid rows 0fr to 1fr) inside a clip, so a button keeps its box while still cut off;
+      // a click before the unfold ends can land past it (seen at 390 px). Wait for the unfold, not for longer.
+      await orders.evaluate((group) => Promise.all((group.parentElement?.parentElement ?? group)
+        .getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
+      await orders.getByRole("button", { name: "Po kolegiju" }).click();
       await expect(page.getByRole("button", { name: "Poredak: Po kolegiju" })).toBeVisible();
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Ogledni kolegij medija/]);
@@ -91,7 +100,7 @@ test("P-2: a reminder in the bell names the assignment and its deadline; an unkn
   await page.goto("/aplikacija/student/moji-zadaci");
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 2" }).click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
-  await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\. prosinca 2099\./ })).toHaveAttribute("href", `/aplikacija/student/zadatak/${NEAR}`);
+  await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\.12\.2099\./ })).toHaveAttribute("href", `/aplikacija/student/zadatak/${NEAR}`);
   await expect(list.getByRole("link", { name: /Podsjetnik na rok zadatka/ })).toBeVisible();
   await axe(page);
 });

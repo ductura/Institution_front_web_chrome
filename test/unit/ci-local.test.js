@@ -14,12 +14,12 @@ const running = (w, files) => plan(w, decide(w, files)).filter((j) => j.on).map(
 // Isolated changes must select the same required jobs locally and in CI.
 const cases = [
   [['docs/x.md'], 'changes'],
-  [['src/components/editor/a.tsx'], 'app,build,changes,test,ui'],
-  [['catalog/src/a.ts'], 'changes,ui,ui-baselines'],
-  [['src/client/api.ts'], 'app,build,changes,sistem,ui'],
-  [['e2e/contracts/canonical-server.test.ts'], 'build,changes,sistem,test'],
-  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,sistem,ui'],
-  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,sistem,ui'],
+  [['src/components/editor/a.tsx'], 'app,build,changes,contract-drift,preglednik,sistem,test,ui'],
+  [['catalog/src/a.ts'], 'changes,preglednik,ui,ui-baselines'],
+  [['src/client/api.ts'], 'app,build,changes,contract-drift,preglednik,sistem,ui'],
+  [['e2e/contracts/canonical-server.test.ts'], 'build,changes,contract-drift,sistem,test'],
+  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,preglednik,sistem,ui'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,preglednik,sistem,ui'],
 ];
 for (const [files, expected] of cases) {
   test(`ci:local: ${files.join(', ')} runs [${expected}]`, () => {
@@ -41,9 +41,8 @@ test('ci:local: with no change list every job runs, as on a push', () => {
 
 test('ci:local: every check step of a needed job is in the plan; only runner setup is not run', () => {
   const jobs = plan(wf, decide(wf, ['any'], { event: 'workflow_dispatch' }));
-  const ui = jobs.find((j) => j.id === 'ui');
-  const names = ui.runs.flatMap((r) => r.steps.filter((s) => s.kind === 'check').map((s) => `${r.name} > ${s.name}`));
-  for (const want of ['ui (checks) > Typecheck', 'ui (unit 1/3) > Unit tests, leg 1 of 3', 'ui (unit 2/3) > Unit tests, leg 2 of 3', 'ui (unit 3/3) > Unit tests, leg 3 of 3', 'ui (behaviour 3/3) > Behaviour tests', 'ui (axe) > Axe tests of the catalogue (dark shell)', 'ui (axe) > Axe tests of the catalogue (light shell)']) {
+  const names = jobs.filter((j) => ['ui', 'preglednik'].includes(j.id)).flatMap((j) => j.runs).flatMap((r) => r.steps.filter((s) => s.kind === 'check').map((s) => `${r.name} > ${s.name}`));
+  for (const want of ['ui (checks) > Typecheck', 'ui (unit 1/3) > Unit tests, leg 1 of 3', 'ui (unit 2/3) > Unit tests, leg 2 of 3', 'ui (unit 3/3) > Unit tests, leg 3 of 3', 'preglednik (behaviour 3/3) > Behaviour tests', 'preglednik (axe) > Axe tests of the catalogue (dark shell)', 'preglednik (axe) > Axe tests of the catalogue (light shell)']) {
     assert.ok(names.some((n) => n.startsWith(want)), want);
   }
   // CI-WEB-UNIT-NOGE: each unit leg is its own job and runs only its own leg.

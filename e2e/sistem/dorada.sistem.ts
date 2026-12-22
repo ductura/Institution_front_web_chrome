@@ -1,18 +1,31 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
 import { app, webOrigin } from './stog';
-import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { createFreshAssignment, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
 describePageOnFailure();
 
-async function save(page: Page, addition: string) {
+async function save(page: Page, addition: string, offline = false) {
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
   await expect(editor).toBeEditable({ timeout: 30_000 });
   await dismissGuide(page);
   await editor.click();
   await page.keyboard.press('Control+End');
+  const chip = page.locator('footer[aria-label="Stanje rada"] [data-tone]').first();
+  if (offline) {
+    await page.context().setOffline(true);
+    try {
+      await page.keyboard.insertText(addition);
+      await expect(editor).toContainText(addition.trim());
+      await expect(chip).toContainText('Izvan mreže, spremljeno na uređaju', { timeout: 20_000 });
+    } catch (error) {
+      await page.context().setOffline(false);
+      throw error;
+    }
+  }
   const [commit] = await Promise.all([
     page.waitForResponse(response => {
       if (response.url() !== webOrigin + '/api/v1/evidence/commit' || response.request().method() !== 'POST'
@@ -20,26 +33,80 @@ async function save(page: Page, addition: string) {
       const snapshot = response.request().postDataJSON()?.document;
       return typeof snapshot === 'string' && Buffer.from(snapshot, 'base64').toString('utf8').includes(addition.trim());
     }, { timeout: 30_000 }),
-    page.keyboard.insertText(addition),
+    offline ? page.context().setOffline(false) : page.keyboard.insertText(addition),
   ]);
   expect(commit.status()).toBe(200);
   const { documentId, document } = commit.request().postDataJSON();
   const { revision } = await commit.json();
   expect(revision).toBeGreaterThan(0);
-  await expect(page.locator('footer[aria-label="Stanje rada"] [data-tone]').first())
-    .toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
+  await expect(chip).toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
   return { documentId: documentId as string, revision: revision as number,
     artifactSha256: createHash('sha256').update(Buffer.from(document, 'base64')).digest('hex') };
 }
 
-async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnType<typeof save>>) {
+async function replay(page: Page, documentId: string) {
+  const answer = await page.evaluate(async (documentId) => {
+    const response = await fetch('/api/v1/evidence/replay', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'ductus-protocol': '1' },
+      body: JSON.stringify({ documentId, from: 0 }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, documentId);
+  expect(answer.status).toBe(200);
+  expect(answer.body).toMatchObject({ replayFormat: 'ductus-evidence-replay-v1', next: null });
+  return answer.body;
+}
+
+// The published form makes the declaration mandatory (SRV #1795). The first submission fills it in; after
+// the return the text has changed, so the kept declaration is stale and only its confirmation is repeated.
+async function declare(page: Page, dialog: Locator, declaration: 'new' | 'stale') {
+  const send = dialog.getByRole('button', { name: 'Potvrdi predaju', exact: true });
+  const confirmed = dialog.getByRole('checkbox', { name: 'Potvrđujem izjavu', exact: true });
+  const again = dialog.getByRole('checkbox', { name: 'Potvrđujem izjavu ponovno', exact: true });
+  // Said twice on purpose: next to the declaration and as the reason why the work cannot be submitted yet.
+  const staleText = 'Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.';
+  const stale = dialog.getByText(staleText, { exact: true });
+  const box = declaration === 'new' ? confirmed : again;
+  await expect(dialog.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
+  if (declaration === 'new') {
+    await expect(box).toBeDisabled();
+    await expect(stale).toHaveCount(0);
+  } else {
+    await expect(stale).toHaveCount(2);
+    await expect(dialog.getByRole('status').filter({ hasText: staleText })).toBeVisible();
+    await expect(dialog.locator('#submission-why')).toBeVisible();
+    await expect(dialog.locator('#submission-why')).toHaveText(staleText);
+    await expect(box).toBeEnabled();
+  }
+  await expect(box).not.toBeChecked();
+  // Without a confirmed declaration the work cannot go on to the submission.
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await send.click({ force: true });
+  await expect(page.getByRole('dialog', { name: 'Predati rad?' })).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  if (declaration === 'new') {
+    await dialog.getByRole('button', { name: 'Spremi izjavu' }).click();
+    await expect(dialog.getByText('Izjava o pomoći je spremljena na poslužitelju.')).toBeVisible();
+    await expect(box).toBeEnabled();
+    await expect(send).toHaveAttribute('aria-disabled', 'true');
+  }
+  await box.click();
+  await expect(confirmed).toBeChecked();
+  await expect(stale).toHaveCount(0);
+  await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+}
+
+async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnType<typeof save>>, declaration: 'new' | 'stale') {
   await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: /^Predaj rad/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
-  await expect(dialog.getByText('Ovaj zadatak ne traži izjavu.', { exact: true })).toBeVisible();
+  await declare(page, dialog, declaration);
   await dialog.getByRole('button', { name: 'Potvrdi predaju' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Predati rad?' });
+  await expect(confirmation).toBeVisible();
+  expect(await confirmation.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const [submitted] = await Promise.all([
-    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v2' && r.request().method() === 'POST'),
-    page.getByRole('dialog', { name: 'Predati rad?' }).getByRole('button', { name: 'Predaj rad', exact: true }).click(),
+    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v3' && r.request().method() === 'POST'),
+    confirmation.getByRole('button', { name: 'Predaj rad', exact: true }).click(),
   ]);
   expect(submitted.status()).toBe(200);
   const body = await submitted.json();
@@ -49,7 +116,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
 }
 
 // The return of a whole submission and a decision on its plan item are separate server operations.
-test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
+test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
   test.setTimeout(150_000);
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   try {
@@ -60,11 +127,18 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: 'Ogledni seminar o vrtovima ' + suffix, title: 'Ogledni kišni vrt ' + suffix,
     });
-    await signInDemoStudent(student, 'demo-student-12');
-    const path = await enrolAndStartWork(student, code, assignmentId);
-    const original = 'Kišni vrt kratko zadržava vodu.';
-    const first = await save(student, original);
-    const firstId = await submit(student, assignmentId, first);
+    await signInUnenrolledStudent(student);
+    const path = await enrolFirstCourseAndStartWork(student, code, assignmentId);
+    const opening = 'Kišni vrt kratko';
+    const offline = ' zadržava vodu.';
+    const original = opening + offline;
+    const initial = await save(student, opening);
+    const first = await save(student, offline, true);
+    expect(first.documentId).toBe(initial.documentId);
+    expect(first.revision).toBeGreaterThan(initial.revision);
+    await student.reload();
+    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original, { timeout: 30_000 });
+    const firstId = await submit(student, assignmentId, first, 'new');
     const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
     const plans = work + '/revision-plans';
     const comment = 'Odakle dolazi voda u vrt?';
@@ -87,6 +161,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
       form.getByRole('button', { name: 'Dodaj komentar', exact: true }).click(),
     ]);
     expect(created.status()).toBe(200);
+    expect(created.request().postDataJSON()).toMatchObject({ documentId: first.documentId, revision: first.revision });
     const { id: threadId } = await created.json();
     expect(threadId).toEqual(expect.any(String));
     const openPlan = teacher.getByRole('button', { name: /^Plan.*1/ }).first();
@@ -112,6 +187,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
       teacher.getByRole('dialog', { name: 'Zatražiti doradu?' }).getByRole('button', { name: 'Pošalji zahtjev' }).click(),
     ]);
     expect(returned.status()).toBe(200);
+    expect(returned.request().postDataJSON()).toMatchObject({ expectedSubmissionId: firstId });
     expect(await returned.json()).toMatchObject({ state: 'returned_for_revision', comment: expect.stringContaining(comment) });
 
     await student.goto(path);
@@ -132,6 +208,10 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await shared.locator('summary').filter({ hasText: comment }).click();
     const text = 'Dodao sam primjer s krovom.';
     await shared.getByRole('textbox').fill(text);
+    await student.setViewportSize({ width: 568, height: 320 });
+    await expect(shared.getByRole('textbox')).toHaveValue(text);
+    await student.setViewportSize({ width: 360, height: 740 });
+    await expect(shared.getByRole('textbox')).toHaveValue(text);
     const [response] = await Promise.all([
       student.waitForResponse(r => r.url() === webOrigin + steps && r.request().method() === 'POST'),
       shared.getByText('Pošalji izmjenu na pregled').click(),
@@ -140,10 +220,10 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await expect(shared.getByRole('button', { name: /^1\s*Čeka pregled$/ })).toBeEnabled();
     await expect(shared).toContainText('0 od 1 riješeno');
     await student.keyboard.press('Escape');
-    await student.setViewportSize({ width: 1280, height: 900 });
+    await student.setViewportSize({ width: 390, height: 844 });
     await student.goto(path);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.');
-    const secondId = await submit(student, assignmentId, second);
+    const secondId = await submit(student, assignmentId, second, 'stale');
     expect(secondId).not.toBe(firstId);
 
     await teacher.goto(teacherPath);
@@ -222,6 +302,8 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await decision(teacher).getByRole('button', { name: 'Odustani' }).click();
     await expect(start).toBeVisible();
     expect(writes).toEqual([]);
+    await teacher.setViewportSize({ width: 390, height: 844 });
+    await expect(decision(teacher)).toContainText('Predaja 2 · V' + second.revision);
     await start.click();
     const [saved] = await Promise.all([
       teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),
@@ -238,12 +320,29 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
       expect(await area.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     };
     await Promise.all([check(teacher), check(student)]);
-    await teacher.setViewportSize({ width: 390, height: 844 });
+    await teacher.setViewportSize({ width: 1440, height: 900 });
     await student.setViewportSize({ width: 1440, height: 900 });
     await Promise.all([student.reload(), openHistory()]);
     await Promise.all([check(teacher), check(student)]);
     await expect(start).toHaveCount(0);
     expect(writes).toEqual([secondId]);
+
+    await test.step('Obje uloge vide istu reprodukciju do prihvaćene predaje', async () => {
+      const [own, reviewed] = await Promise.all([replay(student, second.documentId), replay(teacher, second.documentId)]);
+      expect(reviewed).toEqual(own);
+      const hashes = own.segments.map((segment: string) => {
+        const event = JSON.parse(segment);
+        expect(event.documentId).toBe(second.documentId);
+        return event.finalDocumentHash;
+      });
+      expect(hashes).toEqual([initial.artifactSha256, first.artifactSha256, second.artifactSha256]);
+      expect(own.head.segmentHash).toBe(createHash('sha256').update(own.segments.at(-1)).digest('hex'));
+      await teacher.goto(teacherPath + '/reprodukcija');
+      await teacher.getByRole('button', { name: replayText.popOpen, exact: true }).click();
+      await expect(teacher.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(teacher.getByText(replayText.error, { exact: true })).toHaveCount(0);
+      await expect(teacher.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+    });
   } finally {
     await teacherContext.close();
   }

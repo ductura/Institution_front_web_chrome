@@ -60,7 +60,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[] } = {}) {
+async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[]; range?: { min: number | null; max: number | null }; onGoToPos?: (pos: number) => void } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -70,7 +70,8 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing | n
       assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
       timing: options.timing === undefined ? OPEN : options.timing, open: true, onClose, declarationGate: s.gate, ports: s.ports,
       attachedConversations: async () => null, sessionMark: async () => null,
-      checks: { places: options.places ?? [], advice: [] },
+      checks: { places: options.places ?? [], advice: [], lengthPos: { low: 42, high: 7 } }, onGoToPos: options.onGoToPos,
+      readRequirements: async () => ({ kind: "ready" as const, wordRange: options.range ?? null }),
     }));
   });
   await settle();
@@ -79,8 +80,18 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing | n
 
 const dialog = () => document.querySelector("dialog")!;
 const title = () => dialog().querySelector("h2")?.textContent;
+const heading = title;
 const button = (text: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
 const click = async (el: HTMLElement | undefined | null) => { await act(async () => { el?.click(); }); await settle(); };
+
+function description(control: HTMLElement | undefined) {
+  const ids = control?.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
+  return ids.map(id => {
+    const target = document.getElementById(id);
+    expect(target).not.toBeNull();
+    return target?.textContent;
+  }).join(" ");
+}
 
 describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("is one wide dialog: the info box, the checks and the declaration stand together, with no step strip", async () => {
@@ -120,6 +131,26 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     await click(button(t.confirmSubmit));
     expect(title()).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("too few or too many words are a warning with the way to the text, said again in the confirmation (IDE-F3-WEB-PREDAJA-BLOK)", async () => {
+    for (const [range, title, pos] of [[{ min: 100, max: 200 }, "Premalo riječi", 42], [{ min: null, max: 1 }, "Previše riječi", 7]] as const) {
+      const onGoToPos = vi.fn();
+      const view = await show(server(CONFIRMED), { range, onGoToPos });
+      expect(dialog().textContent).toContain(t.canWithWarnings);
+      const row = [...dialog().querySelectorAll<HTMLButtonElement>('button[data-severity="warn"]')].find((b) => b.textContent?.includes(title));
+      expect(row?.textContent).toContain("To ne zaustavlja predaju.");
+      await click(button(t.confirmSubmit));
+      expect(heading()).toBe(st.dialogTitle);
+      expect(dialog().querySelector("[data-word-range]")?.textContent).toContain(title);
+      expect(description(button(st.submit))).toContain(title);
+      await click(button(t.back));
+      await click([...dialog().querySelectorAll<HTMLButtonElement>('button[data-severity="warn"]')].find((b) => b.textContent?.includes(title)));
+      expect(onGoToPos).toHaveBeenCalledWith(pos);
+      expect(view.onClose).toHaveBeenCalled();
+      act(() => root?.unmount());
+      root = null;
+    }
   });
 
   it("places left for later are a warning and do not hold the submission (PRODUCT §5 rule 11)", async () => {
@@ -290,5 +321,45 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("while the work is read, the focus starts on Odustani, not on the sheet's close X", async () => {
     await show(server(CONFIRMED), { timing: null });
     expect(document.activeElement?.textContent).toBe(t.cancel);
+  });
+});
+
+
+describe("submission sheet accessibility", () => {
+  it("announces the first blocking reason even when warnings separate it from the action", async () => {
+    net.online = false;
+    await show(server(CONFIRMED), { places: ["Uvod"] });
+    expect(dialog().querySelector('[data-submit-stage="review"] [aria-live="polite"]')?.textContent).toContain(t.blocked);
+    expect(description(button(t.confirmSubmit))).toContain(st.offline);
+    expect(description(button(t.confirmSubmit))).not.toContain("Uvod");
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("connects the deadline refusal to the blocked action", async () => {
+    await show(server(CONFIRMED), { timing: { kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" } });
+    expect(description(button(t.confirmSubmit))).toContain(st.late.forbiddenMeta);
+  });
+
+  it("reads the work and editing restriction on the focused action and returns to the review", async () => {
+    await show(server(CONFIRMED));
+    await click(button(t.confirmSubmit));
+    expect(dialog().querySelector('[data-submit-stage="confirm"]')).not.toBeNull();
+    expect(document.activeElement).toBe(button(st.submit));
+    expect(description(button(st.submit))).toContain("Ogledni rad");
+    expect(description(button(st.submit))).toContain(st.noLonger);
+    await click(button(t.back));
+    expect(document.activeElement).toBe(dialog().querySelector('[aria-live="polite"][tabindex="-1"]'));
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("explains the extra late confirmation before describing the final action", async () => {
+    await show(server(CONFIRMED), { timing: { kind: "late", allowed: true, dueAt: "2026-11-01T10:00:00.000Z" } });
+    await click(button(t.confirmSubmit));
+    const box = document.getElementById("sb-late-ok");
+    expect(document.activeElement).toBe(box);
+    expect(description(button(st.submit))).toBe(st.lateConfirmWhy);
+    await click(box);
+    expect(description(button(st.submit))).toContain(st.noLonger);
+    expect(submitWork).not.toHaveBeenCalled();
   });
 });

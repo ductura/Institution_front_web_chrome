@@ -8,7 +8,7 @@ describe("layout settings (E§1)", () => {
   it("keeps the prototype's widths and the sheet-first breakpoints", () => {
     expect(RAIL_WIDTHS).toEqual({ narrow: 248, medium: 288, wide: 340 });
     expect(PANEL_WIDTHS).toEqual({ narrow: 300, medium: 340, wide: 400 });
-    expect(BREAKPOINTS).toEqual({ rail: 1090, panel: 1160, grid: 760, phone: 640 });
+    expect(BREAKPOINTS).toEqual({ rail: 1090, panel: 1160, grid: 760, phone: 760 });
     expect(DEFAULT_SETTINGS).toEqual({ rail: "narrow", panel: "narrow" });
   });
   // ED-STUD-LIST-VELICINA: just above each breakpoint, with the default columns, the sheet still has its true width

@@ -1,10 +1,12 @@
 import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
+import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
+import { displayKeys, SHORTCUTS } from "./shortcut-definitions";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
-import { requestFocusMode } from "../layout-prefs/focus-mode";
+import { toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
@@ -85,6 +87,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const tools = editorToolbarActions.get(editor);
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
+  const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   const commands = [
     action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
     action("find", text.findAndReplace, openFind, "Ctrl+F"),
@@ -99,6 +102,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       tool.key, tool.label, edit(() => tool.run(editor)), tool.keys,
       !state.editable || !(tool.enabled?.(state) ?? true),
     )),
+    ...(numbered && editor.schema.nodes[ORDERED_ITEM] ? [action(numbered.id, numbered.label, edit(() => {
+      editor.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run();
+    }), displayKeys(numbered))] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
     action("toQuote", text.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
       !state.editable || editor.state.selection.empty),
@@ -136,13 +142,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
     action("nextChange", text.nextChange, later(() => { requestToolbarAction("nextChange"); }), text.changeHint, !toolbarActionOffered("nextChange")),
     action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), text.changeHint, !toolbarActionOffered("prevChange")),
-    // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store, speech control); listed disabled with the reason.
+    // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store); listed disabled with the reason.
     // ED-CIJELI: the comments card steps; it takes the request even if its group is only now opening.
     action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); }), text.commentStepHint),
     action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); }), text.commentStepHint),
     action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), text.sheetTocHint, !toolbarActionOffered("sheetToc")),
-    action("dictate", text.dictate, later(edit(() => { requestToolbarAction("dictate"); })), text.dictateHint,
-      !state.editable || !toolbarActionOffered("dictate")),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), text.holeHint, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),
@@ -155,7 +159,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
-    action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
+    action("focus", text.focus, () => toggleFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),

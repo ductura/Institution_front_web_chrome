@@ -8,8 +8,9 @@
  * student picks a PDF (`import("./pdf-pages")`).
  */
 
-import { getDocument, type PDFDocumentProxy } from "pdfjs-dist";
-import * as worker from "pdfjs-dist/build/pdf.worker.mjs";
+// Keep the worker and reader on the same compatibility build for browsers without Map.getOrInsertComputed.
+import { getDocument, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
+import * as worker from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 
 import { pictureOf, type ProofPicture } from "./crop";
 import type { TextRun } from "./quote-match";

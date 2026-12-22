@@ -104,7 +104,7 @@
   margin: 0 0 12px;
 }
 
-/* The two-sheet view: a full-screen native dialog over the editor, blurred behind; the sheets are the sample's .preview paper. */
+/* The two-sheet view: a full-screen native dialog over the editor, with an opaque backdrop; the sheets are the sample's .preview paper. */
 .side {
   box-sizing: border-box;
   width: 100vw;
@@ -114,7 +114,7 @@
   margin: 0;
   padding: 18px clamp(12px, 3vw, 40px) 0;
   border: 0;
-  background: transparent;
+  background: #242421;
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -125,9 +125,7 @@
 }
 
 .side::backdrop {
-  background: rgb(10 10 9 / 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #242421;
 }
 
 .sideHead {
@@ -268,4 +266,83 @@
   font-size: 13.68px;
   line-height: 1.35;
   color: var(--muted);
+}
+
+/* The teacher host scopes editor styling to this sheet, while the student
+   host already uses the editor look at the root. Keep the same geometry. */
+.scope { display: contents; }
+.scope[data-editor-look] > dialog[open][aria-modal="true"] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: clip;
+  gap: 0;
+  padding: 0;
+  color: var(--text);
+  background: var(--paper);
+  border: 1px solid var(--line2);
+  --pk-line: var(--line);
+  --pk-edge: var(--line2);
+  --pk-icon: var(--sub);
+  --pk-field: var(--exercise-field);
+  --pk-note: var(--muted);
+}
+.scope > dialog::before { content: none; }
+.scope > dialog::backdrop {
+  background: rgb(8 11 12 / 52%);
+  backdrop-filter: blur(4px);
+}
+.scope[data-editor-look] > dialog[open] > header + div {
+  display: block;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 761px) {
+  :global(:root) .scope[data-editor-look] > dialog[open][aria-modal="true"][aria-labelledby] {
+    width: min(690px, 94vw);
+    border-radius: 19px;
+  }
+  .scope[data-editor-look] > dialog[open] > header + div { padding: 19px 24px 23px; }
+}
+.sheet .versions select {
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.sheet .versions label, .sheet .versions label span { color: var(--sub); }
+.sheet .versions select + p { color: var(--muted); }
+.timeline { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.timeline button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 4px 10px;
+  font: inherit;
+  font-weight: 550;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sub);
+  border: 1px solid var(--line2);
+  cursor: pointer;
+}
+.timeline button[aria-pressed="true"] { color: var(--btn-text); background: var(--btn); border-color: var(--btn); }
+.timeline button:focus-visible, .sideSheets:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sideLabels, .sideRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sideLabels, .sideHead { overflow-wrap: anywhere; }
+.sideLabels, .sideHead h2 { color: #faf9f6; }
+.sideLabels b { color: #e4c185; }
+@media (max-width: 760px) {
+  .sheet .versions select { font-size: 16px; min-height: 44px; }
+  .timeline button { min-height: 44px; }
+  .sideHead { flex-wrap: wrap; gap: 6px; }
+  .sideSheets { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .timeline button { transition: color .16s, background-color .16s, border-color .16s; }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .side[open] { animation: showComparison var(--motion-feedback, 280ms) var(--motion-ease, ease-out); }
+  @keyframes showComparison { from { opacity: 0; transform: translateY(7px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-editor-look] > dialog[open][aria-modal="true"] { transition: none; animation: none; }
 }

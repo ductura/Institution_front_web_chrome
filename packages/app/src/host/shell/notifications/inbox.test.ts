@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, readAnnouncementInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
+import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, readAnnouncementInbox, readRetentionInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
 import { notificationKindText, teacherLine } from "./text";
 
 // Invented identifiers only.
@@ -46,7 +46,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 6); // + questionnaire_opened, mentorship_opened, the teacher's three, course_announcement
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 8); // + questionnaire_opened, mentorship_opened, the teacher's three, course_announcement, retention_warning, conversation_message
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/student/zadatak/${TARGET}`);
@@ -54,7 +54,8 @@ describe("P-1 inbox over notifications.list.get", () => {
     expect(inboxRoute({ kind: "comment_posted", targetId: TARGET })).toBe(`/student/radni-prostor/${TARGET}`);
     expect(inboxRoute({ kind: "submission_recorded", targetId: TARGET })).toBe(`/student/radni-prostor/${TARGET}/predaja/potvrda`);
     expect(inboxRoute({ kind: "course_handover", targetId: TARGET })).toBe("/student/moji-kolegiji");
-    expect(inboxRoute({ kind: "questionnaire_opened", targetId: TARGET })).toBe("/student/upitnici");
+    expect(inboxRoute({ kind: "course_handover", targetId: TARGET }, true)).toBe("/nastavnik/moji-kolegiji");
+    expect(inboxRoute({ kind: "questionnaire_opened", targetId: TARGET })).toBe(`/student/upitnici#upitnik-${TARGET}`);
   });
 });
 
@@ -302,7 +303,7 @@ describe("NF-N-OBJAVA-WEB: the student's course announcements over notifications
     expect(await readAnnouncementInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
   });
   it("leads to the course of the announcement, and to the courses when the course is not known", () => {
-    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/student/moji-kolegiji/${COURSE}`);
+    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/student/moji-kolegiji/${COURSE}#objava-${TARGET}`);
     expect(inboxRoute({ kind: "course_announcement", targetId: TARGET })).toBe("/student/moji-kolegiji");
   });
   it("is marked read with the others, over every page", async () => {
@@ -320,5 +321,30 @@ describe("NF-N-OBJAVA-WEB: the student's course announcements over notifications
     const read = await readAnnouncementInbox(inbox);
     expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/course-announcements"]);
     expect(read.kind === "available" && read.items[0]?.courseId).toBe(COURSE);
+  });
+});
+
+describe("NF-S-ARHIVA-WEB: the student's retention warnings over notifications.retention-warnings.list.get", () => {
+  const row = (over: Record<string, unknown> = {}) => ({ id: ID, kind: "retention_warning", targetId: TARGET, documentId: "rad-izmisljeni-1", deletesAt: "2027-01-18T00:00:00.000Z", createdAt: "2026-12-19T09:00:00.000Z", readAt: null, ...over });
+  const page = (body: unknown): InboxTransport => ({ ...answering({ ok: true, body: undefined }), listRetention: async () => ({ ok: true, body }) });
+  it("keeps the day of deletion of a line, and skips a line that names none", async () => {
+    const read = await readRetentionInbox(page({ notifications: [row(), row({ id: ID2, deletesAt: "sutra" })], nextBefore: null }));
+    expect(read.kind === "available" && read.items.map((i) => [i.id, i.kind, i.deletesAt])).toEqual([[ID, "retention_warning", "2027-01-18T00:00:00.000Z"]]);
+  });
+  it("is an empty page without the route, and a refusal is not an error line", async () => {
+    expect(await readRetentionInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
+    expect((await readRetentionInbox({ ...answering({ ok: true, body: undefined }), listRetention: async () => ({ ok: false, status: 403 }) })).kind).toBe("unavailable");
+  });
+  it("leads to the archive and is marked read with the others", async () => {
+    expect(inboxRoute({ kind: "retention_warning", targetId: TARGET })).toBe("/student/moji-zadaci/arhiva");
+    const inbox: InboxTransport = { ...answering({ ok: true, body: { notifications: [], nextBefore: null } }), listRetention: async () => ({ ok: true, body: { notifications: [row()], nextBefore: null } }) };
+    expect(await readUnreadIds(inbox)).toEqual([ID]);
+  });
+  it("reaches the route only through the generated client", async () => {
+    const seen: string[] = [];
+    const inbox = contractInbox(async (input) => { seen.push(String(input)); return new Response(JSON.stringify({ notifications: [row()], nextBefore: null }), { status: 200, headers: { "content-type": "application/json" } }); });
+    const read = await readRetentionInbox(inbox);
+    expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/retention-warnings"]);
+    expect(read.kind === "available" && read.items[0]?.deletesAt).toBe("2027-01-18T00:00:00.000Z");
   });
 });

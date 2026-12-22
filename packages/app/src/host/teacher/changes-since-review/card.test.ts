@@ -84,6 +84,23 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     ]);
   });
 
+  it("keeps the review dismissible during loading and returns focus to the trigger", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const port: ChangesPort = { read: () => new Promise<ChangesRead>(() => {}) };
+    await act(async () => {
+      root!.render(createElement(ChangesSinceReview, { documentId: "d1", port, triggerContent: text.open }));
+    });
+    await click(text.open);
+    const close = host.querySelector<HTMLButtonElement>('button[aria-label="Zatvori pregled promjena"]')!;
+    expect(document.activeElement).toBe(close);
+    expect(host.textContent).toContain(text.loading);
+    await act(async () => { close.click(); });
+    expect(document.activeElement).toBe(host.querySelector("button"));
+    expect(host.querySelector("section")).toBeNull();
+  });
+
   it("does not promise a full text when the server does not have a submitted round", async () => {
     await show({ read: async () => ({ kind: "ready", snapshot: {
       reviewedRevision: null, currentRevision: 9, fromRevision: null, toRevision: 5, changed: false, blocks: [], moves: [],

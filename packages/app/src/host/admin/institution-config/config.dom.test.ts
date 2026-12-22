@@ -4,8 +4,17 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { HostContext, type HostValue } from "../../context";
 import ConfigPage from "./ConfigPage";
 import { configMessages as t } from "./messages.config.hr";
+
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,7 +39,7 @@ async function mount() {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(ConfigPage)); });
+  await act(async () => { root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija" } as HostValue }, createElement(ConfigPage))); });
   await settle();
 }
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
@@ -63,6 +72,13 @@ describe("Postavke ustanove (OPE-R08)", () => {
     expect(facts[2]).toBe(t.readOnlyVersion);
     expect(meta!.textContent).not.toContain(",");
     expect(meta!.textContent).not.toContain("·");
+  });
+  it("stil citiranja vodi na zadane postavke fakulteta i ne prikazuje stalnu vrijednost iz verzije", async () => {
+    stub(() => Response.json({ current: v2, versions: [v1, v2] }));
+    await mount();
+    const link = [...host!.querySelectorAll("a")].find((a) => a.textContent?.includes(t.citationStyleLink));
+    expect(link?.getAttribute("href")).toMatch(/\/ustanova\/postavke-fakulteta\/zadane-vrijednosti$/);
+    expect(text()).not.toContain("FPZG");
   });
   it("greška poslužitelja nije prazno stanje", async () => {
     stub(() => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 }));

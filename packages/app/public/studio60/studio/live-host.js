@@ -284,6 +284,10 @@
       if (model.blocks.length) D30.firstText();
       return;
     }
+    if (input?.type === 'studio-theme') {
+      document.documentElement.dataset.theme = input.theme === 'light' ? 'light' : 'dark';
+      return;
+    }
     if (input?.type === 'studio-status') {
       saved = input.status;
       status();

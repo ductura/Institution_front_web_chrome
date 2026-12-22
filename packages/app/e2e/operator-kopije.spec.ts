@@ -2,9 +2,10 @@
 // (page.route). Main flow: last copy and restore test shown, a stale copy warned about, a refusal shown as such. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const PAGE = "/aplikacija/operater/stanje-sustava";
-const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: [], operator: true, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const HEALTH = { status: "ok", state: "ok", apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0" };
 const READY = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "ok", queue: "ok" } };
 const copy = (at: string) => ({
@@ -28,9 +29,9 @@ test("a fresh copy: the last copy and the restore test are shown, no warning; ax
   await fakeServer(page, { status: 200, body: copy(new Date(Date.now() - 3_600_000).toISOString()) });
   await page.goto(PAGE);
   await expect(page.getByRole("heading", { level: 2, name: "Sigurnosne kopije" })).toBeVisible();
-  const table = page.getByRole("table", { name: "Stanje sigurnosnih kopija" });
-  await expect(table.getByRole("row", { name: /Zadnja kopija/ })).toContainText("2 baza");
-  await expect(table.getByRole("row", { name: /Zadnja proba povrata/ })).toContainText("Uspjela");
+  const rows = page.getByRole("list", { name: "Stanje sigurnosnih kopija" }).getByRole("listitem");
+  await expect(rows.filter({ hasText: "Zadnja kopija" })).toContainText("2 baza");
+  await expect(rows.filter({ hasText: "Zadnja proba povrata" })).toContainText("Uspjela");
   await expect(page.getByText("starija je od", { exact: false })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
 });
@@ -41,9 +42,9 @@ test("a stale copy is warned about in words", async ({ page }) => {
   await expect(page.getByText("Zadnja kopija starija je od", { exact: false })).toBeVisible();
 });
 
-test("a refusal is shown as a refusal, not as an empty table", async ({ page }) => {
+test("a refusal is shown as a refusal, not as an empty list", async ({ page }) => {
   await fakeServer(page, { status: 403, body: { error: { code: "forbidden" } } });
   await page.goto(PAGE);
   await expect(page.getByText("Ovaj račun ne smije vidjeti stanje sigurnosnih kopija.")).toBeVisible();
-  await expect(page.getByRole("table", { name: "Stanje sigurnosnih kopija" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Stanje sigurnosnih kopija" })).toHaveCount(0);
 });

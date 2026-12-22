@@ -3,9 +3,9 @@
 import { visibleToStudent, type BankEntry, type BankInput, type CommentBankPort, type DraftCommentsPort, type WorkComment } from "./model";
 
 export const FAKE_BANK: readonly BankEntry[] = [
-  { id: "b1", kind: "must", title: "Obavezno", label: "Izvor", body: "Navedite izvor ove tvrdnje." },
-  { id: "b2", kind: "sugg", title: "Prijedlog", label: "Struktura", body: "Odlomak bi bio jasniji uz uvodnu rečenicu." },
-  { id: "b3", kind: "q", title: "Pitanje", label: null, body: "Odgovara li zaključak na postavljeno pitanje?" },
+  { id: "b1", kind: "must", title: "Obavezno", label: "Izvor", category: "citation", body: "Navedite izvor ove tvrdnje." },
+  { id: "b2", kind: "sugg", title: "Prijedlog", label: "Struktura", category: "structure", body: "Odlomak bi bio jasniji uz uvodnu rečenicu." },
+  { id: "b3", kind: "q", title: "Pitanje", label: null, category: null, body: "Odgovara li zaključak na postavljeno pitanje?" },
 ];
 
 export function fakeCommentBankPort(entries: readonly BankEntry[] = FAKE_BANK): CommentBankPort {
@@ -13,7 +13,8 @@ export function fakeCommentBankPort(entries: readonly BankEntry[] = FAKE_BANK): 
   let next = 1;
   const kinds = { must: "Obavezno", sugg: "Prijedlog", q: "Pitanje", praise: "Pohvala" } as const;
   const entryOf = (id: string, input: BankInput): BankEntry =>
-    ({ id, kind: input.kind, title: kinds[input.kind], label: input.label, body: input.text });
+    ({ id, kind: input.kind, title: kinds[input.kind], label: input.label, category: input.category, body: input.text,
+      ...(input.sharedCourseId === undefined ? {} : { sharedCourseId: input.sharedCourseId }) });
   return {
     read: async () => ({ kind: "ready", entries: held }),
     async remove(entryId) {
@@ -28,7 +29,7 @@ export function fakeCommentBankPort(entries: readonly BankEntry[] = FAKE_BANK): 
     async update(entryId, input) {
       if (!held.some((entry) => entry.id === entryId)) return { kind: "gone" };
       const entry = entryOf(entryId, input);
-      held = held.map((existing) => (existing.id === entryId ? entry : existing));
+      held = held.map((existing) => (existing.id === entryId ? { ...existing, ...entry } : existing));
       return { kind: "updated", entry };
     },
   };

@@ -13,6 +13,8 @@
 .name { font-weight: 500; overflow-wrap: anywhere; }
 .meta { font-size: 0.875em; color: var(--ink-2); overflow-wrap: anywhere; }
 .status { display: flex; align-items: center; }
+/* Without an action the status ends at the row's edge, not one column gap before it. */
+@media (min-width: 641px) { .status:last-child { grid-column: 2 / -1; justify-content: flex-end; } }
 /* The action is at least 44 x 44 px whatever the caller passes (DIZAJN-PRAVILA 1/7). */
 .action { display: flex; align-items: center; justify-content: flex-end; }
 .action > * { min-width: var(--target, 44px); min-height: var(--target, 44px); }

@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { SessionRole } from "../../../../../../src/client/api.ts";
+import type { AccountKind } from "../../../../../../src/client/api.ts";
 import { PAGES, SYSTEM_HEALTH, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import HealthPage from "./HealthPage";
@@ -26,7 +26,7 @@ function stub(healthResponse: () => Response | Promise<Response>, readyResponse:
   });
 }
 
-async function mount(settled = true, role: "admin" | "teacher" | null = null, accounts: readonly SessionRole[] = ["network_engineer"]) {
+async function mount(settled = true, role: "admin" | "teacher" | null = null, accounts: readonly AccountKind[] = ["network_engineer"]) {
   const page = PAGES.find((p) => p.path === SYSTEM_HEALTH) as Page;
   host = document.createElement("div");
   document.body.append(host);
@@ -44,23 +44,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Every fact the server reports, as a named list of rows. */
+const list = () => host!.querySelector(`ul[aria-label="${t.table}"]`);
+
 const audit = async () => {
   const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
   expect(r.violations.map((v) => v.id)).toEqual([]);
 };
 
 describe("Stanje sustava, inačice", () => {
-  it("učitavanje: kartica je zauzeta, još nema tablice", async () => {
+  it("učitavanje: kartica je zauzeta, još nema redaka", async () => {
     stub(() => new Promise<Response>(() => {}));
     await mount(false);
-    expect(host!.querySelector("table")).toBeNull();
+    expect(list()).toBeNull();
     await audit();
   });
 
   it("očekivani par: redak aplikacije bez upozorenja, axe bez nalaza", async () => {
     stub(() => Response.json(health));
     await mount();
-    expect(host!.textContent).toContain(t.webVersion);
+    expect(list()?.textContent).toContain(t.webVersion);
+    expect(host!.querySelector(`ul[aria-label="${t.board.summary}"]`)?.querySelectorAll("li").length).toBe(2);
     expect(host!.textContent).not.toContain(t.versionWarnings.clientTooOld);
     await audit();
   });
@@ -79,12 +83,12 @@ describe("Stanje sustava, inačice", () => {
     expect(host!.textContent).toContain(t.versionWarnings.cannotCompare);
   });
 
-  it("odbijeno (403) i greška: poruka s ponovnim pokušajem, ne prazna tablica", async () => {
+  it("odbijeno (403) i greška: poruka s ponovnim pokušajem, ne prazan popis", async () => {
     for (const status of [403, 500]) {
       stub(() => Response.json({ code: "forbidden" }, { status }));
       await mount();
       expect(host!.textContent).toContain(t.unavailable);
-      expect(host!.querySelector("table")).toBeNull();
+      expect(list()).toBeNull();
       expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
       await audit();
       act(() => root?.unmount()); host!.remove();
@@ -136,6 +140,8 @@ describe("Stanje sustava, sastavnice", () => {
     await mount();
     const labels = [...host!.querySelectorAll("button")].map((b) => b.textContent);
     expect(host!.textContent).toContain(t.backups.unavailable);
+    // OPR-VER-1: the release read fails here too and must not add its own button.
+    expect(host!.textContent).toContain(t.release.unavailable);
     expect(labels.filter((l) => l === t.board.recheck)).toHaveLength(1);
     expect(labels.filter((l) => l === t.retry || l === t.backups.retry)).toHaveLength(0);
     await audit();
@@ -150,7 +156,7 @@ describe("Stanje sustava, sastavnice", () => {
     await audit();
   });
 
-  it("neuspjelo čitanje nema kartica sastavnica", async () => {
+  it("neuspjelo čitanje nema redaka sastavnica", async () => {
     stub(() => Response.json({}, { status: 500 }));
     await mount();
     expect(parts().length).toBe(0);
@@ -159,7 +165,7 @@ describe("Stanje sustava, sastavnice", () => {
 
 describe("Stanje sustava, prekidač aplikacije (OPER-PREKIDAC)", () => {
   const link = () => host!.querySelector('[data-e2="app-switch-link"]');
-  const remount = async (role: "admin" | "teacher" | null, accounts: readonly SessionRole[]) => {
+  const remount = async (role: "admin" | "teacher" | null, accounts: readonly AccountKind[]) => {
     act(() => root?.unmount());
     host?.remove();
     await mount(true, role, accounts);
@@ -167,7 +173,7 @@ describe("Stanje sustava, prekidač aplikacije (OPER-PREKIDAC)", () => {
 
   it("operater ima poveznicu na prekidač i kad čitanje ne uspije; administrator fakulteta je nema", async () => {
     stub(() => new Response(null, { status: 503 }));
-    await mount();
+    await mount(true, null, ["operator"]);
     expect(link()?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
     await remount("admin", ["institution_admin"]);
     expect(link()).toBeNull();
@@ -176,18 +182,31 @@ describe("Stanje sustava, prekidač aplikacije (OPER-PREKIDAC)", () => {
   it("poveznica slijedi ovlast računa, ne ulogu ljuske: operater koji je i nastavnik je ima", async () => {
     stub(() => Response.json(health));
     // parseSession gives such an account the shell role "teacher"; the switch page still admits it (APP_SWITCH_ACCOUNTS).
-    await remount("teacher", ["teacher", "network_engineer"]);
+    await remount("teacher", ["teacher", "operator"]);
     expect(link()?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
     await audit();
   });
 
-  it("bez ovlasti nema poveznice ni kad uloga ljuske izostaje: nastavnik, administrator fakulteta, račun bez vrste", async () => {
+  it("bez ovlasti nema poveznice ni kad uloga ljuske izostaje: nastavnik, administrator fakulteta, mrežni inženjer, administrator aplikacije, račun bez vrste", async () => {
     stub(() => Response.json(health));
     await remount("teacher", ["teacher"]);
     expect(link()).toBeNull();
     await remount("admin", ["institution_admin", "teacher"]);
     expect(link()).toBeNull();
-    await remount(null, []);
-    expect(link()).toBeNull();
+    for (const accounts of [["network_engineer"], ["app_admin"], []] as const) {
+      await remount(null, accounts);
+      expect(link()).toBeNull();
+    }
+  });
+
+  it("poveznicu na alarme ima samo operater, jer ih samo njemu poslužitelj daje (ARH-B2)", async () => {
+    stub(() => Response.json(health));
+    const alarms = () => host!.querySelector('[data-e2="health-alarms-link"]');
+    await mount(true, null, ["operator"]);
+    expect(alarms()?.getAttribute("href")).toBe("/aplikacija/operater/alarmi");
+    for (const [role, accounts] of [["admin", ["institution_admin"]], [null, ["network_engineer"]], [null, ["app_admin"]], [null, []]] as const) {
+      await remount(role, accounts);
+      expect(alarms()).toBeNull();
+    }
   });
 });

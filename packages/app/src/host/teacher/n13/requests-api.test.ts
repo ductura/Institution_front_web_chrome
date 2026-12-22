@@ -5,7 +5,7 @@ import { n13Messages as t } from "./messages.hr";
 import { changesLists, decisionNote, kindText, openRequests } from "./requests-api";
 
 const REQ: DeadlineRequest = {
-  id: "r-1", studentId: "s-1", kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z", reason: "Ogledni razlog.", state: "pending",
+  id: "r-1", studentId: "s-1", kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z", reason: "Ogledni razlog.", state: "pending", reasonId: null,
   response: null, decidedBy: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null, recordId: null,
 };
 

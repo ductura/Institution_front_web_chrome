@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
 import type { Entry, Placement, Signoff } from "../../student/practice-journal/read";
-import { checkOpen, checkSign, placementRows, studentIndex, suggestedThrough, waitingFor } from "./model";
+import { bulkPreview, checkOpen, checkSign, MAX_LISTED_MISSING, missingDays, placementRows, studentIndex, suggestedThrough, waitingFor } from "./model";
 
 const entry = (id: string, date: string, createdAt = `${date}T10:00:00.000Z`): Entry => ({ entryId: id, date, hours: 1, text: "Ogledni zapis", correctsEntryId: null, createdAt });
 const signoff = (through: string, signedAt: string): Signoff => ({ signoffId: `s-${through}`, throughDate: through, entryCount: 1, entriesSha256: "0".repeat(64), comment: null, signedAt, mentor: { id: "t1", givenName: "Mentor", familyName: "Ogledni" } });
@@ -87,5 +87,36 @@ describe("placementRows", () => {
   });
   it("a mentorship with two works is one student", () => {
     expect(studentIndex([work("m-a", { givenName: "A", familyName: "B" }), work("m-a", { givenName: "A", familyName: "B" })]).size).toBe(1);
+  });
+});
+
+describe("missingDays (NTE-TIJ-3)", () => {
+  // 2026-03-02 is a Monday.
+  const p = { startsOn: "2026-03-02", endsOn: "2026-03-20" };
+  it("reports the working days without an entry, oldest first, and never a weekend", () => {
+    const entries = [entry("a", "2026-03-02"), entry("b", "2026-03-04")];
+    expect(missingDays(p, entries, "2026-03-09", "2026-06-01")).toEqual(["2026-03-03", "2026-03-05", "2026-03-06", "2026-03-09"]);
+  });
+  it("stops at today and at the end of the practice, whichever is earlier than the signing date", () => {
+    expect(missingDays(p, [], "2026-04-30", "2026-03-03")).toEqual(["2026-03-02", "2026-03-03"]);
+    expect(missingDays(p, [], "2026-04-30", "2026-04-30")).toHaveLength(15);
+  });
+  it("counts a corrected date once and gives nothing for a bad or early date", () => {
+    const fixed = { ...entry("c", "2026-03-02"), correctsEntryId: "a" };
+    expect(missingDays(p, [entry("a", "2026-03-02"), fixed], "2026-03-02", "2026-06-01")).toEqual([]);
+    expect(missingDays(p, [], "", "2026-06-01")).toEqual([]);
+    expect(missingDays(p, [], "2026-02-27", "2026-06-01")).toEqual([]);
+  });
+  it("is capped for listing by a named constant", () => { expect(MAX_LISTED_MISSING).toBe(10); });
+});
+
+describe("bulkPreview (NTE-TIJ-3)", () => {
+  it("counts only unsigned entries up to the date and leaves out the hours of a replaced entry", () => {
+    const e1 = { ...entry("a", "2026-03-02"), hours: 2 as const };
+    const e2 = { ...entry("b", "2026-03-03"), hours: 3 as const, correctsEntryId: "a" };
+    const e3 = entry("c", "2026-03-10");
+    expect(bulkPreview([e1, e2, e3], [], "2026-03-05")).toEqual({ count: 2, hours: 3 });
+    expect(bulkPreview([e1, e2, e3], [signoff("2026-03-05", "2026-03-06T08:00:00.000Z")], "2026-03-12")).toEqual({ count: 1, hours: 1 });
+    expect(bulkPreview([e1], [], "2026-03-01")).toEqual({ count: 0, hours: 0 });
   });
 });

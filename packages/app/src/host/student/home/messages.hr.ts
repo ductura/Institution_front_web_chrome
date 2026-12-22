@@ -30,6 +30,9 @@ export const homeText = {
   leadState: { rad: "U izradi", zadatak: "Nije započet", obavijest: "Obavijest", unknown: "Stanje nepoznato" },
   resume: "Nastavi",
   receipt: "Potvrda",
+  previousReceipt: "Prethodna predaja",
+  revisionState: "Vraćeno na doradu",
+  revisionDue: "Rok za doradu: {due}",
   continueHeading: "Nastavak rada",
   continueMeta: "Rad je započet, nije predan",
   notStarted: "Rad još nije započet",
@@ -47,6 +50,14 @@ export const homeText = {
     search: "Traži zadatke",
     searchClear: "Očisti pretragu",
     taskForms: ["zadatak", "zadatka", "zadataka"] as readonly [string, string, string],
+    // STE-ZAD-2: the mark of a task not shown before, the line for the hidden submitted works and the own order.
+    newMark: "Novo",
+    hideDone: "Sakrij gotove",
+    doneForms: ["gotov", "gotova", "gotovih"] as readonly [string, string, string],
+    ownOrder: "Moj redoslijed",
+    moveUp: "Pomakni gore: {title}",
+    moveDown: "Pomakni dolje: {title}",
+    moved: "{title} je sada na mjestu {n} od {total}.",
     filterLabel: "Prikaz zadataka",
     filterAll: "Sve",
     filterWeek: "Idućih 7 dana",
@@ -124,6 +135,8 @@ export const homeText = {
   icsAllSubmitted: "Nema rokova za izvoz: svi zadaci su predani.",
   icsDone: "Datoteka za preuzimanje je pripremljena ({n}).",
   icsNone: "Nema rokova za izvoz.",
+  icsCourses: "Kolegiji u datoteci",
+  icsNoCourse: "Odaberite barem jedan kolegij.",
   icsFailed: "Preuzimanje rokova nije pokrenuto.",
   openFor: "{action}: {title}",
   // By course, what of the course is submitted, beside its heading.
@@ -140,11 +153,11 @@ export const homeText = {
   // Daniel 4. 12. (9): the card opens in place on the task's instructions, read once when first opened.
   details: "Upute i plan",
   detailsFor: "Upute i plan zadatka: {title}",
-  // FUN-MOJ-PLAN: the student's own steps for a task, kept in this browser only.
+  // FUN-MOJ-PLAN, STU-PLAN-WEB: the student's own steps for a task, kept with the student's account.
   plan: {
     heading: "Moj plan",
-    note: "Koraci su samo Vaši i spremaju se u ovom pregledniku.",
-    temporary: "Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice.",
+    note: "Koraci su samo Vaši i spremaju se uz Vaš račun.",
+    temporary: "Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena.",
     listLabel: "Koraci plana",
     inputLabel: "Novi korak",
     inputPlaceholder: "Što je sljedeće?",
@@ -158,6 +171,8 @@ export const homeText = {
     openPlan: "Moj plan: {progress}",
     next: "Sljedeći korak: {text}",
     markDone: "Označi kao dovršeno",
+    finish: "Dovrši",
+    finishFor: "Dovrši korak: {text}",
     markDoneFor: "Označi kao dovršeno: {text}",
     undo: "Poništi",
     undoFor: "Poništi: {text}",
@@ -168,12 +183,50 @@ export const homeText = {
     addStepsFor: "Dodaj korake u plan: {title}",
     // The day the student plans to work on a step; the deadline of the task does not change.
     dayFor: "Dan rada za korak: {text}",
+    // STU-PLAN-WEB: the automatic plan worked backwards from the deadline and the word goal.
+    suggest: "Predloži korake do roka",
+    suggestedStep: "Doći do {words} riječi",
+    suggestion: {
+      added: "Predloženi koraci dodani su na kraj plana. Plan ne mijenja rok.",
+      none_added: "Predloženi koraci već su u planu.",
+      deadline_passed: "Rok je prošao, pa nema prijedloga koraka.",
+      no_goal: "Zadatak nema zadan broj riječi, pa nema prijedloga koraka.",
+      unavailable: "Prijedlog koraka trenutačno nije dostupan.",
+    },
+  },
+  // STU-OPTERECENJE-WEB: the semester's load by week and the clashes of deadlines; the deadlines never move.
+  load: {
+    heading: "Opterećenje semestra",
+    note: "Rokovi po tjednima, od ovog tjedna do posljednjeg roka. Prikaz ne mijenja nijedan rok.",
+    weeksLabel: "Rokovi po tjednima",
+    week: "{week}: {deadlines}, za predaju {open}.",
+    noDeadline: "bez rokova",
+    crowded: "Gust tjedan.",
+    clashLabel: "Rokovi koji se preklapaju",
+    clashWeek: "U tjednu {week} imate {count}: {titles}.",
+    clashClose: "Rokovi zadataka „{first}” i „{second}” razmaknuti su manje od {hours} sati.",
+    noClash: "Nijedan rok se ne preklapa s drugim.",
   },
   // FUN-MOJ-TJEDAN: the weekly overview of deadlines and the student's own planned steps.
   week: {
     heading: "Moj tjedan",
     lead: "Rokovi i koraci Vašeg plana po danima. Plan ne mijenja rok.",
+    // STE-TJE-1: an empty day from today on opens "Dodaj termin pisanja"; the session is a step of the task's plan.
+    session: {
+      title: "Dodaj termin pisanja",
+      forDay: "Termin pisanja za {day}",
+      task: "Zadatak",
+      text: "Što ćete pisati",
+      defaultText: "Termin pisanja",
+      full: "Plan ovog zadatka je pun.",
+      none: "Nema zadatka koji pišete s rokom od ovog dana.",
+      add: "Dodaj termin",
+      cancel: "Odustani",
+    },
     weekOf: "Tjedan {title}",
+    // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.
+    listControls: "Prikaz rokova i koraka",
+    showCompleted: "Prikaži dovršeno",
     nav: "Odabir tjedna",
     previous: "Prethodni tjedan",
     previousShort: "Prethodni",
@@ -199,4 +252,24 @@ export const homeText = {
   wordsRange: "Opseg: {min} do {max} riječi",
   wordsMin: "Opseg: najmanje {min} riječi",
   wordsMax: "Opseg: najviše {max} riječi",
+  // NF-S-OFFLINE-WEB-2: the desk without a network (offline-desk.ts, OfflineDesk.tsx).
+  offline: {
+    heading: "Moji zadaci",
+    lede: "Bez mreže. Prikazani su samo radovi koje ste na ovom uređaju već otvarali.",
+    listLabel: "Radovi dostupni na ovom uređaju",
+    loading: "Učitavanje radova s ovog uređaja",
+    empty: "Na ovom uređaju nema otvorenih radova. Ostali radovi dostupni su kad se veza vrati.",
+    others: "Ostali radovi dostupni su kad se veza vrati.",
+    saved: "Ono što napišete sprema se na uređaju i čeka vezu. Kad se veza vrati, šalje se na poslužitelj.",
+    open: "Nastavi pisati",
+    openName: "Nastavi pisati: {title}",
+    due: "Rok {date}",
+    retry: "Pokušaj ponovno",
+    unavailableTitle: "Rad nije dostupan bez mreže",
+    unavailable: "Ovaj rad nije otvaran na ovom uređaju, pa bez mreže nije dostupan. Otvorit će se kad se veza vrati.",
+    submitTitle: "Predaja nije moguća bez mreže",
+    submit: "Za predaju je potrebna veza s poslužiteljem. Tekst ostaje spremljen na uređaju i čeka vezu.",
+    backToWork: "Natrag na rad",
+    backToDesk: "Natrag na radove s ovog uređaja",
+  },
 } as const;

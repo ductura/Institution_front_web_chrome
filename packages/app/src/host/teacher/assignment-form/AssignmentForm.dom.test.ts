@@ -48,6 +48,48 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     await typeInto(when[1]!, "2027-01-30T16:00");
   };
 
+  it("previews edits and Zagreb time without publishing, and notifies the course picker only after a manual edit", async () => {
+    const publish = vi.fn();
+    const onPhaseChange = vi.fn();
+    const onDirtyChange = vi.fn();
+    const host = await mount({ publish, onPhaseChange, onDirtyChange, loadGroups: async () => groups });
+    const sample = () => host.querySelector('[data-testid="assignment-sample"]')!;
+    expect(sample().textContent).toContain("Rok nije određen");
+    expect(onDirtyChange).not.toHaveBeenCalled();
+    await click(box("pr-late", "no"));
+    expect(onDirtyChange).toHaveBeenCalledWith(true);
+    expect(sample().textContent).toContain("Nakon roka ne možete predati rad.");
+    await fillBasics(host);
+    const words = host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]');
+    await typeInto(words[0]!, "400");
+    await typeInto(words[1]!, "650");
+    expect(sample().textContent).toContain("400–650 riječi");
+    expect(sample().textContent).toContain("30.01.2027. u 16:00");
+    await click(button(f.review));
+    expect(sample().textContent).toContain("Ogledni seminar");
+    expect(onPhaseChange).toHaveBeenLastCalledWith("review");
+    await click(button(f.backToForm));
+    expect(onPhaseChange).toHaveBeenLastCalledWith("form");
+    expect(sample().textContent).toContain("400–650 riječi");
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("opens a folded panel if its declaration question blocks review", async () => {
+    const host = await mount({ loadGroups: async () => groups });
+    await fillBasics(host);
+    const field = host.querySelector<HTMLTextAreaElement>('textarea[name="zs-question"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "x".repeat(501));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const panel = field.closest("details")!;
+    panel.open = false;
+    await click(button(f.review));
+    expect(panel.open).toBe(true);
+    expect(document.activeElement).toBe(field);
+    expect(host.querySelector("#po-h2")).toBeNull();
+  });
+
   it("sends the narrowed groups, summary-only and no outside tools, then sets the changed switches", async () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     const setRules = vi.fn(async () => []);
@@ -94,9 +136,14 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     const host = await mount({ publish, setRules: async () => [], loadGroups: async () => groups });
     await fillBasics(host);
+    const panel = box("groups", "g1").closest("details")!;
+    expect(panel.open).toBe(false);
+    panel.open = true;
     await click(box("groups", "g1"));
     await click(box("groups", "g2"));
+    panel.open = false;
     await click(button(f.review));
+    expect(panel.open).toBe(true);
     expect(document.body.textContent).toContain(f.errors.groups);
     await click(box("groups", "g1"));
     await click(box("groups", "g2"));
@@ -113,6 +160,15 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     await click(button(f.review));
     await click(button(f.publish));
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(f.submitRules.failed.declaration);
+  });
+
+  it("says the institution's form keeps the declaration required after publishing", async () => {
+    const host = await mount({ publish: async () => ({ kind: "available" as const, id: "a-new" }), setRules: async () => ["declarationMandatory"], loadGroups: async () => ({ kind: "ready", groups: [] }) });
+    await fillBasics(host);
+    await click(box("pr-declaration", "off"));
+    await click(button(f.review));
+    await click(button(f.publish));
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(f.submitRules.failed.declarationMandatory);
   });
 
   it("says the groups cannot be read and still lets the assignment go to everyone", async () => {
@@ -208,8 +264,13 @@ describe("AssignmentForm rubric (WEB-V17-RUBRIC-FORM)", () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     const setRubricFor = vi.fn(async () => "saved" as const);
     const host = await start({ publish, setRules: async () => [], setRubricFor });
+    const panel = button("Dodaj kriterij").closest("details")!;
+    expect(panel.open).toBe(false);
+    panel.open = true;
     await click(button("Dodaj kriterij"));
+    panel.open = false;
     await click(button(f.review));
+    expect(panel.open).toBe(true);
     expect(host.textContent).toContain("Kriteriji nisu potpuni");
     expect(host.querySelector("#zs-rubric")).not.toBeNull();
     expect(publish).not.toHaveBeenCalled();

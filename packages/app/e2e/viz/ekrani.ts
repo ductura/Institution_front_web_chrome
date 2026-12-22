@@ -42,6 +42,7 @@ const IZVOR = /\.(tsx?|css|json)$/;
 /** Area folder → the screens it draws, by a path fragment. A folder not listed draws every screen of its role. */
 const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string | null) => boolean; readonly put?: readonly string[] }[] = [
   { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/student/moji-kolegiji", "/student/moji-radovi", "/student/upis-u-kolegij"] },
+  { prefiks: `${POSTAVE}student/work-deletion/`, uloga: (r) => r === "student", put: ["/student/moji-radovi"] },
   { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/student/upis-u-kolegij"] },
   { prefiks: `${POSTAVE}student/practice-journal/`, uloga: (r) => r === "student", put: ["dnevnik-prakse"] },
   { prefiks: `${POSTAVE}student/access-log/`, uloga: (r) => r === "student", put: ["dnevnik-pristupa"] },
@@ -63,7 +64,7 @@ const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string 
   { prefiks: `${POSTAVE}student/`, uloga: (r) => r === "student" },
   { prefiks: `${POSTAVE}admin/`, uloga: (r) => r === "institution_admin" },
   { prefiks: `${POSTAVE}institution/`, uloga: (r) => r === "institution_admin" },
-  { prefiks: `${POSTAVE}operator/`, uloga: (r) => r === "network_engineer" || r === "institution_admin", put: ["/operater"] },
+  { prefiks: `${POSTAVE}operator/`, uloga: (r) => r === "operator" || r === "network_engineer" || r === "institution_admin", put: ["/operater"] },
   { prefiks: `${POSTAVE}public/`, uloga: (r) => r === null },
   { prefiks: `${POSTAVE}signin/`, uloga: (r) => r === null, put: ["/prijava"] },
   { prefiks: `${POSTAVE}analysis/`, uloga: (r) => r === "student", put: ["/statisticka-analiza"] },

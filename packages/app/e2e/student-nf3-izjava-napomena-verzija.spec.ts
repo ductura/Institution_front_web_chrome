@@ -10,6 +10,7 @@ import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { me } from "./fixtures/me";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
@@ -208,7 +209,7 @@ const W_COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 
 async function workspace(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "c".repeat(64), sessionTag: "izmisljena-oznaka-prijave-nf3" },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "c".repeat(64), sessionTag: "f".repeat(64) }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: W_COURSE, name: "Ogledni kolegij", assignments: [
@@ -239,7 +240,7 @@ for (const width of [390, 1280]) {
     await editor.focus();
     await page.keyboard.press("End");
     await page.keyboard.type(" Ogledna rečenica koja još nije stigla na poslužitelj.");
-    await expect(page.locator('footer[aria-label="Stanje rada"]')).toContainText(/čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+    await expect(page.locator('footer[aria-label="Stanje rada"]')).toContainText(/čeka vezu: \d+ izmjen/, { timeout: 15_000 });
     await context.setOffline(false);
     // Step 3: the server has confirmed revision 2 of this document; the device holds the change after it.
     await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: { ...OPENED, documentId } }));

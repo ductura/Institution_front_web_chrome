@@ -128,6 +128,24 @@ describe("Rad", () => {
   });
 });
 
+// ED-OGL-16: both panes are built from the sample's helpers (workspace.js `titleRow`, `innerTitle`, `infoBox`, `entry`, `note`).
+describe("sample structure of Upute and Rad", () => {
+  it("opens every part with a title row (h3) and no old section label", () => {
+    const upute = instructions({ kind: "ready", value: DEMO_ASSIGNMENT });
+    const rad = work({ kind: "ready", value: DEMO_WORK });
+    expect(upute.split("<h3>").length - 1).toBe(3);
+    expect(rad.split("<h3>").length - 1).toBe(2);
+    expect(upute).not.toContain("<h2");
+    expect(rad).not.toContain("<h2");
+  });
+
+  it("shows the task as the sample's inner title over an info box", () => {
+    const html = instructions({ kind: "ready", value: DEMO_ASSIGNMENT });
+    expect(html.indexOf(DEMO_ASSIGNMENT.title)).toBeLessThan(html.indexOf(DEMO_ASSIGNMENT.instructions));
+    expect(html).toContain(`<b>${messagesHr.teacher.tools.purposes.formatting}</b>`);
+  });
+});
+
 describe("forbidden vocabulary (PRODUCT §5)", () => {
   it("keeps the panel and demo text where the forbidden-terms scan reads it", () => {
     expect(isUiTextModule("src/lib/i18n/messages.hr.ts")).toBe(true);

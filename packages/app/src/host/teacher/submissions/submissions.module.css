@@ -1,0 +1,27 @@
+/* Give the name and submission details their own line in narrow lists. */
+@container (max-width: 640px) {
+  .list [data-submission-row] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .list [data-submission-row] > span {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    inline-size: 100%;
+    margin-block-start: 0;
+  }
+  .list [data-submission-row] > span > :is(a, button, label) {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .list [data-submission-row] > span:has(a) > :is(a, button) {
+    flex: 1 1 130px;
+    justify-content: center;
+  }
+}

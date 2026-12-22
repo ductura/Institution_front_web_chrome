@@ -11,6 +11,7 @@ import { citationStyleText } from "../../citation-styles/messages.hr";
 import { styleNameOf } from "../../citation-styles/catalog";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import type { FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
+import { returnToNote, stopReturningToNote } from "./note-return";
 import { footnoteList, type FootnoteList } from "./footnote-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./SheetLiterature.module.css";
@@ -18,10 +19,11 @@ import { defaultEffectiveStyle, effectiveStyle, styledLiterature, type Effective
 
 /** What the sheet needs of the editor: its document as JSON and its changes. */
 export type LiteratureEditor = {
+  readonly view?: { readonly dom: HTMLElement };
   readonly isDestroyed?: boolean;
   readonly state: { readonly doc: { toJSON(): unknown } };
-  on(event: "update", listener: () => void): unknown;
-  off(event: "update", listener: () => void): unknown;
+  on(event: "transaction", listener: () => void): unknown;
+  off(event: "transaction", listener: () => void): unknown;
 };
 
 /** "Literatura": one hanging-indent line per cited source, or the sentence that the list builds itself. */
@@ -40,27 +42,57 @@ export function SheetBibliographyBox({ entries, styleName }: { entries: readonly
 }
 
 /** The notes of the footnote system, "1 Autor, Naslov, str. 3."; nothing when there are none. */
-export function SheetFootnotesBox({ list }: { list: FootnoteList }) {
+type Jump = (number: number, total: number) => boolean;
+export function SheetFootnotesBox({ list, jump }: { list: FootnoteList; jump?: Jump | undefined }) {
+  const [failed, setFailed] = useState<FootnoteList | null>(null);
   if (list.kind !== "notes" || list.notes.length === 0) return null;
   return (
     <div id="fnlist" className={styles.fnl} role="group" aria-label={t.sheetNotesLabel} data-sheet-footnotes="">
-      {list.notes.map((note) => <p key={note.number}><sup>{note.number}</sup> {note.text}</p>)}
+      {list.notes.map((note) => <p key={note.number}>
+        {jump ? <button type="button" className={styles.returnNote} title={t.returnNote(note.number)}
+          aria-label={t.returnNote(note.number)} onClick={() => setFailed(jump(note.number, list.notes.length) ? null : list)}>
+          <sup>{note.number}</sup>
+        </button> : <sup>{note.number}</sup>} {note.text}
+      </p>)}
+      {failed === list && <p role="status">{t.noteChanged}</p>}
     </div>
   );
 }
 
-function useDocumentJson(editor: LiteratureEditor | null): unknown {
-  const [json, setJson] = useState<unknown>(() => (editor && !editor.isDestroyed ? editor.state.doc.toJSON() : null));
+function snapshot(editor: LiteratureEditor | null) {
+  const doc = editor && !editor.isDestroyed ? editor.state.doc : null;
+  return { doc, json: doc?.toJSON() ?? null };
+}
+
+function useDocumentJson(editor: LiteratureEditor | null) {
+  const [current, setCurrent] = useState(() => snapshot(editor));
   useEffect(() => {
     if (editor === null) return;
-    const sync = () => setJson(editor.isDestroyed ? null : editor.state.doc.toJSON());
+    const sync = () => setCurrent(snapshot(editor));
     // The whole work is serialised for the list: once typing pauses, not after every letter (Daniel 7. 12.).
     const reads = afterTyping(sync);
     sync();
-    editor.on("update", reads.textChanged);
-    return () => { editor.off("update", reads.textChanged); reads.cancel(); };
+    // Loading a stored document suppresses Tiptap's update. Observe the
+    // document identity so selection-only transactions never serialise it.
+    let previous = editor.state.doc;
+    const changed = () => {
+      if (editor.isDestroyed || previous === editor.state.doc) return;
+      previous = editor.state.doc;
+      reads.textChanged();
+    };
+    const root = editor.view?.dom;
+    editor.on("transaction", changed);
+    return () => {
+      editor.off("transaction", changed);
+      reads.cancel();
+      if (root) stopReturningToNote(root);
+    };
   }, [editor]);
-  return json;
+  const jump: Jump = (number, total) => {
+    if (!editor || editor.isDestroyed || editor.state.doc !== current.doc || !editor.view) return false;
+    return returnToNote(editor.view.dom, number, total);
+  };
+  return { json: current.json, jump };
 }
 
 /** The plain notes ("footnote" nodes with their own text) in document order, numbered from 1. */
@@ -79,7 +111,7 @@ export function plainFootnoteList(json: unknown): FootnoteList {
 }
 
 /** The pure part: the style in use and the document in, the two boxes out. `readOnly` (a submitted work, where the notes cannot be opened by click) also lists the plain notes when the style is not the footnote system. */
-export function SheetLiteratureView({ json, shown, readOnly = false }: { json: unknown; shown: EffectiveStyle; readOnly?: boolean }) {
+export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { json: unknown; jump?: Jump; shown: EffectiveStyle; readOnly?: boolean }) {
   const out = useMemo(() => styledLiterature(json as Parameters<typeof styledLiterature>[0], shown.style), [json, shown.style]);
   const notes = useMemo(
     () => (shown.footnote ? footnoteList(json, shown.style) : readOnly ? plainFootnoteList(json) : null),
@@ -87,19 +119,19 @@ export function SheetLiteratureView({ json, shown, readOnly = false }: { json: u
   );
   const styleName = shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
   return <>
-    {notes ? <SheetFootnotesBox list={notes} /> : null}
+    {notes ? <SheetFootnotesBox list={notes} jump={readOnly ? undefined : jump} /> : null}
     <SheetBibliographyBox entries={out.entries} styleName={styleName} />
   </>;
 }
 
 function Live({ editor, assignmentId, readOnly }: { editor: LiteratureEditor; assignmentId: string; readOnly: boolean }) {
-  const json = useDocumentJson(editor);
+  const snapshotProps = useDocumentJson(editor);
   const read = useInstitutionStyle(assignmentId);
-  return <SheetLiteratureView json={json} shown={effectiveStyle(read)} readOnly={readOnly} />;
+  return <SheetLiteratureView {...snapshotProps} shown={effectiveStyle(read)} readOnly={readOnly} />;
 }
 
 function Plain({ editor, readOnly }: { editor: LiteratureEditor; readOnly: boolean }) {
-  return <SheetLiteratureView json={useDocumentJson(editor)} shown={defaultEffectiveStyle()} readOnly={readOnly} />;
+  return <SheetLiteratureView {...useDocumentJson(editor)} shown={defaultEffectiveStyle()} readOnly={readOnly} />;
 }
 
 /** The list and the notes on the sheet; without an assignment the default FPZG style is used and nothing is read. */

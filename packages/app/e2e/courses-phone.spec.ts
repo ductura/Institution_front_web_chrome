@@ -18,7 +18,7 @@ for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 720 });
     await otvori(page, SCREENS.find(s => s.path === "/ustanova/kolegiji")!, "puno");
     const search = page.getByRole("searchbox", { name: "Kolegij, nastavnik ili grupa" });
-    const first = page.locator('h2[id^="kolegij-"]').first();
+    const first = page.locator('h2 [id^="kolegij-"]').first();
     await expect(first).toBeVisible();
     await search.fill("nema-takvog-kolegija");
     await expect(first).toBeHidden();

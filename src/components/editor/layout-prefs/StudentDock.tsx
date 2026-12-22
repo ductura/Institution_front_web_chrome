@@ -32,19 +32,22 @@ const marks: Record<DockPart, string> = {
  * `inSheet`: the same dock at the foot of the open bottom sheet (Daniel 13. 12.: it stays in sight, as in the package,
  * whose sheet ends above the dock). The modal sheet makes the page's dock inert, so the sheet carries its own.
  */
-export function StudentDock({ active, shown, onPick, inSheet = false, readOnly = false }: {
+export function StudentDock({ active, shown, onPick, inSheet = false, readOnly = false, newComment }: {
   /** The open part; null while the sheet shows a group without a dock button (Komentari, Asistent). */
   active: DockPart | null;
   shown: readonly PanelGroup[];
   onPick: (part: DockPart) => void;
   inSheet?: boolean;
   readOnly?: boolean;
+  newComment?: () => void;
 }) {
   const editor = useLocalEditorIfAny();
   const nav = useRef<HTMLElement>(null);
   const [typing, setTyping] = useState(false);
   useEffect(() => {
-    if (inSheet || active !== "write" || !editor || editor.isDestroyed || !navigator.maxTouchPoints) {
+    // WebKit can deliver touch events with zero reported touch points.
+    const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.("(pointer: coarse)").matches;
+    if (inSheet || active !== "write" || !editor || editor.isDestroyed || !touch) {
       setTyping(false);
       return;
     }
@@ -76,12 +79,17 @@ export function StudentDock({ active, shown, onPick, inSheet = false, readOnly =
     return group === undefined || shown.includes(group);
   });
   return <nav ref={nav} className={inSheet ? `${styles.dock} ${styles.sheetDock}` : styles.dock} aria-label={t.dock.label}
-    data-student-dock={inSheet ? "sheet" : ""}>
-    {parts.map((part) => <button key={part} type="button" aria-current={part === active ? "true" : undefined}
+    data-student-dock={inSheet ? "sheet" : ""} data-comment-dock={newComment ? "" : undefined}>
+    {parts.map((part) => newComment && part === "write" ?
+      <button key={part} type="button" data-dock="comment" onMouseDown={event => event.preventDefault()} onClick={newComment}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.75" strokeLinecap="round"><path d="M5 12h14M12 5v14" /></svg>
+        <span>Komentar</span>
+      </button> : <button key={part} type="button" aria-current={part === active ? "true" : undefined}
       data-dock={part} onClick={() => onPick(part)}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={readOnly && part === "write" ? marks.sources : marks[part]} /></svg>
-      <span>{readOnly && part === "write" ? "Čitaj" : t.dock[part]}</span>
+      <span>{newComment && part === "mentor" ? messagesHr.workspace.tabComments : readOnly && part === "write" ? "Čitaj" : t.dock[part]}</span>
     </button>)}
   </nav>;
 }

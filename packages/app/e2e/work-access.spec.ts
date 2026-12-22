@@ -3,8 +3,9 @@
 // period and pages; every other role is turned away before any read. Invented people and works only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const ANA = "0b6d7a9e-3c1f-4c2a-9d5e-1a2b3c4d5e01";
 const IVO = "0b6d7a9e-3c1f-4c2a-9d5e-1a2b3c4d5e02";
 const COURSE = { id: "5f0c2d1e-8a7b-4c6d-9e0f-112233445566", name: "Ogledni kolegij iz metodologije", academicYear: "2026/2027" };

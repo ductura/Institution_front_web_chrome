@@ -8,6 +8,7 @@ import { useReturnState } from "../../shared/return-state";
 
 import type { Base } from "../../../bases";
 import { useEnrolRoute } from "./EnrolFallback";
+import styles from "./courses.module.css";
 import { coursesText as t } from "./messages.hr";
 import { matchCourses, yearLabel } from "./model";
 
@@ -24,6 +25,7 @@ export function CourseSearch({ base, courses, onFocusCourse }: { base: Base; onF
   const shown = query.trim();
   return (
     <SearchField
+      className={styles.courseSearch}
       fill
       label={t.searchLabel}
       value={query}

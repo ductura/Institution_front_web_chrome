@@ -98,6 +98,9 @@ export function courseStudentsPort(client: () => RosterCall = () => createApi())
               workType: assignments.get(w.assignmentId)?.workType ?? null,
               status: unconfirmedWhenNotAcknowledged(workStatusOf(w.workState), facts.get(w.assignmentId)?.followUp?.get(s.studentId)),
               documentId: w.documentId,
+              // NTE-KLG-1B: only what the route gave; an absent field stays absent.
+              ...(w.lastActivityAt === undefined ? {} : { lastActivityAt: w.lastActivityAt }),
+              ...(w.graded === undefined ? {} : { graded: w.graded }),
               ...factsOf(facts.get(w.assignmentId), s.studentId),
             })),
           })),

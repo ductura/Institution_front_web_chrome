@@ -1,6 +1,6 @@
 "use client";
 
-import { TeacherDashboard, UpcomingDeadlines } from "./TeacherDashboard";
+import { NewAnnouncement, TeacherDashboard, UpcomingDeadlines } from "./TeacherDashboard";
 import list from "./CourseList.module.css";
 import { Grouped } from "../../shared/Grouped";
 import { useReturnState } from "../../shared/return-state";
@@ -9,7 +9,7 @@ import {
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
 } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import type { TeachingTeamView } from "../../../../../../src/client/teaching-team";
@@ -18,6 +18,7 @@ import { codeOutcome } from "../../../../../../src/components/teacher/kolegiji/c
 import { newAssignmentHref } from "../../../../../../src/components/teacher/links";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
+import { EnrolmentQr } from "../enrolment-qr/EnrolmentQr";
 import { courseSlot } from "../../student/home/desk";
 import { leafDate, rowClock } from "../../student/home/format";
 import { homeText } from "../../student/home/messages.hr";
@@ -30,25 +31,36 @@ import {
   type CardRole, type TaskPick,
 } from "./model";
 import { usePractice } from "./practice";
+import { groupPath } from "../group-overview/model";
 import { rosterPath } from "../n04/model";
 import { aggregatePath } from "../course-aggregate/model";
 import styles from "./AssignmentCards.module.css";
+import { RequestCountContext } from "./CourseProgress";
+import { SubmissionsPanel } from "./SubmissionsPanel";
 
 type Failure = keyof typeof t.errors;
 
 /** The role and the people of one course from the teaching-team view; null while unread or when it failed. */
-function useTeam(courseId: string): { view: TeachingTeamView | null; done: boolean } {
+type TeamChange = (view: TeachingTeamView | null) => void;
+
+function useTeam(courseId: string) {
   const [state, setState] = useState<{ view: TeachingTeamView | null; done: boolean }>({ view: null, done: false });
+  const updated = useRef(false);
+  const onTeamChange = useCallback((view: TeachingTeamView | null) => {
+    updated.current = true;
+    setState({ view, done: true });
+  }, []);
   useEffect(() => {
     let live = true;
+    updated.current = false;
     void readTeam(courseId).then((answer) => {
-      if (live) setState({ view: answer.kind === "ready" ? answer.view : null, done: true });
+      if (live && !updated.current) setState({ view: answer.kind === "ready" ? answer.view : null, done: true });
     });
     return () => {
       live = false;
     };
   }, [courseId]);
-  return state;
+  return { ...state, onTeamChange };
 }
 
 /** NAS-12: "Dorada: n otvorenih" from teacher.assignment-follow-up.get; "nedostupno" while unread or when it failed. */
@@ -90,10 +102,11 @@ export function TaskActions({ assignment }: { assignment: { readonly id: string;
   return (
     <>
     {revisions.done ? <p className="meta">{t.openRevisions(revisions.count)}</p> : null}
-    <div className="acts" role="group" aria-label={`${t.taskActions}: ${assignment.title}`}>
+    <div className={styles.management} role="group" aria-label={`${t.taskActions}: ${assignment.title}`}>
       {link(paths.submissions, t.submissions)}
       {writes ? link(paths.edit, t.edit) : null}
       {writes ? link(paths.copy, t.copy) : null}
+      {writes ? link(paths.edit + "?medurokovi=1", "Međurokovi") : null}
       {writes ? link(paths.extension, t.taskExtension) : null}
       {writes ? link(paths.merlin, t.taskMerlin) : null}
     </div>
@@ -250,8 +263,9 @@ export function courseViews(courses: readonly Pick<TeacherCourse, "assignments">
 }
 
 /** One course card (N-01): role, enrolled, code state, next deadline, the buttons and the tasks. */
-export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setting, tasks, askCode = false, head = true }: {
+export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamPanel, setting, tasks, askCode = false, head = true }: {
   course: TeacherCourse; here: string; onIssued: () => void; onRevoked: (text: string) => void; extra?: React.ReactNode; setting?: React.ReactNode;
+  teamPanel?: ((onTeamChange: TeamChange) => ReactNode) | undefined;
   /** The course's group head; the course page has the name as its h1 instead. */
   head?: boolean;
   /** The tasks with their facts (WEB-2145); without it, title and deadline only. */
@@ -262,6 +276,18 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
   const { base } = useHost();
   const team = useTeam(course.id);
   const role: CardRole = roleOf(team.view);
+  const [section, setSection] = useReturnState<"tasks" | "students" | "settings">("course:section:" + course.id, "tasks");
+  const [expanded, setExpanded] = useReturnState("course:more:" + course.id, false);
+  const students = !head && section === "students";
+  const settings = !head && section === "settings";
+  const [requestCount, setRequestCount] = useState<number>();
+  const teamRoot = useRef<HTMLDivElement>(null);
+  const groupCounts = new Map<string, number>();
+  if (students && team.view?.role === "holder") {
+    for (const { groupId } of team.view.students) {
+      if (groupId) groupCounts.set(groupId, (groupCounts.get(groupId) ?? 0) + 1);
+    }
+  }
   const [codeState, setCodeState] = useState<CodeState | null>(null);
   const [until, setUntil] = useState(() => firstValidUntil(Date.now()));
   const [untilInvalid, setUntilInvalid] = useState(false);
@@ -275,14 +301,27 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
   const next = nextDeadline(course, Date.now());
   const hasTasks = course.assignments.length > 0;
   const asked = useRef(false);
+  // A delayed reply belongs only to the uninterrupted holder role that requested it.
+  const holderEpoch = useRef(0);
   // NZ-13: only the holder issues and revokes, so only the holder reads the state of the code.
   useEffect(() => {
-    if (role !== "holder") return;
+    if (role !== "holder") {
+      setCode(null);
+      setCodeState(null);
+      setCopied(null);
+      setOpen(false);
+      setRevokeOpen(false);
+      setPick(null);
+      setFailure(null);
+      setBusy(false);
+      setUntilInvalid(false);
+      return;
+    }
     let live = true;
     void createApi()("institution.enrollment-code-state.get", { params: { courseId: course.id }, query: undefined, body: undefined })
       .catch(() => ({ ok: false, status: 0, code: "unexpected" }) as const)
       .then((answer) => { if (live) setCodeState((now) => now ?? codeStateOf(answer, Date.now())); });
-    return () => { live = false; };
+    return () => { live = false; holderEpoch.current++; };
   }, [role, course.id]);
   useEffect(() => {
     if (!askCode || asked.current || role !== "holder") return;
@@ -301,7 +340,8 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
 
   async function issue() {
     const chosen = chosenInstant(until, Date.now());
-    if (busy) return;
+    if (busy || role !== "holder") return;
+    const epoch = holderEpoch.current;
     if (!chosen.ok) return setUntilInvalid(true);
     const validUntil = chosen.instant;
     setBusy(true);
@@ -309,6 +349,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
     const answer = await createApi()("institution.enrollment-code.post", {
       params: { courseId: course.id }, query: undefined, body: { validUntil },
     }).catch(() => ({ ok: false, status: 0, code: "unexpected" }) as const);
+    if (holderEpoch.current !== epoch) return;
     setBusy(false);
     const outcome = codeOutcome(answer);
     if (outcome.kind === "signedOut") return goToSignIn(here);
@@ -326,12 +367,14 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
   }
 
   async function revoke() {
-    if (busy) return;
+    if (busy || role !== "holder") return;
+    const epoch = holderEpoch.current;
     setBusy(true);
     setFailure(null);
     const answer = await createApi()("institution.enrollment-code-revocation.post", {
       params: { courseId: course.id }, query: undefined, body: {},
     }).catch(() => ({ ok: false, status: 0, code: "unexpected" }) as const);
+    if (holderEpoch.current !== epoch) return;
     setBusy(false);
     const result = revocationOf(answer);
     if (result === "signedOut") return goToSignIn(here);
@@ -348,7 +391,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
   }
 
   async function copy() {
-    if (code === null) return;
+    if (code === null || role !== "holder") return;
     try {
       await navigator.clipboard.writeText(code);
       setCopied("done");
@@ -374,11 +417,12 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
             : <Field name={t.nextDeadline}>{next ? dueText(next.dueAt) : t.noDeadline}</Field>}
         </div>
       )}
-      {code ? (
+      {role === "holder" && code ? (
         <>
           <p className={styles.code} aria-label={t.codeLabel}>{code}</p>
           <p className="meta">{t.codeOnce}</p>
           <p className="meta">{t.codeHowTo}</p>
+          <EnrolmentQr code={code} />
           <div className="acts">
             <button type="button" className={small} onClick={() => void copy()}>{t.copyCode}</button>
           </div>
@@ -389,52 +433,93 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
         <>
           <div className="acts">
             <a className={small} href={link(rosterPath(course.id))}>{t.studentList}</a>
-            {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
+            {role === "holder" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
             <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
           </div>
           {tasks ?? <CardTasks course={course} />}
         </>
       ) : (
-        <div className={styles.columns}>
-          <section className={styles.assignments}>
-            <div className={styles.between}>
-              <h2>{t.tasks} <span>{course.assignments.length}</span></h2>
-              {role !== "collaborator" && <a className={styles.add} href={link(newAssignmentHref(course.id))}>{t.addTask}</a>}
-            </div>
-            {hasTasks ? (tasks ?? <CardTasks course={course} />) : <p>{t.noTasks}</p>}
-            <a className={styles.entry} href={link(rosterPath(course.id))}>
-              <span>{t.studentList}<small>{unknown(team.done ? enrolledText(team.view) : null)}</small></span>
-            </a>
-            <a className={styles.entry} aria-label={t.overview} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
-          </section>
-          <section className={styles.settings}>
-            <div className={styles.between}><h2>Postavke</h2></div>
-            <a className={styles.entry} href={link("/nastavnik/kolegiji-i-kodovi")}>
-              <span>{t.codeField}<small>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</small></span>
-            </a>
-            {setting}
-            <div className={styles.detailMeta}>
-              <Field name={t.role}>{unknown(roleText)}</Field>
-              {hasTasks && <Field name={t.nextDeadline}>{next ? dueText(next.dueAt) : t.noDeadline}</Field>}
-            </div>
-          </section>
-        </div>
+        <>
+          <div className={styles.switcher} role="group" aria-label="Prikaz kolegija">
+            {([["tasks", t.tasks], ["students", "Studenti"], ["settings", "Postavke"]] as const).map(([key, title]) =>
+              <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{title}</button>)}
+          </div>
+          <div className={styles.columns}>
+            <section className={styles.assignments} hidden={section !== "tasks"}>
+              <div className={styles.between}>
+                <h2>{t.tasks} <span>{course.assignments.length}</span></h2>
+                {role === "holder" && <a className={styles.add} href={link(newAssignmentHref(course.id))}>{t.addTask}</a>}
+              </div>
+              <RequestCountContext.Provider value={setRequestCount}>
+                {hasTasks ? (tasks ?? <CardTasks course={course} />) : <p>{t.noTasks}</p>}
+              </RequestCountContext.Provider>
+            </section>
+            <section hidden={settings}>
+              {students ? <>
+                <div className={styles.between}>
+                  <h2>Studenti{team.view?.role === "holder" && <> <span>{team.view.students.length}</span></>}</h2>
+                  {role === "holder" && <NewAnnouncement courses={[course]} />}
+                </div>
+                <a className={styles.entry} href={link(rosterPath(course.id))}>
+                  <span>Popis studenata i objave
+                    {role !== "holder" && <small>{team.done ? unknown(enrolledText(team.view)) : t.loading}</small>}</span>
+                </a>
+              </> : !settings && <SubmissionsPanel key={course.id} course={course} team={team.view} requests={requestCount}
+                onRequests={() => setPick("extension")} />}
+            </section>
+            {students && <section>
+              <div className={styles.between}><h2>Grupe {team.view && <span>{team.view.groups.length}</span>}</h2>
+                {teamPanel && <button className="btn secondary small" type="button" onClick={() => {
+                  const toggle = teamRoot.current?.querySelector<HTMLButtonElement>("button[aria-expanded]");
+                  if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+                  toggle?.focus();
+                  toggle?.scrollIntoView?.({ block: "start" });
+                }}>Uredi grupe i tim</button>}
+              </div>
+              {!team.done ? <p role="status">Učitavanje grupa…</p> : !team.view ? <p>Grupe nisu dostupne.</p>
+                : team.view.groups.length === 0 ? <p>Nema grupa za prikaz.</p> : team.view.groups.map(group => {
+                  const n = "students" in group ? group.students.length : groupCounts.get(group.id) ?? 0;
+                  return n === 0 ? <p className={styles.emptyGroup} key={group.id}>{group.name} <small>Bez studenata</small></p> :
+                    <a className={styles.entry} key={group.id} href={link(groupPath(course.id, group.name))}>
+                      <span className={styles.groupLine}>{group.name}<small>{hrCount(n, [t.students.one, t.students.few, t.students.many])}</small></span>
+                    </a>;
+                })}
+            </section>}
+            <section className={styles.settings} hidden={!settings}>
+              <div className={styles.between}><h2>Pravila kolegija</h2></div>
+              {setting}
+            </section>
+            <section className={styles.access} hidden={!students && !settings && !expanded}>
+              {settings && <div className={styles.between}><h2>Pristup</h2></div>}
+              <a className={styles.entry} href={link("/nastavnik/kolegiji-i-kodovi")}>
+                <span>{t.codeField}<small>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</small></span>
+              </a>
+              <div className={styles.detailMeta}>
+                <Field name={t.role}>{unknown(roleText)}</Field>
+                {hasTasks && !students && <Field name={t.nextDeadline}>{next ? dueText(next.dueAt) : t.noDeadline}</Field>}
+              </div>
+            </section>
+          </div>
+        </>
       )}
-      {/* Daniel 9. 12.: the three daily entries stay in sight; the rest of the course opens on demand. */}
-      <details className={styles.more}>
-        <summary aria-label={`${t.more}, ${course.name}`}>{t.more}</summary>
+      {/* A single team editor survives switching sections, including any unsaved selection. */}
+      <details className={styles.more} open={expanded || students || settings}
+        onToggle={event => { if (!students && !settings) setExpanded(event.currentTarget.open); }}>
+        <summary hidden={students || settings} aria-label={`${t.more}, ${course.name}`}>{t.more}</summary>
+        {teamPanel && !head && <div ref={teamRoot} className={styles.extras}>{teamPanel(team.onTeamChange)}</div>}
         <div className="acts">
-          {role === "holder" && hasTasks
+          {!head && !students && <a className={small} href={link(rosterPath(course.id))}>{t.studentList}</a>}
+          {role === "holder" && !students && hasTasks
             ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
-          {role === "holder" && hasTasks
+          {role === "holder" && !students && hasTasks
             ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
           {role === "holder" ? <button type="button" className={small} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
           {role === "holder" && canRevoke(codeState ?? { kind: "unknown" })
             ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
         </div>
-        {extra ? <div className={styles.extras}>{extra}</div> : null}
+        {extra ? <div hidden={students} className={styles.extras}>{extra}</div> : null}
       </details>
-      <Dialog open={open} title={t.dialogTitle} onClose={close} dismissible={!busy}
+      <Dialog open={role === "holder" && open} title={t.dialogTitle} onClose={close} dismissible={!busy}
         error={failure ? t.errors[failure] : undefined}
         actions={<>
           <Button busy={busy} onClick={() => void issue()}>{busy ? t.issuing : t.issue}</Button>
@@ -445,7 +530,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
           error={untilInvalid ? t.validUntilInvalid : undefined}
           onChange={(event) => { setUntil(event.target.value); setUntilInvalid(false); }} />
       </Dialog>
-      <Dialog open={revokeOpen} title={t.revokeTitle} onClose={() => { if (!busy) { setRevokeOpen(false); setFailure(null); } }} dismissible={!busy}
+      <Dialog open={role === "holder" && revokeOpen} title={t.revokeTitle} onClose={() => { if (!busy) { setRevokeOpen(false); setFailure(null); } }} dismissible={!busy}
         error={failure && revokeOpen ? (failure === "forbidden" ? t.revokeErrors.forbidden : t.revokeErrors.unavailable) : undefined}
         actions={<>
           <Button busy={busy} onClick={() => void revoke()}>{busy ? t.revoking : t.revokeCode}</Button>
@@ -453,14 +538,15 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
         </>}>
         <p className="note">{t.revokeLead}</p>
       </Dialog>
-      <TaskPicker course={course} pick={pick} onClose={() => setPick(null)} />
+      <TaskPicker course={course} pick={role === "holder" ? pick : null} onClose={() => setPick(null)} />
     </section>
     </CardRoleContext.Provider>
   );
 }
 
 /** The cards of N-01, or the empty state; the toast region lives here. */
-export function AssignmentCards({ courses, here, extra, setting, tasks, head = true }: {
+export function AssignmentCards({ courses, here, extra, teamPanel, setting, tasks, head = true }: {
+  teamPanel?: (course: TeacherCourse, onTeamChange: TeamChange) => ReactNode;
   courses: readonly TeacherCourse[]; here: string; extra?: (course: TeacherCourse) => React.ReactNode;
   setting?: (course: TeacherCourse) => React.ReactNode;
   tasks?: (course: TeacherCourse) => React.ReactNode; head?: boolean;
@@ -481,6 +567,7 @@ export function AssignmentCards({ courses, here, extra, setting, tasks, head = t
     <>
       {courses.map((course) => (
         <AssignmentCard key={course.id} course={course} here={here} onIssued={() => show(t.issued)} onRevoked={(text) => show(text)} extra={extra?.(course)}
+          teamPanel={teamPanel ? change => teamPanel(course, change) : undefined}
           setting={setting?.(course)} tasks={tasks?.(course)} askCode={askCode === course.id} head={head} />
       ))}
       <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.toastLabel} closeLabel={t.toastClose} />

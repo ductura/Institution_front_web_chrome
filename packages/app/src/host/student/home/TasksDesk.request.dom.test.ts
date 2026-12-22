@@ -45,6 +45,15 @@ describe("the desk row's request (NF-S-PRODULJ-WEB)", () => {
       document.body.innerHTML = "";
     }
   });
+  it("asks for a late submission once the deadline has passed, also when the work's state is not known (ARH-E1)", async () => {
+    for (const unknown of [false, true]) {
+      const host = await mount({ ...row("rad"), dueAt: "2026-11-01T22:59:00.000Z", unknown } as TaskRow);
+      expect(host.querySelector('[data-testid="produljenje-panel"]')?.getAttribute("data-kind")).toBe("late_exception");
+      act(() => root?.unmount());
+      root = undefined;
+      document.body.innerHTML = "";
+    }
+  });
   it("says the state is not known instead of „not started”, and never late, when the states read failed (DIZ-ZADACI-STATUS)", async () => {
     const host = await mount({ ...row("zadatak"), dueAt: "2026-11-01T22:59:00.000Z", unknown: true } as TaskRow);
     expect(host.textContent).toContain("Stanje rada trenutno nije poznato");

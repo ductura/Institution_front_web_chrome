@@ -6,12 +6,13 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { me } from "./fixtures/me";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c60";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d50";
 const CONV = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
 const SCOPE = "d".repeat(64);
-const TAG = "izmisljena-oznaka-prijave-0010";
+const TAG = "f".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const ANSWER = "Ogledni odgovor: rečenica je jasna, zarez nakon uvoda nije potreban.";
 
@@ -37,7 +38,7 @@ async function server(page: Page, notice: unknown, replies: Reply[]): Promise<Se
   const state: Server = { requests: [], replies };
   const recorded: { seq: number; role: string; content: string }[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

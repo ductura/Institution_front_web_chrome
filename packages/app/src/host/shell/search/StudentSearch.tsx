@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CommandPalette, RailArt, usePaletteShortcut } from "@ductura/ui";
+import { CommandPalette, RailArt } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api";
 import { readMyAssignments, type MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { contractInbox, readAnnouncementInbox, readInbox, readMentorshipInbox, readQuestionnaireInbox, type InboxItem, type InboxRead, type InboxTransport } from "../notifications/inbox";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
 import { lastIsWithdrawal } from "../../student/submission/history/model";
+import { ariaKeyshortcuts } from "../shortcuts/shell-shortcuts";
+import { useRegion } from "../../settings/region/use-region";
+import { useShellShortcut, useShortcutSettings } from "../shortcuts/use-shortcut-settings";
 import { targetRoleItem } from "./role-target";
+import type { Stamp } from "../../settings/region/region";
 import { searchIndex, type SearchIndex } from "./search-model";
 import { searchText } from "./messages.hr";
 import styles from "./StudentSearch.module.css";
@@ -55,7 +59,7 @@ async function withdrawnOf(items: readonly InboxItem[], history: (() => HistoryC
   return new Set(found.filter((id): id is string => id !== null));
 }
 
-async function readStudent(source: SearchReads): Promise<SearchIndex> {
+async function readStudent(source: SearchReads, stamp: Stamp): Promise<SearchIndex> {
   const unavailable = (): InboxRead => ({ kind: "unavailable" });
   const [assignments, works, ...pages] = await Promise.all([
     source.assignments(),
@@ -70,23 +74,43 @@ async function readStudent(source: SearchReads): Promise<SearchIndex> {
     .filter((n) => n.archivedAt === null)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const withdrawn = await withdrawnOf(notifications, source.history);
-  return searchIndex({ courses: assignments.courses, notifications, withdrawn, works }, Date.now());
+  return searchIndex({ courses: assignments.courses, notifications, withdrawn, works }, Date.now(), stamp);
 }
 
 type Props = {
+  searchHandle?: Ref<() => void>;
   navigate: (to: string) => void;
   pages?: readonly { href: string; label: string }[];
   role?: "teacher" | "admin" | "operator" | "student";
   reads?: SearchReads;
 };
 
+export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
+  const { settings: shortcutSettings } = useShortcutSettings();
+  return (
+    <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts={ariaKeyshortcuts("palette", shortcutSettings)}
+        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
+          // A pointer click need not focus a button. Give Dialog the right return target.
+          event.currentTarget.focus({ preventScroll: true });
+          onOpen();
+        }}>
+        <RailArt name="search" className={styles.art} />
+        <span className={styles.label} aria-hidden="true">{searchText.button}</span>
+      </button>
+  );
+}
+
 /** The shell remounts this palette when the person or role changes. The editor has its own shortcuts. */
-export function StudentSearch({ navigate, reads, pages, role = "student" }: Props) {
+export function StudentSearch({ searchHandle, navigate, reads, pages, role = "student" }: Props) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<Status>({ kind: "idle" });
   const busy = useRef(false);
+  // The index is read once per opening, so it takes the region as it is then (a later change shows from the next reading).
+  const regionNow = useRegion("hr");
+  const region = useRef(regionNow);
+  region.current = regionNow;
   const show = useCallback((next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -98,14 +122,16 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
     setPeople({ kind: "idle" });
     setStatus({ kind: "loading" });
     const data = role === "student"
-      ? readStudent(reads ?? contractReads())
-      : import("./role-items").then(m => m.readRoleItems(role));
+      ? readStudent(reads ?? contractReads(), region.current)
+      : import("./role-items").then(m => m.readRoleItems(role, region.current));
     void data.then(
       result => setStatus({ kind: "ready", data: result }),
       () => setStatus({ kind: "unavailable" }),
     ).finally(() => { busy.current = false; });
   }, [role, reads, status.kind]);
-  usePaletteShortcut(useCallback(() => show(!open), [show, open]));
+  // POST-WEB-PRECACI-LOGIKA: the shortcut follows the person's settings (off, layout) the moment they are saved.
+  useShellShortcut("palette", useCallback(() => show(!open), [show, open]));
+  useImperativeHandle(searchHandle, () => () => show(true), [show]);
 
   // Delay rosters until there is a real query. Read them only once per search.
   const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
@@ -144,16 +170,8 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
 
   return (
     <>
-      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
-          // A pointer click need not focus a button. Give Dialog the right return target.
-          event.currentTarget.focus({ preventScroll: true });
-          show(true);
-        }}>
-        <RailArt name="search" className={styles.art} />
-        <span className={styles.label} aria-hidden="true">{searchText.button}</span>
-      </button>
-      <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
+      {!searchHandle && <SearchTrigger onOpen={() => show(true)} />}
+      <CommandPalette contentClassName={role === "teacher" ? styles.teacherSearch : undefined} open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
         placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
           const route = index.routes.get(id);

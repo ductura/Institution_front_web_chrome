@@ -158,6 +158,8 @@ export type EvidenceSnapshot = SaverSnapshot & {
    * shown state is SYNCED. The status bar reads this, never the state alone.
    */
   receiptVerified: boolean;
+  /** A send went unanswered and the current text is still in the local journal. Display only. */
+  awaitingReply?: true;
   /**
    * The server refused the last row and nothing sends it again by itself
    * (3d-2c2 §3): a refusal for good (`meta.refusedLocalSeq`), or a 426 or an
@@ -222,6 +224,8 @@ export class EvidenceSession {
    * are left as they are, so nothing is lost or sent twice.
    */
   private stepOffline = false;
+  private unansweredId: string | undefined;
+  private waitingSeq: number | null = null;
   private seq = 0;
   private gen = 0;
   private cleanGen = 0;
@@ -296,7 +300,9 @@ export class EvidenceSession {
     const submitted = this.closedBy === "submission" || this.work?.submitted === true;
     const stopped = !this.closedBy && this.stopped !== null;
     const state = this.state();
-    return { state, receiptVerified: this.syncedHere && state === "SYNCED", failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
+    const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
+      !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
+    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED", failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
   /** Read only; see `EvidenceSnapshot.unconfirmed`. */
@@ -835,10 +841,12 @@ export class EvidenceSession {
         result = await this.runner.step(this.id);
       } catch {
         this.syncing = false;
+        this.unansweredId = undefined;
         await this.refresh();
         return;
       }
       this.syncing = false;
+      if (result.kind !== "waiting") this.unansweredId = result.kind === "sent" ? result.unansweredId : undefined;
       this.manualOnly = result.kind === "needs_retry";
       if (result.kind === "sent" && result.state === "SYNCED") this.syncedHere = true;
       const contents = await this.refresh();
@@ -873,9 +881,16 @@ export class EvidenceSession {
   }
 
   private async refresh(): Promise<Contents | null> {
+    this.waitingSeq = null;
     try {
       const contents = await this.readJournal();
       if (contents.meta) {
+        // Tie the displayed reason to the held transaction and our exact snapshot.
+        const held = contents.meta.awaitingReceipt;
+        if (held && held.clientTransactionId === this.unansweredId && contents.snapshot && contents.meta.localSeq === this.seq &&
+            contents.pending.some(row => row.localSeq === held.localSeq && row.tx.clientTransactionId === this.unansweredId)) {
+          this.waitingSeq = this.seq;
+        }
         this.stored = contents.meta.state;
         this.refused = contents.meta.refusedLocalSeq !== undefined;
         this.owed = contents.pending.length;

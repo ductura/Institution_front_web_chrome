@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Dialog, Select, TextArea } from "@ductura/ui";
+import { Button, Card, Select, TextArea } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -166,7 +167,7 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
               error={errorOf("general")} onChange={(e) => setDraft({ ...draft, general: e.target.value })} />
             <p><Button type="submit" busy={busy} disabled={busy || stale}>{busy ? t.work.sending : work.moderated ? m.submit : t.work.send}</Button></p>
           </form>
-          <Dialog open={confirming} title={work.moderated ? m.confirm : t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
+          <StudentConfirmation open={confirming} title={work.moderated ? m.confirm : t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
             actions={(
               <>
                 <Button tone="quiet" disabled={busy} onClick={() => setConfirming(false)}>{t.work.confirmNo}</Button>
@@ -174,7 +175,7 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
               </>
             )}>
             <p>{work.moderated ? m.confirmBody : t.work.confirmBody}</p>
-          </Dialog>
+          </StudentConfirmation>
         </Card>
       )}
     </>

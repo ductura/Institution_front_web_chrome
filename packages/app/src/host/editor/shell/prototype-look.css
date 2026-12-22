@@ -153,6 +153,8 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="comment"], [data-tool="comment"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/comment.svg"); mask-image: url("./tool-icons/comment.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="hole"], [data-tool="hole"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/hole.svg"); mask-image: url("./tool-icons/hole.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="focus"], [data-tool="focus"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/focus.svg"); mask-image: url("./tool-icons/focus.svg"); }
+/* ED-OGL-15: in focus mode the same button leaves it, with the sample's Minimize (workspace.js:99). */
+:root[data-editor-look] [data-editor-chrome] [data-tool="focus"][data-focus-on]::before { -webkit-mask-image: url("./tool-icons/focus-exit.svg"); mask-image: url("./tool-icons/focus-exit.svg"); }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
@@ -413,6 +415,8 @@
 /* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
 [data-editor-look] .sheet[data-paged] > #fnlist { order: 3; }
 [data-editor-look] .sheet[data-paged] > #bib { order: 3; }
+/* ED-PAPIR-WORD: "Dodaj poglavlje" is the sample's #tail, at the end of the work, never above the title. */
+[data-editor-look] .sheet[data-paged] > [data-chapter-tail] { order: 4; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
@@ -422,6 +426,10 @@
 }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h2 { font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.17); font-weight: 700; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h3 { font-family: var(--pg-font); font-size: var(--pg-fs); font-weight: 700; line-height: inherit; }
+/* ED-PAPIR-WORD: Word's heading styles keep 12 pt before and 6 pt after (--pg-after is 6 pt on this page); the pagination
+   measures the margins with the block, so a heading moved to the next page takes its space with it. */
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror :is(h1, h2, h3) { margin: calc(var(--pg-after) * 2) 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror > :is(h1, h2, h3):first-child { margin-top: 0; }
 [data-editor-look] .sheet[data-paged] #bib, [data-editor-look] .sheet[data-paged] #fnlist { font-family: var(--pg-font); }
 
 /* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens. The title stays
@@ -641,6 +649,13 @@
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > span { display: block; }
 /* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
 :root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(calc(100vh / var(--editor-scale, 1)) - 16px); }
+/* In the drawer the sheet is part of the panel: no frame of its own, the drawer's full width, and the drawer scrolls it. */
+:root[data-editor-look] dialog[data-drawer-side="left"] [role="dialog"]:has(> [data-chapter-sheet]) {
+  inline-size: 100%; min-inline-size: 0; max-inline-size: none; max-block-size: none; overflow: visible; padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+}
+:root[data-editor-look] dialog[data-drawer-side="left"] [data-chapter-sheet] { inline-size: 100%; min-inline-size: 0; }
+:root[data-editor-look] dialog[data-drawer-side="left"] [data-chapter-sheet] > p:first-child { position: static; margin: 0 0 4px; padding-inline: 9px; background: none; }
 
 /* Editor dorada, part 2 (light theme): the paper, the canvas and the edges were nearly one colour (sheet on canvas 1.08:1,
    lines 1.25 to 1.5:1). Only the editor: the canvas is darker and the bars' and cards' lines reach 3:1 on the chrome. The
@@ -696,7 +711,11 @@
   display: flex; align-items: center; gap: 11px; min-block-size: 63px; box-sizing: border-box; margin: -14px -10px 0; padding: 10px 14px 10px 15px;
   border-bottom: 1px solid var(--rule-2); color: inherit; text-decoration: none;
 }
-:root[data-editor-look] a[data-rail-faculty]:hover { background: var(--hover); }
+:root[data-editor-look] a[data-rail-faculty]:hover, :root[data-editor-look] button[data-rail-faculty]:hover { background: var(--hover); }
+/* Sample `.institution` is a button ("Moji radovi i novi rad"): no native button chrome, the card's own line only. */
+:root[data-editor-look] button[data-rail-faculty] {
+  inline-size: calc(100% + 20px); border-width: 0 0 1px; background: none; font: inherit; text-align: start; cursor: pointer;
+}
 :root[data-editor-look] [data-rail-crest] {
   flex: none; display: grid; place-items: center; inline-size: 34px; block-size: 34px; border-radius: 9px; background: var(--well);
 }
@@ -894,6 +913,7 @@
   :root[data-editor-look] aside:has(> div > [data-rail-scroll])::before { display: none; }
   :root[data-editor-look] aside [data-rail-scroll] { padding: 0 var(--student-rail-pad) 8px; }
   :root[data-editor-look] aside [data-rail-faculty] { margin: 0; padding: 7px 3px; }
+  :root[data-editor-look] aside button[data-rail-faculty] { inline-size: 100%; }
   :root[data-editor-look] aside [data-rail-faculty] [data-rail-crest] {
     border-color: color-mix(in srgb, var(--accent) 28%, transparent);
     background: color-mix(in srgb, var(--accent) 9%, var(--chrome));
@@ -907,6 +927,11 @@
   :root[data-editor-look] aside button[data-rail-foot]:hover { background: var(--hover); }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 12px; padding-block: 23px 19px; }
   :root[data-editor-look] aside [data-rail-foot] [data-foot-words] { font-size: .815rem; }
+  /* ED-LIJEVO-PODNOZJE: the sample's `.goal`: a rounded button inside the rail's padding, line-height 1.28, weight 500, the meter's track the rule. */
+  :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) {
+    inline-size: auto; margin-inline: var(--student-rail-pad); padding-inline: 5px; border-radius: 8px; line-height: 1.28; font-weight: 500;
+  }
+  :root[data-editor-look] aside [data-rail-foot] [data-foot-meter] { background: var(--rule); }
   :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0 0 0 4px; }
 }
 @media (min-width: 1091px) and (max-height: 820px) {
@@ -914,4 +939,38 @@
   :root[data-editor-look] aside [data-rail-sections] { margin-top: 11px; padding-top: 10px; }
   :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }
+}
+/* Match the manuscript on screen without changing the faculty's A4 metrics or print rules. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > article.sheet[data-pages="a4"][data-sheet-theme] {
+    --sheet: var(--work-paper);
+    --ink: var(--work-ink);
+    background-color: var(--sheet);
+    color: var(--ink);
+  }
+}
+
+/* Only v5 emits data-align. Its stored paragraph settings take precedence
+   over the reading defaults and the A4 margin shorthand. One step is 360 twips. */
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="left"] { text-align: left; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="center"] { text-align: center; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="right"] { text-align: right; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align="justify"] { text-align: justify; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="1"] { --paragraph-step: 1; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="2"] { --paragraph-step: 2; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="3"] { --paragraph-step: 3; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="4"] { --paragraph-step: 4; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-indent] {
+  margin-inline-start: min(32%, calc(1.5em * var(--paragraph-step)));
+}
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-align][data-indent] {
+  margin-inline-start: calc(var(--pg-w) * 0.635 / 21 * var(--paragraph-step));
+}
+
+/* Top-level draft paragraphs match the sample's manual hyphenation on screen.
+   Keep nested content, paged sheets and printed output unchanged. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > [data-sheet-theme]:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not([data-submitted-text] *, [data-submitted-editor] *) {
+    hyphens: manual;
+  }
 }

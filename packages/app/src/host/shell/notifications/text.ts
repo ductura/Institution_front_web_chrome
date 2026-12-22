@@ -1,6 +1,6 @@
 import type { NotificationBellLabels } from "@ductura/ui";
 
-import type { AnyInboxKind } from "./inbox";
+import type { AnyInboxKind, DigestGroup } from "./inbox";
 
 /**
  * What a teacher is told (NF-N-OBAV-WEB). Plain lines: no ranking, no colour, no claim about behaviour or time (PRODUCT §5).
@@ -34,7 +34,7 @@ export const teacherSettings = {
  * component: the catalogue sections are other lanes'. The contract's item has
  * no title of the assignment, so a line names only what happened.
  */
-export const notificationKindText: Record<AnyInboxKind, string> = {
+export const notificationKindText: Record<Exclude<AnyInboxKind, "notification_digest">, string> = {
   assignment_version: "Nova verzija zadatka",
   deadline_reminder: "Podsjetnik na rok zadatka",
   comment_posted: "Novi komentar uz rad",
@@ -43,8 +43,13 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   questionnaire_opened: "Otvoren je novi upitnik",
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
   course_announcement: "Nova obavijest kolegija",
+  retention_warning: "Rok čuvanja rada uskoro istječe",
+  conversation_message: "Nova poruka u razgovoru",
   ...teacherKindText,
 };
+
+/** NF-S-ARHIVA-WEB: the retention warning with its day; the line leads to "Moja arhiva", where the work can be exported. */
+export const retentionWarningLine = (day: string): string => `Rad se briše ${day} po roku čuvanja. Izvezite ga iz arhive.`;
 
 /** A recorded submission whose latest state is a withdrawal: the line must not claim it is recorded. */
 export const submissionWithdrawnText = "Predaja je povučena";
@@ -74,7 +79,7 @@ export const bellLabels: NotificationBellLabels = {
   settings: "Postavke obavijesti",
   kindFilter: "Vrsta obavijesti",
   kindAll: "Sve",
-  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo" },
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo", message: "Poruke" },
   count: (n) => (n % 10 === 1 && n % 100 !== 11 ? `${n} obavijest` : `${n} obavijesti`),
   showRest: (n) => `Prikaži još ${n}`,
   hideRest: "Sakrij",
@@ -101,7 +106,38 @@ export const bellLabels: NotificationBellLabels = {
   hiddenCount: (n) => `Arhivirano: ${n}`,
   archived: "Premješteno u arhivu.",
   undo: "Poništi",
+  messagesPlace: "Poruke",
 };
 
 /** P-2: with the assignment known, the line names it and its deadline; no pressure, no claim about behaviour. */
 export const deadlineReminderLine = "Rok za zadatak {title}: {due}";
+
+/** POST-WEB-SAZETAK: the summary and its lists. */
+export const digestGroupText: Record<DigestGroup, string> = {
+  rokovi: "Rokovi", komentari: "Komentari", predaje: "Predaje", poruke: "Poruke",
+  mentorstvo: "Mentorstvo", ustanova: "Ustanova", sustav: "Sustav",
+};
+
+/** The whole summary as one sentence group, so a screen reader reads it as one: heading, day, then every group with something unread. */
+export function digestLine(frequency: "daily" | "weekly", day: string, counts: readonly (readonly [DigestGroup, number])[]): string {
+  const unread = counts.filter(([, count]) => count > 0).map(([group, count]) => `${digestGroupText[group]}: ${count}`);
+  const head = `${frequency === "daily" ? "Dnevni" : "Tjedni"} sažetak od ${day}`;
+  return unread.length === 0 ? `${head} Nema nepročitanih obavijesti.` : `${head} Nepročitano: ${unread.join(", ")}.`;
+}
+
+export const digestLinkText = (group: DigestGroup, count: number): string => `${digestGroupText[group]}: ${count}`;
+export const digestLinksLabel = "Popisi iz sažetka";
+
+export const digestSettingsText = {
+  heading: "Sažetak obavijesti",
+  hint: "Dnevni ili tjedni pregled broja nepročitanih obavijesti po skupinama.",
+  frequency: "Učestalost sažetka",
+  frequencies: { off: "Isključeno", daily: "Dnevno", weekly: "Tjedno" },
+  hour: "Sat slanja sažetka",
+  loading: "Postavke sažetka još nisu učitane.",
+  signedOut: "Prijavite se ponovno kako biste promijenili postavku.",
+  failed: "Promjena nije spremljena. Pokušajte ponovno.",
+  refused: "Ova vrijednost nije prihvaćena.",
+  saving: "Spremam postavku sažetka",
+  saved: "Postavka sažetka je spremljena.",
+} as const;

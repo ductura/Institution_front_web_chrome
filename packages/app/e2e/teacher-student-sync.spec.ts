@@ -18,9 +18,15 @@ const replyId = "00000000-0000-4000-8000-0000000000a2";
 const question = "Možete li navesti primjer na kraju odlomka?";
 const answer = "Dodat ću primjer gradskog vrta.";
 
-function institution() {
+const followUp = "Navedite i kako se vrt navodnjava.";
+const studentQuestion = "Trebam li ovdje dodati primjer?";
+const mentorAnswer = "Da, navedite jedan primjer.";
+
+function institution(author: "teacher" | "student" = "teacher") {
+  const responder = author === "teacher" ? "student" : "teacher";
+  let confirmed = false;
   const server = generatedServer("puno");
-  let posted: { body: string; anchor: unknown; revision: number } | undefined;
+  let posted: { body: string; anchor: unknown; revision?: number } | undefined;
   let reply: { body: string } | undefined;
 
   return async (page: Page, role: "teacher" | "student") => {
@@ -29,22 +35,33 @@ function institution() {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (req.method() === "POST" && path === "/api/v1/comments/create") {
-        expect(role).toBe("teacher");
+        expect(role).toBe(author);
         expect(posted).toBeUndefined();
         const input = req.postDataJSON();
         expect(input).toMatchObject({
-          documentId: DOKUMENT_T1, revision: REVIZIJA_T1, body: question,
+          documentId: DOKUMENT_T1, body: author === "teacher" ? question : studentQuestion,
           anchor: { nodeId: paragraph.id, quote },
         });
+        // Only the teacher posts against a named revision. Student questions
+        // refer to the current text and carry their anchor without a revision.
+        if (author === "teacher") expect(input.revision).toBe(REVIZIJA_T1);
+        else expect(input).not.toHaveProperty("revision");
         posted = input;
         return route.fulfill({ json: { id: threadId } });
       }
       if (req.method() === "POST" && path === "/api/v1/comments/reply") {
-        expect(role).toBe("student");
+        if (author === "teacher" && role === "teacher") {
+          expect(reply).toBeDefined();
+          expect(confirmed).toBe(false);
+          expect(req.postDataJSON()).toMatchObject({ threadId, body: followUp });
+          confirmed = true;
+          return route.fulfill({ json: { id: "00000000-0000-4000-8000-0000000000a3" } });
+        }
+        expect(role).toBe(responder);
         expect(posted).toBeDefined();
         expect(reply).toBeUndefined();
         const input = req.postDataJSON();
-        expect(input).toMatchObject({ threadId, body: answer });
+        expect(input).toMatchObject({ threadId, body: responder === "student" ? answer : mentorAnswer });
         reply = input;
         return route.fulfill({ json: { id: replyId } });
       }
@@ -53,12 +70,17 @@ function institution() {
         if (!posted) return route.fulfill({ json: { comments: [] } });
         const common = { threadId, state: reply ? "answered" : "open", revision: posted.revision, deletedWindow: null };
         const comments = [{
-          ...common, position: 1, commentId: threadId, authorRole: "teacher", isOwn: role === "teacher",
+          ...common, position: 1, commentId: threadId, authorRole: author, isOwn: role === author,
           body: posted.body, anchor: posted.anchor, createdWindow: "2026-11-04T10:00:00.000Z",
         }];
         if (reply) comments.push({
-          ...common, position: 2, commentId: replyId, authorRole: "student", isOwn: role === "student",
+          ...common, position: 2, commentId: replyId, authorRole: responder, isOwn: role === responder,
           body: reply.body, anchor: null, createdWindow: "2026-11-04T10:05:00.000Z",
+        });
+        if (confirmed) comments.push({
+          ...common, position: 3, commentId: "00000000-0000-4000-8000-0000000000a3",
+          authorRole: "teacher", isOwn: role === "teacher", body: followUp,
+          anchor: null, createdWindow: "2026-11-04T10:10:00.000Z",
         });
         return route.fulfill({ json: { comments } });
       }
@@ -67,7 +89,7 @@ function institution() {
       // The current institution also includes these optional profile fields.
       // The teacher access check reads this response through the strict API client.
       if (path === "/api/v1/me") {
-        return route.fulfill({ json: { ...JSON.parse(result.body!), unit: null, mentorshipEligible: false } });
+        return route.fulfill({ json: { ...JSON.parse(result.body!), unit: null, mentorshipEligible: false, operator: false, appAdmin: false } });
       }
       // The generated open and live vectors normally have different sample texts.
       if (path === "/api/v1/evidence/open") {
@@ -82,14 +104,18 @@ function institution() {
   };
 }
 
-for (const mobile of [false, true]) {
-test(`an anchored teacher comment and the student's reply reach both open workspaces without a reload (${mobile ? "phone" : "desktop"})`, async ({
+for (const layout of ["desktop", "phone", "both phones"] as const) {
+const mobile = layout !== "desktop";
+const both = layout === "both phones";
+test.describe(() => {
+if (both) test.use({ hasTouch: true });
+test(`an anchored teacher comment and the student's reply reach both open workspaces without a reload (${layout})`, async ({
   page: student, browser, baseURL,
 }) => {
   test.setTimeout(60_000);
   const viewport = { width: 1440, height: 900 };
   const connect = institution();
-  const context = await browser.newContext({ baseURL, viewport, ...BLOCK_SHELL_WORKER });
+  const context = await browser.newContext({ baseURL, viewport: both ? { width: 390, height: 844 } : viewport, hasTouch: both, ...BLOCK_SHELL_WORKER });
   try {
     await student.setViewportSize(mobile ? { width: 390, height: 844 } : viewport);
     await connect(student, "student");
@@ -106,10 +132,16 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     const teacher = await context.newPage();
     await connect(teacher, "teacher");
     await teacher.goto(`/aplikacija/nastavnik/rad/${DOKUMENT_T1}`);
-    await expect(teacher.getByText(teacherText.empty)).toBeVisible();
+    if (!both) await expect(teacher.getByText(teacherText.empty)).toBeVisible();
     const passage = teacher.getByText(quote, { exact: true });
     await passage.selectText();
-    await passage.dispatchEvent("mouseup");
+    await passage.dispatchEvent(both ? "touchend" : "mouseup");
+    if (both) {
+      const dock = teacher.locator('[data-student-dock=""]');
+      await expect(dock.getByRole("button", { name: "Komentar", exact: true })).toBeVisible();
+      await dock.getByRole("button", { name: "Komentari", exact: true }).tap();
+      await expect(teacher.getByRole("tab", { name: "Komentari", exact: true })).toHaveAttribute("aria-selected", "true");
+    }
     const form = teacher.getByRole("form", { name: teacherText.newTitle });
     await expect(form).toContainText(teacherText.revision.replace("{n}", String(REVIZIJA_T1)));
     await form.getByRole("textbox", { name: teacherText.newLabel, exact: true }).fill(question);
@@ -124,6 +156,32 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await card.getByRole("button", { name: studentText.reply, exact: true }).click();
     await card.getByRole("textbox", { name: studentText.replyLabel }).fill(answer);
     if (mobile) {
+      const send = card.getByRole("button", { name: studentText.send, exact: true });
+      await expect.poll(() => send.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 3));
+      })).toBe(true);
+    }
+    if (both) {
+      const field = card.getByRole("textbox", { name: studentText.replyLabel });
+      // A broken connection must keep the original draft and leave retry to the student.
+      await student.route("**/api/v1/comments/reply", route => route.abort("connectionreset"), { times: 1 });
+      await card.getByRole("button", { name: studentText.send, exact: true }).tap();
+      await expect(card.locator("[data-reply-recovery]")).toContainText(studentText.replyUnconfirmed);
+      await expect(field).toHaveValue(answer);
+      await expect(field).toBeFocused();
+      await card.locator("[data-reply-recovery]").getByRole("button").tap();
+      await expect(field).toHaveValue(answer);
+      await field.press("Escape");
+      await expect(card.locator('[data-reply-draft="reply"]')).toBeVisible();
+      await student.locator('[data-student-dock="sheet"] [data-dock="write"]').click();
+      const dismiss = student.getByRole("button", { name: "Spusti tipkovnicu", exact: true });
+      await dismiss.tap();
+      await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
+      await card.getByRole("button", { name: studentText.reply, exact: true }).click();
+      await expect(field).toHaveValue(answer);
+    }
+    if (mobile) {
       await student.setViewportSize({ width: 568, height: 320 });
       await expect(card.getByRole("textbox", { name: studentText.replyLabel })).toHaveValue(answer);
     }
@@ -134,8 +192,97 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await expect(thread).toContainText(answer, { timeout: 10_000 });
     await expect(thread).toHaveAttribute("data-state", "answered");
     await expect(thread).toContainText(quote);
+    const filters = teacher.getByRole("group", { name: teacherText.filterLabel, exact: true });
+    await expect(filters.getByRole("button")).toHaveCount(3);
+    await expect.poll(() => filters.evaluate(bar => {
+      const rows = new Set(Array.from(bar.querySelectorAll("button"), button => button.offsetTop));
+      return rows.size === 1 && bar.scrollWidth <= bar.clientWidth;
+    })).toBe(true);
+    const kind = thread.locator("header [data-tone]");
+    await expect.poll(() => kind.evaluate(label =>
+      label.clientHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight))
+    )).toBe(true);
+    if (layout !== "phone") {
+      const open = thread.getByRole("button", { name: teacherText.reply, exact: true });
+      const field = thread.getByRole("textbox", { name: teacherText.replyLabel, exact: true });
+      await open.click();
+      await field.fill(followUp);
+      await field.press("Escape");
+      await expect(thread.getByText(teacherText.unsent)).toBeVisible();
+      await open.click();
+      await expect(field).toHaveValue(followUp);
+      if (mobile) {
+        await teacher.setViewportSize({ width: 568, height: 320 });
+        await expect(field).toHaveValue(followUp);
+        await teacher.setViewportSize({ width: 390, height: 844 });
+        await expect(field).toHaveValue(followUp);
+      }
+      await thread.getByRole("button", { name: teacherText.sendReply, exact: true }).click();
+      await expect(teacher.getByText(teacherText.replySent, { exact: true })).toBeVisible();
+      await expect(field).toBeHidden();
+      await student.bringToFront();
+      await expect(card).toContainText(followUp, { timeout: 15_000 });
+    }
   } finally {
     await context.close();
   }
 });
+});
 }
+
+test.describe("A student's question on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("rotation preserves the selected passage and draft, and the teacher can answer the same thread", async ({
+    page: student, browser, baseURL,
+  }) => {
+    test.setTimeout(60_000);
+    const connect = institution("student");
+    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, ...BLOCK_SHELL_WORKER });
+    try {
+      const teacher = await context.newPage();
+      await connect(teacher, "teacher");
+      await teacher.goto(`/aplikacija/nastavnik/rad/${DOKUMENT_T1}`);
+      await expect(teacher.getByText(teacherText.empty)).toBeVisible();
+
+      await student.bringToFront();
+      await connect(student, "student");
+      await student.goto(`/aplikacija/student/radni-prostor/${T1}`);
+      await skipGuide(student);
+      const editor = student.locator('.ProseMirror[contenteditable="true"]').first();
+      await expect(editor).toContainText(quote);
+      await editor.focus();
+      await student.keyboard.press("Control+Home");
+      await student.keyboard.press("Control+Shift+End");
+      const dock = student.locator('[data-student-dock=""]');
+      await dock.getByRole("button", { name: "Pitanje mentoru", exact: true }).tap();
+      const form = student.getByRole("dialog", { name: studentText.newTitle });
+      const field = form.getByRole("textbox", { name: studentText.newText });
+      await expect(form).toContainText(quote);
+      await field.fill(studentQuestion);
+      await student.setViewportSize({ width: 568, height: 320 });
+      await expect(field).toHaveValue(studentQuestion);
+      await expect(form).toContainText(quote);
+      await form.getByRole("button", { name: studentText.publish, exact: true }).tap();
+      await expect(form).toBeHidden();
+      const card = student.locator("[data-comments-root] [data-cid]").filter({ hasText: studentQuestion });
+      await expect(card).toHaveCount(1);
+
+      await teacher.bringToFront();
+      const thread = teacher.locator('[data-thread-number="1"]');
+      await expect(thread).toContainText(studentQuestion, { timeout: 20_000 });
+      await expect(thread).toContainText(quote);
+      await thread.getByRole("button", { name: teacherText.reply, exact: true }).click();
+      await thread.getByRole("textbox", { name: teacherText.replyLabel, exact: true }).fill(mentorAnswer);
+      await thread.getByRole("button", { name: teacherText.sendReply, exact: true }).click();
+
+      await student.bringToFront();
+      await student.setViewportSize({ width: 390, height: 844 });
+      await expect(card).toContainText(mentorAnswer, { timeout: 20_000 });
+      await expect(card).toContainText(quote);
+      await expect(editor).toHaveText(quote);
+    } finally {
+      await context.close();
+    }
+  });
+});

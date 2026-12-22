@@ -29,7 +29,7 @@ export function roleName(path: string, actor: string | null, c: Catalogues): str
 
 /** The roles that open a page: its account kinds' roles, its shell roles, or everyone when it is public or open to all signed in. */
 export function actorsOf(page: Page): readonly PageActor[] {
-  if (page.accounts !== undefined) return PAGE_ACTORS.filter((a) => a === "operator" || a === "admin");
+  if (page.accounts !== undefined) return page.accounts.includes("institution_admin") ? PAGE_ACTORS.filter((a) => a === "operator" || a === "admin") : ["operator"];
   return page.public === true || page.roles.length === 0 ? PAGE_ACTORS : page.roles;
 }
 

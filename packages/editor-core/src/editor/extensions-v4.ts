@@ -49,6 +49,7 @@ import {
   type NodeId,
 } from "../document/document";
 import { createTableView } from "./table-view";
+import { wordPaste } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import {
   BLOCK_ATOM_FIELDS,
@@ -159,6 +160,12 @@ function validMark(mark: MarkV4): boolean {
 
 /** The v4 paragraph: the Tiptap paragraph with `variantGroup` (§2.1). */
 export const ParagraphV4 = Paragraph.extend({
+  transformPastedHTML(html) {
+    const { empty, $from } = this.editor.state.selection;
+    const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
+    // A closed paste after an atom has no preceding text block for the evidence rewrite.
+    return wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true));
+  },
   addAttributes() {
     return {
       ...this.parent?.(),

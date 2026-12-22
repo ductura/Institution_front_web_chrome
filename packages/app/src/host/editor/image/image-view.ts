@@ -1,13 +1,14 @@
 // F4-PM2-R05: slika u radu. Čvor `image` (v4) pokazuje bajtove iz privatne pohrane priloga (`readAttachment`);
 // plugin nikad ne mijenja dokument. Bez priloga ili uz grešku čvor pokazuje poruku, nikad praznu sliku.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments.ts";
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
+import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
 import { cssZoomOf } from "@ductura/ui";
 
 export type ImageAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -63,45 +64,117 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const box = document.createElement("div");
   box.style.position = "relative";
   box.style.maxWidth = "100%";
+  // Touch must not place a native caret in the next paragraph. Select on tap
+  // only, so a scroll starting on a tall picture never changes the selection.
+  let tapping = false;
+  picture.addEventListener("pointerdown", (e) => {
+    tapping = view.editable && e.pointerType === "touch" && e.isPrimary;
+    if (tapping) e.preventDefault();
+  });
+  picture.addEventListener("pointercancel", () => { tapping = false; });
+  picture.addEventListener("click", () => {
+    if (!tapping || !view.editable) return;
+    tapping = false;
+    const at = getPos();
+    if (at === undefined || view.state.doc.nodeAt(at) !== node) return;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+  });
   box.append(picture);
   const handle = document.createElement("span");
   handle.setAttribute("data-image-resize", "");
   handle.title = t.resizeHandle;
-  Object.assign(handle.style, { position: "absolute", right: "-6px", bottom: "-6px", width: "16px", height: "16px", borderRadius: "50%", background: "var(--accent, #1f4e79)", border: "2px solid var(--sheet, #fff)", cursor: "nwse-resize", touchAction: "none", boxSizing: "border-box" });
+  handle.tabIndex = 0;
+  handle.setAttribute("role", "slider");
+  handle.setAttribute("aria-label", t.imageWidth);
+  handle.setAttribute("aria-valuemin", String(MIN_WIDTH_PERCENT));
+  handle.setAttribute("aria-valuemax", String(MAX_WIDTH_PERCENT));
+  // Enlarge the hit area without enlarging the painted dot.
+  Object.assign(handle.style, { position: "absolute", borderRadius: "50%", background: "var(--accent, #1f4e79)",
+    touchAction: "none", boxSizing: "border-box", width: "32px", height: "32px", bottom: "-14px",
+    border: "9px solid transparent", backgroundClip: "padding-box" });
   box.append(handle);
   const status = document.createElement("p");
   status.setAttribute("data-image-status", "");
   const source = document.createElement("small");
-  dom.append(caption, box, status, source);
+  // As in the sample paper (tools.js putImage): the picture first, its caption under it.
+  dom.append(box, caption, status, source);
   const align = (): DragAlign => (node.attrs.align === "left" || node.attrs.align === "right" ? node.attrs.align : "center");
   const place = () => {
     box.style.marginLeft = align() === "left" ? "0" : "auto"; // right: auto on the left pushes it to the right edge
     box.style.marginRight = align() === "right" ? "0" : "auto";
+    handle.style.right = align() === "right" ? "auto" : "-14px";
+    handle.style.left = align() === "right" ? "-14px" : "auto";
+    handle.style.cursor = align() === "right" ? "nesw-resize" : "nwse-resize";
     handle.hidden = !view.editable;
   };
-  handle.addEventListener("pointerdown", (event) => {
-    const pos = getPos();
-    if (!view.editable || pos === undefined || event.button > 0) return;
+  const display = (width: number) => {
+    box.style.width = `${width}%`;
+    handle.setAttribute("aria-valuenow", String(width));
+    handle.setAttribute("aria-valuetext", `${width} %`);
+  };
+  const save = (width: number) => {
+    const at = getPos();
+    if (!view.editable || at === undefined || view.state.doc.nodeAt(at) !== node || Number(node.attrs.widthPercent) === width) return;
+    view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, widthPercent: width }));
+  };
+  let cancel: (() => void) | undefined;
+  handle.addEventListener("keydown", (event) => {
+    if (!view.editable || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape" && cancel) { event.preventDefault(); event.stopPropagation(); cancel(); return; }
+    if (cancel) return;
+    const width = Number(node.attrs.widthPercent);
+    const step = event.shiftKey ? 10 : 1;
+    const keys: Record<string, number> = {
+      ArrowLeft: width - step, ArrowDown: width - step, ArrowRight: width + step, ArrowUp: width + step,
+      Home: MIN_WIDTH_PERCENT, End: MAX_WIDTH_PERCENT, PageUp: width + 10, PageDown: width - 10,
+    };
+    const next = keys[event.key];
+    if (typeof next !== "number") return;
     event.preventDefault();
-    handle.setPointerCapture?.(event.pointerId);
-    // ED-TECNA-LJESTVICA: the box and the pointer are in screen px, clientWidth in CSS px; divided by the zoom
-    // all three are CSS px, so a zoomed editor stores the same percentage it shows.
-    const z = cssZoomOf(dom);
-    const x0 = event.clientX;
-    const w0 = box.getBoundingClientRect().width / z;
+    event.stopPropagation();
+    save(clampWidth(next));
+  });
+  handle.addEventListener("pointerdown", (event) => {
     const full = dom.clientWidth;
-    let width = widthFromDrag(w0, 0, align(), full);
-    const move = (e: PointerEvent) => { width = widthFromDrag(w0, (e.clientX - x0) / z, align(), full); box.style.width = `${width}%`; };
-    const end = () => {
+    if (cancel || !view.editable || getPos() === undefined || event.button > 0 || !full) return;
+    event.preventDefault();
+    const id = event.pointerId;
+    handle.setPointerCapture?.(id);
+    const z = cssZoomOf(dom);
+    const w0 = box.getBoundingClientRect().width / z;
+    const win = dom.ownerDocument.defaultView;
+    const viewportWidth = win?.innerWidth;
+    // A rotated sheet changes the relation between the pointer and the stored
+    // percentage. Never commit a preview measured against the old sheet.
+    const reflowed = () => win?.innerWidth !== viewportWidth || dom.clientWidth !== full || cssZoomOf(dom) !== z;
+    const onResize = () => { if (reflowed()) reset(); };
+    let width = Number(node.attrs.widthPercent);
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      width = widthFromDrag(w0, (e.clientX - event.clientX) / z, align(), full);
+      display(width);
+    };
+    const reset = () => {
+      cancel = undefined;
+      win?.removeEventListener("resize", onResize);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
-      const at = getPos();
-      if (at !== undefined && Number(node.attrs.widthPercent) !== width) view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, widthPercent: width }));
+      handle.removeEventListener("lostpointercapture", end);
+      if (handle.hasPointerCapture?.(id)) handle.releasePointerCapture(id);
+      display(Number(node.attrs.widthPercent));
     };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      reset();
+      if (e.type === "pointerup" && !reflowed()) save(width);
+    };
+    cancel = reset;
+    win?.addEventListener("resize", onResize);
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
+    handle.addEventListener("lostpointercapture", end);
   });
 
   let shown: string | null = null;
@@ -131,15 +204,17 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const paint = () => {
     const title = text(node.attrs.title);
     const credit = text(node.attrs.source);
-    caption.textContent = title === "" ? "" : t.figureTitle(title);
+    const alt = text(node.attrs.alt);
+    caption.textContent = title;
     caption.hidden = title === "";
     source.textContent = credit === "" ? "" : t.source(credit);
     source.hidden = credit === "";
-    picture.setAttribute("aria-label", title === "" ? t.altFallback : title);
+    // The sample: aria-label is the alternative text, else the caption, else "Slika".
+    picture.setAttribute("aria-label", alt !== "" ? alt : title !== "" ? title : t.altFallback);
     const id = text(node.attrs.attachmentId);
     const sha = text(node.attrs.attachmentSha256);
     const width = Number(node.attrs.widthPercent);
-    box.style.width = Number.isFinite(width) ? `${width}%` : "100%";
+    display(clampWidth(width));
     place();
     const key = id === "" ? "" : `${id}:${sha}`;
     if (key === shown) return;
@@ -149,10 +224,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   paint();
   return {
     dom,
-    update: (next) => { if (next.type !== node.type) return false; node = next; paint(); return true; },
-    stopEvent: () => false,
+    update: (next) => { if (next.type !== node.type) return false; if (node !== next) cancel?.(); node = next; paint(); return true; },
+    stopEvent: (event) => event.target === handle && event.type === "keydown",
     ignoreMutation: () => true,
-    destroy: () => { run++; release(); },
+    destroy: () => { cancel?.(); run++; release(); },
   };
 }
 

@@ -10,7 +10,7 @@ import {
 } from "./table-ops";
 
 export type TableAction =
-  | "rowAdd" | "rowDelete" | "columnAdd" | "columnDelete"
+  | "rowBefore" | "rowAdd" | "rowDelete" | "columnBefore" | "columnAdd" | "columnDelete"
   | "header" | "stripes" | "landscape" | "merge" | "unmerge";
 
 type Props = {
@@ -32,7 +32,6 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
     (m) => cell.row >= m.row && cell.row < m.row + m.rowSpan && cell.column >= m.column && cell.column < m.column + m.columnSpan,
   );
   const covered = coveredCells(table).has(`${cell.row},${cell.column}`);
-  const hint = !canAddRow(table) || !canAddColumn(table) ? t.tooLarge : undefined;
   const toggle = (name: TableAction, label: string, on: boolean, title?: string) => (
     <Button tone="quiet" aria-pressed={on} title={title} onClick={() => onAction(name)}>{label}</Button>
   );
@@ -47,16 +46,18 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
   );
   return (
     <div role="toolbar" aria-label={t.tableBar} className={styles.bar} contentEditable={false}>
-      <Button tone="quiet" busy={!canAddRow(table)} title={hint} onClick={() => onAction("rowAdd")}>{t.rowAdd}</Button>
+      <Button tone="quiet" busy={!canAddRow(table)} title={canAddRow(table) ? undefined : t.tooLarge} onClick={() => onAction("rowBefore")}>{t.rowBefore}</Button>
+      <Button tone="quiet" busy={!canAddRow(table)} title={canAddRow(table) ? t.rowAfterTitle : t.tooLarge} onClick={() => onAction("rowAdd")}>{t.rowAdd}</Button>
       <Button tone="quiet" busy={!canDeleteRow(table)} title={canDeleteRow(table) ? undefined : t.lastRow} onClick={() => onAction("rowDelete")}>{t.rowDelete}</Button>
-      <Button tone="quiet" busy={!canAddColumn(table)} title={hint} onClick={() => onAction("columnAdd")}>{t.columnAdd}</Button>
+      <Button tone="quiet" busy={!canAddColumn(table)} title={canAddColumn(table) ? undefined : t.tooLarge} onClick={() => onAction("columnBefore")}>{t.columnBefore}</Button>
+      <Button tone="quiet" busy={!canAddColumn(table)} title={canAddColumn(table) ? t.columnAfterTitle : t.tooLarge} onClick={() => onAction("columnAdd")}>{t.columnAdd}</Button>
       <Button tone="quiet" busy={!canDeleteColumn(table)} title={canDeleteColumn(table) ? undefined : t.lastColumn} onClick={() => onAction("columnDelete")}>{t.columnDelete}</Button>
       {toggle("header", t.header, table.header)}
       {toggle("stripes", t.stripes, table.stripes)}
       {toggle("landscape", t.landscape, table.landscape, t.landscapeTitle)}
       {merged
         ? <Button tone="quiet" onClick={() => onAction("unmerge")}>{t.unmerge}</Button>
-        : <Button tone="quiet" busy={!canMerge} title={t.mergeNote} onClick={() => onAction("merge")}>{t.merge}</Button>}
+        : <Button data-merge-cells="" tone="quiet" busy={!canMerge} title={t.mergeNote} onClick={() => onAction("merge")}>{t.merge}</Button>}
       {colour(t.headerFill, table.headerFill, !table.header, onHeaderFill, t.headerFillShort)}
       {colour(t.cellFill, (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color, covered, onCellFill)}
     </div>

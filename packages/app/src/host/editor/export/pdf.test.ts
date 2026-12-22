@@ -36,15 +36,23 @@ describe("readPdf (WEB-2005)", () => {
     expect(result.kind).toBe("ready");
     if (result.kind !== "ready") return;
     expect(result.pdfA).toBe(false);
+    expect(result.docx).toEqual(new Uint8Array(Buffer.from(String(body.docxBase64), "base64")));
     expect(result.sha256).toBe(body.outputSha256);
     expect(new TextDecoder().decode(result.bytes.slice(0, 5))).toBe("%PDF-");
+  });
+
+  it("keeps a valid PDF without offering a missing or malformed paired file", async () => {
+    for (const docxBase64 of [undefined, null, "UEsD", "UEsDAA==", "AA", "bad!"]) {
+      const body = { ...vector("ordinary").body, docxBase64 };
+      expect(await readPdf(answering(success(body)).call, ASSIGNMENT, "doc-1")).toMatchObject({ kind: "ready", docx: null });
+    }
   });
 
   it("marks PDF/A only when the server says pdfa-2u with a report hash", async () => {
     // The contract's vectors have no certified PDF/A answer; the same invented bytes under the server's PDF/A words.
     const certified = { ...vector("ordinary").body, format: "pdfa-2u", reportHash: "a".repeat(64) };
     const yes = await readPdf(answering(success(certified)).call, ASSIGNMENT, "doc-1");
-    expect(yes.kind === "ready" && yes.pdfA).toBe(true);
+    expect(yes).toMatchObject({ kind: "ready", pdfA: true, docx: null });
     const noHash = await readPdf(answering(success({ ...certified, reportHash: null })).call, ASSIGNMENT, "doc-1");
     expect(noHash.kind === "ready" && noHash.pdfA).toBe(false);
   });

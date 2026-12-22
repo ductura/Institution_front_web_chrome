@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@ductura/ui";
 
+import { useRegion } from "../../settings/region/use-region";
 import { loadHistory, type DocumentHistoryPort, type HistoryView } from "./model";
 import { documentHistoryMessages as text } from "./messages.hr";
 
@@ -11,15 +12,16 @@ import { documentHistoryMessages as text } from "./messages.hr";
  * student and the teacher. What the file says about itself is marked "tvrdnja iz datoteke".
  */
 export default function DocumentHistory({ workId, port }: { workId: string; port: DocumentHistoryPort }) {
+  const region = useRegion("hr");
   const [view, setView] = useState<HistoryView | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     setView(null);
-    void loadHistory(port, workId).then((next) => { if (active) setView(next); });
+    void loadHistory(port, workId, region).then((next) => { if (active) setView(next); });
     return () => { active = false; };
-  }, [workId, port, attempt]);
+  }, [workId, port, attempt, region]);
 
   return (
     <section aria-label={text.title}>

@@ -8,39 +8,29 @@ import { useEffect, useRef, useState } from "react";
 
 import { COVERAGE_ROWS } from "./data";
 import { coverageMessages as t } from "./messages.hr";
-import { readFacultyRequests, sendFacultyRequest, type FacultyRequest, type ListOutcome, type SendOutcome } from "./requests";
+import { sendFacultyRequest, type SendOutcome } from "./requests";
 import { COVERAGES, asCoverageFilter, filterRows, summarize, type CoverageFilter, type UnitRow } from "./model";
 
 const normalize = (value: string) => value.toLocaleLowerCase("hr").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 
-type Reads = { send?: (facultyName: string) => Promise<SendOutcome>; readRequests?: () => Promise<ListOutcome> };
+type Reads = { send?: (facultyName: string) => Promise<SendOutcome> };
 type Sending = { unitId: string; name: string; state: "sending" | SendOutcome["kind"] };
 
 /**
  * WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a rule profile for, read from Lekta's own catalogue and
  * registry. WEB-LEKTA-ZAHTJEV-GUMB: "Zatraži svoj fakultet" for an institution without a profile now sends the
- * institution's name to lekta.faculty-requests.post (nothing about a person), and the waiting list is read below over
- * app-admin.lekta-faculty-requests.get; a refusal of that read is said, never shown as an empty list.
+ * institution's name to lekta.faculty-requests.post (nothing about a person). ARH-B2: the waiting list itself is
+ * the application administrator's (app-admin.*), whom this page does not admit, so it is not read or shown here.
  */
-export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, send = (n) => sendFacultyRequest(n), readRequests = () => readFacultyRequests() }: { title?: string; rows?: readonly UnitRow[] } & Reads) {
+export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, send = (n) => sendFacultyRequest(n) }: { title?: string; rows?: readonly UnitRow[] } & Reads) {
   const [sending, setSending] = useState<Sending | null>(null);
-  const [list, setList] = useState<ListOutcome | "loading">("loading");
-  const [attempt, setAttempt] = useState(0);
-  const ticket = useRef(0);
-  useEffect(() => {
-    const mine = ++ticket.current;
-    setList("loading");
-    void readRequests().then((out) => { if (mine === ticket.current) setList(out); });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
   const request = async (unitId: string, name: string) => {
     if (sending?.state === "sending") return;
     setSending({ unitId, name, state: "sending" });
     const out = await send(name);
     setSending({ unitId, name, state: out.kind });
-    if (out.kind === "sent") setAttempt((n) => n + 1);
   };
   const [filter, setFilter] = useReturnState<CoverageFilter>("coverage.filter", "");
   const tableVisit = useTableVisit("coverage");
@@ -134,33 +124,6 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
           </Card>
         </div>
       )}
-      <Card level={2} title={t.requestsTitle}>
-        {list === "loading" && <p role="status">{t.requestsLoading}</p>}
-        {list !== "loading" && list.kind === "denied" && <p role="note">{t.requestsDenied}</p>}
-        {list !== "loading" && list.kind === "signedOut" && <p role="alert">{t.requestsUnavailable}</p>}
-        {list !== "loading" && list.kind === "unavailable" && (
-          <>
-            <p role="alert">{t.requestsUnavailable}</p>
-            <Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
-          </>
-        )}
-        {list !== "loading" && list.kind === "ready" && (
-          <>
-            <p>{t.requestsLead}</p>
-            <DataTable
-              caption={t.requestsCaption}
-              columns={[
-                { id: "faculty", header: t.colUnit, cell: (q: FacultyRequest) => q.facultyName, rowHeader: true },
-                { id: "study", header: t.colRequestedStudy, cell: (q: FacultyRequest) => q.studyName ?? t.allStudies },
-                { id: "count", header: t.colCount, cell: (q: FacultyRequest) => String(q.requestCount) },
-                { id: "first", header: t.colFirst, cell: (q: FacultyRequest) => q.firstRequestedOn },
-                { id: "last", header: t.colLast, cell: (q: FacultyRequest) => q.lastRequestedOn },
-              ]}
-              rows={list.requests} rowKey={(q) => `${q.facultyName}\u0000${q.studyName ?? ""}`} empty={t.requestsEmpty}
-            />
-          </>
-        )}
-      </Card>
     </PageFrame>
   );
 }

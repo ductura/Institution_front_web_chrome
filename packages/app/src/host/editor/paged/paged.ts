@@ -8,8 +8,17 @@ const KEY = "ductura:editor:paged";
 const EVENT = "ductura:paged";
 const PT_CM = 0.03528;
 
-export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean; readonly intro?: boolean; readonly manual?: boolean };
-export type Break = { readonly pos: number; readonly page: number; readonly fill?: number };
+/** One line of a paragraph: its top from the block's outer top (gaps not counted) and the position where it starts. */
+export type Line = { readonly top: number; readonly pos: number };
+export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean; readonly intro?: boolean; readonly manual?: boolean;
+  /** The lines of a paragraph that may be split across pages, measured only when a page would cut it. */
+  readonly lines?: () => readonly Line[];
+};
+/** `inline`: the cut falls between two lines of one paragraph, not between blocks. */
+export type Break = { readonly pos: number; readonly page: number; readonly fill?: number; readonly inline?: boolean };
+
+/** Word's widow and orphan control: at least two lines of a split paragraph stay on each page. */
+const KEEP = 2;
 
 export type Geometry = {
   /** Pixels in a centimetre of the sheet as it is drawn now. */
@@ -21,20 +30,41 @@ export type Geometry = {
   readonly font: string;
 };
 
+/**
+ * ED-PAPIR-WORD: Word's single line is the font's own height (ascent, descent and gap), not one size for every font,
+ * and each font falls back to a metric-compatible one, so a line breaks where Word breaks it on any computer.
+ */
+const FONTS: Record<string, { readonly single: number; readonly fallback: string }> = {
+  "times new roman": { single: 1.15, fallback: '"Liberation Serif", "Tinos", Times, serif' },
+  arial: { single: 1.15, fallback: '"Liberation Sans", "Arimo", Helvetica, sans-serif' },
+  calibri: { single: 1.22, fallback: '"Carlito", sans-serif' },
+  cambria: { single: 1.172, fallback: '"Caladea", serif' },
+  georgia: { single: 1.136, fallback: '"Gelasio", serif' },
+};
+const SANS = /arial|calibri|helvetica|verdana|tahoma|segoe|open sans|roboto|sans/i;
+
+export function fontOf(name: string): { readonly single: number; readonly stack: string } {
+  const known = FONTS[name.trim().toLowerCase()];
+  const fallback = known?.fallback ?? (SANS.test(name) ? FONTS.arial!.fallback : FONTS["times new roman"]!.fallback);
+  return { single: known?.single ?? 1.15, stack: `"${name}", ${fallback}` };
+}
+
 /** The page in pixels for a text this wide: the text width is the page less its side margins. */
 export function geometryOf(format: PageFormat, textWidthPx: number): Geometry {
   const px = textWidthPx / (PAGE_WIDTH_CM - format.margins.left - format.margins.right);
+  const font = fontOf(format.font);
   return {
     px,
     textHeight: textHeightCm(format) * px,
     fontSize: format.size * PT_CM * px,
-    lineHeight: Math.round(format.spacing * 1.15 * 1000) / 1000,
-    font: `"${format.font}", "Liberation Serif", Times, serif`,
+    lineHeight: Math.round(format.spacing * font.single * 1000) / 1000,
+    font: font.stack,
   };
 }
 
-/** Break only between blocks. A large image or table extends a page without introducing phantom numbers.
- * Include the non-editable masthead on the first sheet. Leave actual empty paper above each footer. */
+/** Break between blocks, and inside a paragraph between its lines as Word does (two lines at least on each side).
+ * A heading keeps with the first lines of the text after it. A large image or table extends a page without
+ * introducing phantom numbers. Include the non-editable masthead on the first sheet. Leave actual empty paper above each footer. */
 export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?: {
   firstUsed: number; fromIntro: boolean;
 }): { breaks: Break[]; pages: number; endFill?: number; introPage?: number } {
@@ -43,23 +73,87 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   let used = layout?.firstUsed ?? 0;
   let introPage: number | undefined;
   const fill = () => Math.max(0, Math.round(pageHeight - used));
-  blocks.forEach((block, i) => {
-    const intro = layout?.fromIntro && block.intro && introPage === undefined;
-    const next = blocks[i + 1];
-    const pair = block.heading && next && !next.heading && !next.manual && next.height <= pageHeight;
-    const needed = block.height + (pair ? next.height : 0);
-    const headingAtTop = blocks[i - 1]?.heading && !block.heading && (i === 1 || breaks.at(-1)?.pos === blocks[i - 1]?.pos);
-    if (i > 0 && (blocks[i - 1]?.manual || intro || (!headingAtTop && !block.manual && used + needed > pageHeight + 0.5))) {
-      breaks.push({ pos: block.pos, page: breaks.length + 2, ...(layout && { fill: fill() }) });
-      used = 0;
+  const cut = (pos: number, inline?: boolean) => {
+    breaks.push({ pos, page: breaks.length + 2, ...(layout && { fill: fill() }), ...(inline && { inline }) });
+    used = 0;
+  };
+  /** Place a paragraph that does not fit, cutting it between lines; false when not even two lines fit here. */
+  const split = (block: Block): boolean => {
+    const lines = block.lines?.() ?? [];
+    if (lines.length < 2 * KEEP) return false;
+    let start = 0;
+    let base = 0;
+    while (used + block.height - base > pageHeight + 0.5) {
+      let k = -1;
+      for (let j = start + KEEP; j <= lines.length - KEEP; j++) {
+        if (lines[j]!.top - base <= pageHeight - used + 0.5) k = j; else break;
+      }
+      if (k < 0) {
+        if (start === 0) return false;
+        break;
+      }
+      used += lines[k]!.top - base;
+      cut(lines[k]!.pos, true);
+      base = lines[k]!.top;
+      start = k;
     }
+    used += block.height - base;
+    return true;
+  };
+  /** The height a heading needs below it: the whole next block, or only its first lines when the whole would not fit. */
+  const keptWith = (next: Block, room: number) => {
+    if (next.height <= room || !next.lines) return next.height;
+    const lines = next.lines();
+    return lines.length >= 2 * KEEP ? lines[KEEP]!.top : next.height;
+  };
+  // Keep a chapter heading, any immediate subheadings, and the first lines of the
+  // next paragraph together. Check each group once, even in a long outline.
+  let groupEnd = 0;
+  let groupAtTop = false;
+  let end = blocks.length;
+  while (end && blocks[end - 1]!.manual) end--;
+  for (let i = 0; i < end; i++) {
+    const block = blocks[i]!;
+    const intro = layout?.fromIntro && block.intro && introPage === undefined;
+    const groupStart = block.heading && i >= groupEnd;
+    let needed = block.height;
+    if (groupStart) {
+      groupEnd = i + 1;
+      while (groupEnd < end) {
+        const next = blocks[groupEnd]!;
+        if (!next.heading || (layout?.fromIntro && next.intro && introPage === undefined && !intro)) break;
+        if (needed + next.height > pageHeight) break;
+        needed += next.height;
+        groupEnd++;
+      }
+      const next = blocks[groupEnd];
+      if (next && !next.heading && !next.manual) needed += keptWith(next, pageHeight - used - needed);
+    }
+    const headingAtTop = groupAtTop && i === groupEnd && !block.heading;
+    const forced = i > 0 && (blocks[i - 1]?.manual || intro);
+    const over = !block.heading && !block.manual && used + block.height > pageHeight + 0.5;
+    // A masthead can leave too little room even when the work starts with a
+    // plain paragraph. Try splitting here first, then move it and retry only
+    // if a fresh sheet can hold its first legal fragment.
+    const canCut = i > 0 || (used > 0 && (
+      (groupStart && needed <= pageHeight + 0.5) ||
+      (over && block.lines && keptWith(block, pageHeight) <= pageHeight + 0.5)
+    ));
+    if (forced || (canCut && !headingAtTop && !block.manual && used + needed > pageHeight + 0.5)) {
+      if (!forced && over && split(block)) continue;
+      cut(block.pos);
+    }
+    if (groupStart) groupAtTop = i === 0 || breaks.at(-1)?.pos === block.pos;
     if (intro) introPage = breaks.length + 1;
+    if (!block.heading && !block.manual && used + block.height > pageHeight + 0.5 && split(block)) continue;
     used += block.height;
-  });
+  }
+  // Trailing markers can still take up room while editing, but no text follows them.
+  for (let i = end; i < blocks.length; i++) used += blocks[i]!.height;
   return { breaks, pages: breaks.length + 1, ...(layout && { endFill: fill(), introPage }) };
 }
 
-/** Keep explicit continuous (0) and A4 (1) preferences. New writers see the readable manuscript split into sheets. */
+/** Start with the sample manuscript. Preserve explicit A4, continuous and manuscript choices. */
 export type PageView = "continuous" | "paper" | "a4";
 export function readPageView(): PageView {
   let stored: string | null = null;
@@ -68,7 +162,7 @@ export function readPageView(): PageView {
 }
 
 export function keepPageView(view: PageView): void {
-  try { window.localStorage.setItem(KEY, view === "continuous" ? "0" : view === "a4" ? "1" : "paper"); } catch { /* this visit only */ }
+  try { window.localStorage.setItem(KEY, view === "continuous" ? "0" : view === "a4" ? "1" : "2"); } catch { /* this visit only */ }
   window.dispatchEvent(new CustomEvent<PageView>(EVENT, { detail: view }));
 }
 
