@@ -18,10 +18,12 @@ export const findRowHr = {
   count: (position: number, total: number) => `${position} od ${total}`,
   replaced: (count: number) => `Zamijenjeno: ${count}.`,
   quotesKept: "Pojave u citatima izvora ostaju kakve jesu.",
+  notesKept: "Fusnota ili ćelija koja bi ostala prazna ili preduga nije mijenjana.",
   refusal: {
     in_quote: "Ova je pojava u citatu izvora i ne mijenja se.",
     no_match: "Nema pojava koje se mogu zamijeniti.",
     unchanged: "Zamjena je ista kao pronađeni tekst.",
+    note_or_cell: "Fusnota ili ćelija ne može ostati prazna ni preduga. Ništa nije promijenjeno.",
     invalid_replacement: "Zamjena ima znakove koji se ne mogu spremiti.",
     too_many: "Previše pojava za jednu zamjenu; suzite traženje.",
     stale: "Tekst se promijenio; traženje je osvježeno.",

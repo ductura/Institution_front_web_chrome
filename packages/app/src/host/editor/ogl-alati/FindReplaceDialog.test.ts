@@ -70,6 +70,17 @@ describe("Traži i zamijeni dialog", () => {
     act(() => { whole.click(); });
     expect(document.querySelector("h3")?.textContent).toBe("Pronađeno 2");
   });
+  it("finds and replaces words written without their marks only when asked (ED-POB-05)", () => {
+    open("kuća i kuca");
+    type(query(), "kuca");
+    expect(document.querySelector("h3")?.textContent).toBe("Pronađeno 1");
+    const loose = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((c) => c.closest("label")?.textContent?.startsWith("Zanemari kvačice"))!;
+    act(() => { loose.click(); });
+    expect(document.querySelector("h3")?.textContent).toBe("Pronađeno 2");
+    type(replacement(), "kuća");
+    act(() => { button("Zamijeni sve").click(); });
+    expect(editor!.state.doc.textContent).toBe("kuća i kuća");
+  });
   it("shows at most 50 hits but counts all of them", () => {
     open(Array.from({ length: 70 }, () => "pas").join(" "));
     type(query(), "pas");

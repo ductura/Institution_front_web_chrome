@@ -117,6 +117,20 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
     expect(saved).toHaveBeenCalledWith(blob, "potvrda-predaje.pdf");
   });
 
+  it("says where the QR code is, and shows no problem before a click", async () => {
+    const el = await render(screen());
+    expect(el.textContent).toContain(t.qrNote);
+    expect([...el.querySelectorAll("[role=alert]")].filter((n) => n.textContent !== "")).toEqual([]);
+  });
+
+  it("a file the browser cannot save is the same alert, not a silent success", async () => {
+    saved.mockImplementationOnce(() => { throw new Error("no space"); });
+    const el = await render(screen({ loadPdf: async () => ({ kind: "ok", blob: new Blob(["%PDF"]), filename: "potvrda-predaje.pdf" }) }));
+    await act(async () => link(t.pdf).click());
+    await settle();
+    expect([...el.querySelectorAll("[role=alert]")].map((n) => n.textContent).filter((text) => text !== "")).toEqual([t.downloadFailed]);
+  });
+
   it("a failed download is one alert; a new try clears it", async () => {
     let answer: PdfOutcome = { kind: "failed" };
     const el = await render(screen({ loadPdf: async () => answer }));

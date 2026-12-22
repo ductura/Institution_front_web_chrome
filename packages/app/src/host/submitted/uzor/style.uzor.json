@@ -1,0 +1,49 @@
+{
+  "izvor": {
+    "repo": "ductura/.github",
+    "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539",
+    "putanja": "prototipovi/editor-nastavnik-predano/dist/style.css"
+  },
+  "datoteka": "/docs/uzori/predani-rad/style.css",
+  "sha256": "4000aaec2b101fc21657723fd90f805708a3ba2ef521144a0020eb586ebbf9a9",
+  "izlaz": "style.ograden.css",
+  "korijen": "[data-predani-rad]",
+  "tijelo": "[data-predani-tijelo]",
+  "kljuc": "predaja",
+  "fontovi": "izostavi",
+  "izostavi": [
+    {
+      "selektor": ".modal-body blockquote",
+      "svojstvo": "border-left",
+      "razlog": "bez obojene lijeve crte (Ductus #2077, c.7967320133)"
+    },
+    {
+      "selektor": ".paragraph.spotlight:before,.paragraph.comp-here:before",
+      "svojstvo": "border-left",
+      "razlog": "bez obojene lijeve crte (Ductus #2077, c.7967320133)"
+    },
+    {
+      "selektor": ".playing-para",
+      "svojstvo": "border-left",
+      "razlog": "bez obojene lijeve crte (Ductus #2077, c.7967320133)"
+    },
+    {
+      "selektor": ".stacked p",
+      "svojstvo": "border-left",
+      "razlog": "bez obojene lijeve crte (Ductus #2077, c.7967320133)"
+    },
+    {
+      "selektor": ".vdate",
+      "svojstvo": "border-left",
+      "razlog": "razdjelnik koji ekran predanog rada ne koristi; lint ne dopušta lijevu crtu"
+    },
+    {
+      "selektor": ".trail-content",
+      "svojstvo": "border-left",
+      "razlog": "razdjelnik koji ekran predanog rada ne koristi; lint ne dopušta lijevu crtu"
+    }
+  ],
+  "upozorenja": {
+    "uzor mijenja veličinu slova na :root i koristi rem; rem u aplikaciji ovisi o <html>": "uzor postavlja 16 px, koliko je i zadano na <html> aplikacije"
+  }
+}

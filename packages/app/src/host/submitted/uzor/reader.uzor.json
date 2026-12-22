@@ -1,0 +1,30 @@
+{
+  "izvor": {
+    "repo": "ductura/.github",
+    "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539",
+    "putanja": "prototipovi/editor-nastavnik-predano/dist/predaja/reader.css"
+  },
+  "datoteka": "/docs/uzori/predani-rad/reader.css",
+  "sha256": "2cc994ea034a7deb507c01bd28f92aff045f6e1774db0a902f43ee8eabac63e1",
+  "izlaz": "reader.ograden.css",
+  "korijen": "[data-predani-rad]",
+  "tijelo": "[data-predani-tijelo]",
+  "kljuc": "predaja",
+  "izostavi": [
+    {
+      "selektor": ".fr-quote",
+      "svojstvo": "border-left",
+      "razlog": "bez obojene lijeve crte (Ductus #2077, c.7967320133)"
+    },
+    {
+      "selektor": ".fr-inkprint",
+      "svojstvo": "background",
+      "razlog": "bez crteža (Daniel, 22. 12.)"
+    },
+    {
+      "selektor": ".fr-brand i",
+      "svojstvo": "border-left",
+      "razlog": "razdjelnik; ista crta je pozadina u odstupanja.css"
+    }
+  ]
+}
