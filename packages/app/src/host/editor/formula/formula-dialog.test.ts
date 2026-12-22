@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V21-STEM-FORMULA-DIJALOG: the host's formula dialog (invented formulas only).
+import { UiLocaleContext } from "@ductura/ui";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -154,6 +155,24 @@ describe("formula dialog sessions and Tab", () => {
     expect(document.querySelector("[role=alert]")).toBeNull();
     await draw({ open: true, initialTex: "e+f" });
     expect(field().value).toBe("e+f");
+  });
+
+  it("the English button wraps to the first blank and keeps text unchanged", async () => {
+    mount = document.createElement("div");
+    document.body.append(mount);
+    root = createRoot(mount);
+    await act(async () => {
+      root!.render(createElement(UiLocaleContext.Provider, { value: "en" },
+        createElement(FormulaDialog, { open: true, kind: "inline", initialTex: "□+□", onConfirm: () => {}, onClose: () => {} })));
+    });
+    field().setSelectionRange(2, 3);
+    await click(button("Next blank"));
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 1]);
+    expect(field().value).toBe("□+□");
+    await type("a+b");
+    expect(button("Next blank")).toBeUndefined();
+    expect(button("Save").disabled).toBe(false);
   });
 
   it("Tab on a blank selects it and keeps the focus in the field", async () => {

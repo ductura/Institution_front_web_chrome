@@ -114,6 +114,7 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   shortcuts: "Keyboard",
   firstSteps: "CircleHelp",
   find: "Search",
+  findList: "ScanText",
   "tab:comments": "MessagesSquare",
   comment: "MessageSquareText",
   "tab:sources": "BookOpen",
@@ -233,7 +234,22 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
 export const sampleTitle = (id: string, fallback: string): string => COMMAND_TITLE[id] ?? fallback;
 
 /** Inner SVG markup of a command's glyph (headings and sources by prefix); the sample's plain circle when none fits. */
+/** ED-SVI-ALATI: the "Alatna traka" group's entries (bar:<toolbar id>) wear the bar tool's own icon. */
+const BAR_GLYPH: Readonly<Record<string, string>> = {
+  sub: "Subscript", sup: "Superscript", clean: "RemoveFormatting", numberedList: "ListOrdered", bulletList: "List",
+  underline: "Underline", strike: "Strikethrough", quote: "Quote", bold: "Bold", italic: "Italic", undo: "Undo2", redo: "Redo2",
+  history: "History", text: "Type", block: "Blocks", blocks: "Blocks", marks: "Bookmark", insert: "Plus", convert: "PencilLine",
+  send: "Send", view: "Eye", export: "FileDown", help: "CircleHelp", "reading-settings": "BookOpen", customise: "SlidersHorizontal",
+};
+
+function barGlyph(id: string): string | undefined {
+  const key = id.slice(4).replace(/^(row|phone):/u, "");
+  if (key.startsWith("counter:")) return "WholeWord";
+  return BAR_GLYPH[key] ?? COMMAND_GLYPH[key];
+}
+
 export function commandGlyph(id: string): string {
+  if (id.startsWith("bar:")) { const bar = barGlyph(id); if (bar && GLYPHS[bar]) return GLYPHS[bar]!; }
   const sample = id.startsWith("sample:") ? SAMPLE_COMMANDS.find((entry) => sampleEntryId(entry) === id)?.icon : undefined;
   const name = sample ?? COMMAND_GLYPH[id] ?? (id.startsWith("heading:") ? "Heading1" : id.startsWith("source:") ? "BookOpen" : "Circle");
   return GLYPHS[name] ?? GLYPHS.Circle!;

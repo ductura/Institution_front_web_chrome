@@ -168,7 +168,7 @@ for (const width of [1440, 390]) {
     const show = async () => {
       if (width === 390) {
         await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
-        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
+        await page.getByRole("listbox", { name: "Svi alati" }).getByRole("option", { name: "Lekta", exact: true }).first().click();
       } else {
         await page.locator('[data-status-act="lekta"]').click();
       }

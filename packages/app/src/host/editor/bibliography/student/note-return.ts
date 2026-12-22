@@ -20,17 +20,20 @@ export function returnToNote(root: HTMLElement, number: number, total: number): 
   mark.focus({ preventScroll: true });
   const reveal = () => mark.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
   reveal();
-  // Rotation can put the old centre below the shorter screen. Follow only the
-  // active jump and stop as soon as the reader starts navigating independently.
+  // Rotation can put the old centre below the shorter screen, and the sheet may
+  // reflow only after the window already has its new width, so its own size counts
+  // too. Follow only the active jump and stop as soon as the reader starts
+  // navigating independently.
   const doc = mark.ownerDocument;
   const win = doc.defaultView;
   if (win && doc.activeElement === mark && typeof win.ResizeObserver === "function") {
-    let width = win.innerWidth;
+    const measure = () => [win.innerWidth, win.innerHeight, root.offsetWidth, root.offsetHeight].join();
+    let size = measure();
     const controller = new win.AbortController();
     const observer = new win.ResizeObserver(() => {
       if (!mark.isConnected || doc.activeElement !== mark) return stop();
-      if (width === win.innerWidth) return;
-      width = win.innerWidth;
+      if (size === measure()) return;
+      size = measure();
       reveal();
     });
     function stop() {
@@ -43,6 +46,7 @@ export function returnToNote(root: HTMLElement, number: number, total: number): 
     for (const event of ["pointerdown", "wheel", "keydown"]) doc.addEventListener(event, stop, options);
     activeReturns.set(root, stop);
     observer.observe(doc.documentElement);
+    observer.observe(root);
   }
   return true;
 }

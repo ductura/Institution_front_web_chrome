@@ -20,7 +20,7 @@ const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, 
 const q = t.requests;
 
 const REQ = (id: string, studentId: string, over: Partial<DeadlineRequest> = {}): DeadlineRequest => ({
-  id, studentId, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: `Ogledni razlog ${id}.`, state: "pending",
+  id, studentId, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: `Ogledni razlog ${id}.`, state: "pending", reasonId: null,
   response: null, decidedBy: null, createdAt: "2026-11-06T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
 });
 
@@ -116,6 +116,36 @@ describe("N13Extensions requests inbox", () => {
     expect(rows(host)).toHaveLength(2);
     // PRODUCT §5: no figure per student on the page.
     expect(host.textContent).not.toMatch(/zahtjeva (od|po|studenta)/);
+  });
+
+  it("names the kind in the closed row and decides a late submission as one (ARH-E1)", async () => {
+    const list = [REQ("r-1", "s-1"), REQ("r-3", "s-4", { kind: "late_exception", reasonId: "technical" })];
+    const decideRequest = vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "nepoznato" }));
+    const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: list })), decideRequest });
+    const [extension, late] = rows(host);
+    const line = (row: HTMLElement) => row.querySelector("strong + span")?.textContent;
+    expect(line(extension!)).toBe("Produljenje roka, do 20. 11. 2026. u 23:59");
+    expect(line(late!)).toBe("Predaja nakon roka, do 20. 11. 2026. u 23:59");
+    expect(extension!.textContent).toContain(q.proposedHint);
+    expect(late!.textContent).toContain(q.proposedHintLate);
+    await click(late!, t.review);
+    await click(late!, q.approve);
+    expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "approve", reasonId: "technical", response: "" });
+    await click(late!, q.decline);
+    expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "decline", response: "" });
+  });
+
+  it("keeps the row's actions as quiet text; the arrow only while the action opens the decision (ARH-E1)", async () => {
+    const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] })) });
+    const row = rows(host)[0]!;
+    const toggle = row.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    expect(toggle.hasAttribute("data-opens")).toBe(true);
+    await click(row, t.review);
+    expect(toggle.hasAttribute("data-opens")).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const decline = [...row.querySelectorAll("button")].find((b) => b.textContent === q.decline)!;
+    expect(decline.className).toBe(toggle.className);
+    expect(decline.hasAttribute("data-opens")).toBe(false);
   });
 
   it("says a failed read with a button and never 'no open requests'", async () => {

@@ -60,6 +60,9 @@ export const liveSessionsMessages = {
   emptyTitle: "Nema sesija uživo",
   emptyBody: "Trenutačno nijedna sesija nije uživo.",
   announce: "Uživo: {count}",
-  denied: "Za pregled sesija potreban je pristup mrežnog inženjera ili pristup administratora ustanove.",
+  denied: "Za pregled sesija potreban je pristup operatera i potvrda sigurnosnim ključem.",
+  /** The administrator's own door (institution.sessions-live.get) asks for no security key. */
+  deniedInstitution: "Za pregled sesija ustanove potreban je pristup administratora te ustanove.",
+  keyLink: "Otvori sigurnosni ključ",
   unavailable: "Sesije trenutačno nije moguće učitati. Pokušajte ponovno gumbom Osvježi.",
 } as const;

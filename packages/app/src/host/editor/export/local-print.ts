@@ -1,0 +1,173 @@
+// LM-E1-WEB: the same work as a page the browser prints, which is how it becomes a PDF without a server ("Spremi
+// kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
+import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { DocxInput, ExportNote, LocalImage } from "./local-docx";
+import { SAFE_LINK, citer, labelsOf, listPlaces, nodesOf, xmlSafe as esc, type ExportDocument } from "./local-model";
+import { localExportText as t } from "./messages.hr";
+
+export type PrintResult =
+  | { readonly ok: true; readonly html: string; readonly notes: readonly ExportNote[] }
+  | { readonly ok: false; readonly reason: "image" | "unsupported" | "source" };
+
+const TAG = { bold: "b", italic: "i", underline: "u", strike: "s", sup: "sup", sub: "sub" } as const;
+
+/** The picture's bytes as the address the page shows it from, read by the browser itself. */
+function addressOf(image: LocalImage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([new Uint8Array(image.bytes)], { type: image.mediaType }));
+  });
+}
+
+function marked(text: string, marks: readonly MarkV4[]): string {
+  return marks.reduce<string>((out, mark) => {
+    if (typeof mark === "string") return mark === "imported" ? out : `<${TAG[mark]}>${out}</${TAG[mark]}>`;
+    if (mark.type === "highlight") return `<span style="background:${esc(mark.color)}">${out}</span>`;
+    if (mark.type === "lang") return `<span lang="${esc(mark.lang)}">${out}</span>`;
+    if (mark.type === "link" && SAFE_LINK.test(mark.href)) return `<a href="${esc(mark.href)}">${out}</a>`;
+    return out;
+  }, esc(text));
+}
+
+const percent = (n: number): string => `${Number(n.toFixed(4))}%`;
+
+/** The picture at its width and side. A crop is a window every browser cuts, so no browser prints what was cut away. */
+function figure(file: LocalImage, address: string, node: ImageNode): string {
+  const crop = node.crop ?? { top: 0, left: 0, right: 0, bottom: 0 };
+  const across = (100 - crop.left - crop.right) / 100;
+  const down = (100 - crop.top - crop.bottom) / 100;
+  const margin = node.align === "left" ? "0 auto 0 0" : node.align === "right" ? "0 0 0 auto" : "0 auto";
+  // Margins in percent count from the window's width, the vertical one too.
+  const up = (crop.top * file.pixelHeight) / (file.pixelWidth * across);
+  return `<div style="overflow:hidden;width:${percent(node.widthPercent)};margin:${margin};aspect-ratio:${file.pixelWidth * across}/${file.pixelHeight * down}">`
+    + `<img alt="${esc(node.alt ?? node.title ?? "")}" src="${address}" style="display:block;width:${percent(100 / across)};margin-left:${percent(-crop.left / across)};margin-top:${percent(-up)}"></div>`;
+}
+
+export async function buildPrintHtml(input: DocxInput, title: string): Promise<PrintResult> {
+  const addresses = new Map<string, string>();
+  try {
+    for (const [id, file] of input.images ?? []) addresses.set(id, await addressOf(file));
+  } catch {
+    return { ok: false, reason: "image" };
+  }
+  const doc: ExportDocument = input.doc;
+  const labels = labelsOf(doc);
+  const cite = citer(doc, input.citations);
+  const notes = new Set<ExportNote>();
+  const footnotes: string[] = [];
+  let failed: "image" | "unsupported" | null = null;
+
+  const inline = (children: readonly InlineNodeV4[]): string => children.map((c) => {
+    switch (c.type) {
+      case "text": return marked(c.text, c.marks);
+      case "inlineFormula": notes.add("formula-as-tex"); return `<code>${esc(c.tex)}</code>`;
+      case "footnote": footnotes.push(c.text); return `<sup>${footnotes.length}</sup>`;
+      case "crossReference": {
+        const text = labels.references.get(c.targetId);
+        if (text === undefined) notes.add("broken-reference");
+        return esc(text ?? t.brokenReference);
+      }
+      case "citation": {
+        const text = cite.inText(c.sourceId, c.locator);
+        if (text === null) notes.add("broken-citation");
+        return esc(text ?? t.brokenCitation);
+      }
+      default: failed = "unsupported"; return "";
+    }
+  }).join("");
+
+  const captionOf = (name: string, id: string, text?: string): string =>
+    `<p class="caption">${name} ${labels.numbers.get(id)}.${text ? ` ${esc(text)}` : ""}</p>`;
+  const sourceLine = (source?: string): string => (source ? `<p class="caption">${t.source} ${esc(source)}</p>` : "");
+
+  const block = (node: DocumentNodeV4): string => {
+    switch (node.type) {
+      case "heading": {
+        const number = labels.headings.get(node.id);
+        return `<h${node.level}>${number ? `${number}. ` : ""}${inline(node.children)}</h${node.level}>`;
+      }
+      case "paragraph": {
+        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * 1.25}cm`].filter(Boolean).join(";");
+        return `<p${style ? ` style="${style}"` : ""}>${inline(node.children)}</p>`;
+      }
+      case "quote": return `<blockquote>${inline(node.children)}</blockquote>`;
+      case "bulletItem":
+      case "orderedItem": return inline(node.children);
+      case "formula": notes.add("formula-as-tex"); return `<p class="caption"><code>${esc(node.tex)}</code> (${labels.numbers.get(node.id)})</p>`;
+      case "codeBlock": return `${captionOf(t.listing, node.id, node.caption)}<pre>${esc(node.children.map((c) => c.text).join(""))}</pre>`;
+      case "box": {
+        const name = node.kind === "proof" ? `${t.proof}.` : `${t.boxes[node.kind]} ${labels.numbers.get(node.id)}.`;
+        return `<div class="box">${node.children.map((p, i) => `<p>${i === 0 ? `<b>${name}</b> ` : ""}${inline(p.children)}</p>`).join("")}</div>`;
+      }
+      case "pageBreak": return '<div class="break"></div>';
+      case "table": {
+        const rows = node.rows.map((row, r) => `<tr>${row.map((cell, c) => {
+          const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
+          if (merge && (merge.row !== r || merge.column !== c) && cell === "") return "";
+          const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color ?? (node.header && r === 0 ? node.headerFill : undefined);
+          const tag = node.header && r === 0 ? "th" : "td";
+          const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
+          return `<${tag}${span}${fill ? ` style="background:${esc(fill)}"` : ""}>${esc(cell)}</${tag}>`;
+        }).join("")}</tr>`).join("");
+        return `${captionOf(t.table, node.id, node.title)}<table>${rows}</table>${sourceLine(node.source)}`;
+      }
+      case "image": {
+        let picture = "";
+        if (node.attachmentId !== undefined) {
+          const file = input.images?.get(node.attachmentId);
+          if (!file) { failed = "image"; return ""; }
+          picture = figure(file, addresses.get(node.attachmentId)!, node);
+        }
+        return `${picture}${captionOf(t.figure, node.id, node.title)}${sourceLine(node.source)}`;
+      }
+      default: failed = "unsupported"; return "";
+    }
+  };
+
+  const places = listPlaces(doc);
+  let body = "";
+  const open: ("ol" | "ul")[] = [];
+  const close = (depth: number) => { while (open.length > depth) body += `</li></${open.pop()}>`; };
+  // A table or picture the work turns to landscape prints on a landscape page.
+  const turned = (node: DocumentNodeV4): string =>
+    (node.type === "table" || node.type === "image") && node.landscape ? `<div class="wide">${block(node)}</div>` : block(node);
+  let literature: string[];
+  try {
+    nodesOf(doc).forEach((node, i) => {
+      const place = places[i];
+      if (!place) { close(0); body += turned(node); return; }
+      const tag = place.ordered ? "ol" : "ul";
+      close(place.level + 1);
+      if (open.length === place.level + 1 && open[place.level] !== tag) close(place.level);
+      if (open.length === place.level + 1) body += "</li>";
+      while (open.length <= place.level) { open.push(tag); body += `<${tag}>`; if (open.length <= place.level) body += "<li>"; }
+      body += `<li${place.ordered ? ` value="${place.number}"` : ""}>${block(node)}`;
+    });
+    close(0);
+    literature = cite.entries();
+  } catch {
+    return { ok: false, reason: "source" };
+  }
+  if (failed) return { ok: false, reason: failed };
+
+  const cover = input.titlePage
+    ? `<section class="title">${input.titlePage.lines.map((line) => {
+      const s = line.style ?? {};
+      const style = [`text-align:${s.align ?? "center"}`, `font-size:${s.sizePt ?? (line.role === "title" ? 16 : 14)}pt`, s.bold && "font-weight:bold", s.italic && "font-style:italic", s.uppercase && "text-transform:uppercase"].filter(Boolean).join(";");
+      return `<p style="${style}">${esc(line.text)}</p>`;
+    }).join("")}</section>`
+    : "";
+  const m = input.marginsCm ?? { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
+  const notesList = footnotes.length ? `<hr><ol class="footnotes">${footnotes.map((f) => `<li>${esc(f)}</li>`).join("")}</ol>` : "";
+  const list = literature.length ? `<h1>${t.bibliography}</h1>${literature.map((e) => `<p class="literature">${esc(e)}</p>`).join("")}` : "";
+  const page = `margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm`;
+  // Fills and highlights are part of the work, so they print without the reader asking for backgrounds.
+  const css = `@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
+    + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}'
+    + "table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:2pt 4pt}.box{border:1px solid #000;padding:0 8pt}"
+    + ".title,.break{break-after:page}.title{display:flex;flex-direction:column;justify-content:space-between;min-height:90vh}.literature{margin-left:1.25cm;text-indent:-1.25cm}";
+  const html = `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(title)}</title><style>${css}</style></head><body>${cover}${body}${notesList}${list}</body></html>`;
+  return { ok: true, html, notes: [...notes].sort() };
+}

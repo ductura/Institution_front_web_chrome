@@ -10,7 +10,6 @@ import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
-import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useMentorView } from "@/components/editor/experience/mentor-view";
 
@@ -128,7 +127,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
-  const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null }>({ text: "", kind: "must", save: false, place: null });
+  const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null; sel: Place | null }>({ text: "", kind: "must", save: false, place: null, sel: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setWriting] = useState(false);
   const writing = useRef(false);
@@ -173,27 +172,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  // ED-CIJELI D55: dictation into the new-comment text; stops when the dialog closes.
-  const [dictating, setDictating] = useState(false);
-  const [dictateNote, setDictateNote] = useState<string | null>(null);
-  const stopDictation = useRef<(() => void) | null>(null);
-  const toggleDictation = () => {
-    if (stopDictation.current) { stopDictation.current(); return; }
-    setDictateNote(null);
-    const stop = startDictation(
-      (phrase) => setForm((f) => ({ ...f, text: f.text ? `${f.text} ${phrase}` : phrase })),
-      (reason) => {
-        stopDictation.current = null;
-        if (!alive.current) return;
-        setDictating(false);
-        setDictateNote(reason === "denied" ? t.dictateDenied : reason === "failed" ? t.dictateFailed : null);
-      },
-    );
-    if (stop) { stopDictation.current = stop; setDictating(true); }
-  };
-  useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
-  useEffect(() => () => { stopDictation.current?.(); }, []);
-
   const [stale, setStale] = useState(false);
   const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
   const read = () => updates.current?.refresh();
@@ -239,7 +217,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setAsked(null);
     const place = usableSelection(selection(), now(), docSize());
     if (!place) { setMessage(t.needSelection); return; }
-    setForm({ text: asked, kind: "must", save: false, place });
+    setForm({ text: asked, kind: "must", save: false, place, sel: place });
     setDlg("new");
   }, [asked, load.kind, selection, now, docSize]);
   // ED-119 (prototype app.js `.cmt` click): a click on a comment in the text brings it into focus here,
@@ -424,12 +402,13 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   };
   const openNew = (preset?: { text: string; kind: Kind }) => {
     const place = usableSelection(selection(), now(), docSize());
-    if (!place) { setMessage(t.needSelection); return; }
-    setForm({ text: preset?.text ?? "", kind: preset?.kind ?? "must", save: false, place });
+    // ED-OGL-22: the sample's "Mjesto" select; without a selection the comment can still go to the whole work.
+    if (!place && !port?.createGeneral) { setMessage(t.needSelection); return; }
+    setForm({ text: preset?.text ?? "", kind: preset?.kind ?? "must", save: false, place, sel: place });
     setDlg("new");
   };
   const openGeneral = () => {
-    setForm({ text: "", kind: "must", save: false, place: null });
+    setForm({ text: "", kind: "must", save: false, place: null, sel: null });
     setDlg("new");
   };
   const publish = async () => {
@@ -726,11 +705,19 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         ))}
       </Dialog>
 
-      <Dialog open={dlg === "new"} sheet title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
+      <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
         <OglScope />
+        {form.sel && port?.createGeneral && (
+          <label className={o.field}><span>{t.whereLabel}</span>
+            <select value={form.place ? "selection" : "general"} onChange={(e) => setForm((f) => ({ ...f, place: e.target.value === "selection" ? f.sel : null }))}>
+              <option value="selection">{t.whereSelection}</option>
+              <option value="general">{t.whereWork}</option>
+            </select>
+          </label>
+        )}
         {form.place ? (
           <>
-            <OglNote>{t.newQuote}</OglNote>
+            {!port?.createGeneral && <OglNote>{t.newQuote}</OglNote>}
             <blockquote className={o.excerpt}>„{form.place.quote}”</blockquote>
           </>
         ) : <OglNote>{t.generalHint}</OglNote>}
@@ -745,13 +732,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
-        {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
-        <div className={`${o.flex} ${o.wrap}`}>
-          <button type="button" className={o.quiet} aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
-          {!speechSupport().dictation && <OglNote>{t.dictateOff}</OglNote>}
-          {dictating && <span role="status" className={o.note}>{t.dictateOn}</span>}
-          {dictateNote && <span role="status" className={o.note}>{dictateNote}</span>}
-        </div>
         {role === "teacher" && form.place && (
           <label className={o.check}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /><span>{t.saveAsTemplate}</span></label>
         )}

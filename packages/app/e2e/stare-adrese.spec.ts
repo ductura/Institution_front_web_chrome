@@ -3,6 +3,7 @@
 // host to the asking role's own. Invented ids only.
 import { ADDRESS_MOVES } from "../src/host/addresses";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const concrete = (pattern: string) => pattern.replace("[institution]", "izm").replace(/\[(\w+)\]/g, (_, name: string) => `izm-${name.toLowerCase()}`);
 
@@ -23,7 +24,7 @@ test("an old address two roles opened is not redirected by the server", async ({
 
 async function signedIn(page: Page, roles: readonly string[]) {
   await page.route("**/api/v1/**", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
-  await page.route("**/api/v1/me", (route) => route.fulfill({ status: 200, json: { roles, institution: { displayName: "Ogledni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ status: 200, json: me({ roles, institution: { displayName: "Ogledni fakultet" } }) }));
 }
 
 test("the old notice address leads a teacher to the teacher's own, and a student to the student's", async ({ page }) => {
@@ -39,9 +40,9 @@ test("the old notice address leads a teacher to the teacher's own, and a student
 test("a role reaching another role's new address is led to its own home", async ({ page }) => {
   await signedIn(page, ["teacher"]);
   await page.goto("/aplikacija/student/moji-kolegiji");
-  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/nastavnik/moji-kolegiji");
   await page.unrouteAll();
   await signedIn(page, ["student"]);
   await page.goto("/aplikacija/nastavnik/moji-kolegiji/izm-k/popis-studenata");
-  await expect(page).toHaveURL("/aplikacija/student/moji-zadaci");
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
 });

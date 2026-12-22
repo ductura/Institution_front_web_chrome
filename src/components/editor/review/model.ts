@@ -9,6 +9,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { numberedHeadings } from "@/editor";
 
+import type { Finding } from "./checks";
 import { CITATION_MARK } from "./words";
 
 export { CITATION_MARK, wordCount } from "./words";
@@ -122,4 +123,21 @@ export function readReviewDoc(doc: PmNode): ReviewDoc {
     ...chapter, pos: inputs[chapter.block]!.pos, number: headings[i]?.number ?? chapter.number,
   }));
   return { blocks, chapters };
+}
+
+/** Recheck the live block on click. Do not select unrelated words when a worker's
+ * answer is stale, a quote is ambiguous or an inline object interrupts the range. */
+export function findingRange(block: PmNode, pos: number, finding: Finding) {
+  if (!block.isTextblock) return null;
+  const text = block.textBetween(0, block.content.size, "", CITATION_MARK);
+  if (text.length !== block.content.size) return null;
+  const exact = finding.offset !== undefined;
+  const quoted = finding.excerpt.replace(/…$/u, "").trim();
+  const needle = exact ? finding.note : quoted;
+  if (!needle || needle.includes(CITATION_MARK)) return null;
+  const start = finding.offset ?? text.indexOf(needle);
+  if (start < 0 || !text.startsWith(needle, start)) return null;
+  if (!exact && text.indexOf(needle, start + 1) !== -1) return null;
+  const from = pos + 1 + start;
+  return { from, to: from + needle.length };
 }

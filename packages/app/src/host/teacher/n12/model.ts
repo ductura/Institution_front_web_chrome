@@ -1,3 +1,4 @@
+import { zagrebLocalMinute } from "../../../../../../src/lib/i18n/zagreb";
 import { n12Messages as t } from "./messages.hr";
 
 export type VersionLike = { revision: number; kind?: string; savedMinute: string };
@@ -10,11 +11,9 @@ export const revisionLabel = (revision: number) => t.versionNumber.replace("{rev
 
 export const recordTitle = (formattedDate: string) => t.recordTitle.replace("{date}", formattedDate);
 
-/** Today as `yyyy-mm-dd` in local time: the default of the date field (the prototype shows a prefilled date). */
+/** Today as `yyyy-mm-dd` in Zagreb: the default of the date field (the prototype shows a prefilled date). */
 export function todayIso(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  return zagrebLocalMinute(now.toISOString()).slice(0, 10);
 }
 
 /** Newest first; a copy, never the input. */

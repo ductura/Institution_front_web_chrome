@@ -1,0 +1,5 @@
+/* Layout only: the colours are the dialog's own. */
+.claim { display: grid; gap: 6px; margin-block-end: 8px; font-size: var(--fs-sm); }
+.claim p { margin: 0; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.links a { color: inherit; }
