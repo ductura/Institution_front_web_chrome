@@ -23,7 +23,7 @@ export function EditorCitationSettings({ onClose }: { onClose: () => void }) {
           { id: "profile", label: t.profile, value: settings.profileId === "fpzg-opci-akademski-rad"
             ? t.defaultProfile : settings.profileId ?? t.profileUnavailable },
         ]} />
-        <p data-style-note="">{t.styleByInstitution}</p>
+        <p data-style-note="">{settings.styleId === "fpzg" ? `${t.styleByInstitution} ${t.fpzgInPilot}` : t.styleByInstitution}</p>
         {!settings.formattingStyle && <p role="status">{t.unsupportedStyle}</p>}
       </>}
     </Dialog>
