@@ -406,6 +406,7 @@
       if (!item || !text(word).trim() || !Number.isSafeInteger(start) || start < 0 ||
           !item.text.startsWith(word, start) || !Number.isFinite(x) || !Number.isFinite(y) ||
           !D30.reviewWheel(item.id, word, x, y, () => post('studio-wheel-end'))) D30.close();
+      else if (!document.hasFocus()) whenFocused(() => document.querySelector('#wr-wheel:not([hidden]) #wr-buttons button')?.focus({ preventScroll: true }));
       return;
     }
     if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
