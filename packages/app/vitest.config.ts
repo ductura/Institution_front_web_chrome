@@ -13,7 +13,7 @@ const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-r
 const forksOnly = [
   "src/host/editor/image/image-host.test.tsx",
   "src/host/addresses.test.ts",
-  "src/host/admin/thesis-overview/thesis-overview.dom.test.ts",
+  "src/host/institution/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",

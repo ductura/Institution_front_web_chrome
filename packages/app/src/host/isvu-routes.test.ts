@@ -13,7 +13,7 @@ import { cataloguesFor } from "../i18n/catalogue";
 import { navLabel } from "../i18n/shell";
 import { PAGES, type Page } from "../routes";
 import { HostContext } from "./context";
-import IsvuRoute from "./admin/isvu/IsvuRoute";
+import IsvuRoute from "./institution/isvu/IsvuRoute";
 import IsvuGradesRoute from "./teacher/isvu-grades/IsvuGradesRoute";
 import StudomatEntryRoute from "./public/studomat-entry/StudomatEntryRoute";
 

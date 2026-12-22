@@ -3,7 +3,7 @@
 import { Button, CalmGroup, CalmRow, CalmRows, Dialog } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
-import { RowAction } from "../../institution/RowAction";
+import { RowAction } from "../RowAction";
 import { isHeld } from "../../operator/settings/view";
 import { settingName, valueName } from "../../setting-names";
 import { SettingRow, type RowNote } from "../../setting-rows/SettingRow";

@@ -56,6 +56,6 @@ describe("model nove akademske godine", () => {
 
   it("stranica je montirana u app/(host)", () => {
     const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/nova-godina/page.tsx"), "utf8");
-    expect(page).toContain("admin/new-year/routes");
+    expect(page).toContain("institution/new-year/routes");
   });
 });

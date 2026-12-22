@@ -87,7 +87,7 @@ describe("no double cast over createApi (ARH-G2)", () => {
   });
 
   it("keeps the converted admin and threshold pages off the baseline", () => {
-    const converted = Object.keys(BASELINE).filter((path) => /^(admin|institution\/origin-thresholds)\//.test(path));
+    const converted = Object.keys(BASELINE).filter((path) => /^institution\/(course-openings|deletion-requests|faculty-exam-terms|faculty-settings|guide|institution-config|isvu|legal-addendum|mentor-workload|milestone-template|new-year|origin-thresholds|pending|thesis-overview|work-template)\//.test(path));
     expect(converted).toEqual([]);
   });
 

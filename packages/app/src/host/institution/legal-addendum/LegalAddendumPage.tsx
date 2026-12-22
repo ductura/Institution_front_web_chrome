@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
 import { useHost } from "../../context";
-import type { Read } from "../../institution/reads";
+import type { Read } from "../reads";
 import styles from "./addendum.module.css";
 import LeaveGuard from "./LeaveGuard";
 import { legalAddendumMessages as t } from "./messages.hr";

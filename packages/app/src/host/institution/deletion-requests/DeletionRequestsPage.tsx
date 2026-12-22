@@ -8,8 +8,8 @@ import { appHref } from "@/components/index";
 
 import { useStepUp } from "../../auth/StepUp";
 import { useHost } from "../../context";
-import { RowAction } from "../../institution/RowAction";
-import type { FailedKind } from "../../institution/reads";
+import { RowAction } from "../RowAction";
+import type { FailedKind } from "../reads";
 import { useRegion } from "../../settings/region/use-region";
 import { deletionRequestsMessages as t } from "./messages.hr";
 import { decide, readRequests, type Decision, type DecisionProblem, type PendingRequest, type StepUpProblem } from "./read";

@@ -42,7 +42,7 @@ describe("ruta /ustanova/opterecenje-mentora", () => {
   });
   it("stranica je montirana u app/(host)", () => {
     const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/opterecenje-mentora/page.tsx"), "utf8");
-    expect(page).toContain("admin/mentor-workload/routes");
+    expect(page).toContain("institution/mentor-workload/routes");
   });
 });
 

@@ -58,7 +58,7 @@ describe("ruta /ustanova/zavrsni-radovi", () => {
   });
   it("stranica je montirana u app/(host)", () => {
     const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/zavrsni-radovi/page.tsx"), "utf8");
-    expect(page).toContain("admin/thesis-overview/routes");
+    expect(page).toContain("institution/thesis-overview/routes");
   });
 });
 

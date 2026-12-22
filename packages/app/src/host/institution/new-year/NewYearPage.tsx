@@ -7,7 +7,7 @@ import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
 
 import { useHost } from "../../context";
-import { readAcademicYears, type FailedKind } from "../../institution/reads";
+import { readAcademicYears, type FailedKind } from "../reads";
 import { readOpenings } from "../course-openings/read";
 import type { Opening } from "../course-openings/model";
 import { newYearMessages as t } from "./messages.hr";
