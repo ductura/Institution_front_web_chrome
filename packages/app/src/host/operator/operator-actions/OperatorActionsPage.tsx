@@ -25,7 +25,7 @@ const outcomeOptions = Object.entries(t.outcomes).map(([value, label]) => ({ val
 
 /**
  * ARH-E8 (D-199): what the operator did on this institution, for its administrator, read only, from
- * institution.operator-actions.get through the shared client. The host opens the page to the administrator alone
+ * institution.operator-actions-second.get through the shared client. The host opens the page to the administrator alone
  * (src/routes.ts, through the administrator's navigation); the server answers only for the session's institution.
  * States: loading, empty, error with a retry, no authority (401/403).
  */

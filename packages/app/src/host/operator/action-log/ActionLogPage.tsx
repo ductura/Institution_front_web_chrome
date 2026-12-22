@@ -11,7 +11,7 @@ import { useHost } from "../../context";
 import fields from "../../shared/form/form-fields.module.css";
 import { actionLogMessages as t } from "./messages.hr";
 import { readActionLog, SERVER_PAGE_SIZE, type ActionLogData, type ActionLogRead } from "./read";
-import { isFiltering, kindFilterOptions, NO_FILTER, PAGE_SIZE, pageOf, rowsOf, type ActionFilter, type ActionRow } from "./view";
+import { askedName, isFiltering, isNameTooShort, kindFilterOptions, NO_FILTER, PAGE_SIZE, pageOf, rowsOf, type ActionFilter, type ActionRow } from "./view";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 const columns: DataTableColumn<ActionRow>[] = [
@@ -46,7 +46,7 @@ export default function ActionLogPage() {
   const { role: actorRole } = filter;
   // A kind restored from an earlier visit that is no longer offered is no filter.
   const what = kindFilterOptions(names).some((kind) => kind.value === filter.what) ? filter.what : "";
-  const name = filter.name.trim();
+  const name = askedName(filter.name);
   const filtered = JSON.stringify([what, actorRole, name]);
   const asked = JSON.stringify([filtered, serverPage, attempt]);
 
@@ -66,11 +66,16 @@ export default function ActionLogPage() {
   const retry = () => setAttempt((n) => n + 1);
   // While another page of the same filter loads, its total is still known.
   const known = answer?.filtered === filtered && answer.result.kind === "ready" ? answer.result.data : null;
-  const change = (next: Partial<ActionFilter>) => { setFilter((now) => ({ ...now, ...next })); setPage(1); };
+  const change = (next: Partial<ActionFilter>) => {
+    const to = { ...filter, what, ...next };
+    setFilter(to);
+    // A name too short to search by changes nothing in the list, so the page stays.
+    if (to.what !== what || to.role !== actorRole || askedName(to.name) !== name) setPage(1);
+  };
 
   let body;
   if (result?.kind === "denied") body = <Card title={t.entriesTitle} level={2} error={t.denied} />;
-  else if (result?.kind === "ready" && result.data.total === 0 && !isFiltering({ ...filter, what })) body = <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />;
+  else if (result?.kind === "ready" && result.data.total === 0 && !isFiltering({ what, role: actorRole, name })) body = <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />;
   else if (listed) {
     body = <ActionLogList data={known} loading={result === null} filter={{ ...filter, what }} page={page} size={size}
       onFilter={change} onPage={setPage} onRetry={retry} />;
@@ -153,12 +158,11 @@ function ActionLogList({ data, loading, filter, page, size, onFilter, onPage, on
       <div ref={filters} role="search" aria-label={t.filters} tabIndex={-1}>
         <Select label={t.filterAction} placeholder={t.filterAll} options={kindFilterOptions(names)} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
         <Select label={t.filterRole} placeholder={t.filterAll} options={roleOptions} value={filter.role} onChange={(event) => onFilter({ role: event.target.value })} />
-        <TextField label={t.filterName} hint={t.filterNameHint} value={typed} onChange={(event) => setTyped(event.target.value)} />
+        <TextField label={t.filterName} hint={isNameTooShort(typed) ? t.filterNameShort : t.filterNameHint} maxLength={100} value={typed} onChange={(event) => setTyped(event.target.value)} />
         {isFiltering({ ...filter, name: typed }) && <Button type="button" onClick={() => { setTyped(""); onFilter(NO_FILTER); }}>{t.filterReset}</Button>}
       </div>
       {/* Straight in the card: its grid spaces the table, the count and the pages. */}
       {list}
-      {data !== null && data.cutTo !== null && <p>{t.truncated.replace("{count}", String(data.cutTo))}</p>}
       <p>{t.privacy}</p>
     </Card>
   );

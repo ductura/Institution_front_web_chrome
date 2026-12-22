@@ -10,17 +10,19 @@ import { actionLogMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("../../context", () => ({ useHost: () => ({ role: "institution_admin" }) }));
-let answer: () => Promise<Response> = async () => Response.json({});
+type Answer = (url: URL) => Promise<Response>;
+let answer: Answer = async () => Response.json({});
 vi.mock("./read", async (original) => {
   const real = await original<typeof import("./read")>();
-  return { ...real, readActionLog: (query: Parameters<typeof real.readActionLog>[0]) => real.readActionLog(query, { baseUrl: "https://ductura.example.invalid", fetchImpl: () => answer() }) };
+  return { ...real, readActionLog: (query: Parameters<typeof real.readActionLog>[0]) => real.readActionLog(query, { baseUrl: "https://ductura.example.invalid", fetchImpl: (url) => answer(new URL(String(url))) }) };
 });
 
 import ActionLogPage from "./ActionLogPage";
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-const entry = (n: number, over: Record<string, unknown> = {}) => ({
+type Entry = { at: string; actorRole: string; action: string; subjectRole: null; outcome: string; actorName: string | null };
+const entry = (n: number, over: Record<string, unknown> = {}): Entry => ({
   at: `2026-11-${String(10 + (n % 15)).padStart(2, "0")}T${String(8 + Math.floor(n / 15)).padStart(2, "0")}:00:00.000Z`,
   actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: `Osoba ${n}`, ...over,
 });
@@ -30,7 +32,20 @@ const settle = (ms = 0) => act(async () => { await new Promise((done) => setTime
 /** Longer than the pause after which a typed name is asked for. */
 const TYPED = 400;
 
-async function show(next: () => Promise<Response>) {
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** The server's side of the contract: filters the whole log, newest first, 50 to a page, and 404 past the last page. */
+const log = (entries: readonly Entry[]): Answer => async (url) => {
+  const { action, actorRole, actorName, page = "1" } = Object.fromEntries(url.searchParams);
+  if (actorName !== undefined && actorName.length < 2) return Response.json({ error: "invalid_input" }, { status: 422 });
+  const matching = [...entries].sort((a, b) => b.at.localeCompare(a.at)).filter((e) =>
+    (action === undefined || e.action === action) && (actorRole === undefined || e.actorRole === actorRole) &&
+    (actorName === undefined || (e.actorName !== null && plain(e.actorName).includes(plain(actorName)))));
+  const start = (Number(page) - 1) * 50;
+  if (start > 0 && start >= matching.length) return Response.json({ error: "not_found" }, { status: 404 });
+  return Response.json({ entries: matching.slice(start, start + 50), page: Number(page), pageSize: 50, total: matching.length });
+};
+
+async function show(next: Answer) {
   answer = next;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -60,14 +75,14 @@ describe("ActionLogPage", () => {
   });
 
   it("prazno: kaže da nema radnji i nema filtara", async () => {
-    await show(async () => Response.json({ entries: [], truncated: false }));
+    await show(log([]));
     expect(text()).toContain(t.emptyTitle);
     expect(host!.querySelector("form")).toBeNull();
   });
 
   it("greška: poruka i ponovni pokušaj čita opet", async () => {
     let calls = 0;
-    await show(async () => (calls++ === 0 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ entries: [entry(1)], truncated: false })));
+    await show(async (url) => (calls++ === 0 ? Response.json({ error: "unavailable" }, { status: 503 }) : log([entry(1)])(url)));
     expect(text()).toContain(t.unavailable);
     expect(host!.querySelector("table")).toBeNull();
     await click(t.retry);
@@ -82,7 +97,7 @@ describe("ActionLogPage", () => {
   });
 
   it("ime izvršitelja je u retku, filteri sužavaju, a očisti vraća sve", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Primjerić" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
+    await show(log([entry(1, { actorName: "Ana Primjerić" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })]));
     expect(text()).toContain("Ana Primjerić (administrator fakulteta)");
     expect(rowsCount()).toBe(2);
     await set(field(t.filterRole), "operator");
@@ -97,8 +112,34 @@ describe("ActionLogPage", () => {
     expect(rowsCount()).toBe(2);
   });
 
+  it("ARH-S9d: uz jedan znak imena polje traži još jedan, a popis i stranica ostaju; od drugog znaka pita poslužitelj", async () => {
+    const names: (string | null)[] = [];
+    const entries = [...Array.from({ length: 30 }, (_, n) => entry(n)), entry(40, { actorName: "Ana Primjerić" })];
+    await show((url) => { names.push(url.searchParams.get("actorName")); return log(entries)(url); });
+    const hint = () => document.getElementById(field(t.filterName).getAttribute("aria-describedby")!.split(" ")[0]!)!.textContent;
+    expect(hint()).toBe(t.filterNameHint);
+    await click(t.next);
+    await set(field(t.filterName), "a");
+    expect(hint()).toBe(t.filterNameShort);
+    expect(names).toEqual([null]);
+    expect(text()).toContain("Stranica 2 od 2");
+    expect(text()).not.toContain(t.unavailable);
+    await set(field(t.filterName), "an");
+    expect(hint()).toBe(t.filterNameHint);
+    expect(names).toEqual([null, "an"]);
+    expect(rowsCount()).toBe(1);
+    expect(text()).toContain("Ana Primjerić");
+    // Back to one character: the whole list again, and the reset still clears the field.
+    await set(field(t.filterName), "a");
+    expect(names).toEqual([null, "an", null]);
+    expect(rowsCount()).toBe(25);
+    await click(t.filterReset);
+    expect(field(t.filterName).value).toBe("");
+    expect(names).toHaveLength(3);
+  });
+
   it("stranice: 30 redaka je 25 + 5, filter vraća na prvu stranicu", async () => {
-    await show(async () => Response.json({ truncated: false, entries: Array.from({ length: 30 }, (_, n) => entry(n)) }));
+    await show(log(Array.from({ length: 30 }, (_, n) => entry(n))));
     expect(rowsCount()).toBe(25);
     expect(text()).toContain("Prikazano 1–25 od 30");
     expect([...host!.querySelectorAll("button")].find((b) => b.textContent === t.previous)!.disabled).toBe(true);
@@ -110,7 +151,7 @@ describe("ActionLogPage", () => {
   });
 
   it("ARH-S9d: nova vrsta ima naziv i u filtru je, nepoznata je opisana riječima, a sirovi ključ se ne vidi", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1), entry(2, { action: "course_setting_changed" }), entry(3, { action: "brand_new_kind" })] }));
+    await show(log([entry(1), entry(2, { action: "course_setting_changed" }), entry(3, { action: "brand_new_kind" })]));
     expect(rowsCount()).toBe(3);
     expect(host!.innerHTML).not.toContain("brand_new_kind");
     await set(field(t.filterAction), "course_setting_changed");
@@ -121,7 +162,7 @@ describe("ActionLogPage", () => {
   });
 
   it("ARH-S9d: filtar nudi sve imenovane vrste, i one kojih nema na stranici, a ne nudi općenitu", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1)] }));
+    await show(log([entry(1)]));
     const { other: _other, ...named } = t.actions;
     expect([...field(t.filterAction).options].map((o) => o.value)).toEqual(["", ...Object.keys(named)]);
     await set(field(t.filterAction), "course_setting_changed");
@@ -130,16 +171,18 @@ describe("ActionLogPage", () => {
   });
 
   it("ARH-S9d: dok se čita novi filtar stari se redci ne vide, a filtri i fokus ostaju", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Primjerić" })] }));
+    await show(log([entry(1, { actorName: "Ana Primjerić" })]));
     let release = (_: Response) => {};
-    answer = () => new Promise<Response>((done) => { release = done; });
+    let asked: URL | null = null;
+    answer = (url) => new Promise<Response>((done) => { asked = url; release = done; });
     const role = field(t.filterRole);
     role.focus();
     await set(role, "institution_admin");
     expect(host!.querySelector("table")!.getAttribute("aria-busy")).toBe("true");
     expect(text()).not.toContain("Ana Primjerić");
     expect(document.activeElement).toBe(role);
-    await act(async () => { release(Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Primjerić" })] })); });
+    const page = await log([entry(1, { actorName: "Ana Primjerić" })])(asked!);
+    await act(async () => { release(page); });
     await settle();
     expect(text()).toContain("Ana Primjerić");
     expect(document.activeElement).toBe(field(t.filterRole));
@@ -147,21 +190,24 @@ describe("ActionLogPage", () => {
 
   it("ARH-S9d: zakašnjeli odgovor starog filtra ne zamjenjuje novi", async () => {
     const both = [entry(1), entry(2, { action: "hold_placed" })];
-    await show(async () => Response.json({ truncated: false, entries: both }));
+    await show(log(both));
     const waiting: ((r: Response) => void)[] = [];
-    answer = () => new Promise<Response>((done) => { waiting.push(done); });
+    const urls: URL[] = [];
+    answer = (url) => new Promise<Response>((done) => { urls.push(url); waiting.push(done); });
     await set(field(t.filterAction), "rule_published");
     await set(field(t.filterAction), "hold_placed");
-    await act(async () => { waiting[1]!(Response.json({ truncated: false, entries: both })); });
+    const newer = await log(both)(urls[1]!);
+    await act(async () => { waiting[1]!(newer); });
     await settle();
-    await act(async () => { waiting[0]!(Response.json({ truncated: false, entries: both })); });
+    const older = await log(both)(urls[0]!);
+    await act(async () => { waiting[0]!(older); });
     await settle();
     expect(host!.querySelector("tbody")!.textContent).toContain(t.actions.hold_placed);
     expect(host!.querySelector("tbody")!.textContent).not.toContain(t.actions.rule_published);
   });
 
   it("ARH-S9d: greška pri promjeni filtra ostavlja filtre, a ponovni pokušaj čita isti filtar", async () => {
-    const good = async () => Response.json({ truncated: false, entries: [entry(1), entry(2, { actorRole: "operator" })] });
+    const good = log([entry(1), entry(2, { actorRole: "operator" })]);
     await show(good);
     answer = async () => Response.json({ error: "unavailable" }, { status: 503 });
     await set(field(t.filterRole), "operator");
@@ -181,7 +227,7 @@ describe("ActionLogPage", () => {
 
   it("ARH-S9d: prijelaz na drugu stranicu poslužitelja čita opet; unutar iste ne čita", async () => {
     let calls = 0;
-    await show(async () => { calls++; return Response.json({ truncated: false, entries: Array.from({ length: 60 }, (_, n) => entry(n)) }); });
+    await show((url) => { calls++; return log(Array.from({ length: 60 }, (_, n) => entry(n)))(url); });
     expect(calls).toBe(1);
     await click(t.next);
     expect(calls).toBe(1);
@@ -195,7 +241,7 @@ describe("ActionLogPage", () => {
   it("ARH-S9d: iznad 50 radnji piše zašto nema razvrstavanja; do 50 ga ima i rečenice nema", async () => {
     const sorting = () => host!.querySelectorAll("thead button").length;
     const entries = Array.from({ length: 51 }, (_, n) => entry(n, n === 0 ? { action: "hold_placed" } : {}));
-    await show(async () => Response.json({ truncated: false, entries }));
+    await show(log(entries));
     expect(sorting()).toBe(0);
     expect(text()).toContain(t.newestFirst);
     await click(t.next);
@@ -210,9 +256,9 @@ describe("ActionLogPage", () => {
   });
 
   it("ARH-S9d: kad se dnevnik skrati, stranica koje više nema vraća na prvu", async () => {
-    await show(async () => Response.json({ truncated: false, entries: Array.from({ length: 60 }, (_, n) => entry(n)) }));
+    await show(log(Array.from({ length: 60 }, (_, n) => entry(n))));
     await click(t.next);
-    answer = async () => Response.json({ truncated: false, entries: [entry(1)] });
+    answer = log([entry(1)]);
     await click(t.next);
     await settle();
     expect(rowsCount()).toBe(1);
@@ -222,7 +268,7 @@ describe("ActionLogPage", () => {
   it("ARH-S9d: na engleskom su nazivi vrsta engleski", async () => {
     window.localStorage.setItem(LOCALE_KEY, "en");
     try {
-      answer = async () => Response.json({ truncated: false, entries: [entry(1, { action: "mentor_substitution_ended" }), entry(2, { action: "brand_new_kind" })] });
+      answer = log([entry(1, { action: "mentor_substitution_ended" }), entry(2, { action: "brand_new_kind" })]);
       host = document.body.appendChild(document.createElement("div"));
       root = createRoot(host);
       await act(async () => { root!.render(h(LocaleProvider, null, h(ActionLogPage))); });
@@ -235,12 +281,12 @@ describe("ActionLogPage", () => {
   });
 
   it("ARH-S9d: vrsta koja nije kod (slobodan tekst) i dalje je izvan ugovora", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { action: "Ana Ogledna" })] }));
+    await show(log([entry(1, { action: "Ana Ogledna" })]));
     expect(text()).toContain(t.unavailable);
   });
 
   it("odgovor sa studentskim poljem izvan ugovora je 'nedostupno', ne prikaz", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { studentName: "x" })] }));
+    await show(log([entry(1, { studentName: "x" })]));
     expect(text()).toContain(t.unavailable);
   });
 });

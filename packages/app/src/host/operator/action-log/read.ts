@@ -1,7 +1,8 @@
-import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
-import { filterRows, NO_FILTER, rowsOf, type ActionFilter } from "./view";
+import { createApi, type ApiOptions, type ApiResult, type Input } from "@/client/api";
+import { askedName, NO_FILTER, type ActionFilter } from "./view";
 
-const OPERATION = "institution.admin-actions.get";
+const OPERATION = "institution.admin-actions-second.page.get";
+type Query = Input<typeof OPERATION>["query"];
 type Answer = Extract<ApiResult<typeof OPERATION>, { ok: true }>["body"];
 /** ARH-S9d: the server may record a kind of action the contract here does not know yet, so `action` is any code. */
 export type ActionLogEntry = Omit<Answer["entries"][number], "action"> & { action: string };
@@ -13,29 +14,32 @@ export type ActionLogData = {
   readonly entries: readonly ActionLogEntry[];
   /** How many entries match the filter in all, not only on this page. */
   readonly total: number;
-  /** The number of newest entries the answer is cut to, or null when nothing is left out. */
-  readonly cutTo: number | null;
 };
 /** "gone": the page asked for is past the last one. */
 export type ActionLogRead = { kind: "ready"; data: ActionLogData } | { kind: "denied" | "unavailable" | "gone" };
 
+/** The filters that are set, in the server's words; an empty query is the whole log. */
+function queryOf({ filter, page }: ActionLogQuery): Query {
+  const name = askedName(filter.name);
+  return {
+    ...(filter.what !== "" && { action: filter.what }),
+    ...(filter.role !== "" && { actorRole: filter.role }),
+    ...(name !== "" && { actorName: name }),
+    ...(page > 1 && { page: String(page) }),
+  } as Query;
+}
+
 /**
  * One page of the log, newest first; 401/403 is "denied", anything else that is no answer "unavailable".
- * ARH-S9d: the page works against this paged shape. Until the contract here has the server's paged route, the filter and
- * the pages are taken from the whole list of institution.admin-actions.get; then only this function changes.
+ * ARH-S9d: the server filters and pages the whole log, so `total` and the pages are always of the filtered log.
  */
-export async function readActionLog({ filter, page }: ActionLogQuery = { filter: NO_FILTER, page: 1 }, options?: ApiOptions): Promise<ActionLogRead> {
+export async function readActionLog(asked: ActionLogQuery = { filter: NO_FILTER, page: 1 }, options?: ApiOptions): Promise<ActionLogRead> {
   try {
-    const answer = await createApi(options)(OPERATION, { params: undefined, query: {}, body: undefined });
+    const answer = await createApi(options)(OPERATION, { params: undefined, query: queryOf(asked), body: undefined });
     if (answer.status === 401 || answer.status === 403) return { kind: "denied" };
+    if (answer.status === 404) return { kind: "gone" };
     if (!answer.ok) return { kind: "unavailable" };
-    const all: readonly ActionLogEntry[] = answer.body.entries;
-    const matching = filterRows(rowsOf(all), filter).map((row) => row.entry);
-    const start = (page - 1) * SERVER_PAGE_SIZE;
-    if (page > 1 && start >= matching.length) return { kind: "gone" };
-    return { kind: "ready", data: {
-      entries: matching.slice(start, start + SERVER_PAGE_SIZE), total: matching.length, cutTo: answer.body.truncated ? all.length : null,
-    } };
+    return { kind: "ready", data: { entries: answer.body.entries, total: answer.body.total } };
   } catch {
     return { kind: "unavailable" };
   }

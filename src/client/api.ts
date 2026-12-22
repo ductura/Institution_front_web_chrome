@@ -367,6 +367,7 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
  */
 const ACTION_LOG_READS: ReadonlySet<string> = new Set([
   "institution.admin-actions.get", "institution.operator-actions.get", "ops.action-log.get",
+  "institution.admin-actions-second.page.get", "institution.operator-actions-second.get",
 ] satisfies ApiOperationId[]);
 const ACTION_CODE: Schema = { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" };
 

@@ -108,6 +108,7 @@
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
 // ARH-D3: institution.legal-addendum-proposals.get, institution.legal-addendum-decision.post from Institution_server 2feb76cc9 (API 1.424.0).
+// ARH-S9d: institution.admin-actions-second.page.get, institution.operator-actions-second.get from Institution_server 6b9fa4153 (API 1.431.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -5967,5 +5968,19 @@ export type MigrationOperations = {
     body: { "approve": boolean };
     success: { status: 200; body: { "id": string; "status": "approved" | "rejected"; "inForceAt": string | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "unavailable";
+  };
+  "institution.admin-actions-second.page.get": {
+    params: undefined;
+    query: { "action"?: "role_confirmed" | "role_revoked" | "rule_published" | "threshold_changed" | "hold_placed" | "hold_released" | "export_requested" | "export_approved" | "roster_import_confirmed" | "tool_repair_completed" | "mentorship_transferred" | "teacher_import_confirmed" | "institution_announcement_sent" | "person_offboarded" | "role_expiry_set" | "role_expiry_cleared" | "thesis_stage_changed" | "thesis_form_changed" | "problem_report_status_changed" | "institution_setting_changed" | "course_group_created" | "course_group_teacher_assigned" | "mentor_substitution_ended" | "course_setting_changed"; "actorRole"?: "institution_admin" | "registry_clerk" | "operator"; "actorName"?: string; "since"?: string; "until"?: string; "page"?: string };
+    body: undefined;
+    success: { status: 200; body: { "entries": ({ "at": string; "actorRole": "institution_admin" | "registry_clerk" | "operator"; "action": "role_confirmed" | "role_revoked" | "rule_published" | "threshold_changed" | "hold_placed" | "hold_released" | "export_requested" | "export_approved" | "roster_import_confirmed" | "tool_repair_completed" | "mentorship_transferred" | "teacher_import_confirmed" | "institution_announcement_sent" | "person_offboarded" | "role_expiry_set" | "role_expiry_cleared" | "thesis_stage_changed" | "thesis_form_changed" | "problem_report_status_changed" | "institution_setting_changed" | "course_group_created" | "course_group_teacher_assigned" | "mentor_substitution_ended" | "course_setting_changed"; "subjectRole": "teacher" | "institution_admin" | "network_engineer" | "registry_clerk" | null; "outcome": "completed"; "actorName": string | null })[]; "page": number; "pageSize": 50; "total": number }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "unavailable";
+  };
+  "institution.operator-actions-second.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "entries": ({ "entryId": string; "operatorId": string; "action": "institution_onboarding" | "first_admin" | "institution_key" | "alarm" | "sign_in" | "support_access" | "institution_exit" | "institution_branding" | "infrastructure_permission" | "app_state"; "outcome": "succeeded" | "refused" | "failed"; "at": string; "institutionId": string })[]; "truncated": boolean }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "invalid_input" | "unavailable";
   };
 };

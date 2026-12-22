@@ -1,5 +1,3 @@
-import { matchesIgnoringDiacritics } from "@ductura/ui";
-
 import { actionLogMessages as t } from "./messages.hr";
 import { kindKey, kindName, OTHER_KIND, type KindNames } from "../kind-names";
 import type { ActionLogEntry } from "./read";
@@ -47,13 +45,16 @@ export function rowsOf(entries: readonly ActionLogEntry[], names: KindNames = t.
 
 export const isFiltering = (filter: ActionFilter): boolean => filter.what !== "" || filter.role !== "" || filter.name.trim() !== "";
 
-/** Rows that match every filter that is set; the name filter ignores case and diacritics and never matches a row without a name. */
-export function filterRows(rows: readonly ActionRow[], filter: ActionFilter): ActionRow[] {
-  return rows.filter((row) =>
-    (filter.what === "" || row.actionKey === filter.what) &&
-    (filter.role === "" || row.actorRole === filter.role) &&
-    (filter.name.trim() === "" || (row.actorName !== null && matchesIgnoringDiacritics(row.actorName, filter.name))));
+/**
+ * The part of a name to ask the server for, or "" when it is too short to ask: the server takes two characters or more
+ * beside spaces and diacritical marks, and no control character. It ignores case and diacritics itself.
+ */
+export function askedName(typed: string): string {
+  const name = typed.replace(/\p{Cc}/gu, " ").trim();
+  return [...name.normalize("NFD").replace(/[\p{M}\s]/gu, "")].length < 2 ? "" : name;
 }
+/** Something is typed, but not enough to search by. */
+export const isNameTooShort = (typed: string): boolean => typed.trim() !== "" && askedName(typed) === "";
 
 export type PageView = { readonly page: number; readonly pages: number; readonly from: number; readonly to: number };
 

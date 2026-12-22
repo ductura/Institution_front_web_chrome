@@ -1,10 +1,10 @@
 /**
  * Interface text of "Dnevnik radnji" (NF-7 OA-3, prototype screen `dnevnik`): the read of
- * institution.admin-actions.get. The entries hold roles and times only, never a student.
+ * institution.admin-actions-second.page.get. The entries hold roles and times only, never a student.
  */
 export const actionLogMessages = {
   title: "Dnevnik radnji",
-  lead: "Zabilježene radnje administratora fakulteta, referade i operatera. Popis ne obuhvaća svaku radnju ni sve starije radnje. Samo čitanje, bez podataka o studentima.",
+  lead: "Zabilježene radnje administratora fakulteta, referade i operatera. Popis ne obuhvaća svaku radnju. Samo čitanje, bez podataka o studentima.",
   entriesTitle: "Zabilježene radnje",
   table: "Radnje administratora, referade i operatera",
   when: "Vrijeme",
@@ -17,7 +17,8 @@ export const actionLogMessages = {
   filterAction: "Radnja",
   filterRole: "Uloga izvršitelja",
   filterName: "Ime izvršitelja",
-  filterNameHint: "Velika i mala slova i dijakritici ne smetaju.",
+  filterNameHint: "Upišite barem dva znaka. Velika i mala slova i dijakritici ne smetaju.",
+  filterNameShort: "Upišite još jedan znak da pretraga krene.",
   filterAll: "Sve",
   filterReset: "Očisti filtre",
   noMatchTitle: "Nema radnji za odabrane filtre",
@@ -28,7 +29,6 @@ export const actionLogMessages = {
   previous: "Prethodna stranica",
   next: "Sljedeća stranica",
   pageOf: "Stranica {page} od {pages}",
-  truncated: "Prikazano je samo najnovijih {count} radnji. Starije su u dnevniku, ali se ovdje ne vide.",
   loading: "Učitavanje radnji",
   failedTitle: "Radnje se ne mogu prikazati",
   emptyTitle: "Još nema zabilježenih radnji",

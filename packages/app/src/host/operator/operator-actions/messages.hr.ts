@@ -1,4 +1,4 @@
-/** Interface text of "Radnje operatera" (ARH-E8, D-199): institution.operator-actions.get, read only. */
+/** Interface text of "Radnje operatera" (ARH-E8, D-199): institution.operator-actions-second.get, read only. */
 export const operatorActionsMessages = {
   title: "Radnje operatera",
   lead: "Zabilježene radnje operatera koje se odnose na vašu ustanovu. Popis ne obuhvaća svaku radnju operatera. Samo pregled.",

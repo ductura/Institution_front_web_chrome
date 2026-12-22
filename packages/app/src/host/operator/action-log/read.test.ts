@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
 
 import { readActionLog } from "./read";
-import { filterRows, NO_FILTER, pageOf, rowsOf } from "./view";
+import { askedName, isNameTooShort, NO_FILTER, pageOf, rowsOf } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const first = { filter: NO_FILTER, page: 1 };
 const demo = {
-  truncated: false,
+  page: 1, pageSize: 50, total: 2,
   entries: [
-    { at: "2026-11-20T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed" },
-    { at: "2026-11-22T10:30:00.000Z", actorRole: "operator", action: "role_confirmed", subjectRole: "teacher", outcome: "completed" },
+    { at: "2026-11-20T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: "Ana Ogledna" },
+    { at: "2026-11-22T10:30:00.000Z", actorRole: "operator", action: "role_confirmed", subjectRole: "teacher", outcome: "completed", actorName: null },
   ],
 } as const;
 
 describe("dnevnik radnji (NF-7 OA-3)", () => {
-  it("čita samo zapis iz ugovora i vraća ga od najnovijeg, netaknute zapise", async () => {
+  it("čita samo stranicu dnevnika iz ugovora, bez filtra i bez upita, i vraća netaknute zapise", async () => {
     const calls: string[] = [];
-    const fetchImpl = async (url: URL | RequestInfo, init?: RequestInit) => { calls.push(`${init?.method} ${new URL(String(url)).pathname}`); return Response.json(demo); };
-    await expect(readActionLog(first, { baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", data: { entries: [demo.entries[1], demo.entries[0]], total: 2, cutTo: null } });
-    expect(calls).toEqual(["GET /api/v1/institution/admin-actions"]);
+    const fetchImpl = async (url: URL | RequestInfo, init?: RequestInit) => { calls.push(`${init?.method} ${new URL(String(url)).pathname}${new URL(String(url)).search}`); return Response.json(demo); };
+    await expect(readActionLog(first, { baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", data: { entries: demo.entries, total: 2 } });
+    expect(calls).toEqual(["GET /api/v1/institution/admin-actions-v2/page"]);
   });
 
   it("prazan zapis je ishod 'prazno', ne greška", async () => {
-    const empty = { entries: [], truncated: false };
-    await expect(readActionLog(first, { baseUrl, fetchImpl: async () => Response.json(empty) })).resolves.toEqual({ kind: "ready", data: { entries: [], total: 0, cutTo: null } });
+    const empty = { entries: [], page: 1, pageSize: 50, total: 0 };
+    await expect(readActionLog(first, { baseUrl, fetchImpl: async () => Response.json(empty) })).resolves.toEqual({ kind: "ready", data: { entries: [], total: 0 } });
   });
 
   it.each([401, 403])("odgovor %s je 'nema ovlasti'", async (status) => {
@@ -34,37 +34,47 @@ describe("dnevnik radnji (NF-7 OA-3)", () => {
     await expect(readActionLog(first, { baseUrl, fetchImpl: async () => Response.json({ error: "unavailable" }, { status: 503 }) })).resolves.toEqual({ kind: "unavailable" });
     await expect(readActionLog(first, { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unavailable" });
     await expect(readActionLog(first, { baseUrl, fetchImpl: async () => Response.json({ ...demo, entries: [{ ...demo.entries[0], studentName: "x" }] }) })).resolves.toEqual({ kind: "unavailable" });
+    const { actorName: _name, ...nameless } = demo.entries[0];
+    await expect(readActionLog(first, { baseUrl, fetchImpl: async () => Response.json({ ...demo, entries: [nameless] }) })).resolves.toEqual({ kind: "unavailable" });
   });
 
   it("redovi idu od najnovijeg, s ulogama riječima", () => {
     const rows = rowsOf(demo.entries);
     expect(rows.map((r) => [r.action, r.actor, r.subject])).toEqual([
       ["Uloga potvrđena", "operater", "nastavnik"],
-      ["Pravilo objavljeno", "administrator fakulteta", "—"],
+      ["Pravilo objavljeno", "Ana Ogledna (administrator fakulteta)", "—"],
     ]);
   });
 
-  it("ime izvršitelja ide uz ulogu; bez imena (nema ga ili je null ili prazno) ostaje samo uloga", () => {
+  it("ime izvršitelja ide uz ulogu; bez imena (null ili prazno) ostaje samo uloga", () => {
     const rows = rowsOf([
       { at: "2026-11-23T09:00:00.000Z", actorRole: "institution_admin", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: "Ana Ogledna" },
       { at: "2026-11-22T09:00:00.000Z", actorRole: "operator", action: "hold_released", subjectRole: null, outcome: "completed", actorName: null },
       { at: "2026-11-21T09:00:00.000Z", actorRole: "registry_clerk", action: "export_requested", subjectRole: null, outcome: "completed", actorName: "   " },
-      { at: "2026-11-20T09:00:00.000Z", actorRole: "registry_clerk", action: "export_requested", subjectRole: null, outcome: "completed" },
     ]);
-    expect(rows.map((r) => r.actor)).toEqual(["Ana Ogledna (administrator fakulteta)", "operater", "referada", "referada"]);
+    expect(rows.map((r) => r.actor)).toEqual(["Ana Ogledna (administrator fakulteta)", "operater", "referada"]);
   });
 
-  it("filtri se zbrajaju; ime ne razlikuje velika slova ni dijakritike i ne pogađa redak bez imena", () => {
-    const rows = rowsOf([
-      { at: "2026-11-23T09:00:00.000Z", actorRole: "institution_admin", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: "Đuro Čakić" },
-      { at: "2026-11-22T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: "Ana Ogledna" },
-      { at: "2026-11-21T09:00:00.000Z", actorRole: "operator", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: null },
-    ]);
-    expect(filterRows(rows, NO_FILTER)).toHaveLength(3);
-    expect(filterRows(rows, { ...NO_FILTER, name: " duro CAKIC " }).map((r) => r.actorName)).toEqual(["Đuro Čakić"]);
-    expect(filterRows(rows, { ...NO_FILTER, what: "hold_placed" })).toHaveLength(2);
-    expect(filterRows(rows, { what: "hold_placed", role: "operator", name: "" })).toHaveLength(1);
-    expect(filterRows(rows, { what: "hold_placed", role: "operator", name: "a" })).toEqual([]);
+  it.each([
+    ["bez filtra", NO_FILTER, 1, {}],
+    ["vrsta", { ...NO_FILTER, what: "roster_import_confirmed" }, 1, { action: "roster_import_confirmed" }],
+    ["uloga", { ...NO_FILTER, role: "operator" }, 1, { actorRole: "operator" }],
+    ["ime, bez razmaka na rubovima", { ...NO_FILTER, name: " Đuro Čakić " }, 1, { actorName: "Đuro Čakić" }],
+    ["ime doslovno, i znakovi % _ \\", { ...NO_FILTER, name: "a%_\\" }, 1, { actorName: "a%_\\" }],
+    ["jedan znak imena se ne šalje", { ...NO_FILTER, name: "a" }, 1, {}],
+    ["sve zajedno, druga stranica", { what: "hold_placed", role: "registry_clerk", name: "an" }, 2, { action: "hold_placed", actorRole: "registry_clerk", actorName: "an", page: "2" }],
+  ])("ARH-S9d: filtri idu poslužitelju: %s", async (_title, filter, page, sent) => {
+    let query: Record<string, string> | null = null;
+    const fetchImpl = async (url: URL | RequestInfo) => { query = Object.fromEntries(new URL(String(url)).searchParams); return Response.json({ ...demo, page }); };
+    await expect(readActionLog({ filter, page }, { baseUrl, fetchImpl })).resolves.toMatchObject({ kind: "ready", data: { total: 2 } });
+    expect(query).toEqual(sent);
+  });
+
+  it("ARH-S9d: ime se traži od dva znaka; razmaci, naglasci i upravljački znakovi se ne broje", () => {
+    for (const enough of ["an", "Đu", "č š", "  an  ", "a.", "c\u030cs"]) expect([enough, askedName(enough), isNameTooShort(enough)]).toEqual([enough, enough.trim(), false]);
+    for (const short of ["a", " č ", "c\u030c", "a\u0301\u0302", "a\u0007", "\u0301\u0302"]) expect([short, askedName(short), isNameTooShort(short)]).toEqual([short, "", true]);
+    for (const none of ["", "   "]) expect([askedName(none), isNameTooShort(none)]).toEqual(["", false]);
+    expect(askedName("an\u0007a")).toBe("an a");
   });
 
   it("stranice: 25 po stranici, broj izvan raspona se steže, prazan popis je jedna prazna stranica", () => {
@@ -76,18 +86,9 @@ describe("dnevnik radnji (NF-7 OA-3)", () => {
     expect(pageOf(0, 5)).toEqual({ page: 1, pages: 1, from: 0, to: 0 });
   });
 
-  it("ARH-S9d: jedna stranica čitanja je 50 zapisa, a ukupan broj vrijedi za cijeli filtar", async () => {
-    const entries = Array.from({ length: 60 }, (_, n) => ({
-      ...demo.entries[0], at: `2026-11-20T09:${String(n).padStart(2, "0")}:00.000Z`, action: n < 5 ? "hold_placed" : "rule_published",
-    }));
-    const read = (page: number, what = "") => readActionLog({ filter: { ...NO_FILTER, what }, page }, { baseUrl, fetchImpl: async () => Response.json({ entries, truncated: true }) });
-    const one = await read(1);
-    expect(one).toMatchObject({ kind: "ready", data: { total: 60, cutTo: 60 } });
-    expect(one.kind === "ready" && one.data.entries.map((e) => e.at)).toEqual(entries.slice(10).reverse().map((e) => e.at));
-    const two = await read(2);
-    expect(two.kind === "ready" && two.data.entries.map((e) => e.at)).toEqual(entries.slice(0, 10).reverse().map((e) => e.at));
-    await expect(read(3)).resolves.toEqual({ kind: "gone" });
-    await expect(read(1, "hold_placed")).resolves.toMatchObject({ kind: "ready", data: { total: 5 } });
-    await expect(read(2, "hold_placed")).resolves.toEqual({ kind: "gone" });
+  it("ARH-S9d: ukupan broj je poslužiteljev, a stranica iza zadnje je 'nema je više'", async () => {
+    const read = (response: () => Response) => readActionLog({ filter: NO_FILTER, page: 2 }, { baseUrl, fetchImpl: async () => response() });
+    await expect(read(() => Response.json({ ...demo, page: 2, total: 52 }))).resolves.toEqual({ kind: "ready", data: { entries: demo.entries, total: 52 } });
+    await expect(read(() => Response.json({ error: "not_found" }, { status: 404 }))).resolves.toEqual({ kind: "gone" });
   });
 });
