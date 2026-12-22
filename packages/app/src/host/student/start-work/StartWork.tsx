@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 
 import { startWorkCall, startWorkOnce, type StartedWork, type StartWorkTransport } from "../../../../../../src/client/student-work";
@@ -9,11 +9,13 @@ import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
 import { startWorkText as t } from "./messages.hr";
 import { stepFor, workFacts } from "./model";
+import { readSharedWork, type SharedWork } from "./team-port";
 import { readTemplate } from "./template-port";
 import { templateBlocks, type TemplateRead } from "./template";
 import styles from "./StartWork.module.css";
 
 const defaultRead = (id: string) => readTemplate(id);
+const defaultTeam = (id: string) => readSharedWork(id);
 const defaultCall = () => startWorkCall();
 
 /**
@@ -27,13 +29,18 @@ const defaultCall = () => startWorkCall();
  * On the work page itself the editor's address is the one already open, and
  * going there again would not read the work again (INT-31): that page passes
  * `onOpened`, which reads it again in place of going to the editor.
+ * On an assignment with the team's shared document a sentence next to the button
+ * says, before the click, that every member sees the whole work. A click that
+ * comes before the sentence does not start: it waits, shows it, and the next
+ * click starts.
  */
-export function StartWork({ assignmentId, title, call = defaultCall, onOpened, template = defaultRead, spreadsheet = false }: {
+export function StartWork({ assignmentId, title, call = defaultCall, onOpened, template = defaultRead, team = defaultTeam, spreadsheet = false }: {
   assignmentId: string;
   title: string;
   call?: () => StartWorkTransport;
   onOpened?: () => void;
   template?: (assignmentId: string) => Promise<TemplateRead>;
+  team?: (assignmentId: string) => Promise<SharedWork>;
   /** WEB-V14-SHEET-PAGE: a table has no text skeleton, so none is read or shown. */
   spreadsheet?: boolean;
 }) {
@@ -43,6 +50,9 @@ export function StartWork({ assignmentId, title, call = defaultCall, onOpened, t
   const [opened, setOpened] = useState<StartedWork | null>(null);
   const [tpl, setTpl] = useState<TemplateRead | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedWork | null>(null);
+  const sharedRead = useRef<Promise<SharedWork> | null>(null);
+  const sharedId = useId();
 
   // The skeleton is read when the card mounts, so the student sees it before starting
   // (after the start this component is replaced by the editor); the start never waits for it.
@@ -53,10 +63,20 @@ export function StartWork({ assignmentId, title, call = defaultCall, onOpened, t
     return () => { live = false; };
   }, [assignmentId, template, spreadsheet]);
 
+  useEffect(() => {
+    let live = true;
+    const read = team(assignmentId).catch((): SharedWork => "unknown");
+    sharedRead.current = read;
+    void read.then((answer) => { if (live) setShared(answer); });
+    return () => { live = false; };
+  }, [assignmentId, team]);
+
   async function start() {
     if (busy) return;
     setBusy(true);
     setNote(null);
+    // Not on the screen yet: the sentence comes first, and this click ends with it.
+    if (shared === null && (await sharedRead.current) !== "no") return setBusy(false);
     const step = stepFor(await startWorkOnce(call(), assignmentId), assignmentId);
     if (step.kind === "note") {
       setBusy(false);
@@ -69,11 +89,14 @@ export function StartWork({ assignmentId, title, call = defaultCall, onOpened, t
     router.push(nextPath(base, step.route));
   }
 
+  const sharedText = shared === "shared" ? t.shared : shared === "unknown" ? t.sharedUnknown : null;
   return (
     <div className={styles.start}>
-      <Button busy={busy} onClick={() => void start()} aria-label={t.startFor.replace("{title}", title)}>
+      <Button busy={busy} onClick={() => void start()} aria-label={t.startFor.replace("{title}", title)}
+        aria-describedby={sharedText === null ? undefined : sharedId}>
         {busy ? t.starting : t.start}
       </Button>
+      <p id={sharedId} className={sharedText === null ? styles.facts : styles.shared} role="status">{sharedText}</p>
       <p className={styles.facts} role="status">
         {opened === null ? null : `${t.opened} ${workFacts(opened).join(". ")}.`}
       </p>

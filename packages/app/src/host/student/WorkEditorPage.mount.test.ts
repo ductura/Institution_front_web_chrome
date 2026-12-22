@@ -14,6 +14,8 @@ const kinds: { documentKind?: unknown; noticeFirst?: unknown } = {};
 const calls: string[] = [];
 const mounted: { noticeAcknowledged?: boolean; startContent?: (id: string) => Promise<readonly unknown[] | null> } = {};
 const template: { answer: { ok: boolean; status: number; body?: unknown } } = { answer: { ok: false, status: 404 } };
+/** What the server says about the student's team and its document; null is the default "not found". */
+const shared: { document: object | null } = { document: null };
 const lifecycle: { workState: "not_started" | "in_progress"; completeStart: (() => void) | null } = { workState: "in_progress", completeStart: null };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
@@ -39,6 +41,10 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
     }
     if (op === "student.assignment-work.get") return { ok: true, status: 200, body: { assignments: [{ assignmentId: ID, workState: lifecycle.workState }] } };
     if (op === "student.assignment-template.get") return template.answer;
+    if (op === "student.work-team.get" && shared.document !== null) {
+      return { ok: true, status: 200, body: { state: "member", team: { teamId: "izmisljeni-tim", members: [] }, documentMode: "shared_document", documentNotice: "shared_document_members_see_changes" } };
+    }
+    if (op === "student.work-team-document.get" && shared.document !== null) return { ok: true, status: 200, body: shared.document };
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
@@ -84,6 +90,7 @@ afterEach(() => {
   for (const key of Object.keys(kinds)) delete (kinds as Record<string, unknown>)[key];
   lifecycle.workState = "in_progress";
   lifecycle.completeStart = null;
+  shared.document = null;
   calls.length = 0;
   localStorage.clear();
 });
@@ -138,6 +145,32 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     expect(mounted.noticeAcknowledged).toBe(true);
     expect(mounted.startContent).toBeTypeOf("function");
     expect(calls.filter((op) => op === "student-work.start.post")).toHaveLength(1);
+  });
+
+  it.each([["text", undefined], ["slides", "slides"]])("a student who already wrote alone (%s) starts the team's shared work by the button, with the sentence, and only then gets the editor", async (_name, kind) => {
+    if (kind) kinds.documentKind = kind;
+    // The answer stays "none" also after the start: the start was clicked with the sentence in view, so it is not asked again.
+    shared.document = { state: "none" };
+    const el = await open();
+    const editor = () => /TEKSTNI-UREDNIK|Uređivač slajdova/.test(el.innerHTML);
+    expect(editor()).toBe(false);
+    expect(el.textContent).toContain("Započinjete zajednički rad: sve što je u njemu, i ono što ste već napisali, vide svi članovi tima.");
+    expect(el.textContent).toContain("Zajednički rad još nije započet");
+    expect(el.textContent).not.toContain("još ništa nije upisano");
+    expect(calls).not.toContain("student-work.start.post");
+    const start = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Započni rad")!;
+    await act(async () => { start.click(); });
+    await act(async () => { lifecycle.completeStart!(); });
+    for (let n = 0; n < 50 && !editor(); n += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    expect(editor()).toBe(true);
+    expect(calls.filter((op) => op === "student-work.start.post")).toHaveLength(1);
+  });
+
+  it("a team's shared work that is already open goes straight to the editor", async () => {
+    shared.document = { state: "ready", documentId: "izmisljeni-dokument", changes: [], notice: "not_authorship_evidence" };
+    const el = await open();
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    expect(el.textContent).not.toContain("Započni rad");
   });
 
   it("documentKind slides mounts the slides editor", async () => {

@@ -32,6 +32,7 @@ async function open(page: Page, workState: "not_started" | "in_progress" = "in_p
   }));
   const newWork = workState === "not_started";
   if (newWork) {
+    await page.route(`**/api/v1/student/assignments/${ID}/team`, (route) => route.fulfill({ json: { state: "disabled" } }));
     await page.route(`**/api/v1/assignments/${ID}/start`, (route) => {
       workState = "in_progress";
       return route.fulfill({ json: { workId: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", rulesVersion: 3, language: "hr" } });

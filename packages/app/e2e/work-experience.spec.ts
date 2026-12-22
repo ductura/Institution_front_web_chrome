@@ -9,6 +9,8 @@ import { pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { startWorkText } from "../src/host/student/start-work/messages.hr";
+import { workText } from "../src/host/student/work/messages.hr";
 
 type Vector = { route: string; name: string; response?: { status: number; body: unknown } };
 const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as Vector[];
@@ -64,6 +66,7 @@ async function institution(page: Page, initial: WorkState) {
     { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
   ] }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState }] } }));
+  await page.route(`**/api/v1/student/assignments/${ID}/team`, (route) => route.fulfill({ json: { state: "disabled" } }));
   await page.route(`**/api/v1/assignments/${ID}/start`, (route) => {
     workState = "in_progress";
     return route.fulfill({ json: vector("student-work.start.post", "started") });
@@ -476,4 +479,34 @@ test("Lekta and the Ductura mark stay inside the sample workspace", async ({ pag
     await expect(writing).toHaveCSS("box-shadow", "none");
     expect(await writing.innerText()).toBe(original);
   }
+});
+
+// A student who already wrote alone, on a task with the team's shared document that nobody has started yet: the way in
+// is "Započni rad" with the sentence about who sees the work, not the editor.
+test("a work written alone waits for the team's shared start, with the sentence before the click", async ({ page }) => {
+  const calls = await institution(page, "in_progress");
+  await page.route(`**/api/v1/student/assignments/${ID}/team`, (route) => route.fulfill({ json: {
+    state: "member",
+    team: { teamId: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f", members: [
+      { givenName: "Ana", familyName: "Ogledna" }, { givenName: "Ivo", familyName: "Primjer" },
+    ] },
+    documentMode: "shared_document", documentNotice: "shared_document_members_see_changes",
+  } }));
+  await page.route(`**/api/v1/student/assignments/${ID}/team/document`, (route) => route.fulfill({ json: { state: "none" } }));
+  const start = page.getByRole("button", { name: startWorkText.startFor.replace("{title}", TITLE) });
+  for (const width of [1440, 1250, 1050, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(PATH);
+    await expect(start).toBeVisible();
+    await expect(page.getByText(startWorkText.shared)).toBeVisible();
+    await expect(start).toHaveAccessibleDescription(startWorkText.shared);
+    await expect(page.getByText(workText.teamNotStarted)).toBeVisible();
+    await expect(page.locator(".ProseMirror")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/start-work/written-alone-${width}.png`, animations: "disabled", caret: "hide" });
+  }
+  expect(calls.writes).toEqual([]);
+  await start.click();
+  await expect(page.locator(".editor-surface .ProseMirror")).toContainText(PARAGRAPH, { timeout: 20_000 });
+  expect(calls.writes.filter((call) => call === `POST /api/v1/assignments/${ID}/start`)).toHaveLength(1);
 });

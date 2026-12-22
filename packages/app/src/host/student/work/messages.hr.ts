@@ -34,4 +34,6 @@ export const workText = {
   courseLine: "{course}, {kind}, rok {due}",
   courseLineNoKind: "{course}, rok {due}",
   notStarted: "Rad još nije započet. Započnite ga da biste mogli pisati.",
+  teamNotStarted: "Zajednički rad još nije započet. Započnite ga da biste mogli pisati.",
+  teamNewWork: "Zajednički rad još nije započet",
 } as const;

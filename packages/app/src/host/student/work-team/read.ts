@@ -29,6 +29,13 @@ export type ContributionRead =
   | { readonly kind: "signedOut" }
   | { readonly kind: "unavailable" };
 
+export type TeamDocumentView = Extract<ApiResult<"student.work-team-document.get">, { ok: true }>["body"];
+export type TeamDocumentRead =
+  | { readonly kind: "ok"; readonly view: TeamDocumentView }
+  | { readonly kind: "notFound" }
+  | { readonly kind: "signedOut" }
+  | { readonly kind: "unavailable" };
+
 export type TeamAction = Input<"student.work-team.post">["body"];
 export type ActionOutcome =
   | { readonly kind: "done"; readonly view: TeamView }
@@ -65,6 +72,13 @@ export async function readTeam(call: Api, assignmentId: string): Promise<TeamRea
 
 export async function readContribution(call: Api, assignmentId: string): Promise<ContributionRead> {
   const r = await attempt(() => call("student.work-team-contribution.get", { params: { assignmentId }, query: undefined, body: undefined }));
+  if (r === null) return { kind: "unavailable" };
+  return r.ok ? { kind: "ok", view: r.body } : { kind: refusal(r) };
+}
+
+/** The team's shared document: "none" while nobody in the team has opened it. */
+export async function readTeamDocument(call: Api, assignmentId: string): Promise<TeamDocumentRead> {
+  const r = await attempt(() => call("student.work-team-document.get", { params: { assignmentId }, query: undefined, body: undefined }));
   if (r === null) return { kind: "unavailable" };
   return r.ok ? { kind: "ok", view: r.body } : { kind: refusal(r) };
 }

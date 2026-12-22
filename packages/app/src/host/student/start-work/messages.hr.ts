@@ -12,5 +12,8 @@ export const startWorkText = {
   templateSignedOut: "Sesija je istekla. Prijavite se ponovno da vidite predložak.",
   templateUnavailable: "Predložak fakulteta trenutačno nije dostupan.",
   titleFields: { title: "Naslov", author: "Autor", mentor: "Mentor", course: "Kolegij", date: "Datum" },
+  /** Next to the button, before the click, on an assignment with the team's shared document (PRODUCT §5, rule 6). */
+  shared: "Započinjete zajednički rad: sve što je u njemu, i ono što ste već napisali, vide svi članovi tima.",
+  sharedUnknown: "Nije poznato je li ovo zajednički rad tima. Ako jest, sve što je u njemu vide svi članovi tima.",
   unknown: "Nije poznato je li rad započet. Pokušajte ponovno; otvorit će se isti rad.",
 } as const;

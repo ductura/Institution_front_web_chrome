@@ -15,7 +15,7 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const START = `**/api/v1/assignments/${ID}/start`;
 
 /** The invented server: the work exists only after the first start, and every start answers the same work. */
-async function server(page: Page, options: { startDelayMs?: number } = {}) {
+async function server(page: Page, options: { startDelayMs?: number; team?: object } = {}) {
   const seen = { starts: 0, made: 0 };
   let started = false;
   await page.route("**/api/v1/me", (route) => route.fulfill({
@@ -28,6 +28,9 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: started ? "in_progress" : "not_started" }] },
+  }));
+  await page.route(`**/api/v1/student/assignments/${ID}/team`, (route) => route.fulfill({
+    json: options.team ?? { state: "disabled" },
   }));
   await page.route(START, async (route) => {
     seen.starts += 1;
@@ -112,6 +115,40 @@ test("the first start mounts the editable sheet and chapter controls without a r
   await page.keyboard.type("Prvi odlomak.");
   await expect(editor).toContainText("Prvi odlomak.");
   expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+// Whoever starts the team's shared document reads who sees it before the click, not after it.
+test("on a team's shared document the sentence stands beside the button before the first click", async ({ page }) => {
+  const seen = await server(page, { team: {
+    state: "member",
+    team: { teamId: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f", members: [
+      { givenName: "Ana", familyName: "Ogledna" }, { givenName: "Ivo", familyName: "Primjer" },
+    ] },
+    documentMode: "shared_document", documentNotice: "shared_document_members_see_changes",
+  } });
+  for (const width of [1440, 1250, 1050, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+    await expect(startButton(page)).toBeVisible();
+    await expect(page.getByText(s.shared)).toBeVisible();
+    await expect(startButton(page)).toHaveAccessibleDescription(s.shared);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/start-work/shared-${width}.png`, animations: "disabled", caret: "hide" });
+  }
+  expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
+  expect(seen.starts).toBe(0);
+  await startButton(page).click();
+  await expect(startButton(page)).toHaveCount(0);
+  expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+test("work that is not shared shows no such sentence", async ({ page }) => {
+  await server(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+  await expect(startButton(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(s.shared)).toHaveCount(0);
+  await expect(page.getByText(s.sharedUnknown)).toHaveCount(0);
 });
 
 test("a double click makes one work and sends one request", async ({ page }) => {

@@ -13,6 +13,14 @@
   color: var(--ink);
 }
 
+/* Beside the button where there is room, under it on a phone; the button never moves when the sentence arrives. */
+.shared {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
 .note {
   flex-basis: 100%;
   margin: 0;

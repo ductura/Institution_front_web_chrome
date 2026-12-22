@@ -15,6 +15,7 @@ const { StartWork } = await import("./StartWork");
 
 const ASSIGNMENT = "20000000-0000-4000-8000-0000000000a1";
 const none = async () => ({ kind: "none" as const });
+const alone = async () => "no" as const;
 const started = () => async () => ({ ok: true, status: 200, body: { workId: "w-1", rulesVersion: null, language: "hr" } });
 
 describe("StartWork after the server opened the work", () => {
@@ -28,14 +29,14 @@ describe("StartWork after the server opened the work", () => {
   };
 
   it("goes to the editor from the card", async () => {
-    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, template: none })); });
+    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, template: none, team: alone })); });
     await click();
     expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/student/radni-prostor/${ASSIGNMENT}$`)));
   });
 
   it("on the work page reads the work again in place of going to the address already open", async () => {
     const onOpened = vi.fn();
-    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, onOpened, template: none })); });
+    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, onOpened, template: none, team: alone })); });
     await click();
     expect(onOpened).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
@@ -43,7 +44,7 @@ describe("StartWork after the server opened the work", () => {
   });
 
   const mount = async (template: never) => {
-    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, template })); });
+    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, template, team: alone })); });
   };
 
   it("shows the skeleton before the student starts, and the start does not wait for it", async () => {
@@ -70,6 +71,57 @@ describe("StartWork after the server opened the work", () => {
   ])("says so, not nothing, when the template read %s", async (_n, template, said) => {
     await mount(template as never);
     expect(host.textContent).toContain(said);
+  });
+
+  describe("the team's shared document", () => {
+    const SHARED = "Započinjete zajednički rad: sve što je u njemu, i ono što ste već napisali, vide svi članovi tima.";
+    const call = vi.fn(started());
+    const mountTeam = async (team: () => Promise<"shared" | "unknown" | "no">) => {
+      call.mockClear();
+      await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: (() => call) as never, template: none, team })); });
+    };
+    const described = () => document.getElementById(host.querySelector("button")!.getAttribute("aria-describedby") ?? "")?.textContent;
+
+    it("is said next to the button before the click, and then one click starts", async () => {
+      await mountTeam(async () => "shared");
+      expect(host.textContent).toContain(SHARED);
+      expect(described()).toBe(SHARED);
+      expect(call).not.toHaveBeenCalled();
+      await click();
+      expect(call).toHaveBeenCalledTimes(1);
+    });
+
+    it("a click before the answer shows the sentence and starts nothing; the next click starts", async () => {
+      let answer!: (a: "shared") => void;
+      await mountTeam(() => new Promise((resolve) => { answer = resolve; }));
+      await click();
+      expect(call).not.toHaveBeenCalled();
+      await act(async () => { answer("shared"); });
+      expect(host.textContent).toContain(SHARED);
+      expect(call).not.toHaveBeenCalled();
+      await click();
+      expect(call).toHaveBeenCalledTimes(1);
+    });
+
+    it("a click before the answer starts by itself when the work is the student's own", async () => {
+      let answer!: (a: "no") => void;
+      await mountTeam(() => new Promise((resolve) => { answer = resolve; }));
+      await click();
+      await act(async () => { answer("no"); });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(host.textContent).not.toContain("tima");
+      expect(described()).toBeUndefined();
+    });
+
+    it.each([
+      ["unknown", async () => "unknown" as const],
+      ["failed", async () => { throw new Error("x"); }],
+    ])("an %s read is said, never silent, and does not forbid the start", async (_n, team) => {
+      await mountTeam(team);
+      expect(described()).toContain("Nije poznato je li ovo zajednički rad tima.");
+      await click();
+      expect(call).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("says nothing about a template when there is none", async () => {

@@ -24,7 +24,7 @@ import { StartWork } from "./StartWork";
  * ED-OGL-1: the frame is the one of a started work, whole from the first moment: the same toolbar, status bar and
  * save chip. There is no document yet, so every control that needs one is off, and says why in its tooltip.
  */
-export function StartWorkWorkspace({ assignmentId, base, title, byline, header, headerNote, range = null, profile = null, onOpened }: {
+export function StartWorkWorkspace({ assignmentId, base, title, byline, header, headerNote, range = null, profile = null, teamWork = false, onOpened }: {
   assignmentId: string;
   base: string;
   title: string;
@@ -35,22 +35,25 @@ export function StartWorkWorkspace({ assignmentId, base, title, byline, header, 
   range?: ScopeRange;
   /** The faculty's short name for the bar's "<profile> Lekta" label (the same one a started work shows). */
   profile?: string | null;
+  /** The team's shared work nobody has started; the student may already have written alone, so nothing here says "empty". */
+  teamWork?: boolean;
   onOpened: () => void;
 }) {
   const online = useOnline();
+  const notStarted = teamWork ? workText.teamNotStarted : workText.notStarted;
   return <StudentWorkFrame base={base} title={title} byline={byline} header={header} headerNote={headerNote}
-    tools={<div className={helpStyles.toolbar} data-student-tools="" title={workText.notStarted}>
+    tools={<div className={helpStyles.toolbar} data-student-tools="" title={notStarted}>
       <StudentToolbar workPartsKey={`ductura.editor.work-parts:not-started:${assignmentId}`} assignmentId={assignmentId} />
     </div>}
-    status={<StatusBar save={null} idleText={workText.newWork} length={{ words: 0, range }} online={online}
-      zoom={<><StatusZoom /><StatusTools exportOff={workText.notStarted} /></>} profile={profile} />}
+    status={<StatusBar save={null} idleText={teamWork ? workText.teamNewWork : workText.newWork} length={{ words: teamWork ? null : 0, range }} online={online}
+      zoom={<><StatusZoom /><StatusTools exportOff={notStarted} /></>} profile={profile} />}
     rightSections={{
       commentsAvailable: false,
       review: <><NoticeInstructions assignmentId={assignmentId} />
         <RubricCard assignmentId={assignmentId} here={appHref(base, `/student/radni-prostor/${assignmentId}`)} /></>,
     }}>
     <OfflineBanner />
-    <SheetNote>{workText.notStarted}</SheetNote>
+    <SheetNote>{notStarted}</SheetNote>
     <StartWork assignmentId={assignmentId} title={title} onOpened={onOpened} />
   </StudentWorkFrame>;
 }
