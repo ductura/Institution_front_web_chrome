@@ -20,6 +20,9 @@ const when = (iso: string) => stamp.format(new Date(iso));
 
 type Form = { mode: "open"; alarmId: string } | { mode: "update"; incident: Incident };
 const load = () => readAlarms();
+// An alarm has two separate actions, so each is settled under its own key.
+const acknowledged = (alarmId: string) => `acknowledged:${alarmId}`;
+const opened = (alarmId: string) => `opened:${alarmId}`;
 const STATES: readonly IncidentState[] = ["investigating", "identified", "monitoring", "resolved"];
 
 function statusText(result: WriteResult, done: string, again?: string): string {
@@ -27,7 +30,8 @@ function statusText(result: WriteResult, done: string, again?: string): string {
   return t.status[result.kind];
 }
 
-function AlarmItem({ alarm, incident, busy, onAcknowledge, onOpen }: { alarm: Alarm; incident: Incident | null; busy: boolean; onAcknowledge: () => void; onOpen: () => void }) {
+/** An action without a handler was already done and is left out until the list is read again. */
+function AlarmItem({ alarm, incident, busy, onAcknowledge, onOpen }: { alarm: Alarm; incident: Incident | null; busy: boolean; onAcknowledge: (() => void) | undefined; onOpen: (() => void) | undefined }) {
   return (
     <li className={styles.item} data-e2="alarm" data-alarm={alarm.alarmId}>
       <h3>{t.kinds[alarm.kind]}</h3>
@@ -38,8 +42,8 @@ function AlarmItem({ alarm, incident, busy, onAcknowledge, onOpen }: { alarm: Al
       {incident !== null && <p>{t.alarm.hasIncident} {t.states[incident.state]}.</p>}
       {alarm.resolvedAt === null && (
         <div className={styles.actions}>
-          {alarm.acknowledgedAt === null && <Button tone="secondary" disabled={busy} onClick={onAcknowledge}>{t.alarm.acknowledge}</Button>}
-          {incident === null && <Button tone="secondary" disabled={busy} onClick={onOpen}>{t.alarm.openIncident}</Button>}
+          {alarm.acknowledgedAt === null && onAcknowledge !== undefined && <Button tone="secondary" disabled={busy} onClick={onAcknowledge}>{t.alarm.acknowledge}</Button>}
+          {incident === null && onOpen !== undefined && <Button tone="secondary" disabled={busy} onClick={onOpen}>{t.alarm.openIncident}</Button>}
         </div>
       )}
     </li>
@@ -94,12 +98,12 @@ function IncidentItem({ incident, data, busy, onUpdate }: { incident: Incident; 
   );
 }
 
-function Board({ data, busy, onAcknowledge, setForm }: { data: AlarmsData; busy: boolean; onAcknowledge: (alarm: Alarm) => void; setForm: (form: Form) => void }) {
+function Board({ data, busy, isSettled, onAcknowledge, setForm }: { data: AlarmsData; busy: boolean; isSettled: (key: string) => boolean; onAcknowledge: (alarm: Alarm) => void; setForm: (form: Form) => void }) {
   const { open, resolved } = sortAlarms(data.alarms);
   const item = (alarm: Alarm) => (
     <AlarmItem key={alarm.alarmId} alarm={alarm} incident={openIncidentOf(alarm.alarmId, data.incidents)} busy={busy}
-      onAcknowledge={() => onAcknowledge(alarm)}
-      onOpen={() => setForm({ mode: "open", alarmId: alarm.alarmId })} />
+      onAcknowledge={isSettled(acknowledged(alarm.alarmId)) ? undefined : () => onAcknowledge(alarm)}
+      onOpen={isSettled(opened(alarm.alarmId)) ? undefined : () => setForm({ mode: "open", alarmId: alarm.alarmId })} />
   );
   return (
     <>
@@ -125,7 +129,7 @@ function Board({ data, busy, onAcknowledge, setForm }: { data: AlarmsData; busy:
  * What came of an action and a started note stay when the list cannot be read again. */
 export default function AlarmsPage() {
   const { base, role } = useHost();
-  const { read: view, rereadFailed, reload } = useKeptRead(load);
+  const { read: view, rereadFailed, reload, settle, isSettled } = useKeptRead(load);
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | null>(null);
@@ -134,7 +138,7 @@ export default function AlarmsPage() {
   const [problem, setProblem] = useState<string | null>(null);
 
   /** A write is shown as done only after the server confirmed it; the list is then read again. */
-  const run = (job: () => Promise<WriteResult>, done: string) => {
+  const run = (job: () => Promise<WriteResult>, done: string, settles?: string) => {
     setBusy(true);
     setSaid(null);
     setUnconfirmed(false);
@@ -142,7 +146,7 @@ export default function AlarmsPage() {
       setBusy(false);
       setSaid({ text: statusText(result, done), bad: result.kind !== "done" });
       setUnconfirmed(result.kind === "failed");
-      if (result.kind === "done") { setForm(null); reload(); }
+      if (result.kind === "done") { setForm(null); if (settles !== undefined) settle(settles); reload(); }
     });
   };
   const ask = (alarm: Alarm) => { setSaid(null); setUnconfirmed(false); setProblem(null); setAsking(alarm); };
@@ -157,13 +161,14 @@ export default function AlarmsPage() {
       setUnconfirmed(false);
       setAsking(null);
       setSaid({ text });
+      settle(acknowledged(alarm.alarmId));
       reload();
     });
   };
   const closeAsk = () => { setAsking(null); if (unconfirmed) { setUnconfirmed(false); reload(); } };
   const submit = (state: IncidentState, note: string, publicMessage: string) => {
     if (form === null) return;
-    if (form.mode === "open") run(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened);
+    if (form.mode === "open") run(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened, opened(form.alarmId));
     else run(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated);
   };
 
@@ -186,7 +191,7 @@ export default function AlarmsPage() {
           <>
             {isEmpty(view.data) && <p role="status" className={styles.line}>{t.open.empty}</p>}
             {form !== null && <IncidentForm key={form.mode === "open" ? form.alarmId : form.incident.incidentId} form={form} busy={busy} onSubmit={submit} onCancel={() => setForm(null)} />}
-            <Board data={view.data} busy={busy} onAcknowledge={ask} setForm={setForm} />
+            <Board data={view.data} busy={busy} isSettled={isSettled} onAcknowledge={ask} setForm={setForm} />
           </>
         )}
         <Dialog

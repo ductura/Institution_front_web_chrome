@@ -113,6 +113,7 @@ describe("Ispitni rok fakulteta: popis i povlačenje", () => {
     expect(calls.filter((c) => c.op === DELETE)).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe(t.withdrawn(NAME));
     expect(text()).toContain(t.rereadFailed);
+    expect(button(`${t.withdraw}: ${NAME}`)).toBeUndefined();
   });
   it("503 pri povlačenju: ishod je nepoznat i ostaje u dijalogu; 404 kaže da roka više nema i osvježava popis", async () => {
     const calls = await mount({ [GET]: [list, ok(200, { terms: [] })], [DELETE]: [no(503), no(404)] }, true);

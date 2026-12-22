@@ -19,7 +19,7 @@ const realCall = (): TermsCall => createApi();
 /** The entry form (with end and kind) and the list of the standing periods, each withdrawable. */
 export function FacultyExamTermForm({ call = realCall, dialog = false }: { call?: () => TermsCall; dialog?: boolean }) {
   const load = useCallback(() => readAdminTerms(call()), [call]);
-  const { read: list, rereadFailed, reload } = useKeptRead(load);
+  const { read: list, rereadFailed, reload, settle, isSettled } = useKeptRead(load);
   const [draft, setDraft] = useState<TermDraft>(EMPTY_DRAFT);
   const [problems, setProblems] = useState<Problem[]>([]);
   // `outcome` stands on the page; `failure` belongs to the dialog that is open and keeps the entry there.
@@ -50,6 +50,7 @@ export function FacultyExamTermForm({ call = realCall, dialog = false }: { call?
     if (out.kind === "withdrawn" || (out.kind === "refused" && out.status === 404)) {
       setLeaving(null);
       setOutcome(out.kind === "withdrawn" ? { text: t.withdrawn(term.name) } : { text: t.withdrawGone, bad: true });
+      settle(term.termId);
       reload();
       return;
     }
@@ -87,7 +88,7 @@ export function FacultyExamTermForm({ call = realCall, dialog = false }: { call?
               {x.name}, {x.endsOn === null ? `${dayText(x.startsOn, "hr")}; ${t.unknownEnd}` : rangeText(x.startsOn, x.endsOn, "hr")}
               {x.kind !== null && <>, {KIND_LABEL.hr[x.kind]}</>}
               {x.parentTermId !== null && <>, pisani termin</>}
-              {" "}<Button tone="quiet" disabled={busy} aria-label={`${t.withdraw}: ${x.name}`} onClick={() => { setOutcome(null); setFailure(undefined); setLeaving(x); }}>{t.withdraw}</Button>
+              {!isSettled(x.termId) && <>{" "}<Button tone="quiet" disabled={busy} aria-label={`${t.withdraw}: ${x.name}`} onClick={() => { setOutcome(null); setFailure(undefined); setLeaving(x); }}>{t.withdraw}</Button></>}
             </li>
           ))}
         </ul>

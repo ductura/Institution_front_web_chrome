@@ -108,8 +108,8 @@ function stateText(o: Opening, names: readonly MergeTarget[]) {
   return t.state[o.state];
 }
 
-function YearCard({ year, openings, names, onAct }: {
-  year: string; openings: readonly Opening[]; names: readonly MergeTarget[]; onAct: (o: Opening, mode: Mode) => void;
+function YearCard({ year, openings, names, isSettled, onAct }: {
+  year: string; openings: readonly Opening[]; names: readonly MergeTarget[]; isSettled: (courseId: string) => boolean; onAct: (o: Opening, mode: Mode) => void;
 }) {
   const { date } = useRegion("hr");
   const tableVisit = useTableVisit("openings." + year);
@@ -128,7 +128,7 @@ function YearCard({ year, openings, names, onAct }: {
     },
     {
       id: "actions", header: t.colActions,
-      cell: (o) => o.state !== "pending" ? null : (
+      cell: (o) => o.state !== "pending" || isSettled(o.courseId) ? null : (
         <>
           <Button size="dense" tone="secondary" aria-label={fill(t.keepFor, { name: nameOf(o) })} onClick={() => onAct(o, "keep")}>{t.keep}</Button>
           <Button size="dense" tone="secondary" aria-label={fill(t.mergeFor, { name: nameOf(o) })} onClick={() => onAct(o, "merge")}>{t.merge}</Button>
@@ -158,7 +158,7 @@ async function loadOpenings() {
  */
 export default function CourseOpeningsPage() {
   const { base } = useHost();
-  const { read, rereadFailed, reload, replace } = useKeptRead(loadOpenings);
+  const { read, rereadFailed, reload, replace, settle, isSettled } = useKeptRead(loadOpenings);
   const [dialog, setDialog] = useState<{ opening: Opening; mode: Mode } | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
 
@@ -172,6 +172,7 @@ export default function CourseOpeningsPage() {
     if (result.kind === "decided") setSaid({ text: fill(mode === "merge" ? t.merged : t.kept, { name: nameOf(opening) }) });
     else if (result.kind === "conflict") setSaid({ text: t.conflict, bad: true });
     else if (result.kind === "notFound") setSaid({ text: t.notFound, bad: true });
+    settle(opening.courseId);
     reload();
   };
 
@@ -194,7 +195,7 @@ export default function CourseOpeningsPage() {
         {rereadFailed && <><Notice tone="warn">{t.rereadFailed}</Notice><Button tone="secondary" onClick={reload}>{t.retry}</Button></>}
         {truncated && <p role="status">{t.truncated}</p>}
         {openings.length === 0 ? <Card title={t.title} level={2}><p>{t.empty}</p></Card> : groupByYear(openings).map((group) => (
-          <YearCard key={group.year} year={group.year} openings={group.openings} names={names} onAct={(opening, mode) => { setSaid(null); setDialog({ opening, mode }); }} />
+          <YearCard key={group.year} year={group.year} openings={group.openings} names={names} isSettled={isSettled} onAct={(opening, mode) => { setSaid(null); setDialog({ opening, mode }); }} />
         ))}
         {dialog !== null && (
           <DecisionDialog

@@ -201,6 +201,28 @@ describe("Alarmi i incidenti: radnje", () => {
     expect(host!.querySelector("textarea")!.value).toBe("Započeta bilješka");
   });
 
+  it("obavljena radnja se ne nudi ponovno dok popis nije osvježen, a druga radnja istog alarma ostaje", async () => {
+    let lists = 0;
+    let opened = 0;
+    stub({
+      ...reads([alarm], []),
+      "GET /alarms": () => (++lists > 1 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ alarms: [alarm], truncated: false })),
+      "POST /alarms/acknowledgments": () => Response.json({ alarmId: ID, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: true }),
+      "POST /incidents": () => { opened += 1; return Response.json(incident); },
+    });
+    await mount();
+    const row = () => host!.querySelector('[data-e2="alarm"]')!.textContent;
+    await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
+    expect(row()).not.toContain(t.alarm.acknowledge);
+    expect(row()).toContain(t.alarm.openIncident);
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Ogledna bilješka");
+    await click(button(t.form.submitOpen));
+    expect(opened).toBe(1);
+    expect(row()).not.toContain(t.alarm.openIncident);
+  });
+
   it("503 pri otvaranju incidenta: ishod je nepoznat, bilješka ostaje, popis se može osvježiti", async () => {
     const calls = stub({ ...reads([alarm], []), "POST /incidents": () => Response.json({ error: "unavailable" }, { status: 503 }) });
     await mount();

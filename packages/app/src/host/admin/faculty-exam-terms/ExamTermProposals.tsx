@@ -22,7 +22,7 @@ const why = (d: Exclude<Decision, { kind: "done" }>) => (d.kind === "gone" ? t.g
 export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall }) {
   const { base } = useHost();
   const load = useCallback(() => readProposals(call()), [call]);
-  const { read: list, rereadFailed, reload } = useKeptRead(load);
+  const { read: list, rereadFailed, reload, settle, isSettled } = useKeptRead(load);
   const [asking, setAsking] = useState<{ readonly p: Proposal; readonly to: "confirm" | "reject" } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -38,8 +38,8 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
     const d = await run(call(), p.proposalId);
     working.current = false;
     setBusy(null);
-    if (d.kind === "done") { setAsking(null); setOutcome({ text: success }); reload(); return; }
-    if (d.kind === "gone") { setAsking(null); setOutcome({ text: t.gone, bad: true }); reload(); return; }
+    if (d.kind === "done") { setAsking(null); setOutcome({ text: success }); settle(p.proposalId); reload(); return; }
+    if (d.kind === "gone") { setAsking(null); setOutcome({ text: t.gone, bad: true }); settle(p.proposalId); reload(); return; }
     if (d.kind === "signedOut") { goToSignIn(appHref(base, "/ustanova/postavke-fakulteta")); return; }
     setProblem(why(d));
   };
@@ -81,10 +81,10 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
                   <dt>{t.tool}</dt><dd>{p.tool}</dd>
                 </dl>
                 </div>
-                <div className={styles.actions}>
+                {!isSettled(p.proposalId) && <div className={styles.actions}>
                 <Button disabled={busy !== null} aria-label={t.confirmAria(p.name)} onClick={() => ask(p, "confirm")}>{t.confirm}</Button>
                 <Button tone="secondary" disabled={busy !== null} aria-label={t.rejectAria(p.name)} onClick={() => ask(p, "reject")}>{t.reject}</Button>
-                </div>
+                </div>}
               </li>
             ))}
           </ul>

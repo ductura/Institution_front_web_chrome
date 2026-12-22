@@ -187,8 +187,11 @@ describe("Otvoreni kolegiji", () => {
     expect(document.activeElement?.textContent).toBe("Kolegij Ogledni seminar je zadržan.");
     expect(text()).toContain("Drugi ogledni kolegij");
     expect(text()).toContain("Popis nije osvježen");
+    expect(button("Zadrži kolegij Ogledni seminar")).toBeUndefined();
     await click("Pokušaj ponovno");
     expect(text()).not.toContain("Popis nije osvježen");
+    // A fresh list decides again what is on offer; this one still holds the course as pending.
+    expect(button("Zadrži kolegij Ogledni seminar")).toBeDefined();
     expect(text()).toContain("Kolegij Ogledni seminar je zadržan.");
   });
 

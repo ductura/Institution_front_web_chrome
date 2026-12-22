@@ -138,6 +138,9 @@ describe("Prijedlozi ispitnih rokova: odluke", () => {
     expect(document.activeElement?.textContent).toBe(t.confirmed("Zimski redovni rok"));
     expect(text()).toContain(t.rereadFailed);
     expect(text()).not.toContain(t.unavailable);
+    // The decision is made: the old row must not offer either decision again.
+    expect(button(t.confirmAria("Zimski redovni rok"))).toBeUndefined();
+    expect(button(t.rejectAria("Zimski redovni rok"))).toBeUndefined();
     await click(button(t.retry));
     expect(text()).toContain(t.confirmed("Zimski redovni rok"));
     expect(text()).toContain(t.empty);
