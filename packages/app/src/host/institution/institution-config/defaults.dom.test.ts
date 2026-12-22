@@ -191,7 +191,7 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
   it("vrijednost usred rečenice počinje malim slovom, a ime grada velikim", async () => {
     stub(() => json(level()));
     await mount();
-    expect(field("messages.allow_from").textContent).toContain("Zadano: svi na fakultetu.");
+    expect(field("messages.allow_from").textContent).toContain("Zadano: kolegiji i mentori.");
     expect(field("locale.time_zone").textContent).toMatch(/Zadano: \p{Lu}/u);
   });
 

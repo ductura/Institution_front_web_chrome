@@ -82,10 +82,11 @@ export const HELD_KEYS: readonly string[] = [
 /**
  * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, editor,
  * sound, quiet hours, push and privacy keys, which neither the server nor the web applies yet; the request limits,
- * which the server takes from its environment and not from here.
+ * which the server takes from its environment and not from here; the network engineer's own view, which the server
+ * marks as not in use and no operator screen reads.
  */
 const HELD_PREFIXES: readonly string[] = [
-  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_",
+  "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_", "operator.",
 ];
 /** A teacher's own keys stand in the profile's settings; the server refuses them (422) to an account without that role. */
 const TEACHER_PREFIX = "teacher.";
