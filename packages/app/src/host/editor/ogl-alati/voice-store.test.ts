@@ -11,17 +11,18 @@ import { VOICE_KEY, chosenVoice, forgetVoice, getVoiceURI, loadVoice, saveVoice,
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const hr: SpeechVoice = { lang: "hr-HR", name: "Ogledni glas", voiceURI: "hr-1" };
-const hr2: SpeechVoice = { lang: "hr_HR", name: "Drugi glas", voiceURI: "hr-2" };
-const en: SpeechVoice = { lang: "en-GB", name: "Another voice", voiceURI: "en-1" };
+const hr: SpeechVoice = { lang: "hr-HR", name: "Ogledni glas", voiceURI: "hr-1", localService: true };
+const hr2: SpeechVoice = { lang: "hr_HR", name: "Drugi glas", voiceURI: "hr-2", localService: true };
+const en: SpeechVoice = { lang: "en-GB", name: "Another voice", voiceURI: "en-1", localService: true };
+const net: SpeechVoice = { lang: "hr-HR", name: "Mrežni glas", voiceURI: "net-1", localService: false };
 
 beforeEach(() => { localStorage.clear(); forgetVoice(); });
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); forgetVoice(); });
 
 describe("voice store (ED-OGL-7)", () => {
-  it("offers Croatian voices when there are any, otherwise all of them", () => {
-    expect(voiceChoices([en, hr, hr2])).toEqual([hr, hr2]);
-    expect(voiceChoices([en])).toEqual([en]);
+  it("offers only the device's Croatian voices", () => {
+    expect(voiceChoices([en, net, hr, hr2])).toEqual([hr, hr2]);
+    expect(voiceChoices([en, net])).toEqual([]);
     expect(voiceChoices([])).toEqual([]);
   });
   it("finds the chosen voice only while it is still offered", () => {
@@ -42,9 +43,9 @@ describe("voice store (ED-OGL-7)", () => {
     expect(localStorage.getItem(VOICE_KEY)).toBe("hr-1");
   });
   it("the picker prefers the chosen voice and falls back to the usual pick", () => {
-    expect(pickVoice([hr, en], "en-1")).toEqual({ voice: en, fallback: true });
-    expect(pickVoice([hr, hr2], "hr-2")).toEqual({ voice: hr2, fallback: false });
-    expect(pickVoice([hr, en], "gone")).toEqual({ voice: hr, fallback: false });
+    expect(pickVoice([hr, hr2], "hr-2")).toBe(hr2);
+    expect(pickVoice([hr, en], "en-1")).toBe(hr);
+    expect(pickVoice([hr, en], "gone")).toBe(hr);
   });
 });
 
@@ -74,15 +75,15 @@ describe("read-aloud dialog voice choice", () => {
     return host;
   };
   it("lists the voices and stores the choice", () => {
-    mount([en, hr, hr2]);
+    mount([en, net, hr, hr2]);
     const select = document.querySelector("select") as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(["", "hr-1", "hr-2"]);
     act(() => { select.value = "hr-2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(getVoiceURI()).toBe("hr-2");
   });
-  it("says so when the browser has no voices, without a dead select", () => {
-    mount([]);
+  it.each([["no voices", [] as SpeechVoice[]], ["only a network voice", [net, en]]])("says a local voice is needed with %s, without a dead select", (_name, voices) => {
+    mount(voices);
     expect(document.querySelector("select")).toBeNull();
-    expect(document.body.textContent).toContain(t.voice.noVoices);
+    expect(document.body.textContent).toContain(t.status.noVoice);
   });
 });
