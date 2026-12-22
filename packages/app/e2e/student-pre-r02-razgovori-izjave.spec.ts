@@ -1,6 +1,6 @@
 // F4-PRE-R02 (WEB): the student's Asistent conversations go with the declaration. Step 2 lists the server's
-// conversations oldest first and, on declaration-v2 (the extract has student.declaration-second.*), offers
-// attaching; step 3 and step 4 say the count the server holds. When the v2 read fails, attaching is said to
+// conversations oldest first and, on declaration-v3 (the extract has student.declaration-third.*), offers
+// attaching; step 3 and step 4 say the count the server holds. When the v3 read fails, attaching is said to
 // be unavailable, step 3 says the count is unknown rather than "none", and step 4 shows no conversations row. The server is the VIZ "puno" scenario with the conversations of this test.
 // Every person, course, text and identifier is invented.
 import { axe, setTheme } from "./a11y/check";
@@ -33,11 +33,11 @@ async function student(page: Page, { listFails = false, v2Fails = false } = {}) 
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (path.endsWith("/declaration-v2") && req.method() !== "GET") attaching.push(`${req.method()} ${path}`);
-    if (path.endsWith("/declaration-v2") && req.method() === "GET") {
+    if (path.endsWith("/declaration-v3") && req.method() !== "GET") attaching.push(`${req.method()} ${path}`);
+    if (path.endsWith("/declaration-v3") && req.method() === "GET") {
       return v2Fails ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: DRAFT });
     }
-    if (path.endsWith("/declaration-v2") && req.method() === "GET") return route.fulfill({ json: DRAFT });
+    if (path.endsWith("/declaration-v3") && req.method() === "GET") return route.fulfill({ json: DRAFT });
     if (req.method() === "GET" && path.endsWith("/assistant-conversations")) {
       if (listFails) return route.fulfill({ status: 503, json: { status: "unavailable" } });
       return route.fulfill({ json: { assignmentId: T1, conversations: CONVERSATIONS } });
@@ -52,7 +52,7 @@ async function student(page: Page, { listFails = false, v2Fails = false } = {}) 
 const main = (page: Page) => page.locator("main");
 
 for (const width of [390, 1280]) {
-  test(`PRE-R02: step 2 lists the server's conversations and offers attaching on declaration-v2 (${width} px)`, async ({ page }, info) => {
+  test(`PRE-R02: step 2 lists the server's conversations and offers attaching on declaration-v3 (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const { attaching } = await student(page);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
@@ -65,7 +65,7 @@ for (const width of [390, 1280]) {
     await axe(page, info, `pre-r02-izjava-${width}`);
   });
 
-  test(`PRE-R02: step 2 says attaching is not available when declaration-v2 cannot be read (${width} px)`, async ({ page }) => {
+  test(`PRE-R02: step 2 says attaching is not available when declaration-v3 cannot be read (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { v2Fails: true });
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
@@ -84,7 +84,7 @@ for (const width of [390, 1280]) {
       await axe(page, info, `pre-r02-pregled-${width}-${theme}`);
     });
 
-    test(`PRE-R02: step 3 says the count is unknown, never "none", when declaration-v2 cannot be read (${width} px, ${theme})`, async ({ page }, info) => {
+    test(`PRE-R02: step 3 says the count is unknown, never "none", when declaration-v3 cannot be read (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { v2Fails: true });
       await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);

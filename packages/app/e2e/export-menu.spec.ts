@@ -47,7 +47,7 @@ const item = (page: Page, name: string) => page.getByRole("menuitem", { name });
 async function openExportMenu(page: Page) {
   if (await exportMenu(page).isVisible()) return exportMenu(page).click();
   // Folded by the prototype's fit(): Više is a menu, Izvezi one of its items.
-  await pickAllTool(page, /^Izvezi\b/u);
+  await pickAllTool(page, /^Izvoz rada\b/u);
 }
 
 // ED-TRAKA-GORE: from the keyboard too, Izvezi on the bar or, folded, through Više: focus, Enter, the item, Enter.
@@ -56,13 +56,13 @@ async function openExportMenuByKeyboard(page: Page) {
     await exportMenu(page).focus();
     return page.keyboard.press("Enter");
   }
-  await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).focus();
+  await page.getByRole("toolbar").first().getByRole("button", { name: "Svi alati i naredbe", exact: true }).focus();
   await page.keyboard.press("Enter");
   // The palette's search field has focus; typing the label highlights the first match and Enter runs it.
   const palette = allTools(page);
   await expect(palette.dialog).toBeVisible();
-  await palette.search.fill("Izvezi");
-  await expect(palette.list.getByRole("option", { name: "Izvezi", exact: true, selected: true })).toBeVisible();
+  await palette.search.fill("Izvoz rada");
+  await expect(palette.list.getByRole("option", { name: "Izvoz rada", exact: true, selected: true })).toBeVisible();
   await page.keyboard.press("Enter");
 }
 

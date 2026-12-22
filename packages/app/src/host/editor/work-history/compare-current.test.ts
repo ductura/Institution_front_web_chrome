@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import type { VersionText } from "../../student/time-machine/model";
 import { compareWithCurrent, onlyChangedParts } from "./compare-current";
@@ -20,7 +19,6 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const noComparison = (async () => ({ ok: true, body: { versions: [], nextBeforeRevision: null } })) as unknown as ComparisonApi;
 const p = (text: string) => ({ kind: "paragraph" as const, text });
 
 describe("compareWithCurrent", () => {
@@ -46,7 +44,7 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
     roots.push(root);
     await act(async () => {
       root.render(createElement(WorkHistoryDialog, { open: true, onClose: () => undefined, documentId: "dok-1", port: fakeTimeMachinePort(),
-        client: noComparison, replayHref: "/r", ...(readCurrent ? { readCurrent } : {}) }));
+        onCompare: () => undefined, replayHref: "/r", ...(readCurrent ? { readCurrent } : {}) }));
     });
     await settle();
     return el;

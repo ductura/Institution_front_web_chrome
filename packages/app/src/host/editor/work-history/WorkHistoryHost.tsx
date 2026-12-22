@@ -2,24 +2,28 @@
 
 // ED-16 (NF2-P14): mounted with the work's session controls, where the document is known. It answers
 // the "Povijest i usporedba" request of every entry (header, view menu, Ctrl+K, left panel) with the
-// one dialog, over the real time-machine port and the shared comparison client. It also answers Ctrl+S
+// one dialog, over the real time-machine port, and the "Usporedi predaje" request (ED-OGL-26) with the comparison of two
+// submissions over the shared comparison client. It also answers Ctrl+S
 // ("Ručna kopija", ED-OGL-20-RUCNA-KOPIJA).
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { commentReturn } from "../../teacher/n09/entry";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { offerWorkHistory, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { offerWorkHistory, WORK_COMPARE_EVENT, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
 import { WorkHistoryDialog, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
+  /** Tells whether the last submission still waits for its receipt. */
+  readonly assignmentId?: string;
   readonly replayHref: string;
   readonly port?: TimeMachinePort;
   readonly client?: ComparisonApi;
@@ -28,8 +32,9 @@ export type WorkHistoryHostProps = {
   readonly saveCheckpoint?: WorkHistoryDialogProps["saveCheckpoint"];
 };
 
-export function WorkHistoryHost({ documentId, replayHref, port, client, canSave, saveCheckpoint }: WorkHistoryHostProps) {
-  const [open, setOpen] = useState(false);
+export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, canSave, saveCheckpoint }: WorkHistoryHostProps) {
+  const [view, setView] = useState<"history" | "compare" | null>(null);
+  const close = () => setView(null);
   const submitted = useLocalSubmittedIfAny();
   const mayPoint = canSave ?? submitted === false;
   const realPort = useMemo(() => port ?? clientTimeMachinePort(), [port]);
@@ -39,21 +44,23 @@ export function WorkHistoryHost({ documentId, replayHref, port, client, canSave,
   useEffect(() => {
     if (!known) return undefined;
     const search = new URLSearchParams(window.location.search);
-    if (search.get("povijest") === "1") setOpen(true);
+    if (search.get("povijest") === "1") setView("history");
     // The Mentor card may not be mounted until its drawer opens on phones.
     const group = commentReturn(window.location.search) ? "comments"
       : search.get("usporedi") === "1" && !search.has("povijest") ? "work" : null;
     const frame = group ? window.requestAnimationFrame(() => requestPanel(group)) : null;
     const asked = (event: Event) => {
       event.preventDefault();
-      setOpen(true);
+      setView(event.type === WORK_COMPARE_EVENT ? "compare" : "history");
     };
     document.addEventListener(WORK_HISTORY_EVENT, asked);
+    document.addEventListener(WORK_COMPARE_EVENT, asked);
     const withdraw = offerWorkHistory();
     return () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
       withdraw();
       document.removeEventListener(WORK_HISTORY_EVENT, asked);
+      document.removeEventListener(WORK_COMPARE_EVENT, asked);
     };
   }, [known]);
   const editor = useLocalEditorIfAny();
@@ -65,8 +72,9 @@ export function WorkHistoryHost({ documentId, replayHref, port, client, canSave,
   // changes are known); the teacher's editor does not mount this host, as the sample's mentor makes no copy.
   return <>
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
-    <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={open} onClose={() => setOpen(false)} documentId={documentId}
-    port={realPort} client={realClient} replayHref={replayHref} canSave={mayPoint}
+    <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
+    port={realPort} replayHref={replayHref} canSave={mayPoint}
     {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
+    {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;
 }

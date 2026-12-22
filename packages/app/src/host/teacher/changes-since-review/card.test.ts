@@ -132,6 +132,19 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     expect(host!.textContent).toContain(text.none);
   });
 
+  it("marks the shown submitted revision, not the newer current one", async () => {
+    const marked: number[] = [];
+    await show({
+      read: async () => ({ kind: "ready", snapshot: {
+        reviewedRevision: 3, currentRevision: 9, fromRevision: 3, toRevision: 5, changed: true, blocks: FAKE_BLOCKS, moves: [],
+      } }),
+      markReviewed: async (_documentId, seen) => { marked.push(seen); return { kind: "rejected" }; },
+    });
+    await click(text.markReviewed);
+    expect(marked).toEqual([5]);
+    expect(host!.textContent).toContain(text.failed);
+  });
+
   it("keeps the list and says so when the server refused the review", async () => {
     let reads = 0;
     await show({ read: async () => { reads += 1; return ready(3); }, markReviewed: async () => ({ kind: "rejected" }) });

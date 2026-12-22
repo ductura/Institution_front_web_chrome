@@ -46,7 +46,7 @@ async function student(page: Page, answers: Answers = {}) {
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (req.method() === "GET" && path.endsWith("/declaration-v2") && answers.declaration !== undefined) {
+    if (req.method() === "GET" && path.endsWith("/declaration-v3") && answers.declaration !== undefined) {
       return route.fulfill({ json: answers.declaration });
     }
     if (req.method() === "GET" && path.endsWith("/source-proof-requests")) {
@@ -74,7 +74,7 @@ const submitLink = (page: Page) => page.getByRole("region", { name: "Predaja rad
 /** Opens the work tab ("Mentor"); on a phone first the panel's drawer. */
 async function openWorkTab(page: Page, width: number) {
   await skipGuide(page);
-  if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
+  if (width <= 640) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
   await page.getByRole("tab", { name: /^Rad/ }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
   await submitLink(page).scrollIntoViewIfNeeded();

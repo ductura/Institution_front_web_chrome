@@ -108,6 +108,46 @@ test("mentor replay opens from the mobile header and returns focus without losin
   await expect(search).toHaveValue("24");
 });
 
+for (const way of ["frame focus", "a click"]) {
+  test("the return message arrives before the frame has focus, then " + way, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { frame } = await openReview(page, "empty");
+    const replay = frame.getByRole("button", { name: "Reprodukcija rada", exact: true });
+    const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+    await search.fill("24");
+    await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+    await replay.click();
+    await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
+    // The screen above the frame holds the focus, and the button it held inside is no longer active.
+    await replay.evaluate(button => {
+      button.blur();
+      button.addEventListener("focus", () => button.setAttribute("data-returned", ""));
+      window.addEventListener("studio-defence", () => button.setAttribute("data-handled", ""));
+    });
+    await page.evaluate(() => {
+      const close = document.createElement("button");
+      document.body.append(close);
+      close.focus();
+    });
+    await expect.poll(() => replay.evaluate(() => document.hasFocus())).toBe(false);
+    // The second message on the same port shows that the first one has been handled.
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("test-replay-return"));
+      window.dispatchEvent(new CustomEvent("test-discussion", { detail: { rounds: [] } }));
+    });
+    await expect(replay).toHaveAttribute("data-handled", "");
+    await expect(replay).not.toHaveAttribute("data-returned", "");
+    if (way === "a click") {
+      await search.click();
+      await expect(search).toBeFocused();
+      await expect(replay).not.toHaveAttribute("data-returned", "");
+    } else {
+      await page.evaluate(() => document.querySelector("iframe")!.focus());
+      await expect(replay).toBeFocused();
+    }
+  });
+}
+
 test("the first paragraph waits for the teacher menu to close by Escape or outside click", async ({ page }) => {
   for (const dismiss of ["escape", "outside"]) {
     const { frame, go } = await openReview(page, "empty");

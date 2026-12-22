@@ -61,7 +61,7 @@ async function openEvidence(page: Page) {
   const exportMenu = page.getByRole("button", { name: "Izvezi ▾" });
   if (await exportMenu.isVisible()) await exportMenu.click();
   else {
-    await pickAllTool(page, /^Izvezi\b/u);
+    await pickAllTool(page, /^Izvoz rada\b/u);
   }
   await page.getByRole("menuitem", { name: /^Preuzmi svoju evidenciju/u }).click();
   const dialog = page.getByRole("dialog", { name: t.start });

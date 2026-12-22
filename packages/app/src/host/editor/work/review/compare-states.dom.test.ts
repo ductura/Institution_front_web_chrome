@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RevisionActionsHost } from "./ReviewHost";
+import { submissionCompareHr } from "../../compare/messages.hr";
 import { reviewHostHr as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,7 +72,8 @@ describe("comparison row of the Rad tab", () => {
 
   it("shows the versions in the dialog when the read succeeds", async () => {
     const text = await open(both);
-    expect(text).toContain(t.compareTitle);
+    expect(text).toContain(submissionCompareHr.title);
+    expect(document.querySelectorAll("dialog select")).toHaveLength(2);
     expect(text).not.toContain(t.waitsForServer);
   });
 
