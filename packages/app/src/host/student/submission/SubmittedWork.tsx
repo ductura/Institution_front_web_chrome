@@ -18,7 +18,7 @@ import { SheetLiterature, type LiteratureEditor } from "../../editor/bibliograph
 import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
 import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
-import { parseRevisionDocument } from "../../teacher/slides/model.ts";
+import { parseRevisionDocument } from "../../shared/slides/document.ts";
 import { readTeam } from "../work-team/read";
 
 import { SubmittedSlides } from "./SubmittedSlides";

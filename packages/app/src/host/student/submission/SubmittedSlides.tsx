@@ -1,13 +1,13 @@
 "use client";
 
 // A submitted slides work, read-only: the list of slides, the chosen slide and its speaker notes. The same words and
-// order as the teacher's reading (teacher/slides), without revisions, comparison and export. No editor is mounted here.
+// order as the teacher's reading (shared/slides), without revisions, comparison and export. No editor is mounted here.
 import { useState } from "react";
 import { Button } from "@ductura/ui";
 
 import { LAYOUT_SLOTS, type Slide, type SlideBlock, type SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
-import { fill, layoutNames, slidesReviewText as t, slotNames } from "../../teacher/slides/messages.hr.ts";
-import { slideTitle } from "../../teacher/slides/model.ts";
+import { fill, layoutNames, slidesReadingText as t, slotNames } from "../../shared/slides/messages.hr.ts";
+import { slideTitle } from "../../shared/slides/document.ts";
 
 function Block({ block }: { block: SlideBlock }) {
   if (block.type === "image") return <p>{fill(t.imageBlock, { alt: block.alt })}</p>;
