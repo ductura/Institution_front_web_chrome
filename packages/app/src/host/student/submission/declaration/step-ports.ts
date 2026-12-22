@@ -17,6 +17,7 @@ import {
   createDeclarationPort, createDeclarationSession, declarationGateFrom, STUDENT_GET, STUDENT_PUT, writeDraft, type ConfirmResult, type StudentDeclarationRead,
 } from "../../../../../../../src/client/declaration.ts";
 import { createStatementPort, type StatementPort, type StatementRead } from "../../../../../../../src/client/statement.ts";
+import { writeOutcome } from "../../../shared/actions/write-outcome";
 import { statementMessages } from "../../statement/messages.hr";
 import { dateOf } from "../submit/model";
 import { declarationStepText as t } from "./messages.hr";
@@ -40,14 +41,17 @@ export type StepRead =
     };
 
 /**
- * How a confirmation ended. `technical`: the server could not be reached or failed (0, 5xx, or
- * nothing read to write on); `refused`: the server answered and did not accept it. Neither opens
- * "Dalje": only a confirmation the server holds does.
+ * How a confirmation ended. `technical`: nothing was sent (nothing read to write on, or the client
+ * rejected the body); `refused`: the server answered and did not accept it; `unconfirmed`: it was sent
+ * and no usable answer came back, so the server may hold it. None of them opens "Dalje": only a
+ * confirmation the server holds does.
  */
-export type ConfirmOutcome = "saved" | "conflict" | "stale" | "signedOut" | "refused" | "technical";
+export type ConfirmOutcome = "saved" | "conflict" | "stale" | "signedOut" | "refused" | "technical" | "unconfirmed";
 
 /** F4-PRE-R02: how attaching or taking off one conversation ended. */
 export type AttachOutcome = "saved" | "conflict" | "stale" | "signedOut" | "unavailable";
+/** The same, told apart when the change was sent and no answer says whether it was written. */
+export type AttachChange = AttachOutcome | "unconfirmed";
 
 export type StepPorts = {
   /** StudentStatement's port: its writes go on the version the step read. */
@@ -58,9 +62,14 @@ export type StepPorts = {
   chat?(conversationId: string): Promise<readonly ChatEntry[] | null>;
   /** F4-PRE-R02: attach (`true`) or take off one conversation, on the version the step read. */
   attach?(assignmentId: string, conversationId: string, on: boolean): Promise<AttachOutcome>;
+  /** The same write for the step, which also says when it is not known whether it was written. */
+  attachChange?(assignmentId: string, conversationId: string, on: boolean): Promise<AttachChange>;
 };
 
-const TECHNICAL = (status: number | null) => status === null || status === 0 || status >= 500;
+/** How the last PUT was answered; null when none was sent. */
+type PutAnswer = { readonly ok: boolean; readonly status: number; readonly code: string };
+/** A PUT on its way: until it is answered nobody knows whether the server wrote it. */
+const NO_ANSWER: PutAnswer = { ok: false, status: 0, code: "unexpected" };
 
 type Answer = { readonly ok: boolean; readonly status?: number; readonly code?: string; readonly body?: Parameters<typeof declarationGateFrom>[0] };
 type Input = { readonly params: { readonly assignmentId: string }; readonly query?: undefined; readonly body?: unknown };
@@ -80,8 +89,9 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
   let pending: readonly ConversationRef[] | null = null;
   // The GET of the refresh that is running: both halves get this one answer.
   let held: Promise<Answer> | null = null;
-  // The status of the confirming PUT (confirm: true). The port sends at most one at a time.
-  let confirmStatus: number | null = null;
+  // The answers of the confirming PUT (confirm: true) and of the attaching one. At most one of each at a time.
+  let confirmPut: PutAnswer | null = null;
+  let attachPut: PutAnswer | null = null;
 
   async function getDeclaration(assignmentId: string): Promise<Answer> {
     if (onSecond !== false) {
@@ -113,17 +123,19 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
   const shared = (async (op: string, input: Input) => {
     if (op === STUDENT_GET) return held ?? getDeclaration(input.params.assignmentId);
     if (op !== STUDENT_PUT) return send(op, input);
-    if ((input.body as { confirm?: boolean } | undefined)?.confirm !== true) return put(input);
-    confirmStatus = 0;
+    const confirming = (input.body as { confirm?: boolean } | undefined)?.confirm === true;
+    if (!confirming && pending === null) return put(input);
+    const note = (answer: PutAnswer) => { if (confirming) confirmPut = answer; else attachPut = answer; };
+    if (onSecond === true) note(NO_ANSWER);
     const result = await put(input);
-    confirmStatus = result.ok ? 200 : result.status ?? 0;
+    if (onSecond === true) note({ ok: result.ok, status: result.status ?? 0, code: result.code ?? "" });
     return result;
   }) as unknown as Call;
   const session = createDeclarationSession();
   const declaration = createDeclarationPort(shared, { session });
   const statement = createStatementPort(shared, { session });
 
-  return {
+  const ports: StepPorts = {
     statement,
 
     async read(assignmentId) {
@@ -145,9 +157,9 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     },
 
     async confirm(assignmentId) {
-      confirmStatus = null;
+      confirmPut = null;
       const result = await declaration.confirm(assignmentId, []);
-      return outcomeOf(result, confirmStatus);
+      return outcomeOf(result, confirmPut);
     },
 
     async chat(conversationId) {
@@ -158,32 +170,43 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     },
 
     async attach(assignmentId, conversationId, on) {
-      if (onSecond !== true) return "unavailable";
-      let ref: ConversationRef | null = null;
-      if (on) {
-        const messages = await readConversationMessages(call, conversationId);
-        ref = messages === null ? null : await conversationRef(conversationId, messages);
-        if (ref === null) return "unavailable";
-      }
-      pending = withRef(refs.get(assignmentId) ?? [], conversationId, ref);
-      try {
-        const write = await writeDraft(shared, session, assignmentId, {});
-        switch (write.kind) {
-          case "saved": return "saved";
-          case "conflict":
-          case "signedOut":
-            return write.kind;
-          case "refused": return write.code === "attachment_stale" ? "stale" : "unavailable";
-          default: return "unavailable";
-        }
-      } finally {
-        pending = null;
-      }
+      const outcome = await attachChange(assignmentId, conversationId, on);
+      return outcome === "unconfirmed" ? "unavailable" : outcome;
     },
+    attachChange,
   };
+  return ports;
+
+  async function attachChange(assignmentId: string, conversationId: string, on: boolean): Promise<AttachChange> {
+    if (onSecond !== true) return "unavailable";
+    let ref: ConversationRef | null = null;
+    if (on) {
+      const messages = await readConversationMessages(call, conversationId);
+      ref = messages === null ? null : await conversationRef(conversationId, messages);
+      if (ref === null) return "unavailable";
+    }
+    pending = withRef(refs.get(assignmentId) ?? [], conversationId, ref);
+    attachPut = null;
+    try {
+      const write = await writeDraft(shared, session, assignmentId, {});
+      switch (write.kind) {
+        case "saved": return "saved";
+        case "conflict":
+        case "signedOut":
+          return write.kind;
+        case "refused": return write.code === "attachment_stale" ? "stale" : "unavailable";
+        default: return neverAnswered(attachPut) ? "unconfirmed" : "unavailable";
+      }
+    } finally {
+      pending = null;
+    }
+  }
 }
 
-export function outcomeOf(result: ConfirmResult, putStatus: number | null): ConfirmOutcome {
+/** Sent, and no answer says whether it was written. */
+const neverAnswered = (put: PutAnswer | null) => put !== null && writeOutcome(put).kind === "unconfirmed";
+
+export function outcomeOf(result: ConfirmResult, put: PutAnswer | null): ConfirmOutcome {
   switch (result.kind) {
     case "confirmed": return "saved";
     case "conflict":
@@ -191,7 +214,8 @@ export function outcomeOf(result: ConfirmResult, putStatus: number | null): Conf
     case "signedOut":
       return result.kind;
     case "unavailable":
-      return TECHNICAL(putStatus) ? "technical" : "refused";
+      if (neverAnswered(put)) return "unconfirmed";
+      return put === null || put.status === 0 ? "technical" : "refused";
   }
 }
 
