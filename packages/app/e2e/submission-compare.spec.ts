@@ -85,3 +85,24 @@ test("with one submission there is nothing to choose, only the way to the histor
   await dialog.getByRole("button", { name: "Povijest rada" }).click();
   await expect(page.getByRole("dialog", { name: "Povijest rada" })).toBeVisible();
 });
+
+test("more contrast keeps a field's edge at 3:1 or more in the dark window", async ({ page }) => {
+  await openCompare(page, [sent(4, "14"), sent(2, "02")]);
+  await setTheme(page, "dark");
+  const field = page.getByRole("dialog", { name: "Usporedba predaja" }).getByLabel("Prije");
+  await expect(field).toBeVisible();
+  const edge = () => field.evaluate((el) => {
+    const light = (color: string) => {
+      const [r, g, b] = color.match(/[\d.]+/gu)!.slice(0, 3).map((part) => Number(part) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const { borderTopColor, backgroundColor } = getComputedStyle(el);
+    const [low, high] = [light(borderTopColor), light(backgroundColor)].sort((a, b) => a - b);
+    return { color: borderTopColor, ratio: (high! + 0.05) / (low! + 0.05) };
+  });
+  // Without the setting the edge is the sample's --line2.
+  await expect.poll(async () => (await edge()).color).toBe("rgb(71, 72, 68)");
+  await page.evaluate(() => { document.documentElement.setAttribute("data-display-contrast", "more"); });
+  await expect.poll(async () => (await edge()).ratio).toBeGreaterThanOrEqual(3);
+});
