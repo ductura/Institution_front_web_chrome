@@ -19,6 +19,8 @@ import { ReadingSettingsDialog, readingStore } from "../reading-settings/Reading
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { AllToolsDialog } from "../../../../../../src/components/editor/commands/AllTools";
+import { editorCommandsHr } from "../../../../../../src/components/editor/commands/messages.hr";
 import { offerMoreEntries, type MoreEntry } from "./more-entries";
 import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
@@ -336,6 +338,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const wrap = useRef<HTMLDivElement>(null);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
+  const [ownTools, setOwnTools] = useState(false);
   // The context button ("Popis ▾" in a list) takes room in the row while it is shown: when it comes or goes the bar
   // folds again from none, so a tool it pushed into Više comes back once it is gone.
   const contextModel = contextButton(place, editable);
@@ -353,7 +356,8 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "dialog",
     onSelect: () => {
       wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`)?.focus();
-      requestDialog("palette");
+      // Work with no editor on the page (not started, submitted, signed out) has no palette host: the bar shows its own entries.
+      if (!requestDialog("palette")) setOwnTools(true);
     },
   }] };
   const drawn = [...arranged.groups, moreGroup];
@@ -432,6 +436,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const readLatest = useRef(readMore);
   readLatest.current = readMore;
   useEffect(() => offerMoreEntries(() => readLatest.current()), []);
+  const ownEntries = ownTools ? readMore() : [];
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
 
   useEffect(() => {
@@ -451,6 +456,9 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
       <ReadingSettingsDialog open={readingOpen} store={readingStore()} onClose={() => setReadingOpen(false)} />
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
+    <AllToolsDialog open={ownTools} onClose={() => setOwnTools(false)}
+      commands={ownEntries.map(({ id, label: name, hint, disabled }) => ({ id: `bar:${id}`, label: name, hint, disabled, group: editorCommandsHr.allTools.bar }))}
+      onRun={(id) => { const entry = ownEntries.find((e) => `bar:${e.id}` === id); if (entry) setTimeout(entry.run, 0); }} />
     {overflowTools}
     </>
   );

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import type { TestInfo } from "@playwright/test";
 
 import { settle, type Theme } from "./a11y/check";
+import { pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -96,8 +97,7 @@ async function sample(page: Page, theme: Theme) {
 }
 
 async function changePaperAndRestore(page: Page, theme: Theme) {
-  await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
-  await page.getByRole("menuitem", { name: "Prikaz i čitanje", exact: true }).click();
+  await pickAllTool(page, /^Prikaz i čitanje$/u);
   const settings = page.getByRole("dialog", { name: "Prikaz i čitanje", exact: true });
   const paper = settings.getByRole("combobox", { name: "Papir", exact: true });
   const other = theme === "dark" ? "light" : "dark";
@@ -361,10 +361,7 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     if (width !== 320) {
       await expect(page.locator("[data-one-bar] a[aria-label^='Ductura'] svg").first()).toBeVisible();
       if (width === 1440) await page.locator('[data-status-act="lekta"]').click();
-      else {
-        await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
-        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
-      }
+      else await pickAllTool(page, /^Lekta$/u);
       const lekta = page.getByRole("dialog", { name: "Lekta", exact: true });
       await expect(lekta.locator('[data-lekta="cover"]')).toBeDisabled();
       await expect(lekta.locator('[data-lekta="format"]')).toContainText("Uvod počinje brojem 1");

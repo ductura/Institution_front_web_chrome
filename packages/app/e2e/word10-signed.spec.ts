@@ -8,6 +8,7 @@ import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
@@ -151,8 +152,7 @@ for (const width of [1440, 390]) {
     const lekta = page.getByRole("dialog", { name: "Lekta", exact: true });
     const show = async () => {
       if (width === 390) {
-        await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
-        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
+        await pickAllTool(page, /^Lekta$/u);
       } else {
         await page.locator('[data-status-act="lekta"]').click();
       }
