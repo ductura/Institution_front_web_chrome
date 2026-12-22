@@ -6,6 +6,8 @@
  * mode does (focus-mode.ts).
  */
 
+import { editorShortcutsOn } from "../commands/shortcut-settings";
+
 /** The event the palette sends to the panel layout of this page. */
 export const STRUCTURE_RAIL_EVENT = "ductura:structure-rail";
 
@@ -19,7 +21,7 @@ type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
  * keyboard has "\" ("Ž" on a Croatian one) counts without Alt.
  */
 export function togglesRail(event: Key, modalOpen: boolean): boolean {
-  if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen) return false;
+  if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return false;
   return event.key === "\\" || (!event.altKey && event.code === "Backslash");
 }

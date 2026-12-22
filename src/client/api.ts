@@ -25,6 +25,7 @@ import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
+import { announceSecondFactor, DroppedRequestError, asksSecondFactor, heldUntil, holdEra } from "./second-factor-signal";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -258,12 +259,27 @@ function codeFromBody(body: unknown): string | undefined {
   return [own("code"), own("error"), own("status")].find((value): value is string => typeof value === "string");
 }
 
-function sentCode(bytes: ArrayBuffer): string | undefined {
+function jsonOf(bytes: ArrayBuffer): unknown {
   try {
-    return codeFromBody(JSON.parse(new TextDecoder().decode(bytes)));
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return undefined;
   }
+}
+
+function sentCode(bytes: ArrayBuffer): string | undefined {
+  return codeFromBody(jsonOf(bytes));
+}
+
+/**
+ * ARH-W1: why the server refused with 403, next to the general "forbidden" (second_factor_required,
+ * second_factor_enrolment_required, mentorship_not_eligible). The contract vectors send it; the package
+ * does not declare it yet, so it is read as any string and the key is left out when the body has none.
+ */
+function sentReason(status: number, body: unknown): { reason?: string } {
+  if (status !== 403 || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
+  const { reason } = body as { reason: unknown };
+  return typeof reason === "string" ? { reason } : {};
 }
 
 type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
@@ -273,9 +289,11 @@ type WireInput = Record<Part, unknown>;
 
 /** Refused before the request was sent: the input breaks the contract. */
 export type Rejected = { ok: false; status: 0; code: "client_rejected" };
+/** What every refusal has, whatever its route. */
+type Refusal = { ok: false; status: number; code: string; reason?: string };
 export type ApiResult<Id extends ApiOperationId> =
   | (ApiOperations[Id]["success"] & { ok: true })
-  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected" }
+  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason?: string }
   | Rejected
   | SessionExpired
   | (Id extends BankWriteId ? { ok: false; status: 422; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason: typeof COURSE_NOT_TAUGHT } : never);
@@ -523,7 +541,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     }
   }
   if (status >= 400) {
-    const error = { ok: false, status, code: migrationError(route, status, body) };
+    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(status, body) };
     const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
     return (kept ? { ...error, body } : error) as ApiResult<Id>;
   }
@@ -563,7 +581,40 @@ export function shownVersionsApi(
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const outer: typeof fetch = options.fetchImpl ?? browserTransport;
+  // Reads that wait for the second factor, by what they ask: a page that asks on a timer sends one, not one per tick.
+  const waiting = new Map<string, Promise<unknown>>();
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    const held = heldUntil(id);
+    if (held === null) return ask(id, input);
+    if (!id.endsWith(".get")) return afterHold(held, id, input);
+    const same = JSON.stringify([id, input.params as unknown, input.query as unknown]);
+    const asked = waiting.get(same) as Promise<ApiResult<Id>> | undefined;
+    if (asked !== undefined) return asked;
+    const answer = afterHold(held, id, input);
+    waiting.set(same, answer);
+    void held.then(() => waiting.delete(same));
+    return answer;
+  };
+  async function afterHold<Id extends ApiOperationId>(held: Promise<boolean>, id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    if (await held) return ask(id, input);
+    throw new DroppedRequestError();
+  }
+  /**
+   * ARH-W1: a 403 for the missing second factor means the server did nothing, so once the person has confirmed
+   * the same request goes again, once: the page under the confirmation gets its answer instead of a refusal
+   * that no longer holds. A second refusal is the page's answer, so nothing turns in circles.
+   */
+  async function ask<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    const era = holdEra();
+    const result = await send(id, input);
+    if (result.ok || !("reason" in result) || !asksSecondFactor(result.reason)) return result;
+    announceSecondFactor();
+    const held = heldUntil(id);
+    if (held === null || era !== holdEra()) return result;
+    if (await held) return send(id, input);
+    throw new DroppedRequestError();
+  }
+  async function send<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     if (BANK_READS.has(id)) return call(id, input, options.sharedBankEntries === true ? askingForShared(outer) : outer);
     if (!BANK_WRITES.has(id)) return call(id, input, outer);
     let refused = false;
@@ -572,8 +623,13 @@ export function createApi(options: ApiOptions = {}) {
       refused = await refusesCourse(response.clone());
       return response;
     });
-    return (refused && !result.ok && result.status === 422 ? { ...result, reason: COURSE_NOT_TAUGHT } : result) as ApiResult<Id>;
-  };
+    if (result.ok || result.status === 0) return result;
+    if (refused && result.status === 422) return { ...(result as Refusal), reason: COURSE_NOT_TAUGHT } as unknown as ApiResult<Id>;
+    // A 403 keeps its reason (ARH-W1), except this one: only a 422 says that the course is not taught.
+    if (!("reason" in result) || result.reason !== COURSE_NOT_TAUGHT) return result;
+    const { reason: _, ...plain } = result as Refusal;
+    return plain as unknown as ApiResult<Id>;
+  }
 
   async function call<Id extends ApiOperationId>(id: Id, input: Input<Id>, transport: typeof fetch): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
@@ -614,6 +670,7 @@ export function createApi(options: ApiOptions = {}) {
     const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
     let errorBytes: ArrayBuffer | null = null;
     let sentError: string | undefined;
+    let reason: { reason?: string } = {};
     let answered = 0;
     const measured: typeof fetch = async (url, init) => {
       const headers = protocol === undefined ? init?.headers : { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
@@ -624,7 +681,10 @@ export function createApi(options: ApiOptions = {}) {
       if (protocol !== undefined && res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) errorBytes = bytes;
       // The same content type test as the generated client: only a body it reads as JSON.
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
-      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) sentError = sentCode(bytes);
+      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) {
+        sentError = sentCode(bytes);
+        reason = sentReason(res.status, jsonOf(bytes));
+      }
       return res;
     };
     let result: Awaited<ReturnType<ReturnType<typeof createClient>>>;
@@ -644,8 +704,9 @@ export function createApi(options: ApiOptions = {}) {
       // package knows without that answer) is read as sent, not as a contract break (orchestrator 27. 11., 403 is the general forbidden).
       const extractDeclares = result.code === "unexpected" && sentError !== undefined
         && (MIGRATION_ROUTES.get(id)?.errors[String(result.status)] ?? []).includes(sentError);
-      const read = extractDeclares ? { ...result, code: sentError } : result;
-      return (kept === undefined ? read : { ...read, body: kept }) as ApiResult<Id>;
+      // Joined as one plain shape: a spread over the answers of every route makes a type for each of them.
+      const refusal: Refusal = { ...(result as Refusal), ...(extractDeclares ? { code: sentError } : {}), ...reason };
+      return (kept === undefined ? refusal : { ...refusal, body: kept }) as unknown as ApiResult<Id>;
     }
     const { status, body: read } = result as unknown as { status: number; body: unknown };
     // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.

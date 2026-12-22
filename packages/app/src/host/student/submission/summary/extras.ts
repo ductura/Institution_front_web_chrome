@@ -91,10 +91,14 @@ export async function readProvenance(documentId: string, call: Call): Promise<Re
     ]);
     if (!composition.ok || !segments.ok) return UNAVAILABLE;
     const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: Math.round(p.percent) }));
-    const marks = (Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[]).flatMap((kind) => {
-      const n = segments.body.segments.filter((s) => s.kind === kind).length;
-      return n === 0 ? [] : [fill(t.provenance.mark, { kind: t.provenance.kinds[kind], n })];
-    });
+    // `unknownInput`: text entered without a key (dictation, an on-screen keyboard), named apart from a paste.
+    const { segments: ranges } = segments.body;
+    const line = (kind: string, n: number) => n === 0 ? [] : [fill(t.provenance.mark, { kind, n })];
+    const marks = [
+      ...(Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[])
+        .flatMap((kind) => line(t.provenance.kinds[kind], ranges.filter((s) => s.kind === kind && s.unknownInput !== true).length)),
+      ...line(t.provenance.unknownInput, ranges.filter((s) => s.unknownInput === true).length),
+    ];
     return { kind: "ready", value: { shares, marks } };
   } catch {
     return UNAVAILABLE;
