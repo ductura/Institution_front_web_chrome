@@ -54,12 +54,13 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
  * only when the server confirms. `changed` runs when the list should be read again. Shared by the proposal
  * cards, by a suggestion carried on a comment (ED-D-PRIJEDLOG) and by the teacher's direct edits (ARH-E6),
  * which give `allow`: asked while the editor is held, right before the acceptance is sent; false sends nothing.
+ * `sending` runs only when the acceptance is really sent, after the last check.
  */
 export async function decideSuggestion(
   editorRef: { readonly current: Editor | null },
   s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null }, decision: Decision, submitted: boolean,
   current: () => boolean, changed: () => void, isolated: IsolatedEdit | null = null,
-  allow: (() => Promise<boolean>) | null = null,
+  allow: (() => Promise<boolean>) | null = null, sending: () => void = () => {},
 ): Promise<ActionOutcome> {
   if (decision === "withdraw" || submitted || !current()) return "forbidden";
   const editor = liveOf(editorRef);
@@ -100,6 +101,7 @@ export async function decideSuggestion(
           if (!current()) return "signedOut";
           if (!context.current() || context.editor !== editorRef.current || context.editor.state.doc !== doc) return "conflict";
         }
+        sending();
         const response = acceptProposal(s.id);
         attempt.current = { doc, boundary, expected, response, resume: context.resume };
         const out = await response;
@@ -196,7 +198,7 @@ function Proposals({ editor, editorRef, documentId, submitted, current, sessionO
       open: () => mounted && current() && editorRef.current === editor,
       deciding: () => deciding.current > 0,
       readMode: () => directEdit.read(documentId),
-      accept: (s, allow) => decideSuggestion(editorRef, s, "accept", false, sessionOn, () => {}, isolated, allow),
+      accept: (s, allow, sending) => decideSuggestion(editorRef, s, "accept", false, sessionOn, () => {}, isolated, allow, sending),
       refresh: load,
       onApplied: (outcome) => { if (mounted) setApplied(outcome); },
     });

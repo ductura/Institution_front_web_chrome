@@ -8,6 +8,8 @@
 //   it; a key pressed while the editor is being held withdraws an acceptance that was not sent yet.
 // - An acceptance is sent at most once for a suggestion in this open editor. Whatever its answer, the next
 //   step starts from a newly read list.
+// - Whether an edit entered the text is told by its own transaction, whoever accepted it: after a lost answer
+//   the student may still accept the same suggestion by hand.
 import { SUGGESTION_ACCEPT_META, planAcceptance, type AcceptMeta, type ActionOutcome, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
 import type { DirectEditRead } from "../../student/direct-edit-setting/model";
@@ -24,6 +26,22 @@ const RETRY_MAX_MS = 480_000;
 type Sent = "sending" | "applied" | "unapplied";
 // Kept with the editor, not the card: a card that is closed and opened again must not send a second acceptance.
 const sentFrom = new WeakMap<Editor, Map<string, Sent>>();
+
+type AcceptEvent = { transaction: { getMeta(key: string): unknown } };
+const enteredId = ({ transaction }: AcceptEvent) => (transaction.getMeta(SUGGESTION_ACCEPT_META) as AcceptMeta | undefined)?.suggestionId;
+
+function sentIn(editor: Editor): Map<string, Sent> {
+  const known = sentFrom.get(editor);
+  if (known) return known;
+  const sent = new Map<string, Sent>();
+  sentFrom.set(editor, sent);
+  // Listens as long as the editor lives, so an acceptance by hand counts whichever card it came from.
+  editor.on("transaction", (event) => {
+    const id = enteredId(event);
+    if (id !== undefined) sent.set(id, "applied");
+  });
+  return sent;
+}
 
 const WRITING_EVENTS = ["keydown", "beforeinput", "compositionstart", "compositionupdate", "compositionend", "paste", "cut", "drop", "pointerdown"] as const;
 
@@ -54,8 +72,8 @@ export type AutoApplyDeps = {
   /** The student is deciding a suggestion by hand right now. */
   deciding: () => boolean;
   readMode: () => Promise<DirectEditRead>;
-  /** `decideSuggestion(…, "accept", …)`; `allow` is asked right before the acceptance is sent. */
-  accept: (suggestion: Suggestion, allow: () => Promise<boolean>) => Promise<ActionOutcome>;
+  /** `decideSuggestion(…, "accept", …)`; `allow` is asked right before the acceptance, `sending` is told that it is being sent. */
+  accept: (suggestion: Suggestion, allow: () => Promise<boolean>, sending: () => void) => Promise<ActionOutcome>;
   /** Reads the list again; the answer comes back through `listed`. */
   refresh: () => void;
   /** An edit entered the text; `pending` while its save is not confirmed. */
@@ -70,10 +88,11 @@ export type AutoApply = {
 
 export function autoApply(deps: AutoApplyDeps): AutoApply {
   const { editor } = deps;
-  const sent = sentFrom.get(editor) ?? new Map<string, Sent>();
-  sentFrom.set(editor, sent);
+  const sent = sentIn(editor);
   const writing = watchWriting(editor);
   let rows: readonly Suggestion[] = [];
+  let missing: readonly Suggestion[] = [];
+  let applying: string | null = null;
   let running = false;
   let stopped = false;
   let retryAt = 0;
@@ -94,30 +113,32 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
     return !stopped;
   }
 
+  // An edit accepted by hand entered the text: what the last list said of it no longer holds.
+  const byHand = (event: AcceptEvent) => {
+    const id = enteredId(event);
+    if (id !== undefined && id !== applying) deps.refresh();
+  };
+  editor.on("transaction", byHand);
+
   async function one(s: Suggestion): Promise<void> {
     const focused = editor.view.hasFocus();
     const startedAt = writing.last();
     let refused: "mode" | "busy" | null = null;
-    let entered = false;
-    const seen = ({ transaction }: { transaction: { getMeta(key: string): unknown } }) => {
-      if ((transaction.getMeta(SUGGESTION_ACCEPT_META) as AcceptMeta | undefined)?.suggestionId === s.id) entered = true;
-    };
     // The editor is held by now, so it is not editable; the hold itself is checked by the decision.
     const free = () => !stopped && deps.open() && !deps.deciding() && writing.last() === startedAt && !editor.view.composing;
     const allow = async () => {
       if (!free()) { refused = "busy"; return false; }
       if (!(await direct())) { refused = "mode"; return false; }
       if (!free()) { refused = "busy"; return false; }
-      sent.set(s.id, "sending");
       return true;
     };
-    editor.on("transaction", seen);
+    applying = s.id;
     let out: ActionOutcome;
-    try { out = await deps.accept(s, allow); } catch { out = "unavailable"; } finally { editor.off("transaction", seen); }
+    try { out = await deps.accept(s, allow, () => { sent.set(s.id, "sending"); }); } catch { out = "unavailable"; } finally { applying = null; }
     if (sent.has(s.id)) {
-      sent.set(s.id, entered ? "applied" : "unapplied");
       failures = 0;
-      if (entered) deps.onApplied(out === "ok" ? "ok" : "pending");
+      if (sent.get(s.id) === "applied") deps.onApplied(out === "ok" ? "ok" : "pending");
+      else sent.set(s.id, "unapplied");
     } else if (refused === null) {
       retryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failures);
       failures += 1;
@@ -148,8 +169,10 @@ export function autoApply(deps: AutoApplyDeps): AutoApply {
     listed(list) {
       rows = list;
       void run();
-      return list.filter((s) => s.state === "accepted" && sent.get(s.id) === "unapplied");
+      // While the student decides by hand, the server may hold an acceptance whose text is only just coming: nothing new is named.
+      if (!deps.deciding()) missing = list.filter((s) => s.state === "accepted");
+      return missing.filter((s) => sent.get(s.id) === "unapplied");
     },
-    stop() { stopped = true; writing.stop(); },
+    stop() { stopped = true; writing.stop(); editor.off("transaction", byHand); },
   };
 }

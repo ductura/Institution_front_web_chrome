@@ -43,7 +43,7 @@ describe("the teacher's direct edits in the student's editor", () => {
   });
 
   /** The server's list and its one decision per suggestion, and the hold of the editor around it. */
-  const start = (rows: Suggestion[], over: { mode?: () => DirectEditRead | Promise<DirectEditRead>; answer?: (s: Suggestion) => ActionOutcome | Promise<ActionOutcome>; hold?: () => ActionOutcome | null; server?: Suggestion[] } = {}) => {
+  const start = (rows: Suggestion[], over: { mode?: () => DirectEditRead | Promise<DirectEditRead>; answer?: (s: Suggestion) => ActionOutcome | Promise<ActionOutcome>; hold?: () => ActionOutcome | null; late?: () => ActionOutcome | null; server?: Suggestion[] } = {}) => {
     const log: string[] = [];
     const server = over.server ?? rows;
     let deciding = false;
@@ -53,13 +53,16 @@ describe("the teacher's direct edits in the student's editor", () => {
     const engine: AutoApply = autoApply({
       editor, open: () => open, deciding: () => deciding,
       readMode: async () => { log.push("mode"); return over.mode ? over.mode() : on; },
-      accept: async (s, allow) => {
+      accept: async (s, allow, sending) => {
         log.push(`hold ${s.number}`);
         const refused = over.hold?.();
         if (refused) return refused;
         editor.setEditable(false, false);
         try {
           if (!(await allow())) return "unavailable";
+          const stopped = over.late?.();
+          if (stopped) return stopped;
+          sending();
           log.push(`accept ${s.number}`);
           const answer = over.answer ? await over.answer(s) : "ok";
           if (answer !== "ok" && answer !== "pending") return answer;
@@ -179,6 +182,48 @@ describe("the teacher's direct edits in the student's editor", () => {
     await wait(WRITING_PAUSE_MS);
     expect(run.lost().map((s) => s.id)).toEqual([id(1)]);
     expect(run.applied).toEqual([]);
+  });
+
+  it("does not name an edit the student then accepted by hand, and reads the list again when its text enters", async () => {
+    const run = start([edit(1, "u gradu", "u velikom gradu")], { answer: () => "unavailable" });
+    await wait(WRITING_PAUSE_MS);
+    run.decide(true);
+    run.server[0] = { ...run.server[0]!, state: "accepted" };
+    run.list();
+    expect(run.lost()).toEqual([]);
+    const before = run.log.length;
+    editor.view.dispatch(acceptanceTransaction(editor.state, planAcceptance(editor.state.doc, run.server[0]!)!, id(1)));
+    expect(run.log.slice(before)).toEqual(["list"]);
+    run.decide(false);
+    run.list();
+    expect(run.lost()).toEqual([]);
+    expect(run.sent()).toEqual(["accept 1"]);
+    // The same editor remembers it for a card opened again.
+    run.engine.stop();
+    const again = start(run.server);
+    again.list();
+    expect(again.lost()).toEqual([]);
+  });
+
+  it("still names an edit accepted by hand whose text never entered", async () => {
+    const run = start([edit(1, "u gradu", "u velikom gradu")], { answer: () => "unavailable" });
+    await wait(WRITING_PAUSE_MS);
+    run.decide(true);
+    run.server[0] = { ...run.server[0]!, state: "accepted" };
+    run.decide(false);
+    run.list();
+    expect(run.lost().map((s) => s.id)).toEqual([id(1)]);
+  });
+
+  it("tries again after an attempt stopped between the permission and the sending", async () => {
+    let stops = 0;
+    const run = start([edit(1, "u gradu", "u velikom gradu")], { late: () => (++stops === 1 ? "conflict" : null) });
+    await wait(WRITING_PAUSE_MS);
+    expect(run.sent()).toEqual([]);
+    await wait(RETRY_MS); run.list(); await wait(WRITING_PAUSE_MS);
+    expect(run.sent()).toEqual(["accept 1"]);
+    expect(editor.state.doc.textContent).toContain("u velikom gradu");
+    expect(run.applied).toEqual(["ok"]);
   });
 
   it("retries an attempt that ended before anything was sent only after a growing wait", async () => {

@@ -6,7 +6,7 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IsolatedEdit } from "../../../../../../src/components/editor/isolated-edit.ts";
 
 import { editorSuggestionsHr as s } from "../../../../../../src/components/editor/suggestions/index.ts";
@@ -262,6 +262,18 @@ describe("accepted suggestion against its isolated save boundary", () => {
     expect(calls).not.toContain("isolated-edit");
   });
 
+  it("says that an acceptance is being sent only when it is: a text changed after the permission sends nothing", async () => {
+    const view = fakeEditor(), fetch = replyWith(acceptedSuggestion()), sending = vi.fn();
+    const port = isolatedSuggestionEdit(view.editor);
+    const change = async () => { view.editor.view.dispatch(view.editor.state.tr.insertText("!", 1) as never); return true; };
+    expect(await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => true, () => {}, port, change, sending)).toBe("conflict");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sending).not.toHaveBeenCalled();
+    expect(await decideSuggestion({ current: view.editor as never }, suggestion, "accept", false, () => true, () => {}, port, async () => true, sending)).toBe("conflict");
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(sending).toHaveBeenCalledOnce();
+  });
+
   it("does not apply an acceptance returned after the sign-in ends", async () => {
     const view = fakeEditor();
     let current = true;
@@ -296,12 +308,12 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
   afterEach(() => { act(() => root?.unmount()); root = undefined; isolation.port = null; document.body.innerHTML = ""; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   type Server = { mode: string | number; state: string; accept: () => Response | Promise<Response> };
-  const mount = async (over: Partial<Server> = {}, submitted = false) => {
+  const mount = async (over: Partial<Server> = {}, submitted = false, onComment = false) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const server: Server = { mode: "direct", state: "pending", accept: () => { server.state = "accepted"; return accepted(); }, ...over };
     const seen: string[] = [];
     const calls: string[] = [];
-    const route = fakeRoute({}, () => json(404));
+    const route = fakeRoute(onComment ? { suggestion: { suggestionId: SID, text: PROPOSED, get state() { return server.state; } } } : {}, () => json(404));
     vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", (async (url: string | URL | Request, init?: RequestInit) => {
       const path = new URL(String(url)).pathname;
@@ -328,10 +340,23 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     await render();
     return { host, seen, calls, server, text: view.text };
   };
-  /** Lets the timers run; the hashes of the acceptance are real and need the real event loop. */
+  /** Hashes of the acceptance still being computed: they are real and finish outside the event loop, in their own time. */
+  let hashing = 0;
+  beforeEach(() => {
+    hashing = 0;
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "digest").mockImplementation(async (...args) => {
+      hashing += 1;
+      try { return await digest(...args); } finally { hashing -= 1; }
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+  /** Lets the timers run, then the event loop until no hash is being computed and what follows it has settled. */
   const pass = async (ms: number) => {
     await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-    for (let i = 0; i < 20; i += 1) await act(async () => { await new Promise<void>((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(0); });
+    for (let idle = 0; idle < 20; idle = hashing > 0 ? 0 : idle + 1) {
+      await act(async () => { await new Promise<void>((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(0); });
+    }
   };
   const BEFORE = "Tema je kućno kompostiranje u gradu";
   const AFTER = `Tema je ${PROPOSED} u gradu`;
@@ -370,6 +395,35 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     expect(text()).toBe(BEFORE);
     expect(host.textContent).toContain(t.directNotApplied("kućno kompostiranje"));
     expect(host.textContent).not.toContain(t.directApplied);
+  });
+
+  it.each([["its own card", false], ["the comment that carries it", true]] as const)("after a failed acceptance the student accepts it by hand on %s: the text enters once and nothing is said to be missing", async (_where, onComment) => {
+    let answer!: (response: Response) => void;
+    const answers: (() => Response | Promise<Response>)[] = [
+      () => json(503, { error: "unavailable" }),
+      () => { server.state = "accepted"; return new Promise<Response>((resolve) => { answer = resolve; }); },
+    ];
+    const { host, seen, server, text } = await mount({ accept: () => answers.shift()!() }, false, onComment);
+    await pass(2_000);
+    await pass(15_000);
+    const accepts = () => seen.filter((action) => action === "accept").length;
+    expect(accepts()).toBe(1);
+    expect(text()).toBe(BEFORE);
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.textContent === (onComment ? t.suggestion.accept : s.accept));
+    expect(buttons).toHaveLength(1);
+    await act(async () => { buttons[0]!.click(); });
+    // The server holds it as accepted while the answer is still on its way: a list read meanwhile claims nothing.
+    await pass(15_000);
+    expect(accepts()).toBe(2);
+    expect(text()).toBe(BEFORE);
+    expect(host.textContent).not.toContain(t.directNotApplied("kućno kompostiranje"));
+    answer(accepted());
+    for (let i = 0; i < 4; i += 1) {
+      await pass(i * 15_000);
+      expect(text()).toBe(AFTER);
+      expect(host.textContent).not.toContain(t.directNotApplied("kućno kompostiranje"));
+    }
+    expect(accepts()).toBe(2);
   });
 
   it("carries out an acceptance the server took after the card was closed", async () => {
