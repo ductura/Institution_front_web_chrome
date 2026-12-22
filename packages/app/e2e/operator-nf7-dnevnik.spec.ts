@@ -278,7 +278,7 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
   await expect(log).toContainText("Ogledna Osoba 59");
 });
 
-// ARH-S9d (Institution_server claude/arh-s9d-objava-vrsta): kinds the contract here does not list yet.
+// ARH-S9d: the kinds the server records, and one the contract does not list.
 for (const width of [400, 1440]) {
   test(`ARH-S9d: new kinds of action are named and can be filtered, an unknown one is described in words (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

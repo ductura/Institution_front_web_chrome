@@ -364,7 +364,7 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
 }
 
 /**
- * ARH-S9d (Institution_server claude/arh-s9d-objava-vrsta): the reads of the action logs. The server records new kinds
+ * ARH-S9d (API 1.433.0): the reads of the action logs. The server records new kinds
  * of action over time, so `action` of an entry is any code here and the page names the ones it does not know; one new
  * kind must not hide the whole log. Every other field stays as the contract says, and an unknown field is still refused.
  */

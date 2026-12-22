@@ -96,10 +96,7 @@ function expectAnswer(vector: FakeVector, result: { ok: boolean; status: number;
 }
 
 // Operations of the contract @ductura/test-fakes has no vectors for (none since 5.0.0).
-const NO_VECTORS_YET: readonly string[] = [
-  // ARH-S9d: read by the action log; the server main has not generated them yet.
-  "institution.admin-actions-second.page.get", "institution.operator-actions-second.get",
-];
+const NO_VECTORS_YET: readonly string[] = [];
 
 // test-fakes 5.0.0 is ahead of contracts 3.0.0 on this operation: it has routes and vectors, the package has neither.
 // Since the extract of 3e70cb35 the server's extract has its route, so src/client/api sends it by that route alone.
