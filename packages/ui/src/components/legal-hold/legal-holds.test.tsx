@@ -154,6 +154,32 @@ describe("LegalHolds", () => {
     expect(await violations(el)).toEqual([]);
   });
 
+  it("locks the place form while busy and keeps the entry when it opens again", () => {
+    const el = mount();
+    choose(el, "Vrsta predmeta", "student");
+    type(field(el, "Predmet"), "Ogledni predmet");
+    type(field(el, "Referenca slučaja"), "IZM-2026-002");
+    const render = (busy: boolean) => act(() => root!.render(<LegalHolds labels={labels} state={{ kind: "ready", holds: [] }} onPlace={() => undefined} onRelease={() => undefined} busy={busy} />));
+    const names = ["Vrsta predmeta", "Predmet", "Referenca slučaja"];
+    render(true);
+    expect(names.map((name) => field(el, name).disabled)).toEqual([true, true, true]);
+    render(false);
+    expect(names.map((name) => field(el, name).disabled)).toEqual([false, false, false]);
+    expect(field(el, "Predmet").value).toBe("Ogledni predmet");
+  });
+
+  it.each([[false, "Ogledni predmet"], [true, ""]])("a write that answers %s leaves the subject as \"%s\"", async (placed, left) => {
+    let answer!: (done: boolean) => void;
+    const el = mount({ onPlace: () => new Promise<boolean>((resolve) => { answer = resolve; }) });
+    choose(el, "Vrsta predmeta", "student");
+    type(field(el, "Predmet"), "Ogledni predmet");
+    type(field(el, "Referenca slučaja"), "IZM-2026-002");
+    submit(el.querySelectorAll("form")[0] as HTMLFormElement);
+    expect(field(el, "Predmet").value).toBe("Ogledni predmet");
+    await act(async () => { answer(placed); });
+    expect(field(el, "Predmet").value).toBe(left);
+  });
+
   it("does nothing while busy", () => {
     const onPlace = vi.fn();
     const el = mount({ busy: true, onPlace });
