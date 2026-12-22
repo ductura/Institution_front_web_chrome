@@ -465,3 +465,29 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+test.describe("Numbered lists in a v4 work", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("320: Svi alati turns a paragraph into a numbered item and back by touch", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    const editor = await openEditor(page, PATH, true);
+    const text = "Prvi pokusni korak";
+    await page.keyboard.insertText(text);
+    const toggle = async () => {
+      await page.locator('[data-student-dock=""]').getByRole("button", { name: "Svi alati" }).tap();
+      const palette = page.getByRole("dialog", { name: "Svi alati", exact: true });
+      await palette.getByRole("combobox", { name: "Pretraži naredbe" }).fill("Numerirani popis");
+      const option = palette.getByRole("option", { name: /^Numerirani popis/ });
+      await expect(option).toBeInViewport();
+      await option.tap();
+      await expect(palette).toBeHidden();
+      await expect(editor).toBeFocused();
+    };
+    const item = editor.locator('[data-block="ordered-item"]').filter({ hasText: text });
+    await toggle();
+    await expect(item).toBeVisible();
+    await toggle();
+    await expect(item).toHaveCount(0);
+    await expect(editor.locator("p").filter({ hasText: text })).toBeVisible();
+  });
+});
