@@ -6,7 +6,9 @@ import { useAppearance } from "../../settings/display/Appearance";
 import { Button, Card, DataTable, PageFrame, Select, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { useLocale } from "../../../i18n";
 import { useHost } from "../../context";
+import { kindOptions } from "../kind-names";
 import { operatorActionsMessages as t } from "./messages.hr";
 import { readOperatorActions, type OperatorActionEntry, type OperatorActionsState } from "./read";
 import { filterRows, isFiltering, NO_FILTER, pageOf, rowsOf, type OperatorActionFilter, type OperatorActionRow } from "./view";
@@ -18,7 +20,6 @@ const columns: DataTableColumn<OperatorActionRow>[] = [
   { id: "outcome", sortValue: (row) => row.outcome, header: t.outcome, cell: (row) => row.outcome },
   { id: "operator", sortValue: (row) => row.operator, header: t.operator, cell: (row) => row.operator },
 ];
-const actionOptions = Object.entries(t.actions).map(([value, label]) => ({ value, label }));
 const outcomeOptions = Object.entries(t.outcomes).map(([value, label]) => ({ value, label }));
 
 /**
@@ -73,12 +74,14 @@ type ListProps = {
 function ActionsList({ entries, truncated, filter, page, onFilter, onReset, onPage }: ListProps) {
   useReturnScroll();
   const tableVisit = useTableVisit("operator-actions-institution");
-  const matching = filterRows(rowsOf(entries), filter);
+  const names = useLocale().app.operatorActionKinds;
+  const rows = rowsOf(entries, names);
+  const matching = filterRows(rows, filter);
   const view = pageOf(matching, page, useAppearance().look === "Focus" ? 1 : undefined);
   return (
     <Card title={t.entriesTitle} level={2}>
       <div role="search" aria-label={t.filters}>
-        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
+        <Select label={t.filterAction} placeholder={t.filterAll} options={kindOptions(names, rows, filter.what)} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
         <Select label={t.filterOutcome} placeholder={t.filterAll} options={outcomeOptions} value={filter.outcome} onChange={(event) => onFilter({ outcome: event.target.value })} />
         {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}
       </div>

@@ -1,7 +1,7 @@
 /** Interface text of "Radnje operatera" (ARH-E8, D-199): institution.operator-actions.get, read only. */
 export const operatorActionsMessages = {
   title: "Radnje operatera",
-  lead: "Što je operater radio na vašoj ustanovi. Vidite samo zapise svoje ustanove. Samo pregled.",
+  lead: "Zabilježene radnje operatera koje se odnose na vašu ustanovu. Popis ne obuhvaća svaku radnju operatera. Samo pregled.",
   entriesTitle: "Zapisi",
   filters: "Filtri",
   filterAction: "Radnja",
@@ -22,7 +22,7 @@ export const operatorActionsMessages = {
   noMatchTitle: "Nema zapisa za filtre",
   noMatchBody: "Nijedan zapis ne odgovara odabranim filtrima.",
   emptyTitle: "Nema zapisa",
-  emptyBody: "Operater još nije ništa radio na vašoj ustanovi.",
+  emptyBody: "Za vašu ustanovu nema zabilježenih radnji operatera.",
   truncated: "Prikazano je samo najnovijih {count} radnji. Starije su zapisane, ali se ovdje ne vide.",
   denied: "Nemate ovlasti za pregled radnji operatera.",
   unavailable: "Radnje operatera trenutačno nije moguće učitati. Pokušajte ponovno.",
@@ -32,10 +32,15 @@ export const operatorActionsMessages = {
     institution_onboarding: "Uvođenje ustanove",
     first_admin: "Prvi administrator",
     institution_key: "Ključ ustanove",
-    alarm: "Alarm",
-    sign_in: "Prijava",
-    support_access: "Pristup za podršku",
+    // What the server records under these three names (openapi, OPERATOR_LOG_RECORDED): an alarm acknowledged, a one-time code used, a problem report handled.
+    alarm: "Potvrda alarma",
+    sign_in: "Korištenje koda za administraciju",
+    support_access: "Obrada prijave problema",
     institution_exit: "Izlazak ustanove",
+    institution_branding: "Promjena znaka ustanove",
+    infrastructure_permission: "Promjena prava na infrastrukturu",
+    app_state: "Promjena stanja aplikacije",
+    other: "Druga zabilježena radnja",
   },
   outcomes: {
     succeeded: "Uspjelo",

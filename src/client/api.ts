@@ -360,11 +360,32 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
   return { ...schema, properties: { ...fields, conversations: { ...rows, items: conversation } } };
 }
 
+/**
+ * ARH-S9d (Institution_server claude/arh-s9d-dijeljene-rute): the reads of the action logs. The server records new kinds
+ * of action over time, so `action` of an entry is any code here and the page names the ones it does not know; one new
+ * kind must not hide the whole log. Every other field stays as the contract says, and an unknown field is still refused.
+ */
+const ACTION_LOG_READS: ReadonlySet<string> = new Set([
+  "institution.admin-actions.get", "institution.operator-actions.get", "ops.action-log.get",
+] satisfies ApiOperationId[]);
+const ACTION_CODE: Schema = { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" };
+
+function anyActionCode(schema: Schema): Schema {
+  if (typeof schema !== "object") return schema;
+  if (Array.isArray(schema.anyOf)) return { ...schema, anyOf: (schema.anyOf as Schema[]).map(anyActionCode) };
+  const fields = schema.properties as { entries?: { items?: { properties?: Record<string, Schema> } } } | undefined;
+  const item = fields?.entries?.items;
+  if (item?.properties?.action === undefined) return schema;
+  const items = { ...item, properties: { ...item.properties, action: ACTION_CODE } };
+  return { ...schema, properties: { ...fields, entries: { ...fields?.entries, items } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
 // one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
+  if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;

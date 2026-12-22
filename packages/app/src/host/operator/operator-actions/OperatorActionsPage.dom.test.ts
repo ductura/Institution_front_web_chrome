@@ -89,4 +89,14 @@ describe("OperatorActionsPage", () => {
     expect(text()).toContain(t.truncated.replace("{count}", "2"));
     expect(text()).toContain(t.privacy);
   });
+
+  it("ARH-S9d: novi izvori imaju naziv i u filtru su, a nepoznata vrsta je opisana riječima", async () => {
+    await show(async () => Response.json({ truncated: false, entries: [entry(1, { action: "app_state" }), entry(2, { action: "institution_branding" }), entry(3, { action: "brand_new_kind" })] }));
+    expect(rowsCount()).toBe(3);
+    expect(host!.innerHTML).not.toContain("brand_new_kind");
+    expect([...field(t.filterAction).options].map((o) => o.value)).toEqual(["", "institution_branding", "app_state", "other"]);
+    await set(field(t.filterAction), "app_state");
+    expect(rowsCount()).toBe(1);
+    expect(host!.querySelector("tbody")!.textContent).toContain("Promjena stanja aplikacije");
+  });
 });
