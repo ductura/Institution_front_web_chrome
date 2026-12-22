@@ -54,11 +54,19 @@ export type AnnouncementsPort = {
 
 const announced = (body: unknown) => announcementOf((body as { announcement?: unknown } | null)?.announcement);
 
+type Content = ReturnType<typeof bodyOf>;
+
+/** Whether a draft says exactly what one of these announcements says, to the same recipients. */
+export const saysOneOf = (draft: Draft, contents: readonly Content[]): boolean => {
+  const mine = bodyOf(draft);
+  return contents.some((one) => one.title === mine.title && one.body === mine.body && one.groupId === mine.groupId);
+};
+
 const operation = (courseId: string) => `teacher.course-announcements.post:${courseId}`;
 
-/** The list was read again: an announcement whose answer was lost and that is now in it is known to be posted. */
-export function releasePosted(courseId: string, announcements: readonly Announcement[]): void {
-  releaseShown(operation(courseId), announcements.map(({ announcementId, title, body, groupId }) =>
+/** The list was read again: an announcement whose answer was lost and that is now in it is known to be posted. Gives back what was settled this way. */
+export function releasePosted(courseId: string, announcements: readonly Announcement[]): Content[] {
+  return releaseShown(operation(courseId), announcements.map(({ announcementId, title, body, groupId }) =>
     ({ id: announcementId, content: { title, body, ...(groupId === null ? {} : { groupId }) } })));
 }
 

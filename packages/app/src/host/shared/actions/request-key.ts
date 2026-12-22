@@ -14,7 +14,8 @@ type Slot = { operation: string; session: string | null; content: string; key: s
 /**
  * For a write that may be meant twice (a second "Yes" in a conversation) on a screen that lists what was written.
  * `ids` are the records on screen when the person presses send, `idOf` the record an answer is about. An answer about a
- * record that was already on screen is the server repeating an earlier write, so this press is sent once more, with a new key.
+ * record that was on screen before this key was first used is the server repeating an earlier write, so this press is sent
+ * once more, with a new key. A record that came on screen since is the lost attempt itself: this press repeats it.
  */
 export type KeyOptions<R extends AnyAnswer = AnyAnswer> = OutcomeOptions<R> & {
   shown?: { ids: Ids; idOf: (result: Extract<R, { ok: true }>) => string | undefined };
@@ -79,37 +80,45 @@ function settle<R extends AnyAnswer>(slot: Slot, outcome: WriteOutcome<R>): Writ
   return outcome.status === 429 ? { kind: "unconfirmed" } : { ...outcome, unconfirmed: true };
 }
 
-const alreadyShown = <R extends AnyAnswer>(result: Extract<R, { ok: true }>, shown: KeyOptions<R>["shown"]): boolean => {
-  const id = shown?.idOf(result);
-  return id !== undefined && (shown?.ids.has(id) ?? false);
-};
-
 /**
  * The refreshed list shows a record of the person's own with this content. If the screen did not show it when the key was
  * first used, it is the attempt whose answer was lost: its outcome is known, and the same content is a new write again.
  * A record that was there before says nothing, so an earlier "Yes" does not free the key. The same content sent from
- * another tab at the same time cannot be told apart.
+ * another tab at the same time cannot be told apart. Gives back the content that is now known to be written: a screen that
+ * still offers it for sending must clear it and say that it was sent, because the next press would write it once more.
  */
-export function releaseShown(operation: string, records: readonly { id: string; content: unknown }[]): void {
+export function releaseShown<C>(operation: string, records: readonly { id: string; content: C }[]): C[] {
   const session = currentSession(browserMarkStore())?.tag ?? null;
   const waiting = slots.filter((slot) => slot.operation === operation && slot.session === session && slot.unconfirmed && slot.open === 0 && slot.seen !== undefined);
-  if (waiting.length === 0) return;
-  const written = waiting.filter((slot) => records.some(({ id, content }) => !slot.seen?.has(id) && fingerprint(content) === slot.content));
-  slots = slots.filter((slot) => !written.includes(slot));
+  if (waiting.length === 0) return [];
+  const written = new Map<Slot, C>();
+  for (const { id, content } of records) {
+    const text = fingerprint(content);
+    const slot = waiting.find((one) => one.content === text && !one.seen?.has(id));
+    if (slot !== undefined) written.set(slot, content);
+  }
+  slots = slots.filter((slot) => !written.has(slot));
+  return [...written.values()];
+}
+
+/** `repeated`: the server answered twice about a record that was on screen before the key was first used. */
+async function deliver<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: KeyOptions<R>): Promise<{ outcome: WriteOutcome<R>; repeated: boolean }> {
+  const once = async () => {
+    const slot = take(operation, content, options?.shown?.ids);
+    const outcome = settle(slot, await settleWrite(() => write(slot.key), options));
+    const id = outcome.kind === "done" ? options?.shown?.idOf(outcome.result) : undefined;
+    return { outcome, repeated: id !== undefined && (slot.seen?.has(id) ?? false) };
+  };
+  const first = await once();
+  if (!first.repeated) return first;
+  // The answer freed the old key, so this is a write of its own. Never a third time: then the answer cannot be trusted.
+  const second = await once();
+  return second.repeated ? { outcome: { kind: "unconfirmed" }, repeated: true } : second;
 }
 
 /** `useRequestKey` for a write outside a component: the content is the one sent now. */
 export async function sendWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: KeyOptions<R>): Promise<WriteOutcome<R>> {
-  const once = async (): Promise<WriteOutcome<R>> => {
-    const slot = take(operation, content, options?.shown?.ids);
-    return settle(slot, await settleWrite(() => write(slot.key), options));
-  };
-  const isRepeat = (outcome: WriteOutcome<R>) => outcome.kind === "done" && alreadyShown(outcome.result, options?.shown);
-  const first = await once();
-  if (!isRepeat(first)) return first;
-  // The answer freed the old key, so this is a write of its own. Never a third time: then the answer cannot be trusted.
-  const second = await once();
-  return isRepeat(second) ? { kind: "unconfirmed" } : second;
+  return (await deliver(operation, content, write, options)).outcome;
 }
 
 /**
@@ -119,7 +128,7 @@ export async function sendWithKey<R extends AnyAnswer>(operation: string, conten
  */
 export async function answerWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: KeyOptions<R>): Promise<R & { unconfirmed?: true }> {
   let settled: { answer: R } | { error: unknown } | undefined;
-  const outcome = await sendWithKey(operation, content, async (requestKey) => {
+  const { outcome, repeated } = await deliver(operation, content, async (requestKey) => {
     try {
       const answer = await write(requestKey);
       settled = { answer };
@@ -132,7 +141,7 @@ export async function answerWithKey<R extends AnyAnswer>(operation: string, cont
   if (settled === undefined || "error" in settled) throw settled?.error;
   const { answer } = settled;
   if (outcome.kind === "unconfirmed" && !answer.ok && answer.status === 429) throw new Error("429 while the outcome of an earlier attempt is unknown");
-  if (outcome.kind === "unconfirmed" && answer.ok && alreadyShown(answer as Extract<R, { ok: true }>, options?.shown)) throw new Error("The answer is about a record that was already on screen");
+  if (repeated) throw new Error("The answer is about a record that was already on screen");
   return outcome.kind === "refused" && outcome.unconfirmed ? { ...answer, unconfirmed: true } : answer;
 }
 
