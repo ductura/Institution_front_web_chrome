@@ -23,8 +23,11 @@ describe("visible toolbar shortcuts", () => {
     ["macos", "Meta", "⌘+B", "⌘+Shift+Z"],
     ["apple-mobile", "Meta", "Ctrl/⌘+B", "Ctrl+Y ili ⌘+Shift+Z"],
     ["unknown", "Control", "Ctrl/⌘+B", "Ctrl+Y ili ⌘+Shift+Z"],
-  ] satisfies [ShortcutPlatform, string, string, string][])("uses the same conventions in the tooltip and Više on %s", (shortcutPlatform, modifier, boldHint, redoHint) => {
+  ] satisfies [ShortcutPlatform, string, string, string][])("uses the same conventions in the tooltip and the ⋯ list on %s", (shortcutPlatform, modifier, boldHint, redoHint) => {
     vi.useFakeTimers();
+    // jsdom has no modal dialogs; "Svi alati" opens one.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -46,9 +49,10 @@ describe("visible toolbar shortcuts", () => {
 
     const more = host.querySelector<HTMLButtonElement>('button[aria-label="Više"]')!;
     act(() => more.click());
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((entry) => entry.textContent?.includes("Ponovi izmjenu"));
+    const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent?.includes("Ponovi izmjenu"));
     expect(item?.textContent).toContain(redoHint);
     act(() => item?.click());
+    act(() => vi.runOnlyPendingTimers());
     expect(redo).toHaveBeenCalledOnce();
   });
 });
