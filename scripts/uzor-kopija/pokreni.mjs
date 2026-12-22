@@ -192,8 +192,9 @@ export async function pokreni(korijen, zaslon, snimke) {
   const csp = await politika(opis.csp?.dopusta ?? []);
   let zaglavlja = {};
   const { chromium } = await import("@playwright/test");
-  const uzor = await posluzi(join(korijen, MAPA, zaslon, "izvornik")), kopija = await posluzi(korijen, { umjesto, zaglavlja: () => zaglavlja });
+  // Prije poslužitelja: ako se preglednik ne otvori, ništa ne ostaje otvoreno i naredba završi.
   const preglednik = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  const uzor = await posluzi(join(korijen, MAPA, zaslon, "izvornik")), kopija = await posluzi(korijen, { umjesto, zaglavlja: () => zaglavlja });
   try {
     const ishodi = [];
     for (const p of stranice) for (const uzCsp of [false, true]) for (const sirina of SIRINE) {
