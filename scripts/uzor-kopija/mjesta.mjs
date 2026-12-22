@@ -1,6 +1,7 @@
 // Mjesta spajanja i interpolacije u HTML-u, čitane TypeScript parserom.
 // Pravilo: „u redu” je samo ono što se može dokazati (doslovni tekst, broj, poziv prepoznate zaštite).
-// Sve ostalo je „nezasticeno” (podatak ide ravno u HTML) ili „provjeri” (parser ne može zaključiti).
+// Sve ostalo je „nezasticeno” (podatak ide ravno u HTML), „provjeri” (parser ne može zaključiti) ili
+// „csp” (stranica aplikacije to blokira, pa kopija ne bi izgledala ili radila kao uzor).
 import ts from "typescript";
 
 const S = { r: 0, stanje: "sigurno" };
@@ -11,7 +12,11 @@ const gore = (...k) => k.reduce((a, b) => (b.r > a.r ? b : a), S);
 
 const OZNAKA = /<\/?[a-zA-Z!]|["'\s]\/?>|^\/?>|(?:^|\s)[a-zA-Z][\w-]*=["']/;
 const PRIMA_HTML = new Set(["innerHTML", "outerHTML", "srcdoc"]);
-const PRIMA_HTML_POZIV = { insertAdjacentHTML: 1, createContextualFragment: 0, setHTMLUnsafe: 0, write: 0, writeln: 0 };
+const PRIMA_HTML_POZIV = { insertAdjacentHTML: 1, createContextualFragment: 0, setHTMLUnsafe: 0, parseFromString: 0, write: 0, writeln: 0 };
+const PRIMA_URL = new Set(["href", "src", "formAction", "poster"]);
+const URL_ATRIBUT = /^(?:href|src|action|formaction|xlink:href|poster|data)$/i;
+// Početak koji već određuje shemu i poslužitelja: ./x, /x, #x, ?x, https://x/, blob:, data:image/…
+const SIGURAN_POCETAK = /^(?:\.{0,2}\/(?!\/)|[#?]|https?:\/\/[^/]+\/|mailto:|tel:|blob:|data:(?:image\/(?!svg)|font\/))|^[\w.-]+[/#?]/i;
 const BROJ = new Set(["toFixed", "indexOf", "lastIndexOf", "findIndex", "includes", "startsWith", "endsWith", "has", "some", "every", "test", "getTime"]);
 const ISTI = new Set(["filter", "slice", "sort", "reverse", "toSorted", "toReversed", "flat", "trim", "toUpperCase", "toLowerCase", "toLocaleUpperCase", "repeat", "substring", "substr", "at", "charAt", "split", "find", "normalize"]);
 
@@ -199,7 +204,7 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
     || ((ts.isArrayLiteralExpression(n) && n.elements.length > 0) || (ts.isObjectLiteralExpression(n) && n.properties.length > 0)) && !oznaceno(n);
 
   /** Razred izraza: smije li njegova vrijednost u HTML. `ok` su već razriješeni parametri, `put` štiti od kruga. */
-  function razred(n, ok = new Map(), put = new Set()) {
+  function razred(n, ok = new Map(), put = new Map()) {
     n = ogoli(n);
     const r = (x) => razred(x, ok, put);
     if (ts.isStringLiteralLike(n) || ts.isNumericLiteral(n) || [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(n.kind)) return S;
@@ -207,8 +212,8 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
     if (ts.isBinaryExpression(n)) {
       const o = n.operatorToken.kind;
       if (o === ts.SyntaxKind.PlusToken) return oznaceno(n) ? S : gore(r(n.left), r(n.right));
-      if (o === ts.SyntaxKind.BarBarToken || o === ts.SyntaxKind.QuestionQuestionToken) return gore(r(n.left), r(n.right));
-      if (o === ts.SyntaxKind.AmpersandAmpersandToken || o === ts.SyntaxKind.CommaToken || o === ts.SyntaxKind.EqualsToken || o === ts.SyntaxKind.PlusEqualsToken) return r(n.right);
+      if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken, ts.SyntaxKind.PlusEqualsToken].includes(o)) return gore(r(n.left), r(n.right));
+      if ([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.AmpersandAmpersandEqualsToken, ts.SyntaxKind.CommaToken, ts.SyntaxKind.EqualsToken].includes(o)) return r(n.right);
       return S; // aritmetika i usporedbe daju broj ili boolean
     }
     if (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n) || ts.isTypeOfExpression(n) || ts.isVoidExpression(n)) return S;
@@ -234,13 +239,16 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
     if (f) {
       if (f.every((x) => zastitaTijelom(x))) return E;
       return gore(...f.map((x) => {
-        if (put.has(x)) return S;
-        const parametri = new Map(ok);
-        x.parameters.forEach((par, i) => {
+        // Rekurzija: ponovni poziv se računa samo dok mu je neki argument lošiji nego dosad, pa uvijek stane.
+        const prije = put.get(x);
+        const razredi = x.parameters.map((par, i) => {
           const a = n.arguments[i] ?? par.initializer;
-          parametri.set(par, a ? r(a) : S);
+          return gore(a ? r(a) : S, prije?.[i] ?? S);
         });
-        const dalje = new Set(put).add(x);
+        if (prije && razredi.every((k, i) => k.r === prije[i]?.r)) return S;
+        const parametri = new Map(ok);
+        x.parameters.forEach((par, i) => parametri.set(par, razredi[i]));
+        const dalje = new Map(put).set(x, razredi);
         return gore(...povrati(x).map((izraz) => razred(izraz, parametri, dalje)));
       }));
     }
@@ -254,13 +262,19 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
       const o = meta.expression;
       if (zastita.includes(sazmi(meta.getText()))) return E;
       if (ts.isIdentifier(o) && o.text === "Math" && !simbol(o)) return S;
-      if (BROJ.has(ime)) return S;
+      if (BROJ.has(ime) || (ime === "createObjectURL" && o.getText() === "URL")) return S;
       if (ime === "join") return gore(r(o), ...n.arguments.map(r));
       if (ime === "map" || ime === "flatMap") {
         const [povratni] = n.arguments;
         const g = povratni && (jeFunkcija(ogoli(povratni)) ? [ogoli(povratni)] : funkcije(ogoli(povratni)));
         if (!g) return P("map bez čitljive funkcije");
-        return gore(...g.flatMap((x) => povrati(x).map((izraz) => razred(izraz, ok, put))));
+        return prekoNiza(g, ok, put);
+      }
+      if (ime === "from" && ts.isIdentifier(o) && o.text === "Array" && !simbol(o)) {
+        const [niz, povratni] = n.arguments;
+        if (!povratni) return niz ? r(niz) : S;
+        const g = jeFunkcija(ogoli(povratni)) ? [ogoli(povratni)] : funkcije(ogoli(povratni));
+        return g ? prekoNiza(g, ok, put) : P("Array.from bez čitljive funkcije");
       }
       if (ISTI.has(ime)) return r(o);
       if (ime === "concat") return gore(r(o), ...n.arguments.map(r));
@@ -274,6 +288,9 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
     }
     return P("poziv koji ne mogu pratiti");
   }
+
+  /** Povrati funkcije koju `map` zove za svaki element; funkcija koja zove samu sebe obilazi se jednom. */
+  const prekoNiza = (g, ok, put) => gore(...g.filter((x) => !put.has(x)).flatMap((x) => povrati(x).map((izraz) => razred(izraz, ok, new Map(put).set(x, [])))));
 
   /** Vrijednost parametra povratne funkcije map/forEach dolazi iz elemenata niza. */
   function parametarNiza(par, ok, put) {
@@ -289,7 +306,7 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
     if (!s?.declarations?.length) return P(`${n.text} nije deklariran u skriptama zaslona`);
     return gore(...s.declarations.map((d) => {
       if (put.has(d)) return S;
-      const dalje = new Set(put).add(d);
+      const dalje = new Map(put).set(d, []);
       let par = d;
       while (ts.isBindingElement(par) || ts.isArrayBindingPattern(par) || ts.isObjectBindingPattern(par)) par = par.parent;
       if (ts.isParameter(par)) {
@@ -381,21 +398,83 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
     return k;
   }
 
+  // ---- ostali ulazi u DOM i izvan njega ----
+  /** Adresa se ne može zaštititi kao tekst: u redu je samo kad doslovni početak određuje shemu. */
+  function uUrl(n) {
+    const u = ogoli(n);
+    if (ts.isConditionalExpression(u)) { uUrl(u.whenTrue); uUrl(u.whenFalse); return; }
+    if (ts.isBinaryExpression(u) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(u.operatorToken.kind)) { uUrl(u.left); uUrl(u.right); return; }
+    let prvi = u;
+    while (jeZbroj(prvi)) prvi = ogoli(prvi.left);
+    const pocetak = ts.isStringLiteralLike(prvi) ? prvi.text : ts.isTemplateExpression(prvi) ? prvi.head.text : "";
+    if (SIGURAN_POCETAK.test(pocetak) || (ts.isStringLiteralLike(u) && !/^\s*javascript:/i.test(u.text))) return;
+    const k = razred(u);
+    if (k.r === 0 && !ts.isStringLiteralLike(u)) return;
+    prijavi(u, k.r === 3 ? N(`adresa: ${k.zasto}; provjeri shemu (javascript:)`) : P("adresa iz izračuna; zaštita HTML-a ne brani javascript:"));
+  }
+
+  /** Element iz DOM-a: izravan poziv ili ime kojem je to početna vrijednost. */
+  function jeElement(n, put = new Set()) {
+    n = ogoli(n);
+    if (put.has(n)) return false;
+    put.add(n);
+    if (GLOBALNI_OBJEKTI.has(n.getText()) && n.getText().startsWith("document")) return true;
+    if (ts.isCallExpression(n)) {
+      if (["querySelector", "getElementById", "createElement", "createElementNS", "closest", "cloneNode"].includes(imeSvojstva(n.expression))) return true;
+      return (funkcije(ogoli(n.expression)) ?? []).some((f) => povrati(f).some((r) => jeElement(r, put)));
+    }
+    if (!ts.isIdentifier(n)) return false;
+    return (simbol(n)?.declarations ?? []).some((d) => ts.isVariableDeclaration(d) && d.initializer && jeElement(d.initializer, put));
+  }
+
+  function ostaliUlazi(n) {
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      const ime = imeSvojstva(n.left);
+      if (PRIMA_URL.has(ime) || n.left.getText() === "location" || n.left.getText() === "window.location") uUrl(n.right);
+      const cilj = n.left;
+      if (ts.isElementAccessExpression(cilj) && ime === null && razred(cilj.argumentExpression).r > 0 && jeElement(cilj.expression)) prijavi(n, P("svojstvo elementa iz varijable"));
+      return;
+    }
+    if (ts.isPropertyAssignment(n) && PRIMA_HTML.has(n.name.getText().replace(/["']/g, ""))) uHtml(n.initializer, "");
+    if (!ts.isCallExpression(n) && !ts.isNewExpression(n)) return;
+    const meta = ogoli(n.expression), a = n.arguments ?? [];
+    const ime = ts.isIdentifier(meta) ? meta.text : imeSvojstva(meta);
+    if (ime === "setAttribute" || ime === "setAttributeNS") {
+      const [naziv, vrijednostAtributa] = ime === "setAttribute" ? a : a.slice(1);
+      if (!naziv || !vrijednostAtributa) return;
+      if (!ts.isStringLiteralLike(naziv)) prijavi(n, P("ime atributa iz varijable; može biti on…, href ili style"));
+      else if (/^srcdoc$/i.test(naziv.text)) uHtml(vrijednostAtributa, "");
+      else if (URL_ATRIBUT.test(naziv.text)) uUrl(vrijednostAtributa);
+    }
+    if (ime === "open" && (ts.isIdentifier(meta) ? !simbol(meta) : meta.expression.getText() === "window") && a[0]) uUrl(a[0]);
+    if (["assign", "replace"].includes(ime) && !ts.isIdentifier(meta) && /^(?:window\.)?location$/.test(meta.expression.getText()) && a[0]) uUrl(a[0]);
+    if (ime === "postMessage" && a[1] && ts.isStringLiteralLike(a[1]) && a[1].text === "*") prijavi(n, P("poruka ide bilo kojoj stranici ('*'); navedi izvor"));
+    if (ime === "addEventListener" && a[0] && ts.isStringLiteralLike(a[0]) && a[0].text === "message") porukaBezProvjere(n, a[1]);
+  }
+
+  /** Primatelj poruka mora gledati tko šalje. */
+  function porukaBezProvjere(n, primatelj) {
+    const f = primatelj && (jeFunkcija(ogoli(primatelj)) ? [ogoli(primatelj)] : funkcije(ogoli(primatelj)));
+    if (!f || !f.every((x) => /\.(?:origin|source)\b|\{[^}]*\b(?:origin|source)\b/.test(x.getText()))) prijavi(n, P("primatelj poruka ne provjerava origin ni source"));
+  }
+
   // Redom od vanjskog prema unutarnjem: svaki zbroj ili predložak s oznakama i svaki ulaz u HTML.
   for (const sf of izvori) obidji(sf, (n) => {
     if ((jeZbroj(n) || ts.isTemplateExpression(n)) && !obidjeno.has(n) && oznaceno(n)) uHtml(n, "");
     if (ts.isBinaryExpression(n) && [ts.SyntaxKind.EqualsToken, ts.SyntaxKind.PlusEqualsToken].includes(n.operatorToken.kind) && PRIMA_HTML.has(imeSvojstva(n.left))) uHtml(n.right, "");
+    ostaliUlazi(n);
     if (ts.isCallExpression(n)) {
       const ime = imeSvojstva(n.expression);
       if (ime && Object.hasOwn(PRIMA_HTML_POZIV, ime) && (!ime.startsWith("write") || n.expression.expression.getText() === "document")) {
         const a = n.arguments[PRIMA_HTML_POZIV[ime]];
-        if (a) uHtml(a, "");
+        const xml = ime === "parseFromString" && n.arguments[1] && ts.isStringLiteralLike(n.arguments[1]) && n.arguments[1].text !== "text/html";
+        if (a && !xml) uHtml(a, "");
       }
     }
   });
 
   // Kontekst služi samo za razrješavanje imena; njegova mjesta i nalazi pripadaju drugom zaslonu.
-  popisiMjesta(izvori, datoteke, { zabiljezi, simbol, obidji, mjesta });
+  popisiMjesta(izvori, datoteke, { zabiljezi, simbol, obidji, mjesta, nalazi });
   for (const [i, sf] of izvori.entries()) for (const d of p.getSyntacticDiagnostics(sf)) {
     nalazi.push({ datoteka: datoteke[i].ime, redak: sf.getLineAndCharacterOfPosition(d.start).line + 1, izraz: "(greška parsera)", stanje: "provjeri", zasto: ts.flattenDiagnosticMessageText(d.messageText, " ") });
   }
@@ -405,45 +484,96 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
   return { mjesta: mjesta.filter(nasi).sort(red), nalazi: nalazi.filter(nasi).sort(red), zasticenih };
 }
 
-const U_OZNACI = [["on…= u oznaci", /(?:^|[\s"'/])on[a-z]+\s*=/g], ["style= u oznaci", /(?:^|[\s"'])style\s*=/g]];
-const GLOBALNI_OBJEKTI = new Set(["document", "window", "self", "globalThis", "document.body", "document.documentElement"]);
+// Što politika sadržaja stranice (CSP, src/lib/security/content-security-policy.ts) ne pušta. `vrsta` služi za `csp.dopusta`.
+const BLOKIRANO = [
+  ["on", /(?:^|[\s"'`/])on[a-z]{3,}\s*=\s*(?=\\?["'$])/g, "on…= u oznaci: CSP ga ne izvodi; poveži addEventListenerom"],
+  ["style", /(?:^|[\s"'`])style\s*=\s*(?=\\?["'$])/g, "style= u oznaci: CSP ga ne primjenjuje; postavi klasom ili el.style"],
+  ["umetnuto", /<(?:style|script)\b/g, "umetnuti <style> ili <script>: CSP ga ne pušta"],
+  ["umetnuto", /(?:^|["'`=\s])javascript:/gi, "javascript: adresa: CSP je ne izvodi"],
+  ["data", /\bdata:[a-z]+\/[\w.+-]+[;,]/g, "data: slika ili font: CSP ih ne pušta; dodaj „izdvoji” ili zasebnu datoteku"],
+  ["vanjsko", /\bsrc\s*=\s*\\?["']?(?:https?:)?\/\/[\w.-]+/g, "datoteka s drugog poslužitelja: CSP je ne pušta"],
+];
+const GLOBALNI_OBJEKTI = new Set(["document", "window", "self", "globalThis", "document.body", "document.documentElement", "visualViewport", "window.visualViewport"]);
+const PROMATRACI = new Set(["MutationObserver", "ResizeObserver", "IntersectionObserver", "PerformanceObserver", "BroadcastChannel", "Worker", "SharedWorker"]);
+/** Vrste koje kopija ostavlja živima kad se zaslon zatvori. */
+export const ZA_GASENJE = new Set(["osluškivač na document/window", "setTimeout i setInterval", "requestAnimationFrame", "promatrač ili kanal"]);
 
-function popisiMjesta(izvori, datoteke, { zabiljezi, simbol, obidji, mjesta }) {
+const praznine = (s) => s.replace(/[^\n]/g, " ");
+
+/** Atributi i umetci u samoj oznaci HTML datoteke. */
+function uOznakama({ ime, tekst }, mjesta, nalazi) {
+  const oznake = tekst.replace(/<!--[\s\S]*?-->/g, praznine)
+    .replace(/(<script\b[^>]*>)([\s\S]*?)<\/script>/gi, (_, glava, tijelo) => (/\bsrc\s*=|type\s*=\s*["']?(?:application\/(?:ld\+)?json|text\/template)/i.test(glava) ? glava.replace(/<script/i, "       ") : glava) + praznine(tijelo))
+    .replace(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi, (_, glava, tijelo) => glava + praznine(tijelo));
+  const redak = (i) => oznake.slice(0, i).split("\n").length;
+  for (const [vrsta, izraz, zasto] of BLOKIRANO) for (const m of oznake.matchAll(izraz)) {
+    nalazi.push({ datoteka: ime, redak: redak(m.index), izraz: sazmi(oznake.slice(m.index, m.index + 200).split(/>|\n/)[0], 80), stanje: "csp", csp: vrsta, zasto });
+  }
+  for (const m of oznake.matchAll(/<(html|body)\s([^>]*)>/gi)) mjesta.push({ vrsta: "atributi na <html> i <body>", datoteka: ime, redak: redak(m.index), isjecak: sazmi(m[0]) });
+}
+
+function popisiMjesta(izvori, datoteke, { zabiljezi, simbol, obidji, mjesta, nalazi }) {
   for (const [i, sf] of izvori.entries()) {
-    // HTML: atributi izvan skripti.
-    if (datoteke[i].ime.endsWith(".html")) datoteke[i].tekst.replace(/<script\b[\s\S]*?<\/script>/gi, (s) => s.replace(/[^\n]/g, " ")).split("\n").forEach((red, br) => {
-      for (const [vrsta, izraz] of U_OZNACI) for (const m of red.matchAll(izraz)) mjesta.push({ vrsta, datoteka: datoteke[i].ime, redak: br + 1, isjecak: sazmi(red.slice(m.index)) });
-    });
+    if (datoteke[i].ime.endsWith(".html")) uOznakama(datoteke[i], mjesta, nalazi);
+    const csp = (n, izraz, zasto, vrsta) => nalazi.push({ datoteka: datoteke[i].ime, redak: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1, izraz: sazmi(izraz, 80), stanje: "csp", csp: vrsta, zasto });
     const modul = Boolean(sf.externalModuleIndicator);
     obidji(sf, (n) => {
       if (ts.isStringLiteralLike(n) || n.kind === ts.SyntaxKind.TemplateHead || n.kind === ts.SyntaxKind.TemplateMiddle || n.kind === ts.SyntaxKind.TemplateTail) {
-        for (const [vrsta, izraz] of U_OZNACI) for (const m of n.text.matchAll(izraz)) zabiljezi(vrsta, n, n.text.slice(m.index));
+        const tekst = n.getText();
+        for (const [vrsta, izraz, zasto] of BLOKIRANO) for (const m of tekst.matchAll(izraz)) {
+          const redak = sf.getLineAndCharacterOfPosition(n.getStart() + m.index).line + 1;
+          nalazi.push({ datoteka: datoteke[i].ime, redak, izraz: sazmi(tekst.slice(m.index).replace(/^["'`\s/]+/, ""), 80), stanje: "csp", csp: vrsta, zasto });
+        }
+        if (/^\.{0,2}\/?[\w./-]+\.html(?:[?#]|$)/.test(n.text) || /(?:href|src|action)=["']?\.{0,2}\/?[\w./-]+\.html/.test(n.text)) zabiljezi("poveznica na drugu stranicu uzora", n, n.text);
+        else if (/(?:^|=["']?)\.{0,2}\/?[\w./-]+\.(?:svg|png|jpe?g|webp|gif|pdf|m?js|css|json|woff2?|mp[34]|webm)(?:["'?#]|$)/.test(n.text)) zabiljezi("putanja do datoteke (ovisi o adresi stranice)", n, n.text);
       }
+      if (ts.isPropertyAccessExpression(n) && ["document.body", "document.documentElement"].includes(n.getText())) zabiljezi("stanje na <html> ili <body>", n, n.parent.parent?.getText().length < 160 ? n.parent.parent.getText() : n.parent.getText());
       const svojstvo = imeSvojstva(n);
       if (svojstvo === "innerHTML" || svojstvo === "outerHTML" || svojstvo === "srcdoc") zabiljezi(svojstvo, n);
+      if (["document.cookie", "document.title"].includes(n.getText())) zabiljezi(n.getText(), n);
       if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
         const lijevo = n.left;
         const ime = imeSvojstva(lijevo);
         if (ime === "href" || ime === "src") zabiljezi("URL (href, src)", lijevo);
+        if (/^(?:window\.|document\.)?location(?:\.\w+)?$/.test(lijevo.getText())) zabiljezi("adresa stranice (location, history)", lijevo);
         if (ime && GLOBALNI_OBJEKTI.has(lijevo.expression?.getText())) {
           if (/^on[a-z]+$/.test(ime)) zabiljezi("osluškivač na document/window", lijevo);
           else if (["window", "self", "globalThis"].includes(lijevo.expression.getText())) zabiljezi("globalna varijabla", lijevo);
-        }
+        } else if (ts.isElementAccessExpression(lijevo) && ["window", "self", "globalThis"].includes(lijevo.expression.getText())) zabiljezi("globalna varijabla", lijevo);
         if (ts.isIdentifier(lijevo) && !simbol(lijevo)) zabiljezi("globalna varijabla", lijevo);
       }
-      if (ts.isIdentifier(n) && (n.text === "localStorage" || n.text === "sessionStorage")) zabiljezi(n.text, n);
+      if (ts.isIdentifier(n) && ["localStorage", "sessionStorage", "indexedDB"].includes(n.text)) zabiljezi(n.text, n);
       if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
         const meta = ogoli(n.expression);
         const ime = ts.isIdentifier(meta) ? meta.text : imeSvojstva(meta);
         const na = ts.isPropertyAccessExpression(meta) ? meta.expression.getText() : null;
         const goli = na === null || GLOBALNI_OBJEKTI.has(na);
+        const [prvi] = n.arguments ?? [];
+        const doslovno = prvi && ts.isStringLiteralLike(prvi) ? prvi.text : null;
         if (ime === "insertAdjacentHTML") zabiljezi("insertAdjacentHTML", meta, n.getText());
         if (ime === "createContextualFragment" || ime === "setHTMLUnsafe" || ime === "parseFromString") zabiljezi("HTML iz teksta", meta, n.getText());
         if ((ime === "write" || ime === "writeln") && na === "document") zabiljezi("document.write", meta, n.getText());
-        if (ime === "setAttribute" && n.arguments?.[0] && ts.isStringLiteralLike(n.arguments[0]) && /^(?:on\w+|style|href|src|srcdoc)$/.test(n.arguments[0].text)) zabiljezi("setAttribute (on…, style, href, src)", meta, n.getText());
+        if (ime === "setAttribute" && doslovno !== null && /^(?:on\w+|style|href|src|srcdoc)$/.test(doslovno)) {
+          zabiljezi("setAttribute (on…, style, href, src)", meta, n.getText());
+          if (/^on/.test(doslovno)) csp(n, n.getText(), "on… kao atribut: CSP ga ne izvodi; poveži addEventListenerom", "on");
+          if (doslovno === "style") csp(n, n.getText(), "style kao atribut: CSP ga ne primjenjuje; postavi el.style.cssText", "style");
+        }
+        if (ime === "createElement" && doslovno?.toLowerCase() === "style") csp(n, n.getText(), "umetnuti <style>: CSP ga ne pušta", "umetnuto");
         if (goli && (ime === "fetch" || ime === "XMLHttpRequest" || ime === "WebSocket" || ime === "EventSource") || ime === "sendBeacon") zabiljezi("fetch i mreža", meta, n.getText());
-        if (goli && (ime === "eval" || ime === "Function")) zabiljezi("eval", meta, n.getText());
-        if (goli && (ime === "setTimeout" || ime === "setInterval")) zabiljezi("setTimeout i setInterval", meta, n.getText());
+        if ((goli && ime === "fetch" || n.expression.kind === ts.SyntaxKind.ImportKeyword) && doslovno && /^(?:https?:)?\/\//.test(doslovno)) csp(n, n.getText(), "drugi poslužitelj: CSP ga ne pušta", "vanjsko");
+        if (goli && (ime === "eval" || ime === "Function")) { zabiljezi("eval", meta, n.getText()); csp(n, n.getText(), "kod iz teksta: CSP ga ne izvodi", "eval"); }
+        if (goli && (ime === "setTimeout" || ime === "setInterval")) {
+          zabiljezi("setTimeout i setInterval", meta, n.getText());
+          if (doslovno !== null) csp(n, n.getText(), "kod iz teksta: CSP ga ne izvodi", "eval");
+        }
+        if (goli && ime === "requestAnimationFrame") zabiljezi("requestAnimationFrame", meta, n.getText());
+        if (ts.isNewExpression(n) && PROMATRACI.has(ime)) zabiljezi("promatrač ili kanal", meta, n.getText());
+        if (ime === "insertRule" || ime === "replaceSync" || (ts.isNewExpression(n) && ime === "CSSStyleSheet")) zabiljezi("stil iz skripte (ograda ga ne obuhvaća)", meta, n.getText());
+        if (ime === "matchMedia") zabiljezi("matchMedia", meta, n.getText());
+        if (ime === "createObjectURL") zabiljezi("blob: adresa (za sliku je CSP ne pušta)", meta, n.getText());
+        if (ime === "postMessage" || (ime === "addEventListener" && doslovno === "message")) zabiljezi("postMessage i poruke", meta, n.getText());
+        const izvana = (x) => !(ts.isIdentifier(x) && simbol(x)?.declarations?.length);
+        if ((/^(?:window\.)?(?:history|location)$/.test(na ?? "") && izvana(meta.expression)) || (ime === "open" && (na === "window" || (na === null && izvana(meta))))) zabiljezi("adresa stranice (location, history)", meta, n.getText());
         if (ime === "addEventListener" && goli) zabiljezi("osluškivač na document/window", meta, n.getText());
       }
       if (!modul && (ts.isVariableStatement(n) && n.parent === sf)) for (const d of n.declarationList.declarations) zabiljezi("globalna varijabla", d, d.getText());
