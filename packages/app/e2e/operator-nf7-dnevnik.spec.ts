@@ -103,14 +103,15 @@ for (const width of [390, 1280]) {
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-      const reports = page.getByRole("table", { name: "Prijave problema" });
-      // A click that lands before the page has hydrated is lost (seen under CI load): choose again until the flat table stands.
+      const reports = page.getByRole("heading", { level: 3, name: /^Prijava br\. \d+$/ });
+      // A click that lands before the page has hydrated is lost (seen under CI load): choose again until the flat list stands.
       await expect(async () => {
         await page.getByRole("button", { name: /^Grupiranje:/ }).click();
         await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
-        await expect(reports.getByRole("row")).toHaveCount(3, { timeout: 2000 });
+        await expect(reports).toHaveCount(2, { timeout: 2000 });
       }).toPass({ timeout: 15_000 });
-      await expect(reports.getByRole("row").nth(1)).toContainText("Ogledni opis prijave 2");
+      await expect(page.getByRole("region", { name: "Prijava br. 1", exact: true })).toContainText("Ogledni opis prijave 2");
+      await page.getByText("Tko rješava koju prijavu", { exact: true }).click();
       const routing = page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" });
       await expect(routing.getByRole("row", { name: /Račun i uloge/ })).toContainText("administrator fakulteta vaša");
       await expect(routing.getByRole("row", { name: /Tehnički problem/ })).not.toContainText("vaša");
@@ -254,7 +255,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
   await page.goto("/aplikacija/ustanova/prijave-problema");
   await page.getByRole("button", { name: /^Grupiranje:/ }).click();
   await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
-  const row = page.getByRole("table", { name: "Prijave problema" }).getByRole("row").nth(1);
+  const row = page.getByRole("region", { name: "Prijava br. 1", exact: true });
   await expect(row).toContainText("zaprimljeno");
   status = 403;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();
