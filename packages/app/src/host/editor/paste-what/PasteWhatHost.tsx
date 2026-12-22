@@ -9,6 +9,7 @@ import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { documentSources, type ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { createSourceNote } from "@/client/source-notebook";
@@ -41,6 +42,9 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const [sources, setSources] = useState<readonly ProofSource[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
+  // Esc leaves the text as pasted; from the list of sources it goes one step back first.
+  useEscLayer(offer !== null, () => setOffer(null), { background: true });
+  useEscLayer(offer !== null && sources !== null, () => setSources(null), { background: true });
 
   useEffect(() => {
     let live = true;

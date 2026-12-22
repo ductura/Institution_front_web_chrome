@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { moreEntries } from "./more-entries";
 import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
 import { DEFAULT_PREFS } from "./toolbar-prefs";
 
@@ -25,7 +26,7 @@ function bar(onBold: () => void) {
   const groups = [{ id: "text", label: "Tekst", actions: [{ id: "bold", label: "Podebljano", icon: "bold" as const, onSelect: onBold }] }];
   const prefs = { ...DEFAULT_PREFS, off: ["bold"] };
   act(() => root!.render(createElement(ToolbarWithBehaviour, { groups, prefs, onPrefs: () => undefined, label: "Alati", editable: false })));
-  return host.querySelector<HTMLButtonElement>('button[aria-label="Više"]')!;
+  return host.querySelector<HTMLButtonElement>('button[aria-label="Svi alati i naredbe"]')!;
 }
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 
@@ -51,5 +52,27 @@ describe("Svi alati without an editor", () => {
     expect(asked).toHaveBeenCalledWith("palette");
     expect(options()).toHaveLength(0);
     document.removeEventListener("ductura:editor-dialog", host);
+  });
+
+  // The sample's row has no counters. They come from the work after the bar has folded itself, so they are read when asked.
+  it("lists a counter that joined the student's row after the bar had folded", () => {
+    const host = document.createElement("div");
+    host.dataset.studentTools = "";
+    document.body.append(host);
+    const mount = document.createElement("div");
+    host.append(mount);
+    root = createRoot(mount);
+    act(() => root!.render(createElement(ToolbarWithBehaviour, { groups: [], prefs: DEFAULT_PREFS, onPrefs: () => undefined, label: "Alati", fit: true, foldAlways: true, editable: true })));
+    expect(host.querySelector("[data-fold-always]")).not.toBeNull();
+    expect(moreEntries().some((entry) => entry.label === "Otvoreni komentari: 2")).toBe(false);
+    const counters = document.createElement("span");
+    counters.dataset.counters = "";
+    counters.innerHTML = '<button data-counter="cntCmt" aria-label="Otvoreni komentari: 2">2</button>';
+    host.append(counters);
+    const open = vi.fn();
+    counters.querySelector("button")!.addEventListener("click", open);
+    const entry = moreEntries().find((candidate) => candidate.label === "Otvoreni komentari: 2");
+    entry!.run();
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

@@ -165,24 +165,25 @@ describe("ReadAloudHost wiring", () => {
     });
     const { host } = fakeSpeech();
     const reading = createEditorReading(editor as never, host);
-    const target = new EventTarget();
-    const unbind = bindReading(editor as never, reading, target);
-    const escape = (prevented = false) => {
-      const event = new Event("keydown", { cancelable: true });
-      Object.assign(event, { key: "Escape" });
-      if (prevented) event.preventDefault();
-      target.dispatchEvent(event);
-    };
-    return { editor, listeners, plugins, removed, reading, unbind, escape };
+    // The Escape stack itself, with a used key and a background layer, is tested in esc-layers.dom.test.tsx.
+    const layers: { close: () => void; options: unknown }[] = [];
+    const unbind = bindReading(editor as never, reading, (close, options) => {
+      const layer = { close, options };
+      layers.push(layer);
+      return () => { layers.splice(layers.indexOf(layer), 1); };
+    });
+    const escape = () => layers.at(-1)?.close();
+    return { editor, listeners, plugins, removed, reading, unbind, escape, layers };
   }
 
-  it("stops the reading on Escape, but not on an Escape a menu or dialog already used", () => {
-    const { reading, escape } = bound();
+  it("stops the reading on Escape as a background layer, which gives way to a menu or dialog that uses the key", () => {
+    const { reading, escape, layers } = bound();
+    expect(layers).toHaveLength(0);
     reading.read("paragraph");
-    escape(true);
-    expect(reading.snapshot().state).toBe("reading");
+    expect(layers.map((l) => l.options)).toEqual([{ background: true, returnTo: false }]);
     escape();
     expect(reading.snapshot()).toMatchObject({ state: "idle", notice: "stopped" });
+    expect(layers).toHaveLength(0);
   });
   it("stops the reading when the text is edited", () => {
     const { reading, listeners } = bound();
@@ -191,14 +192,15 @@ describe("ReadAloudHost wiring", () => {
     expect(reading.snapshot().state).toBe("idle");
   });
   it("registers the plugin and removes plugin, listeners and reading on cleanup", () => {
-    const { reading, plugins, removed, listeners, unbind, escape } = bound();
+    const { reading, plugins, removed, listeners, unbind, escape, layers } = bound();
     expect(plugins.length).toBe(1);
     reading.read("work");
     unbind();
     expect(removed).toEqual([READ_ALOUD_KEY]);
     expect(listeners.update).toEqual([]);
     expect(reading.snapshot().state).toBe("idle");
-    escape(); // no listener left: nothing throws, nothing changes
+    expect(layers).toHaveLength(0);
+    escape(); // no layer left: nothing throws, nothing changes
   });
   it("words the live region from the state", () => {
     expect(statusText({ state: "idle", notice: null, refused: 0 })).toBe("");

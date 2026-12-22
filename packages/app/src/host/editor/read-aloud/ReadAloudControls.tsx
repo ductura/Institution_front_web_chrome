@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Button, ContextMenu, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { ReadAloudDialog } from "./ReadAloudDialog";
 import { readingOf, useEditorReading } from "./ReadAloudHost";
 import type { ReadScope } from "./highlight";
@@ -29,6 +30,7 @@ export function readAloudEntries(state: "unsupported" | "idle" | "reading" | "pa
 export function ReadAloudControls({ editor }: { editor: EditorArg | null }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  useEscLayer(anchor !== null, () => setAnchor(null));
   const snap = useEditorReading(editor);
   const usable = !!editor && !editor.isDestroyed;
   const run = (id: string) => {

@@ -9,6 +9,7 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useState } from "react";
 
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
+import { useEscLayer } from "@/components/editor/esc-layers";
 
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { supportsImages } from "../image/image-view";
@@ -79,6 +80,7 @@ export function TextMenu({ editor, workId, version }: Props) {
   }, [editor, run]);
 
   const close = useCallback(() => setOpen(null), []);
+  useEscLayer(open !== null, close);
   return (
     <ContextMenu anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
       onSelect={(id) => {
