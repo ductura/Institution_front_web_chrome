@@ -18,8 +18,8 @@ export function OglIcon({ name, size = 18 }: { name: keyof typeof OGL_GLYPHS | s
 }
 
 /** `<dialog id="modal" class="wide?"><header><h2/>` + close `.ib` + `</header><div class="modalBody">…<p id="error" role="alert"/>`. */
-export function OglModal({ title, wide, onClose, initialFocus, error, closeLabel = "Zatvori", children }: {
-  title: string; wide?: boolean; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; error?: string; closeLabel?: string; children: ReactNode;
+export function OglModal({ title, wide, size, onClose, initialFocus, error, closeLabel = "Zatvori", children }: {
+  title: string; wide?: boolean; /** `compare`: room for two sheets side by side. */ size?: "compare"; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; error?: string; closeLabel?: string; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function OglModal({ title, wide, onClose, initialFocus, error, closeLabel
     return () => { if (dialog.open) dialog.close(); };
   }, [initialFocus]);
   return (
-    <dialog ref={ref} className={`${styles.modal} ${wide ? styles.wide : ""}`} aria-labelledby="ogl-modal-heading"
+    <dialog ref={ref} className={`${styles.modal} ${wide || size ? styles.wide : ""} ${size ? styles[size] : ""}`} aria-labelledby="ogl-modal-heading"
       onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <header>
         <h2 id="ogl-modal-heading">{title}</h2>

@@ -202,6 +202,10 @@ export function evidenceMenuItem(documentId: string | undefined): { id: "evidenc
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
 
+/** The font the student sees on the sheet: the faculty's, the manuscript's or the reading font, whichever is in force. */
+const fontOfSheet = (editor: Editor): string | undefined =>
+  editor.isDestroyed ? undefined : getComputedStyle(editor.view.dom.querySelector("p") ?? editor.view.dom).fontFamily || undefined;
+
 /** ED-R18: a dictated phrase typed at the caret (over the selection) with a space after it; false when the editor is not writable. */
 export function insertDictatedPhrase(editor: Editor | null, phrase: string): boolean {
   const text = phrase.trim();
@@ -998,7 +1002,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
         <EvidenceExport documentId={documentId} />
       </Dialog>}
-      {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} onClose={() => setDialog(null)}
+      {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}
         onShow={(block) => { setDialog(null); if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block)); }}
         onSubmit={assignmentId && writeOk ? () => {
           setDialog(null);

@@ -1,5 +1,7 @@
 // WEB-2131 (par-e-traka): the Croatian text of the toolbar's behaviour (customising, tool tips, the context
 // button, the quick tools on a phone, the text size, the right-click menu). Taken from INVENTAR-editor §2.6 (toolbar2, more2).
+import { pluralHr } from "@/lib/i18n/hr";
+
 export const toolbarBehaviourHr = {
   more: "Više",
   underline: "Podcrtano",
@@ -126,6 +128,11 @@ export const toolbarBehaviourHr = {
   diffNoHeading: "Tekst rada",
   diffShow: "Pokaži u radu",
   diffRemoved: "Odlomak je uklonjen.",
+  diffWasNot: "Ovog odlomka nije bilo.",
+  diffBefore: "Prije",
+  diffAfter: "Sada",
+  diffDeleted: (n: number) => `izbrisano ${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`,
+  diffAdded: (n: number) => `dodano ${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`,
   diffSame: "Tekst odlomaka jednak je predanoj kopiji.",
   diffScope: "Uspoređuje se tekst odlomaka prema njihovim oznakama. Oblikovanje i sam redoslijed odlomaka nisu uključeni.",
   diffSubmit: "Predaja rada",
