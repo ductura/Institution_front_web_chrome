@@ -82,7 +82,10 @@ describe("Prijenos nakon opoziva uloge", () => {
     const panel = host.querySelector(`section[aria-label="${m.transfer.mentorships}"]`)!;
     expect(panel.textContent).toContain("Diplomski rad");
     expect(text()).toContain("Ogledni kolegij");
-    expect(text()).toContain(m.transfer.coursesUnavailable);
+    expect(text()).toContain(m.transfer.coursesElsewhere);
+    const courses = host.querySelector(`section[aria-label="${m.transfer.courses}"] a`)!;
+    expect(courses.textContent).toBe(m.transfer.coursesLink);
+    expect(courses.getAttribute("href")).toBe("/aplikacija/ustanova/kolegiji");
     const options = [...host.querySelectorAll("select option")].map((o) => o.textContent);
     expect(options).toContain("Ivo Primjer");
     expect(options).not.toContain("Ana Ogledna");
