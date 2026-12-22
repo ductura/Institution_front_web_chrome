@@ -1,11 +1,17 @@
-import { SKUPNO_MAX, type SkupnoCall } from "./contract";
+import { SKUPNO_MAX } from "./contract";
 import type { Plan } from "./model";
+
+/** The one call of the generated client this needs; the bulk actions' wider call fits too. */
+type TargetsCall = (
+  id: "teacher.assignment-submission-ids.post",
+  input: { params: { assignmentId: string }; query: undefined; body: { documentIds: string[] } },
+) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
 
 type Target = { documentId: string; submissionId: string | null; revision: number | null };
 export type TargetMap = ReadonlyMap<string, Target>;
 
 // The contract client validates the shape. Also verify the requested order and both parts of each identity.
-export async function readTargets(call: SkupnoCall, assignmentId: string, ids: string[], active: () => boolean,
+export async function readTargets(call: TargetsCall, assignmentId: string, ids: string[], active: () => boolean,
   onExpired: () => void): Promise<TargetMap | null> {
   const targets = new Map<string, Target>();
   try {

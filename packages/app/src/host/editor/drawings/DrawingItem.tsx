@@ -106,7 +106,7 @@ export function DrawingItem({ drawing, file, preview, onSignedOut, look, action,
   return (
     <li className={styles.item} data-work-drawing={drawing.drawingId}>
       <p className={styles.head}><strong>{drawing.title}</strong> <Tag>{t.versions(drawing.versions.length)}</Tag></p>
-      <p className={styles.meta}>{t.versionLabel(newest.version)} · {newest.file.fileName} · {sizeHr(newest.file.byteSize)} · {momentHr(newest.createdAt)}</p>
+      <p className={styles.meta}>{t.versionLabel(newest.version)}, {newest.file.fileName}, {sizeHr(newest.file.byteSize)}, {momentHr(newest.createdAt)}</p>
       {version(newest, "newest", action)}
       {note !== null && <p className={styles.message} role="alert">{note}</p>}
       <details className={styles.history}>
@@ -117,7 +117,7 @@ export function DrawingItem({ drawing, file, preview, onSignedOut, look, action,
               <p className={styles.head}><strong>{t.versionLabel(v.version)}</strong>{v.version === newest.version ? <> <Tag>{t.latest}</Tag></> : null}</p>
               <KeyValueList items={[
                 { id: "note", label: t.form.summary, value: v.summary ?? t.noNote },
-                { id: "file", label: t.original, value: `${v.file.fileName} · ${sizeHr(v.file.byteSize)}` },
+                { id: "file", label: t.original, value: `${v.file.fileName}, ${sizeHr(v.file.byteSize)}` },
                 { id: "at", label: t.addedAt, value: momentHr(v.createdAt) },
                 { id: "sha", label: t.fingerprint, value: <code>{v.file.sha256}</code> },
               ]} />
