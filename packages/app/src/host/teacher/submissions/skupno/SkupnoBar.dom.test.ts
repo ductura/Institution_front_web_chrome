@@ -236,6 +236,33 @@ describe("bulk actions over a selection", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it.each([["a new submission", true], ["no newer submission found", false]])(
+    "after a lost answer a 409 never says that nothing was sent: %s", async (_name, found) => {
+      const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+      send.mockImplementationOnce(async () => ({ kind: "nepoznato" }));
+      const targets = vi.fn(port.targets!);
+      await mountSubmissions({ ...port, targets }, undefined, (id) => `/rad/${id}`);
+      await click(box(t.selectAll));
+      await click(button(t.return));
+      await fill(field(t.commentLabel), "Dopunite zaključak.");
+      await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+      const dialog = () => document.querySelector("dialog")!;
+      await click(button(t.send.return, dialog()));
+      expect(send).toHaveBeenCalledTimes(1);
+      if (found) targets.mockResolvedValueOnce(new Map([
+        ["doc-a", { documentId: "doc-a", revision: 2, submissionId: "00000000-0000-4000-8000-000000000033" }],
+        ["doc-b", { documentId: "doc-b", revision: 1, submissionId: RECEIPT_B }],
+      ]));
+      else targets.mockRejectedValueOnce(new Error("offline"));
+      await click(button(t.send.return, dialog()));
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(dialog().textContent).toContain(found ? t.newSubmissionUnsure : t.conflictUnsure);
+      expect(dialog().textContent).not.toContain(t.newSubmission);
+      expect(dialog().textContent).not.toContain(t.conflict);
+      expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+      expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    });
+
   it("keeps the general conflict text when the second read fails", async () => {
     const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
     const targets = vi.fn(port.targets!);

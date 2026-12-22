@@ -9,14 +9,15 @@ import type { RevisionRequest } from "@/client/revision-requests";
 import { fakeCommentBankPort, FAKE_BANK } from "../comment-bank/fake-port";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import { revisionMessages as t } from "./messages.hr";
-import type { ActionOutcome, RevisionPort } from "./port";
+import type { ActionOutcome, CreateOutcome, RevisionPort } from "./port";
 import RevisionSection, { type RevisionSlots } from "./RevisionSection";
 
-const frame = vi.hoisted(() => ({ due: null as { round: number; dueAt: string | null } | null }));
+const frame = vi.hoisted(() => ({ due: null as { round: number; dueAt: string | null } | null, receipt: null as string | null }));
 const dueReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../n06/read", () => ({
   readRevisionDue: async () => { dueReads.count += 1; return frame.due; },
-  readFrame: async () => ({ kind: "ready", facts: { state: "predano", revisionDue: frame.due } }),
+  readFrame: async () => ({ kind: "ready", facts: { state: "predano", revisionDue: frame.due,
+    ...(frame.receipt === null ? {} : { receipt: { submissionId: frame.receipt } }) } }),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,7 +60,7 @@ async function click(label: string) {
 const dialog = () => host!.querySelector("dialog");
 
 afterEach(() => {
-  frame.due = null;
+  frame.due = null; frame.receipt = null;
   act(() => root?.unmount());
   host?.remove();
   root = null; host = null;
@@ -304,7 +305,7 @@ describe("returning the displayed submission", () => {
   const first = "00000000-0000-4000-8000-000000000022";
   const second = "00000000-0000-4000-8000-000000000023";
   const due = "2099-12-01";
-  async function setup(outcome: ActionOutcome) {
+  async function setup(outcome: CreateOutcome) {
     const { port } = portWith(() => [], async () => "ok");
     const create = vi.fn(async () => outcome);
     port.create = create;
@@ -415,13 +416,78 @@ describe("returning the displayed submission", () => {
   });
 
   it("does not claim that nothing was sent when the answer was lost and a new submission arrives", async () => {
-    const { render, create } = await setup("unavailable");
+    const { render, create } = await setup("unconfirmed");
     await render(first);
     await click("Plan");
     await click(t.send);
+    expect(dialog()?.textContent).toContain(t.unsure);
     await render(second);
+    expect(dialog()?.textContent).toContain(t.newSubmissionUnsure);
     expect(dialog()?.textContent).not.toContain(t.newSubmission);
     expect(button(t.send)?.disabled).toBe(true);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("remembers the lost answer when the next explicit send gets a 409, also after reopening", async () => {
+    const { render, create } = await setup("conflict");
+    create.mockResolvedValueOnce("unconfirmed");
+    await render(first);
+    await click("Plan");
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(1);
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(dialog()?.textContent).toContain(t.unsure);
+    expect(dialog()?.textContent).not.toContain(t.receiptChanged);
+    await render(second);
+    expect(dialog()?.textContent).toContain(t.newSubmissionUnsure);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    await click(t.cancel);
+    await click(t.ask);
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(3);
+    expect(dialog()?.textContent).toContain(t.unsure);
+    expect(dialog()?.textContent).not.toContain(t.receiptChanged);
+  });
+
+  it("on a card that shows no work, a 409 and a new read never let the same click return the unseen submission", async () => {
+    frame.receipt = first;
+    const { port } = portWith(() => [], async () => "ok");
+    const create = vi.fn(async (): Promise<CreateOutcome> => "ok");
+    port.create = create;
+    await show(port);
+    await click(t.ask);
+    const field = dialog()!.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, INSTRUCTION);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const due = dialog()!.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(due, "20. 12. 2099.");
+      due.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { due.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    create.mockImplementationOnce(async () => { frame.receipt = second; return "conflict"; });
+    await click(t.send);
+    expect(create).toHaveBeenCalledExactlyOnceWith("izmisljeni-rad-0001", expect.objectContaining({ expectedSubmissionId: first }));
+    await click(t.cancel);
+    await click(t.ask);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(dialog()?.textContent).toContain(t.newSubmission);
+    expect(button(t.send)?.disabled).toBe(true);
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(1);
+
+    // Only opening the new submission makes it one the teacher has seen; the return is still a separate click.
+    const link = [...dialog()!.querySelectorAll("a")].find((a) => a.textContent?.startsWith(t.openNewest))!;
+    await act(async () => { link.click(); });
+    expect(create).toHaveBeenCalledTimes(1);
+    await click(t.cancel);
+    await click(t.ask);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenLastCalledWith("izmisljeni-rad-0001", expect.objectContaining({ expectedSubmissionId: second }));
   });
 });

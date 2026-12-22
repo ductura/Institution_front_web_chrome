@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
 import { SubmissionNotice } from "../SubmissionNotice";
+import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
 import { AssessmentPublication } from "./AssessmentPublication";
 import { ObjectionAnswers } from "./ObjectionAnswers";
@@ -27,8 +28,8 @@ function PublishAndAnswer(props: Omit<PublishProps, "onPublished">) {
     <ObjectionAnswers documentId={props.documentId} call={props.call} correctedPublicationId={corrected} onSessionEnd={props.onSessionEnd} />
   </>;
 }
-/** `bound`: the submission the first input was for; undefined while the form is untouched. */
-type Form = { level: Level | null; note: string; busy: boolean; message: string | null; bound?: Bound };
+/** `bound`: the submission the first input was for; undefined while the form is untouched. `unsure`: a send of it got no answer. */
+type Form = { level: Level | null; note: string; busy: boolean; message: string | null; bound?: Bound; unsure?: boolean };
 
 /**
  * The teacher's level mark per criterion of the assignment's rubric, on one work (WEB-V17-RUBRIC-MARK).
@@ -97,7 +98,9 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
       setMarks((all) => withMark(all, result.mark));
       setForms((all) => ({ ...all, [m.criterionId]: { level: result.mark.level, note: result.mark.note ?? "", busy: false, message: t.saved } }));
     } else {
-      patch(m, { busy: false, message: result.kind === "gone" ? t.conflictGone : result.kind === "signedOut" ? t.signedOut : result.kind === "conflict" ? t.conflict : t.failed });
+      const unsure = f.unsure === true || result.kind === "unconfirmed";
+      const unconfirmed = result.kind === "unconfirmed" || (unsure && (result.kind === "conflict" || result.kind === "failed"));
+      patch(m, { busy: false, unsure, message: unconfirmed ? shownSubmissionHr.unconfirmed : result.kind === "gone" ? t.conflictGone : result.kind === "signedOut" ? t.signedOut : result.kind === "conflict" ? t.conflict : t.failed });
       if (result.kind === "signedOut") onSessionEnd?.();
     }
   };
@@ -128,7 +131,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={f.bound === undefined && shown === undefined}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
               <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>
-              {f.bound !== undefined && <SubmissionNotice verdict={verdict} submission={submission} onContinue={() => patch(mark, { bound: shown, message: null })} />}
+              {f.bound !== undefined && <SubmissionNotice verdict={verdict} submission={submission} unsure={f.unsure} onContinue={() => patch(mark, { bound: shown, message: null })} />}
               {f.message !== null && f.message !== t.saved
                 ? <LoadAlert body={f.message} />
                 : <p role="status" aria-live="polite">{f.message}</p>}

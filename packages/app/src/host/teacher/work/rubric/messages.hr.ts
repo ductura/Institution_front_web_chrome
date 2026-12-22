@@ -77,6 +77,7 @@ export const workGradeHr = {
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Rad nije pronađen.",
   none: "Ocjena još nije upisana.",
+  draft: "Rad još nije predan. Ocjenu možete upisati nakon predaje.",
   gradeLegend: "Ocjena",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,
   pointsValue: "Bodovi",

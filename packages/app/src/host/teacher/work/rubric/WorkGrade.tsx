@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
 import { SubmissionNotice } from "../SubmissionNotice";
-import { boundOf, judge, sendForSubmission, type Bound, type ShownSubmission } from "../shown-submission";
+import { shownSubmissionHr } from "../shown-submission.messages.hr";
+import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
 import { workGradeHr as t } from "./messages.hr";
 import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "./work-grade-port";
 import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "./work-grade-model";
@@ -23,7 +24,7 @@ const line = (e: GradeEntry): string => {
 /**
  * The teacher's working grade on one work and its history (NF-N-OCJENA-WEB). The grade is not official and not final;
  * the state changes only after the server confirmed. It goes to the submission that was on screen when it was entered
- * (ARH-C2). No average, no order by grade.
+ * (ARH-C2); a work that was not submitted takes no grade. No average, no order by grade.
  */
 export function WorkGrade({ documentId, call, submission, onSessionEnd }: { documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<GradeRead | null>(null);
@@ -31,7 +32,9 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   /** The submission the first input was for; undefined while the form is untouched. */
-  const [bound, setBound] = useState<Bound | undefined>(undefined);
+  const [bound, setBound] = useState<string | undefined>(undefined);
+  /** A send of this input got no answer, so the grade may already be saved. */
+  const [unsure, setUnsure] = useState(false);
   const alive = useRef(true);
   const sending = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -40,7 +43,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     setRead(null);
     const result = await readWorkGrade(call, documentId);
     if (!alive.current) return;
-    if (result.kind === "ready") { setForm(formOf(result.current)); setBound(undefined); setMessage(null); }
+    if (result.kind === "ready") { setForm(formOf(result.current)); setBound(undefined); setUnsure(false); setMessage(null); }
     if (result.kind === "signedOut") onSessionEnd?.();
     setRead(result);
   }, [call, documentId, onSessionEnd]);
@@ -54,7 +57,8 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   }
   const state: Ready = read;
 
-  const shown = boundOf(submission.target);
+  const draft = submission.target.kind === "none";
+  const shown = submission.target.kind === "ready" ? submission.target.id : undefined;
   const verdict = judge(bound, submission.target);
   // Input waits until the submission on screen is confirmed; a started one stays editable.
   const closed = busy || (bound === undefined && shown === undefined);
@@ -65,7 +69,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
   };
 
   const save = async () => {
-    const target = bound === undefined ? shown : bound;
+    const target = bound ?? shown;
     if (target === undefined || verdict !== "ok") return;
     const built = buildPut(form, state.current);
     if (!built.ok) {
@@ -75,8 +79,8 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     if (sending.current) return;
     sending.current = true;
     setBusy(true); setMessage(null); setBound(target);
-    const sent = await sendForSubmission(target, submission.recheck, (expected) =>
-      saveWorkGrade(call, documentId, expected === undefined ? built.body : { ...built.body, expectedSubmissionId: expected }));
+    const sent = await sendForSubmission(target, submission.recheck, () =>
+      saveWorkGrade(call, documentId, { ...built.body, expectedSubmissionId: target }));
     sending.current = false;
     if (!alive.current) return;
     setBusy(false);
@@ -84,11 +88,17 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     const { result } = sent;
     if (result.kind === "saved") {
       setRead({ kind: "ready", current: result.current, shown: result.shown, history: result.history });
-      setForm(formOf(result.current)); setBound(undefined);
+      setForm(formOf(result.current)); setBound(undefined); setUnsure(false);
       setMessage({ ok: true, text: t.saved });
       return;
     }
     if (result.kind === "signedOut") onSessionEnd?.();
+    if (result.kind === "unconfirmed") setUnsure(true);
+    // A refusal says nothing about an earlier send that got no answer.
+    if (result.kind === "unconfirmed" || (unsure && (result.kind === "conflict" || result.kind === "failed"))) {
+      setMessage({ ok: false, text: shownSubmissionHr.unconfirmed });
+      return;
+    }
     setMessage({ ok: false, text: result.kind === "signedOut" ? t.signedOut : result.kind === "conflict" ? t.conflict : result.kind === "invalid" ? t.invalid : result.kind === "gone" ? t.notFound : t.failed });
   };
 
@@ -109,7 +119,9 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
         onChange={(e) => enter({ reason: e.target.value })} />
       <Checkbox label={t.publish} hint={t.publishHint} checked={form.publish} disabled={closed}
         onChange={(e) => enter({ publish: e.target.checked })} />
-      <SubmissionNotice verdict={verdict} submission={submission} onContinue={() => { setBound(shown); setMessage(null); }} />
+      {draft && bound === undefined && <p role="status">{t.draft}</p>}
+      {(bound !== undefined || verdict !== "ok") && <SubmissionNotice verdict={verdict} submission={submission} unsure={unsure}
+        onContinue={draft ? undefined : () => { setBound(shown); setMessage(null); }} />}
       <Button type="button" disabled={closed || verdict !== "ok"} onClick={() => void save()}>{t.save}</Button>
       {message !== null && (message.ok ? <p role="status" aria-live="polite">{message.text}</p> : <LoadAlert body={message.text} />)}
       <h3>{t.historyHeading}</h3>

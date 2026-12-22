@@ -88,8 +88,8 @@ describe("RubricMarks", () => {
     expect(host.textContent).toContain("Struktura");
   });
 
-  it("keeps the old mark and says so when saving fails", async () => {
-    const host = await mount(client({ "teacher.work-rubric-mark.put": () => ({ ok: false, status: 500 }) }));
+  it("keeps the old mark and says so when saving is refused", async () => {
+    const host = await mount(client({ "teacher.work-rubric-mark.put": () => ({ ok: false, status: 429 }) }));
     await act(async () => { host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2]!.click(); });
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
     await settle();
@@ -159,6 +159,22 @@ describe("RubricMarks", () => {
       await press(button(host, "Spremi")!);
       expect(puts(call)).toHaveLength(2);
       expect(puts(call)[1]![1].body).toMatchObject({ level: 1, expectedSubmissionId: "s2" });
+    });
+
+    it.each([500, 503, 0])("after an answer of %i does not say whether the level was saved, not even after a later 409", async (status) => {
+      let first = true;
+      const call = client({ [FOR]: () => { const s = first ? status : 409; first = false; return { ok: false, status: s, code: s === 409 ? "conflict" : "x" }; } });
+      const host = await open(call, shownFixture({ kind: "ready", id: "s1" }, other));
+      await press(level(host));
+      await press(button(host, "Spremi")!);
+      expect(host.textContent).toContain(n.unconfirmed);
+      expect(host.textContent).not.toContain("Oznaka nije spremljena");
+      await press(button(host, "Spremi")!);
+      await show(host, call, shownFixture({ kind: "other", id: "s2" }, other));
+      expect(host.textContent).toContain(n.unsure.new);
+      expect(host.textContent).not.toContain("Ništa nije spremljeno");
+      expect(level(host).checked).toBe(true);
+      expect(puts(call)).toHaveLength(2);
     });
 
     it("a work submitted while its draft was marked is not marked", async () => {

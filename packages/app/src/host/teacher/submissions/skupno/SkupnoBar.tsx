@@ -50,6 +50,8 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   const [op, setOp] = useState<SkupnoOp | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [view, setView] = useState<View>({ phase: "form" });
+  // An earlier send of this draft had no answer that proves anything: a later refusal may not say nothing was sent.
+  const [unsure, setUnsure] = useState(false);
   const key = useRef("");
   const flying = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
@@ -122,7 +124,7 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
     } else setOpened(null);
     forgetNewer();
     key.current = newKey();
-    if (next !== "return" || !canRestoreDraft()) setDraft(EMPTY_DRAFT);
+    if (next !== "return" || !canRestoreDraft()) { setDraft(EMPTY_DRAFT); setUnsure(false); }
     setView({ phase: "form" });
     setOp(next);
   };
@@ -141,6 +143,7 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
     let outcome: SkupnoOutcome;
     try { outcome = await port.send(request); } catch { outcome = { kind: "nepoznato" }; }
     flying.current = false;
+    if (outcome.kind === "nepoznato") setUnsure(true);
     if (outcome.kind === "odgovor") {
       onSelection(afterOutcome(selection, plan, outcome));
       setView({ phase: "result", lines: resultLines(op, plan, outcome.items), ...counts(outcome.items) });
@@ -214,7 +217,7 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
         <Button tone="secondary" size="small" onClick={refresh}>{text.retryTargets}</Button>}
       <Button tone="quiet" size="small" disabled={listBlocked || selection.size === 0} onClick={() => onSelection(new Set())}>{text.clear}</Button>
       <Dialog open={op !== null} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe}
-        title={op === null ? "" : text.dialogTitle(op)} error={isNew ? text.newSubmission : changed ? text.conflict : view.phase === "failed" ? view.message : undefined}
+        title={op === null ? "" : text.dialogTitle(op)} error={isNew ? (unsure ? text.newSubmissionUnsure : text.newSubmission) : changed || conflict ? (unsure ? text.conflictUnsure : text.conflict) : view.phase === "failed" ? view.message : undefined}
         actions={view.phase === "result" ? (
           <Button ref={safe} tone="primary" onClick={() => setOp(null)}>{text.close}</Button>
         ) : (

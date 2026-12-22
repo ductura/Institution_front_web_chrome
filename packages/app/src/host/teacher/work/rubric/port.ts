@@ -1,6 +1,7 @@
 // WEB-V17-RUBRIC-MARK: the routes the marks use, through the shared client (no direct network calls).
 import type { createApi } from "@/client/api";
 
+import { settleWrite } from "../../../shared/actions/write-outcome";
 import type { Rubric, RubricCriterion } from "../../rubric/rubric-model";
 import type { Level, Mark } from "./rubric-marks-model";
 
@@ -16,7 +17,9 @@ export type MarkSave = { kind: "saved"; mark: Mark } | { kind: "signedOut" }
   /** The submission the mark was for is no longer the live one (409); nothing is written. */
   | { kind: "conflict" }
   | { kind: "gone" }
-  | { kind: "failed" };
+  | { kind: "failed" }
+  /** A lost answer or a 5xx: the mark may be saved. */
+  | { kind: "unconfirmed" };
 
 const status = (s: number): { kind: "signedOut" } | { kind: "notFound" } | { kind: "unavailable" } =>
   s === 401 ? { kind: "signedOut" } : s === 404 ? { kind: "notFound" } : { kind: "unavailable" };
@@ -58,17 +61,12 @@ export async function readRubricMarks(call: Call, documentId: string): Promise<M
  * submitted. Saved only when the answer names the criterion that was sent.
  */
 export async function saveMark(call: Call, documentId: string, criterionId: string, level: Level | null, note: string | null, expectedSubmissionId?: string): Promise<MarkSave> {
-  try {
-    const params = { documentId, criterionId };
-    const result = expectedSubmissionId === undefined
-      ? await call("teacher.work-rubric-mark.put", { params, query: undefined, body: { level, note } })
-      : await call("teacher.work-rubric-mark-for-submission.put", { params, query: undefined, body: { level, note, expectedSubmissionId } });
-    if (result.ok) {
-      const b = result.body;
-      return b.criterionId === criterionId ? { kind: "saved", mark: { criterionId, level: b.level, note: b.note } } : { kind: "failed" };
-    }
-    return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "gone" : result.status === 409 ? "conflict" : "failed" };
-  } catch {
-    return { kind: "failed" };
-  }
+  const params = { documentId, criterionId };
+  const expected = (r: { body: { criterionId: string } }) => r.body.criterionId === criterionId;
+  const sent = expectedSubmissionId === undefined
+    ? await settleWrite(() => call("teacher.work-rubric-mark.put", { params, query: undefined, body: { level, note } }), { expected })
+    : await settleWrite(() => call("teacher.work-rubric-mark-for-submission.put", { params, query: undefined, body: { level, note, expectedSubmissionId } }), { expected });
+  if (sent.kind === "unconfirmed") return sent;
+  if (sent.kind === "done") return { kind: "saved", mark: { criterionId, level: sent.result.body.level, note: sent.result.body.note } };
+  return { kind: sent.status === 401 ? "signedOut" : sent.status === 404 ? "gone" : sent.status === 409 ? "conflict" : "failed" };
 }

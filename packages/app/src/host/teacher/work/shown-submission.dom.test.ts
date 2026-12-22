@@ -4,11 +4,42 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { boundOf, judge, sendForSubmission, targetOf, useShownSubmission, type LiveRead, type LiveSubmission, type ShownSubmission } from "./shown-submission";
+import { readFrame } from "../n06/read";
+import { readTargets } from "../submissions/skupno/targets";
+import { boundOf, judge, readLiveSubmission, sendForSubmission, targetOf, useShownSubmission, type LiveRead, type LiveSubmission, type ShownSubmission } from "./shown-submission";
+
+vi.mock("../n06/read", () => ({ readFrame: vi.fn() }));
+vi.mock("../submissions/skupno/targets", () => ({ readTargets: vi.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const live = (id: string, revision = 1): LiveSubmission => ({ kind: "submission", id, revision });
+
+describe("readLiveSubmission", () => {
+  const receipt = { submissionId: "s1", version: 2 };
+  const read = async (state: string, answer: unknown, held: unknown = null) => {
+    vi.mocked(readFrame).mockResolvedValueOnce({ kind: "ready", facts: { state, receipt: held, assignmentId: "a1" } } as never);
+    vi.mocked(readTargets).mockReset().mockResolvedValue(answer as never);
+    return readLiveSubmission("d1");
+  };
+  const row = (submissionId: string | null, revision: number | null) => new Map([["d1", { documentId: "d1", submissionId, revision }]]);
+
+  it.each(["predano", "nakon_roka"])("%s: the submission of the receipt", async (state) => {
+    expect(await read(state, null, receipt)).toEqual(live("s1", 2));
+    expect(readTargets).not.toHaveBeenCalled();
+  });
+  it("nije_predano: no submission", async () => { expect(await read("nije_predano", null)).toEqual({ kind: "none" }); });
+  it("ceka: the recorded submission, although its receipt is not there yet", async () => {
+    expect(await read("ceka", row("s2", 3))).toEqual(live("s2", 3));
+    expect(vi.mocked(readTargets).mock.calls[0]!.slice(1, 3)).toEqual(["a1", ["d1"]]);
+  });
+  it.each([null, new Map(), row(null, null), row("s2", null)])("ceka without a usable answer (%o) is unknown, never unsubmitted", async (answer) => {
+    expect(await read("ceka", answer)).toEqual({ kind: "unknown" });
+  });
+  it.each(["predano", "nakon_roka"])("%s without a readable receipt is never unsubmitted", async (state) => {
+    expect(await read(state, null)).toEqual({ kind: "unknown" });
+  });
+});
 
 describe("the target", () => {
   it("is ready only when the live submission is the revision on screen", () => {

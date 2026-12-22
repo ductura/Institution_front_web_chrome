@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { createApi } from "@/client/api";
+
 import { readFrame } from "../n06/read";
+import type { SkupnoCall } from "../submissions/skupno/contract";
+import { readTargets } from "../submissions/skupno/targets";
 
 /** The submission the server holds right now. `unknown` is never read as "not submitted". */
 export type LiveSubmission =
@@ -31,12 +35,18 @@ export type Refusal = Exclude<Verdict, "ok">;
 
 export type LiveRead = (documentId: string) => Promise<LiveSubmission>;
 
+/**
+ * Only `nije_predano` is a work without a submission. While a submission waits for its receipt (`ceka`), or the
+ * receipt names none, its id and revision come from the assignment; no answer there is `unknown`.
+ */
 export async function readLiveSubmission(documentId: string): Promise<LiveSubmission> {
   const frame = await readFrame(documentId, undefined, false);
   if (frame.kind !== "ready") return { kind: "unknown" };
-  const { state, receipt } = frame.facts;
-  if (state !== "predano" && state !== "nakon_roka") return { kind: "none" };
-  return receipt === null || !receipt.submissionId ? { kind: "unknown" } : { kind: "submission", id: receipt.submissionId, revision: receipt.version };
+  const { state, receipt, assignmentId } = frame.facts;
+  if (state === "nije_predano") return { kind: "none" };
+  if (receipt?.submissionId) return { kind: "submission", id: receipt.submissionId, revision: receipt.version };
+  const row = (await readTargets(createApi() as unknown as SkupnoCall, assignmentId, [documentId], () => true, () => {}))?.get(documentId);
+  return row?.submissionId && row.revision !== null ? { kind: "submission", id: row.submissionId, revision: row.revision } : { kind: "unknown" };
 }
 
 export function targetOf(live: LiveSubmission | null, revision: number | null): SubmissionTarget {

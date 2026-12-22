@@ -64,7 +64,9 @@ function RequestCard({ compact, banner, due, children }: {
  * confirmed (B-6); a failure stays as an inline `role="alert"`.
  */
 export type RevisionDraft = { instruction: string; due: string };
-type ReturnDraft = RevisionDraft & { documentId: string; expectedSubmissionId: string | null; conflict?: boolean };
+type ReturnDraft = RevisionDraft & { documentId: string; expectedSubmissionId: string | null; conflict?: boolean;
+  /** An earlier send had no answer that proves anything, so no later message may say that nothing was sent. */
+  unsure?: boolean };
 export type RevisionSlots = { prepare?: (draft: RevisionDraft) => void; action: ReactNode; banner: ReactNode; dialog: ReactNode };
 
 export default function RevisionSection({ documentId, current, port = revisionPort, bank, compareHref, onChanged, liveFacts, visibleSubmissionId, children }: {
@@ -87,7 +89,10 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<ReturnDraft | null>(null);
   // What the teacher wrote for a request that could not go out. Asking again starts from it, on the submission shown then.
-  const [kept, setKept] = useState<(RevisionDraft & { documentId: string }) | null>(null);
+  const [kept, setKept] = useState<(RevisionDraft & { documentId: string; unsure?: boolean }) | null>(null);
+  // Without a visible submission (round card) the first one this card read is the only one the teacher asked about.
+  // A later one counts only after the teacher opened it from here.
+  const [seen, setSeen] = useState<{ documentId: string; submissionId: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<ActionOutcome, "ok"> | null>(null);
   // "Povuci zahtjev" asks first: a withdrawn request is final (#594 review, point 4).
@@ -107,7 +112,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
         // The receipt and round cards are read once and need their own facts.
         const frame = live ? null : await readFrame(documentId, undefined, false);
         const due = !live && valid() && bannerOf(list.requests) ? await readRevisionDue(documentId) : null;
-        return { ...list, submitted: frame?.kind === "ready" && isSubmitted(frame.facts), due,
+        return { ...list, framed: frame?.kind === "ready", submitted: frame?.kind === "ready" && isSubmitted(frame.facts), due,
           submissionId: frame?.kind === "ready" ? frame.facts.receipt?.submissionId ?? null : null };
       },
       receive: (result) => {
@@ -129,6 +134,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
         }
         if (previous) { setFailure(null); setConfirming(false); onChanged?.(); }
         previous = result.requests;
+        if (result.framed) setSeen((prior) => prior?.documentId === documentId ? prior : { documentId, submissionId: result.submissionId });
         setRead({ kind: "ready", requests: result.requests, submitted: result.submitted, submissionId: result.submissionId, due: result.due });
       },
     });
@@ -154,12 +160,13 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   const previous = request?.versions.slice(0, -1) ?? [];
   const needsRefresh = read.stale || failure === "conflict";
   const receiptId = liveFacts ? liveFacts.receipt?.submissionId : read.submissionId;
-  const target = submitted && !needsRefresh && receiptId && (visibleSubmissionId === undefined || visibleSubmissionId === receiptId)
-    ? receiptId : null;
+  const shown = visibleSubmissionId !== undefined ? visibleSubmissionId
+    : liveFacts ? receiptId : seen?.documentId === documentId ? seen.submissionId : null;
+  const target = submitted && !needsRefresh && receiptId && shown === receiptId ? receiptId : null;
   // The submission the server has now, also when it is not the one the page shows.
   const newest = submitted && !read.stale && receiptId ? receiptId : null;
   // Freeze the receipt on opening, including when a plan prepares the instruction. A refresh cannot retarget it.
-  const prepare = (input: RevisionDraft) => setDraft({ ...input, documentId, expectedSubmissionId: target });
+  const prepare = (input: RevisionDraft & { unsure?: boolean }) => setDraft({ ...input, documentId, expectedSubmissionId: target });
   const act = async (run: () => Promise<ActionOutcome>, done: string) => {
     if (busy || needsRefresh || !current()) return;
     setBusy(true); setFailure(null);
@@ -225,13 +232,14 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   ) : null;
   return <>{children({
     prepare: submitted && !needsRefresh && !draft && !busy ? prepare : undefined,
-    action: submitted ? <Button disabled={busy || needsRefresh || !!draft} onClick={() => prepare(kept?.documentId === documentId ? { instruction: kept.instruction, due: kept.due } : { instruction: "", due: "" })}>{t.ask}</Button> : null,
+    action: submitted ? <Button disabled={busy || needsRefresh || !!draft} onClick={() => prepare(kept?.documentId === documentId ? { instruction: kept.instruction, due: kept.due, unsure: kept.unsure } : { instruction: "", due: "" })}>{t.ask}</Button> : null,
     banner: banners,
     dialog: <>
       {draft && draft.documentId === documentId && <AskDialog draft={draft} target={target} update={setDraft} current={current} port={port} bank={bank}
-        newest={newest} href={appHref(base, workHref(documentId))} onConflict={changed}
+        newest={newest} unseen={visibleSubmissionId === undefined && newest !== null && newest !== shown} href={appHref(base, workHref(documentId))} onConflict={changed}
+        onOpenNewest={() => { if (newest) setSeen({ documentId, submissionId: newest }); }}
         onClose={(blocked) => {
-          if (blocked && (draft.instruction.trim() || draft.due)) setKept({ instruction: draft.instruction, due: draft.due, documentId });
+          if (blocked && (draft.instruction.trim() || draft.due)) setKept({ instruction: draft.instruction, due: draft.due, documentId, unsure: draft.unsure });
           setDraft(null);
         }}
         onSent={() => { setDraft(null); setKept(null); toasts.show(t.sent); changed(); }} />}
@@ -240,16 +248,19 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   })}</>;
 }
 
-function AskDialog({ draft, target, newest, href, update, current, port, bank, onConflict, onClose, onSent }: {
+function AskDialog({ draft, target, newest, unseen, href, update, current, port, bank, onConflict, onOpenNewest, onClose, onSent }: {
   draft: ReturnDraft; target: string | null; update: (next: ReturnDraft) => void;
   /** The submission the server has now, or null when it is not known. */
   newest: string | null;
+  /** A page without the work on it (a round card): the teacher has not opened that newest submission. */
+  unseen: boolean;
   /** The work page, which shows the newest submission. */
   href: string;
   current: () => boolean;
   port: RevisionPort; bank?: CommentBankPort;
   /** The server refused the frozen submission: the page reads the newest one, nothing is sent again. */
   onConflict: () => void;
+  onOpenNewest: () => void;
   onClose: (blocked: boolean) => void; onSent: () => void;
 }) {
   const { instruction, due, documentId, expectedSubmissionId } = draft;
@@ -257,9 +268,7 @@ function AskDialog({ draft, target, newest, href, update, current, port, bank, o
   const blocked = draft.conflict === true || !target || target !== expectedSubmissionId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FormError | Exclude<ActionOutcome, "ok"> | "sendUnavailable" | null>(null);
-  // After an answer that proves nothing the page may not say that nothing was sent.
-  const isNew = blocked && newest !== null && expectedSubmissionId !== null && newest !== expectedSubmissionId
-    && (draft.conflict === true || error !== "sendUnavailable");
+  const isNew = blocked && newest !== null && (expectedSubmissionId === null ? unseen : newest !== expectedSubmissionId);
   const today = todayZagreb();
   const submit = async () => {
     if (busy || blocked || !expectedSubmissionId || !current()) return;
@@ -271,16 +280,18 @@ function AskDialog({ draft, target, newest, href, update, current, port, bank, o
     if (!current()) return;
     if (outcome === "ok") return onSent();
     if (outcome === "conflict") { update({ ...draft, conflict: true }); return onConflict(); }
+    if (outcome === "unconfirmed") { setError(null); return update({ ...draft, unsure: true }); }
     setError(outcome === "unavailable" ? "sendUnavailable" : outcome);
   };
-  const message = isNew ? t.newSubmission : blocked ? t.receiptChanged : error === null ? undefined : error === "sendUnavailable" ? t.sendUnavailable : t.errors[error];
+  const message = draft.unsure && (blocked || error === null) ? (isNew ? t.newSubmissionUnsure : t.unsure)
+    : isNew ? t.newSubmission : blocked ? t.receiptChanged : error === null ? undefined : error === "sendUnavailable" ? t.sendUnavailable : t.errors[error];
   return (
     <Dialog open title={t.title} onClose={() => onClose(blocked)} dismissible={!busy} error={message}
       actions={<>
         <Button tone="quiet" onClick={() => onClose(blocked)} disabled={busy}>{t.cancel}</Button>
         <Button onClick={() => void submit()} disabled={blocked} busy={busy}>{busy ? t.sending : t.send}</Button>
       </>}>
-      {blocked && <p><a href={href} target="_blank" rel="noopener noreferrer">{t.openNewest}<LinkArrow /></a></p>}
+      {blocked && <p><a href={href} target="_blank" rel="noopener noreferrer" onClick={onOpenNewest} onAuxClick={onOpenNewest}>{t.openNewest}<LinkArrow /></a></p>}
       <p>{t.explain}</p>
       <TextArea label={t.instructionLabel} value={instruction} busy={busy} onChange={(e) => setInstruction(e.target.value)} />
       <BankPicker value={instruction} limit={INSTRUCTION_LIMIT} onChange={setInstruction} port={bank} disabled={busy} />
