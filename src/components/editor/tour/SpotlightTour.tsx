@@ -75,8 +75,7 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
   const back = () => setIndex((i) => Math.max(0, i - 1));
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); onClose("dismiss"); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+    if (e.key === "ArrowRight") { e.preventDefault(); next(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); back(); }
     else if (e.key === "Tab") {
       // Focus stays on the card: the rest of the editor is locked.

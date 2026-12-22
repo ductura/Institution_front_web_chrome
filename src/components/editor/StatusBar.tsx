@@ -9,6 +9,7 @@ import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { requestDialog, useDialogOffered } from "./commands/dialog-request";
 import { editorCommandsHr } from "./commands/messages.hr";
 import packageStyles from "./PackageBar.module.css";
+import { useEscLayer } from "./esc-layers";
 import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
 import styles from "./StatusBar.module.css";
@@ -319,14 +320,10 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
   useEffect(() => {
     if (!open) return undefined;
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || (e.target instanceof Element && e.target.closest("dialog[open]"))) return;
-      setOpen(false);
-    };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
+    return () => { document.removeEventListener("pointerdown", outside); };
   }, [open]);
+  useEscLayer(open, () => setOpen(false), { returnTo: () => root.current?.querySelector("button") ?? null });
   return (
     <footer className={packageStyles.bar} aria-label={t.workspace.status} data-status-bar="package">
       <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}

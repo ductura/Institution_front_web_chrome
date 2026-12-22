@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { requestCiteAtCaret } from "../../../../../../src/components/editor/triggers/TriggerPopover.tsx";
 import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../../../../../src/components/editor/help/preferences.ts";
@@ -35,6 +36,8 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   const [phrases, setPhrases] = useState(false);
   // The popover's anchor: the text itself (Escape returns the focus there).
   const anchor = useMemo(() => ({ current: editor && !editor.isDestroyed ? editor.view.dom : null }), [editor]);
+
+  useEscLayer(pick !== null, () => { setPick(null); setPhrases(false); }, { popover: true, returnTo: () => anchor.current });
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

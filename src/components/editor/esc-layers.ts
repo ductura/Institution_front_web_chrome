@@ -1,52 +1,109 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /**
- * One layered Esc for the editor, as in the sample paper (ogledni-rad app.js,
- * the keydown handler): every open layer (menu, popover, bubble, tour ...)
- * takes its own Esc first, the innermost one first, one layer per press. Only
- * when no layer is open does Esc do the final step (focus mode off, reading
- * off, then leave the sheet by blurring it). Closing a layer returns the focus
- * to the element that opened it.
+ * One layered Esc for the student's editor, as in the sample paper (ogledni-rad app.js, the keydown handler:
+ * modal, overlay, #bubble, focus, reading, then `ed.blur()`): every open layer takes its own Esc, the innermost
+ * first, one layer per press, and the focus goes back to what opened it. Only with nothing open does Esc do the
+ * final step (`addEscFinal`, see useSheetEsc).
  *
- * Layers run in the capture phase on `window`, so the innermost layer wins over
- * any other Esc handler on the page. Final steps run in the bubble phase on
- * `window`, after the page's own handlers, and only for an Esc nobody took
- * (`defaultPrevented`).
+ * - A layer (menu, popover, bubble, tour) is taken in the capture phase on `window`, before any other handler.
+ * - A `background` layer (the find row, a reading aloud) stays open while the person works elsewhere, so it gives way
+ *   to whatever has the focus: it is taken in the bubble phase, and only when nobody used the key.
+ * - A modal `<dialog>` opened over a layer keeps its own native Esc.
+ * - An Esc that belongs to an IME composition closes nothing, and a held key closes one layer only.
+ *
+ * Components without a layer keep their own handlers: with nothing registered this module does nothing.
  */
 
-interface Layer {
-  close: () => void;
-  opener: HTMLElement | null;
+export interface EscLayerOptions {
+  background?: boolean;
+  /** The layer is a `Popover` of @ductura/ui, which also listens on the document: it must not see a modal's Esc. */
+  popover?: boolean;
+  /** Where the focus goes back; by default the element that had it when the layer opened. `false` leaves it alone. */
+  returnTo?: (() => HTMLElement | null) | false;
 }
 
+interface Layer extends EscLayerOptions {
+  close: () => void;
+  opener: Element | null;
+  /** The modal dialogs already open under the layer. */
+  modals: Set<Element>;
+}
+
+type EscFinal = (event: KeyboardEvent) => boolean;
+type Key = Pick<KeyboardEvent, "defaultPrevented">;
+
 const layers: Layer[] = [];
-const finals: Array<() => boolean> = [];
+const finals: EscFinal[] = [];
 let installed = 0;
 
-function isEscape(event: KeyboardEvent): boolean {
-  return event.key === "Escape" && !event.isComposing;
+const openModals = () => Array.from(document.querySelectorAll("dialog:modal"));
+/** Safari sends the key that ends a composition with `isComposing` false and the code 229. */
+const composing = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229;
+
+/** Keys that ProseMirror marked as handled only because it swallows every Esc in the sheet. */
+const unusedBySheet = new WeakSet<object>();
+const taken = new WeakSet<object>();
+
+/** The sheet's plugins had no use for this Esc, although ProseMirror will prevent its default (captureKeyDown). */
+export function passEscFromSheet(event: KeyboardEvent): void {
+  unusedBySheet.add(event);
+}
+
+/** Marks an Esc as used, so that the same press does nothing more. */
+export function takeEsc(event: KeyboardEvent): void {
+  taken.add(event);
+  event.preventDefault();
+}
+
+/** Whether an Esc is still free for a step of the page: nobody used it and no layer is open. */
+export function escFree(event: Key): boolean {
+  return layers.length === 0 && unused(event);
+}
+
+function unused(event: Key): boolean {
+  return !taken.has(event) && (!event.defaultPrevented || unusedBySheet.has(event));
+}
+
+function shut(layer: Layer, event: KeyboardEvent): void {
+  takeEsc(event);
+  const before = document.activeElement;
+  layer.close();
+  // A layer that has already moved the focus itself knows better where it belongs.
+  if (layer.returnTo === false || document.activeElement !== before) return;
+  const target = layer.returnTo?.() ?? layer.opener;
+  if (target instanceof HTMLElement && target.isConnected && target !== document.body && target !== before) target.focus({ preventScroll: true });
 }
 
 function onCapture(event: KeyboardEvent): void {
-  if (!isEscape(event)) return;
-  const layer = layers.pop();
-  if (!layer) return;
-  event.preventDefault();
+  if (event.key !== "Escape") return;
+  const foreground = layers.filter((layer) => !layer.background);
+  const top = foreground.at(-1);
+  if (!top) return;
+  if (composing(event)) {
+    event.stopImmediatePropagation();
+    return;
+  }
+  const modals = openModals();
+  if (modals.some((dialog) => !top.modals.has(dialog))) {
+    // The dialog's own `cancel` is the key's default action, so it still comes.
+    if (foreground.some((layer) => layer.popover)) event.stopImmediatePropagation();
+    return;
+  }
   event.stopImmediatePropagation();
-  layer.close();
-  const { opener } = layer;
-  if (opener && opener.isConnected && opener !== document.body) opener.focus();
+  if (event.repeat) event.preventDefault();
+  else shut(top, event);
 }
 
 function onBubble(event: KeyboardEvent): void {
-  if (!isEscape(event) || event.defaultPrevented || layers.length > 0) return;
-  if (document.querySelector("dialog:modal")) return;
-  for (const step of [...finals]) {
-    if (step()) {
-      event.preventDefault();
-      return;
-    }
+  if (event.key !== "Escape" || event.repeat || composing(event) || !unused(event)) return;
+  const modals = openModals();
+  const top = layers.filter((layer) => layer.background).at(-1);
+  if (top) {
+    if (modals.every((dialog) => top.modals.has(dialog))) shut(top, event);
+    return;
   }
+  if (modals.length === 0 && finals.some((step) => step(event))) takeEsc(event);
 }
 
 function install(): () => void {
@@ -55,52 +112,47 @@ function install(): () => void {
     window.addEventListener("keydown", onBubble);
   }
   return () => {
-    if (--installed === 0) {
-      window.removeEventListener("keydown", onCapture, true);
-      window.removeEventListener("keydown", onBubble);
-    }
+    if (--installed > 0) return;
+    window.removeEventListener("keydown", onCapture, true);
+    window.removeEventListener("keydown", onBubble);
   };
 }
 
-/** Opens a layer on top of the stack. `opener` defaults to the focused element. Returns a disposer (call it when the layer closes by other means). */
-export function openEscLayer(close: () => void, opener: HTMLElement | null = document.activeElement as HTMLElement | null): () => void {
-  const layer: Layer = { close, opener };
-  layers.push(layer);
+function add<T>(list: T[], item: T): () => void {
+  list.push(item);
   const uninstall = install();
+  let done = false;
   return () => {
-    const at = layers.indexOf(layer);
-    if (at >= 0) layers.splice(at, 1);
+    if (done) return;
+    done = true;
+    list.splice(list.indexOf(item), 1);
     uninstall();
   };
 }
 
-/** A final step for an Esc no layer took; return true when it did something (later steps then stay quiet). Earlier registered steps run first. */
-export function addEscFinal(step: () => boolean): () => void {
-  finals.push(step);
-  const uninstall = install();
-  return () => {
-    const at = finals.indexOf(step);
-    if (at >= 0) finals.splice(at, 1);
-    uninstall();
-  };
+/** Puts a layer on top. The returned function takes it away; call it whenever the layer is gone, also after its own close. */
+export function openEscLayer(close: () => void, options: EscLayerOptions = {}): () => void {
+  return add(layers, { ...options, close, opener: document.activeElement, modals: new Set(openModals()) });
 }
 
-/** Number of open layers (tests and the final step). */
-export function escLayerCount(): number {
-  return layers.length;
+/** A step for an Esc that nothing on the page used; it returns whether it did something. */
+export function addEscFinal(step: EscFinal): () => void {
+  return add(finals, step);
 }
 
-/** Registers a layer while `open` is true; Esc calls `close` and restores the focus to the opener. */
-export function useEscLayer(open: boolean, close: () => void): void {
-  const latest = useRef(close);
-  latest.current = close;
-  // Read during render, before the layer's own content takes the focus.
-  const opener = useRef<HTMLElement | null>(null);
-  const was = useRef(false);
-  if (open && !was.current) opener.current = document.activeElement as HTMLElement | null;
-  was.current = open;
-  useEffect(() => {
+/** Registers a layer while `open`; closing it in any way, unmounting included, takes it off the stack. */
+export function useEscLayer(open: boolean, close: () => void, { background, popover, returnTo }: EscLayerOptions = {}): void {
+  const latest = useRef({ close, returnTo });
+  useLayoutEffect(() => {
+    latest.current = { close, returnTo };
+  });
+  // A layout effect: the layer's own content takes the focus in later effects, so the opener is still the active element.
+  useLayoutEffect(() => {
     if (!open) return undefined;
-    return openEscLayer(() => latest.current(), opener.current);
-  }, [open]);
+    const back = latest.current.returnTo;
+    return openEscLayer(() => latest.current.close(), {
+      background, popover,
+      returnTo: back === false ? false : () => { const now = latest.current.returnTo; return now ? now() : null; },
+    });
+  }, [open, background, popover]);
 }

@@ -12,6 +12,7 @@ import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
+import { takeEsc } from "../esc-layers";
 import { BelowBarTarget } from "./below-bar";
 import { StudentMasthead } from "./StudentMasthead";
 import { ReadingSlot, ReviewSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
@@ -144,7 +145,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!togglesFocus(event, focus, document.querySelector("dialog:modal") !== null)) return;
-      event.preventDefault();
+      takeEsc(event);
       // Esc on the tool row's focus button (ED-OGL-15) keeps the focus on that button, as on the exit button.
       const onTool = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]') ?? null;
       if (onTool) toolFocusReturn.current = onTool;

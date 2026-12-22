@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
 import type { ShortcutPlatform } from "../../shared/platform/shortcut-platform";
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
@@ -188,6 +189,7 @@ function ContextButton({ place, editable, hide = [], onAction }: {
 }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const layer = useContext(ToolbarMenuLayer);
+  useEscLayer(anchor !== null, () => setAnchor(null));
   const model = contextButton(place, editable);
   const items = model?.items.filter((i) => !hide.includes(i.id as ContextAction)) ?? [];
   if (model === null || items.length === 0) return null;

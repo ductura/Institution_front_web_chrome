@@ -117,8 +117,8 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
   }, [editor, update, delay]);
   // One Esc per layer, innermost first (the colour grid and "Više" sit on the bubble, the bubble on the sheet).
   useEscLayer(shown !== null, () => { setShown(null); setMarkerOpen(false); setMoreOpen(false); });
-  useEscLayer(markerOpen, () => setMarkerOpen(false));
-  useEscLayer(moreOpen, () => setMoreOpen(false));
+  useEscLayer(shown !== null && markerOpen, () => setMarkerOpen(false));
+  useEscLayer(shown !== null && moreOpen, () => setMoreOpen(false));
 
   // Placed once its width is known, as in the prototype.
   useLayoutEffect(() => {
