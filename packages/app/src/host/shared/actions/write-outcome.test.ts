@@ -28,6 +28,16 @@ describe("writeOutcome", () => {
     expect(writeOutcome(refused(500), { notWrittenAt: [503] }).kind).toBe("unconfirmed");
     expect(writeOutcome(refused(0, "unexpected"), { notWrittenAt: [0] }).kind).toBe("unconfirmed");
   });
+
+  it("counts an answer as done only when it is the one the page expects", () => {
+    const answer = { ok: true as const, status: 200, body: { id: "a" } };
+    expect(writeOutcome(answer, { expected: (result) => result.body.id === "a" })).toEqual({ kind: "done", result: answer });
+    expect(writeOutcome(answer, { expected: (result) => result.body.id === "b" })).toEqual({ kind: "unconfirmed" });
+  });
+
+  it("does not ask about a refusal", () => {
+    expect(writeOutcome(refused(409), { expected: () => false }).kind).toBe("refused");
+  });
 });
 
 describe("settleWrite over the generated client", () => {
@@ -40,6 +50,11 @@ describe("settleWrite over the generated client", () => {
   it("a 200 with an unreadable or wrong body is not confirmed", async () => {
     expect(await post(async () => new Response("<html>", { status: 200 }))).toEqual({ kind: "unconfirmed" });
     expect(await post(async () => Response.json({ wrong: 1 }))).toEqual({ kind: "unconfirmed" });
+  });
+  it("an answer the page cannot read, or none at all, is not confirmed", async () => {
+    const send = async () => ({ ok: true as const, body: undefined as unknown as { id: string } });
+    expect(await settleWrite(send, { expected: (result) => result.body.id === "a" })).toEqual({ kind: "unconfirmed" });
+    expect(await settleWrite(async () => undefined as unknown as { ok: true })).toEqual({ kind: "unconfirmed" });
   });
   it("a gateway's 502 is not confirmed", async () => {
     expect(await post(async () => new Response("bad gateway", { status: 502 }))).toEqual({ kind: "unconfirmed" });

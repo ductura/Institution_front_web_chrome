@@ -13,17 +13,24 @@ export type WriteOutcome<R extends AnyAnswer = AnyAnswer> = { kind: "done"; resu
  * `notWrittenAt` is an exception for one call: statuses (a 503) that this route's contract promises to send only when
  * nothing was written. No route promises that today, so leave it out unless the contract says so.
  */
-export type OutcomeOptions = { notWrittenAt?: readonly number[] };
+export type OutcomeOptions<R extends AnyAnswer = AnyAnswer> = {
+  notWrittenAt?: readonly number[];
+  /** What this write must answer to count as done (the status, the id it was sent for); anything else is unconfirmed. */
+  expected?: (result: Extract<R, { ok: true }>) => boolean;
+};
 
-export function writeOutcome<R extends AnyAnswer>(answer: R, options: OutcomeOptions = {}): WriteOutcome<R> {
-  if (answer.ok) return { kind: "done", result: answer as Extract<R, { ok: true }> };
+export function writeOutcome<R extends AnyAnswer>(answer: R, options: OutcomeOptions<R> = {}): WriteOutcome<R> {
+  if (answer.ok) {
+    const result = answer as Extract<R, { ok: true }>;
+    return options.expected?.(result) === false ? { kind: "unconfirmed" } : { kind: "done", result };
+  }
   const { status, code, reason } = answer;
   const notWritten = status === 0 ? code === "client_rejected" : NOT_WRITTEN.includes(status) || (options.notWrittenAt?.includes(status) ?? false);
   return notWritten ? { kind: "refused", status, code, ...(reason === undefined ? {} : { reason }) } : { kind: "unconfirmed" };
 }
 
-/** Sends the write and settles its outcome; a call that throws (the connection broke) is unconfirmed too. */
-export async function settleWrite<R extends AnyAnswer>(send: () => Promise<R>, options?: OutcomeOptions): Promise<WriteOutcome<R>> {
+/** Sends the write and settles its outcome; a call that throws (the connection broke), or an answer `expected` cannot read, is unconfirmed too. */
+export async function settleWrite<R extends AnyAnswer>(send: () => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> {
   try {
     return writeOutcome(await send(), options);
   } catch {

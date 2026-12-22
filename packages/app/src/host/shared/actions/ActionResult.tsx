@@ -11,7 +11,10 @@ import { refusalText, type AnyAnswer, type Refusal, type WriteOutcome } from "./
 
 function outcomeText(outcome: ShownOutcome, t: ActionsText): string {
   if (outcome.kind === "refused") return outcome.texts.refused?.(outcome) ?? refusalText(outcome, t.refused);
-  return outcome.kind === "done" ? outcome.texts.done ?? t.done : t[outcome.kind];
+  if (outcome.kind === "unconfirmed") return outcome.texts.unconfirmed ?? t.unconfirmed;
+  if (outcome.kind !== "done") return t[outcome.kind];
+  const done = outcome.texts.done ?? t.done;
+  return outcome.refreshed ? `${done} ${t.reloaded}` : done;
 }
 
 /**
@@ -32,12 +35,14 @@ export function ActionResult({ actions, hold = false }: { actions: Pick<ActionLi
   }, [id, hold]);
   if (hold) return null;
   const unconfirmed = outcome?.kind === "unconfirmed";
+  const alarming = unconfirmed || outcome?.kind === "refused";
   const stale = list.kind === "ok" && list.stale;
   return (
     <>
       {outcome ? (
-        <div ref={ref} tabIndex={-1}>
-          <Notice tone={unconfirmed || outcome.kind === "refused" ? "warn" : "info"}>{outcomeText(outcome, t)}</Notice>
+        // Keyed by its role: a live region is announced as an alert only when it enters the page as one.
+        <div key={alarming ? "alert" : "status"} ref={ref} tabIndex={-1} role={alarming ? "alert" : undefined}>
+          <Notice tone={alarming ? "warn" : "info"}>{outcomeText(outcome, t)}</Notice>
         </div>
       ) : null}
       {stale ? <Notice tone="warn">{t.stale}</Notice> : null}
@@ -56,6 +61,8 @@ export type ConfirmActionProps = {
   title: string;
   children?: ReactNode;
   confirmLabel: string;
+  /** When "Odustani" could be read as the action itself (withdrawing something). */
+  cancelLabel?: string;
   tone?: "primary" | "danger";
   /** Calls `actions.act(...)` and returns what it returned. */
   onConfirm: () => Promise<WriteOutcome<AnyAnswer> | null>;
@@ -68,7 +75,7 @@ export type ConfirmActionProps = {
  * A confirmation over the shared Dialog. A refusal stays in it, with the input; a done or unconfirmed write closes it,
  * so the message beside the list (`<ActionResult hold={open}>`) and the list itself can be seen.
  */
-export function ConfirmAction({ actions, open, title, children, confirmLabel, tone = "primary", onConfirm, refused, onClose }: ConfirmActionProps) {
+export function ConfirmAction({ actions, open, title, children, confirmLabel, cancelLabel, tone = "primary", onConfirm, refused, onClose }: ConfirmActionProps) {
   const t = useLocale().app.actions;
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const cancel = () => {
@@ -86,7 +93,7 @@ export function ConfirmAction({ actions, open, title, children, confirmLabel, to
     <Dialog open={open} title={title} onClose={cancel} dismissible={!actions.busy}
       error={refusal ? refused?.(refusal) ?? refusalText(refusal, t.refused) : undefined}
       actions={<>
-        <Button tone="secondary" busy={actions.busy} onClick={cancel}>{t.cancel}</Button>
+        <Button tone="secondary" busy={actions.busy} onClick={cancel}>{cancelLabel ?? t.cancel}</Button>
         <Button tone={tone} busy={actions.busy} onClick={() => void confirm()}>{confirmLabel}</Button>
       </>}>
       {children}
