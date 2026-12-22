@@ -25,10 +25,10 @@ export function OglGlyph({ name, size = 18 }: { name: string; size?: number }) {
     aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: markup }} />;
 }
 
-export function OglRow({ icon, title, small, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title"> & { icon: string; title: string; small?: string }) {
+export function OglRow({ icon, title, small, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title"> & { icon?: string; title: string; small?: string }) {
   return (
     <button type="button" className={oglStyles.entry} {...rest}>
-      <OglGlyph name={icon} />
+      {icon ? <OglGlyph name={icon} /> : null}
       <span><b>{title}</b>{small ? <small>{small}</small> : null}</span>
       <OglIcon name="ChevronRight" size={15} />
     </button>

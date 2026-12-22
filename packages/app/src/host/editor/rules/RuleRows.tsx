@@ -9,7 +9,7 @@ export const Rows = ({ children }: { children: ReactNode }) => <ul className={st
 
 /** A label with its small line on the left, the value on the right. */
 export function ValueRow({ label, small, value, ...data }: {
-  label: string; small?: string; value?: string; "data-rule-status"?: string; "data-rule-line"?: string; "data-line-state"?: string;
+  label: string; small?: string; value?: string; "data-rule-status"?: string; "data-rule-line"?: string; "data-line-state"?: string; "data-lekta-result"?: string;
 }) {
   return (
     <li className={styles.row} {...data}>
