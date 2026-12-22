@@ -14,7 +14,7 @@ export function EditorCitationSettings({ onClose }: { onClose: () => void }) {
     return () => { live = false; };
   }, []);
   return (
-    <Dialog open title={t.citationTitle} onClose={onClose} actions={<Button onClick={onClose}>{t.close}</Button>}>
+    <Dialog sheet open title={t.citationTitle} onClose={onClose}>
       {settings ? <KeyValueList items={[
         { id: "style", label: t.style, value: t.citationStyles.get(settings.styleId) ?? settings.styleId },
         { id: "profile", label: t.profile, value: settings.profileId === "fpzg-opci-akademski-rad"

@@ -149,7 +149,7 @@ export function CustomiseToolbarDialog({ open, groups, prefs, intro, onChange, o
   const byId = new Map(groups.flatMap((g) => g.actions).map((a) => [a.id, a] as const));
   const introText = intro === "locked" ? t.customiseIntroLocked : intro === "review" ? t.customiseIntroReview : t.customiseIntroWrite;
   return (
-    <Dialog open={open} title={t.customise} onClose={onClose}
+    <Dialog sheet open={open} title={t.customise} onClose={onClose}
       actions={<><Button tone="quiet" onClick={() => onChange(resetPrefs())}>{t.reset}</Button><Button onClick={onClose}>{t.done}</Button></>}>
       <p>{introText}</p>
       <p className={styles.help}>{t.customiseHelp}</p>

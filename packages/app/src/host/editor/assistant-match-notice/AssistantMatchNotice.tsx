@@ -121,9 +121,8 @@ function Item({ place, match, call, documentId, explainable, savedNow, onSaved, 
       {/* The banner sits on the sheet (the prototype's #banner), whose paper keeps its own ink in the dark theme;
           the dialog belongs to the page, as the prototype's #dlg, so it takes the page's colours, not the sheet's. */}
       {dialog && createPortal(
-      <Dialog open={dialog} title={t.dialogTitle} onClose={close} dismissible={status !== "sending"} initialFocus={field} error={error}
+      <Dialog sheet open={dialog} title={t.dialogTitle} onClose={close} dismissible={status !== "sending"} initialFocus={field} error={error}
         actions={<>
-          <Button onClick={close} disabled={status === "sending"}>{t.close}</Button>
           <Button tone="primary" onClick={() => void send()} disabled={status === "sending"}>{status === "sending" ? t.sending : t.send}</Button>
         </>}>
         <p className={styles.muted}>{t.dialogBody}</p>

@@ -975,7 +975,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           },
           foldAlways: inBar,
         }} />
-      <Dialog open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
+      <Dialog sheet open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
@@ -990,12 +990,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
-        <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}
-          actions={<Button onClick={() => setDialog(null)}>{toolbarBehaviourHr.viewStructureClose}</Button>}>
+        <Dialog sheet open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}>
           <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
         </Dialog>
       )}
-      {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
+      {dialog === "evidence" && documentId && <Dialog sheet open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
         <EvidenceExport documentId={documentId} />
       </Dialog>}
       {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}

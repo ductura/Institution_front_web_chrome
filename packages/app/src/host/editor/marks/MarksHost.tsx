@@ -522,8 +522,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           setLinkEdit(null);
           return true;
         }} /> : null}
-      <Dialog open={legend} title={t.legend.title} onClose={() => setLegend(false)}
-        actions={<Button onClick={() => setLegend(false)}>{t.close}</Button>}>
+      <Dialog sheet open={legend} title={t.legend.title} onClose={() => setLegend(false)}>
         <p>{t.legend.intro}</p>
         {t.legend.groups.map((g) => (
           <section key={g.name}>

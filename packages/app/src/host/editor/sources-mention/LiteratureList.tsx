@@ -31,6 +31,7 @@ import { PanelIcon } from "@/components/editor/panels/icons";
 import { OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
 type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new" } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
@@ -183,24 +184,23 @@ export function LiteratureList({ assignmentId, sync }: {
       <OglScope />
       {open?.kind === "sync" && sync(close)}
     </Dialog>}
-    <Dialog open={open?.kind === "link"} title={t.link} onClose={close}
+    <Dialog sheet initialFocus={firstField} open={open?.kind === "link"} title={t.link} onClose={close}
       actions={<Button tone="quiet" onClick={close}>{t.cancel}</Button>}>
       {open?.kind === "link" && <SearchableList items={choices} emptyMessage={t.noSources} onSelect={(source) => {
         close();
         if (apply(() => linkPlaceTransaction(editor.state, open.pos, source.id), t.linked)) editor.commands.focus();
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
+    <Dialog sheet initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
       {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "import"} title={t.importSources} onClose={close}
-      actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
+    <Dialog sheet open={open?.kind === "import"} title={t.importSources} onClose={close}>
       {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
     </Dialog>
-    <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
+    <Dialog sheet initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
       {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
@@ -225,7 +225,7 @@ export function LiteratureList({ assignmentId, sync }: {
         editor.commands.focus();
         return true;
       }} />}
-    <Dialog open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
+    <Dialog sheet initialFocus={firstField} open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
       {open?.kind === "edit" && <SourceForm open floating={false} editing anchor={anchor} initial={open.draft}
         disabled={!editable} onClose={close} onSubmit={(draft) => {
           close();

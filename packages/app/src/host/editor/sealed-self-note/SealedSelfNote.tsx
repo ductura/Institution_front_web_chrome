@@ -142,7 +142,7 @@ function Locked({ view, port, documentId, onView }: {
       <Button type="submit" busy={busy}>{busy ? t.unlockBusy : t.unlock}</Button>
       <Button type="button" tone="quiet" onClick={() => setConfirming(true)}>{t.lostBoth}</Button>
     </ActionRow>
-    <Dialog open={confirming} title={t.resetTitle} onClose={() => { if (!resetBusy) setConfirming(false); }} dismissible={!resetBusy}
+    <Dialog sheet open={confirming} title={t.resetTitle} onClose={() => { if (!resetBusy) setConfirming(false); }} dismissible={!resetBusy}
       initialFocus={stay} error={resetError ? t.resetFailed : undefined}
       actions={<>
         <Button ref={stay} tone="quiet" onClick={() => setConfirming(false)} disabled={resetBusy}>{t.resetCancel}</Button>

@@ -9,7 +9,6 @@ export const noticeText = {
   dialogTitle: "Objasni, ako želiš",
   dialogBody: "Napiši kako je taj dio nastao. Nije obvezno, ne blokira predaju i ne ulazi u ocjenu. Isto vidi i nastavnik.",
   field: "Objašnjenje",
-  close: "Zatvori",
   send: "Pošalji objašnjenje",
   sending: "Šalje se…",
   empty: "Upišite objašnjenje ili zatvorite prozor.",

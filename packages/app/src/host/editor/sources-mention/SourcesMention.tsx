@@ -25,6 +25,7 @@ import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request"
 import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
 import { addSourceAt, canCiteAfterSelection, mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 /** Notes are read for the first sources only: a long bibliography must not start hundreds of requests (as the notebook). */
 const MAX_NOTE_SOURCES = 30;
@@ -147,7 +148,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     {problem && <p role="alert">{t[problem]}</p>}
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
-    {createPortal(<Dialog open={quick !== null} title={quick?.claim ? claimSourceHr.dialogTitle : t.quickTitle} onClose={() => setQuick(null)}>
+    {createPortal(<Dialog sheet initialFocus={firstField} open={quick !== null} title={quick?.claim ? claimSourceHr.dialogTitle : t.quickTitle} onClose={() => setQuick(null)}>
       {quick?.claim && <ClaimSearchLinks query={claimText} />}
       {quick && <QuickSource onIdentifierChange={setClaimText} allowCite={canCiteAfterSelection(editor.state)} disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}

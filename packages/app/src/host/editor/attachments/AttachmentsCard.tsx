@@ -74,7 +74,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   if (read === null) return row(t.loading);
   if (read.kind === "unavailable") return <>
     {row(t.unavailable, () => setDialog(true))}
-    {dialog && <Dialog open title={t.title} onClose={() => setDialog(false)}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Dialog>}
+    {dialog && <Dialog sheet open title={t.title} onClose={() => setDialog(false)}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Dialog>}
   </>;
   if (read.kind === "signedOut") return row(t.signedOut);
   if (read.kind === "notFound") return row(t.notFound);
@@ -121,7 +121,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   );
   return <>
     {row(t.count(shown.length, LIMITS.files), () => setDialog(true))}
-    {dialog && <Dialog open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
+    {dialog && <Dialog sheet open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
   </>;
 }
 

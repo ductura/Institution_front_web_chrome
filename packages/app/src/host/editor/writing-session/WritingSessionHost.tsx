@@ -110,7 +110,7 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
   };
 
   const dialogs = <>
-      <Dialog open={asking} title={t.dialogTitle} onClose={() => setAsking(false)}
+      <Dialog sheet open={asking} title={t.dialogTitle} onClose={() => setAsking(false)}
         actions={<><Button tone="quiet" onClick={() => setAsking(false)}>{t.cancel}</Button><Button tone="primary" onClick={begin}>{t.confirm}</Button></>}>
         <p>{t.dialogIntro}</p>
         <h3>{t.words}</h3>
@@ -120,8 +120,7 @@ export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = fa
         <SegmentedControl label={t.time} value={String(goal.minutes)} onChange={(v) => setGoal((g) => ({ ...g, minutes: Number(v) }))}
           options={MINUTE_GOALS.map((n) => ({ value: String(n), label: t.minuteGoal(n) }))} />
       </Dialog>
-      <Dialog open={summary !== null} title={t.doneTitle} onClose={() => setSummary(null)}
-        actions={<Button tone="primary" onClick={() => setSummary(null)}>{t.close}</Button>}>
+      <Dialog sheet open={summary !== null} title={t.doneTitle} onClose={() => setSummary(null)}>
         {summary !== null && <>
           <p>
             <b>{t.doneLead(summary.words, summary.minutes)}</b>
