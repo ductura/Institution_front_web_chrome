@@ -51,6 +51,7 @@ const forksOnly = [
   "src/host/student/submission/declaration/step-ports.test.ts",
   "src/host/teacher/mentorships/work-messages.dom.test.ts",
   "src/host/teacher/n09/Display.dom.test.ts",
+  "src/host/teacher/n09/ReplayBeginning.dom.test.ts",
   "src/host/teacher/n09/ReplayEdges.dom.test.ts",
   "src/host/teacher/n09/ReplayKeys.dom.test.ts",
   "src/host/teacher/n09/ReplayLanes.dom.test.ts",

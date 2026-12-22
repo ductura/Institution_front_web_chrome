@@ -6,6 +6,8 @@
 import type { StudentMentorshipCall, StudentMentorshipRequest } from "../../../../../../src/client/mentorship";
 import type { MentorshipCall } from "../../../../../../src/client/mentorship-requests";
 import type { MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
+import type { ApiCall } from "../../shared/api-call";
+import { stubCall } from "../../shared/api-call-stub";
 
 // The mentored works still show a title; neither request contract has one.
 const FAKE_TITLE = "Ogledni naslov završnog rada";
@@ -52,7 +54,7 @@ export function fakeMentorshipServer(studentName = "Iva Ogledna") {
     return ok({ requestId: row.requestId, state: "withdrawn" });
   };
 
-  const teacher: MentorshipCall = async (call, input) => {
+  const teacher: MentorshipCall = stubCall<ApiCall<Parameters<MentorshipCall>[0]>>(async (call, input) => {
     if (call === "teacher.mentorship-requests.get") {
       return ok({
         requests: rows.filter((r) => r.state === "requested").map((r) => ({
@@ -73,7 +75,7 @@ export function fakeMentorshipServer(studentName = "Iva Ogledna") {
     const reason = input.body?.reason;
     if (reason !== undefined) row.reason = reason;
     return ok(approve ? { requestId, state: "approved", mentorshipId: row.requestId } : { requestId, state: "declined" });
-  };
+  });
 
   const works: MentoredWorksCall = async () => ok({
     works: rows.filter((r) => r.state === "approved").map((r) => ({

@@ -17,7 +17,7 @@ import {
   createElement as h, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 
-import { loadReplay, type ReplayOutcome } from "@/client/replay";
+import { loadReplay, type ReplayBeginning, type ReplayOutcome } from "@/client/replay";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
@@ -37,12 +37,15 @@ import type { ReceiptScope } from "./receipt-read";
 const t = messagesHr.replay;
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
-type Outcome = ReplayOutcome | { kind: "loading" };
+/** While the record is read and checked, `beginning` is the text of its first part, when there is one (ARH-R1). */
+type Outcome = ReplayOutcome | { kind: "loading"; beginning?: ReplayBeginning };
 
 /** The replay of `documentId` while mounted; nothing more is read once the session ends here. */
 export function useReplay(documentId: string, session: SessionMark | null, submitted?: ReceiptScope & { revision: number }) {
   // The last answer and the reading it answers; any other reading is still loading.
   const [read, setRead] = useState<{ key: string; outcome: ReplayOutcome } | null>(null);
+  // Kept apart from the answer, so the first part of a record can never stand for the checked whole.
+  const [early, setEarly] = useState<{ key: string; beginning: ReplayBeginning } | null>(null);
   const [ended, setEnded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const watchRef = useRef<SessionWatch | null>(null);
@@ -65,10 +68,13 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
     if (ended) return;
     let live = true;
     // Asked again when the answer lands: an end heard by no event still keeps it off the page.
-    const request = revision === undefined ? loadReplay(documentId, current)
+    const showBeginning = (beginning: ReplayBeginning | null) => {
+      if (live && current()) setEarly(beginning === null ? null : { key, beginning });
+    };
+    const request = revision === undefined ? loadReplay(documentId, current, undefined, showBeginning)
       : import("./receipt-read").then(({ readReceiptReplay }) => readReceiptReplay(documentId, revision,
         studentAssignment === null ? { role: "teacher" } : { role: "student", assignmentId: studentAssignment },
-        () => live && current()));
+        () => live && current(), showBeginning));
     request.then(
       (outcome) => { if (live && current()) setRead({ key, outcome }); },
       () => { if (live && current()) setRead({ key, outcome: { kind: "unavailable" } }); },
@@ -77,7 +83,8 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
   }, [documentId, current, ended, key, revision, studentAssignment]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // D-118: once the session has ended in this browser the record is gone from the page.
-  const outcome: Outcome = read !== null && read.key === key ? read.outcome : { kind: "loading" };
+  const outcome: Outcome = read !== null && read.key === key ? read.outcome
+    : early !== null && early.key === key ? { kind: "loading", beginning: early.beginning } : { kind: "loading" };
   // `current` goes out too, so a page that reads more about the same work asks under the same rule (F-093).
   return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry, current };
 }

@@ -117,7 +117,8 @@ describe("Povezivanje s ISVU-om", () => {
   it("a failed confirmation keeps the preview", async () => {
     stub((c) => (isPreview(c) ? Response.json(mixed) : isConfirm(c) ? new Response("{}", { status: 503 }) : undefined));
     await mount(); await pick(); await click("Pregledaj popis"); await click("Potvrdi upis…"); await click("Potvrdi upis");
-    expect(document.body.textContent).toContain("Upis nije uspio");
+    expect(document.body.textContent).toContain("Nije potvrđeno jesu li studenti upisani");
+    expect(document.body.textContent).not.toContain("Upis nije uspio");
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
   });
 
@@ -251,7 +252,7 @@ describe("Povezivanje s ISVU-om", () => {
     const dialog = document.querySelector("dialog")!;
     const frames = [...dialog.querySelectorAll('[role="alert"]')];
     expect(frames).toHaveLength(1);
-    expect(frames[0]!.textContent).toBe("Upis nije uspio. Pregled je sačuvan; pokušajte ponovno.");
+    expect(frames[0]!.textContent).toBe("Nije potvrđeno jesu li studenti upisani. Pregled je sačuvan. Potvrdu možete ponoviti: nitko neće biti upisan dvaput.");
   });
 
   it("a 403 on the preview or on the confirmation also shows the no-access state", async () => {
