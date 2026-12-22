@@ -238,16 +238,19 @@ export function ChapterPanel({ workId }: { workId: string }) {
       onMarkDone={() => { setStates({ ...states, [entry.key]: "done" }); setMessage(t.chapter.saved); }}
       onJump={(id) => { goToHeading(editor, id); }} />
   );
+  const inlineMenu = menu && Boolean(menuAnchor.current?.closest("dialog[data-drawer-side]"));
   return (
     <div ref={sheetBox} className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}
       {/* Prototype `.rsheet` (`chOpts`, `chInfo`): the status, the goal and deadline chips (the goal is the assignment's,
           the deadline is changed from its chip), the move buttons, then the words and the citations. */}
-      <div data-chapter-facts="" role="group" aria-label={t.chapter.info}>
+      <div data-chapter-facts="" role="group" aria-label={t.chapter.info} hidden={inlineMenu}>
         {options}
         {wordsRow}
       </div>
-      <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}>
+      {/* The mobile drawer is already modal: keep its actions in its scroll flow rather than over its close control. */}
+      <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}
+        floating={!inlineMenu}>
         <div ref={menuBox} className={chm.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
           <p className={chm.title}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}
@@ -303,8 +306,14 @@ export function ChapterPanel({ workId }: { workId: string }) {
 
 /** The rect the chapter sheet is placed from: its left edge 8 px right of the panel, its top on the row (the Popover puts it 6 px
  *  under `bottom`). Without a panel (null) the row itself. */
-export const besideRail = (row: { left: number; right: number; top: number; bottom: number }, railRight: number | null) =>
-  railRight === null ? row : { ...row, left: railRight + 8, right: railRight + 8, bottom: row.top - 6 };
+export function besideRail(row: { left: number; right: number; top: number; bottom: number }, railRight: number | null) {
+  if (railRight === null) return row;
+  const edge = railRight + 8;
+  const placement = { ...row, left: edge, right: edge, bottom: row.top - 6 };
+  // DOMRect's coordinates are prototype getters and are not copied by the spread.
+  placement.top = row.top;
+  return placement;
+}
 
 /** The unsaved deadline typed for `key`; null when none was typed for it (a draft of another chapter does not count). */
 export const dueDraftFor = (draft: { key: string; day: string } | null, key: string): string | null => (draft?.key === key ? draft.day : null);
