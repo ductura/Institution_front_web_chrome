@@ -21,5 +21,7 @@ export const securityKeyMessages = {
   denied: "Za sigurnosni ključ morate biti prijavljeni.",
   rejected: "Poslužitelj nije prihvatio ključ. Pokušajte ponovno ili dodajte novi.",
   replay: "Poslužitelj je odbio potvrdu jer ključ nije valjan za ovaj pokušaj. Pokušajte ponovno.",
+  registerUnconfirmed: "Nije potvrđeno je li ključ dodan. Provjerite tako da potvrdite sesiju ključem.",
+  confirmUnconfirmed: "Nije potvrđeno je li sesija potvrđena ključem. Potvrdite je ponovno.",
   unavailable: "Sigurnosni ključ trenutačno nije moguće upotrijebiti. Pokušajte ponovno.",
 } as const;
