@@ -142,7 +142,7 @@ export function Panel(p: PanelProps) {
             {kindTotals.map(({ kind, count }) => (
               <button key={kind} type="button" data-tone={kind} aria-pressed={filter === kind} aria-label={km.filterButton(kindTitle(kind), count)}
                 onClick={() => p.onFilter?.(filter === kind ? null : kind)}>
-                <KindIcon name={kind} size={16} /><span>{kindTitle(kind)}</span><span className={panel.count}>{count}</span>
+                <KindIcon name={kind} size={16} /><span>{kindTitle(kind)}</span>{" "}<span className={panel.count}>{count}</span>
               </button>
             ))}
           </div>

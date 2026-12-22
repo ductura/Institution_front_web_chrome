@@ -15,13 +15,15 @@ import styles from "./Replay.module.css";
 
 type Focus = "on" | "dim" | "off";
 
+const NO_TEXT: DocumentNodeV3["children"] = [{ type: "text", text: "", marks: [] }];
+
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 
-// Pasted text inside a run of typing is outlined only when the shown change is itself the paste; otherwise it keeps its wash.
+// Pasted text inside a run of typing is an insertion only when the shown change is itself the paste; otherwise it keeps its wash.
 // Each kind has its own wash (Replay.module.css), the same colour as its icon in the list; what was taken out is struck through.
 const pieceClass = (p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
   if (p.kind === "removed") return styles.gone;
-  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : replacement ? styles.replaced : styles.typed;
+  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? styles.pasted : replacement ? styles.replaced : styles.typed;
   return p.pasted ? styles.pasted : undefined;
 };
 const pieceTag = (p: Shown, pasteNow: boolean) =>
@@ -42,7 +44,9 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
   const rich = replayRichBlock(node);
   const inline = rich?.type === "box" ? rich.children.flatMap(p => p.children)
     : rich && "children" in rich ? rich.children : undefined;
-  const all = blockPieces(node.children.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
+  // A paragraph emptied by the shown change has no text left to carry what was taken out, so an empty one stands in for it.
+  const texts = node.children.length === 0 && edit !== null ? NO_TEXT : node.children;
+  const all = blockPieces(texts.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
   const replacement = all.some((parts) => parts?.some((part) => part.kind === "removed"));
   // Offsets span all marked runs in this block. Decorations and struck
   // deletions are not part of the current document's text.
@@ -74,7 +78,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
     parts.push(text.slice(start));
     return parts;
   };
-  const children = node.children.map((child, i) => {
+  const children = texts.map((child, i) => {
     const original = inline?.[i];
     if (original?.type === "inlineFormula") return <span key={i} data-atom="inlineFormula"><Equation tex={original.tex} /></span>;
     const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;

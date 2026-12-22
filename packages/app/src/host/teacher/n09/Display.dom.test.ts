@@ -190,16 +190,18 @@ describe("N09Player: how the window is shown", () => {
 });
 
 describe("N09Player: Samo tekst", () => {
-  it("hides the panel with the button and with F, says how to come back, and Escape returns before it closes", async () => {
+  it("hides the panel with the button and with F, says that it is on, and Escape returns before it closes", async () => {
     const host = await mount();
     open(host);
     const toggle = win(host).querySelector<HTMLButtonElement>(`button[aria-pressed][aria-label="${m.barTextOnly}"]`)!;
     expect(win(host).dataset.textOnly).toBeUndefined();
     act(() => toggle.click());
     expect(win(host).dataset.textOnly).toBe("on");
-    expect(toggle.textContent).toContain(dm.textOnlyOff);
+    expect(toggle.textContent).toContain(m.barTextOnly);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
     act(() => toggle.click());
     expect(win(host).dataset.textOnly).toBeUndefined();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     const close = byText(win(host), m.popClose);
     close.focus();
     press(close, "f");

@@ -1,18 +1,20 @@
-/* The replay window's top bar (REPRODUKCIJA-IZGLED-2): one row, plain buttons, one thin line under it. */
+/* The replay window's top bar (REPRODUKCIJA-IZGLED-2), measured against the approved prototype: one row, plain buttons, one
+   thin line under it. The ground is the window's own; it is painted because a short window scrolls under the bar. */
 .top {
   position: sticky;
   top: 0;
   z-index: 5;
   border-bottom: 1px solid var(--rp-border);
-  background: var(--rp-bar);
+  background: var(--rp-bg);
+  font: 400 0.9375rem/1.45 var(--rp-ui);
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 60px;
-  padding: 0 clamp(12px, 2vw, 28px);
+  gap: 18px;
+  height: 59px;
+  padding: 0 var(--rp-gutter);
 }
 
 .note {
@@ -24,94 +26,108 @@
 }
 
 .brand {
-  display: inline-flex;
+  display: flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   color: var(--rp-ink);
-  font: 500 1.375rem/1 var(--rp-serif);
-  letter-spacing: -0.02em;
+  font: 500 1.3125rem/normal var(--rp-serif);
 }
 
-.mark { width: 28px; height: 25px; }
+.mark { width: 30px; height: 27px; }
 
-.title {
-  min-width: 0;
+.divider {
+  flex: none;
+  width: 1px;
+  height: 35px;
+  background: var(--rp-border);
+}
+
+.heading { min-width: 0; line-height: 1.25; }
+
+.title,
+.work {
   margin: 0;
-  padding-left: 14px;
   overflow: hidden;
-  border-left: 1px solid var(--rule-2);
-  color: var(--rp-mid);
-  font: 500 0.9375rem/1.6 var(--rp-ui);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.title { color: var(--rp-ink); font: 600 0.9375rem/1.25 var(--rp-ui); letter-spacing: normal; }
+.work { color: var(--rp-dim); font-size: 0.8125rem; }
 
 .tools {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 2px;
-  margin-left: auto;
+  margin: 0 -2px 0 auto;
 }
 
+/* The target is 4 px larger each way; what is seen of it (the ground, the line, the focus ring) is the prototype's 40 px button. */
 .btn {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 11px;
+  height: 44px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 7px;
+  background: none;
   color: var(--rp-mid);
-  font: 500 0.875rem/1 var(--rp-ui);
+  font: 500 0.9375rem/1.45 var(--rp-ui);
+  white-space: nowrap;
   cursor: pointer;
+  transition: none;
 }
 
-.btn:hover { background: var(--rp-hover); color: var(--rp-ink); }
-.btn[aria-pressed="true"] { color: var(--rp-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
-.btn[aria-pressed="true"] svg { color: var(--rp-ink); }
-.btn:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: -2px; }
+.btn::before {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 7px;
+  content: "";
+}
+
+.btn:hover,
+.btn[aria-pressed="true"] { background: none; color: var(--rp-ink); }
+.btn:hover::before,
+.btn[aria-pressed="true"]::before { background: var(--rp-hover); }
+.btn:focus-visible { outline: 0; }
+.btn:focus-visible::before { outline: 2px solid var(--rp-ring); outline-offset: 2px; }
 .theme { margin: 0 4px; }
 
-.close {
-  margin-left: 8px;
-  border: 1px solid var(--rp-line);
-  color: var(--rp-ink);
-}
-
-.close svg { display: none; }
+.close { margin-left: 8px; padding: 0 14px; color: var(--rp-ink); }
+.close::before { border: 1px solid var(--rp-line); }
 
 @media (max-width: 1180px) {
   .text { display: none; }
-  .btn:has(> .text) { padding: 0; }
 }
 
 @media (max-width: 900px) {
-  .row { gap: 8px; min-height: 54px; }
-  .tools { gap: 0; }
+  .row { gap: 10px; height: 53px; }
+  .brand > span { display: none; }
+  .divider { display: none; }
+  .work { display: none; }
+  .tools { margin-right: 0; }
   .btn { padding: 0; }
-  .close { margin-left: 2px; border-color: transparent; }
-  .close svg { display: block; }
+  .btn::before { inset: 0; }
+  .close { margin: 0; }
+  .close::before { border: 0; }
   .close > span { display: none; }
-}
-
-@media (max-width: 620px) {
-  .title { display: none; }
+  /* The sheet is alone on a phone already; the button stays only as the way back. */
+  .only:not([aria-pressed="true"]) { display: none; }
 }
 
 @media (max-width: 460px) {
-  .brand > span { display: none; }
   .theme { display: none; }
-}
-
-/* Help is also the first row of the settings, so the narrowest bar gives its place up. */
-@media (max-width: 340px) {
+  /* Help is also the first row of the settings. */
   .help { display: none; }
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
-  .row { min-height: 44px; }
+@media (max-height: 500px) and (min-width: 640px) {
+  .row { height: 45px; }
 }

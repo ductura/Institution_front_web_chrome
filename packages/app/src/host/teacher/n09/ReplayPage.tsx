@@ -115,10 +115,12 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, positionKey = null, positionSession = null, sessions = [], target = null, intro, pasteAbove = null, submitted = null, paper = null, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player, positionKey = null, positionSession = null, sessions = [], target = null, intro, pasteAbove = null, submitted = null, paper = null, work = null, onBookmark, onTextOnly, onParagraph }: {
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
   /** The number of the submitted version the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
+  /** The work the page names under its own heading; the window says it in its bar. */
+  work?: string | null;
   /** The font, size and line spacing of the assignment's format rules, when the page read them. */
   paper?: PaperFormat | null;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
@@ -539,16 +541,26 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     const stage = stageRef.current;
     if (stage === null) return;
     if (!follow) return;
-    const target = stage.querySelector<HTMLElement>(`.${styles.caret}`) ?? stage.querySelector<HTMLElement>('[data-focus="on"]');
+    const caret = stage.querySelector<HTMLElement>(`.${styles.caret}`);
+    const paragraph = stage.querySelector<HTMLElement>('[data-focus="on"]');
+    const target = caret ?? paragraph;
     if (target === null) { if (n === 0) stage.scrollTop = 0; return; }
     const box = stage.getBoundingClientRect();
-    const at = target.getBoundingClientRect().bottom - box.top;
-    if (at > box.height * 0.25 && at < box.height * 0.65) return;
-    // While it plays the next change comes before a smooth scroll gets anywhere and would restart it each time, so the
-    // sheet then moves at once and only by a line or two; a jump made by hand glides, unless motion is to be reduced.
-    if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
-    const calm = playing || reducedMotion();
-    stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
+    if (playing) {
+      const at = target.getBoundingClientRect().bottom - box.top;
+      if (at > box.height * 0.25 && at < box.height * 0.65) return;
+      // The next change comes before a smooth scroll gets anywhere and would restart it each time, so the sheet moves at
+      // once and only by a line or two.
+      if (at >= box.height * 0.65) stage.scrollTop += at - box.height * 0.58;
+      else stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: "auto" });
+      return;
+    }
+    // Moved by hand: a paragraph already in view stays where the reader sees it; another one comes to a third of the height.
+    // One taller than the region is followed by its caret, or the change itself could stay out of sight.
+    const whole = paragraph !== null && paragraph.getBoundingClientRect().height <= box.height - 60 ? paragraph : target;
+    const place = whole.getBoundingClientRect();
+    if (place.top >= box.top + 30 && place.bottom <= box.bottom - 30) return;
+    stage.scrollTo({ top: stage.scrollTop + place.top - box.top - box.height * 0.3, behavior: reducedMotion() ? "auto" : "smooth" });
   }, [popOpen, n, playing, follow, compare]);
 
   // Align by block identity rather than by a percentage of two different page lengths.
@@ -1126,7 +1138,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
-        <TopBar review={review && <ReviewStatus seconds={quick} count={review.length} total={player.total}
+        <TopBar work={work} review={review && <ReviewStatus seconds={quick} count={review.length} total={player.total}
           onFull={() => {
             setQuick(0);
             setStoppedAt(null);
@@ -1468,7 +1480,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       : (
         <>
           <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
-            pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} />
+            pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} work={crumb ?? null} />
           <p className="meta">{m.foot}</p>
         </>
       );

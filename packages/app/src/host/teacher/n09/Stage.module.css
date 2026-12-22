@@ -1,8 +1,15 @@
 /* The sheet of the replay (REPRODUKCIJA-IZGLED-2). The paragraph the change falls in has a light tint, never a bar at its edge. */
 .stage :global(.sheet) [data-focus="on"] {
-  border-radius: 2px;
-  background: color-mix(in srgb, currentColor 5%, transparent);
+  --rp-here: #f3f1ea;
+  border-radius: 0;
+  background: var(--rp-here);
+  box-shadow: 0 0 0 7px var(--rp-here);
 }
+
+.stage :global(.sheet[data-sheet-theme="dark"]) [data-focus="on"] { --rp-here: color-mix(in srgb, currentColor 8%, #30312e); }
+
+/* An empty paragraph the change stands in keeps the height of a line. */
+.stage :global(.sheet) [data-focus="on"]:empty { min-height: 1lh; }
 
 .folio {
   display: flex;

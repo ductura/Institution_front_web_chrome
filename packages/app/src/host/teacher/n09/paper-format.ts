@@ -1,7 +1,7 @@
 "use client";
 
 // The paper of the replay in the font, size and line spacing of the assignment's own format rules. The rules are read where the
-// app already has them, for the student's submitted work; with none read the replay keeps its reading type and says nothing.
+// app already has them, for the student's submitted work; with none read the page is Times New Roman 12 pt at 1.5 lines and says nothing.
 import { useEffect, useState } from "react";
 
 import { readFormatRules } from "../../editor/format-check/format-rules-port";

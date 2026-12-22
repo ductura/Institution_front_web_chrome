@@ -21,10 +21,10 @@
   --rp-del-ink: #ffcbc3;
 }
 
-/* "Samo tekst": the sheet alone, in one centred column of 900 px, and the page keeps a little room under it. The doubled
+/* "Samo tekst": the sheet alone, in one centred column of 860 px, and the page keeps a little room under it. The doubled
    class outweighs the panel's own single-column rule. */
 :global([data-text-only="on"]) .main.main {
-  grid-template-columns: minmax(0, 900px);
+  grid-template-columns: minmax(0, 860px);
   justify-content: center;
 }
 
@@ -171,10 +171,7 @@
 .follow:hover { background: var(--rp-hover); }
 
 /* Paragraphs open "Prati promjene": they are controls, so they show that on hover and focus (the shown change keeps its tint). */
-:global([data-open-paragraph]) {
-  cursor: pointer;
-  border-radius: 3px;
-}
+:global([data-open-paragraph]) { cursor: pointer; }
 
 :global([data-open-paragraph]:hover) { background: color-mix(in srgb, currentColor 5%, transparent); }
 

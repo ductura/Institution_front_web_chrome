@@ -115,17 +115,19 @@ describe("N09Player: the replay's own window", () => {
   });
 
   it("moves the sheet to the place of a move made by hand, at once when motion is to be reduced, and leaves it when the place is in view", async () => {
-    // jsdom lays nothing out: every box is given the same measure, so the place stands at `bottom` of a sheet 400 high.
+    // jsdom lays nothing out: the paragraph of the change ends at `bottom` of a region 400 high.
     let bottom = 380;
-    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 0, bottom, height: 400 }) as DOMRect);
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return (this.matches('[data-focus="on"]') ? { top: bottom - 20, bottom, height: 20 } : { top: 0, bottom: 400, height: 400 }) as DOMRect;
+    });
     const scrolled = vi.fn();
     Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: scrolled });
     try {
-      // Below the band the eye rests in, motion reduced: the sheet goes there at once.
+      // Too near the lower edge, motion reduced: the sheet goes there at once, the paragraph to a third of the height.
       let host = await mount();
       act(() => byText(host, m.previous).click());
       expect(win(host).hidden).toBe(false);
-      expect(scrolled).toHaveBeenLastCalledWith({ top: 200, behavior: "auto" });
+      expect(scrolled).toHaveBeenLastCalledWith({ top: 240, behavior: "auto" });
       const stage = scrolled.mock.contexts.at(-1) as HTMLElement;
       expect(win(host).contains(stage)).toBe(true);
       expect(stage.querySelector('[data-focus="on"]')).not.toBeNull();
@@ -136,13 +138,13 @@ describe("N09Player: the replay's own window", () => {
       vi.stubGlobal("matchMedia", () => ({ matches: false }));
       host = await mount();
       act(() => byText(host, m.previous).click());
-      expect(scrolled).toHaveBeenLastCalledWith({ top: 200, behavior: "smooth" });
+      expect(scrolled).toHaveBeenLastCalledWith({ top: 240, behavior: "smooth" });
       act(() => root?.unmount());
       document.body.innerHTML = "";
 
       // The place is already in view: the sheet stays where it is.
       scrolled.mockClear();
-      bottom = 200;
+      bottom = 360;
       host = await mount();
       act(() => byText(host, m.previous).click());
       expect(win(host).hidden).toBe(false);
