@@ -31,6 +31,7 @@ import StudioDialog from "./StudioDialog";
 import { PlanContext, usePlanChoices } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
+import type { StudioView } from "./studio-views";
 import { studioReturn } from "./StudioReplay";
 import { focusGrading, gradingTarget } from "./grading-keys";
 import type { N11Version } from "../n11/model";
@@ -235,6 +236,13 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
   const predano = !!confirmed;
+  // The views the Studio window offers are the ones this page already links to for this role (same conditions as the links).
+  const studioWindowViews: StudioView[] = ["remarks", ...(submitted ? ["diff" as const] : []), ...(predano ? ["receipt" as const] : [])];
+  function openStudioView(view: StudioView) {
+    if (view === "remarks") reveal("comments");
+    else if (view === "diff") window.location.assign(workHref + "/usporedba");
+    else if (view === "receipt") window.location.assign(workHref + "/predaja");
+  }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
     <summary>
@@ -381,7 +389,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {studioAvailable && <StudioWorkspace workHref={workHref} replayParagraph={replayParagraph} documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
         wheelEnabled={!!readable && !preview && !selection && !drawer && !dialog} onWheel={() => reveal("studio")}
         manuscript={manuscript} title={context?.title} version={replayRevision} sources={sources} versions={versions}
-        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
+        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }}
+        views={studioWindowViews} onView={openStudioView} />}
       {dialog === "native" && <StudioDialog voice={!!readable} workHref={workHref} submitted={submitted} title={context?.title}
         version={replayRevision} onClose={close} onTool={reveal} />}
     </div>

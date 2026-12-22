@@ -108,6 +108,9 @@
     post('studio-comment', { id: targets.get(id), quote, body });
   }
 
+  // The only views the Studio window may ask the parent to open; the parent decides which of them this role has.
+  const VIEWS = ['diff', 'remarks', 'review', 'preview', 'receipt'];
+  let views = [];
   let model, anchor, visible = false, exitPending = false;
   const targets = new Map();
   const indexTargets = new Map();
@@ -279,6 +282,8 @@
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
+    views: () => views,
+    view: kind => views.includes(kind) && exit('studio-view', { view: kind }),
     example: (tool, trigger, selected) => {
       remember(trigger);
       const input = selected && tool !== 'peer' && practice(tool, selected);
@@ -385,6 +390,7 @@
     if (input?.type !== 'studio-init' ||
         !Array.isArray(input.blocks) || visible) return;
     model = snapshot(input);
+    views = Array.isArray(input.views) ? VIEWS.filter(view => input.views.includes(view)) : [];
     acceptDefence(input.defence);
     saved = input.status;
     if (!hydrated && saved !== 'offline') {
@@ -399,7 +405,8 @@
     const paragraph = text(input.replayParagraph);
     const block = paragraph && alias(paragraph);
     const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
-    D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    const first = focus ? 'writing' : input.tool === 'live' && D30.entries.some(entry => entry.id === 'live') ? 'live' : 'home';
+    D30.open(first, focus ? { block } : {});
     if (input.wheel) {
       const { id, word, start, x, y } = input.wheel;
       const item = model.blocks.find(b => targets.get(b.id) === id);

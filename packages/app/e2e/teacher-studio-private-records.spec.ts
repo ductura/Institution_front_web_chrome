@@ -10,7 +10,7 @@ async function review(page: Page, tool: 14 | 16 | 20 | 21 | 25 | 28 | 60, title 
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
     frame.sandbox.add("allow-scripts", "allow-downloads");
-    frame.src = "/aplikacija/studio60/review.html";
+    frame.src = "/aplikacija/studio60/studio.html";
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
@@ -45,7 +45,7 @@ test("the desk pins private tables by choice and reopens the exact dataset after
   const { frame, click, actions } = await review(page, 28);
   const search = frame.getByRole("searchbox");
   async function desk() {
-    if (!await search.isVisible()) await frame.locator(".d-logo").click();
+    if (!await search.isVisible()) await frame.locator(".su-alati").click();
     await search.fill("51");
     await search.press("Enter");
   }
@@ -88,7 +88,7 @@ test("the desk pins private tables by choice and reopens the exact dataset after
 test("a new teacher desk shows the linked table and respects a later manual removal", async ({ page }) => {
   const { frame, click, actions } = await review(page, 28);
   const open = async (n: string) => {
-    await frame.locator(".d-logo").click();
+    await frame.locator(".su-alati").click();
     const search = frame.getByRole("searchbox");
     await search.fill(n);
     await search.press("Enter");
@@ -149,7 +149,7 @@ test("unsent audio follows its paragraph across tools and stays out of saves", a
   await expect(audio).toBeVisible();
   await click("goInk");
   const search = frame.getByRole("searchbox");
-  if (!await search.isVisible()) await frame.locator(".d-logo").click();
+  if (!await search.isVisible()) await frame.locator(".su-alati").click();
   await search.fill("16");
   await search.press("Enter");
   await expect(audio).toBeVisible();
@@ -190,7 +190,7 @@ test("reading a transferred copy does not replace the original paragraph or its 
   const draft = "Privatno uz drugi odlomak.";
   const go = async (n: number) => {
     const search = frame.getByRole("searchbox");
-    if (!await search.isVisible()) await frame.locator(".d-logo").click();
+    if (!await search.isVisible()) await frame.locator(".su-alati").click();
     await search.fill(String(n));
     await search.press("Enter");
   };
@@ -211,7 +211,7 @@ test("reading a transferred copy does not replace the original paragraph or its 
     await expect(frame.locator(".d-content")).toContainText("Tekst iz druge datoteke.");
     await expect(frame.locator(".d-content")).not.toContainText(draft);
   }
-  await frame.locator(".d-logo").click();
+  await frame.locator(".su-alati").click();
   await expect(frame.locator(".d-local")).toContainText("Otvorena je kopija za čitanje.");
   await frame.locator("[data-sys=release]").click();
   await expect(frame.locator(".d-local")).toContainText("Pregled rada · bilješke su privatne.");
@@ -229,7 +229,7 @@ test("closing Studio inside a transferred copy preserves only the original revie
   const { frame, click, actions } = await review(page, 16);
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   await frame.locator("#dcTranscript").fill("Nacrt izvornika");
-  await frame.locator(".d-logo").click();
+  await frame.locator(".su-alati").click();
   await search.fill("7");
   await search.press("Enter");
   await frame.locator("#d-packet").setInputFiles({
@@ -241,7 +241,7 @@ test("closing Studio inside a transferred copy preserves only the original revie
   });
   await click("preview");
   await expect(frame.locator("[data-sys=release]")).toBeVisible();
-  await frame.getByRole("button", { name: "Zatvori Studio", exact: true }).click();
+  await frame.getByRole("button", { name: "Zatvori Studio i vrati se na rad", exact: true }).click();
   await expect.poll(actions).toEqual([{ type: "studio-close" }]);
   await page.evaluate(() => { window.dispatchEvent(new Event("reopen-review")); });
   await expect(frame.locator(".d-local")).toContainText("bilješke su privatne");

@@ -12,7 +12,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts", "allow-downloads");
-    frame.src = "/aplikacija/studio60/review.html";
+    frame.src = "/aplikacija/studio60/studio.html";
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
@@ -69,7 +69,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   const click = (key: string) => frame.locator('[data-do="' + key + '"]').first().click();
   async function go(tool: number) {
-    if (!await search.isVisible() && await frame.locator(".d-logo").isVisible()) await frame.locator(".d-logo").click();
+    if (!await search.isVisible() && await frame.locator(".su-alati").isVisible()) await frame.locator(".su-alati").click();
     await search.fill(String(tool));
     await search.press("Enter");
   }
@@ -179,7 +179,7 @@ test("the first paragraph enables the toolbar without resetting the directory se
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("24");
   await expect(search).toHaveJSProperty("selectionStart", 1);
-  await expect(frame.locator(".d-directory button:not([hidden])")).toHaveAttribute("data-dgo", "hypotheses");
+  await expect(frame.locator(".su-popis button:not([hidden])")).toHaveAttribute("data-dgo", "hypotheses");
   await frame.locator("[data-sys=teacher]").click();
   await frame.locator("[data-sys=comment]").click();
   await expect(page.locator("body")).toHaveAttribute("data-action", "studio-comment");
@@ -1121,7 +1121,7 @@ test("the first paragraph updates the chapter filter without moving keyboard foc
   const filter = frame.locator("#rg-chapter");
   await filter.focus();
   await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
-  await expect(frame.locator(".d-file")).toContainText("Novi naslov");
+  await expect(frame.locator(".su-rad")).toContainText("Novi naslov");
   await expect(filter.locator("option")).toHaveCount(2);
   await expect(filter).toBeFocused();
   await filter.selectOption({ label: "Uvod" });

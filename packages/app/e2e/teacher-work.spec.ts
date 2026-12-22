@@ -326,7 +326,7 @@ test("the review opens an isolated teacher Studio with the verified paragraph an
   await frame.getByRole("searchbox").fill("13");
   await frame.getByRole("searchbox").press("Enter");
   await expect(frame.locator(".d-content")).toContainText(text);
-  await frame.getByRole("button", { name: "Nastavnik", exact: true }).click();
+  await frame.getByRole("button", { name: "Više", exact: true }).click();
   await frame.getByRole("button", { name: "Alati aplikacije" }).click();
   await expect(page.getByRole("searchbox", { name: "Pretraži sve alate" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -372,7 +372,7 @@ test("the example chooser returns to a private blind review and passes only a co
   await studio.getByRole("searchbox").press("Enter");
   const note = "Koje je obilježje zajedničko svim vrtovima?";
   await studio.locator("#as-blind-note").fill(note);
-  await studio.getByRole("button", { name: "Nastavnik", exact: true }).click();
+  await studio.getByRole("button", { name: "Više", exact: true }).click();
   const example = studio.getByRole("button", { name: "Ogledni rad s obje uloge" });
   for (const escape of [true, false]) {
     await example.click();
@@ -577,7 +577,7 @@ test("Studio hands the verified passage to a native comment draft and waits for 
   const openDraft = async () => {
     await page.getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
-    await studio.getByRole("button", { name: "Nastavnik", exact: true }).click();
+    await studio.getByRole("button", { name: "Više", exact: true }).click();
     await studio.getByRole("button", { name: "Komentar studentu", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Studio" })).toBeHidden();
   };
@@ -624,7 +624,7 @@ for (const width of [400, 1440]) {
     const screens = new Set<string>();
     for (let n = 1; n <= 60; n++) {
       await search.fill(String(n));
-      const hit = studio.locator(".d-directory button:not([hidden])");
+      const hit = studio.locator(".su-popis button:not([hidden])");
       await expect(hit).toHaveCount(1);
       const id = await hit.getAttribute("data-dgo");
       expect(id).toBeTruthy();
@@ -634,7 +634,7 @@ for (const width of [400, 1440]) {
       await expect(studio.locator("#d30-title"), `Tool ${n}`).toHaveText(title);
       await expect(studio.locator(".d-content"), `Tool ${n}`).not.toBeEmpty();
       await expect(studio.locator("[data-sys=comment]")).toBeHidden();
-      await studio.locator("button.d-logo").click();
+      await studio.locator(".su-alati").click();
       await expect(search).toBeVisible();
     }
     expect(screens.size).toBe(49);
@@ -658,7 +658,7 @@ for (const width of [400, 1440]) {
     await expect(studio.locator(".d-empty")).toContainText("Nema dostupnih odlomaka");
     await expect(studio.locator("[data-do=rg-review-mark]")).toHaveCount(0);
     await studio.getByRole("button", { name: "Natrag", exact: true }).click();
-    await studio.locator("button.d-logo").click();
+    await studio.locator(".su-alati").click();
     await search.fill("5");
     await search.press("Enter");
     await studio.getByRole("button", { name: "Dodaj pojam" }).click();
@@ -667,7 +667,7 @@ for (const width of [400, 1440]) {
     await studio.locator("#ev-def").fill(definition);
     await studio.getByRole("button", { name: "Spremi pojam" }).click();
     await expect(studio.locator("[data-sync]")).toHaveText("Spremljeno.");
-    await studio.locator("button.d-logo").click();
+    await studio.locator(".su-alati").click();
     await search.fill("49");
     await search.press("Enter");
     await expect(studio.locator(".d-empty")).toContainText("kad student napiše prvi odlomak");
@@ -744,7 +744,7 @@ test("an incoming first paragraph keeps an unfinished private glossary form inta
   await expect(field).toHaveValue("Radna definicija");
   await studio.getByRole("button", { name: "Spremi pojam" }).click();
   await expect(studio.locator("[data-sync]")).toHaveText("Spremljeno.");
-  await studio.locator("button.d-logo").click();
+  await studio.locator(".su-alati").click();
   await search.fill("49");
   await search.press("Enter");
   await expect(studio.locator("[data-do=wr-sentence]").first()).toHaveText(text);
@@ -1074,7 +1074,7 @@ test("the teacher can present private slides and prepare a question without chan
   await student.close();
   await page.getByRole("button", { name: "Natrag u Studio" }).click();
   await expect(preview).toBeFocused();
-  await studio.getByRole("button", { name: "Nastavnik", exact: true }).click();
+  await studio.getByRole("button", { name: "Više", exact: true }).click();
   await studio.getByRole("button", { name: "Sastavi slajd" }).click();
   await expect(studio.locator("#cm-search")).toBeFocused();
   await studio.locator("[data-do=cm-whole]").press("Enter");
@@ -1104,7 +1104,7 @@ test("the teacher can present private slides and prepare a question without chan
   await expect(studio.locator("[data-do=cm-present]")).toBeFocused();
   await expect(studio.locator(".cm-root")).not.toContainText(note);
   await expect(studio.locator("[data-do=cm-edit]")).toHaveCount(0);
-  const menu = studio.getByRole("button", { name: "Nastavnik", exact: true });
+  const menu = studio.getByRole("button", { name: "Više", exact: true });
   await menu.click();
   await studio.getByRole("button", { name: "Uređivanje i bilješke" }).click();
   await expect(studio.locator("[data-do=cm-edit]")).toBeFocused();
@@ -1120,7 +1120,7 @@ test("the teacher can present private slides and prepare a question without chan
   const question = "Na koji se vrt odnosi slajd?";
   await studio.locator("#cm-question").fill(question);
   const openTool = async (id: string) => {
-    await studio.locator("button.d-logo").click();
+    await studio.locator(".su-alati").click();
     const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
     await search.fill(id);
     await search.press("Enter");
@@ -1222,7 +1222,7 @@ test("the teacher menu replays the focused paragraph and returns to the unsaved 
   await studio.getByRole("searchbox").press("Enter");
   const reminder = studio.locator("#wrNote");
   await reminder.fill("Vrati se na drugi dio.");
-  const opener = studio.getByRole("button", { name: "Nastavnik", exact: true });
+  const opener = studio.getByRole("button", { name: "Više", exact: true });
   await opener.click();
   const replayParagraph = studio.getByRole("button", { name: "Reprodukcija odlomka", exact: true });
   await replayParagraph.click();
@@ -1465,7 +1465,7 @@ test("a submitted defence keeps the warning and prepares a comment from the teac
   await expect(studio.getByRole("button", { name: "Postavi pitanje" })).toHaveCount(0);
   await studio.getByRole("button", { name: "Prikaži kao student" }).click();
   await expect(studio.locator(".cm-root")).toContainText("Predani rad je zaključan.");
-  await studio.locator("button.d-logo").click();
+  await studio.locator(".su-alati").click();
   await studio.getByRole("searchbox").fill("57");
   await studio.getByRole("searchbox").press("Enter");
   await expect(studio.locator("#cm-question")).toHaveValue(question);
@@ -1583,7 +1583,7 @@ test.describe("Touch navigation", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await button("Studio").tap();
     const iframe = page.frameLocator('iframe[title="Ductura Studio"]');
-    await iframe.getByRole("button", { name: "Nastavnik", exact: true }).tap();
+    await iframe.getByRole("button", { name: "Više", exact: true }).tap();
     await iframe.locator("[data-sys=replay]").tap();
     const picker = page.getByRole("combobox", { name: "Odlomak" });
     await expect(picker).toBeVisible();
@@ -1626,7 +1626,7 @@ for (const width of [400, 1440]) {
     await studio.locator(".wt-band [data-do=add]").click();
     await studio.locator("#wt-entry").fill("Odbačen nacrt");
     await studio.locator(".wt-stage [data-do=cancel]").click();
-    await studio.locator("button.d-logo").click();
+    await studio.locator(".su-alati").click();
     await directory.fill("13");
     await directory.press("Enter");
     const note = studio.locator("#as-blind-note");
@@ -1877,7 +1877,7 @@ test("a teacher can try student slides on this submission without opening a samp
 
 test("a failed Studio frame can retry without reloading the teacher work", async ({ page }) => {
   await fakeServer(page);
-  await page.route("**/studio60/review.html", route => route.abort(), { times: 1 });
+  await page.route("**/studio60/studio.html", route => route.abort(), { times: 1 });
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();

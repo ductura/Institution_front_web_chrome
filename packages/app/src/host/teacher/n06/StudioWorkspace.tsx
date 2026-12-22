@@ -11,6 +11,7 @@ import type { StudioSource } from "./studio-sources";
 import { useReviewWheel, type ReviewWheel } from "./use-review-wheel";
 import { studioIndex } from "./studio-index";
 import { studioSync } from "./studio-sync";
+import { asStudioView, type StudioView } from "./studio-views";
 import StudioReplay from "./StudioReplay";
 import { StudioRecorder } from "./StudioRecorder";
 import { TeacherAudio } from "../../studio-audio/TeacherAudio";
@@ -44,6 +45,11 @@ type Props = {
   paper: string;
   onClose: () => void;
   onTools: () => void;
+  /** The views this role has; the Studio home shows only these. */
+  views?: readonly StudioView[];
+  onView?: (view: StudioView) => void;
+  /** Where the Studio opens; anything else is the home. */
+  tool?: "home" | "live";
 };
 
 function manuscriptBlocks({ manuscript, outline }: Props) {
@@ -58,7 +64,7 @@ function snapshot(props: Props) {
   const blocks = manuscriptBlocks(props);
   return {
     type: "studio-init", title, version, paper, theme: document.documentElement.dataset.theme,
-    replayParagraph: props.replayParagraph,
+    replayParagraph: props.replayParagraph, views: props.views ?? [], tool: props.tool,
     selected: selection?.nodeId, quote: selection?.quote, offset: selection?.startHint,
     history: versions.filter((item) => item.kind === "submission").map((item) => ({
       version: item.revision, when: item.savedMinute,
@@ -283,6 +289,11 @@ export default function StudioWorkspace(props: Props) {
         setExample(tool);
       }
       else if (message?.type === "studio-tools") onTools();
+      else if (message?.type === "studio-view") {
+        // Only a view this role has, named exactly; the frame sends no address.
+        const view = asStudioView(message.view);
+        if (view && props.views?.includes(view)) { onClose(); props.onView?.(view); }
+      }
       else if ((message?.type === "studio-jump" || message?.type === "studio-index-jump") &&
         typeof message.id === "string" && manuscript.current) {
         const block = message.type === "studio-index-jump"
@@ -409,7 +420,7 @@ export default function StudioWorkspace(props: Props) {
       <button onClick={onClose}>Na rad</button></div>}
     {mounted && <iframe key={attempt} hidden={!!rehearsal || !!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
-      src={BASE_PATH + "/studio60/review.html"} />}
+      src={BASE_PATH + "/studio60/studio.html"} />}
     </dialog>
   </>;
 }

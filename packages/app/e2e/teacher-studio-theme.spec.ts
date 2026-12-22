@@ -9,7 +9,7 @@ test("an open Studio follows a theme change from the app", async ({ page }) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts");
-    frame.src = "/aplikacija/studio60/review.html";
+    frame.src = "/aplikacija/studio60/studio.html";
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;

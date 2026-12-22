@@ -65,7 +65,23 @@ export function slozi() {
   js = zamijeni("js", js, "D.boot();\nconst ljuska = document.querySelector('.d30');",
     "addEventListener('DOMContentLoaded', () => {\nconst ljuska = document.querySelector('.d30');\nif (!ljuska) return;");
   js = izrezi("js", js, "addEventListener('message', e => {", "else javi({ studio: 'spreman' });\n", "}, { once: true });\n");
-  js = "// Napravila skripta (node scripts/studio-nastavnik/slozi.mjs). Ne uređuj.\n// Izvor: docs/uzori/studio-nastavnik/studio-nastavnik.js; host, poruke i D30.boot() izrezani, jer ih daje live-host.js.\n" + js;
+  // Funkcije aplikacije koje prototip nema, a ostaju: naziv polja za pretragu, pretraga po broju alata (kao na staroj početnoj),
+  // pogledi samo za one koje uloga ima (host.views), i radnje starog zaglavlja u izborniku „Više”.
+  js = zamijeni("js", js, 'aria-label="Pretraži alate"', 'aria-label="Pretraži sve alate"');
+  js = zamijeni("js", js, "n.hidden = !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);",
+    "n.hidden = /^\\d+$/.test(s) ? !String(t.n || '').split(', ').includes(String(+s)) : !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);");
+  js = zamijeni("js", js, "${pogledi.map(([k, t]) =>", "${pogledi.filter(([k]) => D.host.views?.().includes(k)).map(([k, t]) =>");
+  js = zamijeni("js", js, "    q.addEventListener('input', trazi);",
+    "    if (!c.root.querySelector('[data-pogled]')) c.root.querySelector('.su-pogledi')?.remove();\n    q.addEventListener('input', trazi);");
+  js = zamijeni("js", js, "  g.replaceChildren(n);",
+    "  // Radnje starog zaglavlja (reprodukcija, izbornik „Nastavnik”, uloga) premještaju se s osluškivačima, bez kopije logike.\n" +
+    "  const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));\n" +
+    "  g.replaceChildren(n);\n" +
+    "  const alati = n.querySelector('.su-alati');\n" +
+    "  for (const el of stari) {\n" +
+    "    if (el.dataset.sys === 'teacher') { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; }\n" +
+    "    alati.before(el);\n" +
+    "  }");  js = "// Napravila skripta (node scripts/studio-nastavnik/slozi.mjs). Ne uređuj.\n// Izvor: docs/uzori/studio-nastavnik/studio-nastavnik.js; host, poruke i D30.boot() izrezani, jer ih daje live-host.js.\n" + js;
   for (const zabranjeno of ["javi(", "parent.postMessage", "sidro", "model"]) {
     if (js.includes(zabranjeno)) throw new Error(`js: ostalo je „${zabranjeno}” iz prototipovog hosta`);
   }

@@ -33,9 +33,9 @@ register('home', {
       vrh = `<h2>Za ovaj rad</h2><div class="su-redci">${r.slice(0, 4).join('')}</div>`;
     }
     return `<div class="su-pocetna"><h1 tabindex="-1" id="d30-title" class="su-naslov">${oznaka ? 'Što želiš s ovim dijelom?' : 'Što želiš provjeriti?'}</h1>
-      <label class="d-search su-trazi">${icon('Search', 17)}<input type="search" autocomplete="off" aria-label="Pretraži alate" placeholder="Pretraži alate"></label>
+      <label class="d-search su-trazi">${icon('Search', 17)}<input type="search" autocomplete="off" aria-label="Pretraži sve alate" placeholder="Pretraži alate"></label>
       <section class="su-vrh">${vrh}</section>
-      <section class="su-pogledi su-vrh"><h2>Pogledi na rad</h2><div>${pogledi.map(([k, t]) => `<button type="button" data-pogled="${k}">${h(t)}</button>`).join('')}</div></section>
+      <section class="su-pogledi su-vrh"><h2>Pogledi na rad</h2><div>${pogledi.filter(([k]) => D.host.views?.().includes(k)).map(([k, t]) => `<button type="button" data-pogled="${k}">${h(t)}</button>`).join('')}</div></section>
       <section class="su-svi"><h2>Svi alati</h2><div class="su-popis">${groups.map(([g, , sub]) => `<section><h3>${h(g)}</h3>${sub.map(([id, t, ic, opis]) => `<button type="button" data-dgo="${id}" title="${h(opis)}">${icon(ic, 16)}<span>${h(t)}</span></button>`).join('')}</section>`).join('')}</div>
       <p role="status" class="su-nema" hidden>Nema takvog alata. Pokušaj s drugom riječi.</p></section>
       <p class="su-dno">Bilješke Studija čuvaju se na ovom uređaju.</p></div>`;
@@ -47,11 +47,12 @@ register('home', {
       for (const v of c.root.querySelectorAll('.su-vrh')) v.hidden = !!s;
       for (const n of popis.querySelectorAll('button')) {
         const t = alat(n.dataset.dgo);
-        n.hidden = !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);
+        n.hidden = /^\d+$/.test(s) ? !String(t.n || '').split(', ').includes(String(+s)) : !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);
       }
       for (const g of popis.children) g.hidden = !g.querySelector('button:not([hidden])');
       c.root.querySelector('.su-nema').hidden = !!popis.querySelector('button:not([hidden])');
     };
+    if (!c.root.querySelector('[data-pogled]')) c.root.querySelector('.su-pogledi')?.remove();
     q.addEventListener('input', trazi);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') popis.querySelector('button:not([hidden])')?.click(); });
     for (const n of c.root.querySelectorAll('[data-pogled]')) n.addEventListener('click', () => { D.host.view?.(n.dataset.pogled); });
@@ -70,7 +71,14 @@ function zaglavlje() {
   n.innerHTML = `<img src="./znak.svg" width="22" height="22" alt=""><strong>Studio</strong><span class="su-rad">${h(D.host.read?.()?.title || '')}</span>
     <button type="button" class="su-alati" data-dgo="home">${icon('LayoutGrid', 16)}<span>Svi alati</span></button>
     <button type="button" class="su-x" data-sys="close" aria-label="Zatvori Studio i vrati se na rad" title="Natrag na rad">${icon('X', 19)}</button>`;
+  // Radnje starog zaglavlja (reprodukcija, izbornik „Nastavnik”, uloga) premještaju se s osluškivačima, bez kopije logike.
+  const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));
   g.replaceChildren(n);
+  const alati = n.querySelector('.su-alati');
+  for (const el of stari) {
+    if (el.dataset.sys === 'teacher') { const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; }
+    alati.before(el);
+  }
 }
 new MutationObserver(zaglavlje).observe(ljuska, { childList: true, subtree: true });
 // Tekstovi iz podataka mogu donijeti „·”; u sučelju ga nema.
