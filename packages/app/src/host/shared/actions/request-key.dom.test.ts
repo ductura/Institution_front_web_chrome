@@ -223,3 +223,22 @@ it("refuses a file or a form as content, since two of them would read the same, 
     expect(sent).toBe(0);
   }
 });
+
+it.each([401, 403])("a %i is a plain refusal at first; after an unknown outcome it says so, and the key stays", async (status) => {
+  const keys: string[] = [];
+  const run = (answer: AnyAnswer) => sendWithKey(operation, { a: 1 }, async (key) => { keys.push(key); return answer; });
+  expect(await run(no(status))).not.toHaveProperty("unconfirmed");
+  expect(await run(no(503))).toEqual({ kind: "unconfirmed" });
+  for (let i = 0; i < 2; i += 1) expect(await run(no(status))).toMatchObject({ kind: "refused", status, unconfirmed: true });
+  expect(await run(yes)).toMatchObject({ kind: "done" });
+  expect(new Set(keys.slice(1)).size).toBe(1);
+  expect(await run(no(status))).not.toHaveProperty("unconfirmed");
+});
+
+it.each([401, 403])("answerWithKey marks a %i only after an unknown outcome", async (status) => {
+  const run = (answer: AnyAnswer) => answerWithKey(operation, { a: 1 }, async () => answer);
+  const refused = no(status);
+  expect(await run(refused)).toBe(refused);
+  await run(no(503));
+  expect(await run(refused)).toEqual({ ...refused, unconfirmed: true });
+});

@@ -479,4 +479,47 @@ describe("MessagesView in the browser", () => {
     await render(apiOf(teacherRoutes({ "messages.conversations.get": () => fail(401, "unauthorized") })).call);
     expect(signedOut).toHaveBeenCalled();
   });
+
+  it("signed out after a lost answer: keeps the text and its key, says both things and does not leave, also when a refresh meets the 401", async () => {
+    const answers = [fail(503, "unavailable"), fail(401, "unauthorized"), fail(401, "unauthorized")];
+    let expired = false;
+    const api = apiOf(teacherRoutes({
+      "messages.conversations.get": () => (expired ? fail(401, "unauthorized") : ok(structuredClone(LIST))),
+      "messages.conversation-messages.post": () => { const next = answers.shift()!; expired = answers.length < 2; return next; },
+    }));
+    await render(api.call, C1);
+    const area = field(t.compose.label) as HTMLTextAreaElement;
+    await type(area, "Izgubljen, pa odjavljen.");
+    await click(button(t.compose.send));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.compose.unknown);
+    await click(button(t.compose.send));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.compose.signedOutAfterUnknown);
+    expect(area.value).toBe("Izgubljen, pa odjavljen.");
+    const link = [...host.querySelectorAll("a")].find((a) => a.textContent === t.compose.signInNewTab)!;
+    expect(link.target).toBe("_blank");
+    await show(false);
+    await show(true);
+    expect(signedOut).not.toHaveBeenCalled();
+    await click(button(t.compose.send));
+    const keys = api.calls.filter((c) => c.id === "messages.conversation-messages.post").map((c) => (c.input.body as { requestKey: string }).requestKey);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    expect(signedOut).not.toHaveBeenCalled();
+  });
+
+  it("a 403 after a lost answer does not say that the message was not sent", async () => {
+    const answers = [fail(503, "unavailable"), fail(403, "forbidden")];
+    await render(apiOf(teacherRoutes({ "messages.conversation-messages.post": () => answers.shift()! })).call, C1);
+    await type(field(t.compose.label) as HTMLTextAreaElement, "Izgubljen, pa odbijen.");
+    await click(button(t.compose.send));
+    await click(button(t.compose.send));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.compose.refusedAfterUnknown);
+  });
+
+  it("a first 401 on a send leaves for sign-in as before", async () => {
+    await render(apiOf(teacherRoutes({ "messages.conversation-messages.post": () => fail(401, "unauthorized") })).call, C1);
+    await type(field(t.compose.label) as HTMLTextAreaElement, "Prvi pokušaj, odjavljen.");
+    await click(button(t.compose.send));
+    expect(signedOut).toHaveBeenCalled();
+  });
 });

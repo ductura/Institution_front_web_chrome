@@ -8,7 +8,7 @@ import { LocaleProvider } from "../../../i18n/LocaleProvider";
 import { appMessagesEn, appMessagesHr } from "../../../i18n/catalogue";
 import { ActionResult, ConfirmAction } from "./ActionResult";
 import { useActionList, type ActionList, type ActionTexts, type ListRead } from "./action-list";
-import { settleWrite, type AnyAnswer } from "./write-outcome";
+import { settleWrite, shownRefusal, type AnyAnswer } from "./write-outcome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
@@ -284,6 +284,21 @@ describe("the page's own words", () => {
     await send("lost");
     expect(alert()).toBe(document.activeElement);
     expect(alert()?.textContent).toBe("Ne znamo je li pozivnica poslana. Provjerite popis.");
+  });
+
+  it("after an unknown outcome says what to do and that the outcome is not known, never the page's own refusal", async () => {
+    words = { refused: () => "Nije spremljeno." };
+    await mount();
+    await read(ok("a"));
+    for (const [status, reason, text] of [[401, undefined, t.afterUnknown.signedOut], [403, undefined, t.afterUnknown.denied]] as const) {
+      const outcome = { kind: "refused" as const, status, reason, unconfirmed: true as const };
+      await act(async () => { await actions.act(async () => outcome as never, words); });
+      await flush();
+      expect(alert()?.textContent).toBe(text);
+      expect(text).toContain("Nije poznato");
+    }
+    expect(shownRefusal({ status: 403, reason: "second_factor_required", unconfirmed: true } as never, t)).toBe(t.afterUnknown.secondFactor);
+    expect(shownRefusal({ status: 401, reason: undefined } as never, t, () => "Nije spremljeno.")).toBe("Nije spremljeno.");
   });
 
   it("says a refusal as an alert, and a success after it as a new message that is not one", async () => {

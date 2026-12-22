@@ -98,6 +98,15 @@ describe("requestKey", () => {
     expect(await key(done, "Drugi.")).toBe(other);
     expect(await key(done, "Drugi.")).not.toBe(other);
   });
+
+  it("a sign-in that ran out after a lost answer says the message may be there; the key stays", async () => {
+    const seen: unknown[] = [];
+    const call = fake([{ ok: false, status: 503 }, { ok: false, status: 401 }, written], seen);
+    expect(await sendMessage(call, C1, "Treći.")).toEqual({ kind: "unavailable" });
+    expect(await sendMessage(call, C1, "Treći.")).toEqual({ kind: "signedOut", unconfirmed: true });
+    expect(await sendMessage(call, C1, "Treći.")).toEqual({ kind: "sent", value: msg(M1) });
+    expect(new Set(seen.map((one) => keyOf([one]))).size).toBe(1);
+  });
 });
 
 describe("markRead", () => {

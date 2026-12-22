@@ -21,7 +21,7 @@ export type Conversation = {
   readonly unreadCount: number;
 };
 
-type Failure = { readonly kind: "signedOut" } | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
+type Failure = { readonly kind: "signedOut"; readonly unconfirmed?: true } | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
 export type ListRead = { readonly kind: "ready"; readonly conversations: readonly Conversation[]; readonly more: boolean } | Failure;
 export type ThreadRead = { readonly kind: "ready"; readonly messages: readonly Message[]; readonly nextBefore: string | null } | Failure;
 export type Sent<T> = { readonly kind: "sent"; readonly value: T } | { readonly kind: "refused"; readonly reason: "invalid" | "tooMany" } | Failure;
@@ -37,7 +37,7 @@ const STARTED = schema("messages.conversations.post", "201");
 const MAX_PAGES = 4;
 
 function failure(r: { ok: false; status: number }): Failure {
-  if (r.status === 401) return { kind: "signedOut" };
+  if (r.status === 401) return { kind: "signedOut", ...("unconfirmed" in r && r.unconfirmed ? { unconfirmed: true as const } : {}) };
   if (r.status === 404) return { kind: "notFound" };
   return { kind: "unavailable" };
 }

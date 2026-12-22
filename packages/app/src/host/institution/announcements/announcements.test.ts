@@ -66,6 +66,21 @@ describe("sendAnnouncement", () => {
     expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl: reply(422, error("invalid_input", 422)) })).toEqual({ kind: "invalid" });
   });
 
+  it("marks a 401 or 403 that follows an unproven answer, and keeps the key", async () => {
+    const same = draft({ title: "Istekla prijava" });
+    const keys: string[] = [];
+    const run = async (fetchImpl: ReturnType<typeof reply>) => {
+      const outcome = await sendAnnouncement(same, { baseUrl: BASE, fetchImpl });
+      keys.push((JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as { requestKey: string }).requestKey);
+      return outcome;
+    };
+    await run(reply(503, error("unavailable", 503)));
+    expect(await run(reply(401, error("unauthorized", 401)))).toEqual({ kind: "signedOut", unconfirmed: true });
+    expect(await run(reply(403, error("forbidden", 403)))).toEqual({ kind: "denied", unconfirmed: true });
+    expect(await run(reply(200, SENT))).toMatchObject({ kind: "sent" });
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it("does not claim a send it cannot prove: 503, 404, a thrown transport and a body outside the contract are unknown, and none is retried", async () => {
     for (const fetchImpl of [reply(503, error("unavailable", 503)), reply(404, error("not_found", 404)), reply(200, { announcementId: "x" }), vi.fn(async () => { throw new Error("offline"); })]) {
       expect(await sendAnnouncement(draft(), { baseUrl: BASE, fetchImpl })).toEqual({ kind: "unknown" });

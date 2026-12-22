@@ -20,5 +20,11 @@ export const actionsHr = {
     tooLarge: "Promjena nije upisana. Sadržaj je prevelik.",
     tooMany: "Promjena nije upisana. Previše je zahtjeva u kratkom vremenu. Pokušajte malo kasnije.",
   },
+  // A 401 or 403 after an attempt whose answer was lost: first what to do, then what is not known.
+  afterUnknown: {
+    signedOut: "Prijava je istekla. Prijavite se ponovno. Nije poznato je li promjena spremljena na poslužitelju; nakon prijave provjerite prije ponovnog slanja.",
+    secondFactor: "Potvrdite prijavu drugim korakom. Nije poznato je li promjena spremljena na poslužitelju; nakon potvrde provjerite prije ponovnog slanja.",
+    denied: "Nemate pravo na ovu radnju. Nije poznato je li promjena prije toga spremljena na poslužitelju; provjerite stanje prije ponovnog slanja.",
+  },
 };
 export type ActionsText = typeof actionsHr;

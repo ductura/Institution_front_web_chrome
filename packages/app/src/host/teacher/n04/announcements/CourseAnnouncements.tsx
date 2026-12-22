@@ -144,8 +144,8 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
       setVersion((n) => n + 1);
     } else if (outcome.kind === "signedOut") {
       setSignedOut(true);
-      setNote({ tone: "alert", bold: t.signedOut, rest: null });
-    } else if (outcome.kind === "forbidden") setNote({ tone: "alert", bold: t.forbidden, rest: null });
+      setNote({ tone: "alert", bold: t.signedOut, rest: outcome.unconfirmed ? t.signedOutUnknownRest : null });
+    } else if (outcome.kind === "forbidden") setNote({ tone: "alert", bold: t.forbidden, rest: outcome.unconfirmed ? t.forbiddenUnknownRest : null });
     else if (outcome.kind === "notFound") setNote({ tone: "alert", bold: t.notFound, rest: null });
     else if (outcome.kind === "invalid") { setNote({ tone: "alert", bold: t.invalid, rest: null }); setPreviewing(false); }
     else { setNote({ tone: "alert", bold: t.unknown, rest: t.unknownRest }); setVersion((n) => n + 1); }

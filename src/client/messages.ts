@@ -29,7 +29,8 @@ export type PageRead<T> =
 
 export type SendOutcome<T> =
   | { readonly kind: "sent"; readonly value: T }
-  | { readonly kind: "signedOut" }
+  /** `unconfirmed` here and on `refused`: this request wrote nothing, but an earlier attempt with the same content may have. */
+  | { readonly kind: "signedOut"; readonly unconfirmed?: true }
   /** 404: the conversation is not the caller's, or a recipient is unknown, of another institution or does not take messages from the caller. Nothing was written. */
   | { readonly kind: "notFound" }
   /** 400, 413, 415, 422: the text, the title or the members are outside the contract. Nothing was written. */
@@ -37,7 +38,7 @@ export type SendOutcome<T> =
   /** 429: more than the server allows in a minute or a day. Nothing was written. */
   | { readonly kind: "tooMany" }
   /** 403: the server's guard refused the request (origin, cross-site) before anything was written. */
-  | { readonly kind: "refused" }
+  | { readonly kind: "refused"; readonly unconfirmed?: true }
   /** 503, a timeout, a broken connection: the message may or may not have been written. */
   | { readonly kind: "unknown" };
 
@@ -67,13 +68,14 @@ function pageOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: f
   return isNotFound(r) ? { kind: "notFound" } : { kind: "unavailable" };
 }
 
-function sentOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: false; readonly status: number; readonly code: string } | null): SendOutcome<T> {
+function sentOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: false; readonly status: number; readonly code: string; readonly unconfirmed?: true } | null): SendOutcome<T> {
   if (r === null) return { kind: "unknown" };
   if (r.ok) return { kind: "sent", value: r.body };
-  if (isSignedOut(r)) return { kind: "signedOut" };
+  const earlier = r.unconfirmed ? { unconfirmed: true as const } : {};
+  if (isSignedOut(r)) return { kind: "signedOut", ...earlier };
   if (isNotFound(r)) return { kind: "notFound" };
   if (r.status === 429) return { kind: "tooMany" };
-  if (r.status === 403) return { kind: "refused" };
+  if (r.status === 403) return { kind: "refused", ...earlier };
   // A request the client refused before sending it (status 0) broke the contract: nothing left the browser.
   if (INVALID.has(r.status) || r.status === 0) return { kind: "invalid" };
   return { kind: "unknown" };

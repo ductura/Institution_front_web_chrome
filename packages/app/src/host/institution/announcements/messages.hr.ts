@@ -59,6 +59,8 @@ export const announcementMessages = {
   } satisfies Record<DraftProblem, string>,
   invalid: "Poslužitelj nije prihvatio obavijest. Provjerite primatelje, naslov i tekst. Ništa nije poslano.",
   unknown: "Nije poznato je li obavijest poslana. Prije ponovnog slanja provjerite s primateljima, da je ne pošaljete dvaput.",
+  signedOutAfterUnknown: "Prijava je istekla. Prijavite se ponovno. Nije poznato je li obavijest poslana; prije ponovnog slanja provjerite s primateljima, da je ne pošaljete dvaput.",
+  deniedAfterUnknown: "Poslužitelj ne dopušta slanje obavijesti ovom računu. Nije poznato je li obavijest prije toga poslana; provjerite s primateljima.",
   sentTitle: "Obavijest je poslana",
   sentCount: (recipients: number) => `Broj primatelja: ${recipients}.`,
   sentEmail: (mails: number) => `Poslano e-poštom: ${mails}.`,

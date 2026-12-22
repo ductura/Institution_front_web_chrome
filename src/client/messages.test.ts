@@ -85,10 +85,11 @@ describe("sendMessage", () => {
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "not-a-member")).call, C1, "x")).toEqual({ kind: "notFound" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "too-many-attempts")).call, C1, "x")).toEqual({ kind: "tooMany" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unavailable")).call, C1, "x")).toEqual({ kind: "unknown" });
+    // (Another text: after the unknown answer above, the same one would carry `unconfirmed`.)
     // 403 is the server's guard (origin, cross-site): refused before anything was written, never "may have arrived".
-    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "cross-site")).call, C1, "x")).toEqual({ kind: "refused" });
-    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "origin-missing")).call, C1, "x")).toEqual({ kind: "refused" });
-    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unauthorized")).call, C1, "x")).toEqual({ kind: "signedOut" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "cross-site")).call, C1, "y")).toEqual({ kind: "refused" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "origin-missing")).call, C1, "y")).toEqual({ kind: "refused" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unauthorized")).call, C1, "y")).toEqual({ kind: "signedOut" });
   });
   it("a blank, too long or hidden-character text never leaves the browser", async () => {
     for (const text of ["   \n ", "a".repeat(MAX_TEXT + 1), "nevidljivo\u200b", "zvono\u0007"]) {
@@ -176,5 +177,16 @@ describe("requestKey", () => {
     expect(await sendMessage(limited, C1, "Izgubljen odgovor.")).toEqual({ kind: "tooMany" });
     await sendMessage(answering(LOST).call, C1, "Izgubljen odgovor.");
     expect(await sendMessage(limited, C1, "Izgubljen odgovor.")).toEqual({ kind: "unknown" });
+  });
+
+  it.each([[401, "unauthorized", "signedOut"], [403, "forbidden", "refused"]])("marks a %i that follows a lost answer", async (status, code, kind) => {
+    const refused = { status, body: { error: code, code } };
+    const text = `Izgubljen odgovor, ${status}.`;
+    expect(await sendMessage(answering(refused).call, C1, text)).toEqual({ kind });
+    await sendMessage(answering(LOST).call, C1, text);
+    expect(await sendMessage(answering(refused).call, C1, text)).toEqual({ kind, unconfirmed: true });
+    const start = { participantIds: [OTHER], body: text };
+    await startConversation(answering(LOST).call, start);
+    expect(await startConversation(answering(refused).call, start)).toEqual({ kind, unconfirmed: true });
   });
 });

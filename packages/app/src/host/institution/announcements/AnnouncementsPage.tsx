@@ -92,7 +92,10 @@ function Compose({ port, onSent, onSignedOut }: { port: Port; onSent: (row: Sent
       setTitle("");
       setBody("");
       setAsked(false);
-    } else if (out.kind === "signedOut") onSignedOut();
+    } else if (out.kind === "signedOut" && !out.unconfirmed) onSignedOut();
+    // After a lost answer the form stays: the administrator must see that the notice may be out, and what it says.
+    else if (out.kind === "signedOut") setAnswer({ tone: "error", text: t.signedOutAfterUnknown });
+    else if (out.kind === "denied" && out.unconfirmed) setAnswer({ tone: "error", text: t.deniedAfterUnknown });
     else setAnswer({ tone: "error", text: out.kind === "denied" ? t.deniedAnswer : out.kind === "invalid" ? t.invalid : t.unknown });
   };
 

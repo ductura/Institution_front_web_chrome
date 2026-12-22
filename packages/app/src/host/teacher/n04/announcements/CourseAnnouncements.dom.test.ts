@@ -273,6 +273,19 @@ describe("Nova objava", () => {
     expect(s.post).toHaveBeenCalledTimes(1);
   });
 
+  it.each([["signedOut", "Prijava je istekla."], ["forbidden", ""]] as const)("%s after an unproven answer also says that the outcome is not known, and keeps the text", async (kind, first) => {
+    const s = setup({ post: async () => ({ kind, unconfirmed: true }) });
+    const host = await mount(s.props);
+    await fill(host);
+    await act(async () => button(host, "Pregled").click());
+    await act(async () => button(host, "Objavi").click());
+    const message = host.querySelector('[data-testid="objava-poruka"]')!;
+    expect(message.textContent).toContain(first);
+    expect(message.textContent).toContain("Nije poznato je li");
+    expect(message.getAttribute("role")).toBe("alert");
+    expect(host.querySelector('[data-testid="objava-pregled-tekst"]')?.textContent).toBe("Predavanje je u srijedu.");
+  });
+
   it.each([["forbidden", "Za ovaj kolegij ili grupu nemate pravo objavljivati."], ["notFound", "Kolegij ili grupa nije pronađena."], ["invalid", "Poslužitelj nije prihvatio objavu."]] as const)("says %s in words", async (kind, text) => {
     const s = setup({ post: async () => ({ kind }) });
     const host = await mount(s.props);

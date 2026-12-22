@@ -44,8 +44,11 @@ function settle<R extends AnyAnswer>(operation: string, slot: Slot, outcome: Wri
   const known = outcome.kind === "done"
     || (outcome.kind === "refused" && (outcome.status === 409 || outcome.status === 422 || (!slot.unconfirmed && slot.open === 0)));
   if (known && slots.get(operation) === slot) slots.delete(operation);
-  // "Too many attempts, not sent" would deny that earlier attempt, so a 429 leaves the outcome as unknown as it was.
-  return !known && outcome.kind === "refused" && outcome.status === 429 ? { kind: "unconfirmed" } : outcome;
+  if (known || outcome.kind !== "refused") return outcome;
+  // "Too many attempts, not sent" would deny that earlier attempt, so a 429 leaves the outcome as unknown as it was. A
+  // 401 or a 403 has something the person must do first, so it stays a refusal that says the outcome is not known.
+  if (outcome.status === 429) return { kind: "unconfirmed" };
+  return outcome.status === 401 || outcome.status === 403 ? { ...outcome, unconfirmed: true } : outcome;
 }
 
 /** `useRequestKey` for a write outside a component: the content is the one sent now. */
@@ -57,9 +60,10 @@ export async function sendWithKey<R extends AnyAnswer>(operation: string, conten
 
 /**
  * `sendWithKey` for a caller that reads the answer itself: gives back the answer, or throws, just as `write` did. It
- * also throws for a 429 after an attempt whose outcome is unknown, so the caller's `catch` must say "not known".
+ * also throws for a 429 after an attempt whose outcome is unknown, so the caller's `catch` must say "not known". A 401
+ * or 403 after such an attempt comes back with `unconfirmed: true`: say what to do first and that the outcome is not known.
  */
-export async function answerWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<R> {
+export async function answerWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<R & { unconfirmed?: true }> {
   let settled: { answer: R } | { error: unknown } | undefined;
   const outcome = await sendWithKey(operation, content, async (requestKey) => {
     try {
@@ -74,7 +78,7 @@ export async function answerWithKey<R extends AnyAnswer>(operation: string, cont
   if (settled === undefined || "error" in settled) throw settled?.error;
   const { answer } = settled;
   if (outcome.kind === "unconfirmed" && !answer.ok && answer.status === 429) throw new Error("429 while the outcome of an earlier attempt is unknown");
-  return answer;
+  return outcome.kind === "refused" && outcome.unconfirmed ? { ...answer, unconfirmed: true } : answer;
 }
 
 /**

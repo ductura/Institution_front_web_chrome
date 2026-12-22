@@ -41,7 +41,9 @@ export function sortedGroups(groups: readonly Group[]): Group[] {
 
 export type PostOutcome =
   | { readonly kind: "posted"; readonly announcement: Announcement }
-  | { readonly kind: "signedOut" | "invalid" | "forbidden" | "notFound" | "unknown" };
+  /** `unconfirmed`: this one was not posted, but an earlier attempt with the same content may have been. */
+  | { readonly kind: "signedOut" | "forbidden"; readonly unconfirmed?: true }
+  | { readonly kind: "invalid" | "notFound" | "unknown" };
 
 export type AnnouncementsPort = {
   readonly post: (courseId: string, draft: Draft) => Promise<PostOutcome>;
@@ -61,8 +63,9 @@ export const serverPort: AnnouncementsPort = {
         createApi()("teacher.course-announcements.post", { params: { courseId }, query: undefined, body: { ...content, requestKey } }),
       { expected: (answer) => announced(answer.body) !== null });
       if (!result.ok) {
-        if (result.status === 401) return { kind: "signedOut" };
-        if (result.status === 403) return { kind: "forbidden" };
+        const earlier = result.unconfirmed ? { unconfirmed: true as const } : {};
+        if (result.status === 401) return { kind: "signedOut", ...earlier };
+        if (result.status === 403) return { kind: "forbidden", ...earlier };
         if (result.status === 404) return { kind: "notFound" };
         return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
       }

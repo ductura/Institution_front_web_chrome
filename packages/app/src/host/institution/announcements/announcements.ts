@@ -62,8 +62,9 @@ export type Sent = {
 export type SendOutcome =
   | { readonly kind: "sent"; readonly sent: Sent }
   | { readonly kind: "invalid" } // 400, 413, 415, 422: nothing was sent
-  | { readonly kind: "signedOut" } // 401
-  | { readonly kind: "denied" } // 403
+  // `unconfirmed`: this one was not sent, but an earlier attempt with the same content may have been.
+  | { readonly kind: "signedOut"; readonly unconfirmed?: true } // 401
+  | { readonly kind: "denied"; readonly unconfirmed?: true } // 403
   | { readonly kind: "unknown" }; // anything else: it may or may not have been sent; the page does not retry it
 
 /**
@@ -73,7 +74,7 @@ export type SendOutcome =
 export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): Promise<SendOutcome> {
   if (draftProblems(draft).length > 0) return { kind: "invalid" };
   const body = wireBody(draft);
-  let result: ApiResult<"notifications.institution-announcements.post">;
+  let result: ApiResult<"notifications.institution-announcements.post"> & { unconfirmed?: true };
   try {
     result = await answerWithKey("notifications.institution-announcements.post", body, (requestKey) =>
       createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: { ...body, requestKey } }));
@@ -84,8 +85,9 @@ export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): 
     const { announcementId, recipientCount, emailSentCount, createdAt } = result.body;
     return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, createdAt } };
   }
-  if (result.status === 401) return { kind: "signedOut" };
-  if (result.status === 403) return { kind: "denied" };
+  const earlier = result.unconfirmed ? { unconfirmed: true as const } : {};
+  if (result.status === 401) return { kind: "signedOut", ...earlier };
+  if (result.status === 403) return { kind: "denied", ...earlier };
   return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
 }
 

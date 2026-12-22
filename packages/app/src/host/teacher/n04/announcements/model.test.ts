@@ -66,6 +66,15 @@ describe("serverPort.post", () => {
     api.mockResolvedValue({ ok: false, status });
     expect((await serverPort.post(COURSE, draft)).kind).toBe(kind);
   });
+  it.each([[401, "signedOut"], [403, "forbidden"]])("status %i after an unproven answer is marked", async (status, kind) => {
+    const text = { ...draft, title: `Nepoznat ishod ${status}` };
+    api.mockResolvedValue({ ok: false, status });
+    expect(await serverPort.post(COURSE, text)).toEqual({ kind });
+    api.mockResolvedValue({ ok: false, status: 503 });
+    await serverPort.post(COURSE, text);
+    api.mockResolvedValue({ ok: false, status });
+    expect(await serverPort.post(COURSE, text)).toEqual({ kind, unconfirmed: true });
+  });
   it("the same text repeats its key until the post is proven; another text or group takes a new one", async () => {
     const keyOf = async (over: Partial<typeof draft>, answer: unknown) => {
       api.mockReset().mockResolvedValue(answer);
