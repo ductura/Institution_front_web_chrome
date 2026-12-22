@@ -1,6 +1,7 @@
 import type { Node } from "@tiptap/pm/model";
 
 import { documentCitations, documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import type { SubmissionRehearsalProps } from "../../../../../../src/components/editor/submission-rehearsal/SubmissionRehearsal.tsx";
 import type { GateState } from "../../../../../../src/components/editor/submission-rehearsal/declaration-gate.ts";
 import { statusHostHr as t } from "./messages.hr.ts";
@@ -21,6 +22,14 @@ export function uncitedSources(doc: Node): { total: number; uncited: number } {
     return node.type.name !== "citation";
   });
   return { total: sources.length, uncited: sources.filter(({ id }) => !cited.has(id)).length };
+}
+
+/** What the row "Necitirani izvori" says. A work whose text points at no source is marked, with the way to the sources; never a stop. */
+function uncitedRow(read: { total: number; uncited: number } | null): Supplements["uncited"] {
+  if (read === null) return { detail: t.unavailable };
+  if (read.uncited > 0 && read.uncited < read.total) return { detail: t.uncited(read.uncited) };
+  if (read.total > 0 && read.uncited === 0) return { detail: t.uncitedNone };
+  return { detail: read.total === 0 ? t.noSources : t.noCitations(read.uncited), mark: "missing", open: () => requestPanel("sources") };
 }
 
 /** The mentor's requests for a proof of a source (student.source-proof-requests.get), as far as the row needs them. */
@@ -61,13 +70,9 @@ export function rehearsalSupplements(doc: Node | null, reads: SupplementReads = 
 
 /** As `rehearsalSupplements`, from the counts `uncitedSources` read (null while no text is open). */
 export function supplementsFrom(read: { total: number; uncited: number } | null, reads: SupplementReads = {}): Supplements {
-  const unavailable = { detail: t.unavailable };
-  const uncited = read === null ? unavailable
-    : read.total === 0 ? { detail: t.noSources }
-    : { detail: read.uncited === 0 ? t.uncitedNone : t.uncited(read.uncited) };
   return {
     facultyRequirements: { detail: t.facultyRulesNotYet },
-    uncited,
+    uncited: uncitedRow(read),
     proofs: { detail: proofsDetail(reads.proofs) },
     forms: { detail: formsDetail(reads.gate) },
   };

@@ -19,7 +19,7 @@ import { stubCall } from "../../../shared/api-call-stub";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 it("keeps the submitted work, teacher feedback and revised attempt together after a stale acknowledgement", async () => {
-  const submitted = vectors.find(v => v.route === "submission.submit-second.post" && v.name === "submitted")!
+  const submitted = vectors.find(v => v.route === "submission.submit-third.post" && v.name === "submitted")!
     .response.body as { status: string; receipt: SubmissionReceipt };
   const initial = submitted.receipt.payload;
   const { assignmentId, documentId, revision } = initial;
@@ -35,7 +35,7 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
     const path = new URL(String(input)).pathname;
     requests.push(`${init?.method} ${path}`);
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    if (path === "/api/v1/submission/v2" && body.documentId === documentId
+    if (path === "/api/v1/submission/v3" && body.documentId === documentId
       && body.revision === (requests.length === 1 ? revision : corrected.revision)) {
       return Response.json({ status: "submitted", receipt });
     }
@@ -79,8 +79,8 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
   receipt = { ...receipt, payload: corrected };
   const confirmed = await submitWork(revised, { api });
   expect(nextOf(confirmed)).toEqual({ go: "receipt" });
-  expect(requests).toEqual(["POST /api/v1/submission/v2", `POST /api/v1/works/${documentId}/return-for-revision`,
-    `GET /api/v1/works/${documentId}/revision-due`, "POST /api/v1/submission/v2", "POST /api/v1/submission/v2"]);
+  expect(requests).toEqual(["POST /api/v1/submission/v3", `POST /api/v1/works/${documentId}/return-for-revision`,
+    `GET /api/v1/works/${documentId}/revision-due`, "POST /api/v1/submission/v3", "POST /api/v1/submission/v3"]);
   const events = [initial, corrected].map((p, index) => ({ kind: "submission", id: p.submissionId, attempt: index + 1,
     submissionId: p.submissionId, revision: p.revision, at: new Date(p.requestedAt).toISOString(), afterDeadline: false, receipt: null }));
   const history = stubCall<HistoryCall>(async (_, args) => ({ ok: true, status: 200, body: {
