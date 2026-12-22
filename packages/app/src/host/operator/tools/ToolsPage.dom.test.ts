@@ -152,6 +152,9 @@ describe("Alati za dijagnostiku i popravak", () => {
     expect(result.textContent).toContain("ne odgovara");
     expect(result.textContent).toContain("412 ms");
     expect(result.textContent).toContain(RUN_ID);
+    // The marks sit in a closed disclosure, the outcome is said once (in the result), not again as "last run" rows.
+    expect(result.querySelector("details")?.hasAttribute("open")).toBe(false);
+    expect(result.closest("section[aria-labelledby]")!.textContent).not.toContain(t.lastRun);
     expect(tools.reads()).toBe(2);
     expect(trailRows()).toBe(2);
     expect(text()).not.toContain("Iva");

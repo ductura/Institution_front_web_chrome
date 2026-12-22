@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, Dialog, ListRow, ListRows, Notice, PageFrame } from "@ductura/ui";
+import { Button, Card, Details, Dialog, ListRow, ListRows, Notice, PageFrame } from "@ductura/ui";
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { useHost } from "../../context";
@@ -41,8 +41,8 @@ function ToolSection({ tool, runs, truncated, stamp, result, onAsk }: SectionPro
         {!tool.available ? <ListRow name={t.kinds[tool.kind]} status={<span className={styles.word}>{t.notRunnable}</span>} />
           : tool.allowed === false ? <ListRow name={t.kinds[tool.kind]} status={<span className={styles.word}>{t.refused.forbidden}</span>} />
             : <ListRow name={t.kinds[tool.kind]} action={<Button tone="secondary" onClick={() => onAsk(tool)}>{text.run}</Button>} />}
-        {last !== undefined && <ListRow name={t.lastRun} status={<span className={styles.value}>{last.started}</span>} />}
-        {last !== undefined && <ListRow name={t.columns.outcome} status={<span className={styles.word}>{last.outcome}</span>} />}
+        {last !== undefined && result === undefined && <ListRow name={t.lastRun} status={<span className={styles.value}>{last.started}</span>} />}
+        {last !== undefined && result === undefined && <ListRow name={t.columns.outcome} status={<span className={styles.word}>{last.outcome}</span>} />}
       </ListRows>
       <div role="status" aria-live="polite">
         {result !== undefined && (
@@ -52,9 +52,11 @@ function ToolSection({ tool, runs, truncated, stamp, result, onAsk }: SectionPro
               {[
                 { id: "outcome", label: t.columns.outcome, value: result.run.outcome === null ? t.outcomes.open : t.outcomes[result.run.outcome] },
                 ...resultRows(result.result),
-                { id: "runId", label: t.columns.runId, value: result.run.runId },
               ].map((row) => <ListRow key={row.id} name={row.label} status={<span className={styles.value}>{row.value}</span>} />)}
             </ListRows>
+            <Details className={styles.disclosure} summary={t.details}>
+              <p className={styles.fact}>{t.columns.runId}: {result.run.runId}</p>
+            </Details>
           </section>
         )}
       </div>
@@ -66,11 +68,13 @@ function ToolSection({ tool, runs, truncated, stamp, result, onAsk }: SectionPro
               {rows.map((row) => (
                 <ListRow key={row.id} name={row.started}
                   meta={(
-                    <span className={styles.facts}>
-                      <span>{t.columns.count}: {row.count}</span>
-                      <span>{t.columns.actor}: {row.actor}</span>
-                      <span>{t.columns.runId}: {row.id}</span>
-                    </span>
+                    <>
+                      <span className={styles.fact}>{t.columns.count}: {row.count}</span>
+                      <Details className={styles.disclosure} summary={t.details}>
+                        <p className={styles.fact}>{t.columns.actor}: {row.actor}</p>
+                        <p className={styles.fact}>{t.columns.runId}: {row.id}</p>
+                      </Details>
+                    </>
                   )}
                   status={<span className={styles.word}>{row.outcome}</span>} />
               ))}

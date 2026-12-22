@@ -6,6 +6,7 @@ export const toolsMessages = {
   title: "Alati za dijagnostiku i popravak",
   lead: "Provjereni postupci za dijagnostiku i popravak. Prije svake radnje tražimo potvrdu, a svaka se radnja upisuje u trag uz taj alat. Prikazuju se samo oznake i tehnički podaci.",
   listTitle: "Alati",
+  details: "Pojedinosti",
   toolRows: "podaci i radnja",
   unavailable: "Alate trenutačno nije moguće učitati. Pokušajte ponovno.",
   notOffered: "Poslužitelj još ne nudi alate za dijagnostiku i popravak. Kad ih ponudi, pojavit će se ovdje.",

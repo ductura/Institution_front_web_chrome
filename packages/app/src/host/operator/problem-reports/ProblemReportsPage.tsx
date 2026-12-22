@@ -1,23 +1,19 @@
 "use client";
 
 import { Grouped } from "../../shared/Grouped";
-import { ActionRow, Button, Card, DataTable, Details, ListRow, ListRows, PageFrame, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { ActionRow, Button, Card, Details, ListRow, ListRows, PageFrame, Select, Tag } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
 import { problemReportsMessages as t } from "./messages.hr";
 import { categoryOptions, filterReports, NO_FILTER, parseChoice, stateOptions, type ReportFilter } from "./filter";
 import { escalateReport, readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
-import { routingFor, viewerOf, type RoutingRow } from "./routing";
+import { routingFor, viewerOf } from "./routing";
 import { countByState } from "./summary";
 import { reportRows, type ReportRow } from "./view";
 import css from "./problem-reports.module.css";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
-const routingColumns: DataTableColumn<RoutingRow>[] = [
-  { id: "category", header: t.category, cell: (row) => row.label, rowHeader: true },
-  { id: "handler", header: t.handler, cell: (row) => (row.yours ? <>{row.handler} <Tag>{t.yours}</Tag></> : row.handler) },
-];
 
 /**
  * NF-7 OA-7: the problem reports routed to the reader (operator or the faculty's administrator),
@@ -128,8 +124,16 @@ export default function ProblemReportsPage() {
               </div>
             </>
           ))}
-        <Details summary={t.routingTitle}>
-          <DataTable caption={t.routingCaption} columns={routingColumns} rows={routingFor(viewerOf(role))} rowKey={(row) => row.category} empty="" />
+        <Details summary={t.routingTitle} className={css.routing}>
+          <table className={css.table}>
+            <caption>{t.routingCaption}</caption>
+            <thead><tr><th scope="col">{t.category}</th><th scope="col">{t.handler}</th></tr></thead>
+            <tbody>
+              {routingFor(viewerOf(role)).map((row) => (
+                <tr key={row.category}><th scope="row">{row.label}</th><td>{row.handler}{row.yours && <> <Tag>{t.yours}</Tag></>}</td></tr>
+              ))}
+            </tbody>
+          </table>
           <p>{t.states}</p>
         </Details>
       </PageFrame>

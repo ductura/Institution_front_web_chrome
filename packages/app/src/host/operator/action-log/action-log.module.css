@@ -7,17 +7,22 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-3, 12px) var(--space-4, 16px);
 }
 
 .filters > * { min-inline-size: 0; }
+.filters > :not(.roles, button) { flex: 1 1 180px; max-inline-size: 260px; }
+/* Level with the fields, under the line of their labels. */
+.filters > button { margin-block-start: calc(var(--fs-sm) * 1.5 + var(--space-1, 4px)); }
 
 .roles {
   display: grid;
   gap: var(--space-1, 4px);
   max-inline-size: 100%;
 }
+
+.roles > span { color: var(--ink-3); font-size: var(--fs-sm); }
 
 .capsule {
   display: flex;

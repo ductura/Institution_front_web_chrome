@@ -93,7 +93,7 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
     <>
       {matching.length > 0 && (
         <div className={styles.chart}>
-          <BarChart level={2} title={t.perDay} format={count} labels={chartLabels} names="ends" wide ceiling={axisTop(chart.bars)} bars={chart.bars} />
+          <BarChart level={2} title={t.perDay} format={count} labels={chartLabels} names={chart.bars.length <= 7 ? "all" : "ends"} wide flat ceiling={axisTop(chart.bars)} bars={chart.bars} />
           {chart.cut && <p className={styles.note}>{t.cutNote.replace("{days}", String(CHART_DAYS))}</p>}
           {truncated && <p className={styles.note}>{t.partNote}</p>}
         </div>

@@ -1,8 +1,8 @@
 /* OP-EKRAN-ALATI: every tool is a section (heading, sentence, flat rows with a thin line); no boxes. */
 .tool { display: grid; gap: var(--space-3, 12px); padding-block-end: var(--space-4, 16px); }
 .tool > * { margin: 0; }
-.heading { margin: 0; font-family: var(--font-serif, inherit); font-size: var(--text-lg, 1.25rem); color: var(--ink); }
-.subheading { margin: var(--space-2, 8px) 0 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.heading { margin: 0; font-family: inherit; font-size: var(--text-lg, 1.25rem); color: var(--ink); }
+.subheading { margin: var(--space-2, 8px) 0 0; font-family: inherit; font-size: 1rem; font-weight: 600; color: var(--ink); }
 .what { color: var(--ink-2, var(--ink)); max-inline-size: 70ch; }
 .empty { color: var(--ink-2, var(--ink)); }
 .result { display: grid; gap: var(--space-2, 8px); }
@@ -14,4 +14,9 @@
 @media (max-width: 640px) { .value, .word { text-align: start; } }
 
 /* The facts of a trail row, each on its own line under the date, labelled in words. */
-.facts { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.fact { margin: 0; overflow-wrap: anywhere; }
+
+/* The shared disclosure, flat: no box around it, only the word and its arrow; opened, its lines sit under it. */
+.tool .disclosure { border: 0; background: none; box-shadow: none; padding: 0; margin: 0; inline-size: fit-content; max-inline-size: 100%; }
+.tool .disclosure > summary { background: none; border: 0; padding: 0; min-block-size: 44px; line-height: 44px; display: list-item; color: var(--ink-2, var(--ink)); }
+.tool .disclosure > div { padding-inline: 0; padding-block: 0 var(--space-2, 8px); }

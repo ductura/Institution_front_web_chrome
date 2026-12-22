@@ -72,7 +72,8 @@ for (const width of [1440, 1250, 1050, 400]) {
     await expect(dialog).toBeHidden();
     expect(sent).toEqual([{ confirm: true }]);
     await expect(card.getByRole("list", { name: /^Pokretanja alata/ }).getByRole("listitem")).toHaveCount(1);
-    await expect(card.getByText("Zadnje pokretanje")).toBeVisible();
+    await expect(card.getByText("Zadnji rezultat")).toBeVisible();
+    await expect(card.getByText("Zadnje pokretanje")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Čišćenje predmemorije", exact: true }).getByRole("list", { name: /^Pokretanja alata/ }).getByRole("listitem")).toHaveCount(1);
     // The page itself does not scroll sideways; a long value breaks inside its row.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
