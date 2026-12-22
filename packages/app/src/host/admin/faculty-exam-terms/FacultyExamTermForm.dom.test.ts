@@ -60,6 +60,8 @@ async function type(label: string, value: string) {
     el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
   });
 }
+const UNCONFIRMED = "Nije potvrđeno je li promjena spremljena";
+const inDialog = (label: string) => [...host!.querySelectorAll<HTMLButtonElement>("dialog[open] button")].find((b) => b.textContent === label)!;
 async function fill(dialog: boolean) {
   if (dialog) await click(button(t.add));
   await type(t.name, "Ogledni predrok");
@@ -75,7 +77,7 @@ describe.each([true, false])("Ispitni rok fakulteta: unos (dijalog: %s)", (dialo
     await fill(dialog);
     await click(button(t.add));
     expect(document.activeElement?.textContent).toBe(t.saved);
-    expect(text()).toContain(t.rereadFailed);
+    expect(text()).toContain("Prikaz se nije osvježio");
     expect(text()).toContain(NAME);
     expect(text()).not.toMatch(/nije uspio|Nije potvrđeno/);
   });
@@ -83,7 +85,10 @@ describe.each([true, false])("Ispitni rok fakulteta: unos (dijalog: %s)", (dialo
     const calls = await mount({ [GET]: [list], [POST]: [no(503), ok(201, { termId: "x" })] }, dialog);
     await fill(dialog);
     await click(button(t.add));
-    expect(text().split("Nije potvrđeno je li rok upisan")).toHaveLength(2);
+    expect(text().split(UNCONFIRMED)).toHaveLength(2);
+    expect(document.activeElement?.textContent).toContain(UNCONFIRMED);
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+    if (dialog) await click(buttons(t.add)[0]!);
     expect(field(t.name).value).toBe("Ogledni predrok");
     await click(button(t.add));
     const posts = calls.filter((c) => c.op === POST);
@@ -91,6 +96,20 @@ describe.each([true, false])("Ispitni rok fakulteta: unos (dijalog: %s)", (dialo
     expect(posts[1]).toEqual(posts[0]);
     expect(text()).toContain(t.saved);
     expect(text()).not.toContain("Nije potvrđeno");
+  });
+  it("upisan, popis se ne osvježi, pa nov unos dobije 409: nov unos ostaje i kad se popis poslije osvježi", async () => {
+    await mount({ [GET]: [list, no(503), list], [POST]: [ok(201, { termId: "x" }), no(409)] }, dialog);
+    await fill(dialog);
+    await click(button(t.add));
+    if (dialog) await click(buttons(t.add)[0]!);
+    expect(field(t.name).value).toBe("");
+    if (dialog) await click(inDialog("Odustani"));
+    await fill(dialog);
+    await click(button(t.add));
+    expect(text()).toContain(t.conflict);
+    expect(text()).not.toContain("Prikaz se nije osvježio");
+    expect(field(t.name).value).toBe("Ogledni predrok");
+    expect(field(t.kind).value).toBe("preterm");
   });
 });
 
@@ -106,23 +125,26 @@ describe("Ispitni rok fakulteta: popis i povlačenje", () => {
     const calls = await mount({ [GET]: [list, no(503)], [DELETE]: [ok(204)] }, true);
     await click(button(`${t.withdraw}: ${NAME}`));
     expect(calls.some((c) => c.op === DELETE)).toBe(false);
-    await click(button(t.withdrawCancel));
+    await click(inDialog("Odustani"));
     expect(calls.some((c) => c.op === DELETE)).toBe(false);
     await click(button(`${t.withdraw}: ${NAME}`));
     await click(button(t.withdrawConfirm));
     expect(calls.filter((c) => c.op === DELETE)).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe(t.withdrawn(NAME));
-    expect(text()).toContain(t.rereadFailed);
+    expect(text()).toContain("Prikaz se nije osvježio");
     expect(button(`${t.withdraw}: ${NAME}`)).toBeUndefined();
   });
-  it("503 pri povlačenju: ishod je nepoznat i ostaje u dijalogu; 404 kaže da roka više nema i osvježava popis", async () => {
-    const calls = await mount({ [GET]: [list, ok(200, { terms: [] })], [DELETE]: [no(503), no(404)] }, true);
+  it("503 pri povlačenju: ishod je nepoznat i stoji uz popis, a povlačenje se može ponoviti; 404 kaže da roka više nema i osvježava popis", async () => {
+    const calls = await mount({ [GET]: [list, list, ok(200, { terms: [] })], [DELETE]: [no(503), no(404)] }, true);
     await click(button(`${t.withdraw}: ${NAME}`));
     await click(button(t.withdrawConfirm));
-    expect(host!.querySelector("dialog")?.textContent).toContain("Nije potvrđeno je li rok povučen");
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+    expect(document.activeElement?.textContent).toContain(UNCONFIRMED);
+    expect(text()).not.toContain(t.withdrawn(NAME));
+    await click(button(`${t.withdraw}: ${NAME}`));
     await click(button(t.withdrawConfirm));
     expect(text()).toContain(t.withdrawGone);
     expect(text()).toContain(t.empty);
-    expect(calls.filter((c) => c.op === GET)).toHaveLength(2);
+    expect(calls.filter((c) => c.op === GET)).toHaveLength(3);
   });
 });

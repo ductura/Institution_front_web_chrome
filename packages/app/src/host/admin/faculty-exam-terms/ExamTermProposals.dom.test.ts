@@ -109,7 +109,7 @@ describe("Prijedlozi ispitnih rokova: odluke", () => {
     await click(button(t.rejectAria("Zimski redovni rok")));
     expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
     expect(f.calls.some((c) => c.op === REJECT)).toBe(false);
-    await click(button(t.rejectCancel));
+    await click(button("Odustani"));
     expect(f.calls.some((c) => c.op === REJECT)).toBe(false);
     await click(button(t.rejectAria("Zimski redovni rok")));
     await click(button(t.rejectConfirm));
@@ -126,9 +126,11 @@ describe("Prijedlozi ispitnih rokova: odluke", () => {
     expect(text()).not.toContain(t.confirmed("Zimski redovni rok"));
     expect(text()).toContain("Zimski redovni rok");
     await click(button(t.confirmConfirm));
-    expect(text()).toContain(t.failed);
-    expect(t.failed).toContain("Nije potvrđeno");
-    expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+    expect(document.activeElement?.textContent).toContain("Nije potvrđeno je li promjena spremljena");
+    expect(text()).not.toContain(t.confirmed("Zimski redovni rok"));
+    // Nobody knows whether it was written, so the decision is offered again.
+    expect(button(t.confirmAria("Zimski redovni rok"))).toBeDefined();
   });
   it("potvrđeno, a popis se ne može ponovno učitati: ishod ostaje i ima fokus, popis je označen kao možda netočan", async () => {
     const f = fake({ [GET]: [ok(200, { proposals: [proposal()] }), no(503), ok(200, { proposals: [] })], [CONFIRM]: [ok(200, { termId: "00000000-0000-4000-8000-0000000000aa" })] });
@@ -136,15 +138,15 @@ describe("Prijedlozi ispitnih rokova: odluke", () => {
     await click(button(t.confirmAria("Zimski redovni rok")));
     await click(button(t.confirmConfirm));
     expect(document.activeElement?.textContent).toBe(t.confirmed("Zimski redovni rok"));
-    expect(text()).toContain(t.rereadFailed);
+    expect(text()).toContain("Prikaz se nije osvježio");
     expect(text()).not.toContain(t.unavailable);
     // The decision is made: the old row must not offer either decision again.
     expect(button(t.confirmAria("Zimski redovni rok"))).toBeUndefined();
     expect(button(t.rejectAria("Zimski redovni rok"))).toBeUndefined();
-    await click(button(t.retry));
-    expect(text()).toContain(t.confirmed("Zimski redovni rok"));
+    await click(button("Osvježi prikaz"));
+    expect(text()).toContain("Prikaz je osvježen.");
     expect(text()).toContain(t.empty);
-    expect(text()).not.toContain(t.rereadFailed);
+    expect(text()).not.toContain("Prikaz se nije osvježio");
   });
   it("404 (tuđe ili već riješeno): kaže da prijedlog više ne postoji i osvježava popis, ne javlja odbijanje", async () => {
     const f = fake({ [GET]: [ok(200, { proposals: [proposal()] }), ok(200, { proposals: [] })], [REJECT]: [no(404)] });

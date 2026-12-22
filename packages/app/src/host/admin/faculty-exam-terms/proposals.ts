@@ -1,7 +1,8 @@
 // NF-A-PRIJEDLOZI-ROKOVA-WEB: the administrator's reading and decision of exam-period proposals that the faculty's
 // tool delivered (institution.faculty-exam-term-proposals.get / confirm / reject). A proposal is data until the
 // administrator decides: nothing here writes an exam period except confirm, and a refusal is never shown as a decision.
-import { isDay, type Kind, type TermsCall } from "./model";
+import type { ListRead } from "../../shared/actions/action-list";
+import { isDay, settleExact, type Kind, type TermsCall } from "./model";
 
 export type Proposal = {
   proposalId: string; name: string; startsOn: string; endsOn: string; kind: Kind; granularity: "period" | "written_window";
@@ -34,45 +35,31 @@ export function parseProposal(v: unknown): Proposal | null {
   };
 }
 
-export type ProposalList = { kind: "ready"; proposals: Proposal[] } | { kind: "denied" | "signedOut" | "unavailable" };
-
-export async function readProposals(call: TermsCall): Promise<ProposalList> {
+export async function readProposals(call: TermsCall): Promise<ListRead<Proposal[]>> {
   try {
     const r = await call("institution.faculty-exam-term-proposals.get", { params: undefined, query: {}, body: undefined });
     if (!r.ok) return { kind: r.status === 401 ? "signedOut" : r.status === 403 ? "denied" : "unavailable" };
     const rows = (r.body as { proposals?: unknown } | null)?.proposals;
     if (r.status !== 200 || !Array.isArray(rows)) return { kind: "unavailable" };
     const proposals = rows.map(parseProposal);
-    return proposals.every((p): p is Proposal => p !== null) ? { kind: "ready", proposals } : { kind: "unavailable" };
+    return proposals.every((p): p is Proposal => p !== null) ? { kind: "ok", value: proposals } : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }
 }
 
-export type Decision = { kind: "done" } | { kind: "gone" | "conflict" | "denied" | "signedOut" | "unavailable" };
-
-const decisionOf = (r: { ok: boolean; status: number; body?: unknown }, okStatus: number, valid: (body: unknown) => boolean): Decision => {
-  if (r.ok) return r.status === okStatus && valid(r.body) ? { kind: "done" } : { kind: "unavailable" };
-  return r.status === 404 ? { kind: "gone" } : r.status === 409 ? { kind: "conflict" } : r.status === 403 ? { kind: "denied" } : r.status === 401 ? { kind: "signedOut" } : { kind: "unavailable" };
+const hasTermId = (body: unknown) => {
+  const termId = (body as { termId?: unknown } | null)?.termId;
+  return typeof termId === "string" && UUID.test(termId);
 };
 
 /** 200 { termId } is a confirmation; an answer without a term id is not one. */
-export async function confirmProposal(call: TermsCall, proposalId: string): Promise<Decision> {
-  try {
-    return decisionOf(await call("institution.faculty-exam-term-proposals.confirm.post", { params: { proposalId }, query: undefined, body: undefined }), 200, (b) => typeof (b as { termId?: unknown } | null)?.termId === "string" && UUID.test((b as { termId: string }).termId));
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
+export const confirmProposal = (call: TermsCall, proposalId: string) =>
+  settleExact(() => call("institution.faculty-exam-term-proposals.confirm.post", { params: { proposalId }, query: undefined, body: undefined }), 200, hasTermId);
 
-/** 204 is a rejection; 404 (not this institution's, or already decided) is "gone", never a rejection. */
-export async function rejectProposal(call: TermsCall, proposalId: string): Promise<Decision> {
-  try {
-    return decisionOf(await call("institution.faculty-exam-term-proposals.reject.post", { params: { proposalId }, query: undefined, body: undefined }), 204, () => true);
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
+/** 204 is a rejection; 404 (not this institution's, or already decided) is a refusal, never a rejection. */
+export const rejectProposal = (call: TermsCall, proposalId: string) =>
+  settleExact(() => call("institution.faculty-exam-term-proposals.reject.post", { params: { proposalId }, query: undefined, body: undefined }), 204);
 
 /** The whole hash in eight groups of eight, so it breaks into lines at 320 px (WCAG 1.4.10) without losing a character. */
 export const groupedHash = (sha: string): string => (sha.match(/.{8}/g) ?? []).join(" ");

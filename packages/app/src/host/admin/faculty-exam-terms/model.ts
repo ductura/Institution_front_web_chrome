@@ -3,6 +3,8 @@
 // withdrawal and a new entry). The checks mirror the contract so a bad day or an inverted range never leaves the page;
 // the server still answers 422 for any it would refuse, and that is shown as a refusal, not as a saved period.
 import type { Lang } from "../../editor/left/faculty-exam-terms";
+import type { ListRead } from "../../shared/actions/action-list";
+import { settleWrite, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { ApiCall } from "../../shared/api-call";
 
 export type Kind = "regular" | "preterm" | "extraordinary";
@@ -43,44 +45,35 @@ export type TermsCall = ApiCall<
 >;
 
 export type AdminTerm = { termId: string; parentTermId: string | null; name: string; startsOn: string; endsOn: string | null; kind: Kind | null; granularity: "period" | "written_window"; sourceUrl: string; scopeNote: string | null };
-export type AdminList = { kind: "ready"; terms: AdminTerm[] } | { kind: "denied" | "signedOut" | "unavailable" };
 
-export async function readAdminTerms(call: TermsCall): Promise<AdminList> {
+export async function readAdminTerms(call: TermsCall): Promise<ListRead<AdminTerm[]>> {
   try {
     const r = await call("institution.faculty-exam-terms.second.get", { params: undefined, query: {}, body: undefined });
     if (!r.ok) return { kind: r.status === 401 ? "signedOut" : r.status === 403 ? "denied" : "unavailable" };
     const terms = (r.body as { terms?: unknown }).terms;
-    return r.status === 200 && Array.isArray(terms) ? { kind: "ready", terms: terms as AdminTerm[] } : { kind: "unavailable" };
+    return r.status === 200 && Array.isArray(terms) ? { kind: "ok", value: terms as AdminTerm[] } : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }
 }
 
-export type Saved = { kind: "saved" } | { kind: "refused"; status: number } | { kind: "unavailable" };
+type Answer = { ok: true; status: number; body?: unknown } | { ok: false; status: number; code: string; reason?: string };
 
-/** 201 is saved (also when the same period was already there); 409 and 422 are refusals the page names; nothing else counts as saved. */
-export async function saveTerm(call: TermsCall, body: TermBody): Promise<Saved> {
-  try {
-    const r = await call("institution.faculty-exam-terms.second.post", { params: undefined, query: undefined, body });
-    if (r.ok && r.status === 201) return { kind: "saved" };
-    return !r.ok && (r.status === 409 || r.status === 422 || r.status === 403 || r.status === 401) ? { kind: "refused", status: r.status } : { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
+/** Only the contract's own success counts as done; after any other success answer nobody knows what was written. */
+export const settleExact = (send: () => Promise<Answer>, status: number, valid: (body: unknown) => boolean = () => true): Promise<WriteOutcome> =>
+  settleWrite(async () => {
+    const r = await send();
+    if (r.ok && !(r.status === status && valid(r.body))) throw new Error("unexpected answer");
+    return r;
+  });
 
-export type Withdrawn = { kind: "withdrawn" } | { kind: "refused"; status: number } | { kind: "unavailable" };
+/** 201 is saved, also when the same period was already there. */
+export const saveTerm = (call: TermsCall, body: TermBody) =>
+  settleExact(() => call("institution.faculty-exam-terms.second.post", { params: undefined, query: undefined, body }), 201);
 
-/** Only 204 is a withdrawal; 401, 403 and 404 are answers the page names; after anything else nobody knows. */
-export async function withdrawTerm(call: TermsCall, termId: string): Promise<Withdrawn> {
-  try {
-    const r = await call("institution.faculty-exam-terms.delete", { params: { termId }, query: undefined, body: undefined });
-    if (r.ok && r.status === 204) return { kind: "withdrawn" };
-    return !r.ok && (r.status === 404 || r.status === 403 || r.status === 401) ? { kind: "refused", status: r.status } : { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
+/** Only 204 is a withdrawal. */
+export const withdrawTerm = (call: TermsCall, termId: string) =>
+  settleExact(() => call("institution.faculty-exam-terms.delete", { params: { termId }, query: undefined, body: undefined }), 204);
 
 export const KIND_LABEL: Record<Lang, Record<Kind, string>> = {
   hr: { regular: "Redovni rok", preterm: "Predrok", extraordinary: "Izvanredni rok" },
@@ -92,7 +85,7 @@ export const MESSAGES_HR = {
   lead: "Ispitno razdoblje fakulteta s krajem i vrstom. Nije rok predaje rada. Zapis se ne mijenja: ispravak je povlačenje i novi unos.",
   name: "Naziv", startsOn: "Početak", endsOn: "Završetak (uključen)", kind: "Vrsta", kindPlaceholder: "Odaberite vrstu…",
   sourceUrl: "Izvor (https)", scopeNote: "Napomena o primjeni (nije automatsko pravo na ispit)",
-  add: "Dodaj ispitni rok", cancel: "Odustani", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
+  add: "Dodaj ispitni rok", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
   unknownEnd: "završetak nije evidentiran",
   problems: {
     name: "Upišite naziv do 120 znakova.", startsOn: "Upišite postojeći datum početka.", endsOn: "Upišite postojeći datum završetka.",
@@ -101,10 +94,9 @@ export const MESSAGES_HR = {
   } as Record<Problem, string>,
   saved: "Ispitni rok je upisan.", conflict: "Isti rok već postoji s drugim krajem, vrstom ili izvorom. Povucite ga pa upišite ispravljeni.",
   rejected: "Poslužitelj je odbio unos. Provjerite datume i izvor.", forbidden: "Ispitne rokove upisuje samo administrator ustanove.",
-  signedOut: "Prijava je istekla. Prijavite se ponovno.", unavailable: "Nije potvrđeno je li rok upisan. Pokušajte ponovno: isti rok neće se upisati dvaput.",
-  listUnavailable: "Upisani rokovi trenutačno se ne mogu učitati.", rereadFailed: "Popis nije osvježen pa možda nije točan.", retry: "Pokušaj ponovno",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  listUnavailable: "Upisani rokovi trenutačno se ne mogu učitati.", retry: "Pokušaj ponovno",
   withdrawTitle: "Povući ispitni rok?", withdrawBody: (name: string) => `Rok „${name}” više neće vrijediti za cijeli fakultet.`,
-  withdrawCancel: "Zadrži rok", withdrawConfirm: "Povuci za fakultet",
+  withdrawConfirm: "Povuci za fakultet",
   withdrawn: (name: string) => `Rok „${name}” je povučen.`, withdrawGone: "Rok više ne postoji ili je već povučen.",
-  withdrawFailed: "Nije potvrđeno je li rok povučen. Pokušajte ponovno.",
 };
