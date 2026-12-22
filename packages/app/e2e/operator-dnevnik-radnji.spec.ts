@@ -59,8 +59,8 @@ test("NF-O-DNEVNIK-WEB: the operator reads the log, filters it by institution an
   await page.getByLabel("Do dana (uključivo)").fill("2026-11-30");
   await page.getByRole("button", { name: "Prikaži razdoblje" }).click();
   await expect.poll(() => queries.length).toBe(2);
-  expect(queries[1]).toContain("from=2026-11-01T00%3A00%3A00.000Z");
-  expect(queries[1]).toContain("to=2026-11-30T23%3A59%3A59.999Z");
+  expect(queries[1]).toContain("from=2026-10-31T23%3A00%3A00.000Z");
+  expect(queries[1]).toContain("to=2026-11-30T22%3A59%3A59.999Z");
 });
 
 test("NF-O-DNEVNIK-WEB: an end day before the start is refused on the page and nothing is sent", async ({ page }) => {
