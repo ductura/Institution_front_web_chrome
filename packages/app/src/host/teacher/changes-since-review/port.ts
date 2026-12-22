@@ -10,6 +10,7 @@ type Call = ReturnType<typeof createApi>;
 const READ_ROUTE = "work.changes-since-review.get";
 const STRUCTURED_ROUTE = "work.changes-since-review-structured.get";
 const REVIEW_ROUTE = "work.review.post";
+const SEEN_REVIEW_ROUTE = "work.review-second.post";
 
 export async function readChanges(documentId: string, call: Call = createApi()): Promise<ChangesRead> {
   try {
@@ -21,9 +22,14 @@ export async function readChanges(documentId: string, call: Call = createApi()):
   }
 }
 
-export async function markChangesReviewed(documentId: string, call: Call = createApi()): Promise<ReviewMark> {
+/** Marks the revision the teacher saw. Only a 404 falls back to the older route, which has no body and marks
+ *  the current revision: that is a server without the new route, and a work the caller may not review is a 404
+ *  there too. Any other refusal is final: sent again without the revision, it could mark one nobody has seen. */
+export async function markChangesReviewed(documentId: string, seenRevision: number, call: Call = createApi()): Promise<ReviewMark> {
   try {
-    const answer = await call(REVIEW_ROUTE, { params: { documentId }, query: undefined, body: undefined });
+    const params = { documentId };
+    const seen = await call(SEEN_REVIEW_ROUTE, { params, query: undefined, body: { reviewedRevision: seenRevision } });
+    const answer = !seen.ok && seen.status === 404 ? await call(REVIEW_ROUTE, { params, query: undefined, body: undefined }) : seen;
     if (answer.ok) return { kind: "marked", reviewedRevision: answer.body.reviewedRevision, reviewedAt: answer.body.reviewedAt };
     if (answer.status === 401) return { kind: "signedOut" };
     // A refused request (4xx) was not recorded; a 5xx or no answer leaves it unknown.
@@ -54,7 +60,7 @@ export function changesPortFor(
     ? (documentId: string) => readStructuredChanges(documentId, call())
     : (documentId: string) => readChanges(documentId, call());
   if (!hasRoute(REVIEW_ROUTE)) return { read };
-  return { read, markReviewed: (documentId) => markChangesReviewed(documentId, call()) };
+  return { read, markReviewed: (documentId, seenRevision) => markChangesReviewed(documentId, seenRevision, call()) };
 }
 
 export const changesPort: ChangesPort = changesPortFor();
