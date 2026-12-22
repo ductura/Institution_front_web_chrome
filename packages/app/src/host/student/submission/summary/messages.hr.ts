@@ -132,6 +132,8 @@ export const summaryText = {
       pasted_known: "Zalijepljeno, izvor poznat",
       pasted_unknown: "Zalijepljeno, izvor nepoznat",
     },
+    /** A range entered without a key (`unknownInput`), e.g. dictated text. */
+    unknownInput: "Uneseno bez tipkanja",
   },
 } as const;
 

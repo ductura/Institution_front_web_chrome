@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { fromBase64Url, toBase64Url } from "./encode";
+import { securityKeyMessages } from "./messages.hr";
 import { confirmWithKey, registerKey, type Credentials } from "./read";
 
 const baseUrl = "https://ductura.example.invalid";
@@ -41,6 +42,17 @@ describe("registracija ključa", () => {
     expect(seen[1]?.body).toEqual({ credentialId: toBase64Url(bytes(1, 2, 3)), clientDataJSON: toBase64Url(bytes(4, 5)), authenticatorData: toBase64Url(bytes(6, 7)) });
   });
 
+  it("dijalog preglednika dobiva ime računa iz teksta stranice, bez uloge i osobnih podataka", async () => {
+    const { fetchImpl } = server(Response.json(registration));
+    const store = credentials();
+    await registerKey({ baseUrl, fetchImpl, credentials: store });
+    const options = (store.create as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as { publicKey: PublicKeyCredentialCreationOptions };
+    const { id, ...shown } = options.publicKey.user;
+    expect(shown).toEqual({ name: "Vaš račun", displayName: "Vaš račun" });
+    expect(securityKeyMessages.registerBody).toContain("s vašim računom");
+    expect(id).toEqual(fromBase64Url(handle));
+  });
+
   it("bez podrške preglednika ne zove poslužitelj", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const none = vi.spyOn(globalThis, "navigator", "get").mockReturnValue({} as Navigator);
@@ -57,9 +69,10 @@ describe("registracija ključa", () => {
   });
 
   it.each([
-    [401, "denied"], [403, "denied"], [409, "already"], [422, "rejected"], [503, "unavailable"],
-  ] as const)("odgovor %s na završetku je '%s', a ne uspjeh", async (status, kind) => {
-    const { fetchImpl } = server(Response.json(registration), Response.json({ code: "x" }, { status }));
+    [401, "unauthorized", "signed-out"], [403, "forbidden", "forbidden"], [403, "origin_mismatch", "refused"], [403, "x", "refused"],
+    [409, "conflict", "already"], [422, "invalid_input", "rejected"], [503, "unavailable", "unavailable"],
+  ] as const)("odgovor %s %s na završetku je '%s', a ne uspjeh", async (status, code, kind) => {
+    const { fetchImpl } = server(Response.json(registration), Response.json({ code }, { status }));
     await expect(registerKey({ baseUrl, fetchImpl, credentials: credentials() })).resolves.toEqual({ kind });
   });
 
@@ -95,8 +108,18 @@ describe("potvrda ključem", () => {
     await expect(run(Response.json({ code: "ceremony_invalid" }, { status: 400 }))).resolves.toEqual({ kind: "rejected" });
   });
 
-  it("bez prijavljene sesije (401) je 'denied'", async () => {
-    const { fetchImpl } = server(Response.json({ code: "unauthorized" }, { status: 401 }));
-    await expect(confirmWithKey({ baseUrl, fetchImpl, credentials: credentials() })).resolves.toEqual({ kind: "denied" });
+  it.each([
+    [401, "unauthorized", "signed-out"], [403, "origin_missing", "refused"], [403, "cross_site", "refused"],
+  ] as const)("odgovor %s %s na izazov je '%s' i ne otvara dijalog preglednika", async (status, code, kind) => {
+    const { fetchImpl, seen } = server(Response.json({ code }, { status }));
+    const store = credentials();
+    await expect(confirmWithKey({ baseUrl, fetchImpl, credentials: store })).resolves.toEqual({ kind });
+    expect(store.get).not.toHaveBeenCalled();
+    expect(seen).toHaveLength(1);
+  });
+
+  it("403 za tuđi ili opozvan ključ je 'forbidden', a ne odjavljena sesija", async () => {
+    const { fetchImpl } = server(Response.json(assertion([toBase64Url(bytes(1, 2, 3))])), Response.json({ code: "forbidden" }, { status: 403 }));
+    await expect(confirmWithKey({ baseUrl, fetchImpl, credentials: credentials() })).resolves.toEqual({ kind: "forbidden" });
   });
 });

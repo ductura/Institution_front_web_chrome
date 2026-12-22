@@ -3,7 +3,7 @@ import { Schema } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms.ts";
-import { lengthNotice, lengthPlaces, submittedNotices } from "./word-range";
+import { countedWords, lengthNotice, lengthPlaces, submittedNotices } from "./word-range";
 
 const plain = (text: string | undefined) => text?.replace(/\u00a0/g, " ");
 
@@ -40,7 +40,10 @@ describe("lengthPlaces", () => {
   const schema = new Schema({
     nodes: {
       doc: { content: "block*" }, text: { group: "inline" },
-      paragraph: { group: "block", content: "inline*" }, heading: { group: "block", content: "inline*" },
+      paragraph: { group: "block", content: "inline*" },
+      heading: { group: "block", content: "inline*", attrs: { level: { default: 1 } } },
+      codeBlock: { group: "block", content: "text*" }, table: { group: "block", content: "paragraph+" },
+      box: { group: "block", content: "paragraph+" }, atom: { group: "inline", inline: true },
     },
   });
   const block = (type: string, text: string) => schema.node(type, null, text ? [schema.text(text)] : []);
@@ -57,6 +60,57 @@ describe("lengthPlaces", () => {
     expect(at(doc, low)).toBe("Kraj.");
     expect(doc.resolve(low).parentOffset).toBe("Kraj.".length);
     expect(at(doc, high)).toBe("2. Razrada");
+  });
+
+  const heading = (level: number, text: string) => schema.node("heading", { level }, [schema.text(text)]);
+  const long = "Ogledni zapis s mnogo riječi koje ne pripadaju tekstu samoga oglednog rada i zato se ne broje.";
+
+  it.each(["Literatura", "5. Prilozi", "Prilog 1: Upitnik"])("subheadings under %s stay behind the text", (title) => {
+    const doc = schema.node("doc", null, [
+      heading(1, "1. Uvod"), block("paragraph", "Kratak uvod."),
+      heading(1, title), heading(2, "Mrežni izvori"), block("paragraph", long), heading(3, "Ostalo"), block("paragraph", long),
+    ]);
+    const { low, high } = lengthPlaces(doc);
+    expect(at(doc, low)).toBe("Kratak uvod.");
+    expect(at(doc, high)).toBe("1. Uvod");
+  });
+
+  it("appendices and the summary after the literature are not where the text ends", () => {
+    const doc = schema.node("doc", null, [
+      heading(1, "Zaključak"), block("paragraph", "Kraj."),
+      heading(1, "Literatura"), block("paragraph", long), heading(1, "Prilozi"), block("paragraph", long),
+      heading(1, "Sažetak"), block("paragraph", long),
+    ]);
+    expect(at(doc, lengthPlaces(doc).low)).toBe("Kraj.");
+  });
+
+  it("a subsection about sources ends at the next heading of its level", () => {
+    const doc = schema.node("doc", null, [
+      heading(1, "Metoda"), heading(2, "2.1. Izvori"), block("paragraph", "Popis."),
+      heading(2, "2.2. Postupak"), block("paragraph", "Opis postupka."),
+      heading(1, "Rezultati"), block("paragraph", "Nalaz."),
+    ]);
+    expect(at(doc, lengthPlaces(doc).low)).toBe("Nalaz.");
+  });
+
+  it("code and tables carry no words and are not where the text is added", () => {
+    const cell = schema.node("table", null, [block("paragraph", long)]);
+    const doc = schema.node("doc", null, [
+      heading(1, "Uvod"), block("paragraph", "Dvije riječi."),
+      heading(1, "Kod"), block("paragraph", "Primjer."), cell, block("codeBlock", long),
+    ]);
+    const { low, high } = lengthPlaces(doc);
+    expect(at(doc, low)).toBe("Primjer.");
+    expect(at(doc, high)).toBe("Uvod");
+    expect(countedWords(doc)).toBe(5);
+  });
+
+  it("counts a box and splits words at an inline atom", () => {
+    const doc = schema.node("doc", null, [
+      schema.node("box", null, [block("paragraph", "u okviru")]),
+      schema.node("paragraph", null, [schema.text("Prva"), schema.node("atom"), schema.text("riječ")]),
+    ]);
+    expect(countedWords(doc)).toBe(4);
   });
 
   it("an empty work leads to its first position", () => {

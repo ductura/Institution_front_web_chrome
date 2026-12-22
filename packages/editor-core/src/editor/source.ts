@@ -23,6 +23,9 @@
  * - `recordWithSource` closes the recorder's open event before and after a
  *   paste, cut or drop, so each is an event of its own and two pastes are
  *   never one (I4); the recorder's API stays as it is.
+ * - A dictated phrase (`asDictation`, DIKTAT-GOVOR-WEB-LOGIKA) is `keyless-input`
+ *   without a DOM event: our own server recognised the student's speech and the
+ *   toolbar wrote it. It is input without a key, never a paste.
  * - A find and replace (`asFindReplace`, DAN-507) is `unattributed` and an
  *   event of its own in the same way.
  */
@@ -91,6 +94,23 @@ export function asFindReplace<T extends Transaction>(tr: T): T {
 
 export function isFindReplaceTransaction(tr: Transaction): boolean {
   return findReplaces.has(tr);
+}
+
+const dictations = new WeakSet<Transaction>();
+
+/**
+ * Marks the one transaction that writes a dictated phrase (DIKTAT-GOVOR-WEB-LOGIKA; owner, 22. 12. 2026.: dictated
+ * text stays marked as input without a key). `evidence-segment-v2` names dictation as `keyless-input`; a dictation of
+ * the keyboard or the system reaches the same source by its `beforeinput`, ours has none. Only
+ * `insertDictatedPhrase` declares it.
+ */
+export function asDictation<T extends Transaction>(tr: T): T {
+  dictations.add(tr);
+  return tr;
+}
+
+export function isDictation(tr: Transaction): boolean {
+  return dictations.has(tr);
 }
 
 const isFindReplace = (transactions: readonly Transaction[]) => transactions.some(isFindReplaceTransaction);
@@ -489,6 +509,8 @@ export function sourceOfChange(
   if (uiEvent === undefined && transactions.some(isCitationForm)) return "citation-form";
   // 2 and 3. A paste, cut or drop counts only with a trusted event of its kind.
   if (uiEvent !== undefined) return observation.clipboard === uiEvent ? uiEvent : "unattributed";
+  // 3b. A dictated phrase: input without a key, whatever else the task saw.
+  if (transactions.some(isDictation)) return "keyless-input";
   // 4. Spelling or autocorrect of the browser.
   if (observation.replacement) return "system-replacement";
   // 5. A key typed or handled by the keymap.
