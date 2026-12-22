@@ -49,7 +49,7 @@
 :global(:root[data-editor-look]) .field { margin-bottom: 14px; }
 :global(:root[data-editor-look]) .field > span { font-size: .87rem; font-weight: 550; margin-bottom: 7px; }
 :global(:root[data-editor-look]) .check { display: flex; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; }
-:global(:root[data-editor-look]) .infoBox { margin: 10px 0 14px; padding: 15px 16px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; }
+:global(:root[data-editor-look]) .infoBox { margin: 10px 0 14px; padding: 4px 0 14px; border-block-end: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 0; }
 :global(:root[data-editor-look]) .infoBox p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
 :global(:root[data-editor-look]) .entry {
   width: 100%; text-decoration: none; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px;
