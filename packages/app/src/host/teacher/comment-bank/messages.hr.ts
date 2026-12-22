@@ -40,6 +40,7 @@ export const commentBankMessages = {
   shareNotTaught: "Unos možete podijeliti samo s kolegijem koji predajete.",
   shareCoursesUnavailable: "Popis vaših kolegija trenutačno nije dostupan. Pokušajte ponovno kasnije.",
   sharedWith: (course: string | null) => (course === null ? "Podijeljeno s kolegijem" : `Podijeljeno s kolegijem ${course}`),
+  sharedNotTaught: "Podijeljeno s kolegijem koji više ne predajete",
   fromColleague: (course: string | null) => (course === null ? "Unos drugog nastavnika" : `Unos drugog nastavnika, kolegij ${course}`),
   kindFilter: "Vrsta komentara",
   allKinds: "Sve vrste",

@@ -149,7 +149,9 @@ test("an entry already gone on the server leaves the list without it", async ({ 
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   // The client answers a 404 on remove as it does any answer the entry is gone by; the list ends without it either way.
   await expect(page.getByTestId("banka-unos")).toHaveCount(1);
-  await expect(page.getByText("Navedite izvor")).toHaveCount(0);
+  await expect(page.getByTestId("banka-tekst").filter({ hasText: "Navedite izvor" })).toHaveCount(0);
+  // The message names the entry that is gone.
+  await expect(page.getByRole("alert").filter({ hasText: "više ne postoji u vašoj banci" })).toContainText("Navedite izvor");
 });
 
 test("a failed read says unavailable with a retry button, never an empty bank", async ({ page }) => {
@@ -232,6 +234,52 @@ test("a course the server refuses is said at the choice of course and nothing is
 const settled = (row: Locator) => row.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 
 for (const width of [1440, 400]) {
+  test(`a sharing that fails is said in the row it belongs to, far down the list, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const entries = Array.from({ length: 25 }, (_, i): Entry => ({ id: id(50 + i), kind: "sugg", text: `Ogledni unos broj ${i + 1}.`, label: null, createdAt: "2026-11-01T10:00:00.000Z" }));
+    const held = await teacher(page, { ...SHARING, entries });
+    let down = true;
+    await page.route("**/api/v1/teacher/comment-bank/*", (route) => (down ? route.fulfill(json({ error: "unavailable" }, 503)) : route.fallback()));
+    await page.goto("/aplikacija/nastavnik/banka-komentara");
+    const last = page.getByTestId("banka-unos").filter({ hasText: "Ogledni unos broj 25." });
+    await last.getByRole("button", { name: "Podijeli s kolegijem: Ogledni unos broj 25." }).click();
+    const choice = last.getByLabel("Kolegij", { exact: true });
+    await choice.selectOption(COURSE.taught);
+    await last.getByRole("button", { name: "Podijeli", exact: true }).click();
+    const message = last.getByRole("alert");
+    await expect(message).toHaveText("Nije poznato je li promjena spremljena na poslužitelju. Osvježite stranicu pa provjerite je li unos podijeljen.");
+    await expect(message).toBeInViewport({ ratio: 1 });
+    await expect(choice).toBeFocused();
+    await settled(last);
+    expect(await axe(page)).toEqual([]);
+    expect(held.find((e) => e.id === id(74))?.sharedCourseId ?? null).toBeNull();
+
+    down = false;
+    await last.getByRole("button", { name: "Podijeli", exact: true }).click();
+    await expect(last).toContainText("odijeljeno s kolegijem Ogledna metodologija");
+    await expect(last.getByRole("button", { name: /^Prestani dijeliti/ })).toBeFocused();
+
+    // Gone on the server: said, and read on, at the row that took its place.
+    held.splice(held.findIndex((e) => e.id === id(74)), 1);
+    await last.getByRole("button", { name: /^Prestani dijeliti/ }).click();
+    const before = page.getByTestId("banka-unos").filter({ hasText: "Ogledni unos broj 24." });
+    await expect(before.getByRole("alert")).toContainText("više ne postoji u vašoj banci");
+    await expect(before.getByTestId("banka-tekst")).toBeFocused();
+    await settled(before);
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
+test("the first entry of an empty bank can be shared without a reload", async ({ page }) => {
+  await teacher(page, { ...SHARING, entries: [] });
+  await page.goto("/aplikacija/nastavnik/banka-komentara");
+  await page.getByRole("button", { name: "Novi unos" }).click();
+  await page.getByTestId("banka-obrazac").getByRole("textbox").first().fill("Prvi ogledni unos.");
+  await page.getByRole("button", { name: "Zabilježi unos" }).click();
+  await expect(page.getByRole("button", { name: "Podijeli s kolegijem: Prvi ogledni unos." })).toBeVisible();
+});
+
+for (const width of [1440, 400]) {
   test(`the row's further actions open under their button and push the next row, with motion on, ${width} px`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width, height: 900 });
@@ -243,6 +291,8 @@ for (const width of [1440, 400]) {
       const more = row.getByRole("button", { name: /^Više/ });
       const actions = row.getByRole("group", { name: /^Više/ });
       await expect(actions).toHaveCount(0);
+      // The page comes in with motion of its own: the places to compare with are read once it rests.
+      await settled(page.locator("body"));
       const before = (await row.boundingBox())!;
       const line = (await row.getByTestId("banka-tekst").boundingBox())!;
       await more.click();

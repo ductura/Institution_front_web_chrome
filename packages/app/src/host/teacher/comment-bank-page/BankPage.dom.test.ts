@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import { FAKE_BANK, fakeCommentBankPort } from "../comment-bank/fake-port";
 import { commentBankMessages } from "../comment-bank/messages.hr";
-import type { BankEntry, CommentBankPort } from "../comment-bank/model";
+import { entryStart, type BankEntry, type CommentBankPort } from "../comment-bank/model";
 import BankPage from "./BankPage";
 import { bankPageMessages as t } from "./messages.hr";
 
@@ -54,7 +54,7 @@ describe("BankPage", () => {
     const more = button(row, t.more)!;
     const panel = document.getElementById(more.getAttribute("aria-controls")!)!;
     expect(row.contains(panel)).toBe(true);
-    expect(more.getAttribute("aria-label")).toBe(t.moreFor(FAKE_BANK[0]!.body));
+    expect(more.getAttribute("aria-label")).toBe(t.moreFor(entryStart(FAKE_BANK[0]!.body)));
     expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(panel.closest("[inert]")).not.toBeNull();
     await act(async () => { more.focus(); more.click(); });
@@ -177,7 +177,10 @@ describe("BankPage", () => {
     await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
     await click(button(document.body, t.confirmRemove));
     expect(rows(host)).toHaveLength(2);
-    expect(host.querySelector('[data-testid="banka-poruka"]')?.textContent).toBe(t.stale);
+    // Said, and read out, at the row that took its place.
+    const next = host.querySelectorAll('[data-testid="banka-unos"]')[0]!;
+    expect(next.querySelector('[data-testid="banka-poruka"]')?.textContent).toBe(t.goneFor(entryStart(FAKE_BANK[0]!.body)));
+    expect(document.activeElement?.textContent).toBe(gone[0]!.body);
   });
   it("a remove the server did not confirm leaves the entry listed", async () => {
     const host = await mount({ ...fakeCommentBankPort(), remove: async () => ({ kind: "unknown" }) });

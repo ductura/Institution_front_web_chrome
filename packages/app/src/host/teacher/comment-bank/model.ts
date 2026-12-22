@@ -45,6 +45,18 @@ export const isMine = (entry: BankEntry): boolean => entry.mine !== false;
 /** Sharing is offered only when the server answers with it; an older server knows nothing of it. */
 export const bankOffersSharing = (entries: readonly BankEntry[]): boolean => entries.some((entry) => entry.sharedCourseId !== undefined);
 
+const START_MAX = 40;
+
+/** The start of an entry's text, cut at a word: enough to tell its buttons and messages from the other rows'. */
+export function entryStart(body: string): string {
+  const line = body.trim().replace(/\s+/g, " ");
+  const letters = [...line];
+  if (letters.length <= START_MAX) return line;
+  const cut = letters.slice(0, START_MAX + 1).join("");
+  const word = cut.lastIndexOf(" ");
+  return `${(word > 0 ? cut.slice(0, word) : letters.slice(0, START_MAX).join("")).replace(/[\s.,;:!?]+$/, "")}…`;
+}
+
 /** A course the teacher teaches, as the choice of whom to share an entry with. */
 export type ShareCourse = { readonly id: string; readonly label: string };
 export type ShareCoursesRead =

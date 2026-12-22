@@ -7,11 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import BankPage from "../comment-bank-page/BankPage";
 import { bankPageMessages as page } from "../comment-bank-page/messages.hr";
+import { bankHasRoom } from "../comment-bank-page/model";
 import BankPicker from "./BankPicker";
 import CommentBank from "./CommentBank";
 import { fakeCommentBankPort, fakeDraftCommentsPort } from "./fake-port";
 import { commentBankMessages as t } from "./messages.hr";
-import type { BankEntry, BankInput, CommentBankPort, DraftAnchor, ShareCoursesRead } from "./model";
+import { entryStart, type BankEntry, type BankInput, type CommentBankPort, type DraftAnchor, type ShareCoursesRead } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ||= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -198,6 +199,209 @@ describe("sharing on the bank page", () => {
     await click(pageRow(SHARED.body), t.shareStop);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ sharedCourseId: null });
+  });
+});
+
+/** The fake answers without sharing; a server that knows it names it on every entry. */
+const naming = (port: CommentBankPort): CommentBankPort => ({
+  ...port,
+  read: async () => {
+    const answer = await port.read();
+    return answer.kind === "ready" ? { kind: "ready", entries: answer.entries.map((e) => ({ sharedCourseId: null, mine: true, ...e })) } : answer;
+  },
+});
+const alertIn = (scope: ParentNode) => scope.querySelector('[role="alert"][data-testid="banka-poruka"]')?.textContent;
+const focusedIn = (body: string) => (pageRow(body).contains(document.activeElement) ? document.activeElement?.textContent : null);
+
+describe("what the bank page says about a failed sharing, and where", () => {
+  const many = [OWN, ...Array.from({ length: 24 }, (_, i): BankEntry => ({ ...base, id: `m${i}`, body: `Ogledni unos ${i + 1}.`, sharedCourseId: null, mine: true }))];
+  const LAST = many[24]!;
+
+  it.each([["rejected", undefined], ["unknown", page.unknownShare]] as const)("says a %s sharing in the row itself and keeps the choice", async (kind, said) => {
+    await showPage({ ...bank(many).port, update: async () => ({ kind }) });
+    await click(pageRow(LAST.body), t.share);
+    await choose("k1");
+    await click(pageRow(LAST.body), t.shareConfirm);
+    expect(alertIn(pageRow(LAST.body))).toBeTruthy();
+    if (said) expect(alertIn(pageRow(LAST.body))).toBe(said);
+    expect(alertIn(pageRow(LAST.body))).not.toContain("skic");
+    expect(document.body.querySelectorAll('[data-testid="banka-poruka"]')).toHaveLength(1);
+    expect(share()!.value).toBe("k1");
+    expect(document.activeElement).toBe(share());
+  });
+
+  it("says a failed stop in the row and returns to its button", async () => {
+    await showPage({ ...bank([OWN, SHARED]).port, update: async () => ({ kind: "unknown" }) });
+    await click(pageRow(SHARED.body), t.shareStop);
+    expect(alertIn(pageRow(SHARED.body))).toBe(page.unknownShare);
+    expect(focusedIn(SHARED.body)).toBe(t.shareStop);
+  });
+
+  it("says it above the list when the search hides the row", async () => {
+    await showPage({ ...bank([OTHERS, SHARED]).port, update: async () => ({ kind: "unknown" }) });
+    await click(pageRow(SHARED.body), t.shareStop);
+    const search = document.body.querySelector<HTMLInputElement>('input[type="search"], input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, OTHERS.body);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.body.querySelectorAll('[data-testid="banka-unos"]')).toHaveLength(1);
+    expect(alertIn(pageRow(OTHERS.body))).toBeUndefined();
+    expect(alertIn(document.body)).toBe(page.unknownShare);
+  });
+
+  it("says an entry that is gone at the next row, and at the title when none is left", async () => {
+    await showPage({ ...bank([OWN, SHARED]).port, update: async () => ({ kind: "gone" }) });
+    await click(pageRow(SHARED.body), t.shareStop);
+    expect(alertIn(pageRow(OWN.body))).toBe(page.goneFor(entryStart(SHARED.body)));
+    expect(focusedIn(OWN.body)).toBe(OWN.body);
+    await click(pageRow(OWN.body), t.share);
+    await choose("k1");
+    await click(pageRow(OWN.body), t.shareConfirm);
+    expect(alertIn(document.body)).toBe(page.goneFor(entryStart(OWN.body)));
+    expect(document.activeElement?.tagName).toBe("H1");
+  });
+});
+
+describe("the first entry of an empty bank", () => {
+  const addFirst = async () => { await click(document.body, page.add); await write("Prvi unos."); await click(document.body, page.saveEntry); };
+
+  it("can be shared at once when the server's next answer names sharing", async () => {
+    await showPage(naming(bank([]).port));
+    expect(document.body.textContent).toContain(page.lead);
+    await addFirst();
+    expect(buttons(pageRow("Prvi unos."), t.share)).toHaveLength(1);
+    expect(document.body.textContent).toContain(page.leadSharing);
+  });
+
+  it("offers no sharing when the next answer does not name it", async () => {
+    const { port, asked } = bank([]);
+    await showPage(port);
+    await addFirst();
+    expect(buttons(pageRow("Prvi unos."), t.share)).toHaveLength(0);
+    expect(document.body.textContent).toContain(page.lead);
+    expect(asked.courses).toBe(0);
+  });
+
+  it("keeps the saved entry when the second read fails", async () => {
+    const { port } = bank([]);
+    let reads = 0;
+    await showPage({ ...port, read: async () => (reads++ === 0 ? port.read() : { kind: "unavailable" }) });
+    await addFirst();
+    expect(pageRow("Prvi unos.")).toBeTruthy();
+    expect(reads).toBe(2);
+  });
+});
+
+describe("where the focus goes on the bank page", () => {
+  it("returns to the sharing button of the row after cancel, share and stop", async () => {
+    await showPage(bank([OWN, SHARED]).port);
+    await click(pageRow(OWN.body), t.share);
+    await click(pageRow(OWN.body), t.cancel);
+    expect(focusedIn(OWN.body)).toBe(t.share);
+    await click(pageRow(OWN.body), t.share);
+    await choose("k1");
+    await click(pageRow(OWN.body), t.shareConfirm);
+    expect(focusedIn(OWN.body)).toBe(t.shareStop);
+    await click(pageRow(OWN.body), t.shareStop);
+    expect(focusedIn(OWN.body)).toBe(t.share);
+  });
+
+  it("goes to the row after an edit is saved or given up", async () => {
+    await showPage(bank([OWN, SHARED]).port);
+    await chooseInMenu(SHARED.body, page.edit);
+    await click(pageRow(SHARED.body), page.cancel);
+    expect(focusedIn(SHARED.body)).toBe(SHARED.body);
+    await chooseInMenu(SHARED.body, page.edit);
+    await write("Izmijenjeni unos.");
+    await click(document.body, page.saveEntry);
+    expect(focusedIn("Izmijenjeni unos.")).toBe("Izmijenjeni unos.");
+  });
+
+  it("goes to the neighbour after a removal, and to the title after the last one", async () => {
+    await showPage(bank([OWN, SHARED]).port);
+    await chooseInMenu(SHARED.body, page.remove);
+    await click(document.body, page.confirmRemove);
+    expect(focusedIn(OWN.body)).toBe(OWN.body);
+    await chooseInMenu(OWN.body, page.remove);
+    await click(document.body, page.confirmRemove);
+    expect(document.activeElement?.tagName).toBe("H1");
+  });
+});
+
+describe("one write at a time, and nothing left from the last one", () => {
+  it("sends one change for two clicks before the buttons re-render", async () => {
+    const { port, sent } = bank([SHARED]);
+    await showPage(port);
+    const [stop] = buttons(pageRow(SHARED.body), t.shareStop);
+    await act(async () => { stop!.click(); stop!.click(); });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("drops the refused course when the same course is sent again", async () => {
+    let answer: (value: { kind: "unknown" }) => void = () => undefined;
+    let calls = 0;
+    await showPage({ ...bank([OWN]).port, update: () => (calls++ === 0 ? Promise.resolve({ kind: "courseNotTaught" }) : new Promise((done) => { answer = done; })) });
+    await click(pageRow(OWN.body), t.share);
+    await choose("k2");
+    await click(pageRow(OWN.body), t.shareConfirm);
+    expect(share()!.getAttribute("aria-invalid")).toBe("true");
+    await click(pageRow(OWN.body), t.shareConfirm);
+    expect(calls).toBe(2);
+    expect(share()!.hasAttribute("aria-invalid")).toBe(false);
+    await act(async () => { answer({ kind: "unknown" }); });
+    expect(share()!.hasAttribute("aria-invalid")).toBe(false);
+    expect(alertIn(pageRow(OWN.body))).toBe(page.unknownShare);
+  });
+
+  it("counts only the teacher's own entries towards the limit", async () => {
+    const own = (n: number) => Array.from({ length: n }, (_, i): BankEntry => ({ ...base, id: `p${i}`, body: `Ogledni unos ${i}.`, sharedCourseId: null, mine: true }));
+    const others = Array.from({ length: 5 }, (_, i): BankEntry => ({ ...OTHERS, id: `t${i}` }));
+    expect(bankHasRoom([...own(199), ...others])).toBe(true);
+    expect(bankHasRoom([...own(200), ...others])).toBe(false);
+    await showPage(bank([...own(199), OTHERS]).port);
+    expect(buttons(document.body, page.add)).toHaveLength(1);
+    expect(document.body.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("199 od 200");
+  });
+});
+
+describe("the courses and the names", () => {
+  it("reads the courses again when a choice opens, and keeps the earlier list if that fails", async () => {
+    const { port } = bank([OWN]);
+    const answers: ShareCoursesRead[] = [{ kind: "unavailable" }, COURSES, { kind: "unavailable" }];
+    let asked = 0;
+    await showPage({ ...port, courses: async () => answers[asked++]! });
+    expect(asked).toBe(1);
+    await click(pageRow(OWN.body), t.share);
+    expect(asked).toBe(2);
+    expect(share()!.options).toHaveLength(3);
+    await click(pageRow(OWN.body), t.cancel);
+    await click(pageRow(OWN.body), t.share);
+    expect(asked).toBe(3);
+    expect(share()!.options).toHaveLength(3);
+  });
+
+  it("says that a course is no longer taught only when the courses were read", async () => {
+    const left: BankEntry = { ...SHARED, sharedCourseId: "k9" };
+    await showPage(bank([left]).port);
+    expect(pageRow(left.body).textContent).toContain(inLine(t.sharedNotTaught));
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    await showPage(bank([left], { kind: "unavailable" }).port);
+    expect(pageRow(left.body).textContent).not.toContain(inLine(t.sharedNotTaught));
+  });
+
+  it("names the row's actions with the start of its text", async () => {
+    const long = "Navedite izvor ove tvrdnje, i to s brojem stranice na kojoj se ona nalazi.";
+    await showPage(bank([{ ...OWN, body: long }, SHARED]).port);
+    const start = entryStart(long);
+    expect(start.length).toBeLessThanOrEqual(41);
+    expect(long.startsWith(start.slice(0, -1))).toBe(true);
+    expect(start.endsWith("…")).toBe(true);
+    const name = (body: string, label: string) => buttons(pageRow(body), label)[0]!.getAttribute("aria-label");
+    expect(name(long, page.more)).toBe(page.moreFor(start));
+    expect(name(long, t.share)).toBe(`${t.share}: ${start}`);
+    expect(name(SHARED.body, t.shareStop)).toBe(`${t.shareStop}: ${SHARED.body}`);
   });
 });
 
