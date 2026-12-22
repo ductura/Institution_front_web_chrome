@@ -6,6 +6,7 @@
 import type { Editor } from "@tiptap/core";
 
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { editorShortcutsOn } from "@/components/editor/commands/shortcut-settings";
 
 import { askComment } from "../comments/ask-comment";
 import { keyAction } from "./toolbar-keys";
@@ -26,7 +27,7 @@ function selectionIsEmpty(editor: Editor): boolean {
 
 /** Answers the key on `editor`'s text; true when it was the comment key. `say` tells a missing selection. */
 export function commentKey(editor: Editor, event: KeyboardEvent, say: () => void, target: EventTarget = document, mac = IS_MAC): boolean {
-  if (keyAction(event, mac) !== "comment") return false;
+  if (keyAction(event, mac) !== "comment" || !editorShortcutsOn()) return false;
   event.preventDefault();
   if (selectionIsEmpty(editor)) { say(); return true; }
   requestPanel("comments", target);

@@ -1,7 +1,7 @@
 "use client";
 
-// ED-OGL-7: the voice choice of reading aloud, in the sample's dialog layout ("Glas", then a note). The voices are those the
-// browser offers (the Croatian ones when it has any); the choice is kept in this browser and used by the next reading.
+// ED-OGL-7: the voice choice of reading aloud, in the sample's dialog layout ("Glas", then a note). The voices are the
+// device's own Croatian ones (never a network voice); the choice is kept in this browser and used by the next reading.
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { OglButton, OglEntry, OglField, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
@@ -53,7 +53,7 @@ export function ReadAloudDialog({ open, onClose, host, editor = null }: { open: 
   return (
     <OglModal title={t.voice.dialogTitle} onClose={onClose}>
       {voices.length === 0 ? (
-        <OglNote>{t.voice.noVoices}</OglNote>
+        <OglNote>{t.status.noVoice}</OglNote>
       ) : (
         <>
           {ed && on ? (
