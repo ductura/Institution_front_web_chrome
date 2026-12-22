@@ -45,7 +45,7 @@ import { removesContent } from "../document/forensics/replay/edit-steps-v1-rules
 import { removesContentV4 } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchemaVersion } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
-import { writtenSteps } from "./capture-rewrite";
+import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
 import type { PasteClaim } from "./paste-claim";
 import { computeInThread, replayerFor, type DocumentDigest, type EvidenceCompute } from "./evidence-compute";
@@ -248,8 +248,9 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
     doc = next;
     steps.push(json as JcsJsonValue);
   };
-  for (const step of change.steps) {
-    if (nodeIdFixesOf(step) !== null) continue;
+  const own = change.steps.filter((step) => nodeIdFixesOf(step) === null);
+  for (let index = 0; index < own.length; index++) {
+    const step = own[index]!;
     const json = step.toJSON() as Record<string, unknown>;
     if (version >= 4 && json.stepType === "docAttr" && json.attr === "cover") {
       const written = await coverStep(doc.attrs.cover, json.value);
@@ -266,19 +267,29 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
       doc = next;
       continue;
     }
-    let written: Record<string, unknown>[];
+    const next = version >= 4 ? own[index + 1] : undefined;
+    let taken: Record<string, unknown>[] | null = null;
     try {
-      written = writtenSteps(doc, json);
+      taken = next === undefined ? null : lastBlockSteps(doc, json, next.toJSON() as Record<string, unknown>, change.after.lastChild?.attrs.nodeId);
     } catch {
       throw new CaptureError("unsupported_step");
     }
-    for (const json of written) {
-      const { stepType, from, to, structure } = json;
-      if (stepType === "replace" && typeof from === "number" && typeof to === "number" && from < to && structure !== true) {
-        if ((version >= 4 ? removesContentV4 : removesContent)(doc, from, to)) json.removedSha256 = await removedSliceSha256(doc, from, to);
-        else json.structure = true;
+    if (taken !== null) index += 1;
+    for (const editorStep of taken ?? [json]) {
+      let written: Record<string, unknown>[];
+      try {
+        written = writtenSteps(doc, editorStep);
+      } catch {
+        throw new CaptureError("unsupported_step");
       }
-      apply(json);
+      for (const json of written) {
+        const { stepType, from, to, structure } = json;
+        if (stepType === "replace" && typeof from === "number" && typeof to === "number" && from < to && structure !== true) {
+          if ((version >= 4 ? removesContentV4 : removesContent)(doc, from, to)) json.removedSha256 = await removedSliceSha256(doc, from, to);
+          else json.structure = true;
+        }
+        apply(json);
+      }
     }
   }
   if (doc.childCount !== change.after.childCount) throw new CaptureError("unsupported_step");
