@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
 import styles from "./Home.module.css";
-import { CODE_MAX } from "../enrol/code";
+import { CODE_MAX } from "../../shared/enrol-code";
 import { homeText as t } from "./messages.hr";
 import { enrollRoute } from "./model";
 

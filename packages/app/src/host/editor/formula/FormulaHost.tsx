@@ -112,7 +112,7 @@ export function useFormulaHost(
   };
 
   const dialog = session
-    ? <FormulaDialog open kind={session.kind} initialTex={session.tex} onConfirm={confirm}
+    ? <FormulaDialog open kind={session.kind} initialTex={session.tex} canChoosePlace={session.pos === null} onConfirm={confirm}
         onClose={() => { setSession(null); editor?.commands.focus(); }} />
     : null;
   return { availability, open, chem, openChem, dialog };

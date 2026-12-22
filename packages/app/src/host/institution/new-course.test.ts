@@ -88,16 +88,16 @@ describe("createCourse", () => {
     expect(await createCourse({ ...OK, name: "" })).toEqual({ kind: "invalid", errors: { name: "nameRequired" } });
     expect(fetch).not.toHaveBeenCalled();
   });
-  it.each([[401, "unauthorized", "unauthorized"], [403, "forbidden", "forbidden"], [409, "conflict", "conflict"], [422, "invalid", "invalid_input"], [400, "invalid", "invalid_json"], [503, "unavailable", "unavailable"]] as const)("answers %i as %s", async (status, kind, code) => {
+  it.each([[401, "unauthorized", "unauthorized"], [403, "forbidden", "forbidden"], [409, "conflict", "conflict"], [422, "invalid", "invalid_input"], [400, "invalid", "invalid_json"], [503, "unconfirmed", "unavailable"]] as const)("answers %i as %s", async (status, kind, code) => {
     stub(status, { error: code, code, messageKey: `errors.${code}`, status });
     expect((await createCourse(OK)).kind).toBe(kind);
   });
   it("does not call an answer created that does not name the course", async () => {
     stub(200, { id: "no", groups: [] });
-    expect((await createCourse(OK)).kind).toBe("unavailable");
+    expect((await createCourse(OK)).kind).toBe("unconfirmed");
   });
-  it("is unavailable when the request fails", async () => {
+  it("is unconfirmed when the request fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    expect((await createCourse(OK)).kind).toBe("unavailable");
+    expect((await createCourse(OK)).kind).toBe("unconfirmed");
   });
 });

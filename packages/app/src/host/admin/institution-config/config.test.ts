@@ -13,11 +13,11 @@ describe("postavke ustanove: čitanje", () => {
   it("čita verziju na snazi i povijest s /api/v1 kroz zajednički klijent", async () => {
     const body = { current: version(2), versions: [version(1), version(2)] };
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(body));
-    await expect(readConfig({ baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", ...body });
+    await expect(readConfig({ baseUrl, fetchImpl })).resolves.toEqual({ kind: "ok", value: body });
     expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(new URL("/api/v1/institution/config", baseUrl), expect.objectContaining({ method: "GET" }));
   });
   it("ustanova bez objavljene verzije vraća current null", async () => {
-    await expect(readConfig({ baseUrl, fetchImpl: async () => Response.json({ current: null, versions: [] }) })).resolves.toEqual({ kind: "ready", current: null, versions: [] });
+    await expect(readConfig({ baseUrl, fetchImpl: async () => Response.json({ current: null, versions: [] }) })).resolves.toEqual({ kind: "ok", value: { current: null, versions: [] } });
   });
   it.each([401, 403])("odgovor %s znači da stranicu ne vidi", async (status) => {
     await expect(readConfig({ baseUrl, fetchImpl: async () => err(status, status === 401 ? "unauthorized" : "forbidden") })).resolves.toEqual({ kind: "denied" });
@@ -52,11 +52,11 @@ describe("postavke ustanove: verzije i razlika", () => {
 describe("postavke ustanove: objava", () => {
   const send = (response: () => Response, basedOn: number | null = 2) => {
     const fetchImpl = vi.fn<typeof fetch>(async () => response());
-    return { fetchImpl, run: () => publishConfig(basedOn, { workLanguages: ["en", "hr"], defaultWorkLanguage: "en" }, t.invalid, { baseUrl, fetchImpl }) };
+    return { fetchImpl, run: () => publishConfig(basedOn, { workLanguages: ["en", "hr"], defaultWorkLanguage: "en" }, { baseUrl, fetchImpl }) };
   };
   it("šalje zatvoreno tijelo s očekivanom verzijom i vraća broj nove verzije", async () => {
     const { fetchImpl, run } = send(() => Response.json(version(3, ["hr", "en"], "en"), { status: 201 }));
-    await expect(run()).resolves.toEqual({ kind: "published", version: 3 });
+    await expect(run()).resolves.toMatchObject({ kind: "done", result: { body: { version: 3 } } });
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${baseUrl}/api/v1/institution/config/versions`);
     expect(init?.method).toBe("POST");
@@ -68,18 +68,20 @@ describe("postavke ustanove: objava", () => {
     expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)).expectedVersion).toBe(0);
   });
   it.each([
-    [422, "invalid_input", "invalid"], [409, "conflict", "stale"], [403, "forbidden", "denied"], [401, "unauthorized", "denied"], [503, "unavailable", "unavailable"],
-  ] as const)("odgovor %s", async (status, code, kind) => {
+    [422, "invalid_input"], [409, "conflict"], [403, "forbidden"], [401, "unauthorized"],
+  ] as const)("odgovor %s je odbijanje", async (status, code) => {
     const { run } = send(() => err(status, code));
-    const result = await run();
-    expect(result.kind).toBe(kind);
+    await expect(run()).resolves.toMatchObject({ kind: "refused", status });
+  });
+  it("odgovor 503 ostavlja ishod nepoznatim", async () => {
+    await expect(send(() => err(503, "unavailable")).run()).resolves.toEqual({ kind: "unconfirmed" });
   });
   it("nečitljiv odgovor (status 0) nije odbijanje vrijednosti nego nepotvrđena objava", async () => {
     const { run } = send(() => new Response("{", { status: 201 }));
-    await expect(run()).resolves.toEqual({ kind: "unavailable" });
+    await expect(run()).resolves.toEqual({ kind: "unconfirmed" });
   });
-  it("prekid mreže nije objava", async () => {
+  it("prekid mreže nije objava ni odbijanje", async () => {
     const fetchImpl = async () => { throw new Error("offline"); };
-    await expect(publishConfig(1, draftOf(version(1)), t.invalid, { baseUrl, fetchImpl })).resolves.toEqual({ kind: "unavailable" });
+    await expect(publishConfig(1, draftOf(version(1)), { baseUrl, fetchImpl })).resolves.toEqual({ kind: "unconfirmed" });
   });
 });

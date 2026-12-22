@@ -43,7 +43,7 @@ export const teacherImportMessages = {
   dialogConfirm: "Potvrdi uvoz",
   dialogCancel: "Odustani",
   confirming: "Uvoz u tijeku…",
-  confirmFailed: "Uvoz nije uspio. Pregled je ostao, pokušajte ponovno.",
+  confirmFailed: "Nije potvrđeno jesu li nastavnici uvezeni. Pregled je sačuvan. Potvrdu možete ponoviti: nitko neće biti uvezen dvaput.",
   resultHeading: "Rezultat uvoza",
   result: {
     imported: (n: number): string => `Uvezeno: ${n}`,

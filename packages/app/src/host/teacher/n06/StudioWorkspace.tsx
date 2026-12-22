@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { readExchange } from "@/client/studio-exchange";
 import type { TextAnchor } from "@/domain/collaboration";
 import { BASE_PATH } from "../../../bases";
@@ -129,16 +129,23 @@ export default function StudioWorkspace(props: Props) {
     return !!block && (block.text.startsWith(quote) || block.text.trimStart().startsWith(quote));
   }
 
+  const resumeFrom = useRef<string | null>(null);
   function resume() {
+    resumeFrom.current = rehearsal?.preview ? "preview" : rehearsal ? "rehearsal" : exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example");
     setExchange(null);
     setExample(false);
     setRehearsal(null);
     setPeer(false);
-    requestAnimationFrame(() => {
-      frame.current?.focus();
-      channel.current?.postMessage({ type: "studio-resume", from: rehearsal?.preview ? "preview" : rehearsal ? "rehearsal" : exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example") });
-    });
   }
+
+  // A hidden frame cannot take focus, so wait for the commit that shows it again.
+  useLayoutEffect(() => {
+    const from = resumeFrom.current;
+    if (from === null || rehearsal || exchange || peer || example) return;
+    resumeFrom.current = null;
+    frame.current?.focus();
+    channel.current?.postMessage({ type: "studio-resume", from });
+  }, [rehearsal, exchange, peer, example]);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {

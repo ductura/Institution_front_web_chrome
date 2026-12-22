@@ -72,7 +72,7 @@ export function courseStudentsPort(client: () => RosterCall = () => createApi())
       const call = client();
       const [answer, courses] = await Promise.all([
         roster(call, courseId),
-        readTeacherCourses(call as unknown as TeacherCoursesCall),
+        readTeacherCourses(call),
       ]);
       if (answer === null) return { kind: "unavailable" };
       if (!answer.ok) return answer.status === 401 ? { kind: "signedOut" } : { kind: "unavailable" };
