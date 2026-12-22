@@ -12,7 +12,7 @@ import { kindMessages } from "./messages.hr";
 import { paperFormatOf } from "./paper-format";
 
 describe("the kinds of a change", () => {
-  const kind = (change: object, removed: string, inserted: string) => lookKindOf({ source: "typed", ...change } as Parameters<typeof lookKindOf>[0], { removed, inserted });
+  const kind = (change: object, removed: string, inserted: string) => lookKindOf({ source: "editor", ...change } as Parameters<typeof lookKindOf>[0], { removed, inserted });
 
   it("names a change by what it did, and an accepted suggestion or a restored version first", () => {
     expect(kind({}, "", "a")).toBe("type");

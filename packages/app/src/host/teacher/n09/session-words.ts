@@ -96,8 +96,9 @@ export function sessionWords(session: number | null, first: number, last: number
       const between = before.slice(0, start) + before.slice(start + removed);
       const owners = new Array<number>(removed).fill(index);
       if (inserted === 0 && run?.kind === "delete" && run.blockId === blockId && run.after === before && start <= run.start && run.start <= start + removed) {
-        const left = run.start - start;
-        run = { ...run, after: between, start, owners: [...owners.slice(0, left), ...run.owners, ...owners.slice(left)] };
+        const earlier: Run = run;
+        const left: number = earlier.start - start;
+        run = { ...earlier, after: between, start, owners: [...owners.slice(0, left), ...earlier.owners, ...owners.slice(left)] };
       } else {
         close();
         run = { blockId, kind: "delete", before, after: between, start, owners };

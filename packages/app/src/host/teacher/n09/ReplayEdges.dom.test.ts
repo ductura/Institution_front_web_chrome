@@ -126,7 +126,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(window.querySelector("input[type=range]")!.getAttribute("aria-valuetext")).toContain(km.title.paragraph.toLowerCase());
     // A kind of its own, so it is counted neither as formatting nor as typing.
     expect(window.querySelector<HTMLElement>("li[data-kind]:has([aria-current=step])")!.dataset.kind).toBe("paragraph");
-    expect([...window.querySelectorAll(`[aria-label="${km.filterLabel}"] button`)].map((el) => el.textContent)).toEqual([km.done.type, km.done.paragraph, km.done.format].map((word) => `${word[0]!.toUpperCase()}${word.slice(1)}1`));
+    expect([...window.querySelectorAll(`[aria-label="${km.filterLabel}"] button`)].map((el) => el.textContent)).toEqual([km.done.type, km.done.paragraph, km.done.format].map((word) => `${word[0]!.toUpperCase()}${word.slice(1)} 1`));
     go(m.last);
     expect(named()).toEqual([km.title.format, km.title.format]);
   });

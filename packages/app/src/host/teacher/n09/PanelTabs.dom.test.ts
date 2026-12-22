@@ -48,7 +48,7 @@ const press = (el: Element, key: string) => act(() => { el.dispatchEvent(new Key
 
 describe("the words of a long work", () => {
   const word = (i: number) => ({ text: `r${i}`, kind: "text" as const, first: i, last: i });
-  const sessions = [{ session: 1, rows: Array.from({ length: 100 }, (_, r) => Array.from({ length: 10 }, (_, k) => word(r * 10 + k + 1))), total: 1000 }];
+  const sessions = [{ session: 1, rows: Array.from({ length: 100 }, (_, r) => Array.from({ length: 10 }, (_, k) => word(r * 10 + k + 1))), total: 1000, count: 1000 }];
   const shown = () => [...document.querySelectorAll<HTMLElement>("p button")].map((b) => b.textContent);
   const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text);
   const draw = (n: number | null) => {

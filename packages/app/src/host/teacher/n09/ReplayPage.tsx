@@ -643,7 +643,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // one verified step apart, so highlight only that step, even inside a run.
   const sheetEdits = () => {
     if (n === 0 || held || peek) return new Map<string, ParagraphEdit>();
-    const shownTexts = new Map(nodes.map((node) => [node.id, nodeText(node)]));
+    const shownTexts = new Map<string, string>(nodes.map((node) => [node.id, nodeText(node)]));
     // The mark covers whole words; what the change itself did stays as the record has it.
     const whole = (found: ReadonlyMap<string, ParagraphEdit>) =>
       new Map<string, ParagraphEdit>([...found].map(([id, edit]) => [id, wholeWords(shownTexts.get(id) ?? "", edit)] as const));
