@@ -14,13 +14,6 @@
  "src/app/upis/page.tsx": [
   "API URL"
  ],
- "src/components/admin/TeacherRoles.tsx": [
-  "form submit"
- ],
- "src/components/admin/teacher-role-action.ts": [
-  "API URL",
-  "fetch"
- ],
  "src/components/auth/sign-in-link.ts": [
   "API URL"
  ],
@@ -64,15 +57,8 @@
   "API URL",
   "fetch"
  ],
- "src/components/student/StudentWorkspace.tsx": [
-  "API URL"
- ],
  "src/components/student/access-log-read.ts": [
   "API URL"
- ],
- "src/components/student/enroll-code.ts": [
-  "API URL",
-  "fetch"
  ],
  "src/components/student/upis/course-read.ts": [
   "API URL"
@@ -90,10 +76,6 @@
   "fetch"
  ],
  "src/components/teacher/course-create.ts": [
-  "API URL",
-  "fetch"
- ],
- "src/components/teacher/enrollment-code-create.ts": [
   "API URL",
   "fetch"
  ],

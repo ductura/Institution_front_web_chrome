@@ -2,7 +2,6 @@
  "_comment": "Izričit popis (ZEL-W1, orkestrator c.7027096433, opcija b): testovi koji ne mogu proći dok kod kopiran iz Ductusa nije do kraja portiran. Svaki WEB PR koji vrati pripadni modul briše svoje retke; datoteke se ne premještaju.",
  "skupine": {
   "Uvozi modula koji nisu portirani (@/server, @/client, @/adapters, @/domain/...) — do PR-a koji ih vraća": [
-   "admin/FacultyRules.test.ts",
    "auth/access-card.test.ts",
    "auth/sign-in-link.test.ts",
    "editor/CommentPanel.version.test.ts",
@@ -10,7 +9,6 @@
    "shell/dev-indicator.test.ts",
    "shell/shell-role.test.ts",
    "student/SubmissionView.test.ts",
-   "student/student-home-read.test.ts",
    "support/problem-report-client.test.ts",
    "support/problem-report-dialog.test.ts",
    "teacher/SummaryCard.test.ts",
@@ -18,7 +16,6 @@
   ],
   "Test čita datoteke po rasporedu repoa Ductus (app/, src/components/ od korijena) — do WEB PR-a koji ga prilagodi": [
    "admin/not-found-title.test.ts",
-   "admin/teacher-roles-type.test.ts",
    "auth/sign-in-tokens.test.ts",
    "editor/LogoutDialog.test.ts",
    "editor/comment-version.test.ts",
