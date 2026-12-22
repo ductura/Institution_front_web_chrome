@@ -50,6 +50,8 @@ const PUBLIC_NAMES = [
     // the marks of a change, kept by the transaction's identity, not as a meta (ORIG-REGISTAR-WEB)
     "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asStudioImport", "isCitationForm",
     "isFindReplaceTransaction",
+    // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
+    "asDictation", "isDictation",
 ];
 
 describe("editor-core entry @/editor", () => {
