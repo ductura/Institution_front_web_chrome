@@ -11,7 +11,7 @@ import { positionScope, useReplayPosition } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { displayMessages as dm } from "./display.messages.hr";
-import { appearanceOpen, changeKindOf, openAppearance, useAppearanceOpen, useReplayDisplay } from "./display";
+import { appearanceOpen, openAppearance, useAppearanceOpen, useReplayDisplay } from "./display";
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { kindRuns, lookKinds, type LookKind } from "./kinds";
@@ -863,9 +863,6 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const paragraphHistory = paragraphId === null ? [] : histories.get(paragraphId) ?? [];
   const paragraphChanges = paragraphHistory.flatMap((e) =>
     e.entry === "change" ? [{ index: e.index, removed: e.removed, inserted: e.inserted, pasted: pasted(e.source), annotation: annotationLabel(e) }] : []);
-  // The phone's change row: what the shown change did, to which paragraph, with a short piece of the text before it.
-  const rowKind = change === null || held || parts[0] === undefined ? null : changeKindOf(parts[0].removed, parts[0].inserted, pasted(change.source));
-  const rowBefore = parts[0] === undefined ? "" : parts[0].removed !== "" ? parts[0].removed : parts[0].inserted;
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
     const within = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, [tabindex]:not([tabindex='-1'])")]
@@ -931,6 +928,9 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setSaid(first === undefined ? "Nema zabilježenih izmjena poglavlja" : label);
     playRef.current?.focus({ preventScroll: true });
   };
+  // The quick review and the comparison have a speed of their own, so neither changes the reader's usual one.
+  const shownSpeed = quick ? quickSpeed : compare ? comparisonSpeed : speed;
+  const pickSpeed = quick ? setQuickSpeed : compare ? setComparisonSpeed : setSpeed;
   const scopeChip = portion ? portion.label : onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
   const previousMark = precedingStep(markList, n);
   const nextMark = followingStep(markList, n);
@@ -1118,7 +1118,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           setPlaying(true);
         }} />}
       </section>
-      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal={appearance ? undefined : "true"} aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
+      {/* Focusable from a click only: after a click on the paper's margin the keys of the replay still work. */}
+      <div ref={setPopEl} tabIndex={-1} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal={appearance ? undefined : "true"} aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-look={held ? undefined : kinds.get(n)}
         onKeyDown={(e) => {
           // The app's "Postavke izgleda" lies over the window: Escape closes it, and Tab may reach it.
@@ -1196,7 +1197,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       )}
       </div>
       </div>
-      <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore} look={kinds.get(n) ?? null} place={`${n} od ${player.total}`}
+      <MobileRow buttonRef={drawerButton} annotation={annotation} look={change === null || held ? null : kinds.get(n) ?? null} ordinal={shownOrdinal} at={`${n} od ${player.total}`}
+        chapter={shownId === null ? null : chapterOf?.(shownId) ?? null}
         peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
       <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
         <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
@@ -1238,7 +1240,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
         )}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
-        speed={quick ? quickSpeed : compare ? comparisonSpeed : speed} onSpeed={quick ? setQuickSpeed : compare ? setComparisonSpeed : setSpeed}
+        speed={shownSpeed} onSpeed={pickSpeed}
         repeating={loop !== null} repeatRef={repeatRef} {...(quick || player.total === 0 ? {} : { onRepeat: () => openRepeat(repeatRef.current) })}
         {...(wholeTrack ? { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen) } : {})}
         track={wholeTrack ? <SessionBar spans={spans} runs={runs} n={n} total={player.total} held={held} session={hereSession} alone={alone}
@@ -1275,7 +1277,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
                 type="button" className={styles.legendClose} onClick={() => { closeLegend(); }}>{m.popClose}</button>
             </div>
             {settings ? (
-              <Settings mode={mode} onMode={quick ? null : setMode} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
+              <Settings speed={shownSpeed} onSpeed={pickSpeed} mode={mode} onMode={quick ? null : setMode} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
                 pauseBetween={spans.length > 1 ? pauseBetweenSessions : null} onPauseBetween={setPauseBetweenSessions}
                 alone={wholeTrack ? alone : null} onAlone={setAlone}
                 repeat={loop === null ? tm.repeatChoose : tm.repeatOn(loop.from, loop.to)}

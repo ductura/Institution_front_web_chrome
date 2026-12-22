@@ -1,12 +1,12 @@
-/* The deck (REPRODUKCIJA-IZGLED-2): one 58 px row, then the track, on the bar's own ground with no box inside it. */
+/* The deck (REPRODUKCIJA-IZGLED-2): one 58 px row, then the track, on the bar's own ground with no box inside it. It runs
+   from margin to margin of the window. A control's target is 44 px; what is seen of it is the prototype's 40 px button. */
 .controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  width: min(100% - 2 * var(--rp-gutter), var(--rp-stage));
-  min-height: 58px;
-  margin: 0 auto;
+  height: 58px;
+  padding: 0 var(--rp-gutter);
 }
 
 .left,
@@ -17,28 +17,13 @@
   min-width: 0;
 }
 
-.left { gap: 14px; }
-.right { justify-content: flex-end; gap: 2px; }
-.transport { gap: 2px; }
+.left { gap: 2px; margin-left: -2px; }
+.right { justify-content: flex-end; margin-right: -2px; }
 
 /* The scope: the visible words, and the real select laid over them. */
-.chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 44px;
-  max-width: 230px;
-  min-height: 44px;
-  padding: 0 4px;
-  border-radius: 6px;
-  color: var(--rp-ink);
-  font: 500 0.875rem/1.2 var(--rp-ui);
-}
-
+.chip { max-width: 230px; }
 .chip > svg { flex: none; }
 .chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip:hover { background: var(--rp-hover); }
 
 .chip > select {
   position: absolute;
@@ -49,76 +34,93 @@
   cursor: pointer;
 }
 
-.chip:has(select:focus-visible) { outline: 2px solid var(--rp-ring); outline-offset: -1px; }
-
 .count {
+  padding: 0 10px;
   color: var(--rp-mid);
-  font: 400 0.875rem/1.2 var(--rp-ui);
+  font: 400 0.9375rem/1.45 var(--rp-ui);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .count b { color: var(--rp-ink); font-weight: 600; }
 
+.chip,
 .step,
-.tool,
 .right > button {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-width: 44px;
-  min-height: 44px;
-  padding: 0;
+  height: 44px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 7px;
+  background: none;
   color: var(--rp-mid);
-  font: 500 0.875rem/1 var(--rp-ui);
+  font: 500 0.9375rem/1.45 var(--rp-ui);
+  white-space: nowrap;
   cursor: pointer;
+  transition: none;
 }
 
-.tool:has(> span) { padding: 0 11px; }
+.chip::before,
+.step::before,
+.right > button::before {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 7px;
+  content: "";
+}
 
+.chip:hover,
 .step:hover:not(:disabled),
-.right > button:hover { background: var(--rp-hover); color: var(--rp-ink); }
+.right > button:hover,
+.tool[aria-expanded="true"],
+.tool[data-on] { color: var(--rp-ink); }
+
+.chip:hover::before,
+.step:hover:not(:disabled)::before,
+.right > button:hover::before,
+.tool[aria-expanded="true"]::before,
+.tool[data-on]::before { background: var(--rp-hover); }
+
 .step:disabled { opacity: 0.4; cursor: default; }
 
-.tool[aria-expanded="true"],
-.tool[data-on] {
-  color: var(--rp-ink);
-  box-shadow: inset 0 -2px var(--rp-ink);
-  border-radius: 0;
-}
+.step:focus-visible,
+.right > button:focus-visible { outline: 0; }
 
+.chip:has(select:focus-visible)::before,
+.step:focus-visible::before,
+.right > button:focus-visible::before { outline: 2px solid var(--rp-ring); outline-offset: 2px; }
+
+/* A select paints no ::before: its clear border holds the 2 px between the target and what is seen. */
 .speed {
-  min-width: 50px;
+  box-sizing: border-box;
+  min-width: 44px;
   height: 44px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+  padding: 0 11px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: transparent padding-box;
   color: var(--rp-mid);
-  font: 500 0.875rem/1 var(--rp-ui);
-  font-variant-numeric: tabular-nums;
+  font: 500 0.9375rem/1.45 var(--rp-ui);
   text-align: center;
   text-align-last: center;
   appearance: none;
+  field-sizing: content;
   cursor: pointer;
+  transition: none;
 }
 
-.speed:hover { background: var(--rp-hover); color: var(--rp-ink); }
+.speed:hover { background-color: var(--rp-hover); color: var(--rp-ink); }
 .speed option { background: var(--rp-surface); color: var(--rp-ink); }
+.speed:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: 0; }
 
-.step:focus-visible,
-.right > button:focus-visible,
-.speed:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: -2px; }
-
-.timeline {
-  width: min(100% - 2 * var(--rp-gutter), var(--rp-stage));
-  margin: 0 auto;
-  padding-bottom: 8px;
-}
+.timeline { padding: 0 var(--rp-gutter); }
 
 .lanes {
   max-height: 42dvh;
@@ -130,31 +132,30 @@
 
 .lanes[hidden] { display: none; }
 
-@media (max-width: 1180px) {
-  .wide > span { display: none; }
-  .tool.wide:has(> span) { padding: 0; }
-}
-
-/* On a phone the rows of the sessions and the repeat are opened from the settings, so the row keeps its 44 px cells. */
+/* On a phone the speed, the rows of the sessions and the repeat are in the settings, and the count is in the row above. */
 @media (max-width: 900px) {
-  .controls { grid-template-columns: 1fr auto 1fr; gap: 0; }
-  .wide,
+  .controls { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .left { margin-left: 0; }
+  .right { margin-right: 0; }
+  .transport { justify-content: center; gap: 2px; }
+  .chip,
+  .step,
+  .right > button { padding: 0; }
+  .chip::before,
+  .step::before,
+  .right > button::before { inset: 0; }
+  .chip > span,
+  .count { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .speed,
   .right > .wide { display: none; }
 }
 
-@media (max-width: 620px) {
-  .chip { justify-content: center; padding: 0; }
-  .chip > span,
-  .count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .transport { gap: 0; }
-  .speed { min-width: 44px; padding: 0; }
-}
-
 @media (max-width: 359px) {
+  .controls { gap: 0; }
+  .transport { gap: 0; }
   .step { min-width: 38px; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  .controls { min-height: 44px; }
-  .timeline { padding-bottom: 2px; }
+  .controls { height: 48px; }
 }

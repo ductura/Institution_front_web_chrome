@@ -1127,6 +1127,7 @@
 }
 
 .pop[hidden] { display: none; }
+.pop:focus { outline: 0; }
 
 /* While the window has room, the sheet's region is the only thing that scrolls; the top bar stays on top and the deck at
    the bottom. */
@@ -1180,24 +1181,26 @@
 .pop .bar {
   position: relative;
   min-width: 0;
-  padding: 0 0 env(safe-area-inset-bottom);
+  padding: 0 0 max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rp-border);
   background: var(--rp-bar);
   color: var(--rp-ink);
-  font-family: var(--rp-ui);
+  font: 400 0.9375rem/1.45 var(--rp-ui);
 }
 
 /* The one gold control. */
 .pop .play {
   width: 42px;
   height: 42px;
-  margin: 0 7px;
+  margin: 0 8px;
   padding: 0;
   background: var(--rp-play1);
   color: var(--rp-playInk);
 }
 
+.pop .play { transition: none; }
 .pop .play:hover:not(:disabled) { background: var(--rp-play-hover); }
+.pop .play:active:not(:disabled) { transform: none; }
 .pop .play:focus-visible { outline: 2px solid var(--rp-ring); outline-offset: 2px; }
 /* The target is 44 px while the disc keeps the prototype's 42. */
 .pop .play { position: relative; }
@@ -1249,12 +1252,16 @@
   .pop .play {
     width: 46px;
     height: 46px;
-    margin: 0;
+    margin: 0 6px;
   }
+
+  .pop .bar { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  /* The change row above already has the line of the bar; with the text alone there is no row. */
+  .pop:not([data-text-only="on"]) .bar { border-top: 0; }
 }
 
 @media (max-width: 359px) {
-  .pop .play { width: 44px; height: 44px; }
+  .pop .play { width: 44px; height: 44px; margin: 0; }
 }
 
 /* In a short landscape window, preserve a scrollable reading area above the track. */

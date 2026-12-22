@@ -308,7 +308,8 @@ describe("N09Player: the phone's change row and the drawer", () => {
     const row = win(host).querySelector<HTMLElement>("[data-rp-mobile-row]")!;
     expect(row).not.toBeNull();
     expect(row.textContent).not.toContain("·");
-    expect(row.textContent).toContain(dm.kind.insert);
+    expect(row.textContent).toContain(km.title.type);
+    expect(row.textContent).toMatch(/odlomak \d+, \d+ od \d+/i);
     expect(win(host).querySelector("[data-rp-drawer][data-open]")).toBeNull();
     act(() => row.querySelector("button")!.click());
     expect(win(host).querySelector("[data-rp-drawer][data-open]")).not.toBeNull();
@@ -380,8 +381,27 @@ describe("N09Player: the track and its parts", () => {
       expect([track(win).min, track(win).max]).toEqual(["1", "5"]);
       type(track(win), "4");
       expect(shown(win)).toBe(m.sliderValue(4, 5));
-      expect(track(win).getAttribute("aria-valuetext")).toBe(tm.valueText(4, 5, 2, km.title.delete));
+      expect(track(win).getAttribute("aria-valuetext")).toBe(tm.valueText(4, 5, { number: 2, date: "15. 10. 2026." }, km.title.delete));
       expect(win.querySelector("[data-rp-track] path[data-tone=delete]")).not.toBeNull();
+    });
+
+    it("leaves the year out of the dates under the track only while the sessions share it", async () => {
+      const dates = (win: HTMLElement) => [...win.querySelectorAll("[data-rp-track] small")].map((date) => date.textContent);
+      expect(dates(await mount())).toEqual(["14. 10.", "15. 10."]);
+      act(() => root!.unmount()); root = null; document.body.innerHTML = "";
+      const nextYear = { ...SESSIONS[1]!, startedAt: "2027-01-15T08:02:00.000Z", endedAt: "2027-01-15T08:30:00.000Z" };
+      expect(dates(await mount({ sessions: [SESSIONS[0]!, nextYear] }))).toEqual(["14. 10. 2026.", "15. 1. 2027."]);
+    });
+
+    it("has the same speed in the bar and in the settings, where a phone keeps it", async () => {
+      const win = await mount();
+      const bar = win.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
+      const settings = openSettings(win);
+      const inside = settings.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
+      expect(inside.value).toBe(bar.value);
+      act(() => { inside.value = "8"; inside.dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(bar.value).toBe("8");
+      expect(bar.selectedOptions[0]!.textContent).toBe("8×");
     });
 
     it("shows only the session the replay is in when asked, and the whole work again", async () => {

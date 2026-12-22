@@ -291,6 +291,18 @@ describe("N09Player: the replay's own window", () => {
     expect(document.activeElement).toBe(byText(host, m.popOpen));
   });
 
+  it("takes the focus itself after a click beside every control, so the keys still move the replay", async () => {
+    const host = await mount();
+    act(() => byText(host, m.popOpen).click());
+    act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
+    act(() => win(host).focus());
+    expect(document.activeElement).toBe(win(host));
+    const play = win(host).querySelector("button[data-play]")!;
+    const before = play.getAttribute("aria-pressed");
+    press(" ");
+    expect(play.getAttribute("aria-pressed")).not.toBe(before);
+  });
+
   it("keeps Tab inside the window: from the last control to the first, and back", async () => {
     const host = await mount();
     open(host);

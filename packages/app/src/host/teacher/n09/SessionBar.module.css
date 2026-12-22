@@ -2,72 +2,76 @@
 .track {
   position: relative;
   min-width: 0;
-  padding: 7px 0 0;
+  height: 52px;
 }
 
-.bar {
-  position: relative;
-  height: 44px;
-}
+.bar { position: absolute; inset: 0; }
 
+/* The bar of the session: quiet ahead of the replay, in its own tone behind it. */
 .segment {
   position: absolute;
-  top: 0;
-  box-sizing: border-box;
-  height: 100%;
-  border-right: 2px solid var(--rp-bar);
+  top: 5px;
+  left: var(--from);
+  width: max(1px, calc(var(--size) - 3px));
+  height: 19px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--shade, var(--rp-s0)) 48%, var(--rp-bar));
   container-type: inline-size;
 }
 
-.segment:last-of-type { border-right: 0; }
-
-/* The bar of the session: quiet ahead of the replay, in its own tone behind it. */
-.segment::before,
-.segment > i {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 19px;
-  background: color-mix(in srgb, var(--shade, var(--rp-s0)) 38%, var(--rp-bar));
-  content: "";
-}
-
-.segment::before { width: 100%; }
-.segment > i { background: var(--shade, var(--rp-s0)); }
 .segment[data-shade="1"] { --shade: var(--rp-s1); }
 .segment[data-shade="2"] { --shade: var(--rp-s2); }
+
+.segment > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--shade, var(--rp-s0));
+}
 
 .segment > b {
   position: absolute;
   top: 0;
-  left: 7px;
+  left: 8px;
   color: var(--rp-ink);
-  font: 600 0.75rem/19px var(--rp-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-.segment > small {
-  position: absolute;
-  top: 27px;
-  left: 0;
-  color: var(--rp-dim);
-  font: 400 0.75rem/16px var(--rp-ui);
-  font-variant-numeric: tabular-nums;
+  font: 600 0.78125rem/19px var(--rp-ui);
   white-space: nowrap;
 }
 
-.segment[data-here] > small { color: var(--rp-ink); }
+.segment[data-here] > b { font-weight: 750; }
 
-@container (max-width: 92px) { .segment > small { display: none; } }
+.date {
+  position: absolute;
+  top: 33px;
+  left: var(--from);
+  width: max(0px, calc(var(--size) - 8px));
+  height: 16px;
+  color: var(--rp-dim);
+  font: 400 0.75rem/16px var(--rp-ui);
+  container-type: inline-size;
+}
+
+.date > small {
+  display: block;
+  overflow: hidden;
+  font-size: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date[data-here] { color: var(--rp-ink); font-weight: 600; }
+
+/* Where not even the day fits, nothing is shown rather than a piece of a number. */
+@container (max-width: 38px) { .date > small { display: none; } }
 @container (max-width: 18px) { .segment > b { display: none; } }
 
 .kinds {
   position: absolute;
-  top: 21px;
+  top: 26px;
   left: 0;
   width: 100%;
   height: 4px;
-  overflow: visible;
+  overflow: hidden;
 }
 
 /* A hairline keeps one change visible in a record of thousands. */
@@ -79,40 +83,48 @@
 }
 
 .kinds path[data-tone="type"] { stroke: none; }
+/* Colour is for the changes of the text; a step that changes none of it is a quiet piece of the line. */
+.kinds path[data-tone="format"] { opacity: 0.28; stroke: none; }
 .kinds path[data-off] { opacity: 0.18; }
+
+/* One pixel of the bar's ground between two changes. */
+.apart {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(to right, transparent 0 calc(var(--one) - 1px), var(--rp-bar) calc(var(--one) - 1px) var(--one));
+}
 
 .loop {
   position: absolute;
-  top: -5px;
-  box-sizing: border-box;
+  top: 0;
   min-width: 6px;
-  height: 4px;
-  border: 1px solid var(--rp-ink);
-  border-bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rp-ink);
 }
 
 .mark,
 .submitted {
   position: absolute;
-  top: -3px;
-  width: 1px;
-  height: 30px;
-  background: var(--rp-ink);
-}
-
-.submitted {
+  top: 2px;
   width: 2px;
+  height: 30px;
   margin-left: -2px;
+  background: var(--rp-ink);
 }
 
 .head {
   position: absolute;
-  top: -5px;
-  left: var(--at);
+  top: 3px;
+  left: min(var(--at), calc(100% - 3px));
   width: 3px;
-  height: 33px;
-  margin-left: -1.5px;
+  height: 28px;
+  margin-left: -1px;
   border-radius: 2px;
+  outline: 2px solid var(--rp-bar);
   background: var(--rp-accent);
 }
 
@@ -131,15 +143,25 @@
 .range::-webkit-slider-thumb { width: 3px; height: 44px; appearance: none; }
 .range::-moz-range-thumb { width: 3px; height: 44px; border: 0; }
 .range:disabled { cursor: default; }
-.track:has(.range:focus-visible) .bar { outline: 2px solid var(--rp-ring); outline-offset: 6px; }
+.track:has(.range:focus-visible) { border-radius: 3px; outline: 2px solid var(--rp-ring); outline-offset: 2px; }
 
 @media (max-width: 900px) {
-  .bar { height: 34px; }
-  .segment > small { display: none; }
+  .track { height: 34px; margin-top: 4px; }
+  .segment > b { left: 6px; }
+  .date { display: none; }
+  .apart[data-many] { display: none; }
+  /* 44 px to touch over the 34 px that are seen. */
+  .range { inset: -5px 0; height: 44px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .track { height: 34px; }
+  .date { display: none; }
+  .range { inset: -5px 0; height: 44px; }
 }
 
 @media (forced-colors: active) {
-  .segment::before { border: 1px solid CanvasText; box-sizing: border-box; }
+  .segment { border: 1px solid CanvasText; box-sizing: border-box; }
   .segment > i,
   .head { forced-color-adjust: none; background: Highlight; }
 }

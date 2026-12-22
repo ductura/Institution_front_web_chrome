@@ -21,6 +21,7 @@ export const realTimeOffered = false;
 /** Milliseconds between two changes while playing: one key at a time, as it was written. */
 export const stepDelay = (speed: Speed): number => 120 / speed;
 
+export const speedLabel = (speed: Speed): string => `${String(speed).replace(".", ",")}×`;
 export const parseSpeed = (value: string): Speed => SPEEDS.find((s) => String(s) === value) ?? DEFAULT_SPEED;
 
 /** The source as the prototype names it; sources it has no word for keep the app's own wording. */
@@ -113,6 +114,11 @@ export function sessionMinutes(span: Pick<SessionSpan, "startedAt" | "endedAt">)
 
 /** "14. 10. 2026." from the UTC minute of the server; the date as the reader's zone shows it is not used, so every reader sees the same day. */
 export function sessionDate(iso: string): string {
+  return `${sessionDay(iso)} ${new Date(iso).getUTCFullYear()}.`;
+}
+
+/** "14. 10.", for a place where every date is of one year. */
+export function sessionDay(iso: string): string {
   const d = new Date(iso);
-  return `${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}.`;
+  return `${d.getUTCDate()}. ${d.getUTCMonth() + 1}.`;
 }

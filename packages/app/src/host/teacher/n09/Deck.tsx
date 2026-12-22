@@ -5,8 +5,7 @@
 import { useRef, type ReactNode, type Ref } from "react";
 
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
-import { SPEEDS, parseSpeed, type Speed } from "./model";
-import { Glyph, PAUSE_PATH, PLAY_PATH, SKIP_BACK_PATH, STEP_BACK_PATH } from "./icons";
+import { SPEEDS, parseSpeed, speedLabel, type Speed } from "./model";
 import { KindIcon } from "./KindIcon";
 import styles from "./Replay.module.css";
 import deck from "./Deck.module.css";
@@ -36,7 +35,7 @@ export function Deck(p: DeckProps) {
       <div className={deck.controls}>
         <div className={deck.left}>
           <span className={deck.chip} title={p.scope}>
-            <KindIcon name="work" size={17} />
+            <KindIcon name="work" />
             <span>{p.scope}</span>
             {p.scopePicker}
           </span>
@@ -44,10 +43,10 @@ export function Deck(p: DeckProps) {
         </div>
         <div className={deck.transport} role="group" aria-label={m.transportLabel}>
           <button type="button" className={deck.step} aria-label={m.first} title={m.first} disabled={p.noSteps || p.atFirst} onClick={p.onFirst}>
-            <Glyph path={SKIP_BACK_PATH} />
+            <KindIcon name="first" />
           </button>
           <button type="button" className={deck.step} aria-label={m.stepBack} title={m.stepBack} disabled={!p.canStepBack} onClick={p.onBack}>
-            <Glyph path={STEP_BACK_PATH} />
+            <KindIcon name="back" />
           </button>
           <button ref={p.playRef} type="button" className={styles.play} data-play aria-pressed={p.playing} aria-label={p.playing ? m.stop : m.play}
             disabled={p.noSteps}
@@ -70,13 +69,13 @@ export function Deck(p: DeckProps) {
               // Ignore the compatibility click after touch, preserving keyboard activation.
               if (!e.detail || performance.now() - released.current >= 700) p.onToggle();
             }}>
-            <Glyph path={p.playing ? PAUSE_PATH : PLAY_PATH} size={20} />
+            <KindIcon name={p.playing ? "pause" : "play"} size={17} />
           </button>
           <button type="button" className={deck.step} aria-label={m.stepForward} title={m.stepForward} disabled={!p.canStepForward} onClick={p.onForward}>
-            <Glyph path={STEP_BACK_PATH} flip />
+            <KindIcon name="forward" />
           </button>
           <button type="button" className={deck.step} aria-label={m.last} title={m.last} disabled={p.noSteps || p.atLast} onClick={p.onLast}>
-            <Glyph path={SKIP_BACK_PATH} flip />
+            <KindIcon name="last" />
           </button>
         </div>
         <div className={deck.right}>
@@ -88,7 +87,7 @@ export function Deck(p: DeckProps) {
             <KindIcon name="repeat" />
           </button>}
           <select className={deck.speed} aria-label={m.speed} title={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
-            {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
+            {SPEEDS.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}
           </select>
           {p.settings}
         </div>

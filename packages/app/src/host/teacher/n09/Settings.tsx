@@ -9,7 +9,7 @@ import type { SheetTheme } from "@/lib/ui/sheet-theme";
 import { ZOOMS, type Zoom } from "./display";
 import { displayMessages as d } from "./display.messages.hr";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
-import { MODES, type PlaybackMode } from "./model";
+import { MODES, SPEEDS, parseSpeed, speedLabel, type PlaybackMode, type Speed } from "./model";
 import css from "./Settings.module.css";
 
 function Pick<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: readonly (readonly [T, string])[]; onPick: (value: T) => void }) {
@@ -26,6 +26,8 @@ function Pick<T extends string | number>({ label, value, options, onPick }: { la
 const Row = ({ label, children }: { label: string; children: ReactNode }) => <div className={css.row}><span>{label}</span>{children}</div>;
 
 export type SettingsProps = {
+  /** The same speed as the bar's; on a phone it is only here. */
+  speed: Speed; onSpeed: (speed: Speed) => void;
   mode: PlaybackMode; onMode: ((mode: PlaybackMode) => void) | null;
   pauseAtMarks: boolean; onPauseAtMarks: (on: boolean) => void;
   /** Null for a work with one session: there is nothing to pause between. */
@@ -43,6 +45,11 @@ export type SettingsProps = {
 export function Settings(p: SettingsProps) {
   return (
     <div className={css.list}>
+      <label className={css.row}><span>{m.speed}</span>
+        <select aria-label={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
+          {SPEEDS.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}
+        </select>
+      </label>
       <label className={css.row}><span>{m.pauseAtMarks}</span><input type="checkbox" role="switch" aria-label={m.pauseAtMarks} checked={p.pauseAtMarks} onChange={(e) => p.onPauseAtMarks(e.currentTarget.checked)} /></label>
       {p.pauseBetween !== null && <label className={css.row}><span>{m.pauseBetweenSessions}</span><input type="checkbox" role="switch" aria-label={m.pauseBetweenSessions} checked={p.pauseBetween} onChange={(e) => p.onPauseBetween(e.currentTarget.checked)} /></label>}
       {p.onMode && (

@@ -191,7 +191,8 @@ export const displayMessages = {
   rowLabel: "Trenutačna promjena",
   rowStart: "Početak",
   rowStartNote: "Otvori tijek pisanja",
-  rowParagraph: (kind: string, ordinal: number | null): string => (ordinal === null ? kind : `${kind}, odlomak ${ordinal}`),
+  rowPlace: (chapter: string | null, ordinal: number | null, at: string): string =>
+    [...(chapter === null ? [] : [chapter]), ordinal === null ? "obrisani odlomak" : `odlomak ${ordinal}`, at].join(", ").replace(/^./, (c) => c.toUpperCase()),
   drawerOpen: "Otvori tijek pisanja",
   drawerClose: "Zatvori tijek pisanja",
 } as const;
@@ -350,8 +351,8 @@ export const kindMessages = {
 export const trackMessages = {
   slider: "Pomak kroz cijeli rad",
   sliderSession: (n: number): string => `Pomak kroz sesiju ${n}`,
-  valueText: (n: number, total: number, session: number | null, kind: string | null): string =>
-    `${n09Messages.sliderValue(n, total)}${session === null ? "" : `, sesija ${session}`}${kind === null ? "" : `, ${kind.toLowerCase()}`}`,
+  valueText: (n: number, total: number, session: { number: number; date: string } | null, kind: string | null): string =>
+    `${n09Messages.sliderValue(n, total)}${session === null ? "" : `, sesija ${session.number}, ${session.date}`}${kind === null ? "" : `, ${kind.toLowerCase()}`}`,
   lanes: "Sesije",
   lanesOpen: "Prikaži trake sesija",
   lanesClose: "Sakrij trake sesija",
