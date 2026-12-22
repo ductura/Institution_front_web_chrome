@@ -162,6 +162,15 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(f.submitRules.failed.declaration);
   });
 
+  it("says the institution's form keeps the declaration required after publishing", async () => {
+    const host = await mount({ publish: async () => ({ kind: "available" as const, id: "a-new" }), setRules: async () => ["declarationMandatory"], loadGroups: async () => ({ kind: "ready", groups: [] }) });
+    await fillBasics(host);
+    await click(box("pr-declaration", "off"));
+    await click(button(f.review));
+    await click(button(f.publish));
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(f.submitRules.failed.declarationMandatory);
+  });
+
   it("says the groups cannot be read and still lets the assignment go to everyone", async () => {
     const host = await mount({ publish: vi.fn(), loadGroups: async () => ({ kind: "unavailable" }) });
     expect(host.textContent).toContain(f.groups.unavailable);

@@ -94,6 +94,10 @@ export const commentsHr = {
   quick: { clarify: "Trebam pojašnjenje", disagree: "Ne slažem se" },
   quickPrefix: { clarify: "Trebam pojašnjenje: ", disagree: "Ne slažem se: " },
   newTitle: "Novi komentar",
+  // ED-OGL-22 (sample review.js composeComment): the "Mjesto" select of a new comment.
+  whereLabel: "Mjesto",
+  whereSelection: "Označeni tekst",
+  whereWork: "Cijeli rad",
   newQuote: "Označeni tekst",
   generalTitle: "Opći komentar",
   generalHint: "Komentar na cijeli rad, bez označenog mjesta u tekstu.",
