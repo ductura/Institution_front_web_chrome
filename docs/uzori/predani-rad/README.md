@@ -15,6 +15,15 @@ Datoteke su bajt po bajt iz `ductura/.github` @ `35b3386b2b6656383099b9cffdf5d4d
 
 ## Dogovorene razlike na zaslonu
 
+Naša mala odstupanja u stilu su u `packages/app/src/host/submitted/uzor/odstupanja.css`, svako uz razlog.
+
+| Dio | U uzoru | Kod nas |
+|---|---|---|
+| Glavni gumb u svijetloj temi | zlatan | grafitni (WEB #2914) |
+| Oznaka „Predano” u svijetloj temi | kontrast ispod 4,5 : 1 | tamnija zelena |
+| Razdjelnik u zaglavlju | `border-left` 1 px | ista crta kao pozadina |
+| Naslovi, pritisak gumba | | vraćene vrijednosti uzora, jer ih globalni stil aplikacije mijenja |
+
 Obojena lijeva crta ne ide na zaslon (`crta-lint`; odluka orkestratora, Ductus #2077, c.7967320133). Pozadina i razmaci ostaju kao u uzoru.
 
 | Dio | U uzoru | Kod nas |
@@ -26,7 +35,7 @@ Obojena lijeva crta ne ide na zaslon (`crta-lint`; odluka orkestratora, Ductus #
 
 ## Skripta
 
-`reader.js` je izvornik (`editor-nastavnik-predano/dist/predaja/reader.js`). Aplikacija pokreće `packages/app/src/host/submitted/reader.ts`: iste funkcije, istim imenima i redoslijedom. `wordDiff` je iz `dist/ui.js`, izračuni iz `predaja/model.js`, ikone iz `studio/icons.js` (Lucide, ISC).
+`reader.js` je izvornik (`editor-nastavnik-predano/dist/predaja/reader.js`). Aplikacija pokreće `packages/app/src/host/submitted/reader.ts`: iste funkcije, istim imenima i redoslijedom, prenesene iz commita `35b3386b2b6656383099b9cffdf5d4da3e7bc539`. Kad se prototip promijeni, prenosi se razlika `reader.js` između tog i novog commita. `wordDiff` je iz `dist/ui.js`, izračuni iz `predaja/model.js`, ikone iz `studio/icons.js` (Lucide, ISC).
 
 ### Namjerne zamjene
 
@@ -42,9 +51,11 @@ Obojena lijeva crta ne ide na zaslon (`crta-lint`; odluka orkestratora, Ductus #
 | znak „·” | zarez, dvotočka ili razmak | dogovor o izgledu |
 | `swallow.svg`, crtež na naslovnici | naš znak, bez crteža | dogovor o izgledu |
 | „Studentica” u potvrdi | „Autor” | kao u studentskom uzoru |
-| razlike samo za poglavlja predane verzije | i „Uklonjeni odlomci” na kraju | naš odlomak može posve nestati |
+| razlike samo za poglavlja predane verzije | na kraju i „Promijenjeni naslovi” te „Uklonjeni odlomci” | naše verzije sadrže i naslove, a odlomak može posve nestati |
+| kraj „O predaji” | mjesto za sadržaj aplikacije (`ports.onReceiptShown`) | povlačenje predaje, prilozi, ocjena |
 | fokus se gubi kad `innerHTML` zamijeni gumb | vraća se na istu radnju | tipkovnica |
 | tipke `F` i strelice svugdje | ne dok se piše u polje ni izvan zaslona | pristupačnost |
+| broj u naslovu poglavlja dodaje skripta | naslov ostaje kako ga je autor napisao; sadržaj i nazivi ga pokazuju bez broja | inače „01 1. Uvod” |
 | `download`, `print` | `ports.onReceipt`, `onText`, `onPrint` | naša potvrda i ispis |
 | „Ogledni primjer”, „nema službenu valjanost”, prilozi | nema | tekst prototipa |
 

@@ -1,5 +1,5 @@
 // The script of the submitted work's prototype (ductura/.github, prototipovi/editor-nastavnik-predano/dist/predaja/reader.js;
-// the untouched original is in docs/uzori/predani-rad). The functions keep their names and order, so the two can be read
+// commit 35b3386b2b6656383099b9cffdf5d4da3e7bc539; the untouched original is in docs/uzori/predani-rad). The functions keep their names and order, so the two can be read
 // side by side. Only the joints differ: the data comes from the caller instead of a sample, the text of a paragraph from
 // our engine, and what belongs to one role only (review, private notes, letter) from `parts`, as student.js does it.
 // Every value from the server goes through esc() or textContent, and nothing is kept in globals or in localStorage.
@@ -20,6 +20,8 @@ export type Ports = {
   readonly onReceipt?: () => void;
   readonly onText?: () => void;
   readonly onPrint?: () => void;
+  /** The place under "O predaji" for what the application adds to it; null when that reading closes. Each drawing gives a new one. */
+  readonly onReceiptShown?: (place: HTMLElement | null) => void;
   /** An older version is about to be compared and its text is not in the data yet. */
   readonly onVersion?: (revision: number) => void;
 };
@@ -88,7 +90,9 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   const versionOf = (v: number) => data.versions.find((x) => x.revision === v);
   const content = (id: string, v = data.revision) => versionOf(v)?.text?.get(id) ?? "";
   const chapterOf = (id: string) => data.chapters.findIndex((c) => c.blocks.includes(id));
-  const chapterName = (id?: string | null) => (id ? data.chapters[chapterOf(id)]?.title : "") || "Cijeli rad";
+  /** The prototype keeps the number out of a chapter's name; our titles may carry their own. */
+  const plain = (title: string) => title.replace(/^\d+(\.\d+)*\.?\s+/, "");
+  const chapterName = (id?: string | null) => plain((id && data.chapters[chapterOf(id)]?.title) || "") || "Cijeli rad";
   const validAnchor = (a: Anchor | null | undefined): a is Anchor => !!a && a.start >= 0 && a.end > a.start && content(a.block).slice(a.start, a.end) === a.quote;
   const unresolved = () => data.comments.filter((x) => !x.resolved);
   const linked = (id: string) => unresolved().filter((c) => c.anchor?.block === id && validAnchor(c.anchor));
@@ -110,7 +114,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   }
   function mast() {
     const readings = [["read", "Cijeli rad", "BookOpen"], ["diff", "Usporedba", "Columns2"], ["receipt", "O predaji", "FileCheck2"]] as const;
-    el("mast").innerHTML = `<div class="fr-brand">${btn("menu", `<img width="34" height="31" alt="" src="${LOGO}"><span>Ductura</span>`, "fr-logo", "Izbornik Ducture")}<i></i><span>Predani rad</span></div>
+    el("mast").innerHTML = `<div class="fr-brand">${btn("menu", `<img width="34" height="31" alt="" src="${LOGO}"><span>Ductura</span>`, "fr-logo", "Ductura, izbornik")}<i></i><span>Predani rad</span></div>
  <nav aria-label="Prikazi rada">${readings.filter(([m]) => m !== "diff" || from > 0).map(([m, t, i]) => B("view:" + m, t, i, "fr-nav", m === mode ? 'aria-current="page"' : "")).join("")}</nav>
  <div class="fr-actions">${IB("exports", "Download", "Preuzmi ili ispiši", 19)}
  ${P.mainAction()}
@@ -211,7 +215,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   const submittedAt = () => versionOf(data.revision)?.at ?? "";
   const timeline = () => `<div class="fr-timeline">${[...earlier().slice(-2), ...data.versions.filter((v) => v.revision === data.revision)].map(({ revision: n, at }) => {
     const last = n === data.revision, day = shortDate(at);
-    return btn(last ? "view:receipt" : "compare:" + n, `<b>V${n}</b><i></i><small>${h(day)}</small>`, last ? "final" : "", `V${n} ${day}, ` + (last ? "otvori potvrdu predaje" : "usporedi s predanom verzijom"));
+    return btn(last ? "view:receipt" : "compare:" + n, `<b>V${n}</b> <i></i><small>${h(day)}</small>`, last ? "final" : "", `V${n} ${day}, ` + (last ? "otvori potvrdu predaje" : "usporedi s predanom verzijom"));
   }).join("")}</div>`;
   function receiptCard() {
     return `<section class="fr-proof">
@@ -222,7 +226,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   }
   function toc() {
     return `<div class="fr-toc">${data.chapters.map((c, i) => `<div class="fr-tocrow${i === active ? " is-current" : ""}">
- ${btn("jump:" + i, `<span class="fr-num">${c.title.trim().toLocaleLowerCase("hr") === "literatura" ? I("BookMarked", 15) : short(i + 1)}</span><span>${h(c.title || "Početak rada")}</span>`, "fr-chlink", "", i === active ? 'aria-current="location"' : "")}</div>`).join("")}</div>`;
+ ${btn("jump:" + i, `<span class="fr-num">${c.title.trim().toLocaleLowerCase("hr") === "literatura" ? I("BookMarked", 15) : short(i + 1)}</span><span>${h(plain(c.title) || "Početak rada")}</span>`, "fr-chlink", "", i === active ? 'aria-current="location"' : "")}</div>`).join("")}</div>`;
   }
   function commentBox(c: ReaderComment) {
     const a = validAnchor(c.anchor) ? c.anchor : null;
@@ -274,7 +278,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     const rowsOf = (list: readonly string[]) => list.filter((id) => !diffOnly || ids.includes(id)).map((id) => {
       const was = content(id, from), is = content(id);
       if (!was && !is) return "";
-      const pick = is ? B("passage:" + id, "Otvori u radu", "ScanText", "fr-endmark") : "";
+      const pick = is && chapterOf(id) >= 0 ? B("passage:" + id, "Otvori u radu", "ScanText", "fr-endmark") : "";
       const big = was.length * is.length > 3200000;
       return `<div class="fr-differ"><p>${big ? "<del>" + h(was) + "</del> <ins>" + h(is) + "</ins>" : wordDiff(was, is)}</p>${pick}</div>`;
     }).join("");
@@ -282,11 +286,13 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
       const rows = rowsOf(c.blocks);
       return rows ? `<section class="fr-chapter" id="part-${i}" data-ch="${i}">${c.title ? `<h2>${label(i)}</h2>` : ""}${rows}</section>` : "";
     }).join("");
-    // Our versions may lose a paragraph altogether; it has no chapter in the submitted text, so it comes last.
-    const gone = rowsOf(ids.filter((id) => chapterOf(id) < 0));
+    // Our versions also hold the headings, and may lose a paragraph altogether; neither is in a chapter's list, so they come last.
+    const outside = ids.filter((id) => chapterOf(id) < 0);
+    const extra = (name: string, list: readonly string[]) => { const rows = rowsOf(list); return rows ? `<section class="fr-chapter"><h2>${name}</h2>${rows}</section>` : ""; };
+    const others = extra("Promijenjeni naslovi", outside.filter((id) => content(id))) + extra("Uklonjeni odlomci", outside.filter((id) => !content(id)));
     const body = old && now
       ? `<div class="fr-between fr-wrap"><span>Izmijenjeni odlomci: ${ids.length}</span>${B("filterdiff", "Samo razlike", diffOnly ? "CircleCheck" : "Circle", "fr-endmark", 'aria-pressed="' + diffOnly + '"')}</div>
- ${group + (gone ? `<section class="fr-chapter"><h2>Uklonjeni odlomci</h2>${gone}</section>` : "") || '<p class="fr-caption">U ovim verzijama nema razlike u tekstu.</p>'}`
+ ${group + others || '<p class="fr-caption">U ovim verzijama nema razlike u tekstu.</p>'}`
       : `<p class="fr-caption" role="status">${before?.failed ? `Tekst verzije ${from} nije se učitao.` : `Učitavam verziju ${from}.`}</p>`;
     article.className = "fr-sheet fr-alt";
     article.innerHTML = `<div class="fr-eyebrow"><em></em> Poslane verzije</div><h1>Usporedba rada</h1>
@@ -302,8 +308,15 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
  <div class="fr-details">${H("Autor", h(data.student))}${data.institution ? H("Ustanova", h(data.institution)) : ""}${H("Vrsta rada", h(data.workType))}${data.teacher ? H("Nastavnik", h(data.teacher)) : ""}${H("Datum predaje", h(timeOf(submittedAt())))}${data.receiptId ? H("Oznaka predaje", h(data.receiptId)) : ""}${H("Dokument", wordCount() + ", " + chapterCount())}${H("Stanje", I("LockKeyhole", 16) + " Zaključana verzija " + data.revision)}</div>
  ${exports ? `<div class="fr-row fr-wrap">${exports}</div>` : ""}
  <section class="fr-records"><h2>Poslane verzije</h2>${data.versions.filter((v) => v.revision <= data.revision).map((v) => `<div class="fr-pair"><span>V${v.revision}, ${h(shortDate(v.at))}</span><b>${v.text ? wordCount(v.revision) : ""}</b>${v.revision === data.revision ? B("view:read", "Čitaj", "BookOpen", "fr-endmark") : B("compare:" + v.revision, "Usporedi", "Columns2", "fr-endmark")}</div>`).join("")}</section>`;
+    if (!ports.onReceiptShown) return;
+    const place = document.createElement("div"); article.append(place);
+    placed = true; ports.onReceiptShown(place);
   }
-  const draw = () => { if (mode === "read") manuscript(); else if (mode === "diff") difference(); else receipt(); };
+  let placed = false;
+  function draw() {
+    if (placed && mode !== "receipt") { placed = false; ports.onReceiptShown?.(null); }
+    if (mode === "read") manuscript(); else if (mode === "diff") difference(); else receipt();
+  }
   function view(m: Mode, top = true) {
     if (popup.open) popup.close(); hideAside(); float.hidden = true; mode = m; el("return-spot").replaceChildren();
     mast(); bar(); draw();
@@ -401,7 +414,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
         if (a === "set" && k === "theme") ports.theme?.set(val as Theme);
         if (a === "set" && k === "paper") look.paper = val as Look["paper"];
         if (a === "set" && k === "sans") look.sans = val === "true";
-        if (a === "normal") Object.assign(look, { paper: "light", sans: false, size: 100 });
+        if (a === "normal") { Object.assign(look, { paper: "light", sans: false, size: 100 }); ports.theme?.set("dark"); }
         theme(); ports.onLook?.({ ...look }); appearance(); focusOn(command); break;
       case "focus": {
         const here = closestPassage(), place = here ? paraOf(here) : undefined, atTop = flow.scrollTop < 3;
@@ -503,6 +516,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     },
     destroy() {
       off.abort();
+      if (placed) ports.onReceiptShown?.(null);
       for (const timer of [infoTimer, flashTimer, timeoutBack, st]) clearTimeout(timer);
       cancelAnimationFrame(frame);
       if (popup.open) popup.close();
