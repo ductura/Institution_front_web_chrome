@@ -61,8 +61,7 @@ const row = (selector: string, body: string) => {
 };
 const chooseInMenu = async (body: string, name: string) => {
   await click(pageRow(body), page.more);
-  const item = [...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === name);
-  await act(async () => { (item as HTMLElement).click(); });
+  await click(pageRow(body), name);
 };
 const pageRow = (body: string) => row('[data-testid="banka-unos"]', body);
 /** The page continues its meta line after a comma, in lower case. */

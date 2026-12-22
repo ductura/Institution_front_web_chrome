@@ -61,9 +61,9 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
 }
 
 /** Edit and remove live behind the row's "Više" button. */
-async function choose(page: Page, row: Locator, name: string) {
+async function choose(row: Locator, name: string) {
   await row.getByRole("button", { name: /^Više/ }).click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  await row.getByRole("button", { name, exact: true }).click();
 }
 
 async function axe(page: Page) {
@@ -84,17 +84,17 @@ test("the teacher adds, edits and removes an entry without opening a work", asyn
   await expect(page.getByTestId("banka-broj")).toContainText("3 od 200");
   expect(held.map((e) => e.text)).toContain("Ogledni novi komentar.");
 
-  await choose(page, page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." }), "Uredi");
+  await choose(page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." }), "Uredi");
   await page.getByLabel("Tekst unosa").fill("Teza je jasno izložena.");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
   await expect(page.getByTestId("banka-unos").filter({ hasText: "Teza je jasno izložena." })).toHaveCount(1);
   expect(held.map((e) => e.text)).toContain("Teza je jasno izložena.");
 
-  await choose(page, page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }), "Ukloni");
+  await choose(page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }), "Ukloni");
   await expect(page.getByRole("dialog", { name: "Ukloniti unos iz banke?" })).toBeVisible();
   await page.getByRole("button", { name: "Odustani" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(3);
-  await choose(page, page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }), "Ukloni");
+  await choose(page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }), "Ukloni");
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(2);
   await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
@@ -118,7 +118,7 @@ test("categories survive edits and reload at phone width without input zoom", as
   await page.reload();
   await page.getByLabel("Filtriraj po kategoriji").selectOption("structure");
   await expect(rows).toHaveCount(1);
-  await choose(page, rows, "Uredi");
+  await choose(rows, "Uredi");
   await expect(page.getByLabel("Kategorija unosa")).toHaveValue("structure");
   await page.getByLabel("Kategorija unosa").selectOption("");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
@@ -145,7 +145,7 @@ test("an entry already gone on the server leaves the list without it", async ({ 
   await page.goto("/aplikacija/nastavnik/banka-komentara");
   await expect(page.getByTestId("banka-unos")).toHaveCount(2);
   held.splice(0, 1);
-  await choose(page, page.getByTestId("banka-unos").first(), "Ukloni");
+  await choose(page.getByTestId("banka-unos").first(), "Ukloni");
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   // The client answers a 404 on remove as it does any answer the entry is gone by; the list ends without it either way.
   await expect(page.getByTestId("banka-unos")).toHaveCount(1);
@@ -193,7 +193,7 @@ test("the teacher shares an own entry, stops sharing, and only reads a colleague
   expect(shared(2)).toBe(COURSE.alsoTaught);
 
   // Editing the text leaves the sharing as it was.
-  await choose(page, own, "Uredi");
+  await choose(own, "Uredi");
   await page.getByLabel("Tekst unosa").fill("Teza je jasno izložena.");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
   await expect(row("Teza je jasno izložena.")).toContainText("odijeljeno s kolegijem Ogledni seminar");
@@ -228,24 +228,46 @@ test("a course the server refuses is said at the choice of course and nothing is
   await expect(own).toContainText("odijeljeno s kolegijem Ogledna metodologija");
 });
 
+/** Waits until the row's own motion has ended, so that places and colours are read at rest. */
+const settled = (row: Locator) => row.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+
 for (const width of [1440, 400]) {
-  // The rows animate with a transform, which would become the containing block of a fixed menu drawn inside one.
-  test(`the row menu opens inside the window next to its button, with motion on, ${width} px`, async ({ page }) => {
+  test(`the row's further actions open under their button and push the next row, with motion on, ${width} px`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width, height: 900 });
     await teacher(page, SHARING);
     await page.goto("/aplikacija/nastavnik/banka-komentara");
+    const rows = page.getByTestId("banka-unos");
     for (const text of ["Navedite izvor", "Jasno izložena teza."]) {
-      const more = page.getByTestId("banka-unos").filter({ hasText: text }).getByRole("button", { name: /^Više/ });
+      const row = rows.filter({ hasText: text });
+      const more = row.getByRole("button", { name: /^Više/ });
+      const actions = row.getByRole("group", { name: /^Više/ });
+      await expect(actions).toHaveCount(0);
+      const before = (await row.boundingBox())!;
+      const line = (await row.getByTestId("banka-tekst").boundingBox())!;
       await more.click();
-      const menu = page.getByRole("menu");
-      await expect(menu).toBeInViewport({ ratio: 1 });
-      const [at, box] = [(await more.boundingBox())!, (await menu.boundingBox())!];
-      const gap = (from: number, size: number, other: number, otherSize: number) => Math.max(0, other - (from + size), from - (other + otherSize));
-      expect(gap(at.x, at.width, box.x, box.width)).toBeLessThanOrEqual(16);
-      expect(gap(at.y, at.height, box.y, box.height)).toBeLessThanOrEqual(16);
+      await expect(actions).toBeInViewport({ ratio: 1 });
+      // Grown to its full height, the row holds both actions of at least 44 px below the button.
+      await expect.poll(async () => (await row.boundingBox())!.height - before.height).toBeGreaterThanOrEqual(width === 400 ? 88 : 60);
+      await settled(row);
+      const [at, box, grown] = [(await more.boundingBox())!, (await actions.boundingBox())!, (await row.boundingBox())!];
+      const words = (await row.getByTestId("banka-tekst").boundingBox())!;
+      expect(Math.abs((words.y - grown.y) - (line.y - before.y))).toBeLessThanOrEqual(1);
+      expect(box.y).toBeGreaterThanOrEqual(at.y + at.height - 1);
+      // The shared panel keeps 4 px of its own margin; the rest is subpixel rounding.
+      expect(box.y - (at.y + at.height)).toBeLessThanOrEqual(5);
+      expect(Math.abs(box.x + box.width - (at.x + at.width))).toBeLessThanOrEqual(1);
+      expect(box.y + box.height).toBeLessThanOrEqual(grown.y + grown.height + 1);
+      expect(box.x >= words.x + words.width || box.y >= words.y + words.height).toBe(true);
+      const names = await actions.getByRole("button").allTextContents();
+      expect(names).toEqual(["Uredi", "Ukloni"]);
+      for (const name of names) expect((await actions.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const next = await rows.evaluateAll((all, y) => all.map((e) => e.getBoundingClientRect().top).filter((top) => top > y + 1), grown.y);
+      if (next.length > 0) expect(Math.min(...next)).toBeGreaterThanOrEqual(grown.y + grown.height - 1);
       await page.keyboard.press("Escape");
       await expect(more).toBeFocused();
+      await expect(actions).toHaveCount(0);
+      await expect.poll(async () => Math.abs((await row.boundingBox())!.height - before.height)).toBeLessThanOrEqual(1);
     }
   });
 }
@@ -260,10 +282,14 @@ for (const width of [1250, 400]) {
     const more = page.getByTestId("banka-unos").first().getByRole("button", { name: /^Više/ });
     await more.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitem", { name: "Uredi" })).toBeFocused();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Uredi", exact: true })).toBeFocused();
+    // The contrast is measured on the open panel, not halfway through its fade.
+    await settled(page.getByTestId("banka-unos").first());
     expect(await axe(page)).toEqual([]);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(more).toHaveAttribute("aria-expanded", "false");
     await expect(more).toBeFocused();
     await page.getByRole("button", { name: "Novi unos" }).click();
     await expect(page.getByTestId("banka-obrazac")).toBeVisible();

@@ -5,15 +5,15 @@ import { CategoryField, CategoryFilter, categorySuffix } from "../comment-bank/C
 import { ShareAction, shareInput, shareLine, SharePanel, useSharing } from "../comment-bank/Share";
 import type { BankCategory, BankCategoryFilter } from "../comment-bank/model";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
-  Button, CalmFilters, CalmRow, CalmRows, ContextMenu, Dialog, SearchField, Select, TextArea, TextField, type MenuEntry, type MenuPoint,
+  Button, CalmFilters, CalmRow, CalmRows, Dialog, SearchField, Select, TextArea, TextField,
 } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { useHost } from "../../context";
 import { RowAction } from "../../institution/RowAction";
+import { RowMore } from "../../shared/RowMore";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
   BANK_KINDS, BANK_LABEL_MAX, isMine, normalizeBankInput, removeBankEntry, removeMessage, saveBankEntry, saveEntryMessage, searchBank,
@@ -34,13 +34,6 @@ const unavailablePort: CommentBankPort = {
 
 /** The sharing line continues the row's meta after a comma, so it starts in lower case. */
 const shareSuffix = (line: string | null) => (line === null ? "" : `, ${line.charAt(0).toLowerCase()}${line.slice(1)}`);
-
-/** The row's rarer actions; removing stands last, behind a line. */
-const ROW_MENU: readonly MenuEntry[] = [
-  { kind: "item", id: "edit", label: text.edit },
-  { kind: "separator" },
-  { kind: "item", id: "remove", label: text.remove, danger: true },
-];
 
 /** One entry's form (new or edited): sends nothing the server would refuse and says why. */
 function EntryForm({ initial, busy, onSubmit, onCancel }: {
@@ -98,7 +91,6 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   /** The course the server refused in the open choice; said there, not in the note. */
   const [refused, setRefused] = useState<string | null>(null);
   const working = useRef(false);
-  const [menu, setMenu] = useState<{ entry: BankEntry; at: MenuPoint } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -163,13 +155,6 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
       <a className={styles.back} href={appHref(base, "/nastavnik/moji-kolegiji")}>{text.backToCourses}</a>
     </div>
   );
-  const onMenu = (id: string) => {
-    if (menu === null) return;
-    setNote(null);
-    if (id === "remove") return setConfirming(menu.entry);
-    setChoosing(null);
-    setEditing(menu.entry.id);
-  };
 
   return (
     <>
@@ -211,16 +196,13 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                         <CalmRow key={entry.id} className={edited || chosen ? `${styles.row} ${styles.open}` : styles.row} marks={{ "data-testid": "banka-unos" }}
                           title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label) + categorySuffix(entry) + shareSuffix(shareLine(entry, sharing))}
                           actions={edited || !isMine(entry) ? undefined : (
-                            <div className={styles.actions}>
+                            <RowMore label={text.more} name={text.moreFor(entry.body)} disabled={busy} actions={[
+                              { label: text.edit, run: () => { setNote(null); setChoosing(null); setEditing(entry.id); } },
+                              { label: text.remove, danger: true, run: () => { setNote(null); setConfirming(entry); } },
+                            ]}>
                               <ShareAction entry={entry} sharing={sharing} open={chosen} busy={busy}
                                 onToggle={() => { setNote(null); setRefused(null); setChoosing((c) => (c === entry.id ? null : entry.id)); }} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
-                              <RowAction disabled={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
-                                aria-label={text.moreFor(entry.body)} onClick={({ currentTarget }) => {
-                                  currentTarget.focus();
-                                  const { left, bottom } = currentTarget.getBoundingClientRect();
-                                  setMenu({ entry, at: { x: left, y: bottom } });
-                                }}>{text.more}</RowAction>
-                            </div>
+                            </RowMore>
                           )}
                           details={edited ? <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
                             : chosen ? <SharePanel sharing={sharing} busy={busy} refused={refused} onShare={(course) => void change(entry.id, shareInput(entry, course))} onCancel={() => setChoosing(null)} />
@@ -234,12 +216,6 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
         }}
       />
     </div>
-    {/* In the body: a transformed ancestor (a row's opening animation) would otherwise become the fixed menu's frame. */}
-    {menu !== null && createPortal(
-      <div className={styles.menu}>
-        <ContextMenu anchor={menu.at} entries={ROW_MENU} label={text.moreFor(menu.entry.body)} followAnchor
-          onSelect={onMenu} onClose={() => setMenu(null)} />
-      </div>, document.body)}
     <Dialog open={confirming !== null} title={text.confirmTitle} dismissible={!busy} onClose={() => setConfirming(null)}
       actions={<>
         <Button busy={busy} onClick={() => { if (confirming !== null) void remove(confirming); }}>{text.confirmRemove}</Button>

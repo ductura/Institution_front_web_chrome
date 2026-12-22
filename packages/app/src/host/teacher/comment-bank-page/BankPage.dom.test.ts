@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
 import { FAKE_BANK, fakeCommentBankPort } from "../comment-bank/fake-port";
+import { commentBankMessages } from "../comment-bank/messages.hr";
 import type { BankEntry, CommentBankPort } from "../comment-bank/model";
 import BankPage from "./BankPage";
 import { bankPageMessages as t } from "./messages.hr";
@@ -36,10 +37,10 @@ describe("BankPage", () => {
   };
   const button = (host: ParentNode, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name);
 
-  /** Edit and remove live behind the row's "Više" button; the menu opens in the body, outside the page's own tree. */
+  /** Edit and remove live behind the row's "Više" button; they open in the row, under the button. */
   const choose = async (host: ParentNode, scope: ParentNode, name: string) => {
     await click(button(scope, t.more));
-    await click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === name));
+    await click(button(scope, name));
   };
 
   it("lists the bank with the exact count n od 200", async () => {
@@ -47,20 +48,23 @@ describe("BankPage", () => {
     expect(rows(host)).toHaveLength(3);
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("3 od 200");
   });
-  it("keeps edit and remove in one row menu, remove last behind a separator, and Esc returns the focus", async () => {
+  it("keeps edit and remove behind Više in the row itself, remove last behind a line, and Esc returns the focus", async () => {
     const host = await mount(fakeCommentBankPort());
     const row = host.querySelector<HTMLElement>('[data-testid="banka-unos"]')!;
-    expect(button(row, t.edit)).toBeUndefined();
-    expect(button(row, t.remove)).toBeUndefined();
     const more = button(row, t.more)!;
+    const panel = document.getElementById(more.getAttribute("aria-controls")!)!;
+    expect(row.contains(panel)).toBe(true);
     expect(more.getAttribute("aria-label")).toBe(t.moreFor(FAKE_BANK[0]!.body));
     expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.closest("[inert]")).not.toBeNull();
     await act(async () => { more.focus(); more.click(); });
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    const menu = document.querySelector('[role="menu"]')!;
-    expect([...menu.querySelectorAll('[role="menuitem"],[role="separator"]')].map((i) => i.getAttribute("role") === "separator" ? "-" : i.textContent)).toEqual([t.edit, "-", t.remove]);
-    await act(async () => { (document.activeElement ?? menu).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(panel.closest("[inert]")).toBeNull();
+    expect([...panel.children].map((i) => i.textContent)).toEqual([t.edit, t.remove]);
+    expect([...panel.children].map((i) => i.hasAttribute("data-danger"))).toEqual([false, true]);
+    await act(async () => { button(panel, t.remove)!.focus(); });
+    await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(panel.closest("[inert]")).not.toBeNull();
     expect(document.activeElement).toBe(more);
     await choose(host, row, t.edit);
     expect(document.activeElement).toBe(host.querySelector("textarea"));
@@ -139,9 +143,13 @@ describe("BankPage", () => {
       await click(cancel);
     }
   });
-  it("shows the arrow on no quiet action that only opens a menu", async () => {
-    const host = await mount(fakeCommentBankPort());
-    expect(button(host, t.more)!.querySelector("svg")).toBeNull();
+  it("shows the gold arrow on no quiet action that only opens a menu", async () => {
+    // The server that knows sharing sends both fields; without them the action is not offered.
+    const entries = FAKE_BANK.map((entry) => ({ ...entry, sharedCourseId: null, mine: true }));
+    const host = await mount({ ...fakeCommentBankPort(entries), courses: async () => ({ kind: "ready", courses: [] }) });
+    const arrow = '[class*="arrow"]';
+    expect(button(host, commentBankMessages.share)!.querySelector(arrow)).not.toBeNull();
+    expect(button(host, t.more)!.querySelector(arrow)).toBeNull();
   });
   it("removes only after the confirmation, and the cancel removes nothing", async () => {
     const host = await mount(fakeCommentBankPort());
