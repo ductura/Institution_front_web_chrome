@@ -6,6 +6,7 @@
 // The candidates come from work.origin-segments.get and work.assistant-match.get (both already read by the map).
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { writeOutcome, type AnyAnswer } from "../../shared/actions/write-outcome";
 import { candidatesOf, type Candidate, type Exclusion, type ExclusionReason, type ExclusionTarget } from "./model";
 
 export type ExclusionsRead =
@@ -14,7 +15,7 @@ export type ExclusionsRead =
 export type CandidatesRead =
   | { readonly kind: "ready"; readonly candidates: readonly Candidate[] }
   | { readonly kind: "signedOut" } | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
-export type ActionOutcome = "ok" | "signedOut" | "notFound" | "forbidden" | "conflict" | "invalid" | "unavailable";
+export type ActionOutcome = "ok" | "signedOut" | "notFound" | "forbidden" | "conflict" | "invalid" | "unavailable" | "unconfirmed";
 
 export type ExclusionsPort = {
   list(documentId: string): Promise<ExclusionsRead>;
@@ -26,8 +27,10 @@ export type ExclusionsPort = {
 const failed = (status: number | null): "signedOut" | "notFound" | "unavailable" =>
   status === 401 ? "signedOut" : status === 404 || status === 403 ? "notFound" : "unavailable";
 
-function outcomeOf(result: { readonly ok: boolean; readonly status: number | null }, success: number): ActionOutcome {
-  if (result.ok) return result.status === success ? "ok" : "unavailable";
+// A write whose answer was lost, or is not the promised one, may be written: "unconfirmed", never "failed".
+function outcomeOf(result: AnyAnswer & { readonly status: number }, success: number): ActionOutcome {
+  if (result.ok) return result.status === success ? "ok" : "unconfirmed";
+  if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
   switch (result.status) {
     case 401: return "signedOut";
     case 403: return "forbidden";
@@ -72,7 +75,7 @@ export function exclusionsPort(options?: ApiOptions): ExclusionsPort {
         const result = await createApi(options)("work.report-exclusions.post", { params: { documentId }, query: undefined, body: { target, reason, text } });
         return outcomeOf(result, 201);
       } catch {
-        return "unavailable";
+        return "unconfirmed";
       }
     },
     async restore(documentId, exclusionId, text) {
@@ -80,7 +83,7 @@ export function exclusionsPort(options?: ApiOptions): ExclusionsPort {
         const result = await createApi(options)("work.report-exclusion-restore.post", { params: { documentId, exclusionId }, query: undefined, body: { text } });
         return outcomeOf(result, 200);
       } catch {
-        return "unavailable";
+        return "unconfirmed";
       }
     },
   };
