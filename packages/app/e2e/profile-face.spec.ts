@@ -20,7 +20,7 @@ async function fakeServer(page: Page, fake: Fake) {
     if (route.request().method() === "PUT") {
       const body = route.request().postData() ?? "";
       fake.puts.push(body);
-      if (fake.failPresence !== undefined) return route.fulfill({ status: fake.failPresence, contentType: "application/json", body: JSON.stringify({ error: "unavailable" }) });
+      if (fake.failPresence !== undefined) return route.fulfill({ status: fake.failPresence, contentType: "application/json", body: JSON.stringify({ error: fake.failPresence === 503 ? "unavailable" : "forbidden" }) });
       fake.status = (JSON.parse(body) as { status: string | null }).status;
     }
     return route.fulfill({ json: { status: fake.status } });
@@ -64,12 +64,22 @@ test("the state is kept on the server and lights the avatar of the shell", async
 });
 
 test("a state the server refuses is not shown as saved", async ({ page }) => {
-  const fake: Fake = { status: null, photo: false, puts: [], uploads: 0, deletes: 0, failPresence: 503 };
+  const fake: Fake = { status: null, photo: false, puts: [], uploads: 0, deletes: 0, failPresence: 403 };
   await fakeServer(page, fake);
   await page.goto("/aplikacija/profil");
   await page.getByLabel("Moje stanje").selectOption("away");
   await page.getByRole("button", { name: "Spremi stanje" }).click();
   await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Stanje nije spremljeno na poslužitelju. Pokušajte ponovno.");
+  await expect(page.getByText("Stanje je spremljeno na poslužitelju.")).toHaveCount(0);
+});
+
+test("a state the server gave no usable answer for is shown as unconfirmed", async ({ page }) => {
+  const fake: Fake = { status: null, photo: false, puts: [], uploads: 0, deletes: 0, failPresence: 503 };
+  await fakeServer(page, fake);
+  await page.goto("/aplikacija/profil");
+  await page.getByLabel("Moje stanje").selectOption("away");
+  await page.getByRole("button", { name: "Spremi stanje" }).click();
+  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Nije potvrđeno je li stanje spremljeno na poslužitelju. Osvježite stranicu i provjerite.");
   await expect(page.getByText("Stanje je spremljeno na poslužitelju.")).toHaveCount(0);
 });
 

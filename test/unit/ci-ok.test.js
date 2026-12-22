@@ -52,8 +52,9 @@ const needsOf = (job) => (typeof job.needs === 'string' ? [job.needs] : job.need
 // merge_group, pull_request_review, ...) would run jobs ci-ok cannot see.
 const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull_request_target', 'issue_comment']);
 // workflow_run runs on the default branch after a workflow has ended and puts
-// no check on a pull request; only the post-deploy mobile check uses it.
-const ALLOWED_IN = { 'browserstack.yml': new Set(['workflow_run']) };
+// no check on a pull request; only the staging deploy (after CI on main) and the
+// post-deploy mobile check use it.
+const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']), 'browserstack.yml': new Set(['workflow_run']) };
 const strayEvents = (text, file) =>
   eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e) && !(Object.hasOwn(ALLOWED_IN, file ?? '') && ALLOWED_IN[file].has(e)));
 
@@ -199,9 +200,14 @@ test('ci.yml itself runs on pull requests', () => {
 
 // needs cannot see another workflow, so ci.yml is the only one that runs on a
 // pull request, push or merge queue.
-test('workflow_run is limited to the post-deploy mobile check', () => {
+test('workflow_run is limited to the staging deploy and the post-deploy mobile check', () => {
   const text = 'on: { workflow_run: { workflows: [CI], types: [completed] } }\njobs: { x: { runs-on: u } }\n';
-  assert.deepEqual(strayEvents(text, 'deploy-staging.yml'), ['workflow_run']);
+  assert.deepEqual(strayEvents(text, 'release.yml'), ['workflow_run']);
+  assert.deepEqual(Object.keys(ALLOWED_IN).sort(), ['browserstack.yml', 'deploy-staging.yml']);
+  const staging = workflowOf(readFileSync(new URL('deploy-staging.yml', dir), 'utf8'));
+  assert.deepEqual(staging.on.workflow_run, { workflows: ['CI'], branches: ['main'], types: ['completed'] });
+  assert.deepEqual(Object.keys(staging.on).sort(), ['workflow_dispatch', 'workflow_run']);
+  assert.ok(staging.jobs.gate.if.includes("vars.STAGING_AUTO_DEPLOY == 'true'"));
   const mobile = workflowOf(readFileSync(new URL('browserstack.yml', dir), 'utf8'));
   assert.deepEqual(mobile.on.workflow_run, { workflows: ['Deploy staging'], branches: ['main'], types: ['completed'] });
   assert.deepEqual(Object.keys(mobile.on).sort(), ['workflow_dispatch', 'workflow_run']);

@@ -62,6 +62,16 @@ describe("WorkGrade", () => {
     expect(host.querySelector("[role=status]")!.textContent).toContain("3 (dobar)");
   });
 
+  it("a refused save (409) says it is not saved and what to check, without guessing one cause", async () => {
+    const call = client({ "teacher.work-grade.get": () => ok(state(null)), "teacher.work-grade.put": () => fail(409) });
+    const host = await mount(call);
+    await click(radio(host, t.gradeNames["3"]!));
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
+    expect(host.textContent).toContain("Ocjena nije spremljena na poslužitelju. Osvježite rad i provjerite je li predan");
+    expect(host.textContent).not.toContain("u međuvremenu izmijenjena");
+    expect(host.textContent).not.toContain(t.saved);
+  });
+
   it("a changed grade without a reason is not sent", async () => {
     const call = client({ "teacher.work-grade.get": () => ok(state(E({}))), "teacher.work-grade.put": () => ok(state(E({}))) });
     const host = await mount(call);

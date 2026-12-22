@@ -20,7 +20,7 @@ describe("attached conversations on steps 3 and 4 (F4-PRE-R02)", () => {
   });
 
   it("the new words hold no forbidden term", () => {
-    const words = [declarationStepText.attachFailed, declarationStepText.attachStale, declarationStepText.attachUnavailable,
+    const words = [declarationStepText.attachFailed, declarationStepText.attachUnconfirmed, declarationStepText.attachStale, declarationStepText.attachUnavailable,
       declarationStepText.chatsUnavailable, declarationStepText.chatUnavailable, declarationStepText.attachedCount];
     for (const text of words) expect({ text, hits: findForbiddenTerms(text) }).toEqual({ text, hits: [] });
   });

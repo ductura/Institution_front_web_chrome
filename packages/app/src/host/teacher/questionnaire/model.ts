@@ -8,10 +8,13 @@ export type State = "draft" | "open" | "closed";
 export const MAX_QUESTIONS = 40;
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 20;
-const MAX_TITLE = 400;
-const MAX_QUESTION_TEXT = 1000;
-const MAX_LABEL = 240;
+// The server's own limits, counted in characters. The contract's maxLength is twice as large because it counts UTF-16
+// units, so it is not the limit a person meets.
+const MAX_TITLE = 200;
+const MAX_QUESTION_TEXT = 500;
+const MAX_LABEL = 120;
 const MAX_ANSWER_TEXT = 2000;
+const lengthOf = (text: string): number => [...text].length;
 
 export type Option = { readonly code: string; readonly label: string };
 export type Scale = { readonly min: number; readonly max: number };
@@ -81,7 +84,7 @@ export function codeOf(label: string): string {
 export function optionsOf(text: string): Option[] | null {
   const labels = text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
   if (labels.length < MIN_OPTIONS || labels.length > MAX_OPTIONS) return null;
-  if (labels.some((label) => label.length > MAX_LABEL)) return null;
+  if (labels.some((label) => lengthOf(label) > MAX_LABEL)) return null;
   if (new Set(labels.map((label) => label.toLowerCase())).size !== labels.length) return null;
   const used = new Set<string>();
   return labels.map((label) => {
@@ -100,12 +103,12 @@ function wholeNumber(text: string): number | null {
 /** The contract's body of a draft, or the first problem (with the question's index, null for the title or count). */
 export function bodyOf(draft: Draft): Checked<Body> {
   const title = draft.title.trim();
-  if (title === "" || title.length > MAX_TITLE) return { ok: false, problem: "title", index: null };
+  if (title === "" || lengthOf(title) > MAX_TITLE) return { ok: false, problem: "title", index: null };
   if (draft.questions.length < 1 || draft.questions.length > MAX_QUESTIONS) return { ok: false, problem: "count", index: null };
   const questions: BodyQuestion[] = [];
   for (const [index, q] of draft.questions.entries()) {
     const text = q.text.trim();
-    if (text === "" || text.length > MAX_QUESTION_TEXT) return { ok: false, problem: "text", index };
+    if (text === "" || lengthOf(text) > MAX_QUESTION_TEXT) return { ok: false, problem: "text", index };
     if (q.kind === "single" || q.kind === "multiple") {
       const options = optionsOf(q.options);
       if (options === null) return { ok: false, problem: "options", index };
@@ -141,7 +144,7 @@ export function answersOf(questions: readonly Question[], inputs: Readonly<Recor
     const codes = new Set((q.options ?? []).map((o) => o.code));
     if (q.kind === "single" && typeof input === "string" && codes.has(input)) answers.push({ questionId: q.id, value: input });
     else if (q.kind === "multiple" && Array.isArray(input) && new Set(input).size === input.length && input.every((c) => codes.has(c))) answers.push({ questionId: q.id, value: input });
-    else if (q.kind === "text" && typeof input === "string" && input.trim() !== "" && input.trim().length <= MAX_ANSWER_TEXT) answers.push({ questionId: q.id, value: input.trim() });
+    else if (q.kind === "text" && typeof input === "string" && input.trim() !== "" && lengthOf(input.trim()) <= MAX_ANSWER_TEXT) answers.push({ questionId: q.id, value: input.trim() });
     else if ((q.kind === "number" || q.kind === "scale") && typeof input === "string" && input.trim() !== "" && Number.isFinite(Number(input))) {
       const value = Number(input);
       const fits = q.kind === "number" || (q.scale !== null && Number.isInteger(value) && value >= q.scale.min && value <= q.scale.max);

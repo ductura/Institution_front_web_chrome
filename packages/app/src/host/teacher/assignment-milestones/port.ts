@@ -1,6 +1,7 @@
 // The routes the teacher's milestones on one assignment use, through the shared client (no direct network calls).
 import type { createApi } from "@/client/api";
 
+import { writeOutcome } from "../../shared/actions/write-outcome";
 import type { Milestone } from "./model";
 
 export type Call = ReturnType<typeof createApi>;
@@ -19,6 +20,8 @@ export type MilestonesWrite =
   /** A stage was already submitted, so it cannot be removed. */
   | { readonly kind: "conflict" }
   | { readonly kind: "invalid"; readonly code: string }
+  /** No sure answer: the change may be on the server. */
+  | { readonly kind: "unconfirmed" }
   | { readonly kind: "failed" };
 
 type Wire = { readonly id: string; readonly title: string; readonly description: string; readonly dueAt: string };
@@ -43,10 +46,11 @@ export async function writeMilestones(
       params: { assignmentId }, query: undefined, body: { milestones: milestones.map((m) => ({ ...m })) },
     });
     if (r.ok) return { kind: "saved", milestones: plain(r.body.milestones) };
+    if (writeOutcome(r).kind === "unconfirmed") return { kind: "unconfirmed" };
     const s = r.status;
     return s === 401 ? { kind: "signedOut" } : s === 404 ? { kind: "gone" } : s === 409 ? { kind: "conflict" }
       : s === 422 ? { kind: "invalid", code: String(r.code) } : { kind: "failed" };
   } catch {
-    return { kind: "failed" };
+    return { kind: "unconfirmed" };
   }
 }

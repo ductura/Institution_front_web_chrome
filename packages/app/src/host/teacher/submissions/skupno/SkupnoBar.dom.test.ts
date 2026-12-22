@@ -117,6 +117,74 @@ describe("bulk actions over a selection", () => {
     expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(0));
   });
 
+  // Fills whatever the action asks for, and reads the same fields back.
+  const FIELDS: Record<SkupnoRequest["op"], readonly (readonly [string, string])[]> = {
+    extend: [[t.dueLabel, "21. 12. 2030. 23:59"], [t.reasonLabel, "technical"]],
+    return: [[t.commentLabel, "Dopunite zaključak."], [t.revisionDueLabel, "22. 12. 2030. 12:00"]],
+    publish: [],
+  };
+  const fillAll = async (op: SkupnoRequest["op"]) => { for (const [label, value] of FIELDS[op]) await fill(field(label), value); };
+  const filled = (op: SkupnoRequest["op"]) => FIELDS[op].map(([label]) => [label, (field(label) as HTMLInputElement).value]);
+  const sendIt = (op: SkupnoRequest["op"]) => click(button(t.send[op], document.querySelector("dialog")!));
+  const cancel = () => click(button(t.cancel, document.querySelector("dialog")!));
+  const answers = (...first: SkupnoOutcome[]) => skupno((request) => first.shift() ?? done(request));
+
+  it.each(["extend", "return", "publish"] as const)("%s: closing and reopening after an unknown outcome repeats the same request", async (op) => {
+    const { port, send } = answers({ kind: "nepoznato" });
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Ana Kovač")));
+    await click(button(t[op]));
+    await fillAll(op);
+    await sendIt(op);
+    await cancel();
+    await click(button(t[op]));
+    expect(filled(op)).toEqual(FIELDS[op]);
+    await sendIt(op);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+    // The server answered, so the same action afterwards is a new one.
+    await click(button(t.close, document.querySelector("dialog")!));
+    await click(box(t.selectOne("Ana Kovač")));
+    await click(button(t[op]));
+    expect(filled(op)).toEqual(FIELDS[op].map(([label]) => [label, ""]));
+    await fillAll(op);
+    await sendIt(op);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls[2]![0].requestKey).not.toBe(send.mock.calls[0]![0].requestKey);
+  });
+
+  it("keeps the key when the retry is refused, because the first attempt may still have been written", async () => {
+    const { port, send } = answers({ kind: "nepoznato" }, { kind: "session-expired" });
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Ana Kovač")));
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await click(button(t.extend));
+      if (attempt === 0) await fillAll("extend");
+      await sendIt("extend");
+      if (attempt < 2) await cancel();
+    }
+    expect(send.mock.calls.map(([request]) => request)).toEqual(Array(3).fill(send.mock.calls[0]![0]));
+  });
+
+  it("gives other content or other people a new key after an unknown outcome", async () => {
+    const { port, send } = answers({ kind: "nepoznato" }, { kind: "nepoznato" });
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Ana Kovač")));
+    await click(button(t.extend));
+    await fillAll("extend");
+    await sendIt("extend");
+    await cancel();
+    await click(button(t.extend));
+    await fill(field(t.dueLabel), "23. 12. 2030. 23:59");
+    await sendIt("extend");
+    await cancel();
+    await click(box(t.selectOne("Šime Novak")));
+    await click(button(t.extend));
+    expect(filled("extend")).toEqual(FIELDS.extend.map(([label]) => [label, ""]));
+    await fillAll("extend");
+    await sendIt("extend");
+    expect(new Set(send.mock.calls.map(([request]) => request.requestKey)).size).toBe(3);
+  });
+
   it("extends the deadline only with a new deadline and a reason, and says who was skipped", async () => {
     const { port, send } = skupno((request) => ({ kind: "odgovor", items: request.ids.map((id, i) => (i === 0 ? { id, outcome: "skipped" as const, reason: "not_later" as const } : { id, outcome: "done" as const })) }));
     await mountSubmissions(port);
@@ -389,6 +457,31 @@ describe("bulk actions over a selection", () => {
     expect(dialog().querySelector("textarea")?.value).toBe("");
     expect((field(t.revisionDueLabel) as HTMLInputElement).value).toBe("");
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("a return without a known outcome comes back only for the submissions it was sent for", async () => {
+    const { port, send } = answers({ kind: "nepoznato" }, { kind: "greska", code: "conflict" });
+    const { render, dialog } = await draftBeforeNames(port);
+    await sendIt("return");
+    await cancel();
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    await sendIt("return");
+    // The first attempt is still unknown, so the refusal may not say that nothing was sent.
+    expect(dialog().textContent).toContain(t.conflictUnsure);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+    await cancel();
+    send.mockImplementationOnce(async () => ({ kind: "nepoznato" }));
+    await click(button(t.return));
+    await sendIt("return");
+    await cancel();
+    await render({}, { ...port, targets: async () => new Map([
+      ["doc-a", { documentId: "doc-a", revision: 1, submissionId: RECEIPT_A }],
+      ["doc-b", { documentId: "doc-b", revision: 1, submissionId: "00000000-0000-4000-8000-000000000033" }],
+    ]) });
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("");
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it("rebinds the same recipients in their new name order only on explicit reopen", async () => {

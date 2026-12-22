@@ -61,7 +61,7 @@ export function Acceptance({ documentId, submissionId, revision, attempt, teache
   return <section className={s.decision} aria-label="Odluka o radu" data-state={typeof state === "object" ? "accepted" : state}>
     <div className={s.heading}>
       <strong>Odluka o radu</strong>
-      <span>Predaja {attempt} · V{revision}</span>
+      <span>Predaja {attempt}, V{revision}</span>
     </div>
     <p className={s.message} id={description} role="status" aria-atomic="true">{typeof state === "object"
       ? <>Rad prihvaćen · <time dateTime={state.at}>{region.dateTime(state.at)}</time></>

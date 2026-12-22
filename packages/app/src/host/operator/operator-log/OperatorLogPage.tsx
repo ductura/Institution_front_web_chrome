@@ -7,6 +7,7 @@ import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableCo
 import { useEffect, useRef, useState } from "react";
 
 import { useHost } from "../../context";
+import { OTHER_KIND } from "../kind-names";
 import pageStyles from "../operator-page.module.css";
 import { operatorLogMessages as t } from "./messages.hr";
 import { defaultPeriod, periodProblem, readOperatorLog, type OperatorLogPage as Page, type OperatorLogState, type Period } from "./read";
@@ -36,7 +37,7 @@ function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset
     <Card title={t.entriesTitle} level={2}>
       <div role="search" aria-label={t.filters}>
         <Select label={t.filterInstitution} placeholder={t.filterAll} options={institutionOptions(rows)} value={filter.institution} onChange={(event) => onFilter({ institution: event.target.value })} />
-        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
+        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions.filter(({ value }) => value !== OTHER_KIND || value === filter.what || rows.some((row) => row.actionKey === OTHER_KIND))} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
         <Select label={t.filterSubject} placeholder={t.filterAll} options={subjectOptions} value={filter.subject} onChange={(event) => onFilter({ subject: event.target.value })} />
         <TextField label={t.filterPerson} hint={t.filterPersonHint} value={filter.person} onChange={(event) => onFilter({ person: event.currentTarget.value })} />
         {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}

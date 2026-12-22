@@ -62,7 +62,7 @@ function Sequence({ assignmentId, here, records, call }: Props) {
       <Button tone="quiet" disabled={!index} onClick={() => seek(index - 1)}>{t.previous}</Button>
       <Button tone="quiet" disabled={index === last} onClick={() => seek(index + 1)}>{t.next}</Button>
       <Button tone="quiet" onClick={() => seek(null)}>{t.closeSequence}</Button>
-      <p role="status">{index + 1} / {records.length} · {timeOf(selected.receivedAt, region)}</p>
+      <p role="status">{index + 1} / {records.length}, {timeOf(selected.receivedAt, region)}</p>
       {!read ? <p>{t.textLoading}</p> : valid ? <p className={styles.text}>{read.value.text || t.textEmpty}</p>
         : <p role="alert">{read.kind === "notFound" ? t.textGone : t.textFailed}</p>}
     </>}

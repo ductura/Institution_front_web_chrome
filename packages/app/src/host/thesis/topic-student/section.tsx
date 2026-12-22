@@ -10,6 +10,8 @@ import { Button, Notice, TextArea, TextField } from "@ductura/ui";
 import { useRegion } from "../../settings/region/use-region";
 import { createApi } from "../../../../../../src/client/api";
 import type { SectionViewProps, ThesisSectionDef } from "../model";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
+import { StaleNote, useSectionValue } from "../section-value";
 import { canPropose, draftProblem, length, proposeTopic, SUMMARY_MAX, TITLE_MAX, type Outcome } from "./actions";
 import { topicStudentHr as t } from "./messages.hr";
 import { readTopic, type Call, type Topic } from "./read";
@@ -18,11 +20,13 @@ export const say = (o: Outcome) => (o === "saved" ? t.saved : t[o]);
 
 export function TopicStudentView({ documentId, role, value: first, reload, call = createApi() }: SectionViewProps<Topic> & { call?: Call }) {
   const region = useRegion("hr");
-  const [value, setValue] = useState(first);
+  const section = useSectionValue(first, () => readTopic(call, documentId), reload);
+  const { value } = section;
   const [title, setTitle] = useState(first.current?.title ?? "");
   const [summary, setSummary] = useState(first.current?.summary ?? "");
   const [message, setMessage] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const focus = useFocusAfterWrite<HTMLDivElement>(value);
   const [touched, setTouched] = useState(false);
   // A ref, not the state: two clicks in the same tick must send one request.
   const sending = useRef(false);
@@ -38,13 +42,11 @@ export function TopicStudentView({ documentId, role, value: first, reload, call 
     sending.current = false;
     setBusy(false);
     setMessage(r.outcome);
-    if (r.outcome === "saved" && r.topic) { setValue(r.topic); return; }
-    // A conflict means the mentor decided meanwhile: the truth is the server's, read it again.
-    if (r.outcome === "conflict") {
-      void readTopic(call, documentId).then((n) => {
-        if (n.kind === "ready") { setValue(n.value); setTitle(n.value.current?.title ?? ""); setSummary(n.value.current?.summary ?? ""); } else reload();
-      }, () => reload());
-    }
+    focus.answered();
+    if (r.outcome === "saved" && r.topic) { section.set(r.topic); return; }
+    // A conflict means the mentor decided meanwhile: the truth is the server's, read it again. The proposal it
+    // holds is shown above the form; what the student has written stays in the form, also after an unknown outcome.
+    if (r.outcome === "conflict" || r.outcome === "unknown") await section.refresh();
   };
 
   const decision = value.decision;
@@ -81,7 +83,8 @@ export function TopicStudentView({ documentId, role, value: first, reload, call 
         ))}</ul>
       )}
       <p><small>{t.note}</small></p>
-      {message !== null && <Notice tone={message === "saved" || message === "unchanged" ? "info" : "warn"}>{say(message)}</Notice>}
+      {message !== null && <div ref={focus.ref} tabIndex={-1}><Notice tone={message === "saved" || message === "unchanged" ? "info" : "warn"}>{say(message)}</Notice></div>}
+      <StaleNote section={section} />
     </div>
   );
 }

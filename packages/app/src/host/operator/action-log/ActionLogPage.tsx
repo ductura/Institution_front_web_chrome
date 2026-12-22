@@ -5,7 +5,9 @@ import { useAppearance } from "../../settings/display/Appearance";
 import { BarChart, Button, Card, ListRow, ListRows, PageFrame, SegmentedControl, Select, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { useLocale } from "../../../i18n";
 import { useHost } from "../../context";
+import { kindOptions } from "../kind-names";
 import styles from "./action-log.module.css";
 import { actionLogMessages as t } from "./messages.hr";
 import { readActionLog, type ActionLogState } from "./read";
@@ -76,7 +78,6 @@ type ListProps = {
   onReset: () => void;
   onPage: (page: number) => void;
 };
-const actionOptions = Object.entries(t.actions).map(([value, label]) => ({ value, label }));
 const roleOptions = [
   { value: "", label: t.filterAll },
   ...(["institution_admin", "registry_clerk", "operator"] as const).map((value) => ({ value, label: t.roleChoices[value] })),
@@ -85,7 +86,8 @@ const roleOptions = [
 /** OP-EKRAN-DNEVNIK: the filters, actions per day and the timeline, all from the entries the server sent. */
 function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, onPage }: ListProps) {
   useReturnScroll();
-  const rows = rowsOf(entries);
+  const names = useLocale().app.adminActionKinds;
+  const rows = rowsOf(entries, names);
   const matching = filterRows(rows, filter);
   const view = pageOf(matching, page, useAppearance().look === "Focus" ? 1 : undefined);
   const chart = actionsPerDay(matching);
@@ -107,7 +109,7 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
               <SegmentedControl slide label={t.filterRole} options={roleOptions} value={filter.role} onChange={(role) => onFilter({ role })} />
             </div>
           </div>
-          <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
+          <Select label={t.filterAction} placeholder={t.filterAll} options={kindOptions(names, rows, filter.what)} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
           <TextField label={t.filterName} hint={t.filterNameHint} value={filter.name} onChange={(event) => onFilter({ name: event.target.value })} />
           {isFiltering(filter) && <Button type="button" tone="secondary" onClick={onReset}>{t.filterReset}</Button>}
         </div>

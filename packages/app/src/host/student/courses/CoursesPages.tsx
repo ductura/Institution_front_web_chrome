@@ -32,7 +32,7 @@ import { FocusList } from "../../shared/Grouped";
 import { CourseSearch } from "./CourseSearch";
 import { CourseSummary, nextDeadline } from "./CourseCard";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "./enrollments";
-import { AddCourseSlot, MissingButton, MoreMenu, UnrecognisedNotice } from "./EnrolFallback";
+import { AddCourseSlot, MissingButton, UnrecognisedNotice } from "./EnrolFallback";
 import { numberHr } from "./courseRead";
 import { coursePageText, coursesText as t } from "./messages.hr";
 import { bySemester, groupSummary } from "./semesters";
@@ -274,7 +274,7 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
       {shown && read.courses.length > 0 ? (
         <>
           <AddCourseSlot base={base} />
-          <div className={own.tools}><MissingButton base={base} /><MoreMenu base={base} /></div>
+          <div className={own.tools}><MissingButton base={base} /></div>
         </>
       ) : null}
     </Frame>

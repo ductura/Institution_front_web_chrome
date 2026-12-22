@@ -34,7 +34,7 @@ describe("readQuestion / saveQuestion", () => {
     const ok = client({ ok: true, status: 200, body: { question: "Zašto?", changedAt: "2026-11-26T10:00:00.000Z" } });
     expect(await saveQuestion(ok, ID, "  Zašto? ")).toBe("saved");
     expect(ok).toHaveBeenCalledWith("teacher.declaration-question.put", { params: { assignmentId: ID }, query: undefined, body: { question: "Zašto?" } });
-    expect(await saveQuestion(client({ ok: true, status: 200, body: { question: null, changedAt: null } }), ID, "Zašto?")).toBe("failed");
+    expect(await saveQuestion(client({ ok: true, status: 200, body: { question: null, changedAt: null } }), ID, "Zašto?")).toBe("unconfirmed");
   });
   it("clears with an empty text, but skips sending for a new assignment without question", async () => {
     const ok = client({ ok: true, status: 200, body: { question: null, changedAt: null } });
@@ -50,5 +50,7 @@ describe("readQuestion / saveQuestion", () => {
     expect(await saveQuestion(client({ ok: false, status: 401 }), ID, "a")).toBe("signedOut");
     expect(await saveQuestion(client({ ok: false, status: 422 }), ID, "a")).toBe("invalid");
     expect(await saveQuestion(client({ ok: false, status: 404 }), ID, "a")).toBe("failed");
+    expect(await saveQuestion(client({ ok: false, status: 429 }), ID, "a")).toBe("failed");
+    expect(await saveQuestion(client({ ok: false, status: 503 }), ID, "a")).toBe("unconfirmed");
   });
 });
