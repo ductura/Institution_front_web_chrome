@@ -1,0 +1,16 @@
+/* A plain section of rows, no cards. The row action is the shared RowAction. */
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: var(--dens-text, 14px); }
+.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 500 1.8rem/1.2 var(--ff-display); letter-spacing: -0.02em; }
+.empty { margin: 0; padding-block: 16px; color: var(--ink-3); }
+.note { margin: 0; max-inline-size: 72ch; color: var(--ink-2); line-height: 1.5; }
+.note a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.name { display: block; font: 550 16px/1.4 var(--ff-ui); letter-spacing: normal; }
+.line { display: block; inline-size: 100%; max-inline-size: 72ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.page li.row.row:hover { background: none; }
+.page .row:last-child { border-block-end: 0; }
+.reason { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .page li.row.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
+}

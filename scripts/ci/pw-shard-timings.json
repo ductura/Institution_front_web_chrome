@@ -16,6 +16,7 @@
   "e2e/consumption.spec.ts": 5600,
   "e2e/course-openings.spec.ts": 18667,
   "e2e/courses-phone.spec.ts": 14667,
+  "e2e/deletion-requests.spec.ts": 15000,
   "e2e/dodatak-word.spec.ts": 15300,
   "e2e/dvostruka-potvrda.spec.ts": 20267,
   "e2e/editor-bookmarks.spec.ts": 27000,
