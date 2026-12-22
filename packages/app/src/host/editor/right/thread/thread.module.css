@@ -37,7 +37,7 @@
 /* The shared snippet can be a jump button or an unplaced quotation. */
 .thread .quote {
   display: block; inline-size: 100%; margin: 12px 0 10px; padding: 0; border: 0; background: none; text-align: start;
-  border-inline-start: 1px solid currentColor; padding-inline-start: 12px; border-radius: 0;
+  border-inline-start: 1px solid var(--spot); padding-inline-start: 12px; border-radius: 0;
   white-space: normal; overflow-wrap: anywhere; block-size: auto;
   color: var(--ink-2); font: italic 400 1rem/1.36 Newsreader, var(--ff-manuscript);
 }

@@ -22,6 +22,7 @@ import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
 import { MoreWindow } from "./MoreWindow";
 import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
+import { StudentPanelIcon } from "../right/StudentPanelIcon";
 import { ThreadCard } from "../right/thread/ThreadCard";
 import styles from "./comments.module.css";
 import { cssZoomOf } from "@ductura/ui";
@@ -523,14 +524,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <ThreadCard key={c.id} id={c.id} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+            <ThreadCard key={c.id} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
               quote={c.general ? null : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
-                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
-                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}>{t.rework}</Button>}
+                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}><StudentPanelIcon name="reply" size={16} />{t.reply}</Button>}
+                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
                 </>
               )}
               menu={replyFor === c.id && can.reply ? null : (
@@ -565,7 +566,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                   ) : null}
                 </div>
               )}
-              {c.replies.map((r) => <p key={r.id} className={styles.reply} data-role={r.role}>{r.text}</p>)}
+              {c.replies.map((r) => <p key={r.id} className={styles.reply} data-role={r.role}><b className={styles.who}>{t.card.who[r.role]}</b>{r.text}</p>)}
               {c.also.length > 0 && (
                 <div className={styles.also}>
                   <p className={styles.sub}>{t.alsoTitle(c.also.length)}</p>
