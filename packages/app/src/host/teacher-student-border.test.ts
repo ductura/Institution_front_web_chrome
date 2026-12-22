@@ -44,10 +44,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "teacher/n09/StudentReplay",
     "teacher/n09/useReplayEntry",
   ],
-  "student/rubric/grade-publication.dom.test.ts": [
-    "teacher/work/rubric/work-grade-model",
-    "teacher/work/rubric/work-grade-port",
-  ],
   "student/submission/StudentFacts.tsx": [
     "teacher/n06/ProcessTimeline",
     "teacher/n06/StatusBar",
