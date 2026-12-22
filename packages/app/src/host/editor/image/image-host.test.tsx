@@ -17,6 +17,8 @@ const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function*
 Range.prototype.getClientRects = rects as never;
 Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 })) as never;
 Element.prototype.getClientRects = rects as never;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 const ASSIGNMENT = "11111111-1111-4111-8111-111111111111";
 const ATT = "33333333-3333-4333-8333-333333333333";
@@ -57,17 +59,20 @@ async function render(version: 3 | 4 | 5, api: ImageApi, assignmentId: string | 
   await act(async () => { root!.render(createElement(Harness)); });
   return { api: () => latest, element };
 }
+/** Waits until no upload is running: the picked file's hash is counted off the test's own turn. */
+const settled = () => vi.waitFor(async () => {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(message()?.textContent).not.toBe(imageHostHr.uploading);
+});
 const pick = async (file: File) => {
   const input = document.querySelector<HTMLInputElement>("[data-image-picker]")!;
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await vi.waitFor(async () => {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(message()?.textContent).not.toBe(imageHostHr.uploading);
-  });
+  await settled();
 };
+
 const typeInto = async (input: HTMLInputElement, value: string) => {
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   await act(async () => { set.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -76,6 +81,7 @@ const dialogInputs = () => [...document.querySelectorAll<HTMLInputElement>("dial
 const insertFromDialog = async () => {
   const button = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.insertLabel)!;
   await act(async () => { button.click(); });
+  await settled();
 };
 const pickAndInsert = async (file: File) => { await pick(file); await insertFromDialog(); };
 const png = () => new File([BYTES], "a.png", { type: "image/png" });
@@ -136,6 +142,30 @@ describe("useImageHost", () => {
     await typeInto(dialogInputs()[1]!, "Hrpa komposta u vrtu");
     await insertFromDialog();
     expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT, title: "Kompost, vlastita fotografija", alt: "Hrpa komposta u vrtu" });
+  });
+
+  it("draws the picked picture on a canvas in the dialog, never through an object URL, and hides one it cannot read", async () => {
+    const draws: unknown[][] = [];
+    let readable = true;
+    const close = vi.fn();
+    vi.stubGlobal("createImageBitmap", async () => { if (!readable) throw new Error("decode"); return { width: 2000, height: 1000, close }; });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: (...args: unknown[]) => { draws.push(args.slice(1)); } } as never);
+    const objectUrl = vi.fn();
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: objectUrl }));
+    try {
+      await render(4, fakeApi({}).api);
+      const preview = () => document.querySelector<HTMLCanvasElement>("dialog canvas[data-image-preview]")!;
+      await pick(png());
+      await vi.waitFor(() => expect(preview().hidden).toBe(false));
+      expect(draws).toEqual([[0, 0, 1000, 500]]);
+      expect(close).toHaveBeenCalledOnce();
+      expect(objectUrl).not.toHaveBeenCalled();
+      expect(document.querySelector("dialog img")).toBeNull();
+      readable = false;
+      await pick(new File([BYTES], "b.png", { type: "image/png" }));
+      await vi.waitFor(() => expect(preview().hidden).toBe(true));
+      expect(draws).toHaveLength(1);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("shows the size and type refusals as alerts and inserts nothing", async () => {

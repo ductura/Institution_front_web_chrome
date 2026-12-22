@@ -171,9 +171,17 @@ test("Umetni, Slika uploads the picture and puts an image into the text", async 
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Slika\b/u }).click();
   await (await chooser).setFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: PNG });
+  // ED-OGL-21: the picture is sent only after "Umetni" in the "Umetni sliku" window; a v4 work has no alternative text.
+  const dialog = page.getByRole("dialog", { name: "Umetni sliku", exact: true });
+  await expect(dialog.getByLabel("Alternativni tekst")).toHaveCount(0);
+  expect(posts).toHaveLength(0);
+  await dialog.getByLabel("Opis i izvor ispod slike").fill("Ogledni opis slike");
+  await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 
   await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");
   await expect(figures).toHaveCount(before + 1);
+  await expect(figures.filter({ hasText: "Ogledni opis slike" })).toHaveCount(1);
   // The picture is drawn from the stored bytes (the existing figure of the fixture has no attachment, so it stays empty).
   await expect(figures.locator('canvas[role="img"]:not([hidden])')).toHaveCount(1);
   expect(posts).toHaveLength(1);
