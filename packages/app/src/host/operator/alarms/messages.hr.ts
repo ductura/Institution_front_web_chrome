@@ -8,8 +8,6 @@ export const alarmsMessages = {
   unavailable: "Alarme i incidente trenutačno nije moguće učitati. Pokušajte ponovno.",
   denied: "Nemate pravo pregledavati alarme i incidente. Nijedan alarm nije prikazan.",
   retry: "Pokušajte ponovno",
-  refresh: "Osvježi popis",
-  rereadFailed: "Popis nije osvježen pa možda nije točan.",
   truncated: "Popis je skraćen: prikazani su samo najnoviji zapisi.",
   open: {
     title: "Otvoreni alarmi",
@@ -29,7 +27,6 @@ export const alarmsMessages = {
     acknowledge: "Potvrdi alarm",
     confirmTitle: "Potvrditi alarm?",
     confirmBody: (kind: string) => `${kind}. Potvrdu vide svi operateri i ovdje se ne može povući.`,
-    confirmCancel: "Odustani",
     confirmConfirm: "Zabilježi potvrdu",
     openIncident: "Otvori incident",
     hasIncident: "Za ovaj alarm postoji incident.",
@@ -85,11 +82,8 @@ export const alarmsMessages = {
   },
   status: {
     acknowledged: "Alarm je potvrđen.",
-    alreadyAcknowledged: "Alarm je već bio potvrđen.",
     incidentOpened: "Incident je otvoren.",
     incidentUpdated: "Bilješka je zapisana na poslužitelju.",
-    denied: "Poslužitelj je odbio radnju: nemate pravo na nju. Ništa nije zapisano.",
     invalid: "Poslužitelj nije prihvatio unos. Provjerite bilješku i poruku. Ništa nije zapisano.",
-    failed: "Nije potvrđeno je li radnja zapisana. Prije ponovnog pokušaja osvježite popis i provjerite.",
   },
 } as const;

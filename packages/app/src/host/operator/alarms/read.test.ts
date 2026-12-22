@@ -29,13 +29,13 @@ describe("readAlarms", () => {
   it("čita alarme i incidente zajedno", async () => {
     const { options } = stub({ [GET_A]: () => Response.json({ alarms: [alarm], truncated: false }), [GET_I]: () => Response.json({ incidents: [incident], journal: [], truncated: true }) });
     const read = await readAlarms(options);
-    expect(read).toMatchObject({ kind: "ready", data: { truncated: true } });
-    if (read.kind === "ready") expect(read.data.alarms).toHaveLength(1);
+    expect(read).toMatchObject({ kind: "ok", value: { truncated: true } });
+    if (read.kind === "ok") expect(read.value.alarms).toHaveLength(1);
   });
 
   it("prazan odgovor je stanje „prazno”, ne greška", async () => {
     const { options } = stub({ [GET_A]: () => Response.json({ alarms: [], truncated: false }), [GET_I]: () => Response.json({ incidents: [], journal: [], truncated: false }) });
-    expect(await readAlarms(options)).toEqual({ kind: "ready", data: { alarms: [], incidents: [], journal: [], truncated: false } });
+    expect(await readAlarms(options)).toEqual({ kind: "ok", value: { alarms: [], incidents: [], journal: [], truncated: false } });
   });
 
   it("403 na bilo kojem čitanju je odbijeno, ne prikazuje ništa", async () => {
@@ -52,15 +52,15 @@ describe("readAlarms", () => {
 });
 
 describe("zapisi", () => {
-  it("potvrda šalje samo alarmId i javlja je li išta promijenjeno", async () => {
+  it("potvrda šalje samo alarmId i javlja odgovor poslužitelja", async () => {
     const { seen, options } = stub({ "POST /api/v1/ops/alarms/acknowledgments": () => Response.json({ alarmId: ID, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: false }) });
-    expect(await acknowledgeAlarm(ID, options)).toEqual({ kind: "done", changed: false });
+    expect(await acknowledgeAlarm(ID, options)).toMatchObject({ kind: "done", result: { body: { changed: false } } });
     expect(seen[0]?.body).toEqual({ alarmId: ID });
   });
 
   it("otvaranje incidenta: za sve ustanove, prazna poruka ide kao null", async () => {
     const { seen, options } = stub({ "POST /api/v1/ops/incidents": () => Response.json(incident) });
-    expect(await openIncident({ alarmId: ID, state: "investigating", note: "bilješka", publicMessage: "" }, options)).toEqual({ kind: "done", changed: true });
+    expect(await openIncident({ alarmId: ID, state: "investigating", note: "bilješka", publicMessage: "" }, options)).toMatchObject({ kind: "done" });
     expect(seen[0]?.body).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "bilješka", publicMessage: null });
   });
 
@@ -70,11 +70,12 @@ describe("zapisi", () => {
     expect(seen[0]?.body).toEqual({ incidentId: INC, state: "resolved", note: "n", publicMessage: "Riješeno." });
   });
 
-  it("403, 422, 404 i prekid nikad nisu „done”", async () => {
+  it("403, 422, 404, 503 i prekid nikad nisu „done”", async () => {
     const reply = (status: number) => stub({ "POST /api/v1/ops/alarms/acknowledgments": () => Response.json({ error: "x" }, { status }) }).options;
-    expect((await acknowledgeAlarm(ID, reply(403))).kind).toBe("denied");
-    expect((await acknowledgeAlarm(ID, reply(422))).kind).toBe("invalid");
-    expect((await acknowledgeAlarm(ID, reply(404))).kind).toBe("failed");
-    expect((await acknowledgeAlarm(ID, { baseUrl, fetchImpl: (async () => { throw new Error("net"); }) as typeof fetch })).kind).toBe("failed");
+    expect(await acknowledgeAlarm(ID, reply(403))).toMatchObject({ kind: "refused", status: 403 });
+    expect(await acknowledgeAlarm(ID, reply(422))).toMatchObject({ kind: "refused", status: 422 });
+    expect(await acknowledgeAlarm(ID, reply(404))).toMatchObject({ kind: "refused", status: 404 });
+    expect((await acknowledgeAlarm(ID, reply(503))).kind).toBe("unconfirmed");
+    expect((await acknowledgeAlarm(ID, { baseUrl, fetchImpl: (async () => { throw new Error("net"); }) as typeof fetch })).kind).toBe("unconfirmed");
   });
 });

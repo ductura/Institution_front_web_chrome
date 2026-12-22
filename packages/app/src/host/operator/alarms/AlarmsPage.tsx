@@ -1,34 +1,30 @@
 "use client";
 
-import { Button, Card, Dialog, Notice, PageFrame, Select, TextArea } from "@ductura/ui";
+import { Button, Card, PageFrame, Select, TextArea } from "@ductura/ui";
 import { useState, type FormEvent } from "react";
 
 import { appHref } from "@/components/index";
 
 import { useHost } from "../../context";
-import { Outcome, type Said } from "../../shared/outcome/Outcome";
-import { useKeptRead } from "../../shared/outcome/use-kept-read";
+import { useActionList } from "../../shared/actions/action-list";
+import { ActionResult, ConfirmAction } from "../../shared/actions/ActionResult";
+import type { Refusal, WriteOutcome } from "../../shared/actions/write-outcome";
 import pageStyles from "../operator-page.module.css";
 import { SYSTEM_HEALTH } from "../paths";
 import styles from "./alarms.module.css";
 import { alarmsMessages as t } from "./messages.hr";
-import { acknowledgeAlarm, openIncident, readAlarms, updateIncident, type Alarm, type AlarmsData, type Incident, type IncidentState, type WriteResult } from "./read";
+import { acknowledgeAlarm, openIncident, readAlarms, updateIncident, type Alarm, type AlarmsData, type Incident, type IncidentState } from "./read";
 import { checkForm, isEmpty, journalOf, openIncidentOf, sortAlarms, sortIncidents } from "./view";
 
 const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
 const when = (iso: string) => stamp.format(new Date(iso));
 
 type Form = { mode: "open"; alarmId: string } | { mode: "update"; incident: Incident };
-const load = () => readAlarms();
+const refused = ({ status }: Refusal) => (status === 422 ? t.status.invalid : undefined);
 // An alarm has two separate actions, so each is settled under its own key.
 const acknowledged = (alarmId: string) => `acknowledged:${alarmId}`;
 const opened = (alarmId: string) => `opened:${alarmId}`;
 const STATES: readonly IncidentState[] = ["investigating", "identified", "monitoring", "resolved"];
-
-function statusText(result: WriteResult, done: string, again?: string): string {
-  if (result.kind === "done") return result.changed || again === undefined ? done : again;
-  return t.status[result.kind];
-}
 
 /** An action without a handler was already done and is left out until the list is read again. */
 function AlarmItem({ alarm, incident, busy, onAcknowledge, onOpen }: { alarm: Alarm; incident: Incident | null; busy: boolean; onAcknowledge: (() => void) | undefined; onOpen: (() => void) | undefined }) {
@@ -129,80 +125,61 @@ function Board({ data, busy, isSettled, onAcknowledge, setForm }: { data: Alarms
  * What came of an action and a started note stay when the list cannot be read again. */
 export default function AlarmsPage() {
   const { base, role } = useHost();
-  const { read: view, rereadFailed, reload, settle, isSettled } = useKeptRead(load);
+  const actions = useActionList(() => readAlarms());
+  const { list, busy, refreshing, refresh } = actions;
   const [form, setForm] = useState<Form | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<Said | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState(false);
   const [asking, setAsking] = useState<Alarm | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [settled, setSettled] = useState<readonly string[]>([]);
+  // What was already done is not offered again until the list shows it.
+  const isSettled = (key: string) => settled.includes(key) && (refreshing || (list.kind === "ok" && list.stale));
 
-  /** A write is shown as done only after the server confirmed it; the list is then read again. */
-  const run = (job: () => Promise<WriteResult>, done: string, settles?: string) => {
-    setBusy(true);
-    setSaid(null);
-    setUnconfirmed(false);
-    void job().then((result) => {
-      setBusy(false);
-      setSaid({ text: statusText(result, done), bad: result.kind !== "done" });
-      setUnconfirmed(result.kind === "failed");
-      if (result.kind === "done") { setForm(null); if (settles !== undefined) settle(settles); reload(); }
-    });
-  };
-  const ask = (alarm: Alarm) => { setSaid(null); setUnconfirmed(false); setProblem(null); setAsking(alarm); };
   /** The confirmation is for every operator, so it is asked for first; a refusal stays in the dialog. */
-  const acknowledge = (alarm: Alarm) => {
-    setBusy(true);
-    setProblem(null);
-    void acknowledgeAlarm(alarm.alarmId).then((result) => {
-      setBusy(false);
-      const text = statusText(result, t.status.acknowledged, t.status.alreadyAcknowledged);
-      if (result.kind !== "done") { setProblem(text); setUnconfirmed(result.kind === "failed"); return; }
-      setUnconfirmed(false);
-      setAsking(null);
-      setSaid({ text });
-      settle(acknowledged(alarm.alarmId));
-      reload();
-    });
+  const acknowledge = async () => {
+    if (asking === null) return null;
+    const { alarmId } = asking;
+    const out = await actions.act(() => acknowledgeAlarm(alarmId), { done: t.status.acknowledged, refused });
+    const gone = out?.kind === "refused" && out.status === 404;
+    if (gone || out?.kind === "done") setSettled((keys) => [...keys, acknowledged(alarmId)]);
+    // A missing alarm cannot be confirmed again, so the answer belongs beside the refreshed list.
+    if (gone) { setAsking(null); return null; }
+    return out;
   };
-  const closeAsk = () => { setAsking(null); if (unconfirmed) { setUnconfirmed(false); reload(); } };
+  /** The note stays in the form until the server confirmed it. */
+  const save = async (write: () => Promise<WriteOutcome>, done: string, settles?: string) => {
+    const out = await actions.act(write, { done, refused });
+    if (out?.kind !== "done") return;
+    if (settles !== undefined) setSettled((keys) => [...keys, settles]);
+    setForm(null);
+  };
   const submit = (state: IncidentState, note: string, publicMessage: string) => {
     if (form === null) return;
-    if (form.mode === "open") run(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened, opened(form.alarmId));
-    else run(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated);
+    if (form.mode === "open") void save(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened, opened(form.alarmId));
+    else void save(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated);
   };
 
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="alarms">
       <PageFrame title={t.title} lede={t.lead}>
         <p className={styles.line}><a href={appHref(base, SYSTEM_HEALTH)}>{t.back}</a></p>
-        <Outcome said={said} className={styles.line} />
-        {rereadFailed && <Notice tone="warn">{t.rereadFailed}</Notice>}
-        {(rereadFailed || (unconfirmed && asking === null)) && <div className={styles.actions}><Button tone="secondary" onClick={() => { setUnconfirmed(false); reload(); }}>{t.refresh}</Button></div>}
-        {view.kind === "loading" && <Card title={t.title} level={2} busy />}
-        {view.kind === "denied" && <Card title={t.title} level={2} error={t.denied} />}
-        {view.kind === "unavailable" && (
+        <ActionResult actions={actions} hold={asking !== null} />
+        {list.kind === "loading" && <Card title={t.title} level={2} busy />}
+        {(list.kind === "denied" || list.kind === "signedOut") && <Card title={t.title} level={2} error={t.denied} />}
+        {list.kind === "unavailable" && (
           <>
             <Card title={t.title} level={2} error={t.unavailable} />
-            <Button onClick={reload}>{t.retry}</Button>
+            <Button onClick={() => refresh()}>{t.retry}</Button>
           </>
         )}
-        {view.kind === "ready" && (
+        {list.kind === "ok" && (
           <>
-            {isEmpty(view.data) && <p role="status" className={styles.line}>{t.open.empty}</p>}
+            {isEmpty(list.value) && <p role="status" className={styles.line}>{t.open.empty}</p>}
             {form !== null && <IncidentForm key={form.mode === "open" ? form.alarmId : form.incident.incidentId} form={form} busy={busy} onSubmit={submit} onCancel={() => setForm(null)} />}
-            <Board data={view.data} busy={busy} isSettled={isSettled} onAcknowledge={ask} setForm={setForm} />
+            <Board data={list.value} busy={busy} isSettled={isSettled} onAcknowledge={(alarm) => { actions.clear(); setAsking(alarm); }} setForm={setForm} />
           </>
         )}
-        <Dialog
-          open={asking !== null} title={t.alarm.confirmTitle} onClose={closeAsk} dismissible={!busy} error={problem ?? undefined}
-          actions={<>
-            <Button tone="quiet" disabled={busy} onClick={closeAsk}>{t.alarm.confirmCancel}</Button>
-            <Button busy={busy} onClick={() => { if (asking !== null) acknowledge(asking); }}>{t.alarm.confirmConfirm}</Button>
-          </>}
-        >
+        <ConfirmAction actions={actions} open={asking !== null} title={t.alarm.confirmTitle} confirmLabel={t.alarm.confirmConfirm} onConfirm={acknowledge} refused={refused} onClose={() => setAsking(null)}>
           {asking !== null && <p>{t.alarm.confirmBody(t.kinds[asking.kind])}</p>}
-        </Dialog>
+        </ConfirmAction>
       </PageFrame>
     </section>
   );
