@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const PATH = "/aplikacija/ustanova/pragovi-podrijetla";
 type Row = { origin: string; thresholdPercent: number; strictness: string };
@@ -11,7 +12,7 @@ type Row = { origin: string; thresholdPercent: number; strictness: string };
 async function fake(page: Page, stored: Row[], role = "institution_admin") {
   const writes: string[] = [];
   const rows = new Map(stored.map((row) => [row.origin, row]));
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }) }));
   await page.route(/\/api\/v1\/institution\/origin-thresholds-v2(\/|\?|$)/, (route) => {
     const request = route.request();
     const origin = new URL(request.url()).pathname.split("/origin-thresholds-v2/")[1];

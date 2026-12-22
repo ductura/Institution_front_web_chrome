@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const PATH = "/aplikacija/ustanova/postavke-fakulteta/zadane-vrijednosti";
 const CATALOGUE = (vectors as { route: string; name: string; response: { body?: unknown } }[]).find((v) => v.route === "settings.catalogue.get" && v.name === "catalogue")!.response.body;
@@ -13,7 +14,7 @@ type Put = { key: string; value: unknown; locked: boolean };
 async function fake(page: Page, role = "institution_admin") {
   const puts: Put[] = [];
   const rows = new Map<string, Put>();
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }) }));
   await page.route("**/api/v1/settings/catalogue", (route) => route.fulfill({ json: CATALOGUE }));
   await page.route(/\/api\/v1\/settings\/values(\?|$)/, (route) => {
     if (route.request().method() === "PUT") {

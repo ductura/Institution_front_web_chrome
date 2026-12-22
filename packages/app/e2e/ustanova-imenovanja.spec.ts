@@ -5,8 +5,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
+const ME = me({ roles: ["institution_admin"], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const ADMIN = "a1d10000-0000-4000-8000-000000000001";
 const IVO = "a1d10000-0000-4000-8000-000000000002";
 const AT = "2026-12-01T10:00:00.000Z";
