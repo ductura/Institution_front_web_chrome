@@ -134,6 +134,13 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
       }
     },
     courses: () => readShareCourses(call()),
+    async used(entryId): Promise<void> {
+      try {
+        await call()("teacher.comment-bank-use.post", { params: { entryId }, query: undefined, body: undefined });
+      } catch {
+        // Not counted; the count only orders and describes the bank.
+      }
+    },
   };
 }
 
