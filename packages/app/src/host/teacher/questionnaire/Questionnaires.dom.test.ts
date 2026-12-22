@@ -142,6 +142,18 @@ describe("questionnaire panel", () => {
     expect(host!.querySelector('[data-testid="questionnaire-form"]')).not.toBeNull();
   });
 
+  it("keeps the form and says the outcome is not known when the answer is lost", async () => {
+    await show(fake({ list: async () => ready([]), create: async () => ({ kind: "unconfirmed" }) }));
+    await click(text.newQuestionnaire);
+    await type(field(text.fieldTitle), "T");
+    await type(field(text.fieldText), "Pitanje?");
+    await type(field(text.fieldOptions), "A\nB");
+    await click(text.save);
+    expect(host!.textContent).toContain(text.saveUnconfirmed);
+    expect(host!.textContent).not.toContain(text.saveInvalid);
+    expect((field(text.fieldTitle) as HTMLInputElement).value).toBe("T");
+  });
+
   it("edits only a draft and patches it", async () => {
     const change = vi.fn(async () => ready(full("draft")));
     await show(fake({ change }));

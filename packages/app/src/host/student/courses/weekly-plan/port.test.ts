@@ -63,6 +63,20 @@ describe("writes", () => {
     expect(await addMaterial(C, 1, up, ok(plan([week(1, [])])))).toEqual({ kind: "unconfirmed" });
     expect(await addMaterial(C, 1, up, fail(422))).toEqual({ kind: "invalid" });
   });
+  it("repeats a material with the same key until the outcome is known, and never calls a refusal unknown", async () => {
+    const up = { kind: "literature" as const, title: "Ponovljena skripta", fileName: null, fileBase64: null, url: "https://primjer.hr/p" };
+    const keys: string[] = [];
+    const answers = (reply: () => unknown): PlanCall => vi.fn(async (_id: string, input: { body: { requestKey: string } }) => { keys.push(input.body.requestKey); return reply(); }) as unknown as PlanCall;
+    const status = (n: number) => answers(() => ({ ok: false, status: n, code: "" }));
+    expect(await addMaterial(C, 3, up, answers(() => { throw new Error("x"); }))).toEqual({ kind: "unconfirmed" });
+    expect(await addMaterial(C, 3, up, status(503))).toEqual({ kind: "unconfirmed" });
+    expect(await addMaterial(C, 3, up, status(409))).toEqual({ kind: "invalid" });
+    expect(await addMaterial(C, 3, up, status(422))).toEqual({ kind: "invalid" });
+    expect(await addMaterial(C, 3, up, status(429))).toEqual({ kind: "invalid" });
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(keys.slice(0, 3)).size).toBe(1);
+    expect(new Set(keys.slice(2)).size).toBe(3);
+  });
   it("removes a material only when it is gone from the answer", async () => {
     const call = ok(plan([week(1, [])]));
     expect(await removeMaterial(C, M, call)).toMatchObject({ kind: "saved" });

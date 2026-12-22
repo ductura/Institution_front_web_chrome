@@ -119,8 +119,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // for the course); the extract's routes take it. A course without one still goes by the package.
   "institution.courses.post", "institution.admin-courses.post",
   // ARH-S9b (SRV claude/arh-s9b-objave-poruke): the package's body names no `requestKey`; the extract's route takes
-  // it. A message without one still goes by the package.
-  "work.messages.post",
+  // it. A write without one still goes by the package.
+  "work.messages.post", "support.problem-report.post", "teacher.questionnaires.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */

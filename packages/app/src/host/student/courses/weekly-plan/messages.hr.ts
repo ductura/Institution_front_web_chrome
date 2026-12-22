@@ -53,7 +53,7 @@ export const weeklyPlanText = {
   uploading: "Učitavanje…",
   materialSaved: "Materijal je dodan.",
   materialNotSaved: "Materijal nije dodan. Provjerite unos i pokušajte ponovno.",
-  materialUnconfirmed: "Nije potvrđeno je li materijal dodan. Učitajte plan ponovno.",
+  materialUnconfirmed: "Nije poznato je li materijal dodan. Učitajte plan ponovno.",
   remove: "Ukloni",
   removeNamed: "Ukloni, {title}",
   removing: "Uklanjanje…",

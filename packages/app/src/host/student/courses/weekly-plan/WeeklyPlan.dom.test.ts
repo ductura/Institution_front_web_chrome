@@ -151,6 +151,15 @@ describe("teacher", () => {
     expect(addMaterial).toHaveBeenCalledWith(C, 2, { kind: "presentation", title: "Članak", fileName: null, fileBase64: null, url: "https://primjer.hr/c" });
     expect(document.body.textContent).toContain("Članak");
   });
+  it("says the outcome is not known and offers a reload when the answer about a material is lost", async () => {
+    await mount(port(), "teacher");
+    await click(t.editNamed.replace("{week}", "2. tjedan: Metode"));
+    await type(field(t.materialTitle), "Članak");
+    await type(field(t.materialUrl), "https://primjer.hr/c");
+    await click(t.upload);
+    expect(document.querySelector("[role=alert]")?.textContent).toBe(t.materialUnconfirmed);
+    expect(button(t.reload)).toBeDefined();
+  });
   it("has no axe violation while editing", async () => {
     await mount(port(), "teacher");
     await click(t.editNamed.replace("{week}", "1. tjedan: Uvod"));

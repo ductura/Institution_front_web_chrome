@@ -42,6 +42,8 @@ describe("questionnaire port", () => {
       `POST /api/v1/teacher/questionnaires/${id}/state`,
       `POST /api/v1/teacher/questionnaires/${id}/responses/manual`,
     ]);
+    expect(sent(transport)[2]![2]).toEqual({ ...body, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(sent(transport)[3]![2]).toEqual(body);
     expect(sent(transport)[4]![2]).toEqual({ state: "open" });
     expect(sent(transport)[5]![2]).toEqual({ answers: [{ questionId: q1, value: "da" }] });
   });
@@ -62,6 +64,24 @@ describe("questionnaire port", () => {
     expect((await port.addSheet(id, [{ questionId: q1, value: "da" }])).kind).toBe("invalid");
     expect((await port.list(course)).kind).toBe("unavailable");
     expect((await port.list(course)).kind).toBe("unavailable");
+  });
+
+  it("repeats a new questionnaire with the same key until the outcome is known, and says unconfirmed meanwhile", async () => {
+    const { transport, port } = setup();
+    const draft = { title: "Ponovljeni upitnik", questions: [{ kind: "text" as const, text: "Zašto?" }] };
+    transport
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ id: "nepotpuno" }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ error: "conflict" }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({ error: "invalid_input" }, { status: 422 }))
+      .mockResolvedValueOnce(Response.json(full, { status: 201 }));
+    const kinds: string[] = [];
+    for (let i = 0; i < 6; i += 1) kinds.push((await port.create(course, draft)).kind);
+    expect(kinds).toEqual(["unconfirmed", "unconfirmed", "unconfirmed", "conflict", "invalid", "ready"]);
+    const keys = sent(transport).map(([, , body]) => (body as { requestKey: string }).requestKey);
+    expect(new Set(keys.slice(0, 4)).size).toBe(1);
+    expect(new Set(keys.slice(3)).size).toBe(3);
   });
 
   it("never turns a broken answer, a broken connection or a refused input into an empty list", async () => {

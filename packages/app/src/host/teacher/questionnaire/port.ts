@@ -2,11 +2,13 @@
 // the contract client of src/client, never a network call of its own. 401 is "signed out", 404 is "not found"
 // (foreign, unknown and malformed ids look the same), 409 a conflict, 422 or a refused input "invalid"; every other
 // failure, a broken connection or a body that is not the contract's shape is "unavailable", never an empty list.
+// ARH-S9b: a new questionnaire goes with a requestKey, and a lost or unreadable answer to it is "unconfirmed".
 import type { createApi } from "../../../../../../src/client/api";
+import { sendWithKey } from "../../shared/actions/request-key";
 import type { Answer, Body, ListItem, Questionnaire } from "./model";
 
 export type Api = ReturnType<typeof createApi>;
-export type Failure = "signedOut" | "notFound" | "conflict" | "invalid" | "unavailable";
+export type Failure = "signedOut" | "notFound" | "conflict" | "invalid" | "unconfirmed" | "unavailable";
 export type Result<T> = { kind: "ready"; value: T } | { kind: Failure };
 
 export type QuestionnairePort = {
@@ -53,10 +55,12 @@ export function questionnairePort(call: Api): QuestionnairePort {
       const r = await call("teacher.questionnaire.get", { params: { id }, query: undefined, body: undefined });
       return r.ok ? got(r.body) : { kind: failure(r.status) };
     }),
-    create: (courseId, body) => guarded(async () => {
-      const r = await call("teacher.questionnaires.post", { params: { courseId }, query: undefined, body });
-      return r.ok ? got(r.body) : { kind: failure(r.status) };
-    }),
+    create: async (courseId, body) => {
+      const out = await sendWithKey(`teacher.questionnaires.post:${courseId}`, body, (requestKey) =>
+        call("teacher.questionnaires.post", { params: { courseId }, query: undefined, body: { ...body, requestKey } }), { expected: (r) => r.body !== undefined });
+      if (out.kind === "done") return got(out.result.body);
+      return { kind: out.kind === "refused" ? failure(out.status) : "unconfirmed" };
+    },
     change: (id, body) => guarded(async () => {
       const r = await call("teacher.questionnaire.patch", { params: { id }, query: undefined, body });
       return r.ok ? got(r.body) : { kind: failure(r.status) };

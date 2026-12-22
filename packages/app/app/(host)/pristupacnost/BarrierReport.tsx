@@ -5,11 +5,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Card, ProblemReportForm } from "@ductura/ui";
 
-import { createApi } from "../../../../../src/client/api.ts";
 import { sendProblemReport, type ProblemReportCall } from "../../../../../src/components/support/problem-report-send.ts";
-import { INITIAL_FORM, createSender, formView, scheduleUnlock, type FormState } from "../../../../../src/components/support/index.ts";
+import { INITIAL_FORM, createSender, scheduleUnlock, type FormState } from "../../../../../src/components/support/index.ts";
 import { messagesHr } from "../../../../../locales/hr.ts";
 
+import { keyedFormView, keyedReportCall } from "../../../src/host/shared/problem-report/keyed";
 import type { StatementText } from "./statement";
 
 const APP_VERSION = "0.1.0";
@@ -26,11 +26,7 @@ export function createBarrierCall(prefix: string, api: ProblemReportCall): Probl
   return (id, input) => api(id, { body: { ...input.body, description: prefix + input.body.description } });
 }
 
-const transport: ProblemReportCall = async (id, input) => {
-  const api = createApi() as unknown as (id: string, input: unknown) => Promise<{ ok: boolean; status: number; body?: unknown }>;
-  const answer = await api(id, input);
-  return answer.ok ? { ok: true, status: answer.status, body: answer.body } : { ok: false, status: answer.status, body: answer.body };
-};
+const transport = keyedReportCall("barrier");
 
 export default function BarrierReport({ text }: { text: StatementText["barrier"] }) {
   const pathname = usePathname();
@@ -38,7 +34,7 @@ export default function BarrierReport({ text }: { text: StatementText["barrier"]
   const [now, setNow] = useState(() => Date.now());
   const sender = useRef<ReturnType<typeof createSender> | null>(null);
   sender.current ??= createSender((body) => sendProblemReport(createBarrierCall(text.prefix, transport), body, Date.now()));
-  const view = useMemo(() => ({ ...formView(state, now), categories: [] }), [state, now]);
+  const view = useMemo(() => ({ ...keyedFormView(state, now), categories: [] }), [state, now]);
   const button = view.button === null ? null : { ...view.button, label: state.step.kind === "failed" ? s.retry : text.send };
 
   const submit = async () => {
