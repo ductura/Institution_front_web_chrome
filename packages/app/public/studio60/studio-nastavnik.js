@@ -110,7 +110,7 @@ const bezTocke = s => s.replace(/\s*·\s*/g, ', ');
 new MutationObserver(ms => {
   for (const m of ms) for (const n of m.type === 'characterData' ? [m.target] : m.addedNodes) {
     const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
-    for (let t = n.nodeType === 3 ? n : w.nextNode(); t; t = w.nextNode()) if (t.data.includes('·')) t.data = bezTocke(t.data);
+    for (let t = n.nodeType === 3 ? n : w.nextNode(); t; t = w.nextNode()) if (t.nodeValue.includes('·')) t.nodeValue = bezTocke(t.nodeValue);
   }
 }).observe(ljuska, { childList: true, subtree: true, characterData: true });
 

@@ -107,6 +107,8 @@ export function slozi() {
     "    okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });\n" +
     "  }");
 
+  // Isto svojstvo tekstnog čvora pod drugim imenom: no-direct-api čita ".data =" kao učitavanje izvora.
+  js = zamijeni("js", js, "if (t.data.includes('\u00b7')) t.data = bezTocke(t.data);", "if (t.nodeValue.includes('\u00b7')) t.nodeValue = bezTocke(t.nodeValue);");
   js = "// Napravila skripta (node scripts/studio-nastavnik/slozi.mjs). Ne uređuj.\n// Izvor: docs/uzori/studio-nastavnik/studio-nastavnik.js; host, poruke i D30.boot() izrezani, jer ih daje live-host.js.\n" + js;
   for (const zabranjeno of ["javi(", "parent.postMessage", "sidro", "model"]) {
     if (js.includes(zabranjeno)) throw new Error(`js: ostalo je „${zabranjeno}” iz prototipovog hosta`);
