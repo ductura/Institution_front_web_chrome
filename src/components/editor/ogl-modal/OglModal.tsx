@@ -31,7 +31,8 @@ export function OglModal({ title, wide, size, onClose, initialFocus, error, clos
   }, [initialFocus]);
   return (
     <dialog ref={ref} className={`${styles.modal} ${wide || size ? styles.wide : ""} ${size ? styles[size] : ""}`} aria-labelledby="ogl-modal-heading"
-      onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      // React passes the cancel of a dialog opened inside this one up to here: one Esc closes only the window it belongs to.
+      onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose(); }}>
       <header>
         <h2 id="ogl-modal-heading">{title}</h2>
         <button type="button" className={styles.ib} aria-label={closeLabel} title={closeLabel} onClick={onClose}><OglIcon name="X" /></button>
