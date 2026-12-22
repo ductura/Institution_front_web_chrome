@@ -5218,7 +5218,7 @@
                   ]
                 },
                 "citationStyle": {
-                  "description": "The citation style of the caller's institution (catalogue key citation.style); fpzg when the institution has set none. Always sent.",
+                  "description": "The citation style of the caller's work on the assignment: the one its live submission was submitted under, otherwise the current one of the institution (catalogue key citation.style); fpzg when the institution has set none. Always sent.",
                   "anyOf": [
                     {
                       "const": "fpzg",

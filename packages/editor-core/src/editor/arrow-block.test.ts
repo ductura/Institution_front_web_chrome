@@ -36,20 +36,22 @@ describe("an arrow on a selected block", () => {
     expect(editor.state.selection).toMatchObject({ from: 4, to: 5 });
   });
 
-  it("keeps the reached block for a moment against a caret the browser moves itself, and gives way to a press or a key", () => {
+  it("keeps the reached block against a caret the browser moves itself, however late to the start of the text, and gives way to a press or a key", () => {
     let now = 1_000;
     const guard = keepArrowedBlock(() => now);
     open([]);
     editor.registerPlugin(guard);
     const { doc } = editor.state;
-    const read = () => editor.view.someProp("createSelectionBetween", (f) => f(editor.view, doc.resolve(1), doc.resolve(1)));
+    const read = (at = 1) => editor.view.someProp("createSelectionBetween", (f) => f(editor.view, doc.resolve(at), doc.resolve(at)));
     const arrive = () => { editor.commands.setNodeSelection(4); press("ArrowDown"); expect(editor.state.selection.from).toBe(5); };
     editor.commands.setNodeSelection(5);
     expect(read()).toBeFalsy(); // selected by a click or a command: nothing is held
     arrive();
     expect(read()).toBeInstanceOf(NodeSelection);
-    now += 400;
-    expect(read()).toBeFalsy();
+    expect(read(2)).toBeInstanceOf(NodeSelection);
+    now += 5_000;
+    expect(read()).toBeInstanceOf(NodeSelection);
+    expect(read(2)).toBeFalsy();
     arrive();
     editor.view.dom.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     expect(read()).toBeFalsy();
