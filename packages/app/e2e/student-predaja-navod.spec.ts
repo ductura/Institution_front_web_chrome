@@ -35,7 +35,7 @@ async function student(page: Page, cited = { on: true }) {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (req.method() === "GET" && path.endsWith("/requirements")) return route.fulfill({ json: { wordRange: { min: 10, max: null } } });
-    if (req.method() === "POST" && path === "/api/v1/submission/v3") sent.push(req.postDataJSON());
+    if (req.method() === "POST" && path === "/api/v1/submission/v4") sent.push(req.postDataJSON());
     const result = server.answer("student", req.method(), path, req.postData());
     if (result === "hang") return undefined;
     if (cited.on && path === "/api/v1/evidence/open" && "body" in result && typeof result.body === "string") {

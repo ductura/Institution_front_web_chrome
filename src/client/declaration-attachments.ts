@@ -1,12 +1,12 @@
 /**
- * F4-PRE-R02: Asistent conversations attached to the declaration (declaration-v2, Institution_server#890).
+ * F4-PRE-R02: Asistent conversations attached to the declaration (declaration-v3, Institution_server#890).
  * The student reads their conversations (student.assistant-conversations.get) and the messages of one
  * (student.assistant-conversation.get). An attachment names a conversation up to `throughSeq` with the
  * hash of its messages, as the server checks it
  * (db/main/migrations/20261220360000_teacher_declaration_conversation.sql): the sha256 of the JSON array
  * text of each message's contentSha256, seq 1..throughSeq.
  *
- * The extract has student.declaration-second.get/put. The shape the step needs of the attachments stays
+ * The extract has student.declaration-third.get/put. The shape the step needs of the attachments stays
  * local (below). A client that does not know the operation rejects it without a request
  * (`client_rejected`): `readSecond` says `unsupported` and the step stays on declaration-v1.
  */
@@ -40,7 +40,7 @@ const AI_OF = (items: Schema): Schema => ({
   ],
 });
 
-/** What the step needs of a declaration-v2 answer: the draft's attachments are refs; the payload's may also be uploads. */
+/** What the step needs of a declaration-v3 answer: the draft's attachments are refs; the payload's may also be uploads. */
 const SECOND_READ: Schema = {
   type: "object",
   required: ["state", "draft", "payload"],
@@ -57,7 +57,7 @@ type SecondBody = {
   readonly payload: { readonly ai: { readonly attachments: readonly { readonly conversationId?: unknown }[] } } | null;
 };
 
-/** The refs a declaration-v2 draft holds, or null when the answer is off the shape. */
+/** The refs a declaration-v3 draft holds, or null when the answer is off the shape. */
 export function attachedRefs(body: unknown): readonly ConversationRef[] | null {
   if (!matchesSchema(SECOND_READ, body)) return null;
   return (body as SecondBody).draft?.ai.attachments ?? [];
@@ -123,9 +123,9 @@ export async function readConversationMessages(call: Call, conversationId: strin
   }
 }
 
-/** The transport for the two declaration-v2 operations, until the extract types them. */
+/** The transport for the two declaration-v3 operations, until the extract types them. */
 export type SecondCall = (
-  id: "student.declaration-second.get" | "student.declaration-second.put",
+  id: "student.declaration-third.get" | "student.declaration-third.put",
   input: { readonly params: { readonly assignmentId: string }; readonly query: undefined; readonly body: unknown },
 ) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
 
@@ -135,11 +135,11 @@ export type SecondRead =
   | { readonly kind: "unsupported" }
   | { readonly kind: "signedOut" | "unavailable" };
 
-/** One declaration-v2 read. An answer off the local shape is `unavailable`, never "nothing attached". */
+/** One declaration-v3 read. An answer off the local shape is `unavailable`, never "nothing attached". */
 export async function readSecond(call: SecondCall, assignmentId: string): Promise<SecondRead> {
   let answer: Awaited<ReturnType<SecondCall>>;
   try {
-    answer = await call("student.declaration-second.get", { params: { assignmentId }, query: undefined, body: undefined });
+    answer = await call("student.declaration-third.get", { params: { assignmentId }, query: undefined, body: undefined });
   } catch {
     return { kind: "unavailable" };
   }
