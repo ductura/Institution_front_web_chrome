@@ -111,64 +111,71 @@ export default function TeacherDirectEdit(
 
   return (
     <section className={styles.area} aria-label={text.title}>
-      <h2 className={styles.title}>{text.title}</h2>
-      <p className={styles.badge} data-direct-edit-badge={open ? "on" : "off"}>{directEditBadge(open)}</p>
-      {segments.length > 0 ? (
-        <div>
-          {segments.map((segment, index) => {
-            const mark = segmentMark(segment);
-            return (
-              <p key={index} data-author={segment.author}>
-                {mark !== null ? <strong>{mark}: </strong> : null}{segment.text}
-              </p>
-            );
-          })}
-        </div>
-      ) : null}
-      {status !== note ? <p className={styles.quiet}>{status}</p> : null}
-      {open && !writable ? <p role="status">{text.noRoute}</p> : null}
-      {canType || held !== null ? (
-        <div className={styles.form}>
-          {edit ? <p className={styles.quote}><span>{text.quote}</span><q>{edit.anchor.quote}</q></p> : null}
-          <TextArea
-            label={text.field}
-            hint={edit ? text.hint : text.selectFirst}
-            error={edit && canType ? editError(edit) ?? undefined : undefined}
-            readOnly={!canType || !edit || busy}
-            value={edit?.text ?? ""}
-            onChange={(event) => { if (edit) setHeld({ anchor: edit.anchor, text: event.target.value }); }}
-          />
-          {canType ? (
-            <div className={styles.actions}>
-              <Button busy={busy} busyLabel={text.sending} disabled={!ready} onClick={() => void send()}>{text.send}</Button>
-              {moved ? (
-                <Button tone="secondary" disabled={busy} onClick={() => setHeld({ anchor, text: held.text })}>{text.retarget}</Button>
-              ) : null}
-              {held ? (
-                <Button tone="quiet" disabled={busy} onClick={() => { setHeld(null); setNote(null); }}>{text.cancel}</Button>
-              ) : null}
+      <div className={styles.body}>
+        <h2 className={styles.title}>{text.title}</h2>
+        <p className={styles.quiet}>
+          <span className={styles.badge} data-direct-edit-badge={open ? "on" : "off"}>{directEditBadge(open)}</span>
+          {status !== note ? <>. {status}</> : null}
+        </p>
+        {segments.length > 0 ? (
+          <div>
+            {segments.map((segment, index) => {
+              const mark = segmentMark(segment);
+              return (
+                <p key={index} data-author={segment.author}>
+                  {mark !== null ? <strong>{mark}: </strong> : null}{segment.text}
+                </p>
+              );
+            })}
+          </div>
+        ) : null}
+        {open && !writable ? <p role="status">{text.noRoute}</p> : null}
+        {canType || held !== null ? (
+          <div className={styles.form}>
+            {edit ? <p className={styles.quote}><span>{text.quote}:</span> <q>{edit.anchor.quote}</q></p> : null}
+            <TextArea
+              rows={2}
+              label={text.field}
+              hint={edit ? text.hint : text.selectFirst}
+              error={edit && canType ? editError(edit) ?? undefined : undefined}
+              readOnly={!canType || !edit || busy}
+              value={edit?.text ?? ""}
+              onChange={(event) => { if (edit) setHeld({ anchor: edit.anchor, text: event.target.value }); }}
+            />
+            {canType ? (
+              <div className={styles.actions}>
+                <Button busy={busy} busyLabel={text.sending} disabled={!ready} onClick={() => void send()}>{text.send}</Button>
+                {moved ? (
+                  <Button tone="secondary" disabled={busy} onClick={() => setHeld({ anchor, text: held.text })}>{text.retarget}</Button>
+                ) : null}
+                {held ? (
+                  <Button tone="quiet" disabled={busy} onClick={() => { setHeld(null); setNote(null); }}>{text.cancel}</Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        <p ref={noteRef} className={styles.note} tabIndex={-1} role="status" aria-live="polite">{note}</p>
+        {doubt ? <div className={styles.actions}><Button busy={busy} onClick={() => void check()}>{text.check}</Button></div> : null}
+        {access.kind === "locked" && access.reason === "unavailable" ? (
+          <div className={styles.actions}><Button tone="secondary" disabled={busy} onClick={refresh}>{text.retry}</Button></div>
+        ) : null}
+        {rows.length > 0 || list?.kind === "unavailable" ? (
+          <div className={styles.sent}>
+            <div className={styles.head}>
+              <h3 className={styles.subtitle}>{text.listTitle}</h3>
+              <Button tone="ghost" size="small" disabled={busy} onClick={refresh}>{text.refresh}</Button>
             </div>
-          ) : null}
-        </div>
-      ) : null}
-      <p ref={noteRef} className={styles.note} tabIndex={-1} role="status" aria-live="polite">{note}</p>
-      {doubt ? <div className={styles.actions}><Button busy={busy} onClick={() => void check()}>{text.check}</Button></div> : null}
-      {access.kind === "locked" && access.reason === "unavailable" ? (
-        <div className={styles.actions}><Button tone="secondary" disabled={busy} onClick={refresh}>{text.retry}</Button></div>
-      ) : null}
-      {rows.length > 0 || list?.kind === "unavailable" ? (
-        <div className={styles.sent}>
-          <h3 className={styles.subtitle}>{text.listTitle}</h3>
-          {rows.length > 0 ? (
-            <ListRows label={text.listTitle}>
-              {rows.map((row) => (
-                <ListRow key={row.id} name={row.name} meta={<>{row.state}{row.meta ? <span className={styles.meta}>{row.meta}</span> : null}</>} />
-              ))}
-            </ListRows>
-          ) : <p>{text.listFailed}</p>}
-          <div className={styles.actions}><Button tone="secondary" disabled={busy} onClick={refresh}>{text.refresh}</Button></div>
-        </div>
-      ) : null}
+            {rows.length > 0 ? (
+              <ListRows label={text.listTitle}>
+                {rows.map((row) => (
+                  <ListRow key={row.id} name={row.name} meta={<><span className={styles.state}>{row.state}</span>{row.meta ? <> · {row.meta}</> : null}</>} />
+                ))}
+              </ListRows>
+            ) : <p>{text.listFailed}</p>}
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
