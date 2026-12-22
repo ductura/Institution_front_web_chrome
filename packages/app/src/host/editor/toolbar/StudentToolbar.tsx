@@ -94,7 +94,9 @@ import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { dialogsBHr } from "../dialogs-b/messages.hr";
-import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { requestSubmitDialog } from "../../../../../../src/components/editor/commands/submit-dialog-event";
+import { goToStudentPage } from "../../../../../../src/components/editor/commands/palette-sample-a";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
@@ -153,6 +155,7 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph, selectionToQuote } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
+import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
 /** The browser's storage, reached lazily: even reaching it can throw. */
 const localStore = () => window.localStorage;
@@ -197,6 +200,10 @@ export function evidenceMenuItem(documentId: string | undefined): { id: "evidenc
 }
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
+
+/** The font the student sees on the sheet: the faculty's, the manuscript's or the reading font, whichever is in force. */
+const fontOfSheet = (editor: Editor): string | undefined =>
+  editor.isDestroyed ? undefined : getComputedStyle(editor.view.dom.querySelector("p") ?? editor.view.dom).fontFamily || undefined;
 
 /** ED-R18: a dictated phrase typed at the caret (over the selection) with a space after it; false when the editor is not writable. */
 export function insertDictatedPhrase(editor: Editor | null, phrase: string): boolean {
@@ -986,26 +993,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
         <EvidenceExport documentId={documentId} />
       </Dialog>}
-      {dialog === "diff" && <Dialog open title={toolbarBehaviourHr.viewDiff} onClose={() => setDialog(null)}>
-        {!submittedChanges ? <p role="status">Učitavam zadnje slanje…</p>
-          : submittedChanges.kind === "notice" ? <p>{submittedChanges.message}</p>
-          : submittedChanges.added.length + submittedChanges.removed.length === 0 ? <p>Od zadnjeg slanja nema promjena.</p>
-          : <>
-            {submittedChanges.added.length > 0 && <section>
-              <h3>Dodani ili izmijenjeni odlomci</h3>
-              <ul>{submittedChanges.added.map((block) => <li key={block.pos}>
-                <Button tone="quiet" onClick={() => {
-                  setDialog(null);
-                  if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block));
-                }}>{block.text}</Button>
-              </li>)}</ul>
-            </section>}
-            {submittedChanges.removed.length > 0 && <section>
-              <h3>Tekst iz prethodnog slanja</h3>
-              <ul>{submittedChanges.removed.map((block) => <li key={block.pos}><del>{block.text}</del></li>)}</ul>
-            </section>}
-          </>}
-      </Dialog>}
+      {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}
+        onShow={(block) => { setDialog(null); if (editor) requestAnimationFrame(() => jumpToChangedBlock(editor, block)); }}
+        onSubmit={assignmentId && writeOk ? () => {
+          setDialog(null);
+          requestAnimationFrame(() => { if (!requestSubmitDialog()) goToStudentPage(`/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`, "/predaja"); });
+        } : undefined}
+        onHistory={workHistoryOffered() ? () => { setDialog(null); requestAnimationFrame(() => { requestWorkHistory(); }); } : undefined} />}
       {dialog === "addons" && <EditorAddonsDialog work={assignmentId ?? documentId ?? workPartsKey} tools={workTools} choices={addons.choices} profileLabel={workProfile?.label} onClose={() => setDialog(null)} />}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
         onPick={(phrase) => { setDialog(null); setTimeout(() => { insertPhrase(editor, phrase); }, 0); }} />}

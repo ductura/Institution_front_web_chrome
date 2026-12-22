@@ -1,8 +1,8 @@
 "use client";
 
 // ED-CIJELI D01/D34/D36 (mentor3.js:111-129 m3in, mentor2.js compare): what the Mentor card's toolbar opens.
-// One "Usporedi s …" dialog (the sent versions against the newest one, the shared VersionComparison in
-// mode "with") and, for the teacher, "Pregled runde" with the counts the host could really read. A count
+// The student opens the sample's "Usporedba predaja" (ED-OGL-26). The teacher has one "Usporedi s …" dialog (the sent versions
+// against the newest one, the shared VersionComparison in mode "with") and "Pregled runde" with the counts the host could really read. A count
 // the host cannot read is null and the dialog says "nedostupno" (never a guess).
 import { Button } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -12,11 +12,14 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { CompareWithDialog, SubmissionComparisonDialogs, type RoundSummary } from "../../../../../../src/components/editor/diff/SubmissionComparisonDialogs.tsx";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { comparisonHr as t } from "../../../../../../src/components/editor/diff/messages.hr.ts";
+import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
 
 type Mode = "with" | "round" | "submissions" | null;
 
 export type MentorCompareProps = {
   documentId: string;
+  /** The student's assignment, to tell a submission still waiting for its receipt. */
+  assignmentId?: string;
   /** The page of the replay, for a work with fewer than two sent versions. */
   replayHref: string;
   /** Only the teacher has a round to review; the number is the round of the work (1 when the server gives none). */
@@ -24,7 +27,7 @@ export type MentorCompareProps = {
 };
 
 /** The card's `compare` slot, the `onRound` handler and the dialogs they open. */
-export function useMentorCompare({ documentId, replayHref, round }: MentorCompareProps): {
+export function useMentorCompare({ documentId, assignmentId, replayHref, round }: MentorCompareProps): {
   compare: ReactNode; onRound: (() => void) | undefined; dialogs: ReactNode;
 } {
   const [mode, setMode] = useState<Mode>(null);
@@ -43,11 +46,12 @@ export function useMentorCompare({ documentId, replayHref, round }: MentorCompar
   const common = { client, documentId, replayHref };
   const close = () => setMode(null);
   return {
-    compare: <Button size="dense" tone="secondary" onClick={() => setMode("with")}>{t.compareWith}</Button>,
+    compare: <Button size="dense" tone="secondary" onClick={() => setMode("with")}>{round ? t.compareWith : t.submissions}</Button>,
     onRound: round ? () => setMode("round") : undefined,
     dialogs: <>
-      {mode === "with" && (
-        <CompareWithDialog {...common} title={t.compareWith} onClose={close} />)}
+      {mode === "with" && (round
+        ? <CompareWithDialog {...common} title={t.compareWith} onClose={close} />
+        : <SubmissionCompareDialog {...common} assignmentId={assignmentId} onClose={close} />)}
       {(mode === "round" || mode === "submissions") && (
         <SubmissionComparisonDialogs {...common} mode={mode} onClose={close} onCompare={() => setMode("submissions")} round={round} />)}
     </>,

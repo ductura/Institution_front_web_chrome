@@ -64,7 +64,7 @@ export const editorCommandsHr = {
   rules: "Zahtjevi rada",
   rulesHint: "pravila fakulteta i stil citiranja",
   compare: "Usporedba teksta",
-  compareHint: "promjene od zadnjeg slanja",
+  compareHint: "razlike između dviju predaja",
   firstSteps: "Vodič",
   firstStepsHint: "obilazak sučelja",
   customise: "Prilagodi alatnu traku",
