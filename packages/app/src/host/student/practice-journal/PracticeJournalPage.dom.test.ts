@@ -351,7 +351,7 @@ describe("PracticeJournalPage in the browser", () => {
     await typeEntry("Dovršen ispravak");
     await click(t.save);
     expect(d.calls.filter(c => c.id === "practice.entries.post").map(c => c.input.body))
-      .toEqual([{ correctsEntryId: ENTRY.entryId, date: ENTRY.date, hours: 2, text: "Dovršen ispravak" }]);
+      .toEqual([{ correctsEntryId: ENTRY.entryId, date: ENTRY.date, hours: 2, text: "Dovršen ispravak", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
     expect(host.querySelector("textarea")!.value).toBe("Novi nacrt");
     expect(text()).toContain(t.savedCorrection);
   });
@@ -482,7 +482,7 @@ describe("PracticeJournalPage in the browser", () => {
     });
     await submit();
     const post = d.calls.find((c) => c.id === "practice.entries.post")!;
-    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Ogledni novi zapis." });
+    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Ogledni novi zapis.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(text()).toContain(t.saved);
   });
 

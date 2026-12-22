@@ -50,6 +50,7 @@ export const problemReportsMessages = {
   escalated: "Prijava {report} je eskalirana u incident.",
   escalateDenied: "Nemate ovlasti za otvaranje incidenta iz prijave {report}.",
   escalateFailed: "Incident iz prijave {report} nije otvoren. Pokušajte ponovno.",
+  escalateUnknown: "Nije poznato je li incident iz prijave {report} otvoren. Provjerite popis incidenata prije nego što pokušate ponovno.",
   incidentNote: "Eskalacija prijave {reference} ({category}).",
   states: "Prijava ima dva stanja: zaprimljeno i riješeno.",
   privacy: "Opis prijave prikazuje samo ono što je student sam upisao.",

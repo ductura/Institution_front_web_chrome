@@ -82,9 +82,30 @@ test("a hold is placed with the keyboard on a typed subject", async ({ page }) =
   await page.getByLabel("Referenca slučaja").fill("IZM-2026-002");
   await page.getByLabel("Referenca slučaja").press("Enter");
   await expect(page.getByText("Zadržavanje je postavljeno.")).toBeVisible();
-  expect(fake.posts).toEqual([{ subjectType: "student", subjectId: STUDENT, caseReference: "IZM-2026-002" }]);
+  expect(fake.posts).toEqual([{ subjectType: "student", subjectId: STUDENT, caseReference: "IZM-2026-002", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   await expect(page.getByRole("listitem").filter({ hasText: "IZM-2026-002" })).toContainText(`Student: ${STUDENT}`);
   expect(await serious(page)).toEqual([]);
+});
+
+test("a hold without a certain outcome says so, and the same hold typed again keeps its key", async ({ page }) => {
+  const fake: Fake = { ...fresh(), postReply: { status: 503, body: { error: "unavailable" } } };
+  await fakeServer(page, "institution_admin", fake);
+  await page.goto("/aplikacija/ustanova/cuvanje-podataka");
+  await page.getByRole("tab", { name: "Pravna zadržavanja" }).click();
+  await page.getByLabel("Vrsta predmeta").selectOption("student");
+  await page.getByLabel("Oznaka predmeta").fill(STUDENT);
+  await page.getByLabel("Referenca slučaja").fill("IZM-2026-002");
+  await page.getByLabel("Referenca slučaja").press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Nije poznato je li" })).toBeVisible();
+  delete fake.postReply;
+  // The shared form empties itself on every submit, so the same hold is typed again; the key must still be the first one.
+  await page.getByLabel("Vrsta predmeta").selectOption("student");
+  await page.getByLabel("Oznaka predmeta").fill(STUDENT);
+  await page.getByLabel("Referenca slučaja").fill("IZM-2026-002");
+  await page.getByLabel("Referenca slučaja").press("Enter");
+  await expect(page.getByText("Zadržavanje je postavljeno.")).toBeVisible();
+  expect(fake.posts).toHaveLength(2);
+  expect(fake.posts[1]).toEqual(fake.posts[0]);
 });
 
 test("a refused release of an own hold (403) shows the catalogue text", async ({ page }) => {

@@ -82,5 +82,6 @@ export const questionnaireMessages = {
   manualScaleHint: (min: number, max: number): string => `Cijeli broj od ${min} do ${max}.`,
   manualNumberHint: "Upišite broj.",
   manualConflict: "Poslužitelj ne prima ručni unos za ovaj upitnik.",
+  manualUnknown: "Nije poznato jesu li odgovori spremljeni na poslužitelju. Provjerite broj odgovora prije nego što pokušate ponovno.",
   close2: "Zatvori",
 } as const;

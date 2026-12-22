@@ -90,11 +90,21 @@ describe("Prijave problema: pretinac operatera", () => {
     expect(text()).toContain("Nemate ovlasti za otvaranje incidenta");
     expect(text()).not.toContain("je eskalirana");
     act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
-    stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 500 }));
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 422 }));
     await mount();
     await act(async () => { button(t.escalate)[0]!.click(); });
     await settle();
     expect(text()).toContain("nije otvoren");
+  });
+
+  it("nepoznat ishod eskalacije ne tvrdi da incident nije otvoren", async () => {
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 500 }));
+    await mount();
+    await act(async () => { button(t.escalate)[0]!.click(); });
+    await settle();
+    expect(text()).toContain("Nije poznato je li incident");
+    expect(text()).not.toContain("nije otvoren");
+    expect(text()).not.toContain("je eskalirana");
   });
 
   it("promjena stanja pokazuje novo stanje tek nakon odgovora", async () => {

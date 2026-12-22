@@ -3,6 +3,7 @@
 // list: "not found" (another student's practice reads the same as an unknown one), "signed out" and
 // "unavailable" are states of their own.
 import type { createApi, Input } from "@/client/api";
+import { answerWithKey } from "../actions/request-key";
 
 type Api = ReturnType<typeof createApi>;
 /** The hours of one entry: the steps the contract allows. */
@@ -72,7 +73,8 @@ export async function readEntries(call: Api, placementId: string): Promise<Entri
 export type NewEntry = { readonly date: string; readonly hours: Hours; readonly text: string; readonly correctsEntryId?: string };
 
 export async function addEntry(call: Api, placementId: string, body: NewEntry): Promise<AddOutcome> {
-  const r = await attempt(() => call("practice.entries.post", { params: { placementId }, query: undefined, body }));
+  const r = await attempt(() => answerWithKey(`practice.entries.post:${placementId}`, body, (requestKey) =>
+    call("practice.entries.post", { params: { placementId }, query: undefined, body: { ...body, requestKey } })));
   if (r === null) return { kind: "unknown" };
   if (r.ok) return { kind: "saved", entryId: r.body.entryId };
   if (signedOut(r)) return { kind: "signedOut" };

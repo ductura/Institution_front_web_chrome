@@ -215,6 +215,19 @@ describe("questionnaire panel", () => {
     expect(host!.textContent).toContain(text.manualConflict);
   });
 
+  it("a sheet without a certain outcome says so, keeps the answers and rereads the list", async () => {
+    const list = vi.fn(async () => ready([item("open")]));
+    await show(fake({ addSheet: async () => ({ kind: "unknown" }), list, read: async () => ready(full("open")) }));
+    await click(text.actionFor(text.manual, item("open").title));
+    await type(field("2. Koliko ste zadovoljni?"), "3");
+    const before = list.mock.calls.length;
+    await click(text.manualSubmit);
+    expect(host!.textContent).toContain(text.manualUnknown);
+    expect(host!.textContent).not.toContain(text.manualSaved);
+    expect((field("2. Koliko ste zadovoljni?") as HTMLInputElement).value).toBe("3");
+    expect(list.mock.calls.length).toBe(before + 1);
+  });
+
   it("keeps the typed answers when the server rejects the sheet, and clears them after a saved one", async () => {
     let verdict: "conflict" | "ready" = "conflict";
     const addSheet = vi.fn(async (): Promise<Result<null>> => (verdict === "ready" ? ready(null) : { kind: "unavailable" }));

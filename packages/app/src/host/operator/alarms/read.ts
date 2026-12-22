@@ -1,4 +1,5 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+import { answerWithKey } from "../../shared/actions/request-key";
 
 const ALARMS = "ops.alarms.get";
 const INCIDENTS = "ops.incidents.get";
@@ -65,7 +66,7 @@ export type OpenInput = { alarmId: string; state: OpenState; note: string; publi
 export async function openIncident(input: OpenInput, options?: ApiOptions): Promise<WriteResult> {
   try {
     const body = { institutionId: null, alarmId: input.alarmId, state: input.state, note: input.note, publicMessage: input.publicMessage === "" ? null : input.publicMessage };
-    const answer = await createApi(options)(OPEN_INCIDENT, { ...NONE, body });
+    const answer = await answerWithKey(OPEN_INCIDENT, body, (requestKey) => createApi(options)(OPEN_INCIDENT, { ...NONE, body: { ...body, requestKey } }));
     return answer.ok ? { kind: "done", changed: true } : refused(answer.status);
   } catch {
     return { kind: "failed" };
@@ -77,7 +78,7 @@ export type UpdateInput = { incidentId: string; state: IncidentState; note: stri
 export async function updateIncident(input: UpdateInput, options?: ApiOptions): Promise<WriteResult> {
   try {
     const body = { incidentId: input.incidentId, state: input.state, note: input.note, publicMessage: input.publicMessage === "" ? null : input.publicMessage };
-    const answer = await createApi(options)(UPDATE_INCIDENT, { ...NONE, body });
+    const answer = await answerWithKey(UPDATE_INCIDENT, body, (requestKey) => createApi(options)(UPDATE_INCIDENT, { ...NONE, body: { ...body, requestKey } }));
     return answer.ok ? { kind: "done", changed: true } : refused(answer.status);
   } catch {
     return { kind: "failed" };

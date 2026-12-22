@@ -57,14 +57,32 @@ describe("placeLegalHold", () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${BASE}/api/v1/institution/legal-holds`);
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ subjectType: "work", subjectId: "rad-izm-1", caseReference: "IZM-2026-002" });
+    expect(JSON.parse(String(init?.body))).toEqual({ subjectType: "work", subjectId: "rad-izm-1", caseReference: "IZM-2026-002", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+
+  it("keeps the request key while the outcome is unknown, takes a new one for changed values and after a refusal", async () => {
+    const sent = async (input: typeof INPUT, status: number, code: string) => {
+      const fetchImpl = reply(status, error(code));
+      const out = await placeLegalHold(input, { baseUrl: BASE, fetchImpl });
+      return { kind: out.kind, key: (JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as { requestKey: string }).requestKey };
+    };
+    const input = { ...INPUT, caseReference: "IZM-2026-010" };
+    const first = await sent(input, 503, "unavailable");
+    expect(first.kind).toBe("unknown");
+    const again = await sent(input, 422, "invalid_input");
+    expect(again).toEqual({ kind: "invalid", key: first.key });
+    const keys = [first.key, (await sent(input, 503, "unavailable")).key];
+    for (const changed of [{ ...input, subjectType: "work" as never }, { ...input, subjectId: ID2 }, { ...input, caseReference: "IZM-2026-011" }]) {
+      keys.push((await sent(changed, 503, "unavailable")).key);
+    }
+    expect(new Set(keys).size).toBe(5);
   });
 
   it("maps the refusals, with 404 as a subject the institution does not have", async () => {
     expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: reply(403, error("forbidden")) })).toEqual({ kind: "denied" });
     expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: reply(404, error("not_found")) })).toEqual({ kind: "missingSubject" });
     expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: reply(422, error("invalid_input")) })).toEqual({ kind: "invalid" });
-    expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: reply(503, error("unavailable")) })).toEqual({ kind: "unavailable" });
+    expect(await placeLegalHold(INPUT, { baseUrl: BASE, fetchImpl: reply(503, error("unavailable")) })).toEqual({ kind: "unknown" });
   });
 
   it("does not send a value the contract refuses", async () => {
@@ -87,6 +105,11 @@ describe("releaseLegalHold", () => {
   it("allows a reason up to 600 characters", async () => {
     const fetchImpl = reply(200, { holdId: ID, releasedAt: "2026-11-21T10:00:00.000Z" });
     expect(await releaseLegalHold(ID, "r".repeat(600), { baseUrl: BASE, fetchImpl })).toEqual({ kind: "ok" });
+  });
+
+  it("a 503 and a broken connection are unknown: the hold may have been released", async () => {
+    expect(await releaseLegalHold(ID, "Razlog", { baseUrl: BASE, fetchImpl: reply(503, error("unavailable")) })).toEqual({ kind: "unknown" });
+    expect(await releaseLegalHold(ID, "Razlog", { baseUrl: BASE, fetchImpl: async () => { throw new TypeError("network"); } })).toEqual({ kind: "unknown" });
   });
 
   it("maps 403 (own hold) to denied and 404/409 to stale", async () => {
