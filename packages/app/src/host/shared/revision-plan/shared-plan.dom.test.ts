@@ -37,7 +37,8 @@ it("requires a reason to return a specific item, preserves it on conflict and wa
   await click("Vrati na doradu");
   expect(api).toHaveBeenLastCalledWith("work.revision-plan-steps.post", {
     params: { documentId: "d", planId: "p", itemId: "i" }, query: undefined,
-    body: { kind: "decision", state: "returned", text: "Nedostaje godina." },
+    body: { kind: "decision", state: "returned", text: "Nedostaje godina.",
+      requestKey: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/) as unknown },
   });
   expect(host.querySelector("button[aria-pressed] b")?.textContent).toBe("1");
   expect(host.textContent).toContain("0 od 1 riješeno");

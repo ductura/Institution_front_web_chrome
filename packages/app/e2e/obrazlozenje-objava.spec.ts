@@ -131,7 +131,7 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   await axeClean(page);
   await dialog.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(dialog.getByTestId("objava-result").getByRole("listitem")).toHaveText([/^Ana Kovač: objavljeno 13\. ?12\. ?2026/]);
-  expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }] }]);
+  expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }], requestKey: expect.stringMatching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/) }]);
   await axeClean(page);
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(states.nth(1)).toHaveText(/^Objava: Objavljeno 13\. ?12\. ?2026/);

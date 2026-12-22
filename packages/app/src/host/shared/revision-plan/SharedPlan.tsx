@@ -4,6 +4,7 @@ import type { HostSectionContext } from "@/components/editor/EditorPageWork";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
+import { answerWithKey } from "../actions/request-key";
 import { StudentSource, usePlanSources, type VisitQuote } from "./StudentSource";
 import { noteDraft } from "./pending-note";
 import { PlanOutcome } from "./PlanOutcome";
@@ -12,7 +13,7 @@ import s from "./plan.module.css";
 type Draft = Input<"work.revision-plans.post">["body"];
 export type Plan = RevisionPlanOperations["work.revision-plans.post"]["success"]["body"];
 type Item = Plan["items"][number];
-type Step = Input<"work.revision-plan-steps.post">["body"];
+type Step = Omit<Input<"work.revision-plan-steps.post">["body"], "requestKey">;
 type Role = "teacher" | "student";
 type Props = { documentId: string; role: Role; draft?: Draft; readOnly?: boolean;
   editor?: HostSectionContext["editor"]; visitQuote?: VisitQuote;
@@ -239,12 +240,16 @@ export function SharedPlan(props: Props) {
   function save(item: Item, body: Step) {
     return run(async () => {
       if (!plan) return unavailable;
-      const result = await createApi()("work.revision-plan-steps.post", {
-        params: { documentId, planId: plan.id, itemId: item.id }, query: undefined, body,
-      });
+      const expected = (step: Item["steps"][number]) => step.text === (body.text ?? null) && step.seq === item.steps.length + 1
+        && step.state === body.state && step.kind === body.kind;
+      // The number of steps is part of the key's content: the same decision in the next round is another step.
+      const result = await answerWithKey(`work.revision-plan-steps.post:${documentId}:${plan.id}:${item.id}`, { ...body, steps: item.steps.length },
+        (requestKey) => createApi()("work.revision-plan-steps.post", {
+          params: { documentId, planId: plan.id, itemId: item.id }, query: undefined, body: { ...body, requestKey },
+        }), { expected: (answer) => answer.ok && expected(answer.body) });
       if (!result.ok) return result.status === 409 ? "Stavka se promijenila. Osvježi plan." : unknown;
       const step = result.body;
-      if (step.text !== (body.text ?? null) || step.seq !== item.steps.length + 1 || step.state !== body.state || step.kind !== body.kind) return unknown;
+      if (!expected(step)) return unknown;
       setPlans(plans.map(p => p.id !== plan.id ? p : { ...p, items: p.items.map(i =>
         i.id === item.id ? { ...i, steps: [...i.steps, step] } : i) }));
       if (current && current.id === item.id) {

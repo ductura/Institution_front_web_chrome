@@ -44,6 +44,14 @@ it("other content, and the same content after a 409, go out with a new key", asy
   expect(new Set([keys[0], keys[1], keys[3]]).size).toBe(3);
 });
 
+it("a change of only the chosen levels goes out with a new key", async () => {
+  const { call, keys } = server("lost", "lost", "lost");
+  const other = { ...INPUT, selectedLevels: [{ criterionId: "k1", level: 1 as const }] };
+  for (const input of [INPUT, other, other]) await publishAssessment(call, "levels", input);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[1]);
+});
+
 it("one work never uses the key of another", async () => {
   const { call, keys } = server("lost", "lost", "lost", "lost");
   for (const id of ["a", "b", "a", "b"]) await publishAssessment(call, id, INPUT);

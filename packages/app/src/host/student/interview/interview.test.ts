@@ -83,7 +83,11 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     const { port: down } = port(json(503, { error: "unavailable" }));
     const failed = afterSend(ready, await down.explain(DOCUMENT, { questionId: Q1, text: draft }));
     expect(failed.sent).toBe(false);
-    expect(failed.message).toBe(text.failed);
+    expect(failed.message).toBe(text.unknown);
+    const lost = studentInterviewPortWith({ baseUrl: ORIGIN, fetchImpl: async () => { throw new TypeError("network"); } });
+    expect(afterSend(ready, await lost.explain(DOCUMENT, { questionId: Q1, text: draft })).message).toBe(text.unknown);
+    // A refusal is known: nothing was stored.
+    for (const kind of ["held", "notInvited"] as const) expect(afterSend(ready, { kind }).message).toBe(text.failed);
     expect(html(failed.read)).not.toContain(draft);
 
     const { port: refusing } = port(json(422, { error: "invalid_input" }));

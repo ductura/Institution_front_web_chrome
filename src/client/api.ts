@@ -123,6 +123,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "work.messages.post",
   // ARH-S9b part 2 (SRV ARH-SRV-4): the same for a mentor's note and a student's explanation.
   "mentorship.notes.post", "work.interview-explanations.post",
+  // ARH-S9b: the same for a step of the shared revision plan and for the bulk publication of prepared levels.
+  "work.revision-plan-steps.post", "teacher.assessment-publications.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
