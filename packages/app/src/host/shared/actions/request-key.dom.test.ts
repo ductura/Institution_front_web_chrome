@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { observeSession } from "@/client/session-marks";
-import { answerWithKey, useRequestKey } from "./request-key";
+import { answerWithKey, sendWithKey, useRequestKey } from "./request-key";
 import type { AnyAnswer } from "./write-outcome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -124,6 +124,43 @@ it("keeps the key when the answer is not the expected one", async () => {
   await once(true);
   expect(used[1]).toBe(used[0]);
   expect(used[2]).not.toBe(used[0]);
+});
+
+it("a 429 says nothing was written only while no earlier outcome is unknown", async () => {
+  const run = (answer: AnyAnswer | "lost") => sendWithKey(operation, { a: 1 }, async () => { if (answer === "lost") throw new TypeError("network"); return answer; });
+  expect(await run(no(429))).toMatchObject({ kind: "refused", status: 429 });
+  for (const unknown of ["lost", no(503)] as const) {
+    expect(await run(unknown)).toEqual({ kind: "unconfirmed" });
+    expect(await run(no(429))).toEqual({ kind: "unconfirmed" });
+    expect(await run(no(429))).toEqual({ kind: "unconfirmed" });
+    expect(await run(yes)).toMatchObject({ kind: "done" });
+    expect(await run(no(429))).toMatchObject({ kind: "refused", status: 429 });
+  }
+});
+
+it("a 429 for changed content is a plain refusal, also while the outcome of the old content is unknown", async () => {
+  const run = (a: number, answer: AnyAnswer | "lost") => sendWithKey(operation, { a }, async () => { if (answer === "lost") throw new TypeError("network"); return answer; });
+  await run(1, "lost");
+  expect(await run(2, no(429))).toMatchObject({ kind: "refused", status: 429 });
+});
+
+it("a 429 stays unknown while another attempt with the key is still open", async () => {
+  let answer!: (value: AnyAnswer) => void;
+  const pending = sendWithKey(operation, { a: 1 }, () => new Promise<AnyAnswer>((resolve) => { answer = resolve; }));
+  expect(await sendWithKey(operation, { a: 1 }, async () => no(429))).toEqual({ kind: "unconfirmed" });
+  answer(yes);
+  expect(await pending).toMatchObject({ kind: "done" });
+});
+
+it("answerWithKey gives back a plain 429, and throws one that follows an unknown outcome, with the key kept", async () => {
+  const keys: string[] = [];
+  const run = (answer: AnyAnswer) => answerWithKey(operation, { a: 1 }, async (key) => { keys.push(key); return answer; });
+  const limited = no(429);
+  expect(await run(limited)).toBe(limited);
+  await run(no(503));
+  await expect(run(limited)).rejects.toThrow("unknown");
+  expect(await run(yes)).toBe(yes);
+  expect(new Set(keys.slice(1)).size).toBe(1);
 });
 
 it("answerWithKey gives back the very answer or throws the very error, and keeps the key until the outcome is known", async () => {

@@ -35,7 +35,8 @@ function take(operation: string, content: unknown): Slot {
   return slot;
 }
 
-function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
+/** What the caller may say about the write, which is about the key and not only about this one answer. */
+function settle<R extends AnyAnswer>(operation: string, slot: Slot, outcome: WriteOutcome<R>): WriteOutcome<R> {
   slot.open -= 1;
   if (outcome.kind === "unconfirmed") slot.unconfirmed = true;
   // A 401, 403 or 429 says nothing about an earlier attempt with this key whose answer was lost: that one may be
@@ -43,20 +44,24 @@ function settle(operation: string, slot: Slot, outcome: WriteOutcome): void {
   const known = outcome.kind === "done"
     || (outcome.kind === "refused" && (outcome.status === 409 || outcome.status === 422 || (!slot.unconfirmed && slot.open === 0)));
   if (known && slots.get(operation) === slot) slots.delete(operation);
+  // "Too many attempts, not sent" would deny that earlier attempt, so a 429 leaves the outcome as unknown as it was.
+  return !known && outcome.kind === "refused" && outcome.status === 429 ? { kind: "unconfirmed" } : outcome;
 }
 
 /** `useRequestKey` for a write outside a component: the content is the one sent now. */
 export async function sendWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<WriteOutcome<R>> {
   const slot = take(operation, content);
   const outcome = await settleWrite(() => write(slot.key), options);
-  settle(operation, slot, outcome);
-  return outcome;
+  return settle(operation, slot, outcome);
 }
 
-/** `sendWithKey` for a caller that reads the answer itself: gives back the answer, or throws, just as `write` did. */
+/**
+ * `sendWithKey` for a caller that reads the answer itself: gives back the answer, or throws, just as `write` did. It
+ * also throws for a 429 after an attempt whose outcome is unknown, so the caller's `catch` must say "not known".
+ */
 export async function answerWithKey<R extends AnyAnswer>(operation: string, content: unknown, write: (requestKey: string) => Promise<R>, options?: OutcomeOptions<R>): Promise<R> {
   let settled: { answer: R } | { error: unknown } | undefined;
-  await sendWithKey(operation, content, async (requestKey) => {
+  const outcome = await sendWithKey(operation, content, async (requestKey) => {
     try {
       const answer = await write(requestKey);
       settled = { answer };
@@ -66,8 +71,10 @@ export async function answerWithKey<R extends AnyAnswer>(operation: string, cont
       throw error;
     }
   }, options);
-  if (settled !== undefined && "answer" in settled) return settled.answer;
-  throw settled?.error;
+  if (settled === undefined || "error" in settled) throw settled?.error;
+  const { answer } = settled;
+  if (outcome.kind === "unconfirmed" && !answer.ok && answer.status === 429) throw new Error("429 while the outcome of an earlier attempt is unknown");
+  return answer;
 }
 
 /**

@@ -170,4 +170,11 @@ describe("requestKey", () => {
     expect(await keyOf(send("Drugi tekst."), vector(route, name))).toBe(other);
     expect(await keyOf(send("Drugi tekst."), vector(route, name))).not.toBe(other);
   });
+
+  it("says the outcome is unknown when a 429 follows a lost answer, never that nothing was sent", async () => {
+    const limited = answering(vector("messages.conversation-messages.post", "too-many-attempts")).call;
+    expect(await sendMessage(limited, C1, "Izgubljen odgovor.")).toEqual({ kind: "tooMany" });
+    await sendMessage(answering(LOST).call, C1, "Izgubljen odgovor.");
+    expect(await sendMessage(limited, C1, "Izgubljen odgovor.")).toEqual({ kind: "unknown" });
+  });
 });
