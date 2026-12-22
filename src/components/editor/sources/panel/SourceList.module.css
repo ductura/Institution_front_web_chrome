@@ -5,7 +5,8 @@
 /* EDF-4 (P4): a short placeholder, "Traži…"; the full "Traži među izvorima (n)" stays the field's accessible name. */
 .toolbar .search { flex: 1 1 7rem; min-width: 7rem; }
 .actions { display: flex; gap: 8px; }
-.group, :global(:root[data-editor-look] [data-panel-scroll]) .group.group.group.group { margin: 16px 0 8px; } /* `.ptitle` in the panel (editor.css 147): no side margin */
+.root > * + section { margin-block-start: 16px; } /* the panel rules take the space above a first heading */
+.group { margin: 16px 0 8px; } /* `.ptitle` in the panel (editor.css 147): no side margin */
 /* ED-OGL-5: the sample's `.sources` and `.sources .source` (editor.css 82, 152, 153, 189), tokens mapped as in panels/Panels.module.css.
    Rows between thin lines instead of cards (Daniel, 22 Dec 2026). The classes repeat where the older panel rules restyle headings; the buttons
    opt out of those rules with data-bare. */
