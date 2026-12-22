@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { contractInbox, inboxRoute, readMessageInbox, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
+import { contractInbox, inboxRoute, readInbox, readMessageInbox, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
 import { applyReads, entriesOf, INITIAL, kindOf, serverKindOf, UNMUTABLE_KINDS, unreadOf } from "./notifications-state";
 import { notificationKindText } from "./text";
 
@@ -42,6 +42,14 @@ describe("new messages in the bell", () => {
   });
   it("a line leads to its conversation", () => {
     expect(inboxRoute({ kind: "conversation_message", targetId: CONVERSATION, conversationId: CONVERSATION })).toBe(`/poruke/${CONVERSATION}`);
+  });
+  it("for a teacher a message leads to its conversation and a handover to the teacher's courses, in one list", async () => {
+    const handover = { id: ID2, kind: "course_handover", targetId: MESSAGE, createdAt: "2026-12-14T08:00:00.000Z", readAt: null, archivedAt: null, snoozedUntil: null };
+    const both = transport({ ok: true, body: { notifications: [line()], nextBefore: null } }, { ok: true, body: { notifications: [handover], nextBefore: null } });
+    const state = applyReads(INITIAL, await readInbox(both), EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, await readMessageInbox(both));
+    const routes = (staff: boolean) => entriesOf(state, (item) => inboxRoute(item, staff)).map((entry) => entry.href);
+    expect(routes(true)).toEqual([`/poruke/${CONVERSATION}`, "/nastavnik/moji-kolegiji"]);
+    expect(routes(false)).toEqual([`/poruke/${CONVERSATION}`, "/student/moji-kolegiji"]);
   });
   it("counts with the other inboxes and has a text, an icon of its own and no mute of the whole kind", async () => {
     const messages = await readMessageInbox(transport({ ok: true, body: { notifications: [line()], nextBefore: null } }));
