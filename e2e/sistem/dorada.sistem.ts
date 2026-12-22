@@ -284,7 +284,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await Promise.all([student.goto(receipt), openHistory()]);
     for (const page of [teacher, student]) {
       const area = decision(page);
-      await expect(area).toContainText('Predaja 2 · V' + second.revision);
+      await expect(area).toContainText('Predaja 2, V' + second.revision);
       await expect(area.getByRole('status')).toHaveText('Rad čeka odluku nastavnika.');
       await page.getByText('Usporedi predaje', { exact: true }).click();
       await page.getByRole('button', { name: 'Usporedi tekst' }).click();
@@ -303,7 +303,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await expect(start).toBeVisible();
     expect(writes).toEqual([]);
     await teacher.setViewportSize({ width: 390, height: 844 });
-    await expect(decision(teacher)).toContainText('Predaja 2 · V' + second.revision);
+    await expect(decision(teacher)).toContainText('Predaja 2, V' + second.revision);
     await start.click();
     const [saved] = await Promise.all([
       teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),
