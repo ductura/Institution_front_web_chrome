@@ -2,6 +2,7 @@
 import type { createApi } from "@/client/api";
 
 import type { GradeEntry, PutBody } from "./work-grade-model";
+import { writeOutcome } from "../../../shared/actions/write-outcome";
 
 export type Call = ReturnType<typeof createApi>;
 export type GradeRead =
@@ -9,7 +10,7 @@ export type GradeRead =
   | { kind: "signedOut" } | { kind: "notFound" } | { kind: "unavailable" };
 export type GradeSave =
   | { kind: "saved"; current: GradeEntry | null; shown: GradeEntry | null; history: readonly GradeEntry[] }
-  | { kind: "signedOut" } | { kind: "gone" } | { kind: "conflict" } | { kind: "invalid" } | { kind: "failed" };
+  | { kind: "signedOut" } | { kind: "gone" } | { kind: "conflict" } | { kind: "invalid" } | { kind: "failed" } | { kind: "unconfirmed" };
 
 const entry = (e: {
   id: string; grade: GradeEntry["grade"]; previousGrade: GradeEntry["grade"] | null; reason: string | null; published: boolean; recordedAt: string;
@@ -37,8 +38,8 @@ export async function saveWorkGrade(call: Call, documentId: string, body: PutBod
     if (r.status === 401) return { kind: "signedOut" };
     if (r.status === 404) return { kind: "gone" };
     if (r.status === 409) return { kind: "conflict" };
-    return r.status === 422 ? { kind: "invalid" } : { kind: "failed" };
+    return r.status === 422 ? { kind: "invalid" } : { kind: writeOutcome(r).kind === "unconfirmed" ? "unconfirmed" : "failed" };
   } catch {
-    return { kind: "failed" };
+    return { kind: "unconfirmed" };
   }
 }

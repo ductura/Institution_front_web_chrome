@@ -80,7 +80,7 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
       setMarks((all) => withMark(all, result.mark));
       setForms((all) => ({ ...all, [m.criterionId]: { level: result.mark.level, note: result.mark.note ?? "", busy: false, message: t.saved } }));
     } else {
-      patch(m, { busy: false, message: result.kind === "gone" ? t.conflictGone : result.kind === "signedOut" ? t.signedOut : t.failed });
+      patch(m, { busy: false, message: result.kind === "gone" ? t.conflictGone : result.kind === "signedOut" ? t.signedOut : result.kind === "unconfirmed" ? t.unconfirmed : t.failed });
       if (result.kind === "signedOut") onSessionEnd?.();
     }
   };

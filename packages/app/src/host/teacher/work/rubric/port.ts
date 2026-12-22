@@ -1,6 +1,7 @@
 // WEB-V17-RUBRIC-MARK: the routes the marks use, through the shared client (no direct network calls).
 import type { createApi } from "@/client/api";
 
+import { writeOutcome } from "../../../shared/actions/write-outcome";
 import type { Rubric, RubricCriterion } from "../../rubric/rubric-model";
 import type { Level, Mark } from "./rubric-marks-model";
 
@@ -14,7 +15,9 @@ export type MarksRead =
   | { kind: "unavailable" };
 export type MarkSave = { kind: "saved"; mark: Mark } | { kind: "signedOut" }
   | { kind: "gone" }
-  | { kind: "failed" };
+  | { kind: "failed" }
+  /** Nobody knows whether the server wrote it: never shown as "not saved". */
+  | { kind: "unconfirmed" };
 
 const status = (s: number): { kind: "signedOut" } | { kind: "notFound" } | { kind: "unavailable" } =>
   s === 401 ? { kind: "signedOut" } : s === 404 ? { kind: "notFound" } : { kind: "unavailable" };
@@ -57,10 +60,10 @@ export async function saveMark(call: Call, documentId: string, criterionId: stri
     const result = await call("teacher.work-rubric-mark.put", { params: { documentId, criterionId }, query: undefined, body: { level, note } });
     if (result.ok) {
       const b = result.body;
-      return b.criterionId === criterionId ? { kind: "saved", mark: { criterionId, level: b.level, note: b.note } } : { kind: "failed" };
+      return b.criterionId === criterionId ? { kind: "saved", mark: { criterionId, level: b.level, note: b.note } } : { kind: "unconfirmed" };
     }
-    return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "gone" : "failed" };
+    return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "gone" : writeOutcome(result).kind === "unconfirmed" ? "unconfirmed" : "failed" };
   } catch {
-    return { kind: "failed" };
+    return { kind: "unconfirmed" };
   }
 }

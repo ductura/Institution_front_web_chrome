@@ -95,14 +95,15 @@ describe("saveMark (teacher.work-rubric-mark.put)", () => {
     expect(call.mock.calls[0]![1]).toMatchObject({ params: { documentId: "d1", criterionId: "k1" }, body: { level: 2, note: "Dobro" } });
   });
   it("is not saved when the answer names another criterion", async () => {
-    expect(await saveMark(routes({ "teacher.work-rubric-mark.put": () => ok({ criterionId: "k2", level: 1, note: null }) }), "d1", "k1", 1, null)).toEqual({ kind: "failed" });
+    expect(await saveMark(routes({ "teacher.work-rubric-mark.put": () => ok({ criterionId: "k2", level: 1, note: null }) }), "d1", "k1", 1, null)).toEqual({ kind: "unconfirmed" });
   });
   it("tells signed out, gone (404) and failure apart", async () => {
     const put = (status: number) => routes({ "teacher.work-rubric-mark.put": () => no(status) });
     expect(await saveMark(put(401), "d1", "k1", 0, null)).toEqual({ kind: "signedOut" });
     expect(await saveMark(put(404), "d1", "k1", 0, null)).toEqual({ kind: "gone" });
-    expect(await saveMark(put(500), "d1", "k1", 0, null)).toEqual({ kind: "failed" });
-    expect(await saveMark(routes({ "teacher.work-rubric-mark.put": () => { throw new Error("x"); } }), "d1", "k1", 0, null)).toEqual({ kind: "failed" });
+    expect(await saveMark(put(500), "d1", "k1", 0, null)).toEqual({ kind: "unconfirmed" });
+    expect(await saveMark(put(429), "d1", "k1", 0, null)).toEqual({ kind: "failed" });
+    expect(await saveMark(routes({ "teacher.work-rubric-mark.put": () => { throw new Error("x"); } }), "d1", "k1", 0, null)).toEqual({ kind: "unconfirmed" });
   });
 });
 

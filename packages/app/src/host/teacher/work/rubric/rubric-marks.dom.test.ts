@@ -90,7 +90,7 @@ describe("RubricMarks", () => {
     await act(async () => { host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2]!.click(); });
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
     await settle();
-    expect(host.textContent).toContain("Oznaka nije spremljena");
+    expect(host.textContent).toContain("Nije potvrđeno je li oznaka");
     expect(host.textContent).not.toContain("Spremljeno na poslužitelju.");
   });
 

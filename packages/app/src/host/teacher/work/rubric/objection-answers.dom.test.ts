@@ -84,7 +84,7 @@ describe("ObjectionAnswers", () => {
     await type(host.querySelector("textarea")!, "Odgovor.");
     await act(async () => { button(t.send)!.click(); });
     await settle();
-    expect(host.textContent).toContain(t.failed);
+    expect(host.textContent).toContain(t.unconfirmed);
     expect(host.querySelector("[data-testid=objection-answer]")).toBeNull();
     expect(host.querySelector("textarea")?.value).toBe("Odgovor.");
   });

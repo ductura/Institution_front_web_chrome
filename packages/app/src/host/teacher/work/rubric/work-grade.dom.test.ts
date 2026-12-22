@@ -55,7 +55,7 @@ describe("WorkGrade", () => {
     const host = await mount(call);
     await click(radio(host, t.gradeNames["3"]!));
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
-    expect(host.textContent).toContain(t.failed);
+    expect(host.textContent).toContain(t.unconfirmed);
     expect(host.querySelector("[role=status]")!.textContent).toContain("3 (dobar)");
   });
 

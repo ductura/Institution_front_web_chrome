@@ -69,7 +69,7 @@ export function WorkGrade({ documentId, call, onSessionEnd }: { documentId: stri
       return;
     }
     if (result.kind === "signedOut") onSessionEnd?.();
-    setMessage({ ok: false, text: result.kind === "signedOut" ? t.signedOut : result.kind === "conflict" ? t.conflict : result.kind === "invalid" ? t.invalid : result.kind === "gone" ? t.notFound : t.failed });
+    setMessage({ ok: false, text: result.kind === "signedOut" ? t.signedOut : result.kind === "conflict" ? t.conflict : result.kind === "invalid" ? t.invalid : result.kind === "gone" ? t.notFound : result.kind === "unconfirmed" ? t.unconfirmed : t.failed });
   };
 
   const history = historyOf(state.history);
