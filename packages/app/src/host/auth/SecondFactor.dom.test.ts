@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api.ts";
-import { announceSecondFactor } from "../../../../../src/client/second-factor-signal.ts";
+import { announceSecondFactor, DroppedRequestError } from "../../../../../src/client/second-factor-signal.ts";
 import { CodeEntry } from "./CodeEntry";
 import { secondFactorMessages as t } from "./messages.hr";
 import { PageCover } from "./PageCover";
@@ -186,13 +186,15 @@ describe("a request the server refuses for the missing second factor (ARH-W1)", 
   type Api = ReturnType<typeof createApi>;
   const NONE = { params: undefined, query: undefined, body: undefined };
 
+  /** What a page notes of a request that ended with the connection, as one dropped on leaving does. */
+  const lost = (error: unknown) => (error instanceof DroppedRequestError ? 0 : -1);
   /** A page that sends its request as soon as it is shown, as most pages do, with an unsent comment and a shortcut. */
   function Page({ api, seen }: { api: Api; seen: { mounted: number; keys: string[]; answers: number[] } }) {
     useEffect(() => {
       seen.mounted += 1;
       const key = (event: KeyboardEvent) => { seen.keys.push(event.key); };
       document.addEventListener("keydown", key);
-      void api("profile.me.get", NONE).then((answer) => seen.answers.push(answer.status));
+      void api("profile.me.get", NONE).then((answer) => answer.status, lost).then((status) => seen.answers.push(status));
       return () => document.removeEventListener("keydown", key);
     }, [api, seen]);
     return createElement("main", { id: "main" }, createElement("h1", null, "Stranica ustanove"),
@@ -223,7 +225,7 @@ describe("a request the server refuses for the missing second factor (ARH-W1)", 
     const settle = async () => { for (let turn = 0; turn < 5; turn += 1) await flush(); };
     await settle();
     const ask = async (times = 1) => {
-      await act(async () => { for (let n = 0; n < times; n += 1) void api("profile.me.get", NONE).then((answer) => seen.answers.push(answer.status)); });
+      await act(async () => { for (let n = 0; n < times; n += 1) void api("profile.me.get", NONE).then((answer) => answer.status, lost).then((status) => seen.answers.push(status)); });
       await settle();
     };
     const as = async (person: string | null) => { act(() => root!.render(node(person))); await settle(); };
@@ -398,7 +400,7 @@ describe("a request the server refuses for the missing second factor (ARH-W1)", 
     await page.as(null);
     expect(text()).toBe("odjavljeno");
     expect(page.server.sent).toBe(1);
-    expect([...page.seen.answers].sort()).toEqual([0, 403]);
+    expect(page.seen.answers).toEqual([0, 0]);
     // The state cannot be read for the next person: the old refusal must not count against them.
     await page.as("iva");
     expect(cover()).toBeNull();
