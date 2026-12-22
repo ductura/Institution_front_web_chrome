@@ -6,12 +6,12 @@
 :global(:root[data-editor-look]) .small { display: block; font-size: .805rem; font-weight: 400; line-height: 1.4; color: var(--ink-3); margin-top: 2px; }
 :global(:root[data-editor-look]) .muted { font-size: .87rem; line-height: 1.52; color: var(--ink-3); }
 :global(:root[data-editor-look]) .status { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; color: var(--accent); margin-bottom: 9px; }
-:global(:root[data-editor-look]) .good { color: var(--green, var(--accent)); }
+:global(:root[data-editor-look]) .good { color: var(--ogl-green); }
 
 :global(:root[data-editor-look]) .rows { list-style: none; margin: 0 0 12px; padding: 0; }
 :global(:root[data-editor-look]) .row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 0;
-  border-bottom: 1px solid var(--rule); font-size: .92rem; line-height: 1.4;
+  border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.48;
 }
 :global(:root[data-editor-look]) .row > span { min-width: 0; }
 :global(:root[data-editor-look]) .row > b { max-width: 57%; font-size: .91rem; font-weight: 510; text-align: right; overflow-wrap: anywhere; }

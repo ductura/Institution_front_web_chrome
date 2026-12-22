@@ -53,7 +53,7 @@
   line-height: 1.4;
 }
 .rows small { display: block; margin-top: 2px; font-size: 0.805rem; color: var(--ink-3); }
-.rows .known { color: var(--green, var(--accent)); }
+.rows .known { color: var(--ogl-green); }
 .rows b { max-width: 57%; font-size: 0.91rem; font-weight: 510; text-align: right; overflow-wrap: anywhere; }
 .sources { margin: 0 0 12px; padding-inline-start: 18px; color: var(--ink-2); }
 
