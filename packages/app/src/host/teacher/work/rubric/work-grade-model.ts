@@ -17,7 +17,7 @@ export interface GradeEntry {
   readonly previousPoints: Points | null;
 }
 
-export interface PutBody { readonly grade: GradeValue; readonly reason: string | null; readonly publish: boolean; readonly points?: Points | null }
+export interface PutBody { readonly grade: GradeValue; readonly reason: string | null; readonly publish: boolean; readonly points?: Points | null; readonly expectedSubmissionId?: string }
 export type Built = { readonly ok: true; readonly body: PutBody } | { readonly ok: false; readonly error: "grade" | "reasonNeeded" | "reasonTooLong" | "points" | "pointsReasonNeeded" };
 
 export const isGradeValue = (v: string): v is GradeValue => (GRADE_VALUES as readonly string[]).includes(v);

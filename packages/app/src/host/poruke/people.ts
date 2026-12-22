@@ -61,8 +61,8 @@ async function readTeacherPeople(call: Api): Promise<People> {
       // A student the server names no one for stays out of the directory (never an id as a name); the group still has them.
       if (s.givenName === null || s.familyName === null) continue;
       const known = directory.get(s.studentId);
-      const where = s.groupName === null ? course.name : `${course.name} · ${s.groupName}`;
-      directory.set(s.studentId, { id: s.studentId, name: fullName(s.givenName, s.familyName), detail: known?.detail ? `${known.detail}; ${where}` : `${t.start.student} · ${where}` });
+      const where = s.groupName === null ? course.name : `${course.name}, ${s.groupName}`;
+      directory.set(s.studentId, { id: s.studentId, name: fullName(s.givenName, s.familyName), detail: known?.detail ? `${known.detail}; ${where}` : `${t.start.student}, ${where}` });
     }
     read.push({ id: course.id, name: course.name, students });
   });
@@ -82,7 +82,7 @@ async function readStudentPeople(call: Api): Promise<People> {
     // A candidate the server names no one for is left out: the page never shows an id as a name.
     if (c.name === null) continue;
     const id = c.teacherId.toLowerCase();
-    directory.set(id, { id, name: fullName(c.name.givenName, c.name.familyName), detail: c.department === null ? t.start.teacher : `${t.start.teacher} · ${c.department}` });
+    directory.set(id, { id, name: fullName(c.name.givenName, c.name.familyName), detail: c.department === null ? t.start.teacher : `${t.start.teacher}, ${c.department}` });
   }
   return { kind: "ready", directory, groups: [] };
 }
