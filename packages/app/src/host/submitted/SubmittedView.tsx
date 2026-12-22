@@ -42,7 +42,7 @@ const RECEIPT = "info";
 
 /**
  * The frame of a submitted work, shared by the teacher and the student. The elements, their ids, classes and order
- * are the prototype's (izvor/README.md), so its stylesheet applies unchanged; the data comes from the caller.
+ * are the prototype's (docs/uzori/predani-rad/README.md), so its stylesheet applies unchanged; the data comes from the caller.
  */
 export default function SubmittedView(props: SubmittedViewProps) {
   const { mode, onMode, mark, onMenu, actions, bar, children, sheetClass, flowRef, receipt, receiptMore, tabs, tab, onTab,

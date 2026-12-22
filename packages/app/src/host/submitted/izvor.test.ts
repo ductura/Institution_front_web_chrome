@@ -1,4 +1,4 @@
-// The submitted work's look is the accepted prototype's, copied and never rewritten (izvor/README.md).
+// The submitted work's look is the accepted prototype's, copied and never rewritten (docs/uzori/predani-rad/README.md).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -12,7 +12,7 @@ const SOURCES = {
 
 describe("source styles of the submitted work", () => {
   it.each(Object.entries(SOURCES))("%s is byte for byte the prototype's", (file, sum) => {
-    const bytes = readFileSync(new URL("./izvor/" + file, import.meta.url));
+    const bytes = readFileSync(new URL("../../../../../docs/uzori/predani-rad/" + file, import.meta.url));
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(sum);
   });
 });
