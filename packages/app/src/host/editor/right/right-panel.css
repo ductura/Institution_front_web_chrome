@@ -62,10 +62,10 @@
 .mentor-tab__filters { order: -1; }
 .mentor-tab__foot { order: 9; }
 
-/* Plan row. */
+/* Plan row: between two thin lines, no box (Daniel, 22 Dec 2026). */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__plan {
-  display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; block-size: auto; margin: 0; padding: 9px 13px;
-  background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); border: 1px solid color-mix(in srgb, var(--accent) 27%, var(--rule-2)); border-radius: 8px;
+  display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; block-size: auto; margin: 0; padding: 9px 2px;
+  background: none; border: 0; border-block: 1px solid var(--rule-2); border-radius: 0;
   color: var(--accent); font: 500 .91rem/1.28 var(--ff-ui); text-align: start;
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__plan span { margin-inline-end: auto; }
@@ -79,8 +79,8 @@
 /* Filters. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; align-items: center; gap: 19px; overflow-x: auto; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
-  position: relative; display: flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
-  background: none; color: var(--ink-2); font: 500 .86rem/1.52 var(--ff-ui);
+  position: relative; display: flex; align-items: center; gap: 5px; white-space: nowrap; flex: none; min-block-size: 40px; padding: 8px 0 11px; border: 0; border-radius: 0;
+  background: none; color: var(--ink-2); font: 500 .86rem/1.28 var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter:hover,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"] { background: none; color: var(--accent); }

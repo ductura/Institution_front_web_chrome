@@ -6,13 +6,16 @@
 .toolbar .search { flex: 1 1 7rem; min-width: 7rem; }
 .actions { display: flex; gap: 8px; }
 .group { margin: 16px 0 8px; } /* `.ptitle` in the panel (editor.css 147): no side margin */
-/* ED-OGL-5: the sample's `.sources` and `.sources .source` (editor.css 82, 152, 153, 189), tokens mapped as in panels/Panels.module.css. */
-:global(:root[data-editor-look]) .sources { display: grid; gap: 13px; grid-template-columns: minmax(0, 1fr); }
-:global(:root[data-editor-look]) .sources .source { padding: 15px 16px; background: var(--card, var(--chrome)); border: 1px solid var(--rule-2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; }
+/* ED-OGL-5: the sample's `.sources` and `.sources .source` (editor.css 82, 152, 153, 189), tokens mapped as in panels/Panels.module.css.
+   Rows between thin lines instead of cards (Daniel, 22 Dec 2026). The classes repeat where the older panel rules restyle headings; the buttons
+   opt out of those rules with data-bare. */
+:global(:root[data-editor-look]) .sources { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); }
+:global(:root[data-editor-look]) .sources .source { padding: 13px 6px; border-block-end: 1px solid var(--rule-2); overflow-wrap: anywhere; min-width: 0; }
 :global(:root[data-editor-look]) .sources .source small { color: var(--ink-3); font-size: .855rem; }
-:global(:root[data-editor-look]) .sources .source h4 { margin: 6px 0; font-weight: 600; }
+:global(:root[data-editor-look]) :global(:root[data-editor-look] [data-panel-scroll]) .sources.sources .source.source.source h4 { margin: 6px 0; font: 600 15px/1.48 var(--ff-ui); letter-spacing: 0; text-transform: none; color: var(--ink); }
 :global(:root[data-editor-look]) .sources .source p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
 :global(:root[data-editor-look]) .sourceActions { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; }
+@media (any-pointer: coarse) { :global(:root[data-editor-look]) .sources .sourceActions.sourceActions button { min-block-size: 44px; } }
 .rpsX { padding-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 /* ED-132: the card "Pokaži u literaturi" brought into view, marked for a moment. */
 .source[data-flash] { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }

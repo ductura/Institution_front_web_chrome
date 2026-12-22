@@ -134,7 +134,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {/* The sample's "Provjera" pane (faculties.js checkPane); everything else is in the window below. */}
       <div data-ogl="">
         <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} />
-        <Row icon="ListChecks" title={t.allTools} small={t.allToolsHint} onClick={() => setView("pocetak")} />
+        <Row icon="ListChecks" title={t.allTools} onClick={() => setView("pocetak")} />
       </div>
       {uputeHolder}
       {uputeCard}
