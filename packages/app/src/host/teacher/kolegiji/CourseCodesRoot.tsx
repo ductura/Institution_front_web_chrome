@@ -4,7 +4,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../src/components/index.ts";
 import { useHost } from "../../context";
 import { useTeacherRead, TeacherPage } from "../../pages";
-import { readTeam } from "../../teacher/teaching-team/team-read";
+import { readTeam } from "../teaching-team/team-read";
 import CourseCodesPage, { type CourseCodesPorts } from "./CourseCodesPage";
 import { courseCodesMessages as t } from "./messages.hr";
 

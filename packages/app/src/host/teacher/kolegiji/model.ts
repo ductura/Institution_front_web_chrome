@@ -1,8 +1,8 @@
 // FUN-NAV-KOLEGIJI-KODOVI: the pure part of "Kolegiji i kodovi za upis", without React or a network call.
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
-import { codeStateText, type CodeState } from "../../teacher/assignment-card/code-state";
-import { assignmentCardMessages as card } from "../../teacher/assignment-card/messages.hr";
-import { roleOf, type CardRole } from "../../teacher/assignment-card/model";
+import { codeStateText, type CodeState } from "../assignment-card/code-state";
+import { assignmentCardMessages as card } from "../assignment-card/messages.hr";
+import { roleOf, type CardRole } from "../assignment-card/model";
 import type { TeachingTeamView } from "../../../../../../src/client/teaching-team";
 
 export const COURSE_CODES_PATH = "/nastavnik/kolegiji-i-kodovi";

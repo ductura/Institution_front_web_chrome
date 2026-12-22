@@ -1,16 +1,16 @@
 "use client";
 
-import step from "../../teacher/n04/FirstStep.module.css";
+import step from "../n04/FirstStep.module.css";
 
 import { useEffect, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
-import { codeStateOf, type CodeState } from "../../teacher/assignment-card/code-state";
-import { assignmentCardMessages as card } from "../../teacher/assignment-card/messages.hr";
-import type { readTeam } from "../../teacher/teaching-team/team-read";
-import { roleOf, type CardRole } from "../../teacher/assignment-card/model";
+import { codeStateOf, type CodeState } from "../assignment-card/code-state";
+import { assignmentCardMessages as card } from "../assignment-card/messages.hr";
+import type { readTeam } from "../teaching-team/team-read";
+import { roleOf, type CardRole } from "../assignment-card/model";
 import { codeFieldText, issueCodeHref } from "./model";
 import { courseCodesMessages as t } from "./messages.hr";
 import styles from "./CourseCodes.module.css";
