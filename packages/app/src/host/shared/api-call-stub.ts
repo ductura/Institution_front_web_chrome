@@ -4,7 +4,7 @@
 import type { ApiOperationId, Input } from "@/client/api";
 import type { ApiCall } from "./api-call";
 
-export type LooseReply = { ok: true; status: number; body?: unknown; headers?: unknown } | { ok: false; status: number; code: string };
+export type LooseReply = { ok: true; status: number; body?: unknown; headers?: unknown } | { ok: false; status: number; code?: string };
 type OpsOf<C extends ApiCall<ApiOperationId>> = Extract<Parameters<C>[0], ApiOperationId>;
 
 export const stubCall = <C extends ApiCall<ApiOperationId>>(answer: (id: OpsOf<C>, input: Input<OpsOf<C>>) => Promise<LooseReply>): C => answer as unknown as C;

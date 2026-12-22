@@ -2,12 +2,10 @@
 // teacher.work.get names the work's assignment; teacher.assignment-grade.get answers 409 practice_assignment for
 // a practice one. Any other answer or a failure shows no note: the receipt itself is read and shown as before.
 // No network primitive here: the page passes createApi's transport.
+import type { ApiCall } from "../../shared/api-call";
 import { readGrade } from "../submissions/grade/contract";
 
-export type PracticeCall = (
-  id: "teacher.work.get" | "teacher.assignment-grade.get",
-  input: { readonly params: Readonly<Record<string, string>>; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type PracticeCall = ApiCall<"teacher.work.get" | "teacher.assignment-grade.get">;
 
 const assignmentOf = (body: unknown, documentId: string): string | null => {
   if (typeof body !== "object" || body === null) return null;

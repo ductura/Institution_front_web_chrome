@@ -44,6 +44,10 @@ describe("sending a proposal", () => {
     expect(await sendProposal({ ...PROPOSAL, effectiveAt: 5 as unknown as string }, async () => true, port(factor({})))).toEqual({ kind: "invalid" });
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("an answer nobody can read is not reported as refused either", async () => {
+    server(() => new Response("<html>", { status: 201, headers: { "content-type": "text/html" } }));
+    expect(await sendProposal(PROPOSAL, async () => true, port(factor({})))).toEqual({ kind: "unavailable" });
+  });
   it("a 403 asks for the code and sends once more", async () => {
     const fetch = server(() => error(403), () => json(201, CREATED));
     expect(await sendProposal(PROPOSAL, async () => true, port(factor({})))).toEqual({ kind: "sent", version: 3 });

@@ -86,6 +86,6 @@ export const newCourseMessages = {
     invalid: "Poslužitelj nije prihvatio podatke. Provjerite je li nositelj potvrđeni nastavnik vaše ustanove i jesu li nazivi grupa ispravni.",
     forbidden: "Kolegij može izraditi samo administrator ustanove.",
     unauthorized: "Prijava je istekla. Prijavite se ponovno.",
-    unavailable: "Kolegij trenutačno nije moguće izraditi. Provjerite popis kolegija prije ponovnog pokušaja.",
+    unconfirmed: "Nije potvrđeno je li kolegij izrađen. Provjerite popis kolegija prije ponovnog pokušaja.",
   },
 } as const;
