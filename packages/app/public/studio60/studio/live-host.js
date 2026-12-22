@@ -259,6 +259,45 @@
     exitPending = true;
     queueMicrotask(() => { if (exitPending) exit('studio-close'); });
   };
+  // The parent focuses this frame and posts the message in one step, but the frame runs in its own
+  // process: the message can arrive first, and the browser ignores focus() in a frame without focus.
+  let onFocus = null;
+  function whenFocused(restore) {
+    onFocus = restore;
+    if (document.hasFocus()) settleFocus();
+  }
+  function settleFocus() {
+    const restore = onFocus;
+    onFocus = null;
+    if (visible) restore?.();
+  }
+  window.addEventListener('focus', settleFocus);
+  // Someone who clicks into the Studio first has already chosen where to continue.
+  window.addEventListener('pointerdown', () => { onFocus = null; }, true);
+
+  function restoreFocus(from) {
+    if (from === 'rehearsal') {
+      document.querySelector('[data-sys=teacher]')?.focus();
+      return;
+    }
+    if (['portfolio','preview','example','replay'].includes(from)) {
+      const previous = source;
+      source = null;
+      if (previous?.isConnected && previous.getClientRects().length) {
+        previous.focus();
+        return;
+      }
+    }
+    const button = from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
+      from === 'preview' ? '[data-sys=preview]' :
+      from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
+      from === 'mentors' ? '[data-do=cc-pair-open]' :
+      from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
+      from === 'peer' ? '[data-do=as-peer-assignment]' :
+      document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
+    document.querySelector(button)?.focus();
+  }
+
   channel.port1.onmessage = event => {
     const input = event.data;
     if (input?.type === 'studio-microphone-result') {
@@ -309,27 +348,8 @@
       return;
     }
     if (input?.type === 'studio-resume') {
-      if (input.from === 'rehearsal') {
-        document.querySelector('[data-sys=teacher]')?.focus();
-        return;
-      }
       if (input.from === 'portfolio') requestPortfolioSummary();
-      if (['portfolio','preview','example','replay'].includes(input.from)) {
-        const previous = source;
-        source = null;
-        if (previous?.isConnected && previous.getClientRects().length) {
-          previous.focus();
-          return;
-        }
-      }
-      const button = input.from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
-        input.from === 'preview' ? '[data-sys=preview]' :
-        input.from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
-        input.from === 'mentors' ? '[data-do=cc-pair-open]' :
-        input.from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
-        input.from === 'peer' ? '[data-do=as-peer-assignment]' :
-        document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
-      document.querySelector(button)?.focus();
+      whenFocused(() => restoreFocus(input.from));
       return;
     }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
@@ -341,7 +361,7 @@
     if (input?.type === 'studio-hide') {
       ++summaryTicket;
       pendingNotice = null;
-      source = summary = null;
+      source = summary = onFocus = null;
       visible = false;
       D30.close();
       return;
