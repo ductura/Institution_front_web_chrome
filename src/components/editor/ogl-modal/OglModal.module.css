@@ -6,6 +6,8 @@
   padding: 0; margin: auto; max-height: 90dvh; color: var(--ink); background: var(--chrome);
   border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, 94vw); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
+  /* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. */
+  --rule-2: var(--line2);
 }
 :global(:root[data-editor-look]) .modal.wide { width: min(690px, 95vw); }
 :global(:root[data-editor-look]) .modal.compare { width: min(960px, 95vw); }
@@ -72,12 +74,10 @@
   background: var(--work-paper); color: var(--work-ink); font: 1.08rem/1.5 var(--ff-manuscript); padding: 15px; white-space: pre-wrap;
   overflow-wrap: anywhere; border-radius: 10px;
 }
-/* A deleted word is struck through and an added one underlined, so colour is never the only sign. */
-:global(:root[data-editor-look]) .preview :is(ins, del) { padding: 1px 3px; border-radius: 3px; font-weight: 600; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-:global(:root[data-editor-look]) .preview ins { background: #66bd8473; text-decoration: underline 2px #2f8a4f; text-underline-offset: 3px; }
-:global(:root[data-editor-look]) .preview del { background: #da806b66; text-decoration: line-through 2px #b5452c; }
+/* The sample's fills. A deleted word is struck through and an added one also underlined, so colour is never the only sign. */
+:global(:root[data-editor-look]) .preview ins { background: #66bd844d; text-decoration: underline 2px #2f8a4f; text-underline-offset: 3px; }
+:global(:root[data-editor-look]) .preview del { background: #da806b4d; text-decoration: line-through; }
 :global(:root[data-editor-look]) .preview[data-sheet-theme="dark"] ins { text-decoration-color: #7fd69c; }
-:global(:root[data-editor-look]) .preview[data-sheet-theme="dark"] del { text-decoration-color: #f0987f; }
 :global(:root[data-editor-look]) .modalBody .preview { margin-block: 12px; }
 /* "Prije" and "Sada": two sheets side by side, one under the other on a phone. */
 :global(:root[data-editor-look]) .versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 37px; margin: 8px 0 14px; }
@@ -97,7 +97,7 @@
 :global(:root[data-editor-look]) .versionName { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 7px; color: var(--ink-2); font-size: .85rem; }
 :global(:root[data-editor-look]) .versionName b { color: var(--ink); font-weight: 600; }
 /* buttons (editor.css 40-50) */
-:global(:root[data-editor-look]) .ib { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
+:global(:root[data-editor-look]) .ib { display: inline-grid; place-items: center; width: 35px; height: 36px; font-weight: 500; padding: 0; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
 :global(:root[data-editor-look]) .ib:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .tiny { width: 26px; height: 26px; }
 :global(:root[data-editor-look]) .primary,
