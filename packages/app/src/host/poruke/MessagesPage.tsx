@@ -244,14 +244,14 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
     // An answer that a later refresh has overtaken says nothing new.
     if (!alive.current || mine < turn.current.applied) return false;
     turn.current.applied = mine;
-    const top = run.items[0];
-    head.current = top === undefined ? null : messageHead(top);
-    const seen = { kind: "ready", newest: top?.messageId ?? null, watched: !document.hidden, away: read.page.awayNotices ?? [] } as const;
+    const newest = run.items[0];
+    head.current = newest === undefined ? null : messageHead(newest);
+    const seen = { kind: "ready", newest: newest?.messageId ?? null, watched: !document.hidden, away: read.page.awayNotices ?? [] } as const;
     setState((now) => {
       if (now.kind !== "ready") return { ...seen, messages: chronological([], run.items), older: run.nextBefore };
       if (run.joined) return { ...seen, messages: chronological(now.messages, run.items), older: now.older };
       // The news does not reach what was shown: start again from it. Only a message sent since this answer stays.
-      const sent = now.messages.filter((m) => top === undefined || m.createdAt >= top.createdAt);
+      const sent = now.messages.filter((m) => newest === undefined || m.createdAt >= newest.createdAt);
       return { ...seen, messages: chronological(sent, run.items), older: run.nextBefore };
     });
     return changed;
