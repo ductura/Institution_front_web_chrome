@@ -188,6 +188,49 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     expect(document.querySelector("[role=alert]")?.textContent).toContain(t.failed.conflict);
   });
 
+  it("a fresh list between two refusals does not end the uncertainty: the list carries no publication state", async () => {
+    const answers: ObjavaOutcome[] = [{ kind: "nepoznato" }, { kind: "greska", code: "conflict" }, { kind: "greska", code: "conflict" }];
+    const { publish, list } = await mount(() => answers.shift()!);
+    const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => { await Promise.resolve(); }); };
+    const send = async () => { await click(button(t.send)); await settle(); };
+    await click(box("Ana Kovač"));
+    await click(button(t.publish));
+    await send();
+    await send();
+    await click(button(t.refreshList));
+    await settle();
+    expect(list).toHaveBeenCalledTimes(2);
+    await click(button(t.publish));
+    await settle();
+    await send();
+    expect(publish).toHaveBeenCalledTimes(3);
+    const alert = document.querySelector("[role=alert]")?.textContent;
+    expect(alert).toContain(t.conflictUnsure);
+    expect(alert).not.toContain("Ništa nije objavljeno");
+  });
+
+  it("a confirmed answer ends the uncertainty only for the works it was sent for", async () => {
+    const answers: ObjavaOutcome[] = [
+      { kind: "nepoznato" }, { kind: "odgovor", published: new Map([["doc-b", "2026-12-13T10:00:00.000Z"]]) }, { kind: "greska", code: "conflict" },
+    ];
+    const { publish } = await mount(() => answers.shift()!);
+    const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => { await Promise.resolve(); }); };
+    const pick = async (...names: string[]) => {
+      for (const name of Object.values(NAMES)) if (box(name)!.checked !== names.includes(name)) await click(box(name));
+      await click(button(t.publish));
+      await settle();
+      await click(button(t.send));
+      await settle();
+    };
+    await pick("Šime Novak", "Ana Kovač");
+    await click(button(t.cancel));
+    await pick("Ana Kovač");
+    await click(button(t.close));
+    await pick("Šime Novak");
+    expect(publish.mock.calls.map(([, ids]) => [...ids].sort())).toEqual([["doc-a", "doc-b"], ["doc-b"], ["doc-a"]]);
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(t.conflictUnsure);
+  });
+
   it("unconfirmed submissions block the send until they are read again", async () => {
     const { publish, targets } = await mount((ids) => ({ kind: "odgovor", published: new Map(ids.map((id) => [id, "2026-12-13T10:00:00.000Z"])) }));
     targets.mockResolvedValueOnce(null);

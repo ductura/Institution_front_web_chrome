@@ -24,16 +24,16 @@ type View =
  * a newer one, found before or by the send, keeps the selection and asks for a fresh list. The state is recorded
  * only from the server's answer (B-6).
  */
-export default function ObjavaBar({ people, assignmentId, port, onPublished, onRefreshList, workHref }: {
+export default function ObjavaBar({ people, assignmentId, port, onPublished, lost, onLost, onRefreshList, workHref }: {
   people: readonly Candidate[]; assignmentId: string; port: ObjavaPort; onPublished: (published: Published) => void;
+  /** Works whose publication got no answer. The page keeps them, because a fresh list mounts this bar anew and proves nothing. */
+  lost: ReadonlySet<string>; onLost: (change: (before: ReadonlySet<string>) => ReadonlySet<string>) => void;
   onRefreshList: () => void; workHref?: (documentId: string) => string;
 }) {
   const region = useRegion("hr");
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>({ phase: "form" });
   const [shown, setShown] = useState<Shown>({ sent: [], targets: "loading" });
-  /** Works whose publication got no answer. Only a confirmed one clears them; closing the dialog or a refusal does not. */
-  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   /** Kept while this list is shown, also after closing the dialog; a fresh list mounts the bar anew. */
   const [seen, setSeen] = useState<Seen>(new Map());
   const flying = useRef(false);
@@ -76,10 +76,10 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, onR
     flying.current = false;
     if (outcome.kind === "odgovor") {
       onPublished(outcome.published);
-      setLost((before) => new Set([...before].filter((id) => !sent.some((p) => p.documentId === id))));
+      onLost((before) => new Set([...before].filter((id) => !sent.some((p) => p.documentId === id))));
       setView({ phase: "result", lines: sent.map((p) => text.line(p.name, dateOf(outcome.published.get(p.documentId) ?? "", region) )) });
     } else {
-      if (outcome.kind === "nepoznato") setLost((before) => new Set([...before, ...sent.map((p) => p.documentId)]));
+      if (outcome.kind === "nepoznato") onLost((before) => new Set([...before, ...sent.map((p) => p.documentId)]));
       // The refusal does not say whose submission changed: read them again before saying so.
       if (outcome.kind === "greska" && outcome.code === "conflict") await read(sent);
       setView({ phase: "failed", message: failureText(outcome), conflict: outcome.kind === "greska" && outcome.code === "conflict" });
