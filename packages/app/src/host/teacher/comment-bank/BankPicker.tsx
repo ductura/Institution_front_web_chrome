@@ -10,7 +10,7 @@ import { LoadAlert } from "../../states/States";
 
 import row from "./bank.module.css";
 import { commentBankMessages as text } from "./messages.hr";
-import { BANK_KINDS, insertIntoComment, searchBank, type BankEntry, type BankKind, type CommentBankPort } from "./model";
+import { BANK_KINDS, insertIntoComment, recordUse, searchBank, type BankEntry, type BankKind, type CommentBankPort } from "./model";
 import { commentBankPort } from "./port";
 
 /**
@@ -45,7 +45,11 @@ export default function BankPicker({ value, limit, onChange, port = commentBankP
   }, [open, port, attempt]);
 
   const close = () => setOpen(false);
-  const insert = (entry: BankEntry) => { onChange(insertIntoComment(value, entry.body, limit)); close(); };
+  const insert = (entry: BankEntry) => {
+    onChange(insertIntoComment(value, entry.body, limit));
+    close();
+    recordUse(port, entry.id);
+  };
   const sharing = useSharing(port, entries);
   const shown = entries === null ? [] : searchBank(entries, query, kind, categoryFilter);
 

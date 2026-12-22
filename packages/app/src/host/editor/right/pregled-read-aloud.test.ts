@@ -25,7 +25,7 @@ function fakeHost() {
   }
   const host: ReadAloudHost = {
     SpeechSynthesisUtterance: Utterance as never,
-    speechSynthesis: { speak: (u) => { calls.push("speak"); spoken.push(u as never); }, cancel: () => { calls.push("cancel"); }, pause: () => { calls.push("pause"); }, resume: () => { calls.push("resume"); }, getVoices: () => [] },
+    speechSynthesis: { speak: (u) => { calls.push("speak"); spoken.push(u as never); }, cancel: () => { calls.push("cancel"); }, pause: () => { calls.push("pause"); }, resume: () => { calls.push("resume"); }, getVoices: () => [{ lang: "hr-HR", name: "Ogledni", voiceURI: "lokalni", localService: true }] },
   };
   return { host, spoken, calls };
 }

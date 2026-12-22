@@ -6,8 +6,8 @@ import { assert, expect, it } from "vitest";
 
 import { createApi } from "@/client/api";
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
-import { buildPut, formOf, type GradeEntry } from "../../teacher/work/rubric/work-grade-model";
-import { saveWorkGrade } from "../../teacher/work/rubric/work-grade-port";
+import { buildPut, formOf, type GradeEntry } from "../../shared/work-grade/work-grade-model";
+import { saveWorkGrade } from "../../shared/work-grade/work-grade-port";
 import { StudentGrade } from "./StudentGrade";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

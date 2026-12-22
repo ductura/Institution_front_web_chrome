@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { changeDirectEdit, directEditBadge, type DirectEditPort } from "../../student/direct-edit-setting/model";
-import { fakeDirectEditPort } from "../../student/direct-edit-setting/fake-port";
+import { changeDirectEdit, directEditBadge, type DirectEditPort } from "../../shared/direct-edit-setting/model";
+import { fakeDirectEditPort } from "../../shared/direct-edit-setting/fake-port";
 import {
   accessAfter, accessFrom, segmentMark, submitTeacherEdit, type TeacherEditPort, type TeacherEditResult,
 } from "./model";
