@@ -19,6 +19,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { RevisionPlanOperations } from "./revision-plan-types.generated";
 import type { MigrationOperations } from "./migration-contract-types.generated";
+import { withReviewedRevision, type ReviewedRevisionBody } from "./reviewed-revision";
 import { matchesSchema, type Schema } from "./schema-check";
 import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
@@ -56,7 +57,7 @@ type MigrationRoute = {
 };
 
 // WEB-07: remove this supplement once the published package includes these operations.
-const MIGRATION_ROUTES: ReadonlyMap<string, MigrationRoute> = new Map(Object.entries(migrationContracts));
+const MIGRATION_ROUTES: ReadonlyMap<string, MigrationRoute> = withReviewedRevision<MigrationRoute>(new Map(Object.entries(migrationContracts)));
 const responses = new Map(OPERATIONS.map((op) => [op.operationId, op.responses] as const));
 for (const [id, route] of MIGRATION_ROUTES) {
   responses.set(id, { ...responses.get(id), ...route.responses });
@@ -117,6 +118,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // AI-RAZINE-KOLEGIJ-SRV (SRV #1846): the package's course bodies name no `aiLevelKey` (the institution's AI level
   // for the course); the extract's routes take it. A course without one still goes by the package.
   "institution.courses.post", "institution.admin-courses.post",
+  // ARH-C2: the package and the extract name no body; ./reviewed-revision.ts adds the revision the teacher saw.
+  // A review without one still goes by the package.
+  "work.review.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
@@ -266,7 +270,9 @@ function sentCode(bytes: ArrayBuffer): string | undefined {
   }
 }
 
-type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
+type ReviewOperation = { "work.review.post": Omit<MigrationOperations["work.review.post"], "body"> & { body: ReviewedRevisionBody | undefined } };
+type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations>
+  & Omit<MigrationOperations, keyof ReviewOperation> & ReviewOperation & RevisionPlanOperations;
 export type ApiOperationId = keyof ApiOperations;
 export type Input<Id extends ApiOperationId> = Pick<ApiOperations[Id], "params" | "query" | "body">;
 type WireInput = Record<Part, unknown>;

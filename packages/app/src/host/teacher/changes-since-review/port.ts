@@ -21,12 +21,13 @@ export async function readChanges(documentId: string, call: Call = createApi()):
   }
 }
 
-export async function markChangesReviewed(documentId: string, call: Call = createApi()): Promise<ReviewMark> {
+export async function markChangesReviewed(documentId: string, seenRevision: number, call: Call = createApi()): Promise<ReviewMark> {
   try {
-    const answer = await call(REVIEW_ROUTE, { params: { documentId }, query: undefined, body: undefined });
+    const answer = await call(REVIEW_ROUTE, { params: { documentId }, query: undefined, body: { reviewedRevision: seenRevision } });
     if (answer.ok) return { kind: "marked", reviewedRevision: answer.body.reviewedRevision, reviewedAt: answer.body.reviewedAt };
     if (answer.status === 401) return { kind: "signedOut" };
-    // A refused request (4xx) was not recorded; a 5xx or no answer leaves it unknown.
+    // A refused request (4xx, a server that does not take the revision included) is never sent again without it:
+    // that would mark a revision the teacher may not have seen. It was not recorded; a 5xx or no answer leaves it unknown.
     return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
   } catch {
     return { kind: "unknown" };
@@ -54,7 +55,7 @@ export function changesPortFor(
     ? (documentId: string) => readStructuredChanges(documentId, call())
     : (documentId: string) => readChanges(documentId, call());
   if (!hasRoute(REVIEW_ROUTE)) return { read };
-  return { read, markReviewed: (documentId) => markChangesReviewed(documentId, call()) };
+  return { read, markReviewed: (documentId, seenRevision) => markChangesReviewed(documentId, seenRevision, call()) };
 }
 
 export const changesPort: ChangesPort = changesPortFor();
