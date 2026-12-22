@@ -64,3 +64,37 @@ for (const height of [900, 560]) {
     expect(boxes.foot!.top).toBeGreaterThanOrEqual(boxes.aside!.top);
   });
 }
+
+// The sample's #left keeps padding-inline clamp(14px, 1.35vw, 25px) at every width where it is a column: no section, rule or
+// control runs into the divider, whatever the rail's width (1250 px: the rail is its 236 px minimum).
+for (const width of [1250, 1440]) {
+  test(`every part of the rail keeps the sample's inset at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+    await expect(rail.locator("[data-rail-scroll]")).toBeVisible();
+    const closed = rail.locator("[data-rail-sections] > details:not([open]) > summary");
+    for (let left = await closed.count(); left > 0; left = await closed.count()) {
+      await closed.first().click();
+      await expect(closed).toHaveCount(left - 1);
+    }
+    const edges = await page.evaluate(() => {
+      const root = document.querySelector('aside[aria-label="Struktura rada"]')!;
+      const scroll = root.querySelector<HTMLElement>("[data-rail-scroll]")!;
+      const box = scroll.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(scroll).paddingRight);
+      let right = 0;
+      let left = Infinity;
+      for (const element of scroll.querySelectorAll("*")) {
+        const r = element.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        right = Math.max(right, r.right);
+        left = Math.min(left, r.left);
+      }
+      return { pad, boxRight: box.right, boxLeft: box.left, right, left, sample: Math.min(25, Math.max(14, 0.0135 * window.innerWidth)) };
+    });
+    expect(edges.pad).toBeCloseTo(edges.sample, 0);
+    expect(edges.right).toBeLessThanOrEqual(edges.boxRight - edges.pad + 1);
+    expect(edges.left).toBeGreaterThanOrEqual(edges.boxLeft + edges.pad - 1);
+  });
+}

@@ -940,6 +940,16 @@
   }
   :root[data-editor-look] aside [data-rail-foot] [data-foot-meter] { background: var(--rule); }
   :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0 0 0 4px; }
+  /* Every part of the scrolling column lies inside its padded box (the sample's #left, padding-inline var(--pad)): nothing in it
+     may be wider than the box. The shared Details body is a grid whose single `auto` track grows to the widest min-content
+     (a select, a long word), which pushed the sections past the box and into the column's edge; the body is a block here and
+     its children may shrink. */
+  :root[data-editor-look] aside [data-rail-scroll] > *,
+  :root[data-editor-look] aside [data-rail-sections] > *,
+  :root[data-editor-look] aside [data-rail-sections] details > * { min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
+  :root[data-editor-look] aside [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > div { display: block; }
+  :root[data-editor-look] aside [data-rail-sections] :is(select, input, textarea) { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }
+  :root[data-editor-look] aside [data-rail-sections] :is(p, li, small, b, span) { overflow-wrap: anywhere; }
 }
 @media (min-width: 1091px) and (max-height: 820px) {
   :root[data-editor-look] aside .outline__head { margin-block: 10px 6px; }
