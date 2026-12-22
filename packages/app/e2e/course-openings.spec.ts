@@ -3,8 +3,9 @@
 // after a confirmation; the list is read again after the answer; 403 and 409 are shown plainly. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
-const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
+const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
 const A = "a2028000-0000-4000-8000-000000000001";
 const B = "a2028000-0000-4000-8000-000000000002";
 const C = "a2028000-0000-4000-8000-000000000003";

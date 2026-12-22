@@ -1,7 +1,7 @@
 "use client";
 
-import { Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Button, Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
@@ -62,18 +62,65 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const { base } = useHost();
   const reads = useMemo(() => given ?? reviewReads(current), [given, current]);
   const eventLog = useMemo(() => eventLogCall ?? eventLogReader(current), [eventLogCall, current]);
-  const [read, setRead] = useState<HeaderRead | null>(null);
+  const [result, setResult] = useState<{ documentId: string; attempt: number; read: HeaderRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Invalidate before rendering, not after the new document's effects have run.
+  const read = result?.documentId === documentId && result.attempt === attempt ? result.read : null;
   const [timelineSlot, setTimelineSlot] = useState<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<TabId>(firstTab);
   const region = useRegion("hr");
   const printedAt = usePrintedAt(exportDeps?.now ?? NOW, region);
   useEffect(() => {
     let live = true;
-    setRead(null);
-    void reads.header(documentId).then((next) => { if (live) setRead(next); });
+    void reads.header(documentId).then(next => { if (live) setResult({ documentId, attempt, read: next }); });
     return () => { live = false; };
   }, [reads, documentId, attempt]);
+
+  // A PDF may finish before React unmounts the old panel. Invalidate it as
+  // soon as we leave; only a fresh explicit request may save after resume.
+  const pdfEpoch = useRef(0);
+  const [pendingPdf, setPendingPdf] = useState<string | null>(null);
+  const beginPdf = () => {
+    const request = ++pdfEpoch.current;
+    setPendingPdf(documentId);
+    return () => {
+      if (request !== pdfEpoch.current || document.hidden) return false;
+      setPendingPdf(null);
+      return true;
+    };
+  };
+
+  // The work can be returned from another tab. A cached page may receive both
+  // visibilitychange and pageshow on resume; let pageshow own that refresh.
+  useEffect(() => {
+    let hidden = document.hidden;
+    let cached = false;
+    const visibility = () => {
+      const resumed = hidden && !document.hidden;
+      hidden = document.hidden;
+      if (hidden) pdfEpoch.current++;
+      if (resumed && !cached) setAttempt(n => n + 1);
+    };
+    const leaving = (event: PageTransitionEvent) => {
+      pdfEpoch.current++;
+      cached = event.persisted;
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      pdfEpoch.current++;
+      cached = false;
+      hidden = document.hidden;
+      if (!hidden) setAttempt(n => n + 1);
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", leaving);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", leaving);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, []);
 
   const workPath = liveWorkHref(documentId) ?? "";
   const workHref = appHref(base, workPath);
@@ -97,8 +144,15 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   }
 
   const { header } = read;
+  // Direct links, adjacent works and replay returns all enter here. Keep the
+  // review's readers and export unmounted until this document has a receipt.
+  if (!isSubmitted(header.facts) || !header.facts.receipt) {
+    return <PageFrame title={t.stateTitle} back={{ href: workHref, label: t.textOpen }}>
+      <PageState kind="empty" text={t.awaitingReceipt}
+        action={<Button tone="secondary" onClick={() => setAttempt(n => n + 1)}>{t.retry}</Button>} />
+    </PageFrame>;
+  }
   const grade = gradeNote(header.grade);
-  const submitted = isSubmitted(header.facts);
   const step = (id: string | null, label: string, rel: "prev" | "next") => {
     const path = liveWorkHref(id);
     return path === null ? <span aria-disabled="true" className="btn secondary">{label}</span>
@@ -132,10 +186,10 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
       </>)}
       <Places key={documentId} timelineSlot={timelineSlot} reviewTab={tab} documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
     </div> },
-    { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, submitted ? <>
+    { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, <>
       <p className="note">{t.compareNote}</p>
       <p><a href={`${workHref}/usporedba`}>{t.compareOpen}<LinkArrow /></a></p>
-    </> : <p className="note">{t.compareNotSubmitted}</p>) },
+    </>) },
     { id: "izjava", label: t.tabDeclaration, content: <AiDeclarationSection submissionId={documentId} port={declarationPort} /> },
   ];
 
@@ -168,7 +222,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
             </Card>
           </div>
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
-            grade={header.grade} deps={exportDeps} />
+            grade={header.grade} deps={exportDeps} beginPdf={beginPdf} interrupted={pendingPdf === documentId} />
           <PanelTabs revealActive label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
         </PageFrame>
       </div>

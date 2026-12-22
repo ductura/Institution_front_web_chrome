@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 // HOST-S2: the submission steps in the host, with an invented /api/v1.
 const ID = "5d1e2f30-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
@@ -7,7 +8,7 @@ const PATH = `/student/radni-prostor/${ID}/predaja`;
 
 async function student(page: Page, workState: "not_started" | "in_progress" | "submitted", noticeFirst = false) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [

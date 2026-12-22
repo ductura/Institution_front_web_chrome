@@ -49,7 +49,6 @@ function contrast(a: number[], b: number[]): number {
 
 describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
   const surfaces = [
-    ["dialog", ".dialog", "var(--radius-glass)"],
     ["drawer", ".drawer", null],
     ["toast", ".toast", "var(--radius-card)"],
     ["popover", ".popover", "var(--radius-card)"],
@@ -65,8 +64,40 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     if (radius) expect(value(block, "border-radius")).toBe(radius);
   });
 
-  it("floats the dialog, drawer, toast, popover and menu on glass-float", () => {
-    for (const [key, selector] of [["dialog", ".dialog"], ["drawer", ".drawer"], ["toast", ".toast"], ["popover", ".popover"], ["menu", ".menu"]] as const) {
+  it("fills the dialog with its own dark glass, near black under a brighter top edge", () => {
+    const block = decls(css.dialog, ".dialog");
+    expect(value(block, "background")).toBe("var(--dialog-fill), var(--dialog-base)");
+    expect(value(block, "border")).toBe("1px solid var(--dialog-rim)");
+    expect(value(block, "box-shadow")).toBe("var(--dialog-sheen), var(--glass-float)");
+    expect(value(block, "border-radius")).toBe("var(--radius-glass)");
+    const layer = decls(LAYER, ":root");
+    expect(value(layer, "--dialog-ground")).toBe("#151514");
+    expect(value(layer, "--dialog-base")).toBe("color-mix(in srgb, var(--dialog-ground) 82%, transparent)");
+  });
+
+  it("gives a roomy confirmation 28 px inside, 22 px on a phone, and a larger title, outside the editor look only", () => {
+    const roomy = ":global(:root:not([data-editor-look])) .roomy";
+    expect(value(decls(css.dialog, roomy), "padding")).toBe("28px");
+    expect(value(decls(css.dialog, `${roomy} .title`), "font-size")).toBe("25px");
+    expect(css.dialog).toMatch(/@media \(max-width: 640px\) \{\s+:global\(:root:not\(\[data-editor-look\]\)\) \.roomy \{\s+padding: 22px;/);
+  });
+
+  it("keeps the dialog's ink-3, error text and field-rule readable over the white sheet", () => {
+    const root = decls(GLOBALS, ":root");
+    const layer = decls(LAYER, ":root");
+    const top = value(layer, "--dialog-fill").match(/#ffffff([0-9a-f]{2})/)!;
+    // Worst case: the fill's top stop over the base over the white sheet, as if the scrim were not there.
+    const glass = over([255, 255, 255], parseInt(top[1]!, 16) / 255, over(rgb(value(layer, "--dialog-ground")), 0.82, rgb("#fcfbf8")));
+    expect(contrast(rgb(value(root, "--ink-3")), glass)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(rgb(value(root, "--error")), glass)).toBeGreaterThanOrEqual(3);
+    expect(contrast(rgb(value(root, "--field-rule")), glass)).toBeGreaterThanOrEqual(3);
+    const dimmed = over([0, 0, 0], 0x88 / 255, rgb("#fcfbf8"));
+    const modal = over([255, 255, 255], parseInt(top[1]!, 16) / 255, over(rgb(value(layer, "--dialog-ground")), 0.82, dimmed));
+    expect(contrast(rgb(value(root, "--error")), modal)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("floats the drawer, toast, popover and menu on glass-float", () => {
+    for (const [key, selector] of [["drawer", ".drawer"], ["toast", ".toast"], ["popover", ".popover"], ["menu", ".menu"]] as const) {
       expect(value(decls(css[key], selector), "box-shadow")).toBe("var(--glass-sheen), var(--glass-float)");
     }
   });

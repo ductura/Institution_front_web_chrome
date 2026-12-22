@@ -218,3 +218,39 @@ test("ogledni rad · puna pohrana ne prikazuje spremljene bilješke", async ({ p
   await page.locator('#modal [data-act="notes"]').click();
   await expect(page.locator("#notepad")).toHaveValue("Druga bilješka");
 });
+
+test("mentor zoom and adjacent tools have separate tap targets on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/aplikacija/ogledni-rad");
+  await page.getByRole("button", { name: "Prikaz mentora", exact: true }).click();
+  const tools = page.locator("#app.teacher #tools");
+  const zoom = tools.locator(".textZoom");
+  await expect(zoom).toHaveText("100 %");
+  await expect(tools.getByRole("button", { name: "Verzije rada" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Dodaj komentar" })).toBeVisible();
+  const larger = tools.getByRole("button", { name: "Povećaj tekst" });
+  for (let step = 0; step < 7; step++) await larger.click();
+  await expect(zoom).toHaveText("170 %");
+  expect(await zoom.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await zoom.click();
+  await expect(zoom).toHaveText("100 %");
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  for (const width of [320, 360, 375, 390, 412, 430, 481, 620, 621]) {
+    await page.setViewportSize({ width, height: 844 });
+    const buttons = tools.locator("button:visible");
+    await expect(buttons).toHaveCount(8);
+    expect(await tools.locator(".toolbelt").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    for (const button of await buttons.all()) {
+      await button.scrollIntoViewIfNeeded();
+      expect(await button.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return rect.width >= 36 && rect.height >= 38 && el.contains(hit);
+      })).toBe(true);
+    }
+    await tools.getByRole("button", { name: "Smanji tekst" }).click();
+    await expect(zoom).toHaveText("90 %");
+    await larger.click();
+    await expect(zoom).toHaveText("100 %");
+  }
+});

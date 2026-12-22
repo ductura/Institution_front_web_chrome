@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 // HOST-S5: "Moji radovi", the access log and the replay in the host, with an invented /api/v1.
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f6";
@@ -7,7 +8,7 @@ const TITLE = "Ogledni esej o pčelarstvu";
 
 async function student(page: Page, workState: "not_started" | "in_progress" | "submitted") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
+    json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" } }),
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
