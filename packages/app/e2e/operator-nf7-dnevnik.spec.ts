@@ -104,10 +104,12 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
       const reports = page.getByRole("table", { name: "Prijave problema" });
-      // A click that lands before the page has hydrated is lost (seen under CI load): choose again until the flat table stands.
+      // A click can miss while the menu is still unfolding, or land before the page has hydrated (seen under load).
+      // Try again until the flat table stands; the trigger is a toggle, so an open menu is not clicked shut.
+      const grouping = page.getByRole("button", { name: /^Grupiranje:/ });
       await expect(async () => {
-        await page.getByRole("button", { name: /^Grupiranje:/ }).click();
-        await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
+        if ((await grouping.getAttribute("aria-expanded")) !== "true") await grouping.click();
+        await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click({ timeout: 2000 });
         await expect(reports.getByRole("row")).toHaveCount(3, { timeout: 2000 });
       }).toPass({ timeout: 15_000 });
       await expect(reports.getByRole("row").nth(1)).toContainText("Ogledni opis prijave 2");
