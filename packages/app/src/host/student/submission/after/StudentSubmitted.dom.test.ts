@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+// The student's submitted work: the exact submitted snapshot on the prototype's screen, without a writing session.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({ calls: [] as Array<{ operation: string; input: unknown }>, answer: null as unknown }));
+vi.mock("@/client/api", async (original) => ({
+  ...(await original<object>()),
+  createApi: () => async (operation: string, input: unknown) => {
+    api.calls.push({ operation, input });
+    return operation === "work.version.get" ? api.answer : { ok: false, status: 404, code: "not_found" };
+  },
+}));
+
+import type { AfterSubmission } from "./read";
+import StudentSubmitted from "./StudentSubmitted";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const DOCUMENT = {
+  schemaVersion: 1,
+  nodes: [
+    { type: "heading", id: "11111111-1111-4111-8111-111111111112", level: 2, children: [{ type: "text", text: "Ogledni uvod", marks: [] }] },
+    { type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "Sačuvani prvi odlomak.", marks: [] }] },
+    { type: "heading", id: "33333333-3333-4333-8333-333333333333", level: 2, children: [{ type: "text", text: "Ogledni zaključak", marks: [] }] },
+    { type: "paragraph", id: "44444444-4444-4444-8444-444444444444", children: [{ type: "text", text: "Sačuvani završni odlomak.", marks: ["bold"] }] },
+  ],
+};
+const workOf = (revision: number): AfterSubmission => {
+  const submitted = { submissionId: `predaja-${revision}`, documentId: "izmisljeni-predani-rad", revision, at: "2026-11-08T21:30:00.000Z" };
+  return { submitted, versions: [submitted], standing: "waiting", conclusion: null, due: null, threads: [], tasks: [], unread: [] };
+};
+
+let root: Root;
+let host: HTMLDivElement;
+const openJournal = vi.fn(() => { throw new Error("A submitted work must not open IndexedDB"); });
+
+beforeEach(() => {
+  api.calls.length = 0;
+  api.answer = { ok: true, status: 200, body: { revision: 7, document: JSON.stringify(DOCUMENT) } };
+  openJournal.mockClear();
+  vi.stubGlobal("indexedDB", { open: openJournal });
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {},
+    addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.innerHTML = "";
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+const paper = () => host.querySelector("#material");
+const text = () => [...host.querySelectorAll("#material [data-p]")].map((p) => p.textContent);
+async function until(done: () => boolean) {
+  for (let n = 0; n < 60 && !done(); n += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+}
+async function mount(work: AfterSubmission) {
+  await act(async () => root.render(createElement(StudentSubmitted, {
+    key: work.submitted.submissionId, assignmentId: "11111111-1111-4111-8111-111111111111", work, title: "Ogledni predani rad",
+    byline: { kind: "Esej", institution: "Ogledni fakultet", author: "Ana Ogledna" }, replayHref: null, worksHref: "/radovi",
+    onSignedOut: () => {}, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."),
+  })));
+}
+function expectNoWriting() {
+  expect(host.querySelector('[contenteditable="true"], [contenteditable="plaintext-only"]')).toBeNull();
+  expect(openJournal).not.toHaveBeenCalled();
+  // The list of comments is a read that the API names with .post.
+  const listed = (input: unknown) => (input as { params?: { action?: string } }).params?.action === "list";
+  expect(api.calls.filter(({ operation, input }) => !operation.endsWith(".get") && !(operation === "collaboration.comments.post" && listed(input)))).toEqual([]);
+}
+
+describe("the student's submitted work", () => {
+  it("shows the submitted revision as our engine drew it, with its chapters and word count", async () => {
+    await mount(workOf(7));
+    await until(() => paper()?.querySelector("[data-p] strong") != null);
+    expect(api.calls.filter(({ operation }) => operation === "work.version.get")).toEqual([
+      { operation: "work.version.get", input: { params: { documentId: "izmisljeni-predani-rad", revision: "7" }, query: {}, body: undefined } },
+    ]);
+    expect(text()).toEqual(["Sačuvani prvi odlomak.", "Sačuvani završni odlomak."]);
+    expect(paper()!.querySelector("[data-p] strong")!.textContent).toBe("Sačuvani završni odlomak.");
+    expect([...host.querySelectorAll("#rail .fr-chlink")].map((b) => b.textContent)).toEqual(["01Ogledni uvod", "02Ogledni zaključak"]);
+    expectNoWriting();
+  });
+
+  it("drops the previous paper while a new submission is loading", async () => {
+    await mount(workOf(7));
+    await until(() => text().length === 2);
+    api.answer = new Promise(() => {});
+    await mount(workOf(8));
+    expect(text()).toEqual([]);
+    expect(host.querySelector("[data-submitted-editor]")).toBeNull();
+    expectNoWriting();
+  });
+
+  it("keeps a text that only the plain renderer can read", async () => {
+    api.answer = { ok: true, status: 200, body: { revision: 7, document: JSON.stringify({ schemaVersion: 1,
+      nodes: [{ type: "paragraph", id: "legacy-paragraph", children: [{ type: "text", text: "Sačuvani tekst bez potpunih oznaka.", marks: [] }] }] }) } };
+    await mount(workOf(7));
+    await until(() => text().length > 0);
+    expect(text()).toEqual(["Sačuvani tekst bez potpunih oznaka."]);
+    expect(host.querySelector("#bar")!.textContent).toContain("5 riječi");
+    expectNoWriting();
+  });
+
+  it("says that the text cannot be read and reads it again on request", async () => {
+    const readable = api.answer;
+    api.answer = { ok: false, status: 503, code: "unavailable" };
+    await mount(workOf(7));
+    await until(() => host.querySelector("#material [role=alert]") !== null);
+    expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+    api.answer = readable;
+    await act(async () => { host.querySelector<HTMLButtonElement>('#material [data-act="osvjezi"]')!.click(); });
+    await until(() => text().length === 2);
+    expect(host.querySelector("#material [role=alert]")).toBeNull();
+    expectNoWriting();
+  });
+
+  it("opens the rest of the submission in its own window, and only then", async () => {
+    await mount(workOf(7));
+    await until(() => text().length === 2);
+    expect(document.querySelector("#uz-predaju")).toBeNull();
+    await act(async () => { host.querySelector<HTMLButtonElement>('#mast [data-act="menu"]')!.click(); });
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-act="more"]')!.click(); });
+    expect(document.querySelector("dialog[open] #uz-predaju")!.textContent).toBe("Potvrđena uputa.");
+  });
+});

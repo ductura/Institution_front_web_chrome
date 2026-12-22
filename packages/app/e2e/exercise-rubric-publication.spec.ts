@@ -347,8 +347,9 @@ for (const width of [1280, 400]) test(`student čita povratnu informaciju za dok
     route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/student/radni-prostor/" + confirmedAssignment);
-  // The shared submitted workspace keeps published feedback in Pregled; Provjera opens it at both widths.
-  await page.getByRole("button", { name: "Provjera", exact: true }).click();
+  // The submitted work keeps published feedback in the window "Uz predaju" of its menu, at both widths.
+  await page.locator("#mast").getByRole("button", { name: "Izbornik Ducture" }).click();
+  await page.getByRole("button", { name: /^Uz predaju/ }).click();
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });

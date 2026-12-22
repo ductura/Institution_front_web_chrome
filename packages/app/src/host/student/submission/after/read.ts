@@ -12,7 +12,7 @@ import { readStudentHistory, type StudentHistory } from "../history/contract";
 export type Submitted = { readonly submissionId: string; readonly documentId: string; readonly revision: number; readonly at: string };
 export type Conclusion = { readonly text: string; readonly publishedAt: string };
 export type Task = { readonly id: string; readonly text: string; readonly nodeId: string | null; readonly threadId: string | null };
-export type Part = "conclusion" | "due" | "comments" | "plan";
+export type Part = "history" | "conclusion" | "due" | "comments" | "plan";
 export type Standing = "waiting" | "concluded" | "rework";
 
 export type AfterSubmission = {
@@ -89,12 +89,13 @@ async function plansOf(api: Api, documentId: string): Promise<Got<readonly Plan[
   }
 }
 
-export async function readAfterSubmission(assignmentId: string, options: ApiOptions = {}): Promise<AfterSubmissionRead> {
+/** `receipt` is the signed receipt of the submission in force: with it the work opens even when the earlier submissions cannot be read. */
+export async function readAfterSubmission(assignmentId: string, options: ApiOptions = {}, receipt?: Submitted): Promise<AfterSubmissionRead> {
   const api = createApi(options);
   const history = await readStudentHistory(api, assignmentId);
   if (history.kind === "session-expired") return { kind: "signedOut" };
-  if (history.kind !== "ready") return { kind: "unavailable" };
-  const entries = standingSubmissions(history.history);
+  if (history.kind !== "ready" && receipt === undefined) return { kind: "unavailable" };
+  const entries: Entry[] = history.kind === "ready" ? standingSubmissions(history.history) : [receipt!];
   if (entries.length === 0) return { kind: "none" };
   if (entries.at(-1)!.documentId === undefined) return { kind: "unconfirmed" };
   const versions = entries.filter((e): e is Submitted => e.documentId !== undefined);
@@ -108,7 +109,7 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
   ]);
   if ([conclusion, plans].includes("signedOut") || due.kind === "signedOut" || comments.kind === "signedOut") return { kind: "signedOut" };
 
-  const unread: Part[] = [];
+  const unread: Part[] = history.kind === "ready" ? [] : ["history"];
   const letter = typeof conclusion === "object" ? conclusion.value : (unread.push("conclusion"), null);
   const returned = due.kind === "ready" ? due.returned : (unread.push("due"), null);
   const threads = comments.kind === "ok" ? comments.threads : (unread.push("comments"), []);

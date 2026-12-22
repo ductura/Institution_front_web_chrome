@@ -32,7 +32,7 @@ async function readReceipt(assignmentId: string): Promise<Receipt | null> {
 }
 
 /** The process summary of the student's document, read once for the timeline above the text and the facts beside it. */
-export function useStudentSummary(documentId: string | null): SummaryOutcome | null {
+function useStudentSummary(documentId: string | null): SummaryOutcome | null {
   const [summary, setSummary] = useState<{ id: string; outcome: SummaryOutcome } | null>(null);
   useEffect(() => {
     if (documentId === null) return;
@@ -44,11 +44,20 @@ export function useStudentSummary(documentId: string | null): SummaryOutcome | n
 }
 
 /** PRIKAZ-RADA-GRAF: "Kako je rad nastao" across the student's sheet, under the heading, as wide as the text. */
-export function StudentTimeline({ documentId, summary, replayHref }: { documentId: string; summary: SummaryOutcome | null; replayHref: string }) {
+function StudentTimeline({ documentId, summary, replayHref }: { documentId: string; summary: SummaryOutcome | null; replayHref: string }) {
   return <div className={styles.timeline}><ProcessTimeline replayOrigin="submitted" documentId={documentId} summary={summary} replayHref={replayHref} /></div>;
 }
 
-export default function StudentFacts({ assignmentId, documentId, summary, replayHref }: {
+/** How the submitted work came about: its timeline and facts. */
+export function SubmittedOrigin({ assignmentId, documentId, replayHref, factsHref }: { assignmentId: string; documentId: string; replayHref: string; factsHref: string }) {
+  const summary = useStudentSummary(documentId);
+  return <>
+    <StudentTimeline documentId={documentId} summary={summary} replayHref={replayHref} />
+    <StudentFacts assignmentId={assignmentId} documentId={documentId} summary={summary} replayHref={factsHref} />
+  </>;
+}
+
+function StudentFacts({ assignmentId, documentId, summary, replayHref }: {
   assignmentId: string; documentId: string; summary: SummaryOutcome | null; replayHref: string;
 }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);

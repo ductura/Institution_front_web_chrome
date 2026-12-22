@@ -63,10 +63,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "teacher/n06/StatusBar",
     "teacher/n06/WorkFacts",
   ],
-  "student/submission/SubmittedWorkWorkspace.tsx": [
-    "teacher/n06/StudioIcons",
-    "teacher/n09/entry",
-  ],
   "student/submission/receipt/SubmittedReceipt.tsx": ["teacher/n09/entry"],
   "student/submission/revision-review/RevisionReview.tsx": ["teacher/n11/model"],
   "student/submission/submitted-text-v5.test.ts": ["teacher/submissions/model"],
