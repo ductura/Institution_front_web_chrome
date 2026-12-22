@@ -8,9 +8,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALARMS, PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import AlarmsPage from "./AlarmsPage";
+import { actionsHr as actionTexts } from "../../shared/actions/messages.hr";
 import { alarmsMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -130,9 +133,33 @@ describe("Alarmi i incidenti: radnje", () => {
     });
     await mount();
     await click(button(t.alarm.acknowledge));
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+    expect(host!.querySelector("dialog")!.textContent).toContain(t.kinds.ready_database);
+    await click(button(t.alarm.confirmConfirm));
+    expect(document.activeElement?.textContent).toBe(t.status.acknowledged);
     expect(host!.textContent).toContain(t.status.acknowledged);
     expect(button(t.alarm.acknowledge)).toBeUndefined();
     expect(calls.filter((c) => c === "GET /alarms")).toHaveLength(2);
+  });
+
+  it("alarm koji je već bio potvrđen kaže se tako, a odgovor o drugom alarmu nije potvrda", async () => {
+    let first = true;
+    stub({ ...reads([alarm], []), "POST /alarms/acknowledgments": () => {
+      const alarmId = first ? "00000000-0000-4000-8000-000000000009" : ID;
+      first = false;
+      return Response.json({ alarmId, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: false });
+    } });
+    await mount();
+    await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
+    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+    expect(document.activeElement?.textContent).toContain(actionTexts.unconfirmed);
+    await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
+    expect(document.activeElement?.textContent).toBe("Alarm je već bio potvrđen.");
+    // A success is a status, never an alert.
+    expect(document.activeElement?.getAttribute("role")).toBeNull();
+    expect(document.activeElement?.querySelector("[role='status']")).not.toBeNull();
   });
 
   it("potvrda alarma ne briše započetu bilješku o incidentu", async () => {
@@ -142,6 +169,7 @@ describe("Alarmi i incidenti: radnje", () => {
     await click(button(t.alarm.openIncident));
     await type(host!.querySelector("textarea")!, "Započeta bilješka");
     await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
     expect(host!.querySelector("textarea")!.value).toBe("Započeta bilješka");
   });
 
@@ -155,9 +183,125 @@ describe("Alarmi i incidenti: radnje", () => {
     stub({ ...reads([alarm], []), "POST /alarms/acknowledgments": () => Response.json({ error: "forbidden" }, { status: 403 }) });
     await mount();
     await click(button(t.alarm.acknowledge));
-    expect(host!.textContent).toContain(t.status.denied);
+    await click(button(t.alarm.confirmConfirm));
+    expect(host!.textContent).toContain(actionTexts.refused.denied);
     expect(host!.textContent).not.toContain(t.status.acknowledged);
+    expect(host!.querySelector("dialog")!.textContent).toContain(actionTexts.refused.denied);
     expect(button(t.alarm.acknowledge)).toBeDefined();
+  });
+
+  it("odustajanje od potvrde ne šalje ništa", async () => {
+    const calls = stub(reads([alarm], []));
+    await mount();
+    await click(button(t.alarm.acknowledge));
+    await audit();
+    await click(button("Odustani"));
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+  });
+
+  it("potvrđeno, a popis se ne može ponovno učitati: ishod i započeta bilješka ostaju", async () => {
+    const other = { ...alarm, alarmId: "00000000-0000-4000-8000-000000000002", kind: "ready_storage" };
+    let lists = 0;
+    stub({
+      ...reads([alarm, other], []),
+      "GET /alarms": () => (++lists === 2 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ alarms: [alarm, other], truncated: false })),
+      "POST /alarms/acknowledgments": () => Response.json({ alarmId: ID, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: true }),
+    });
+    await mount();
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Započeta bilješka");
+    await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
+    expect(lists).toBe(2);
+    expect(document.activeElement?.textContent).toBe(t.status.acknowledged);
+    expect(host!.querySelector("textarea")!.value).toBe("Započeta bilješka");
+    expect(host!.textContent).toContain(actionTexts.stale);
+    await click(button("Osvježi prikaz"));
+    expect(host!.textContent).not.toContain(actionTexts.stale);
+    expect(host!.querySelector("textarea")!.value).toBe("Započeta bilješka");
+  });
+
+  it("obavljena radnja se ne nudi ponovno dok popis nije osvježen, a druga radnja istog alarma ostaje", async () => {
+    let lists = 0;
+    let opened = 0;
+    stub({
+      ...reads([alarm], []),
+      "GET /alarms": () => (++lists > 1 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ alarms: [alarm], truncated: false })),
+      "POST /alarms/acknowledgments": () => Response.json({ alarmId: ID, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: true }),
+      "POST /incidents": () => { opened += 1; return Response.json(incident); },
+    });
+    await mount();
+    const row = () => host!.querySelector('[data-e2="alarm"]')!.textContent;
+    await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
+    expect(row()).not.toContain(t.alarm.acknowledge);
+    expect(row()).toContain(t.alarm.openIncident);
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Ogledna bilješka");
+    await click(button(t.form.submitOpen));
+    expect(opened).toBe(1);
+    expect(row()).not.toContain(t.alarm.openIncident);
+  });
+
+  it("503 pri otvaranju incidenta: ishod je nepoznat, bilješka ostaje, popis se odmah ponovno čita", async () => {
+    const calls = stub({ ...reads([alarm], []), "POST /incidents": () => Response.json({ error: "unavailable" }, { status: 503 }) });
+    await mount();
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Ogledna bilješka");
+    await click(button(t.form.submitOpen));
+    expect(document.activeElement?.textContent).toContain(actionTexts.unconfirmed);
+    expect(host!.textContent).not.toContain("Ništa nije");
+    expect(host!.textContent).not.toContain(t.status.incidentOpened);
+    expect(calls.filter((c) => c === "GET /alarms")).toHaveLength(2);
+    expect(host!.querySelector("textarea")!.value).toBe("Ogledna bilješka");
+  });
+
+  it("503 pri potvrdi alarma: dijalog se zatvara, poruka je u fokusu i popis se odmah ponovno čita", async () => {
+    const calls = stub({ ...reads([alarm], []), "POST /alarms/acknowledgments": () => Response.json({ error: "unavailable" }, { status: 503 }) });
+    await mount();
+    await click(button(t.alarm.acknowledge));
+    await click(button(t.alarm.confirmConfirm));
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(document.activeElement?.textContent).toContain(actionTexts.unconfirmed);
+    expect(host!.textContent).not.toContain(t.status.acknowledged);
+    expect(calls.filter((c) => c === "GET /alarms")).toHaveLength(2);
+    // Nothing was confirmed, so the refreshed row still offers the action.
+    expect(button(t.alarm.acknowledge)).toBeDefined();
+  });
+
+  it("403 zbog drugog koraka ne tvrdi da operater nema pravo, a bilješka ostaje", async () => {
+    stub({ ...reads([alarm], []), "POST /incidents": () => Response.json({ error: "forbidden", reason: "second_factor_required" }, { status: 403 }) });
+    await mount();
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Ogledna bilješka");
+    await click(button(t.form.submitOpen));
+    expect(host!.textContent).toContain(actionTexts.refused.secondFactor);
+    expect(host!.textContent).not.toContain("Nemate pravo");
+    expect(host!.querySelector("textarea")!.value).toBe("Ogledna bilješka");
+  });
+
+  it("zapisano, osvježavanje padne, nova bilješka, 409, osvježavanje uspije: nova bilješka ostaje", async () => {
+    let lists = 0;
+    let writes = 0;
+    stub({
+      ...reads([alarm], [incident]),
+      "GET /alarms": () => (++lists === 2 ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ alarms: [alarm], truncated: false })),
+      "POST /incidents/updates": () => (++writes === 1 ? Response.json(incident) : Response.json({ error: "conflict" }, { status: 409 })),
+    });
+    await mount();
+    await click(button(t.incidents.update));
+    await type(host!.querySelector("textarea")!, "Prva bilješka");
+    await click(button(t.form.submitUpdate));
+    expect(host!.querySelector("textarea")).toBeNull();
+    expect(host!.textContent).toContain(actionTexts.stale);
+    await click(button(t.incidents.update));
+    await type(host!.querySelector("textarea")!, "Druga bilješka");
+    await click(button(t.form.submitUpdate));
+    expect(lists).toBe(3);
+    expect(host!.textContent).not.toContain(actionTexts.stale);
+    expect(host!.textContent).toContain(actionTexts.refused.changed);
+    expect(host!.querySelector("textarea")!.value).toBe("Druga bilješka");
   });
 
   it("otvaranje incidenta: bilješka je obavezna, tek onda ide na poslužitelj", async () => {
