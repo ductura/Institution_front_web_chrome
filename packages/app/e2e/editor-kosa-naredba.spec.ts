@@ -83,3 +83,11 @@ test("a numbered list, the title and a page break come from the slash", async ({
   await page.keyboard.press("Enter");
   await expect(editor.locator('[data-atom="pageBreak"], [data-type="pageBreak"], .page-break')).toHaveCount(breaks + 1);
 });
+
+test("Tab in a list item keeps the caret in the text", async ({ page }) => {
+  const editor = await newLine(page);
+  await page.keyboard.type("- Ogledna stavka");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(" i dalje");
+  await expect(editor.locator('[data-block="bullet-item"]', { hasText: "Ogledna stavka i dalje" })).toHaveCount(1);
+});
