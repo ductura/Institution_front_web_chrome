@@ -107,7 +107,8 @@ function ActionLogList({ data, loading, filter, page, size, onFilter, onPage, on
   useReturnScroll();
   const tableVisit = useTableVisit("institution-actions");
   const names = useLocale().app.adminActionKinds;
-  const results = useRef<HTMLDivElement>(null);
+  // Stays through every state, so the focus has a place when the retry button goes away.
+  const filters = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState(filter.name);
   const send = useRef(onFilter);
   useEffect(() => { send.current = onFilter; });
@@ -124,7 +125,7 @@ function ActionLogList({ data, loading, filter, page, size, onFilter, onPage, on
     list = (
       <>
         <Card title={t.failedTitle} level={3} error={t.unavailable} />
-        <Button type="button" onClick={() => { results.current?.focus(); onRetry(); }}>{t.retry}</Button>
+        <Button type="button" onClick={() => { filters.current?.focus(); onRetry(); }}>{t.retry}</Button>
       </>
     );
   } else if (!loading && data?.total === 0) list = <Card title={t.noMatchTitle} level={3} empty={t.noMatchBody} />;
@@ -147,13 +148,14 @@ function ActionLogList({ data, loading, filter, page, size, onFilter, onPage, on
   }
   return (
     <Card title={t.entriesTitle} level={2}>
-      <div role="search" aria-label={t.filters}>
+      <div ref={filters} role="search" aria-label={t.filters} tabIndex={-1}>
         <Select label={t.filterAction} placeholder={t.filterAll} options={kindFilterOptions(names)} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
         <Select label={t.filterRole} placeholder={t.filterAll} options={roleOptions} value={filter.role} onChange={(event) => onFilter({ role: event.target.value })} />
         <TextField label={t.filterName} hint={t.filterNameHint} value={typed} onChange={(event) => setTyped(event.target.value)} />
         {isFiltering({ ...filter, name: typed }) && <Button type="button" onClick={() => { setTyped(""); onFilter(NO_FILTER); }}>{t.filterReset}</Button>}
       </div>
-      <div ref={results} role="group" aria-label={t.entriesTitle} tabIndex={-1}>{list}</div>
+      {/* Straight in the card: its grid spaces the table, the count and the pages. */}
+      {list}
       {data !== null && data.cutTo !== null && <p>{t.truncated.replace("{count}", String(data.cutTo))}</p>}
       <p>{t.privacy}</p>
     </Card>

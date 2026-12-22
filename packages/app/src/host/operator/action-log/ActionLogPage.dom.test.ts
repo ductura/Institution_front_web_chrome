@@ -169,9 +169,14 @@ describe("ActionLogPage", () => {
     expect(text()).not.toContain(t.noMatchTitle);
     expect(field(t.filterRole).value).toBe("operator");
     answer = good;
+    // A second failure must not drop the focus to the page either.
+    answer = async () => Response.json({ error: "unavailable" }, { status: 503 });
+    await click(t.retry);
+    expect(document.activeElement).toBe(host!.querySelector("[role=search]"));
+    answer = good;
     await click(t.retry);
     expect(rowsCount()).toBe(1);
-    expect(document.activeElement?.contains(host!.querySelector("table"))).toBe(true);
+    expect(document.activeElement).toBe(host!.querySelector("[role=search]"));
   });
 
   it("ARH-S9d: prijelaz na drugu stranicu poslužitelja čita opet; unutar iste ne čita", async () => {

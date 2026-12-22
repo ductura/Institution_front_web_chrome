@@ -230,6 +230,12 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   const log = page.getByRole("table", { name: "Radnje administratora, referade i operatera" });
   await expect(page.getByText("Prikazano 1–25 od 60")).toBeVisible();
+  // The count and the pages keep the card's own gap; a wrapper around them would lose it.
+  const gaps = await page.getByRole("navigation", { name: "Stranice dnevnika radnji" }).evaluate((nav) => {
+    const count = nav.previousElementSibling!, table = count.previousElementSibling!, box = (el: Element) => el.getBoundingClientRect();
+    return [box(count).top - box(table).bottom, box(nav).top - box(count).bottom];
+  });
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
   const next = page.getByRole("button", { name: "Sljedeća stranica" });
   await next.click();
   await expect(page.getByText("Prikazano 26–50 od 60")).toBeVisible();
