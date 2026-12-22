@@ -319,6 +319,11 @@ jobs:
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
+          # Fixture suites on a loopback Vite server; without these they are skipped.
+          DUCTURA_VAL5_FIXTURE: '1'
+          DUCTURA_PREDAJE_FIXTURE: '1'
+          DUCTURA_ETAPE_VERZIJE_FIXTURE: '1'
+          DUCTURA_ETAPE_OBLAK_FIXTURE: '1'
         run: pnpm run test:functional
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
