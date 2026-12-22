@@ -6,6 +6,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SkicaEditor } from "./SkicaEditor";
+import { notePagePerson } from "../../../../../../src/client/page-person";
+import { HostContext, type HostValue } from "../../context";
+import { SkicaHome } from "./SkicaHome";
 import { SkicaList } from "./SkicaList";
 import { NewSkica } from "./SkicaPage";
 import type { SaveResult, SkicaDoc, SkicaStore } from "./store.ts";
@@ -72,7 +75,9 @@ describe("skica list", () => {
     const opened: string[] = [];
     const host = await mount(h(SkicaList, { store, base: "/aplikacija", onOpen: (href: string) => opened.push(href) }));
     expect(host.textContent).toContain("Moja skica");
+    // The institution's zone, whatever the device's: 22:13 UTC is 23:13 in Zagreb.
     expect(host.textContent).toContain("Zadnja izmjena");
+    expect(host.textContent).toContain("23:13");
     await press(t.newWork);
     expect(opened).toEqual(["/aplikacija/student/skica/s2"]);
     expect(docs.size).toBe(2);
@@ -102,6 +107,18 @@ describe("skica list", () => {
     const host = await mount(h(SkicaList, { store, base: "/aplikacija", onOpen: () => undefined }));
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.unavailable);
     expect(host.textContent).not.toContain(t.empty);
+  });
+});
+
+describe("skica home", () => {
+  it("uses the person the shell already read, without reading the session again", async () => {
+    const fetchSpy = noFetch();
+    notePagePerson("a".repeat(64));
+    const value = { base: "/aplikacija", role: "student", institution: null } as unknown as HostValue;
+    const host = await mount(h(HostContext.Provider, { value }, h(SkicaHome)));
+    await vi.waitFor(() => expect(host.querySelector("[data-skica-list]")).not.toBeNull());
+    expect(fetchSpy).not.toHaveBeenCalled();
+    notePagePerson(null);
   });
 });
 

@@ -170,6 +170,7 @@ export const pageLabelsHr = {
   workAccess: "Trag pristupa",
   lektaTools: "Lektini alati",
   studentArchive: "Moja arhiva",
+  studentSkica: "Skica",
   lektaSources: "Provjera s vlastitim izvorima",
   lektaReport: "Lektin izvještaj o radu",
   lektaRepair: "Lektin popravak oblika rada",

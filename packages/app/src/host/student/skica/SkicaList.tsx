@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
+import { useRegion } from "../../settings/region/use-region";
 import { skicaText as t } from "./messages.hr";
 import styles from "./Skica.module.css";
 import type { SkicaMeta, SkicaStore } from "./store.ts";
@@ -11,8 +12,6 @@ import type { SkicaMeta, SkicaStore } from "./store.ts";
 export const skicaHref = (base: string, id: string): string => appHref(base, `/student/skica/${encodeURIComponent(id)}`);
 /** Opening this address starts a new skica ("Novi rad" of the works window links here). */
 export const NEW_SKICA = "nova";
-
-const when = (at: number): string => new Date(at).toLocaleString("hr-HR", { dateStyle: "medium", timeStyle: "short" });
 
 /** "Novi rad" and the list of the skice kept on this device (rows, not cards). Nothing here reaches a server. */
 export function SkicaList({ store, base, now = Date.now, onOpen }: {
@@ -22,6 +21,7 @@ export function SkicaList({ store, base, now = Date.now, onOpen }: {
   /** Where a new skica goes; the page navigates, tests record. */
   onOpen: (href: string) => void;
 }) {
+  const region = useRegion("hr");
   const [items, setItems] = useState<SkicaMeta[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [asked, setAsked] = useState<SkicaMeta | null>(null);
@@ -63,7 +63,7 @@ export function SkicaList({ store, base, now = Date.now, onOpen }: {
           {items.map((m) => (
             <li key={m.id} data-skica-id={m.id}>
               <a href={skicaHref(base, m.id)} aria-label={t.openName(name(m))}>{name(m)}</a>
-              <span className={styles.note}>{t.edited(when(m.updatedAt))}</span>
+              <span className={styles.note}>{t.edited(region.dateTime(m.updatedAt))}</span>
               <Button tone="quiet" size="dense" aria-label={t.removeName(name(m))} onClick={() => setAsked(m)}>{t.remove}</Button>
             </li>
           ))}
