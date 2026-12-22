@@ -25,6 +25,7 @@ const EXTRA_GLYPHS: Record<string, string> = {
   PencilLine: '<path d="M13 21h8"/><path d="m15 5 4 4"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
   Plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   Minus: '<path d="M5 12h14"/>',
+  ListOrdered: '<path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/>',
   Waypoints: '<path d="m10.586 5.414-5.172 5.172"/><path d="m18.586 13.414-5.172 5.172"/><path d="M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/>',
 };
 
@@ -42,6 +43,17 @@ export function OglRow({ icon, title, small, ...rest }: Omit<ButtonHTMLAttribute
       <span><b>{title}</b>{small ? <small>{small}</small> : null}</span>
       <OglIcon name="ChevronRight" size={15} />
     </button>
+  );
+}
+
+/** The sample's `.structRow` ("Struktura rada"): a tick, the name with its small line, and a check when it is already there. */
+export function OglPick({ title, small, checked, present, onChange }: { title: string; small?: string; checked: boolean; present?: boolean; onChange: () => void }) {
+  return (
+    <label className={styles.structRow}>
+      <input type="checkbox" checked={checked} disabled={present} onChange={onChange} />
+      <span>{title}{small ? <small>{small}</small> : null}</span>
+      {present ? <OglIcon name="Check" size={16} /> : null}
+    </label>
   );
 }
 

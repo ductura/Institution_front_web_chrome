@@ -13,3 +13,10 @@
 :global(:root[data-editor-look]) .orderRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: .92rem; line-height: 1.4; }
 :global(:root[data-editor-look]) .orderRow > span { min-width: 0; overflow-wrap: anywhere; }
 :global(:root[data-editor-look]) .orderRow button:disabled { visibility: hidden; }
+/* The sample's `.structRow` of "Struktura rada". */
+:global(:root[data-editor-look]) .structRow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+:global(:root[data-editor-look]) .structRow input[type="checkbox"] { width: 17px; height: 17px; flex: none; margin: revert; accent-color: var(--accent); }
+:global(:root[data-editor-look]) .structRow > span { min-width: 0; overflow-wrap: anywhere; }
+:global(:root[data-editor-look]) .structRow small { display: block; margin-top: 2px; font-size: .805rem; color: var(--ink-3); }
+:global(:root[data-editor-look]) .structRow > svg { margin-left: auto; flex: none; color: var(--green, var(--accent)); }
+:global(:root[data-editor-look]) .structActions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
