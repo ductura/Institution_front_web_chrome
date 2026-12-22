@@ -118,7 +118,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     const result = await put(input as StepInput);
     confirmStatus = result.ok ? 200 : result.status ?? 0;
     return result;
-  }) as unknown as Call;
+  }) as Call;
   const session = createDeclarationSession();
   const declaration = createDeclarationPort(shared, { session });
   const statement = createStatementPort(shared, { session });

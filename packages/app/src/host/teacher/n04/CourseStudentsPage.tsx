@@ -19,7 +19,7 @@ export default function CourseStudentsPage({ courseId }: { courseId: string }) {
   const { base } = useHost();
   // NF-N-SKUPNO-WEB: the bulk actions over the transport of createApi (cast as in the other host pages).
   const skupno = useMemo(
-    () => skupnoPort(createApi() as unknown as SkupnoCall, () => signInWhenSignedOut({ kind: "signedOut" }, base, courseId)),
+    () => skupnoPort(createApi(), () => signInWhenSignedOut({ kind: "signedOut" }, base, courseId)),
     [base, courseId],
   );
   return <CourseStudents courseId={courseId} port={port} assistant={assistant} skupno={skupno} announcements={(courseName, group) =>

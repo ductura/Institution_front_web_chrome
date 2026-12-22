@@ -4,11 +4,9 @@
 // "probni zadatak", not a failure, and the screens show it as a note. Only a 200 that says exactly
 // `eligible: true` offers the grade and export actions; anything else offers none of them.
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
+import type { ApiCall } from "../../../shared/api-call";
 
-export type GradeCall = (
-  id: "teacher.assignment-grade.get",
-  input: { readonly params: Readonly<Record<string, string>>; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type GradeCall = ApiCall<"teacher.assignment-grade.get">;
 
 export type GradeRead =
   | { readonly kind: "graded" }
