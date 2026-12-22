@@ -1,10 +1,8 @@
-// @vitest-environment jsdom
-import { webcrypto } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 
-import { saveOriginal, previewUrl } from "./download";
+import { saveOriginal, previewImage } from "./download";
 import { ASSIGNMENT, DRAWING, STUDENT, V2, drawing, version } from "./fixtures";
 import { drawingsPort, mentorPort } from "./port";
 
@@ -17,9 +15,6 @@ const api = (status: number, body: unknown, sent: Sent[] = []) => createApi({
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   },
 });
-// jsdom (for FileReader, which builds the preview address) has no SubtleCrypto.
-beforeEach(() => { vi.stubGlobal("crypto", webcrypto); });
-
 const upload = { fileName: "izmisljeni-tlocrt.dwg", contentBase64: "YSxi", previewBase64: "eHl6" };
 
 describe("drawings port", () => {
@@ -73,8 +68,19 @@ describe("drawings port", () => {
     expect(await saveOriginal({ kind: "signedOut" })).toBe("signedOut");
     const preview = await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), previewBase64: "eHl6" }, sent)).preview(V2);
     expect(sent[1]?.url).toBe(`http://ductura.test/api/v1/work-drawing-versions/${V2}/preview`);
-    expect(await previewUrl(preview)).toBe("data:image/png;base64,eHl6");
-    expect(await previewUrl(await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), previewBase64: "eHl7" })).preview(V2))).toBeNull();
+    // A PNG header of 4 by 3: the size is read before anything is decoded.
+    const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4, 0, 0, 0, 3]);
+    const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", png))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const good = { ...version(2), preview: { ...version(2).preview, byteSize: png.length, sha256 } };
+    const image = await previewImage({ kind: "ok", version: good, base64: btoa(String.fromCharCode(...png)) });
+    expect([image?.type, image?.size]).toEqual(["image/png", png.length]);
+    // Bytes that match the digest but are no PNG are not decoded.
+    expect(await previewImage(preview)).toBeNull();
+    // The CSP allows no data: address and a browser decodes no SVG or PDF to a bitmap.
+    for (const mediaType of ["image/svg+xml", "application/pdf"] as const) {
+      expect(await previewImage({ kind: "ok", version: { ...good, preview: { ...good.preview, mediaType } }, base64: btoa(String.fromCharCode(...png)) })).toBeNull();
+    }
+    expect(await previewImage(await drawingsPort(api(200, { drawingId: DRAWING, version: version(2), previewBase64: "eHl7" })).preview(V2))).toBeNull();
     expect(await drawingsPort(api(404, { error: "not_found" })).file(V2)).toEqual({ kind: "notFound" });
   });
 });

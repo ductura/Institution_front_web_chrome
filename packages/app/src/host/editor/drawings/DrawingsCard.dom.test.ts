@@ -76,12 +76,37 @@ describe("Crteži card", () => {
     expect(button(host, t.addVersion)).toBeDefined();
   });
 
-  it("shows the preview image from the exported image only when its bytes match", async () => {
-    const host = await mount(fakePort([ready(drawing())]).port);
+  it("draws the preview on a canvas, with no address the CSP would block, and hides it again", async () => {
+    const drawImage = vi.fn();
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as never);
+    const bitmap = { width: 4, height: 3, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => bitmap));
+    // A real PNG header (4 by 3), so the size check before decoding passes.
+    const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4, 0, 0, 0, 3]);
+    const digest = [...new Uint8Array(await webcrypto.subtle.digest("SHA-256", png))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const shown = { ...version(2), preview: { mediaType: "image/png" as const, byteSize: png.length, sha256: digest, sameAsFile: false } };
+    const port = { ...fakePort([ready(drawing())]).port, preview: async (): Promise<BytesRead> => ({ kind: "ok", version: shown, base64: btoa(String.fromCharCode(...png)) }) };
+    const host = await mount(port);
     await click(button(host, t.showPreview));
-    await settle();
-    expect(host.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,eHl6");
-    expect(host.querySelector("img")?.getAttribute("alt")).toBe(t.previewAlt("Tlocrt prizemlja", 2));
+    const canvas = host.querySelector("canvas")!;
+    expect([canvas.hidden, canvas.width, canvas.height]).toEqual([false, 4, 3]);
+    expect(canvas.getAttribute("aria-label")).toBe(t.previewAlt("Tlocrt prizemlja", 2));
+    expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
+    expect(host.querySelector("img")).toBeNull();
+    await click(button(host, t.hidePreview));
+    expect(host.querySelector("canvas")).toBeNull();
+    context.mockRestore();
+  });
+
+  it("opens the history in place (no frame) and closes the window by a visible button", async () => {
+    const host = await mount(fakePort([ready(drawing())]).port);
+    expect(host.querySelector("details")).toBeNull();
+    const list = host.querySelector(`ul[aria-label="${t.history}: Tlocrt prizemlja"]`) as HTMLUListElement;
+    expect(list.hidden).toBe(true);
+    await click(button(host, t.history));
+    expect(list.hidden).toBe(false);
+    await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${t.close}"]`) ?? undefined);
+    expect(host.querySelector("dialog")).toBeNull();
   });
 
   it("shows unavailable with a retry, not an empty list", async () => {

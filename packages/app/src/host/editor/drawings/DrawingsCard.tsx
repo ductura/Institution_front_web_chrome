@@ -3,14 +3,16 @@
 // WEB-PRILOG-CRTEZ-VERZIJE: the "Crteži" card of the editor (Rad tab). The student adds a drawing, adds a new version
 // of one (expectedVersion; 409 conflict reloads the list), sees the versions with the preview image and saves the
 // original (DWG). Writes wait for the server's answer; once the work is submitted the card only shows.
-import { ActionRow, Button, Dialog, FileInput, PageState, TextField } from "@ductura/ui";
+import { ActionRow, Button, FileInput, PageState, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api.ts";
+import { OglEmpty, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 
 import { WorkRow } from "../work/review/WorkRow";
 import { DrawingItem } from "./DrawingItem";
 import type { Save } from "./download";
+import styles from "./drawings.module.css";
 import { drawingsHr as t } from "./messages.hr";
 import { ACCEPT, LIMITS, PREVIEW_ACCEPT, base64Of, describe, fileProblem, nextVersion, previewProblem, type Drawing, type FileProblem } from "./model";
 import { liveDrawingsPort, type DrawingsPort, type ListRead, type Upload, type WriteRefusal } from "./port";
@@ -68,7 +70,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   if (read === null) return row(t.loading);
   if (read.kind === "unavailable") return <>
     {row(t.unavailable, () => setDialog(true))}
-    {dialog && <Dialog open title={t.title} onClose={() => setDialog(false)}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Dialog>}
+    {dialog && <OglModal title={t.title} closeLabel={t.close} onClose={() => setDialog(false)}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></OglModal>}
   </>;
   if (read.kind === "signedOut") return row(t.signedOut);
   if (read.kind === "notFound") return row(t.notFound);
@@ -76,17 +78,17 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   const { drawings } = read;
   const done = (text: string) => { setMode({ kind: "closed" }); setNotice(text); reload(); };
   const body = (
-    <>
-      <p className="meta">{readOnly ? t.readOnly : t.lead}</p>
+    <div className={styles.stack}>
+      <OglNote>{readOnly ? t.readOnly : t.lead}</OglNote>
       {notice !== null && <p className="meta" role="status">{notice}</p>}
-      {drawings.length === 0 ? <p className="note">{readOnly ? t.emptyReadOnly : t.empty}</p> : (
-        <ul aria-label={t.title}>
+      {drawings.length === 0 ? <OglEmpty>{readOnly ? t.emptyReadOnly : t.empty}</OglEmpty> : (
+        <ul className={styles.list} aria-label={t.title}>
           {drawings.map((d) => <DrawingItem key={d.drawingId} drawing={d} file={port.file} preview={port.preview} onSignedOut={signedOut} save={save}
             action={!readOnly && mode.kind === "closed" && d.versions.length < LIMITS.versions
               ? <Button tone="quiet" size="small" onClick={() => { setNotice(null); setMode({ kind: "version", drawing: d }); }}>{t.addVersion}</Button> : undefined} />)}
         </ul>
       )}
-      {!readOnly && mode.kind === "closed" && drawings.length < 50 && <Button tone="secondary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</Button>}
+      {!readOnly && mode.kind === "closed" && drawings.length < 50 && <ActionRow><Button tone="secondary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</Button></ActionRow>}
       {!readOnly && mode.kind !== "closed" && (
         <DrawingForm key={mode.kind === "version" ? mode.drawing.drawingId : "add"} mode={mode} onCancel={() => setMode({ kind: "closed" })}
           onSubmit={async (form, upload) => {
@@ -99,11 +101,11 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
             return REFUSAL[result.reason];
           }} />
       )}
-    </>
+    </div>
   );
   return <>
     {row(t.count(drawings.length), () => setDialog(true))}
-    {dialog && <Dialog open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
+    {dialog && <OglModal title={t.title} closeLabel={t.close} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</OglModal>}
   </>;
 }
 
@@ -154,7 +156,7 @@ function DrawingForm({ mode, onCancel, onSubmit }: {
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate aria-label={adding ? t.form.addTitle : t.form.versionTitle}>
+    <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate aria-label={adding ? t.form.addTitle : t.form.versionTitle}>
       <h4>{adding ? t.form.addTitle : `${t.form.versionTitle}: ${mode.drawing.title}`}</h4>
       {adding && <TextField label={t.form.titleField} value={title} required disabled={busy} onChange={(e) => setTitle(e.currentTarget.value)} />}
       <label htmlFor={fileId}>{t.form.file}</label>
