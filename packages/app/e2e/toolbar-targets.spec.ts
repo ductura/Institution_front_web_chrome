@@ -1,5 +1,6 @@
-// ED-25 (NF2-P4, part): at 640 px and below every target of the student editor's toolbar is at least 44 × 44 px,
-// the buttons of the bar and the menus beside it alike; wider screens keep the dense 32 px bar.
+// ED-25 (NF2-P4, part): at 640 px and below every target of the student editor's toolbar is 44 px high to touch. The
+// buttons look as in the sample (Daniel, 22. 12.: 36 x 38 px, side by side), so the width is the sample's 36 px and the
+// height reaches 44 px past the drawn button. Wider screens keep the dense 32 px bar.
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
@@ -53,7 +54,7 @@ async function sizes(targets: Locator) {
 
 const barButtons = (page: Page) => page.getByRole("toolbar").first().getByRole("button");
 
-test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) => {
+test("at 390 px every toolbar target is 44 px high to touch and at least 36 px wide", async ({ page }) => {
   await openEditor(page, 390);
   // The block style is one select now (the prototype's #blockStyle): a target of the bar like the buttons,
   // so the bar has undo, redo and the select where it had undo, redo and four style buttons.
@@ -73,7 +74,21 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
       overflow: Math.max(...boxes.map((b) => b.right)) > window.innerWidth,
     };
   })).toEqual({ wraps: false, overflow: false });
-  expect(bar.filter((s) => s.width < 43.5 || s.height < 43.5)).toEqual([]);
+  expect(bar.filter((s) => s.width < 35.5 || s.height < 43.5)).toEqual([]);
+  // The whole 44 px answers a touch: 1 px inside each edge the point still belongs to that button, not to its neighbour.
+  const missed = await row.evaluate((el) => [...el.querySelectorAll("button")]
+    .filter((b) => b.getClientRects().length > 0)
+    .flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      const middle = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const points = [
+        { edge: "top", x: middle.x, y: r.top + 1 }, { edge: "bottom", x: middle.x, y: r.bottom - 1 },
+        { edge: "left", x: r.left + 1, y: middle.y }, { edge: "right", x: r.right - 1, y: middle.y },
+      ];
+      return points.filter((p) => !b.contains(document.elementFromPoint(p.x, p.y)))
+        .map((p) => `${b.getAttribute("aria-label") ?? b.textContent}: ${p.edge}`);
+    }));
+  expect(missed).toEqual([]);
   await row.getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
   const palette = allTools(page);
   await expect(palette.dialog).toBeVisible();
