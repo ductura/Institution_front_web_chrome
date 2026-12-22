@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event";
+import { offerToolbarAction } from "../toolbar/palette-request";
 import { mentionCommands } from "./mention-commands";
 
 const asked: number[] = [];
@@ -29,5 +30,18 @@ describe("mentionCommands predaje", () => {
     const commands = mentionCommands({ fusnota }, origin);
     expect(commands.fusnota).toBe(fusnota);
     expect(commands.podrijetlo).toBe(origin);
+  });
+  it("NAR-7: offers an insert of the toolbar while the toolbar answers for it, without a new list of commands", () => {
+    const commands = mentionCommands({});
+    expect(commands.prijelom).toBeUndefined();
+    const withdraw = offerToolbarAction("pageBreak");
+    const names: unknown[] = [];
+    const on = (event: Event) => { names.push((event as CustomEvent).detail); event.preventDefault(); };
+    document.addEventListener("ductura:toolbar-palette-request", on);
+    stop = () => { withdraw(); document.removeEventListener("ductura:toolbar-palette-request", on); };
+    commands.prijelom?.();
+    expect(names).toEqual(["pageBreak"]);
+    withdraw();
+    expect(commands.prijelom).toBeUndefined();
   });
 });
