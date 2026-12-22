@@ -261,6 +261,8 @@ export const PAGES: readonly Page[] = [
   // WEB-V18-KODIRANJE-IZVOZ: the student's own codebook and marked passages as JSON and CSV.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V18-KODIRANJE-OZNAKE: the codebook and the marking of one material (`?gradivo=`), entered from the material list.
   { path: "/student/kodiranje", label: qualCodingText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // ED-SKICA: a blank work kept only on the student's device.
+  { path: "/student/skica/[skicaId]", label: "Skica", kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // HOST-S1: the editor of one work.
   { path: "/student/radni-prostor/[assignmentId]", label: t.workspace.title, kind: "pending", roles: ["student"], current: "/student/nastavi-pisati" },
   { path: "/student/radni-prostor/[assignmentId]/predaja", label: t.submission.title, kind: "pending", roles: ["student"] },

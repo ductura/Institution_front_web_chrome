@@ -100,6 +100,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/radnje-operatera": (c) => c.app.pages.operatorActions,
   "/student/lektini-alati": (c) => c.app.pages.lektaTools,
   "/student/moji-zadaci/arhiva": (c) => c.app.pages.studentArchive,
+  "/student/skica/[skicaId]": (c) => c.app.pages.studentSkica,
   "/student/moji-radovi/brisanje": (c) => c.app.pages.studentWorkDeletion,
   "/student/lektini-alati/izvjestaj": (c) => c.app.pages.lektaReport,
   "/student/lektini-alati/izvori": (c) => c.app.pages.lektaSources,

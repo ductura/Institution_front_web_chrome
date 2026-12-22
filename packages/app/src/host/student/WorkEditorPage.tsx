@@ -355,7 +355,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} workId={assignmentId} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
               faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi"),
-                works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/upis-u-kolegij")}
+                works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/skica/nova")} enrolHref={appHref(base, "/student/upis-u-kolegij")}
                   hrefOf={(id) => appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`)} /> } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
