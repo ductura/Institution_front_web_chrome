@@ -91,8 +91,8 @@ describe("Svi alati with the tool row's entries", () => {
     undo: "Poništi", redo: "Ponovi", bold: "Podebljano", italic: "Kurziv", underline: "Podcrtano", bulletList: "Popis", numberedList: "Numerirani popis",
     quote: "Blok-citat", strike: "Precrtano", sub: "Indeks", sup: "Eksponent", clean: "Ukloni oblikovanje", marker: "Marker",
     "row:cite": "Navod", "row:comment": "Komentar", "row:hole": "Za provjeru", "row:find": "Traži", "row:focus": "Fokus", "row:export": "Izvezi",
-    "phone:lekta": "Lekta", "phone:reading-view": "Čitanje", "phone:self-note": "Poruka sebi",
     "reading-settings": "Prikaz i čitanje", customise: "Prilagodi alatnu traku",
+    ...Object.fromEntries([["lekta", "Lekta"], ["reading-view", "Čitanje"], ["self-note", "Poruka sebi"]].map(([id, name]) => [`phone:${id}`, name])),
   };
 
   it("finds every merged command by the row's name too, and shows only the palette's name", () => {
