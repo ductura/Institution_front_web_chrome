@@ -32,7 +32,7 @@ async function show(next: () => Promise<Response>) {
 }
 const text = () => host!.textContent ?? "";
 const rowsCount = () => host!.querySelectorAll("ul li").length;
-const timeline = () => host!.querySelector("[role='group'][aria-label]");
+const timeline = () => host!.querySelector(`[role='group'][aria-label="${t.table}"]`);
 const click = async (label: string) => { await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); };
 const set = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -48,7 +48,7 @@ describe("ActionLogPage", () => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     await act(async () => { root!.render(h(ActionLogPage)); });
-    expect(host.querySelector("[role='group'][aria-label]")).toBeNull();
+    expect(host.querySelector(`[role='group'][aria-label="${t.table}"]`)).toBeNull();
     expect(host.querySelector("[aria-busy='true']")).not.toBeNull();
   });
 
@@ -76,13 +76,13 @@ describe("ActionLogPage", () => {
   });
 
   it("ime izvršitelja je u retku, filteri sužavaju, a očisti vraća sve", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Ogledna" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
-    expect(text()).toContain("Ana Ogledna (administrator fakulteta)");
+    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Željka Ogledna" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
+    expect(text()).toContain("Željka Ogledna (administrator fakulteta)");
     expect(rowsCount()).toBe(2);
     await click(t.roleChoices.operator);
     expect(rowsCount()).toBe(1);
     await click(t.filterAll);
-    await set(field(t.filterName), "izmisljena");
+    await set(field(t.filterName), "zeljka");
     expect(rowsCount()).toBe(1);
     await set(field(t.filterName), "nitko");
     expect(text()).toContain(t.noMatchTitle);
