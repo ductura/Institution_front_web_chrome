@@ -47,6 +47,15 @@ const onlyText = blocks.slice(0, 1);
 const textReceipt = { ...receipt, acceptedIds: [blocks[0]!.id] };
 
 describe("Studio import", () => {
+  for (const v5 of [false, true]) it("keeps list items and quotes as such in v" + (v5 ? 5 : 4), () => {
+    const e = sheet(v5);
+    const styled = [{ ...blocks[0]!, data: { format: "ductura-tekst-1", paragraphs: [
+      { style: "li", text: "Prva" }, { style: "li", text: "Druga" }, { style: "blockquote", text: "Navod" }, { style: "p", text: "Red" }, { style: "code", text: "Nepoznato" }] } }];
+    expect(insertStudio(e, captureStudioTarget(e), "end", styled, textReceipt).ok).toBe(true);
+    const saved = (v5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(e.getJSON());
+    if (!saved.ok) throw Error(JSON.stringify(saved.errors));
+    expect(saved.doc.nodes.slice(-6).map((n) => n.type)).toEqual(["paragraph", "bulletItem", "bulletItem", "quote", "paragraph", "paragraph"]);
+  });
   for (const v5 of [false, true]) it("persists six kinds, keeps source and undoes as one in v" + (v5 ? 5 : 4), () => {
     const e = sheet(v5);
     e.commands.setTextSelection(e.state.doc.firstChild!.nodeSize + 7);

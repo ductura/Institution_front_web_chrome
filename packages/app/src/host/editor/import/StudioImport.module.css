@@ -17,4 +17,8 @@
   .row label { padding-inline-end: 100px; }
   .row summary { position: absolute; inset-inline-end: 4px; top: 4px; margin: 0; }
 }
+.row .ai { margin-inline-start: 32px; }
+.row .ai summary { position: static; font-size: 0.875rem; }
+.form .ai details, .form .ai summary { margin-inline-start: 0; }
+.form .ai pre { max-height: 30dvh; overflow: auto; }
 .form legend span { color: var(--ink-3); font-weight: 400; white-space: nowrap; }
