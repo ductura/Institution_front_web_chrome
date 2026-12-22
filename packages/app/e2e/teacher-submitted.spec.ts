@@ -45,7 +45,7 @@ test("a teacher reads a new submitted work, notes a passage and concludes the re
   // An earlier submission is read only when it is compared.
   await page.getByRole("dialog").getByRole("button", { name: "Gotovo" }).click();
   expect(saved.versionsRead).toEqual([]);
-  await page.locator('[data-act="compare"]:visible, [data-act="view:compare"]:visible').first().click();
+  await page.locator('[data-act="view:diff"]:visible').first().click();
   await expect(work.locator("ins").first()).toBeVisible();
   expect(saved.versionsRead).toEqual([EARLIER]);
   expect(errors).toEqual([]);
