@@ -107,11 +107,13 @@
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
+// ARH-D3: institution.legal-addendum-proposals.get, institution.legal-addendum-decision.post from Institution_server 2feb76cc9 (API 1.424.0).
 // ZEL-WEB-IZVADAK-1430: work.milestones.approve.post, work.milestones.request-revision.post, teacher.exercise-rubric-publication.put, teacher.assessment-publication.post, teacher.assessment-publications.post, teacher.comments-publish.post, teacher.work-grade.put, teacher.defence.post, teacher.work-conclusion-draft.put, teacher.work-conclusion-packages.post, institution.operator-actions.get, ops.operator-actions.get from Institution_server 4bec7dca (API 1.430.0). The new request fields are optional and no caller sends them yet.
 // work.changes-since-review-structured.get (columnWidths, API 1.431.0) and teacher.work.submission-version.get (documentKind, workKind, API 1.432.0) from Institution_server 58eaf108. All three answer fields are optional and nothing shows them yet.
 // teacher.work-grade.put and teacher.work-rubric-mark-for-submission.put (requestKey), institution.admin-actions.page.get, institution.operator-actions.get and ops.operator-actions.get (description of the answer) from Institution_server 08f0bf2f (API 1.433.0). requestKey is optional and no caller sends it yet.
 // institution.admin-actions-second.page.get, institution.operator-actions-second.get, ops.operator-actions-second.get (every kind of action the log holds, new) from Institution_server 08f0bf2f (API 1.433.0). No page reads them yet.
 // Faza 3: work.review-second.post from Institution_server 7e5e10678 (API 1.430.0).
+// ARH-C1: teacher.work-rubric-mark-for-draft.put from Institution_server 08f0bf2f (API 1.433.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -5985,5 +5987,26 @@ export type MigrationOperations = {
     body: { "reviewedRevision": number };
     success: { status: 200; body: { "reviewedRevision": number; "reviewedAt": string }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "conflict" | "unavailable" | "forbidden";
+  };
+  "institution.legal-addendum-proposals.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "proposals": ({ "id": string; "institutionId": string; "institutionSlug": string; "institutionName": string | null; "language": "hr" | "en"; "version": number; "content": string; "contentSha256": string; "proposedAt": string; "effectiveAt": string; "ownProposal": boolean })[]; "unreadable": ({ "id": string; "institutionId": string | null; "institutionSlug": string | null; "institutionName": string | null; "ownProposal": boolean | null })[]; "truncated": boolean }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
+  };
+  "institution.legal-addendum-decision.post": {
+    params: { "id": string };
+    query: undefined;
+    body: { "approve": boolean };
+    success: { status: 200; body: { "id": string; "status": "approved" | "rejected"; "inForceAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "unavailable";
+  };
+  "teacher.work-rubric-mark-for-draft.put": {
+    params: { "documentId": string; "criterionId": string };
+    query: undefined;
+    body: { "level": 0 | 1 | 2 | null; "note": string | null };
+    success: { status: 200; body: { "criterionId": string; "level": 0 | 1 | 2 | null; "note": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "conflict" | "invalid_input" | "unavailable" | "forbidden";
   };
 };

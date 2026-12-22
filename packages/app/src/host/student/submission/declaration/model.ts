@@ -105,7 +105,7 @@ export function entryLabel(entry: ChatEntry): string {
  * Where the confirmation stands: `saved` only once the server holds it (step-ports.ts); `reopened`
  * when the server dropped a held confirmation because the declaration changed.
  */
-export type ConfirmState = "none" | "sending" | "saved" | "reopened" | "conflict" | "stale" | "refused" | "technical";
+export type ConfirmState = "none" | "sending" | "saved" | "reopened" | "conflict" | "stale" | "refused" | "technical" | "unconfirmed";
 
 /** An optional declaration needs no confirmation, but a voluntary write must finish first. */
 export function canProceed(view: StepView, confirm: ConfirmState, optional = false): boolean {
@@ -127,6 +127,7 @@ export function confirmLine(confirm: ConfirmState): { readonly role: "status" | 
     case "conflict": return { role: "alert", text: t.conflict };
     case "stale": return { role: "alert", text: t.stale };
     case "refused": return { role: "alert", text: t.confirmRefused };
+    case "unconfirmed": return { role: "alert", text: t.confirmUnconfirmed };
     case "technical": return { role: "alert", text: t.confirmTechnical };
   }
 }

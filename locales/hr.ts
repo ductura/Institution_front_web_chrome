@@ -96,6 +96,7 @@ export const hr = {
       operatorTools: "Alati",
       operatorSettings: "Postavke",
       editorRepair: "Lektin popravak",
+      legalAddendumProposals: "Pravni dodaci",
       operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },

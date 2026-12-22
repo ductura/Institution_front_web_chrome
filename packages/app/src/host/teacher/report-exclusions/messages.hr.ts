@@ -57,4 +57,5 @@ export const exclusionText = {
   conflict: "Stavka je u međuvremenu već promijenjena. Osvježeno je stanje.",
   invalid: "Poslužitelj je odbio unos. Provjerite stavku i objašnjenje.",
   failed: "Radnja nije uspjela. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li promjena spremljena na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
 } as const;

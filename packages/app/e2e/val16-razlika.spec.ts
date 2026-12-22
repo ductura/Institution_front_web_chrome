@@ -229,6 +229,11 @@ async function mentorPanel(page: Page, w: World, width = 1250) {
 const studentTopic = (page: Page) => page.getByRole("region", { name: ts.title }).filter({ has: page.getByTestId("topic-state") });
 const mentorTopic = (page: Page) => page.getByRole("region", { name: tm.title });
 const card = (page: Page, title: string) => page.getByRole("region", { name: title });
+/** A confirmation stands in the middle of the window, whatever panel it was opened from. */
+const expectCentred = (dialog: ReturnType<Page["getByRole"]>) => expect.poll(() => dialog.evaluate((el) => {
+  const { left, right, top, bottom } = el.getBoundingClientRect();
+  return Math.max(Math.abs(left - (innerWidth - right)), Math.abs(top - (innerHeight - bottom)));
+})).toBeLessThanOrEqual(2);
 
 test("the whole flow of a thesis: topic, stage, forms and consent, committee, defense, and another's work", async ({ page }, info) => {
   // Eleven page loads of the real host, both roles, two widths and two themes: longer than the default 30 s.
@@ -259,6 +264,14 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision"))).toEqual([]);
   await decide.getByLabel(tm.commentLabel).fill("Ogledni komentar: suziti temu.");
   await decide.getByRole("button", { name: tm.returnForRework }).click();
+  // The decision is confirmed first: cancelling sends nothing and keeps the comment.
+  const returning = page.getByRole("dialog", { name: tm.returnTitle });
+  await expectCentred(returning);
+  await returning.getByRole("button", { name: tm.cancel }).click();
+  expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision"))).toEqual([]);
+  await expect(decide.getByLabel(tm.commentLabel)).toHaveValue("Ogledni komentar: suziti temu.");
+  await decide.getByRole("button", { name: tm.returnForRework }).click();
+  await returning.getByRole("button", { name: tm.returnConfirm }).click();
   await expect(decide.getByText(tm.states.returned).first()).toBeVisible();
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision")).map((s) => s.body))
     .toEqual([{ version: 1, decision: "returned", comment: "Ogledni komentar: suziti temu." }]);
@@ -274,6 +287,7 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   // 4. The mentor approves; the student's form is locked.
   await mentorPanel(page, w);
   await mentorTopic(page).getByRole("button", { name: tm.approve }).click();
+  await page.getByRole("dialog", { name: tm.approveTitle }).getByRole("button", { name: tm.approveConfirm }).click();
   await expect(mentorTopic(page).getByText(tm.states.approved).first()).toBeVisible();
   await studentPanel(page, w);
   await expect(studentTopic(page).getByTestId("topic-approved")).toHaveText(ts.approvedLocked);
@@ -304,6 +318,11 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   const mForms = card(page, tf.title);
   await mForms.getByLabel(tf.consentComment).fill("Ogledni komentar uz suglasnost.");
   await mForms.getByRole("button", { name: tf.give }).click();
+  await expect(mForms.getByTestId("consent")).toContainText(tf.consentStates.given);
+  await mForms.getByRole("button", { name: tf.withdraw }).click();
+  const withdrawing = page.getByRole("dialog", { name: tf.withdrawTitle });
+  await expectCentred(withdrawing);
+  await withdrawing.getByRole("button", { name: tf.cancel }).click();
   await expect(mForms.getByTestId("consent")).toContainText(tf.consentStates.given);
   await studentPanel(page, w);
   await expect(card(page, tf.title).getByTestId("consent")).toContainText(tf.consentStates.given);

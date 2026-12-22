@@ -80,10 +80,12 @@ export const HELD_KEYS: readonly string[] = [
   "view.page_size", "teacher.review_start", "teacher.submission_notify",
 ];
 /**
- * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, editor,
- * sound, quiet hours, push and privacy keys, which neither the server nor the web applies yet; the request limits,
- * which the server takes from its environment and not from here; the network engineer's own view, which the server
- * marks as not in use and no operator screen reads.
+ * Families held as a whole: the per-kind e-mail switches for the same reason; the appearance, accessibility, sound,
+ * quiet hours, push and privacy keys, which neither the server nor the web applies yet; the editor's keys, of which
+ * only the line width and the reading rate are applied, and those are set in the editor's own reading settings. The
+ * request limits are held by decision, not for lack of effect: the server reads the stored values, and its
+ * environment only caps them. The network engineer's own view is held as well: the server marks
+ * it as not in use and no operator screen reads it.
  */
 const HELD_PREFIXES: readonly string[] = [
   "notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "network.rate_limit_", "operator.",

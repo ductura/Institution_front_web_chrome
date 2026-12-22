@@ -117,7 +117,7 @@ export function OfflineDesk({ person, base, onRetry, deps = browserStartDeps, re
               <ListRows label={t.listLabel} look="card">
                 {works.map((work) => (
                   <ListRow key={work.assignmentId} name={work.title}
-                    meta={[work.course, work.dueAt === null ? null : t.due.replace("{date}", shortDate(work.dueAt))].filter(Boolean).join(" · ")}
+                    meta={[work.course, work.dueAt === null ? null : t.due.replace("{date}", shortDate(work.dueAt))].filter(Boolean).join(", ")}
                     action={<a className="btn" href={appHref(base, `/student/radni-prostor/${encodeURIComponent(work.assignmentId)}`)}
                       aria-label={t.openName.replace("{title}", work.title)}>{t.open}</a>} />
                 ))}

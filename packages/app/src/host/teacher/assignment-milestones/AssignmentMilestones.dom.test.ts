@@ -178,11 +178,12 @@ describe("AssignmentMilestones", () => {
     expect(titles()).toEqual(["Konačna verzija"]);
   });
 
-  it("a failed save keeps the edits and says it was not saved", async () => {
+  it("a save without a sure answer keeps the edits and does not claim it was not saved", async () => {
     const { host } = await mount((id) => (id.endsWith(".get") ? ok({ milestones: [one] }) : bad(503)));
     await click(button(t.remove("Nacrt")));
     await click(button(t.save));
-    expect(host.textContent).toContain(t.failed);
+    expect(host.textContent).toContain(t.unconfirmed);
+    expect(host.textContent).not.toContain(t.failed);
     expect(host.textContent).not.toContain(t.saved);
   });
 });

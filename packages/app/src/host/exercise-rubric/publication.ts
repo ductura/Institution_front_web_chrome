@@ -2,6 +2,7 @@ import type { createApi } from "@/client/api";
 import type { MigrationOperations } from "@/client/migration-contract-types.generated";
 
 import { consultHr } from "../editor/work/consult/messages.hr";
+import { writeOutcome } from "../shared/actions/write-outcome";
 
 type Api = ReturnType<typeof createApi>;
 type Level = { label: string; descriptor: string };
@@ -79,17 +80,18 @@ export async function readTeacherExerciseRubric(call: Api, documentId: string): 
   }
 }
 
-type PublishResult = Failure | { kind: "published" | "conflict" | "invalid" };
+type PublishResult = Failure | { kind: "published" | "conflict" | "invalid" | "unconfirmed" };
 
-export async function publishExerciseRubric(call: Api, documentId: string, input: PublicationInput): Promise<PublishResult> {
+/** `expectedSubmissionId`: the submission the teacher had on screen, null when the work was shown as not submitted (ARH-C1). */
+export async function publishExerciseRubric(call: Api, documentId: string, input: PublicationInput, expectedSubmissionId: string | null): Promise<PublishResult> {
   try {
     const result = await call("teacher.exercise-rubric-publication.put", {
-      params: { documentId }, query: undefined, body: input,
+      params: { documentId }, query: undefined, body: { ...input, expectedSubmissionId },
     });
     if (!result.ok) {
       if (result.status === 409) return { kind: "conflict" };
       if (result.status === 422) return { kind: "invalid" };
-      return failure(result.status);
+      return writeOutcome(result).kind === "unconfirmed" ? { kind: "unconfirmed" } : failure(result.status);
     }
     const body = result.body;
     const agreed = body.rubricVersion === input.rubricVersion && body.feedback === input.feedback
@@ -97,9 +99,9 @@ export async function publishExerciseRubric(call: Api, documentId: string, input
       && input.selectedLevels.every((selection, index) =>
         selection.criterionId === body.selectedLevels[index]?.criterionId && selection.level === body.selectedLevels[index]?.level)
       && typeof body.publishedAt === "string" && Number.isFinite(Date.parse(body.publishedAt));
-    return { kind: agreed ? "published" : "unavailable" };
+    return { kind: agreed ? "published" : "unconfirmed" };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unconfirmed" };
   }
 }
 

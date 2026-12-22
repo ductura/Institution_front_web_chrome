@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { shownFixture } from "../shown-submission.fixture";
+import { shownSubmissionHr as shownText } from "../shown-submission.messages.hr";
+import { assessmentPublicationHr as t } from "./messages.hr";
 import { RubricMarks } from "./RubricMarks";
 import type { Call } from "./port";
 
@@ -30,11 +32,14 @@ describe("AssessmentPublication", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); }); };
-  const mount = async (call: Call) => {
+  const show = async (call: Call, submission: ReturnType<typeof shownFixture>) => {
+    act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission })));
+    await settle();
+  };
+  const mount = async (call: Call, submission = shownFixture()) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(RubricMarks, { documentId: "d1", call, submission: shownFixture() })));
-    await settle();
+    await show(call, submission);
     return host;
   };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
@@ -60,7 +65,7 @@ describe("AssessmentPublication", () => {
     await act(async () => { button("Objavi studentu")!.click(); });
     await settle();
     const post = call.mock.calls.find((c) => c[0] === "teacher.assessment-publication.post")!;
-    expect(post[1]).toMatchObject({ params: { documentId: "d1" }, body: { rubricVersion: 1, selectedLevels: [{ criterionId: "k1", level: 2 }], feedback: "Jasan argument." } });
+    expect(post[1]).toMatchObject({ params: { documentId: "d1" }, body: { rubricVersion: 1, selectedLevels: [{ criterionId: "k1", level: 2 }], feedback: "Jasan argument.", expectedSubmissionId: null } });
     expect(JSON.stringify(post[1])).not.toContain("SAMO-ZA-MENE");
     expect(host.querySelector("[data-testid=objava-stanje]")!.textContent).toMatch(/^Objavljeno 13\.\s*12\.\s*2026/);
     expect(button("Objavi ispravak")).toBeDefined();
@@ -74,7 +79,7 @@ describe("AssessmentPublication", () => {
     await act(async () => { button("Objavi studentu")!.click(); });
     await settle();
     expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("nije potvrđena");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li objava zapisana");
   });
 
   it("a text over the limit is refused with a message and nothing is sent", async () => {
@@ -82,5 +87,45 @@ describe("AssessmentPublication", () => {
     await type(textArea(), "a".repeat(2001));
     expect(host.textContent).toContain("najviše 2000 znakova");
     expect(button("Objavi")!.disabled).toBe(true);
+  });
+
+  const POST = "teacher.assessment-publication.post";
+  const bodies = (call: Call & ReturnType<typeof vi.fn>) => call.mock.calls.filter((c) => c[0] === POST).map((c) => (c[1] as { body: object }).body);
+  const send = async () => {
+    await act(async () => { button("Objavi")!.click(); });
+    await act(async () => { button("Objavi studentu")!.click(); });
+    await settle();
+  };
+
+  it("ARH-C1: a newer submission refuses the publication, keeps the text and is sent only once it was shown", async () => {
+    let refuse = true;
+    const call = client({ [POST]: ({ body }) => refuse ? { ok: false, status: 409, code: "conflict" } : ok({ id: "p1", replaces: null, publishedAt: PUBLISHED_AT, ...(body as object) }) });
+    const newer = async () => ({ kind: "submission", id: "s2", revision: 2 }) as const;
+    const host = await mount(call, shownFixture({ kind: "ready", id: "s1" }, newer));
+    await act(async () => { tick("Struktura: Razina 3").click(); });
+    await type(textArea(), "Jasan argument.");
+    await send();
+    expect(bodies(call)).toMatchObject([{ expectedSubmissionId: "s1" }]);
+    await show(call, shownFixture({ kind: "other", id: "s2" }, newer));
+    expect(host.textContent).toContain(shownText.new);
+    expect(textArea().value).toBe("Jasan argument.");
+    expect(tick("Struktura: Razina 3").checked).toBe(true);
+    expect(button("Objavi")!.disabled).toBe(true);
+    refuse = false;
+    await show(call, shownFixture({ kind: "ready", id: "s2" }));
+    expect(button("Objavi")!.disabled).toBe(true);
+    await act(async () => { button(shownText.useInput)!.click(); });
+    await send();
+    expect(bodies(call)[1]).toMatchObject({ expectedSubmissionId: "s2", feedback: "Jasan argument." });
+    expect(host.querySelector("[data-testid=objava-stanje]")).not.toBeNull();
+  });
+
+  it("ARH-C1: a refusal with the same submission on screen reads as a changed rubric, and the text stays", async () => {
+    const call = client({ [POST]: () => ({ ok: false, status: 409, code: "conflict" }) });
+    const host = await mount(call, shownFixture({ kind: "ready", id: "s1" }));
+    await type(textArea(), "Jasan argument.");
+    await send();
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(t.conflict);
+    expect(textArea().value).toBe("Jasan argument.");
   });
 });

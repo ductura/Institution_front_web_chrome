@@ -61,7 +61,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     setNotice(null);
     const out = await request().catch((): InterviewOutcome<unknown> => ({ kind: "unavailable" }));
     if (out.kind === "ok") { after?.(); setNotice({ scope, text: text.saved }); setAttempt((n) => n + 1); return; }
-    const message = failureMessage(out);
+    // A write without a usable answer may be on the server: the teacher checks before trying again.
+    const message = out.kind === "unavailable" ? text.unconfirmed : failureMessage(out);
     setNotice(message === null ? null : { scope, text: message });
   };
 

@@ -129,7 +129,7 @@ describe("navFor", () => {
   });
 
   // Figma 7. 12.: the operator has a bar of its own; the faculty's pages are not on it. MI-ALATI-WEB adds the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board of the servers' load.
-  it("gives the operator its own flat bar of eleven places, none of them a faculty page", () => {
+  it("gives the operator its own flat bar of twelve places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
@@ -141,6 +141,7 @@ describe("navFor", () => {
       { href: "/operater/alati", label: "Alati" },
       { href: "/operater/postavke", label: "Postavke" },
       { href: "/operater/lektin-popravak", label: "Lektin popravak" },
+      { href: "/operater/pravni-dodaci", label: "Pravni dodaci" },
       { href: "/operater/upute", label: "Upute" },
     ]);
     expect(navFor("operator").some((item) => item.group !== undefined || item.href.startsWith("/ustanova/"))).toBe(false);
@@ -180,6 +181,7 @@ describe("navFor", () => {
       { href: "/operater/alati", label: "Alati", group: "more" },
       { href: "/operater/postavke", label: "Postavke", group: "more" },
       { href: "/operater/lektin-popravak", label: "Lektin popravak", group: "more" },
+      { href: "/operater/pravni-dodaci", label: "Pravni dodaci", group: "more" },
       { href: "/operater/upute", label: "Upute", group: "more" },
     ]);
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/ustanova/"))).toBe(false);

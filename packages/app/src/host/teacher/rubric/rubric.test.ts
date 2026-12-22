@@ -57,7 +57,7 @@ describe("saveRubric (teacher.assignment-rubric.put)", () => {
     expect(await saveRubric(call, "a1", r)).toBe("saved");
     expect(call.mock.calls[0]![0]).toBe("teacher.assignment-rubric.put");
     expect((call.mock.calls[0]![1] as { body: { expectedVersion: number } }).body.expectedVersion).toBe(0);
-    expect(await saveRubric(callOf(() => ok({ version: 1, criteria: [] })), "a1", r)).toBe("failed");
+    expect(await saveRubric(callOf(() => ok({ version: 1, criteria: [] })), "a1", r)).toBe("unconfirmed");
   });
   it("sends nothing without a valid rubric", async () => {
     const call = callOf(() => ok({}));
@@ -70,7 +70,8 @@ describe("saveRubric (teacher.assignment-rubric.put)", () => {
     expect(await saveRubric(callOf(() => ({ ok: false, status: 409 })), "a1", r)).toBe("conflict");
     expect(await saveRubric(callOf(() => ({ ok: false, status: 401 })), "a1", r)).toBe("signedOut");
     expect(await saveRubric(callOf(() => ({ ok: false, status: 404 })), "a1", r)).toBe("failed");
-    expect(await saveRubric(callOf(() => { throw new Error("x"); }), "a1", r)).toBe("failed");
+    expect(await saveRubric(callOf(() => { throw new Error("x"); }), "a1", r)).toBe("unconfirmed");
+    expect(await saveRubric(callOf(() => ({ ok: false, status: 503 })), "a1", r)).toBe("unconfirmed");
   });
 });
 
@@ -102,7 +103,9 @@ describe("rubric reads and replacement", () => {
     expect(await replaceRubric(call, "a1", r, 7)).toEqual({ kind: "saved", version: 8 });
     expect((call.mock.calls[0]![1] as { body: { expectedVersion: number } }).body.expectedVersion).toBe(7);
     expect(await replaceRubric(callOf(() => ({ ok: false, status: 409 })), "a1", r, 7)).toEqual({ kind: "conflict" });
-    expect(await replaceRubric(callOf(() => ok({ version: 8, criteria: [] })), "a1", r, 7)).toEqual({ kind: "failed" });
+    expect(await replaceRubric(callOf(() => ok({ version: 8, criteria: [] })), "a1", r, 7)).toEqual({ kind: "unconfirmed" });
+    expect(await replaceRubric(callOf(() => ({ ok: false, status: 503 })), "a1", r, 7)).toEqual({ kind: "unconfirmed" });
+    expect(await replaceRubric(callOf(() => ({ ok: false, status: 429 })), "a1", r, 7)).toEqual({ kind: "failed" });
     expect(await replaceRubric(call, "a1", [], 7)).toEqual({ kind: "none" });
   });
   it("lists the other assignments of the teacher's courses only", async () => {

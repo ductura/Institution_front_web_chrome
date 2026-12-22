@@ -41,11 +41,11 @@ describe("saveDue", () => {
     expect(r).toMatchObject({ kind: "saved", milestone: { id: ID, dueAt: "2026-12-20T22:59:00.000Z" } });
     expect(call.mock.calls[0]![0]).toBe("work.milestones.patch");
   });
-  it("an answer naming another milestone is a failure", async () => {
+  it("an answer naming another milestone leaves the outcome unconfirmed", async () => {
     const r = await saveDue(client({ "work.milestones.patch": () => changed("11111111-1111-4111-8111-111111111111") }), "d1", ID, "2026-12-20T22:59:00.000Z");
-    expect(r).toEqual({ kind: "failed" });
+    expect(r).toEqual({ kind: "unconfirmed" });
   });
-  it.each([[401, "signedOut"], [403, "forbidden"], [404, "gone"], [409, "conflict"], [422, "invalid"], [503, "failed"]])("status %i is %s", async (status, kind) => {
+  it.each([[401, "signedOut"], [403, "forbidden"], [404, "gone"], [409, "conflict"], [422, "invalid"], [503, "unconfirmed"], [0, "unconfirmed"], [429, "failed"]])("status %i is %s", async (status, kind) => {
     expect(await saveDue(client({ "work.milestones.patch": () => bad(status) }), "d1", ID, "2026-12-20T22:59:00.000Z")).toEqual({ kind });
   });
 });

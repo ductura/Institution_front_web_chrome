@@ -55,6 +55,9 @@ export const assignmentFormHr = {
       declaration: "Pravilo o izjavi nije spremljeno na poslužitelju. Zadatak je objavljen; pravilo postavite na stranici zadatka.",
       declarationMandatory: "Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti. Zadatak je objavljen, a izjava ostaje obavezna.",
       late: "Zabrana predaje nakon roka nije spremljena na poslužitelju. Zadatak je objavljen, a predaja nakon roka zasad je dopuštena.",
+      withdrawalUnconfirmed: "Zadatak je objavljen, ali nije potvrđeno je li pravilo o povlačenju spremljeno na poslužitelju. Provjerite ga na stranici zadatka.",
+      declarationUnconfirmed: "Zadatak je objavljen, ali nije potvrđeno je li pravilo o izjavi spremljeno na poslužitelju. Provjerite ga na stranici zadatka.",
+      lateUnconfirmed: "Zadatak je objavljen, ali nije potvrđeno je li zabrana predaje nakon roka spremljena na poslužitelju. Provjerite je na stranici zadatka.",
     },
     live: {
       heading: "Pravila predaje",
@@ -67,6 +70,7 @@ export const assignmentFormHr = {
       declarationMandatory: "Vaša ustanova ima objavljen obrazac izjave, pa je izjava obavezna i ne može se isključiti.",
       othersSaved: "Ostale su izmjene spremljene na poslužitelju.",
       othersNotSaved: "Ostale izmjene nisu spremljene na poslužitelju. Pokušajte ponovno.",
+      unconfirmed: "Nije potvrđeno jesu li pravila predaje spremljena na poslužitelju. Provjerite stanje prije nego što pokušate ponovno.",
       unchanged: "Nema izmjena za spremanje.",
       confirmTitle: "Promjena pravila predaje",
       confirmBody: "Ova izmjena mijenja pravila koja su studenti već vidjeli.",
@@ -150,6 +154,7 @@ export const declarationQuestionHr = {
     signedOut: "Pitanje uz izjavu nije spremljeno na poslužitelju jer je prijava istekla. Prijavite se i dodajte ga na stranici za uređivanje zadatka.",
     invalid: "Pitanje uz izjavu nije spremljeno na poslužitelju jer ga poslužitelj nije prihvatio. Izmijenite ga na stranici za uređivanje zadatka.",
     failed: "Zadatak je objavljen, ali pitanje uz izjavu nije spremljeno na poslužitelju. Dodajte ga na stranici za uređivanje zadatka.",
+    unconfirmed: "Zadatak je objavljen, ali nije potvrđeno je li pitanje uz izjavu spremljeno na poslužitelju. Provjerite ga na stranici za uređivanje zadatka.",
   },
   live: {
     loading: "Učitavanje pitanja uz izjavu…",
@@ -158,6 +163,7 @@ export const declarationQuestionHr = {
     save: "Spremi pitanje uz izjavu",
     saved: "Pitanje uz izjavu je spremljeno na poslužitelju.",
     notSaved: "Pitanje uz izjavu nije spremljeno na poslužitelju. Pokušajte ponovno.",
+    unconfirmed: "Nije potvrđeno je li pitanje uz izjavu spremljeno na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
     invalid: "Poslužitelj nije prihvatio pitanje. Provjerite tekst i pokušajte ponovno.",
   },
 } as const;
@@ -180,6 +186,7 @@ export const templateFieldHr = {
   reviewOff: "Bez predloška",
   failed: {
     failed: "Predložak nije uključen na zadatak. Zadatak je objavljen; predložak možete uključiti kasnije.",
+    unconfirmed: "Zadatak je objavljen, ali nije potvrđeno je li predložak uključen. Provjerite ga na stranici zadatka.",
     conflict: "Predložak nije uključen jer je poslužitelj već promijenio zadatak. Zadatak je objavljen.",
     signedOut: "Predložak nije uključen jer ste odjavljeni. Zadatak je objavljen.",
   },

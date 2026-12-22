@@ -111,6 +111,8 @@
 /* "Proširi sve" is calm text here; the grey hover box would stay on after a tap. */
 .groups [data-expand-all]:hover { background: none; text-decoration: underline; text-underline-offset: 0.25em; }
 .appoint { display: flex; flex-wrap: wrap; gap: 0 28px; }
+/* Stands under the select as far as the dialog's other lines; the empty live region takes no space. */
+.pickerState:not(:empty) { margin-block-start: var(--space-3); }
 .takeover {
   display: grid;
   grid-template-columns: minmax(0, 26rem) auto;
