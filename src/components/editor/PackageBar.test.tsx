@@ -37,7 +37,7 @@ describe("the student package's status bar", () => {
   });
   it("says a read only work in the bar itself", () => {
     const locked = renderToStaticMarkup(<StatusBar save={null} readOnly length={{ words: 3, range: null }} zoom={<b>Z</b>} />);
-    expect(locked).toMatch(/samo za čitanje/i);
+    expect(locked).toContain("Rad je predan, tekst je zaključan");
     expect(locked).not.toContain("data-status-details");
   });  it("names the faculty profile when the data has one, else only Lekta", () => {
     const withProfile = renderToStaticMarkup(<StatusBar save={null} length={{ words: 3, range: null }} zoom={<b>Z</b>} profile="FPZG" />);

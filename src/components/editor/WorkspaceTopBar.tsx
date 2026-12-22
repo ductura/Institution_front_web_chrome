@@ -123,7 +123,7 @@ export function WorkspaceRoleButton({ target, label, title, pressed, disabled, o
   return (
     <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
       data-mentor-switch={target === "mentor" ? "" : undefined} data-student-switch={target === "student" ? "" : undefined}
-      title={title} aria-label={target === "mentor" ? mentorViewHr.off : label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      title={title} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       <Icon name="eye" /><span>{label}</span>
     </button>
   );

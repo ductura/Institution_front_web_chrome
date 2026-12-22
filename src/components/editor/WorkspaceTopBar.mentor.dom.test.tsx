@@ -89,7 +89,7 @@ it("limits the preview to the submitted revision and clears it when the revision
 
 it("names the eye as the sample does while its word stays Mentor", () => {
   act(() => root.render(bar()));
-  expect(toggle().getAttribute("aria-label")).toBe("Prikaz mentora");
+  expect(toggle().getAttribute("aria-label")).toBe("Mentor");
   expect(toggle().textContent).toBe("Mentor");
 });
 

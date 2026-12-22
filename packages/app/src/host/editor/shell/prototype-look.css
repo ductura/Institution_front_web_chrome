@@ -473,6 +473,11 @@
   :root[data-editor-look] [data-above-sheet] button[data-side-toggle="left"][data-work-toggle] { inline-size: 34px; margin-inline-start: 0; }
 }
 :root[data-editor-look] [data-above-sheet] button[data-side-toggle][data-work-toggle][aria-expanded="true"]:not(:hover) { color: var(--ink-2); }
+/* Phone: the sample's menu glyph stands 22.5 px from the edge and the logo starts at 42 px. The button keeps 44 px of height and
+   ends where the logo begins, so a touch on the logo never opens the contents. */
+@media (max-width: 760px) {
+  :root[data-editor-look] [data-editor-chrome] button[data-side-toggle="left"][data-work-toggle] { inline-size: 42px; min-inline-size: 42px; padding-inline: 2px 0; }
+}
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle] > svg { display: none; }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;

@@ -272,7 +272,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     // ED-CIJELI: the row's own tools fold as well (the prototype's fit() takes every `.tb[data-tid]` of #tools).
     // A folded one stays in the page, out of sight, so Više can still open it.
     const rowTools = row ? [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)] : [];
-    for (const tool of rowTools) tool.toggleAttribute("data-folded", foldRow && (folded.includes(rowToolKey(tool)) || (always && ALWAYS_MORE_ROW(rowToolKey(tool)))));
+    for (const tool of rowTools) tool.toggleAttribute("data-folded", foldRow && (folded.includes(rowToolKey(tool)) || (always && !tool.hasAttribute("data-reading-tool") && ALWAYS_MORE_ROW(rowToolKey(tool)))));
     if (row && wrap.current) hideLoneSeparators(row, wrap.current);
     // Use the width already laid out on the first pass. The initial resize
     // notification then checks the result without unfolding every tool.

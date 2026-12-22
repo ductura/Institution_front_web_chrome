@@ -5,6 +5,7 @@
 // band. Invented assignment, invented server; the range comes from student.assignment-requirements.get.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -68,6 +69,7 @@ async function open(page: Page, range: Range | (() => Range)) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   await expect(bar(page)).toContainText(/\d+ riječ/);
   return editor;
 }
@@ -135,7 +137,9 @@ test("without a range the bar shows no fact and the region stays silent", async 
   await open(page, null);
   await typeAtEnd(page, " jedan dva tri");
   await scopeSilent(page, "granic");
-  await scopeSilent(page, "opsega");
+  // The window's own note says "Procjena opsega"; what must be missing is the fact about a range.
+  await scopeSilent(page, "unutar opsega");
+  await expect(bar(page)).not.toContainText("opsega");
   await expect(said(page)).toHaveText("");
 });
 

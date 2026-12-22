@@ -53,7 +53,7 @@ async function open(page: Page) {
   return editor;
 }
 
-const more = (page: Page) => page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true });
+const more = (page: Page) => page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true });
 
 for (const width of [1440, 400]) {
   test.describe(`Esc at ${width} px`, () => {
