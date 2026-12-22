@@ -343,6 +343,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
     const leave = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], [role=dialog], [role=menu]")) {
+        event.preventDefault();
         setReading(false);
         setMentorView(false);
       }

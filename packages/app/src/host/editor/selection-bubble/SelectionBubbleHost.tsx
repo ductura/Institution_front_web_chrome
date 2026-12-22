@@ -16,6 +16,7 @@ import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
 import { cssZoomOf } from "@ductura/ui";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
@@ -84,7 +85,6 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
       setMarkerOpen(false);
       setMoreOpen(false);
     };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") hide(); };
     // ED-ODABIR-KRATKI: nothing while a mouse button or a finger is still dragging the selection; it comes on release.
     const press = (event: PointerEvent) => {
       if (event.target instanceof Node && box.current?.contains(event.target)) return;
@@ -101,7 +101,6 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     document.addEventListener("scroll", hide, true);
     document.addEventListener("contextmenu", hide, true);
     window.addEventListener("resize", hide);
-    document.addEventListener("keydown", key);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("pointerdown", press, true);
@@ -113,9 +112,12 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
       document.removeEventListener("scroll", hide, true);
       document.removeEventListener("contextmenu", hide, true);
       window.removeEventListener("resize", hide);
-      document.removeEventListener("keydown", key);
     };
   }, [editor, update, delay]);
+  // One Esc per layer, innermost first (the colour grid and "Više" sit on the bubble, the bubble on the sheet).
+  useEscLayer(shown !== null, () => { setShown(null); setMarkerOpen(false); setMoreOpen(false); });
+  useEscLayer(markerOpen, () => setMarkerOpen(false));
+  useEscLayer(moreOpen, () => setMoreOpen(false));
 
   // Placed once its width is known, as in the prototype.
   useLayoutEffect(() => {

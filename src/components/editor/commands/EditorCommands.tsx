@@ -11,6 +11,7 @@ import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
 import { FindReplaceDialog } from "../find-replace/FindReplaceDialog";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
+import { addEscFinal } from "../esc-layers";
 import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
@@ -91,6 +92,16 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   useDialogRequest("palette", () => setDialog("palette"), !!editor);
   useDialogRequest("shortcuts", () => setDialog(requestShortcutList() ? null : "shortcuts"), !!editor);
 
+  // Final Esc step, as in the sample paper: nothing open and nobody took the key, so leave the sheet.
+  useEffect(() => {
+    if (!editor) return undefined;
+    return addEscFinal(() => {
+      if (editor.isDestroyed || !editor.view.hasFocus()) return false;
+      (editor.view.dom as HTMLElement).blur();
+      return true;
+    });
+  }, [editor]);
+
   const [findDialog, setFindDialog] = useState(false);
   useDialogRequest("findReplace", () => setFindDialog(true), !!editor);
 
@@ -107,7 +118,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   return (
     <>
       <div className={styles.row} ref={toolbar} onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
+        if (event.key === "Escape" && !event.defaultPrevented) { editor?.view.focus(); event.preventDefault(); }
       }}>
         <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>
           {typeof children === "function" ? children(commandTrigger, openPalette) : children}

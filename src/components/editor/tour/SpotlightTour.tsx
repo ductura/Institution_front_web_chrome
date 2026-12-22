@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useEscLayer } from "../esc-layers";
 import styles from "./SpotlightTour.module.css";
 
 export type TourStep = { section: string; title: string; text: string; target: string };
@@ -66,6 +67,7 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
   }, []);
   useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus(); }, [index]);
 
+  useEscLayer(true, () => onClose("dismiss"));
   const last = index === steps.length - 1;
   const next = () => (last ? onClose("finish") : setIndex((i) => i + 1));
   const back = () => setIndex((i) => Math.max(0, i - 1));
