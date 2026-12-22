@@ -2,6 +2,7 @@
 // assignment yet. student.assignments.get lists only courses that have a task, so "Moji kolegiji" and the home
 // merge this list in by course id. The read never throws and never breaks a page: a failure is null and the
 // pages stay as they were, built from the tasks alone.
+import type { ApiCall } from "../../shared/api-call";
 import type { Group } from "./model";
 
 export type Semester = "winter" | "summer" | "full_year";
@@ -9,10 +10,7 @@ export type Semester = "winter" | "summer" | "full_year";
 export type Enrollment = { courseId: string; courseName: string; academicYear: string; group: Group | null; enrolledAt: string; semester?: Semester | null; ects?: number | null };
 
 /** What the read needs of createApi(): one route, its answers only. */
-export type EnrollmentsCall = (
-  id: "student.enrollments.get",
-  input: { params: undefined; query: undefined; body: undefined },
-) => Promise<{ ok: true; status: 200; body: { enrollments: Enrollment[] } } | { ok: false; status: number }>;
+export type EnrollmentsCall = ApiCall<"student.enrollments.get">;
 
 /** `getCall` is a function so that creating the client is inside the guard too. The enrolments, or null when the read failed or its answer is not a list (the caller then keeps the task-only courses). */
 export async function readEnrollments(getCall: () => EnrollmentsCall): Promise<readonly Enrollment[] | null> {

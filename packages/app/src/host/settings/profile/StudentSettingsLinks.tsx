@@ -6,6 +6,7 @@ export function StudentSettingsLinks() {
   const { app: { profile: p }, locale } = useLocale();
   const links = [
     ["regija", p.region.heading], ["prikazi", p.views.heading],
+    ["kalendar", locale === "en" ? "Calendar link" : "Veza za kalendar"],
     ["precaci", p.shortcuts.heading], ["izgled", p.display.heading],
     ["ime", p.name.heading], ["profil", locale === "en" ? "Status and photo" : "Stanje i slika"],
     ["potvrda", locale === "en" ? "Two-factor authentication" : "Dvostruka potvrda"],

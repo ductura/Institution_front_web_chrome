@@ -272,6 +272,74 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
+// Reload the same assignment through the in_progress route without making
+// edits. Selection changes exercise the ninth control without mutating text.
+test.describe("Mobile dock after Start and on return", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const width of [320, 360, 390]) {
+    test(`${width}: the same tools occupy the same targets after reopening`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height: 780 });
+      const calls = await institution(page, "not_started");
+      const start = page.getByRole("button", { name: `Započni rad: ${TITLE}`, exact: true });
+      const editor = page.locator('.editor-surface .ProseMirror[contenteditable="true"]').first();
+      const dock = page.locator('[data-student-dock=""]');
+      const inspect = async () => {
+        await expect(editor).toContainText(PARAGRAPH, { timeout: 20_000 });
+        await skipGuide(page);
+        await expect(start).toHaveCount(0);
+        await editor.focus();
+        await page.keyboard.press("Control+End");
+        const controls = dock.locator("button, select");
+        const read = async (count: number) => {
+          await expect(controls).toHaveCount(count);
+          await expect(dock).toBeInViewport({ ratio: 0.99 });
+          await settle(page);
+          const items = await controls.evaluateAll(nodes => nodes.map(node => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const name = node.getAttribute("aria-label") ?? node.textContent?.trim();
+            const disabled = node.matches(":disabled");
+            const hit = node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+            return { name, kind: node.tagName, disabled, hit, x, y, width, height };
+          }));
+          let right = 0;
+          for (const item of items) {
+            expect(item.x, item.name).toBeGreaterThanOrEqual(right - 0.1);
+            expect(item.width, item.name).toBeGreaterThanOrEqual(34);
+            expect(item.height, item.name).toBeGreaterThanOrEqual(44);
+            if (!item.disabled) expect(item.hit, item.name).toBe(true);
+            right = item.x + item.width;
+          }
+          expect(right).toBeLessThanOrEqual(width + 0.1);
+          return items;
+        };
+        const typing = await read(8);
+        const actions = ["Poništi", "Podebljano", "Stil odlomka", "Umetni navod", "Umetni", "Pitanje mentoru"];
+        const tail = ["Svi alati", "Spusti tipkovnicu"];
+        expect(typing.map(item => item.name)).toEqual([...actions, ...tail]);
+        await page.keyboard.press("Shift+ArrowLeft");
+        const selected = await read(9);
+        expect(selected.map(item => item.name)).toEqual([...actions, "Mentor", ...tail]);
+        await dock.getByRole("button", { name: "Spusti tipkovnicu" }).tap();
+        await expect(editor).not.toBeFocused();
+        const navigation = await read(5);
+        expect(navigation.map(item => item.name)).toEqual(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
+        await expect(editor).toContainText(PARAGRAPH);
+        return { typing, selected, navigation };
+      };
+
+      await page.goto(PATH);
+      await expect(start).toBeVisible({ timeout: 20_000 });
+      await expect(editor).toHaveCount(0);
+      await start.tap();
+      const fresh = await inspect();
+      await page.reload();
+      expect(await inspect()).toEqual(fresh);
+      expect(calls.writes.filter(call => call === `POST /api/v1/assignments/${ID}/start`)).toHaveLength(1);
+    });
+  }
+});
+
 for (const width of [1440, 320]) {
   const phone = width === 320;
   test.describe(`submitted at ${width} px`, () => {

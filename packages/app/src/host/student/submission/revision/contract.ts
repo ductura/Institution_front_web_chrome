@@ -3,13 +3,11 @@
 // contract's answer schema. The notification's `targetId` is the assignment, as the shell's
 // notifications read it (`/student/radni-prostor/{targetId}`). Pages are ordered newest first;
 // a rejected call reads as "unknown", and the steps then show no revision block at all.
+import type { ApiCall } from "../../../shared/api-call";
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
 
-export type RevisionCall = (
-  id: "notifications.returned-for-revision.list.get",
-  input: { readonly params?: undefined; readonly query?: Readonly<Record<string, string>>; readonly body?: undefined },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type RevisionCall = ApiCall<"notifications.returned-for-revision.list.get">;
 
 export type RevisionRequest = {
   readonly id: string;
@@ -39,7 +37,7 @@ async function readPages(call: RevisionCall, collect: (rows: Raw[]) => boolean):
   try {
     do {
       const result = await call("notifications.returned-for-revision.list.get", {
-        params: undefined, query: before === null ? undefined : { before }, body: undefined,
+        params: undefined, query: before === null ? {} : { before }, body: undefined,
       });
       if (!result.ok) return result.status === 401 ? "session-expired" : "nepoznato";
       if (result.status !== 200 || !matchesSchema(PAGE, result.body)) return "nepoznato";

@@ -37,7 +37,7 @@ describe("PR-19: the puno student submits T1 on the fake server", () => {
 
   it("shows a pending decision for the latest attempt even if its document revision is unchanged", () => {
     const s = generatedServer("puno");
-    const submit = () => body(s.answer("student", "POST", "/api/v1/submission/v2", SENT)).receipt.payload;
+    const submit = () => body(s.answer("student", "POST", "/api/v1/submission/v3", SENT)).receipt.payload;
     const first = submit();
     expect(answered(s.answer("student", "POST", paths.withdrawal, "{}")).status).toBe(200);
     const latest = submit();
@@ -49,9 +49,9 @@ describe("PR-19: the puno student submits T1 on the fake server", () => {
 
   it("a submission is signed for what was sent, then read back, withdrawn and listed in the history", () => {
     const s = generatedServer("puno");
-    const submitted = s.answer("student", "POST", "/api/v1/submission/v2", SENT);
+    const submitted = s.answer("student", "POST", "/api/v1/submission/v3", SENT);
     expect(answered(submitted).status).toBe(200);
-    fits("submission.submit-second.post", submitted);
+    fits("submission.submit-third.post", submitted);
     const receipt = body(submitted).receipt;
     expect(receipt.payload).toMatchObject({ assignmentId: T1, documentId: DOKUMENT_T1, revision: REVIZIJA_T1, afterDeadline: false });
     expect(receipt.payload.requestedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
@@ -59,7 +59,7 @@ describe("PR-19: the puno student submits T1 on the fake server", () => {
     expect(body(s.answer("student", "GET", paths.declaration))).toMatchObject({ state: "bound", submitted: true });
     expect(body(s.answer("student", "GET", paths.withdrawal))).toEqual({ withdrawable: true, receipts: [] });
     // A second press is the server's already_requested for the revision it holds.
-    expect(body(s.answer("student", "POST", "/api/v1/submission/v2", SENT))).toEqual({ status: "already_requested", revision: REVIZIJA_T1 });
+    expect(body(s.answer("student", "POST", "/api/v1/submission/v3", SENT))).toEqual({ status: "already_requested", revision: REVIZIJA_T1 });
 
     const withdrawn = s.answer("student", "POST", paths.withdrawal, "{}");
     fits("student.submission-withdrawal.post", withdrawn);
@@ -85,7 +85,7 @@ describe("PR-19: the puno student submits T1 on the fake server", () => {
     };
     for (const ishod of ISHODI_PREDAJE.filter((i) => i !== "predano")) {
       const s = generatedServer("puno", { predaja: ishod });
-      const r = s.answer("student", "POST", "/api/v1/submission/v2", SENT);
+      const r = s.answer("student", "POST", "/api/v1/submission/v3", SENT);
       expect({ status: answered(r).status, body: body(r) }, ishod).toEqual(expected[ishod]);
       const state = body(s.answer("student", "GET", paths.state));
       expect(state.state, ishod).toBe(ishod === "vec-zatrazeno" ? "ceka" : "none");
