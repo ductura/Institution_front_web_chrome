@@ -4,6 +4,8 @@ import { pluralHr } from "@/lib/i18n/hr";
 
 export const n09Messages = {
   title: "Reprodukcija rada",
+  beginningLabel: "Tekst iz prvog dijela zapisa",
+  beginningNote: "Učitavanje još traje. Prikazan je tekst iz prvog dijela zapisa. Cijeli zapis još nije provjeren.",
   mode: "Način reprodukcije",
   modes: { smart: "Pametno", steady: "Ravnomjerno", brief: "Sažeto" },
   timing: "Pametno usporava na oznakama. Sažeto ubrzava dijelove između oznaka. Ravnomjerno prikazuje promjene stalnom brzinom. Razmaci ne prikazuju stvarno vrijeme pisanja.",

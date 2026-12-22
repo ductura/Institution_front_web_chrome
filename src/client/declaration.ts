@@ -1,5 +1,5 @@
 // The AI part of the declaration (S31-AI, N-AI-ATT) behind a port, and the real adapter over
-// declaration-v2 (WEB-IZJAVA-V2): student.declaration-second.get/put and teacher.declaration-second.get,
+// declaration-v3 (WEB-IZJAVA-V2): student.declaration-third.get/put and teacher.declaration-third.get,
 // all through createApi (PIL-K-IZJAVA-PORT). v2 also carries `ai.recorded` (the server's record of
 // transfers); it is only ever read, never sent, so a write cannot drop it. declaration-fake.ts implements the same port for tests
 // and the catalogue only. The student routes are keyed by assignment, so the student's
@@ -104,13 +104,13 @@ export type Call = ReturnType<typeof createApi>;
 /** Re-exported for statement.ts, the other half of the declaration step. */
 export { browserTransport, createApi, responseMatches };
 
-/** The declaration-v2 operations (WEB-IZJAVA-V2). The declaration-v1 routes stay on the server; the web no longer calls them. */
-export const STUDENT_GET = "student.declaration-second.get";
-export const STUDENT_PUT = "student.declaration-second.put";
-export const TEACHER_GET = "teacher.declaration-second.get";
+/** The declaration-v3 operations (WEB-IZJAVA-V2). v2 answers 503 above 500 AI transfers, v3 takes 5000 (ARH-E4). The v1 and v2 routes stay on the server; the web no longer calls them. */
+export const STUDENT_GET = "student.declaration-third.get";
+export const STUDENT_PUT = "student.declaration-third.put";
+export const TEACHER_GET = "teacher.declaration-third.get";
 
-type StudentState = MigrationOperations["student.declaration-second.get"]["success"]["body"];
-type PutBody = MigrationOperations["student.declaration-second.put"]["body"];
+type StudentState = MigrationOperations["student.declaration-third.get"]["success"]["body"];
+type PutBody = MigrationOperations["student.declaration-third.put"]["body"];
 type WireHelp = NonNullable<StudentState["draft"]>["humanHelp"];
 type WireAi = NonNullable<StudentState["draft"]>["ai"];
 
@@ -182,7 +182,7 @@ export function declarationDetailOf(gate: DeclarationGate): DeclarationDetail | 
 }
 
 /**
- * The gate as one read of student.declaration-second.get gives it. This is the one selector of the
+ * The gate as one read of student.declaration-third.get gives it. This is the one selector of the
  * declaration's state (WEB-NUZ-PREDAJA-1, PR-2): the steps of the submission, the rehearsal and
  * the workspace's top bar all read it, so none of them can say "confirmed" while another refuses.
  */
@@ -239,7 +239,7 @@ function conversationRefsOf(draft: StudentState["draft"]): PutBody["ai"]["attach
 /**
  * The next whole draft on top of `state`, or null when the server gives nothing to write on
  * (no current form or revision, or the work is submitted). The change replaces only its parts;
- * the draft's conversation attachments are carried on unchanged (declaration-v2), and `recorded`
+ * the draft's conversation attachments are carried on unchanged (declaration-v3), and `recorded`
  * is not part of the body at all: the server keeps it. A held `reflection` is carried on as it is, because the
  * server drops the one a write leaves out; a server without the field gives none, so none is sent.
  */
@@ -263,7 +263,7 @@ export function nextDraft(state: StudentState, change: Change): PutBody | null {
   };
 }
 
-/** declaration-v1 and v2: at most this many external printouts in a draft (externalAttachmentIds maxItems). */
+/** declaration-v1, v2 and v3: at most this many external printouts in a draft (externalAttachmentIds maxItems). */
 export const MAX_LINKED_PRINTOUTS = 10;
 
 /**

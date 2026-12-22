@@ -78,20 +78,20 @@ it("moves and hides the left parts and keeps no key for the defaults", () => {
   expect(withPartShown(withPartShown(hidden, "stash", true), "thread", true)).toEqual(start);
 });
 
-// ED-116 "Popisi prvo pokazuju": "Ovo poglavlje" is the default (no key); only the right side keeps "Cijeli rad".
-it("keeps the list scope on the right only and reads anything else as this chapter", () => {
+// ED-116 "Popisi prvo pokazuju": "Cijeli rad" is the default (no key); only the right side keeps "Ovo poglavlje".
+it("keeps the list scope on the right only and reads anything else as the whole work", () => {
   const values = new Map<string, string>();
   vi.stubGlobal("window", { localStorage: { getItem: values.get.bind(values), setItem: values.set.bind(values) } });
-  expect(listsStartWholeWork()).toBe(false);
-  const all = withScope(DEFAULT_PREFERENCES.right, "all");
-  expect(all).toEqual({ layout: "a", mobile: "same", scope: "all" });
-  expect(withScope(all, "chapter")).toEqual(DEFAULT_PREFERENCES.right);
-  writePreferences({ left: DEFAULT_PREFERENCES.left, right: all });
-  expect(readPreferences().right).toEqual(all);
   expect(listsStartWholeWork()).toBe(true);
-  values.set(PREFERENCES_KEY, JSON.stringify({ left: { layout: "a", mobile: "c", scope: "all" }, right: { layout: "a", mobile: "same", scope: "chapter" } }));
-  expect(readPreferences()).toEqual(DEFAULT_PREFERENCES);
+  const chapter = withScope(DEFAULT_PREFERENCES.right, "chapter");
+  expect(chapter).toEqual({ layout: "a", mobile: "same", scope: "chapter" });
+  expect(withScope(chapter, "all")).toEqual(DEFAULT_PREFERENCES.right);
+  writePreferences({ left: DEFAULT_PREFERENCES.left, right: chapter });
+  expect(readPreferences().right).toEqual(chapter);
   expect(listsStartWholeWork()).toBe(false);
+  values.set(PREFERENCES_KEY, JSON.stringify({ left: { layout: "a", mobile: "c", scope: "chapter" }, right: { layout: "a", mobile: "same", scope: "all" } }));
+  expect(readPreferences()).toEqual(DEFAULT_PREFERENCES);
+  expect(listsStartWholeWork()).toBe(true);
 });
 
 // ED-118 "Dijelovi panela i redoslijed": right groups move and hide like the left parts; the last shown

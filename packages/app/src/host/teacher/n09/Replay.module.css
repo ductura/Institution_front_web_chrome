@@ -1319,7 +1319,7 @@
   margin-top: auto;
   padding-top: 0.8em;
   border-top: 1px solid var(--rule);
-  font-family: var(--rp-paper-font, var(--ff-display));
+  font-family: var(--rp-paper-font, var(--ff-work, var(--ff-display)));
   font-size: 14px;
   line-height: 1.5;
 }

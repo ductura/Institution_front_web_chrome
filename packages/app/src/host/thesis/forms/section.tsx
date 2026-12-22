@@ -4,11 +4,13 @@
 // server's `title`; the student sees the consent and cannot change it; every write shows its outcome as a message.
 import { useState } from "react";
 
-import { ActionRow, Button, Notice, Select, Tag, TextArea } from "@ductura/ui";
+import { ActionRow, Button, Dialog, Notice, Select, Tag, TextArea } from "@ductura/ui";
 
 import { useRegion } from "../../settings/region/use-region";
 import { createApi } from "../../../../../../src/client/api";
 import type { SectionViewProps, ThesisRole, ThesisSectionDef } from "../model";
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
+import { StaleNote, useSectionValue } from "../section-value";
 import { allowedStates, COMMENT_MAX, setConsent, setFormState, type Outcome } from "./actions";
 import { formsHr as t } from "./messages.hr";
 import { readForms, type Call, type FormsValue, type FormState, type ThesisForm } from "./read";
@@ -52,10 +54,12 @@ function Consent({ value, role, documentId, call, onDone }: { value: FormsValue[
   const region = useRegion("hr");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const run = async (given: boolean) => {
     setBusy(true);
     const o = await setConsent(call, documentId, role, value.state, given, comment);
     setBusy(false);
+    setAsking(false);
     if (o === "saved") setComment("");
     onDone(o, "consent");
   };
@@ -70,8 +74,12 @@ function Consent({ value, role, documentId, call, onDone }: { value: FormsValue[
             error={comment.trim().length > COMMENT_MAX ? t.commentTooLong : undefined} onChange={(e) => setComment(e.target.value)} />
           <ActionRow>
             <Button disabled={busy || value.state === "given"} onClick={() => void run(true)}>{t.give}</Button>
-            <Button tone="secondary" disabled={busy || value.state !== "given"} onClick={() => void run(false)}>{t.withdraw}</Button>
+            <Button tone="secondary" disabled={busy || value.state !== "given"} onClick={() => setAsking(true)}>{t.withdraw}</Button>
           </ActionRow>
+          <Dialog open={asking} title={t.withdrawTitle} onClose={() => setAsking(false)} dismissible={!busy}
+            actions={<><Button tone="quiet" disabled={busy} onClick={() => setAsking(false)}>{t.cancel}</Button><Button tone="danger" busy={busy} onClick={() => void run(false)}>{t.withdraw}</Button></>}>
+            <p>{t.withdrawExplain} {value.requiredForSubmission ? t.consentRequired : t.consentOptional}</p>
+          </Dialog>
         </>
       )}
       <h5>{t.history}</h5>
@@ -87,14 +95,16 @@ function Consent({ value, role, documentId, call, onDone }: { value: FormsValue[
 }
 
 export function FormsView({ documentId, role, value: first, reload, call = createApi() }: SectionViewProps<FormsValue> & { call?: Call }) {
-  const [value, setValue] = useState(first);
+  const section = useSectionValue(first, () => readForms(call, documentId), reload);
+  const { value } = section;
   const [message, setMessage] = useState<string | null>(null);
+  const focus = useFocusAfterWrite<HTMLDivElement>(value);
   const done = (o: Outcome, source: Source) => {
     setMessage(say(o, source));
-    // After a write the truth is the server's: read again here, so the view stays mounted and keeps its message;
-    // if that read gives nothing usable, the frame reloads the whole section.
-    if (o !== "saved" && o !== "conflict") return;
-    void readForms(call, documentId).then((r) => { if (r.kind === "ready") setValue(r.value); else reload(); }, () => reload());
+    focus.answered();
+    // After a write the truth is the server's: read again here, so the view stays mounted and keeps its message,
+    // also when that read fails.
+    if (o === "saved" || o === "conflict" || o === "unknown") void section.refresh();
   };
   return (
     <div>
@@ -104,7 +114,8 @@ export function FormsView({ documentId, role, value: first, reload, call = creat
       )}
       <p><small>{t.stateNote}</small></p>
       <Consent value={value.consent} role={role} documentId={documentId} call={call} onDone={done} />
-      {message !== null && <Notice tone={message === t.saved || message === t.unchanged || message === t.consentUnchanged ? "info" : "warn"}>{message}</Notice>}
+      {message !== null && <div ref={focus.ref} tabIndex={-1}><Notice tone={message === t.saved || message === t.unchanged || message === t.consentUnchanged ? "info" : "warn"}>{message}</Notice></div>}
+      <StaleNote section={section} />
     </div>
   );
 }

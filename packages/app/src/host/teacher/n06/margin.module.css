@@ -13,7 +13,7 @@
 .map::before, .map > i { position: absolute; right: var(--edge); }
 .map::before { content: ""; inset-block: 0; width: 1px; background: var(--track); }
 .map > i { width: 7px; transform: translateX(3px); border-radius: 3px; background: color-mix(in srgb, var(--marker) 21%, transparent); }
-.map button {
+:is(.map, .beside) button {
   position: absolute;
   display: grid;
   place-items: center;
@@ -29,13 +29,13 @@
 .tick [data-kind="answered"] { width: 8px; height: 8px; background: var(--reply); border-radius: 1px; transform: rotate(45deg); }
 .tick [data-kind="required"] { width: 11px; height: 11px; background: var(--required); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .tick [data-kind="chapter"] { width: 10px; height: 4px; background: var(--dim); border-radius: 1px; opacity: .82; }
-.map .pin {
+:is(.map, .beside) .pin {
   --spot: #e4bf79; --tint: #f6e5bb; --label: #80560d;
   width: 32px; height: 30px; transform: translate(-50%, -50%);
 }
-.map .pin[data-kind="sugg"] { --spot: #92bbef; --tint: #dceafb; --label: #355f9c; }
-.map .pin[data-kind="praise"] { --spot: #87cdb3; --tint: #d6eee4; --label: #23624c; }
-.map .pin[data-kind="must"] { --spot: #f4af96; --tint: #fce1d7; --label: #914229; }
+:is(.map, .beside) .pin[data-kind="sugg"] { --spot: #92bbef; --tint: #dceafb; --label: #355f9c; }
+:is(.map, .beside) .pin[data-kind="praise"] { --spot: #87cdb3; --tint: #d6eee4; --label: #23624c; }
+:is(.map, .beside) .pin[data-kind="must"] { --spot: #f4af96; --tint: #fce1d7; --label: #914229; }
 .pin span {
   display: grid;
   place-items: center;
@@ -49,11 +49,13 @@
 .pin[data-active="true"] span { background: var(--spot); color: #242422; box-shadow: 0 0 0 3px color-mix(in srgb,var(--spot) 23%,transparent); }
 .pin:is(:hover, :focus-visible) span { outline: 1.5px solid var(--label); }
 .tick:is(:hover, :focus-visible) span { scale: 1.4; }
-.map button:focus-visible { outline: 2px solid #aa7927; outline-offset: -2px; }
+:is(.map, .beside) button:focus-visible { outline: 2px solid #aa7927; outline-offset: -2px; }
+/* The draft view: the numbers scroll with the sheet itself, so there is no track beside them. */
+.beside { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 @media (max-width: 640px) {
   .map { --edge: 9px; }
   .tick span { translate: 3px 0; }
-  .map .pin { width: 32px; height: 32px; }
+  :is(.map, .beside) .pin { width: 32px; height: 32px; }
   .pin span { min-width: 22px; min-height: 22px; }
 }
-@media print { .layer { display: none; } }
+@media print { .layer, .beside { display: none; } }

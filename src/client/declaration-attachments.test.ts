@@ -34,7 +34,7 @@ describe("declaration attachments (F4-PRE-R02)", () => {
     expect(attachedCount({ state: "draft" })).toBeNull();
   });
 
-  it("tells a client that does not know declaration-v2 from a failed read", async () => {
+  it("tells a client that does not know declaration-v3 from a failed read", async () => {
     expect(await readSecond(async () => ({ ok: false, status: 0, code: "client_rejected" }), "a1")).toEqual({ kind: "unsupported" });
     expect(await readSecond(async () => ({ ok: false, status: 401, code: "unauthorized" }), "a1")).toEqual({ kind: "signedOut" });
     expect(await readSecond(async () => ({ ok: false, status: 503, code: "unavailable" }), "a1")).toEqual({ kind: "unavailable" });

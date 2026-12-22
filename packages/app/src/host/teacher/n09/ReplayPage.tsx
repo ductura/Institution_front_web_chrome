@@ -63,6 +63,7 @@ import { buildSearchIndex } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { newParagraphs } from "./new-paragraph";
 import { originsAt, originsBefore } from "./sheet";
+import { ReplayLoading } from "./ReplayBeginning";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
 import { V5Timeline } from "./V5Timeline";
@@ -1493,7 +1494,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <PageState kind="loading" label={m.loading} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")

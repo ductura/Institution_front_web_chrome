@@ -75,7 +75,8 @@ export type LatexStyle =
 export function latexStyleOf(read: InstitutionStyleRead | null): LatexStyle {
   if (read === null) return { kind: "ready", style: citationStyleOf(DEFAULT_STYLE_ID)! };
   if (read.kind === "loading") return { kind: "loading" };
-  if (read.kind === "error") return { kind: "failed" };
+  // "fallback": the institution's style is not one we have; its FPZG stand-in is for the screen, never for a file.
+  if (read.kind === "error" || read.kind === "fallback") return { kind: "failed" };
   return { kind: "ready", style: read.style };
 }
 

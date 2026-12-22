@@ -136,7 +136,7 @@
 }
 
 .work h3 {
-  font: 400 24px/1.2 var(--ff-display);
+  font: 400 24px/1.2 var(--ff-work, var(--ff-display));
   letter-spacing: normal;
   color: var(--p-ink);
   margin: 0 0 4px;

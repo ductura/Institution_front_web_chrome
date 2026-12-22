@@ -21,9 +21,8 @@ const APP_VERSION = "0.1.0";
  * The transport is the client's own; no-direct-api keeps every call in src/client.
  */
 const call: ProblemReportCall = async (id, input) => {
-  const api = createApi() as unknown as (id: string, input: unknown) => Promise<{ ok: boolean; status: number; body?: unknown }>;
-  const answer = await api(id, input);
-  return answer.ok ? { ok: true, status: answer.status, body: answer.body } : { ok: false, status: answer.status, body: answer.body };
+  const answer = await createApi()(id, { params: undefined, query: undefined, body: input.body });
+  return answer.ok ? { ok: true, status: answer.status, body: answer.body } : { ok: false, status: answer.status, code: answer.code };
 };
 
 /** "Prijavi problem" in the help place of the shell: a button and a modal dialog (WEB-1806, M11.10). */

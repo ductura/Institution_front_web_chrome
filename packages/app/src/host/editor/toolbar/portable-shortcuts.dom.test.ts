@@ -47,7 +47,7 @@ describe("visible toolbar shortcuts", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(boldHint);
 
-    const more = host.querySelector<HTMLButtonElement>('button[aria-label="Više"]')!;
+    const more = host.querySelector<HTMLButtonElement>('button[aria-label="Svi alati i naredbe"]')!;
     act(() => more.click());
     const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent?.includes("Ponovi izmjenu"));
     expect(item?.textContent).toContain(redoHint);

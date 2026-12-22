@@ -337,6 +337,10 @@ html[data-theme="light"] {
   --mist: #ffffff59;
   --edge: #ffffffad;
 }
+/* The default face of the light theme: headings in the interface face (tokens.css). A face the person picks wins. */
+html[data-theme="light"][data-face="Ductura"] {
+  --appearance-head: var(--appearance-ui);
+}
 html[data-face="Newsreader"] {
   --appearance-head: "Ductura Display", serif;
   --appearance-name: var(--appearance-head);
@@ -394,7 +398,7 @@ html[data-face] [data-page="true"] {
   font-family: var(--ff-ui);
 }
 :where(html[data-face] [data-page="true"]) h1:not(:where(.editor-surface *, [contenteditable] *)) {
-  font: 480 calc(clamp(2rem, 4vw, 2.85rem) * var(--appearance-zoom)) / 1.18 var(--appearance-head);
+  font: var(--fw-heading, 480) calc(clamp(2rem, 4vw, 2.85rem) * var(--appearance-zoom)) / 1.18 var(--appearance-head);
   letter-spacing: -0.03em;
 }
 html[data-animation="off"] *,
@@ -403,6 +407,10 @@ html[data-animation="off"] *::after {
   transition: none !important;
   animation: none !important;
   scroll-behavior: auto !important;
+}
+/* Its own rule: `*` never matches ::details-content, and where it is unknown it would void the list above. */
+html[data-animation="off"] details::details-content {
+  transition: none !important;
 }
 /* Keep the first paint, sign-in and the mounted workspace on the same plain ground. */
 html:root:not([data-theme="light"]) {
@@ -522,6 +530,22 @@ html[data-surface="off"] [data-page="true"] {
   --dialog-base: var(--dialog-ground);
   --dialog-fill: linear-gradient(transparent, transparent);
   --glass-fill: linear-gradient(transparent, transparent);
+}
+
+/* STU-POSTAVKE-PRIKAZA-2: higher contrast wins over the look and the transparency chosen above, which set the glass
+   of the page again: every sheet is opaque and nothing is blurred behind it. */
+html[data-display-contrast="more"] [data-page="true"] {
+  --mist: var(--card);
+  --edge: var(--rule);
+  --glass-blur: none;
+  --glass-scrim-blur: none;
+  --glass-panel: var(--chrome);
+  --glass-card: var(--card);
+  --glass-raised: var(--raised);
+  --glass-fill: linear-gradient(transparent, transparent);
+}
+html[data-display-contrast="more"] [data-page="true"] :is(.card, [data-appearance-card]) {
+  backdrop-filter: none;
 }
 
 @media (max-width: 360px) {

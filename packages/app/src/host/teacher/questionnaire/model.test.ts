@@ -21,7 +21,7 @@ describe("bodyOf", () => {
 
   it("refuses bad and edge input and names the question", () => {
     expect(bodyOf(emptyDraft())).toEqual({ ok: false, problem: "title", index: null });
-    expect(bodyOf({ ...valid, title: "x".repeat(401) })).toMatchObject({ problem: "title" });
+    expect(bodyOf({ ...valid, title: "x".repeat(201) })).toMatchObject({ problem: "title" });
     expect(bodyOf({ ...valid, questions: [] })).toEqual({ ok: false, problem: "count", index: null });
     expect(bodyOf({ ...valid, questions: Array.from({ length: 41 }, () => valid.questions[0]!) })).toMatchObject({ problem: "count" });
     expect(bodyOf({ ...valid, questions: [{ ...valid.questions[0]!, text: "   " }] })).toEqual({ ok: false, problem: "text", index: 0 });
@@ -30,6 +30,17 @@ describe("bodyOf", () => {
     for (const [min, max] of [["5", "5"], ["6", "5"], ["0", "11"], ["a", "5"], ["", "5"], ["-1", "5"], ["1.5", "5"]]) {
       expect(bodyOf({ ...valid, questions: [{ kind: "scale", text: "t", options: "", scaleMin: min!, scaleMax: max! }] })).toEqual({ ok: false, problem: "scale", index: 0 });
     }
+  });
+
+  it("counts characters as the server does, so an emoji is one", () => {
+    const question = valid.questions[0]!;
+    expect(bodyOf({ ...valid, title: "🌱".repeat(200) })).toMatchObject({ ok: true });
+    expect(bodyOf({ ...valid, title: "🌱".repeat(201) })).toMatchObject({ problem: "title" });
+    expect(bodyOf({ ...valid, questions: [{ ...question, text: "🌱".repeat(500) }] })).toMatchObject({ ok: true });
+    expect(bodyOf({ ...valid, questions: [{ ...question, text: "🌱".repeat(501) }] })).toEqual({ ok: false, problem: "text", index: 0 });
+    expect(bodyOf({ ...valid, questions: [{ ...question, text: "x".repeat(501) }] })).toEqual({ ok: false, problem: "text", index: 0 });
+    expect(optionsOf(`Da\n${"🌱".repeat(120)}`)).toHaveLength(2);
+    expect(optionsOf(`Da\n${"🌱".repeat(121)}`)).toBeNull();
   });
 });
 
@@ -45,10 +56,10 @@ describe("option codes", () => {
     expect(distinct.map((o) => o.code)).toEqual(["suma", "suma-2"]);
     for (const o of distinct) expect(o.code).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
   });
-  it("needs 2 to 20 labels of at most 240 characters", () => {
+  it("needs 2 to 20 labels of at most 120 characters", () => {
     expect(optionsOf("a")).toBeNull();
     expect(optionsOf(Array.from({ length: 21 }, (_, i) => `o${i}`).join("\n"))).toBeNull();
-    expect(optionsOf(`a\n${"b".repeat(241)}`)).toBeNull();
+    expect(optionsOf(`a\n${"b".repeat(121)}`)).toBeNull();
     expect(optionsOf(Array.from({ length: 20 }, (_, i) => `o${i}`).join("\n"))).toHaveLength(20);
   });
 });
@@ -83,6 +94,8 @@ describe("answersOf (a paper sheet)", () => {
     expect(answersOf(qs, { [Q(2)]: "2.5" })).toMatchObject({ reason: "value" });
     expect(answersOf(qs, { [Q(1)]: ["a", "a"] })).toMatchObject({ reason: "value" });
     expect(answersOf(qs, { [Q(4)]: "x".repeat(2001) })).toMatchObject({ reason: "value" });
+    expect(answersOf(qs, { [Q(4)]: "🌱".repeat(2000) })).toMatchObject({ ok: true });
+    expect(answersOf(qs, { [Q(4)]: "🌱".repeat(2001) })).toMatchObject({ reason: "value" });
     expect(answersOf(qs, { [Q(3)]: "Infinity" })).toMatchObject({ reason: "value" });
   });
 });

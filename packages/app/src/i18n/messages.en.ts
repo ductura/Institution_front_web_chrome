@@ -1,3 +1,6 @@
+import type { actionLogMessages } from "../host/operator/action-log/messages.hr";
+import type { operatorActionsMessages } from "../host/operator/operator-actions/messages.hr";
+import type { ActionsText } from "../host/shared/actions/messages.hr";
 import type { StageVersionsText } from "../host/shared/milestone-versions/messages.hr";
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
 import type { publishedAssessmentHr, publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
@@ -46,7 +49,6 @@ export const profileEn: ProfileMessages = {
     hint: "The page after sign-in and the lists open in these views. The settings are kept on your account. A link from a notification or a bookmark always opens its own page.",
     startPage: "Page after sign-in",
     startPages: { pocetna: "Home", radovi: "Works", obavijesti: "Notifications", kalendar: "Calendar", poruke: "Messages" },
-    pageSize: "Rows per list page",
     worksSort: "Order of works",
     worksSorts: { rok: "By deadline", izmjena: "By last change", naziv: "By title" },
     calendar: "Calendar view",
@@ -62,10 +64,6 @@ export const profileEn: ProfileMessages = {
     deadlineHour: "Deadline hour",
     late: "Late submissions",
     lates: { ne_prima: "Not accepted", prima_s_oznakom: "Accepted, marked as late" },
-    reviewStart: "Review of works starts with",
-    reviewStarts: { prvi_neprocitani: "The first unread work", popis: "The list of works" },
-    submissionNotify: "Notice about submissions",
-    submissionNotifies: { svaka: "For every submission", sazetak: "Summary of submissions" },
   },
   shortcuts: {
     heading: "Shortcuts",
@@ -161,6 +159,7 @@ export const pageLabelsEn = {
   guideAgain: "Replay the Ductura guide",
   appSwitch: "Application switch",
   editorRepair: "Lekta editor repair",
+  legalAddendumProposals: "Legal addenda",
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
@@ -325,6 +324,12 @@ export const exercisePublicationEn = {
   published: "Feedback published.",
   conflict: "The criteria have changed. Reload them before publishing.",
   unavailable: "Feedback publication is unavailable right now. Please try again.",
+  unconfirmed: "It is not confirmed whether the student can see the feedback. Reload the page before publishing again.",
+  confirmTitle: "What the student will see",
+  confirmNoLevels: "No levels.",
+  confirmNoText: "No feedback text.",
+  confirmSend: "Publish to the student",
+  cancel: "Cancel",
   invalid: "Check the selected levels and the feedback text.",
   signedOut: "Your sign-in has expired. Sign in again.",
   notFound: "Feedback publication is no longer available for this work.",
@@ -495,6 +500,7 @@ export const interviewSuggestEn: InterviewSuggestMessages = {
   notFound: "The work was not found.",
   failed: "The suggestion is not available right now. Try again or add a question yourself.",
   saveFailed: "The question was not saved on the server. Try again.",
+  saveUnconfirmed: "It is not confirmed whether the question was saved on the server. Check the list of questions before you try again.",
 };
 
 export const publishedAssessmentEn = {
@@ -509,3 +515,71 @@ export const publishedAssessmentEn = {
   levelOf: "Level {n} of 3",
   feedbackHeading: "Teacher's explanation",
 } satisfies Record<keyof typeof publishedAssessmentHr, string>;
+
+/** ARH-W1: the outcome of an action (same keys as host/shared/actions/messages.hr.ts). */
+export const actionsEn: ActionsText = {
+  done: "The change is saved on the server.",
+  unconfirmed: "It is not confirmed whether the change was saved on the server. Check the current state before you try again.",
+  check: "Check the state",
+  checking: "Checking the state…",
+  checked: "The view is refreshed. Check whether the change was applied.",
+  stale: "The view was not refreshed. You see the last loaded state.",
+  reload: "Refresh the view",
+  reloading: "Refreshing the view…",
+  reloaded: "The view is refreshed.",
+  cancel: "Cancel",
+  refused: {
+    invalid: "The change was not applied. Check the data you entered.",
+    signedOut: "The change was not applied because your sign-in has expired. Sign in again.",
+    secondFactor: "The change was not applied. Confirm your sign-in with the second step first.",
+    denied: "The change was not applied. You do not have the right to this action.",
+    missing: "The change was not applied. The item no longer exists or is not available to you.",
+    changed: "The change was not applied because the state has changed in the meantime. Look at the new state.",
+    tooLarge: "The change was not applied. The content is too large.",
+    tooMany: "The change was not applied. Too many requests in a short time. Try again a little later.",
+  },
+};
+
+/** ARH-S9d: the kinds of action in the administrator's log (host/operator/action-log). */
+export const adminActionKindsEn = {
+  role_confirmed: "Role confirmed",
+  role_revoked: "Role revoked",
+  rule_published: "Rule published",
+  threshold_changed: "Threshold changed",
+  hold_placed: "Hold placed",
+  hold_released: "Hold released",
+  export_requested: "Data export requested",
+  export_approved: "Data export approved",
+  roster_import_confirmed: "Student list imported",
+  teacher_import_confirmed: "Teacher list imported",
+  tool_repair_completed: "Repair with a network tool completed",
+  mentorship_transferred: "Mentorships transferred",
+  institution_announcement_sent: "Institution announcement sent",
+  person_offboarded: "Departure of a person completed",
+  role_expiry_set: "Role end date set",
+  role_expiry_cleared: "Role end date removed",
+  thesis_stage_changed: "Thesis stage changed",
+  thesis_form_changed: "Thesis form changed",
+  problem_report_status_changed: "Problem report status changed",
+  institution_setting_changed: "Institution setting changed",
+  course_setting_changed: "Course setting changed",
+  course_group_created: "Course group created",
+  course_group_teacher_assigned: "Teacher assigned to a group",
+  mentor_substitution_ended: "Mentor substitution ended",
+  other: "Another recorded action",
+} satisfies Record<keyof typeof actionLogMessages.actions, string>;
+
+/** ARH-S9d: the kinds of the operator's action on an institution (host/operator/operator-actions). */
+export const operatorActionKindsEn = {
+  institution_onboarding: "Institution onboarding",
+  first_admin: "First administrator",
+  institution_key: "Institution key",
+  alarm: "Alarm acknowledged",
+  sign_in: "Administration code used",
+  support_access: "Problem report handled",
+  institution_exit: "Institution exit",
+  institution_branding: "Institution mark changed",
+  infrastructure_permission: "Infrastructure permission changed",
+  app_state: "Application state changed",
+  other: "Another recorded action",
+} satisfies Record<keyof typeof operatorActionsMessages.actions, string>;

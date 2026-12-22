@@ -34,5 +34,5 @@ export const timeMachineMessages = {
   citationUnknown: "navod",
   historyShown: (label: string) => `Prikazana: ${label}`,
   version: (kind: "checkpoint" | "submission", revision: number, minute: string, restoredFromRevision?: number, stamp: Stamp = DEFAULT_STAMP) =>
-    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${stamp.dateTime(minute)}${kind === "checkpoint" && restoredFromRevision !== undefined ? ` · vraćeno iz verzije ${restoredFromRevision}` : ""}`,
+    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${stamp.dateTime(minute)}${kind === "checkpoint" && restoredFromRevision !== undefined ? `, vraćeno iz verzije ${restoredFromRevision}` : ""}`,
 } as const;

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mentorPlanText as t } from "./messages.hr";
 import { OpenMentorshipCard } from "./OpenMentorshipCard";
 import { openMentorship, readPickable, topicOf, type OpenCall } from "./open-mentorship";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,7 +17,7 @@ const S1 = "6c2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c21";
 const S2 = "6c2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c22";
 const M1 = "6c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const student = (studentId: string, givenName: string, familyName: string) => ({ studentId, givenName, familyName, groupName: null, assignments: [] });
-type Answer = Awaited<ReturnType<OpenCall>>;
+type Answer = LooseReply;
 const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body });
 const fail = (status: number): Answer => ({ ok: false, status, code: "x" });
 
@@ -25,12 +26,12 @@ function server(open: Answer | (() => Promise<Answer>), rosters: Record<string, 
   [K2]: ok({ students: [student(S1, "Ana", "Oglednić")] }),
 }) {
   const sent: { id: string; body: unknown }[] = [];
-  const call: OpenCall = async (id, input) => {
+  const call = stubCall<OpenCall>(async (id, input) => {
     sent.push({ id, body: input.body });
     if (id === "teacher.courses.get") return ok({ courses: Object.keys(rosters).map((id) => ({ id })) });
     if (id === "teacher.course-students.get") return rosters[input.params!.courseId]!;
     return typeof open === "function" ? open() : open;
-  };
+  });
   return { call, sent };
 }
 
@@ -38,6 +39,21 @@ describe("readPickable", () => {
   it("is every student of the teacher's courses once, by name", async () => {
     expect(await readPickable(server(fail(500)).call)).toEqual({ kind: "ready", students: [
       { studentId: S1, name: "Ana Oglednić" }, { studentId: S2, name: "Zora Ogledna" },
+    ] });
+  });
+  it("tells two students of the same name apart by the course and the group", async () => {
+    const S3 = "6c2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c23";
+    const rosters: Record<string, unknown[]> = {
+      [K1]: [{ ...student(S1, "Ana", "Oglednić"), groupName: "S1" }, student(S2, "Zora", "Ogledna")],
+      [K2]: [student(S3, "Ana", "Oglednić")],
+    };
+    const call = stubCall<OpenCall>(async (id, input) => id === "teacher.courses.get"
+      ? ok({ courses: [{ id: K1, name: "Metode" }, { id: K2, name: "Statistika" }] })
+      : ok({ students: rosters[input.params!.courseId] }));
+    expect(await readPickable(call)).toEqual({ kind: "ready", students: [
+      { studentId: S1, name: "Ana Oglednić (Metode, S1)" },
+      { studentId: S3, name: "Ana Oglednić (Statistika)" },
+      { studentId: S2, name: "Zora Ogledna" },
     ] });
   });
   it("one failed roster is unavailable, never a shorter list; 401 is signed out", async () => {

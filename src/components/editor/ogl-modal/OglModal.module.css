@@ -7,13 +7,18 @@
   border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, 94vw); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
 }
+/* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. Under more contrast the
+   setting's own stronger line stays. */
+:global(:root[data-editor-look]:not([data-display-contrast="more"])) .modal { --rule-2: var(--line2); }
 :global(:root[data-editor-look]) .modal.wide { width: min(690px, 95vw); }
+:global(:root[data-editor-look]) .modal.compare { width: min(960px, 95vw); }
 :global(:root[data-editor-look]) .modal[open] { display: flex; flex-direction: column; animation: open .15s ease-out; }
 @keyframes open { from { opacity: .4; transform: translateY(7px); } }
 :global(:root[data-editor-look]) .modal::backdrop { background: #080b0c85; backdrop-filter: blur(4px); }
 :global(:root[data-editor-look]) .modal header {
   padding: 14px 18px 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--rule);
 }
+:global(:root[data-editor-look]) .modal :is(h2, h3) { font-family: inherit; line-height: inherit; }
 :global(:root[data-editor-look]) .modal h2 { font-size: 1.18rem; letter-spacing: -.02em; margin: 0; font-weight: 600; }
 :global(:root[data-editor-look]) .modal h3 { font-size: 1.03rem; margin: 14px 0 9px; font-weight: 600; }
 :global(:root[data-editor-look]) .modal header .ib { border-radius: 8px; }
@@ -67,9 +72,34 @@
 :global(:root[data-editor-look]) .sentence p { margin: 7px 0 0; color: var(--ink-2); }
 :global(:root[data-editor-look]) .sentence .meter { flex: 1; height: 6px; max-width: 85%; }
 :global(:root[data-editor-look]) .sentence .flex > b { color: var(--accent); font-size: .89rem; }
+:global(:root[data-editor-look]) .preview {
+  background: var(--work-paper); color: var(--work-ink); font: 1.08rem/1.5 var(--ff-manuscript); padding: 15px; white-space: pre-wrap;
+  overflow-wrap: anywhere; border-radius: 10px;
+}
+/* The sample's fills. A deleted word is struck through and an added one also underlined, so colour is never the only sign. */
+:global(:root[data-editor-look]) .preview ins { background: #66bd844d; text-decoration: underline 2px #2f8a4f; text-underline-offset: 3px; }
+:global(:root[data-editor-look]) .preview del { background: #da806b4d; text-decoration: line-through; }
+:global(:root[data-editor-look]) .preview[data-sheet-theme="dark"] ins { text-decoration-color: #7fd69c; }
 :global(:root[data-editor-look]) .modalBody .preview { margin-block: 12px; }
+/* "Prije" and "Sada": two sheets side by side, one under the other on a phone. */
+:global(:root[data-editor-look]) .versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 37px; margin: 8px 0 14px; }
+:global(:root[data-editor-look]) .versions > section { position: relative; display: flex; flex-direction: column; min-width: 0; }
+:global(:root[data-editor-look]) .versions > section + section::before { content: ""; position: absolute; inset: 0 auto 0 -19px; width: 1px; background: var(--rule-2); }
+:global(:root[data-editor-look]) .versions .preview { flex: 1; margin-block: 0; padding: 18px 20px; line-height: 1.65; }
+/* The number of a change, the same on both sides: small and quiet, like a note number, and not read aloud or copied. */
+:global(:root[data-editor-look]) .versions :is(ins, del) { position: relative; }
+:global(:root[data-editor-look]) .versions[data-numbered] :is(ins, del) { margin-inline-end: 7px; }
+:global(:root[data-editor-look]) .versions[data-numbered] :is(ins, del)::after {
+  content: attr(data-change) / ""; position: absolute; margin: -.45em 0 0 4px; font: 500 .64rem/1 var(--ff-ui); color: var(--work-ink); opacity: .72;
+}
+:global(:root[data-editor-look]) .versions ins[data-active] { box-shadow: 0 0 0 2px #2f8a4f; }
+:global(:root[data-editor-look]) .versions del[data-active] { box-shadow: 0 0 0 2px #b5452c; }
+:global(:root[data-editor-look]) .versions [data-sheet-theme="dark"] ins[data-active] { box-shadow: 0 0 0 2px #7fd69c; }
+:global(:root[data-editor-look]) .versions [data-sheet-theme="dark"] del[data-active] { box-shadow: 0 0 0 2px #f0987f; }
+:global(:root[data-editor-look]) .versionName { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 7px; color: var(--ink-2); font-size: .85rem; }
+:global(:root[data-editor-look]) .versionName b { color: var(--ink); font-weight: 600; }
 /* buttons (editor.css 40-50) */
-:global(:root[data-editor-look]) .ib { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
+:global(:root[data-editor-look]) .ib { display: inline-grid; place-items: center; width: 35px; height: 36px; font-weight: 500; padding: 0; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
 :global(:root[data-editor-look]) .ib:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .tiny { width: 26px; height: 26px; }
 :global(:root[data-editor-look]) .primary,
@@ -78,7 +108,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 15px; border-radius: 8px;
   font: 500 .88rem/1.28 var(--ff-ui); cursor: pointer; white-space: normal;
 }
-:global(:root[data-editor-look]) .primary { background: var(--accent); color: var(--on-accent, var(--chrome)); border: 1px solid transparent; }
+:global(:root[data-editor-look]) .primary { background: var(--cta-fill, var(--accent)); color: var(--cta-fill-ink, var(--on-accent, var(--chrome))); border: 1px solid transparent; }
 :global(:root[data-editor-look]) .soft { background: var(--card); border: 1px solid var(--rule-2); color: var(--ink); }
 :global(:root[data-editor-look]) .quiet { background: transparent; border: 1px solid transparent; color: var(--ink-2); }
 :global(:root[data-editor-look]) .quiet:hover,
@@ -104,6 +134,8 @@
   :global(:root[data-editor-look]) .foot .primary,
   :global(:root[data-editor-look]) .foot .soft { font-size: .85rem; padding-inline: 11px; }
   :global(:root[data-editor-look]) .grid2 { gap: 9px; }
+  :global(:root[data-editor-look]) .versions { grid-template-columns: minmax(0, 1fr); gap: 29px; }
+  :global(:root[data-editor-look]) .versions > section + section::before { inset: -15px 0 auto; width: auto; height: 1px; }
   :global(:root[data-editor-look]) .settingLine .ib { width: 33px; }
   :global(:root[data-editor-look]) .panelConfig.grid2 { grid-template-columns: 1fr; }
 }

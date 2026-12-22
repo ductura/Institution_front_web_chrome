@@ -87,7 +87,7 @@
   min-height: 44px;
 }
 .week .head h2 {
-  font: 480 clamp(1.5rem, 3cqi, 1.875rem)/1.15 var(--ff-display);
+  font: var(--fw-heading, 480) clamp(1.5rem, 3cqi, 1.875rem)/1.15 var(--ff-display);
   letter-spacing: -.025em;
 }
 .week button {

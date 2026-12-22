@@ -63,7 +63,7 @@ describe("OPER-PREKIDAC: flipping the switch (ops.app-state.put)", () => {
     expect(await flipSwitch(ask, transport(() => answerOf("ops.app-state.put", "forbidden")).options)).toEqual({ kind: "refused", reason: "forbidden" });
     expect(await flipSwitch(ask, transport(() => answerOf("ops.app-state.put", "no-change")).options)).toEqual({ kind: "refused", reason: "conflict" });
     expect(await flipSwitch(ask, transport(() => answerOf("ops.app-state.put", "no-reason")).options)).toEqual({ kind: "refused", reason: "invalid" });
-    expect(await flipSwitch(ask, transport(() => answerOf("ops.app-state.put", "unavailable")).options)).toEqual({ kind: "refused", reason: "unavailable" });
+    expect(await flipSwitch(ask, transport(() => answerOf("ops.app-state.put", "unavailable")).options)).toEqual({ kind: "unconfirmed" });
   });
 
   it("never reads as done without the server's confirmation of the asked state", async () => {

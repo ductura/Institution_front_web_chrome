@@ -66,6 +66,8 @@ for (const width of [390, 1280]) {
     expect(await serious(page)).toEqual([]);
 
     await page.getByRole("button", { name: "Potvrdi alarm" }).click();
+    expect(writes).toHaveLength(0);
+    await page.getByRole("dialog").getByRole("button", { name: "Zabilježi potvrdu" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Alarm je potvrđen." })).toBeVisible();
     await expect(page.getByRole("button", { name: "Potvrdi alarm" })).toHaveCount(0);
     expect(writes[0]).toEqual({ path: "/ops/alarms/acknowledgments", body: { alarmId: ALARM } });

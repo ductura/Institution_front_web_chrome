@@ -88,6 +88,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   devIndicators: false,
+  // The build checks the types of what it ships; the tests are left to `pnpm typecheck`. The reason is in that file.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   agentRules: false,
   // No skipTrailingSlashRedirect: with it Next answers "/aplikacija/" with an empty
   // page (no route for the bare base with a slash); "/aplikacija/" now leads to "/aplikacija".

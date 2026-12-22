@@ -7,10 +7,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
-import { EditTableDialog, type EditTableResult } from "./EditTableDialog.tsx";
-import { resizeTable, selectedTableState, writeTable } from "./table-edit.ts";
+import { EditTableDialog } from "./EditTableDialog.tsx";
+import { clampCell, editAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit } from "./table-edit.ts";
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
-import { setHeader } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar.tsx";
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
@@ -21,7 +20,7 @@ export type TableHostApi = {
   availability: TableAvailability;
   /** Otvara dijalog za novu tablicu; false kad je stavka isključena. */
   open: () => boolean;
-  /** ED-OGL-4 "Uredi tablicu": opens the size dialog for the table the caret is in; false when it is in none. */
+  /** ED-OGL-4 "Uredi tablicu": opens the dialog for the cell the cursor is in; false when it is in no cell. */
   edit: () => boolean;
   dialog: ReactNode;
 };
@@ -54,6 +53,8 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return () => dom.removeEventListener("paste", onPaste, true);
   }, [editor, availability.enabled]);
 
+  useEffect(() => (editor && !editor.isDestroyed ? trackUsedCell(editor) : undefined), [editor]);
+
   const open = useCallback(() => {
     if (!available.current) return false;
     setOpened(true);
@@ -62,18 +63,28 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
 
   const edit = useCallback(() => {
     if (!available.current) return false;
-    const current = selectedTableState(editor);
+    const current = tableInUse(editor);
     if (!current) return false;
-    setEditing(current);
+    setEditing(current.table);
     return true;
   }, [editor]);
-  const closeEdit = () => { setEditing(null); if (editor && !editor.isDestroyed) editor.commands.focus(); };
-  const confirmEdit = (result: EditTableResult): boolean => {
-    const current = selectedTableState(editor);
-    const sized = current && available.current ? resizeTable(current, result.rows, result.columns) : null;
-    if (!sized || !writeTable(editor, setHeader(sized, result.header))) return false;
-    setNotice(t.editDone(result.rows, result.columns));
-    closeEdit();
+  /** Closes the dialog and puts the cursor back in the cell, or in the text when that cell is not drawn. */
+  const closeEdit = (back = tableInUse(editor)) => {
+    setEditing(null);
+    // The page behind the dialog takes the focus only once the dialog is gone.
+    requestAnimationFrame(() => {
+      if (!editor || editor.isDestroyed) return;
+      const drawn = back?.grid.isConnected ? back.grid.querySelector<HTMLElement>(`[data-row="${back.cell.row}"][data-col="${back.cell.column}"]`) : null;
+      if (drawn) drawn.focus(); else editor.commands.focus();
+    });
+  };
+  const confirmEdit = (action: CellEdit): boolean => {
+    const current = tableInUse(editor);
+    const done = current && available.current ? editAtCell(current.table, action, current.cell) : null;
+    if (!current || !done || !writeTable(editor, done.table, current.target)) return false;
+    const said = { rowAdd: t.rowAdded, columnAdd: t.columnAdded, rowDelete: t.rowDeleted, columnDelete: t.columnDeleted }[action];
+    setNotice(`${said(done.line + 1)} ${t.editDone(done.table.rows.length, done.table.rows[0]!.length)}`);
+    closeEdit({ ...current, table: done.table, cell: clampCell(done.table, current.cell) });
     return true;
   };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
@@ -85,7 +96,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   const dialog = <>
     <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
     {opened ? <TableDialog open onConfirm={confirm} onClose={close} /> : null}
-    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={closeEdit} /> : null}
+    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={() => closeEdit()} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
   return { availability, open, edit, dialog };

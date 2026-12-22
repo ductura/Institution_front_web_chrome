@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 
 import type { createApi } from "@/client/api";
 
+import { writeOutcome } from "../../shared/actions/write-outcome";
 import { templateFieldHr as t } from "./messages.hr";
 
 type Call = ReturnType<typeof createApi>;
 
 /** "none": the switch is off, nothing was sent. "conflict": the server refused the change (409). */
-export type TemplateOutcome = "saved" | "none" | "conflict" | "signedOut" | "failed";
+export type TemplateOutcome = "saved" | "none" | "conflict" | "signedOut" | "failed" | "unconfirmed";
 
 /** The outline of the faculty template for a kind of work, as `institution.work-template.get` returns it. */
 export type Outline = {
@@ -46,10 +47,11 @@ export async function saveTemplate(call: Call, assignmentId: string, useInstitut
   if (!useInstitutionTemplate) return "none";
   try {
     const result = await call("teacher.assignment-template.put", { params: { assignmentId }, query: undefined, body: { useInstitutionTemplate } });
+    if (writeOutcome(result).kind === "unconfirmed") return "unconfirmed";
     if (!result.ok) return result.status === 401 ? "signedOut" : result.status === 409 ? "conflict" : "failed";
-    return result.body.useInstitutionTemplate === true && result.body.version !== null ? "saved" : "failed";
+    return result.body.useInstitutionTemplate === true && result.body.version !== null ? "saved" : "unconfirmed";
   } catch {
-    return "failed";
+    return "unconfirmed";
   }
 }
 

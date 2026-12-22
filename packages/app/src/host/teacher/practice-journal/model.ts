@@ -2,10 +2,11 @@
 // practice" form and of the "sign through a date" form (val19-razlika §4 t. 1 and 3), the join of a practice
 // with its mentorship's student name, and what is still waiting for a signature. The server checks it all
 // again; these only spare a round trip.
-import { isIsoDate } from "../../student/practice-journal/model";
+import { isIsoDate } from "../../shared/practice-journal/model";
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
+import { personLabels } from "../../shared/person-labels";
 import { byFamilyName, studentName } from "../../../../../../src/components/teacher/mentored-works-view";
-import type { Entry, Placement, Signoff } from "../../student/practice-journal/read";
+import type { Entry, Placement, Signoff } from "../../shared/practice-journal/read";
 
 export const MAX_ORGANISATION = 120;
 export const MAX_COMMENT = 1000;
@@ -80,8 +81,10 @@ export type StudentIndex = ReadonlyMap<string, { readonly name: string; readonly
  */
 export function studentIndex(works: readonly MentoredWork[]): StudentIndex {
   const index = new Map<string, { name: string; rank: number }>();
+  // Two students of the same name are told apart by the title of the work.
+  const labels = personLabels(works.map((work) => ({ key: work.mentorshipId, name: studentName(work), detail: work.title })));
   for (const work of byFamilyName(works)) {
-    if (!index.has(work.mentorshipId)) index.set(work.mentorshipId, { name: studentName(work), rank: index.size });
+    if (!index.has(work.mentorshipId)) index.set(work.mentorshipId, { name: labels.get(work.mentorshipId)!, rank: index.size });
   }
   return index;
 }

@@ -54,4 +54,5 @@ export const assignmentMilestonesMessages = {
   gone: "Zadatak više nije dostupan.",
   invalid: (reason: string) => `Poslužitelj nije prihvatio popis (${reason}). Provjerite naslove, opise i rokove.`,
   failed: "Međurokovi nisu spremljeni na poslužitelju. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno jesu li međurokovi spremljeni na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
 } as const;

@@ -3,7 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-import { CourseTeachingTeam } from "./TeachingTeam";
+import { CourseTeachingTeam, TeachingTeamContent } from "./TeachingTeam";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
@@ -52,5 +52,26 @@ it("expands the requested group, protects edits and updates the overview only wi
     expect(port.saveGroup).toHaveBeenCalledWith("g2", ["a"], ["s2"]);
     expect(onTeamChange).toHaveBeenLastCalledWith(changed);
     expect(onTeamChange).toHaveBeenCalledTimes(2);
+  } finally { act(() => root.unmount()); }
+});
+
+it("tells people of the same name apart by their groups wherever one is picked", async () => {
+  const view = {
+    role: "holder" as const, holderId: "h", assistantIds: ["a1"],
+    assistants: [{ id: "a1", name: "Iva Bek" }, { id: "a2", name: "Iva Bek" }, { id: "a3", name: "Iva Bek" }],
+    groups: [{ id: "g1", name: "S1", assistantIds: ["a1"] }, { id: "g2", name: "S2", assistantIds: ["a2"] }],
+    students: [{ id: "s1", name: "Ana Kos", groupId: "g1" }, { id: "s2", name: "Ana Kos", groupId: null }, { id: "s3", name: "Tin Lov", groupId: null }],
+  };
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(TeachingTeamContent, {
+      view, port: port as never, save: async () => {}, busy: false, groupId: "g1", setGroupId: () => {},
+    })));
+    expect([...host.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Iva Bek (S2)", "Iva Bek (bez grupe)"]);
+    const [staff, students] = [...host.querySelectorAll("fieldset")].map((list) => list.textContent);
+    expect(staff).toContain("Iva Bek (S1)");
+    for (const name of ["Ana Kos (S1)", "Ana Kos (bez grupe)", "Tin Lov"]) expect(students).toContain(name);
+    expect(students).not.toContain("Tin Lov (");
   } finally { act(() => root.unmount()); }
 });

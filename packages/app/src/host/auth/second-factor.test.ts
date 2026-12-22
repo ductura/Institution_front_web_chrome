@@ -43,6 +43,16 @@ describe("gateOf", () => {
   it("never blocks on a read that failed: the server still refuses", () => {
     for (const kind of ["absent", "signedOut", "unavailable"] as const) expect(gateOf({ kind })).toBe("pass");
   });
+  it("once the server refused for the factor, a failed read no longer passes, while a state that was read decides by itself", () => {
+    expect(gateOf({ kind: "unavailable" }, true)).toBe("unavailable");
+    expect(gateOf(ready({ required: false, totp: "none" }), true)).toBe("pass");
+    expect(gateOf(ready({ required: true, totp: "none" }), true)).toBe("enrol");
+    expect(gateOf(ready({ required: false, totp: "none", locked: true }), true)).toBe("pass");
+    expect(gateOf(ready({ locked: true }), true)).toBe("locked");
+    expect(gateOf(ready({}), true)).toBe("code");
+    expect(gateOf(ready({ confirmed: true }), true)).toBe("pass");
+    for (const kind of ["absent", "signedOut"] as const) expect(gateOf({ kind }, true), kind).toBe("pass");
+  });
 });
 
 describe("failureOf", () => {
@@ -55,6 +65,7 @@ describe("failureOf", () => {
     expect(failureOf({ status: 403, code: "origin_mismatch" })).toBe("unavailable");
     expect(failureOf({ status: 503, code: "unavailable" })).toBe("unavailable");
     expect(failureOf({ status: 0, code: "client_rejected" })).toBe("invalid");
+    expect(failureOf({ status: 0, code: "unexpected" })).toBe("unavailable");
   });
 });
 

@@ -29,6 +29,13 @@ describe("model", () => {
     expect(candidatesOf(null, [{ blockId: BLOCK, start: 0, end: 9, kind: "pasted_known" }], [])).toEqual([]);
   });
 
+  it("names input without a key (dictation) apart from a paste, as the server sends it", () => {
+    const range = { blockId: BLOCK, start: 0, end: 9, kind: "pasted_unknown" };
+    const labels = (extra: object) => candidatesOf(3, [{ ...range, ...extra }], []).map((c) => c.label);
+    expect(labels({ unknownInput: true })).toEqual(["Uneseno bez tipkanja, izvor nije opažen, odlomak 1, znakovi 1 do 9"]);
+    expect(labels({})).toEqual(["Zalijepljeno, podrijetlo nepoznato, odlomak 1, znakovi 1 do 9"]);
+  });
+
   it("names the actor by role when the provider gave no name, and keeps the restoration on the row of its exclusion", () => {
     const rows = exclusionRows([ACTIVE, RESTORED], labelMap([]));
     expect(rows).toHaveLength(2);
@@ -98,7 +105,10 @@ describe("port", () => {
     expect(await answer(409)).toBe("conflict");
     expect(await answer(422)).toBe("invalid");
     expect(await answer(401)).toBe("signedOut");
-    expect(await answer(500)).toBe("unavailable");
+    expect(await answer(429)).toBe("unavailable");
+    expect(await answer(500)).toBe("unconfirmed");
+    const lost = transport(() => { throw new TypeError("network"); });
+    expect(await exclusionsPort({ baseUrl: ORIGIN, fetchImpl: lost }).restore(DOCUMENT, ACTIVE.exclusionId, "x")).toBe("unconfirmed");
   });
 
   it("posts the restoration with its own text to the exclusion's route", async () => {

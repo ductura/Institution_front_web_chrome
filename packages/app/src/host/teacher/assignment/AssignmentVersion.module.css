@@ -47,7 +47,7 @@
 .editor > form > aside { position: static; }
 .editor :is(section,aside) > h2, .notice h2 {
   margin: 0 0 12px;
-  font: 480 1.6rem/1.18 var(--ff-display);
+  font: var(--fw-heading, 480) 1.6rem/1.18 var(--ff-display);
   letter-spacing: -.025em;
 }
 .editor section > p { margin: 0 0 18px; color: var(--ink-2); }

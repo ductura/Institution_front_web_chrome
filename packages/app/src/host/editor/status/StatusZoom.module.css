@@ -1,0 +1,5 @@
+/* The sample's status bar (editor.css `.tiny`, `.zoom`): icon buttons 30 px, the percentage 28 px high and muted. */
+.group { display: inline-flex; align-items: center; gap: 5px; }
+.group button { inline-size: 30px; block-size: 30px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.group button.value { inline-size: auto; block-size: auto; min-block-size: 28px; padding: 4px; font: 490 .8rem / 1.28 var(--ff-ui); color: var(--ink-3); }
+.group button:not(:disabled):hover { background: var(--hover); color: var(--ink); }

@@ -73,6 +73,10 @@ describe("the assignment's peer review from the teacher Studio", () => {
       }
     });
     const { frame, port } = await open();
+    const hiddenOnResume: HTMLElement["hidden"][] = [];
+    port.postMessage.mockImplementation((message: { type: string }) => {
+      if (message.type === "studio-resume") hiddenOnResume.push(frame.hidden);
+    });
     expect(api.mock.calls.map(([id]) => id)).toEqual(["peer-review.round.get", "peer-review.teacher-overview.get"]);
     await click(button(t.allocate.button));
     expect(allocated).toBe(false);
@@ -93,6 +97,7 @@ describe("the assignment's peer review from the teacher Studio", () => {
     await click(button("‹ Natrag u Studio"));
     expect(frame.hidden).toBe(false);
     expect(port.postMessage).toHaveBeenLastCalledWith({ type: "studio-resume", from: "peer" });
+    expect(hiddenOnResume).toEqual([false]);
     expect(JSON.stringify(port.postMessage.mock.calls)).not.toMatch(/Probna|Ogledni|11111111-1111|33333333-3333/);
     expect(close).not.toHaveBeenCalled();
   });

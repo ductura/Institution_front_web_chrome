@@ -16,7 +16,7 @@ import { Editor } from "@tiptap/core";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, expect } from "vitest";
 
-import { createBrowserEditStepsV1Replayer } from "@/adapters/evidence/edit-steps-v1-browser-replayer";
+import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit-steps-v1-browser-replayer";
 import { decodeBase64 } from "@/client/evidence-ingest";
 import type { CanonicalDocument } from "@/domain/document";
 import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2";
@@ -50,6 +50,12 @@ const ASSIGNED: CanonicalDocument = (() => {
 
 const { open, cleanup } = journalKit("d");
 afterEach(cleanup);
+// Time limit for the property alone (100 random runs, each with its own
+// journal): 2.5 to 4.7 s in passing CI runs, and over the default 5 s in 2 of
+// 23 measured on 2026-12-22. The time goes into the code under test (saving
+// and draining in the journal, checking receipt signatures), not the setup.
+// The limit only catches a hang.
+const PROPERTY_TIMEOUT_MS = 30_000;
 
 const op = fc.oneof(
   fc.record({ kind: fc.constant("type" as const), text: fc.constantFrom("a", "b", "ž", " ", "riječ") }),
@@ -147,4 +153,5 @@ test.prop([fc.array(op, { minLength: 1, maxLength: 12 }), fc.array(fault, { maxL
       await cleanup();
     }
   },
+  PROPERTY_TIMEOUT_MS,
 );

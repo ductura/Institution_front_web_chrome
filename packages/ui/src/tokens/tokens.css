@@ -56,6 +56,27 @@
 }
 
 /*
+ * The light theme's main action and headings (Daniel 22 Dec 2026). The main button is graphite, not gold:
+ * callers write var(--cta-fill, var(--accent)), so the dark theme keeps its gold. Gold stays for links and
+ * small marks. Headings take the interface face: Literata's display cut is too thin on paper.
+ * --ff-heading is for the screens that name their heading face themselves. The text of a work is not
+ * a heading: --ff-manuscript stays the serif, and --ff-work gives it to a passage of a work shown in a page.
+ */
+:root[data-theme="light"] {
+  --cta-fill: #2a2822;
+  --cta-fill-hover: #45423a;
+  --cta-fill-ink: #f7f3ea;
+  --cta-fill-glow: #2a282233;
+  --ff-heading: "Ductura UI", ui-sans-serif, system-ui, sans-serif;
+  --fw-heading: 560;
+  --ff-work: var(--ff-manuscript);
+}
+
+:root[data-theme="light"]:not([data-editor-look]) {
+  --ff-display: var(--ff-heading);
+}
+
+/*
  * DIZ-KONTRAST-MORE: higher contrast is a browser setting kept before sign-in,
  * so it reaches the sign-in and public home screens too, in both frames.
  * prototype.css leaves them out of its two rules; these repeat those rules'

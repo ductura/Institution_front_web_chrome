@@ -3,9 +3,8 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  padding: 13px 6px;
+  border-block-end: 1px solid var(--rule-2);
   font-size: 13px;
   line-height: 1.45;
   overflow-wrap: anywhere;

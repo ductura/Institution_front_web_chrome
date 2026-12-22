@@ -4,13 +4,13 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { Dialog, type Command } from "@ductura/ui";
 
 import { editorCommandsHr as t } from "./messages.hr";
-import { pushRecent, readRecent, saveRecent, stepTool, toolSections } from "./all-tools-logic";
+import { pushRecent, readRecent, saveRecent, stepTool, toolSections, type ToolCommand } from "./all-tools-logic";
 import { CHEVRON_GLYPH, commandGlyph, sampleTitle } from "./command-glyphs";
 import styles from "./AllTools.module.css";
 
 type Props = {
   open: boolean;
-  commands: readonly Command[];
+  commands: readonly ToolCommand[];
   /** Runs the chosen command; the dialog closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -59,8 +59,8 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
   }, [open]);
 
   const narrow = useNarrow(open);
-  // The sample's own names where the command is the sample's; ours keep their label.
-  const named = useMemo(() => commands.map((command) => ({ ...command, label: sampleTitle(command.id, command.label) })), [commands]);
+  // The sample's own names where the command is the sample's; ours keep their label. A replaced label is still searched.
+  const named = useMemo(() => commands.map((command) => ({ ...command, label: sampleTitle(command.id, command.label), also: `${command.label} ${command.also ?? ""}` })), [commands]);
   const sections = useMemo(() => toolSections(named, query, recent, t.allTools.recent), [named, query, recent]);
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const found = flat.findIndex((command) => command.id === chosen && !command.disabled);

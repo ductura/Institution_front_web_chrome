@@ -3,7 +3,7 @@
    no warning tones (D-317). */
 .timeline { padding: 24px 26px 22px; margin-bottom: 18px; min-width: 0; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
-.head h2 { margin: 0; font: 400 var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.head h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
 .sample { margin: 0; font-size: 12px; color: var(--ink-3); }
 .muted { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
 
@@ -45,7 +45,7 @@
 
 .detailHead { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; margin-bottom: 14px; }
 .detailHead div { min-width: 0; }
-.detailHead h3 { margin: 0; font: 400 20px/1.2 var(--ff-display); color: var(--ink); }
+.detailHead h3 { margin: 0; font: var(--fw-heading, 400) 20px/1.2 var(--ff-display); color: var(--ink); }
 .detailHead p { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .arrow {
   width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 50%;
@@ -79,7 +79,7 @@
 .replay:hover span { transform: translateX(3px); }
 
 /* The share of the work: the typed part big, one bar, the kinds named beneath it. */
-.share h3 { margin: 0 0 12px; font: 400 20px/1.2 var(--ff-display); color: var(--ink); }
+.share h3 { margin: 0 0 12px; font: var(--fw-heading, 400) 20px/1.2 var(--ff-display); color: var(--ink); }
 .big { margin: 0 0 12px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .big b { font: 500 40px/1 var(--ff-ui); letter-spacing: -0.04em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .big span { font-size: 13px; color: var(--ink-3); }

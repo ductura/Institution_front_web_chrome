@@ -10,8 +10,11 @@ import { substitutionText as t } from "./messages.hr";
 import { StudentSubstitutes } from "./StudentSubstitutes";
 import { SubstitutionCard } from "./SubstitutionCard";
 import type { SubstitutionCall } from "./substitution";
+import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 
 const MENTORSHIP = "00000000-0000-4000-8000-0000000b7b01";
 const SUBSTITUTE = "00000000-0000-4000-8000-0000000b7a01";
@@ -24,15 +27,15 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   proposedAt: "2027-01-10T10:00:00.000Z", decidedAt: null, endedAt: null, ...over,
 });
 
-type Answer = Awaited<ReturnType<SubstitutionCall>>;
+type Answer = LooseReply;
 type Seen = { id: string; params: unknown; body: unknown };
 function server(list: Answer | (() => Answer), writes: Answer[] = []) {
   const seen: Seen[] = [];
-  const call: SubstitutionCall = async (id, input) => {
+  const call = stubCall<SubstitutionCall>(async (id, input) => {
     seen.push({ id, params: input.params, body: input.body });
     if (id === "mentorship.substitutions.get") return typeof list === "function" ? list() : list;
     return writes.shift()!;
-  };
+  });
   return { call: () => call, writes: () => seen.filter((s) => s.id !== "mentorship.substitutions.get"), reads: () => seen.filter((s) => s.id === "mentorship.substitutions.get").length };
 }
 const listOf = (...rows: unknown[]): Answer => ({ ok: true, status: 200, body: { substitutions: rows } });
@@ -183,8 +186,50 @@ describe("the mentor's card", () => {
     expect(ends[0]!.getAttribute("aria-label")).toBe(t.mine.endFor("Ivana Ogledna"));
     await act(async () => { ends[0]!.click(); });
     await settle();
+    expect(s.writes()).toEqual([]);
+    const dialog = host.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain(t.mine.endAgain);
+    await act(async () => { [...dialog.querySelectorAll("button")].find((b) => b.textContent === t.mine.end)!.click(); });
+    await settle();
     expect(s.writes()).toEqual([{ id: "mentorship.substitution-end.post", params: { substitutionId: row(1).substitutionId }, body: undefined }]);
+    expect(dialog.open).toBe(false);
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.mine.ended);
+  });
+
+  it("the focus goes to the answer when the ended row loses its button", async () => {
+    let status = "active";
+    const s = server(() => listOf(row(1, { status })), [{ ok: true, status: 200, body: { substitutionId: row(1).substitutionId, status: "ended" } }]);
+    const host = await mount(card(s.call));
+    await settle();
+    button(host, t.mine.end).focus();
+    await act(async () => { button(host, t.mine.end).click(); });
+    status = "ended";
+    await act(async () => { [...host.querySelectorAll("dialog button")].find((b) => b.textContent === t.mine.end)!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await settle();
+    expect(document.activeElement?.textContent).toBe(t.mine.ended);
+  });
+
+  it("a confirmed substitution stays when the mentor gives up in the dialog", async () => {
+    const s = server(listOf(row(1, { status: "scheduled" })));
+    const host = await mount(card(s.call));
+    await settle();
+    await act(async () => { button(host, t.mine.end).click(); });
+    const dialog = host.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    await act(async () => { [...dialog.querySelectorAll("button")].find((b) => b.textContent === t.mine.endCancel)!.click(); });
+    await settle();
+    expect(dialog.open).toBe(false);
+    expect(s.writes()).toEqual([]);
+  });
+
+  it("a proposal nobody has confirmed is taken back without a dialog", async () => {
+    const s = server(listOf(row(1, { status: "pending" })), [{ ok: true, status: 200, body: { substitutionId: row(1).substitutionId, status: "ended" } }]);
+    const host = await mount(card(s.call));
+    await settle();
+    await act(async () => { button(host, t.mine.end).click(); });
+    await settle();
+    expect(s.writes()).toHaveLength(1);
   });
 
   it("a signed-out answer hands over to the page's sign-in", async () => {

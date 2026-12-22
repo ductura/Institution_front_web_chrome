@@ -11,6 +11,7 @@ import { useReplay } from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "./entry";
+import { ReplayLoading } from "./ReplayBeginning";
 import { N09Player } from "./ReplayPage";
 import { usePaperFormat } from "./paper-format";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -23,7 +24,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const paper = usePaperFormat(submitted?.assignmentId);
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <PageState kind="loading" label={t.loading} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")

@@ -99,7 +99,7 @@
 /* Daniel 6. 12.: the app reads in Literata (faces.css); the rail keeps its own two faces. */
 .side, .izlet {
   --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
-  --ff-display: var(--font-display-plain), Georgia, serif;
+  --ff-display: var(--ff-heading, var(--font-display-plain)), Georgia, serif;
   font-family: var(--ff-ui);
 }
 
@@ -1414,8 +1414,8 @@ button.brand {
 }
 
 @media (prefers-reduced-transparency: no-preference) {
-  /* Cards on the sheet are a thinner glass too. */
-  .shell[data-ready="true"]:not([data-mode="mobile"]) > .main {
+  /* Cards on the sheet are a thinner glass too; with the person's higher contrast they stay opaque (prototype.css). */
+  :global(:root:not([data-display-contrast="more"])) .shell[data-ready="true"]:not([data-mode="mobile"]) > .main {
     --glass-card: color-mix(in srgb, var(--card) 56%, transparent);
   }
 

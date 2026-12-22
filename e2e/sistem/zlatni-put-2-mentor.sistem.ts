@@ -346,6 +346,10 @@ test('INT-15: komentar nastavnika iz obrasca prikazan je uz reviziju V1', async 
     await signInTeacher(page, true);
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
+    // A submitted work opens its rail on "Sadržaj"; the teacher picks the comments tab, as they would.
+    const commentsTab = page.getByRole('tab', { name: /^Komentari/ });
+    await expect(commentsTab).toBeVisible();
+    await commentsTab.click();
     const thread = commentsPanel(page).getByRole('article').filter({ hasText: comment });
     await expect(commentBody(thread, comment)).toBeVisible();
     return { thread, revision };

@@ -2,7 +2,7 @@
  * (docs/prototip/Ductura_student.html, "Predaja"), the step indicator uses the non-interactive pill treatment. */
 .wrap {
   --ff-ui: "Ductura UI", sans-serif;
-  --ff-display: "Ductura Display", Georgia, serif;
+  --ff-display: var(--ff-heading, "Ductura Display", Georgia, serif);
   font: 400 .9375rem/1.45 var(--ff-ui);
   letter-spacing: normal;
   min-height: 100%; display: grid; grid-template-rows: auto 1fr; }
@@ -131,7 +131,8 @@
   :global(body):has(.wrap) { --ambient: linear-gradient(transparent, transparent); }
 }
 @media (min-width: 768px) and (prefers-reduced-transparency: no-preference) {
-  .wrap { --glass-card: color-mix(in srgb, var(--card) 56%, transparent); }
+  /* With the person's higher contrast the cards stay opaque (prototype.css). */
+  :global(:root:not([data-display-contrast="more"])) .wrap { --glass-card: color-mix(in srgb, var(--card) 56%, transparent); }
   .wrap::before {
     content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none;
     background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
@@ -143,11 +144,11 @@
   display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--rule-2);
 }
-.top h1, .top h2 { font: 500 1.45rem/1.25 var(--ff-display); letter-spacing: -.02em; min-width: 0; margin: 0; }
+.top h1, .top h2 { font: var(--fw-heading, 500) 1.45rem/1.25 var(--ff-display); letter-spacing: -.02em; min-width: 0; margin: 0; }
 .body { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; }
 .panel a:not(:global(.btn)) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-self: start; }
 .panel ul a:not(:global(.btn)) { min-height: 32px; }
-.body > h2, .body > h3.sub, .sub { font: 500 16px/1.3 var(--ff-display); margin: 0; }
+.body > h2, .body > h3.sub, .sub { font: var(--fw-heading, 500) 16px/1.3 var(--ff-display); margin: 0; }
 .body textarea { min-height: 88px; resize: vertical; width: 100%; }
 .body select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .body details summary { cursor: pointer; padding: 10px 0; }

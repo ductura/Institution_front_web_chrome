@@ -1,10 +1,12 @@
-import { createApi, type ApiOptions } from "@/client/api";
+import { createApi, type ApiOptions, type Input } from "@/client/api";
+import { settleWrite } from "../../shared/actions/write-outcome";
 import { fromBase64Url, toBase64Url } from "./encode";
+import { securityKeyMessages } from "./messages.hr";
 
 /** What the page may say after a ceremony; never a credential, a challenge or a server error text. */
 export type CeremonyResult =
   | { kind: "done" }
-  | { kind: "unsupported" | "cancelled" | "no-key" | "already" | "denied" | "rejected" | "replay" | "unavailable" };
+  | { kind: "unsupported" | "cancelled" | "no-key" | "already" | "signed-out" | "forbidden" | "refused" | "rejected" | "replay" | "unavailable" | "unconfirmed" };
 
 /** The part of the browser's CredentialsContainer the ceremonies use; injected in tests. */
 export type Credentials = Pick<CredentialsContainer, "create" | "get">;
@@ -18,8 +20,22 @@ function containerOf(options?: Options): Credentials | null {
   return typeof navigator !== "undefined" && navigator.credentials !== undefined ? navigator.credentials : null;
 }
 
+type Finish = "auth.webauthn-registration.post" | "auth.webauthn-assertion.post";
+
+/** The finishing request is the write: an answer that proves nothing is "unconfirmed", never "try again". */
+async function finish<Id extends Finish>(call: ReturnType<typeof createApi>, id: Id, body: Input<Id>["body"]): Promise<CeremonyResult> {
+  const sent = await settleWrite(() => call(id, { ...NO_QUERY, body } as Input<Id>));
+  if (sent.kind === "refused") return failure(sent.status, sent.code, "finish");
+  return { kind: sent.kind };
+}
+
+/**
+ * 401 is the only answer that means "not signed in". 403 `forbidden` is the refusal of the account or of its key;
+ * any other 403 is the mutation guard (origin), which says nothing about the account.
+ */
 function failure(status: number, code: string | undefined, step: "challenge" | "finish"): CeremonyResult {
-  if (status === 401 || status === 403) return { kind: "denied" };
+  if (status === 401) return { kind: "signed-out" };
+  if (status === 403) return { kind: code === "forbidden" ? "forbidden" : "refused" };
   if (status === 409) return { kind: code === "counter_not_increased" ? "replay" : "already" };
   if (step === "finish" && (status === 400 || status === 422)) return { kind: code === "challenge_invalid" ? "replay" : "rejected" };
   return { kind: "unavailable" };
@@ -42,7 +58,8 @@ export async function registerKey(options?: Options): Promise<CeremonyResult> {
         publicKey: {
           challenge: fromBase64Url(challenge.challenge),
           rp: { id: challenge.rpId, name: RP_NAME },
-          user: { id: fromBase64Url(challenge.userHandle), name: "operater", displayName: "Operater" },
+          // Shown in the browser's dialog to any account kind: the page's own words, never a role or personal data.
+          user: { id: fromBase64Url(challenge.userHandle), name: securityKeyMessages.accountName, displayName: securityKeyMessages.accountName },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }],
           authenticatorSelection: { userVerification: "required" },
           attestation: "none",
@@ -55,15 +72,11 @@ export async function registerKey(options?: Options): Promise<CeremonyResult> {
     const pk = made as PublicKeyCredential | null;
     const response = pk?.response as AuthenticatorAttestationResponse | undefined;
     if (pk === null || response === undefined || typeof response.getAuthenticatorData !== "function") return { kind: "unsupported" };
-    const sent = await call("auth.webauthn-registration.post", {
-      ...NO_QUERY,
-      body: {
-        credentialId: toBase64Url(pk.rawId),
-        clientDataJSON: toBase64Url(response.clientDataJSON),
-        authenticatorData: toBase64Url(response.getAuthenticatorData()),
-      },
+    return await finish(call, "auth.webauthn-registration.post", {
+      credentialId: toBase64Url(pk.rawId),
+      clientDataJSON: toBase64Url(response.clientDataJSON),
+      authenticatorData: toBase64Url(response.getAuthenticatorData()),
     });
-    return sent.ok ? { kind: "done" } : failure(sent.status, codeOf(sent), "finish");
   } catch {
     return { kind: "unavailable" };
   }
@@ -97,16 +110,12 @@ export async function confirmWithKey(options?: Options): Promise<CeremonyResult>
     const pk = got as PublicKeyCredential | null;
     const response = pk?.response as AuthenticatorAssertionResponse | undefined;
     if (pk === null || response === undefined || response.signature === undefined) return { kind: "unsupported" };
-    const sent = await call("auth.webauthn-assertion.post", {
-      ...NO_QUERY,
-      body: {
-        credentialId: toBase64Url(pk.rawId),
-        clientDataJSON: toBase64Url(response.clientDataJSON),
-        authenticatorData: toBase64Url(response.authenticatorData),
-        signature: toBase64Url(response.signature),
-      },
+    return await finish(call, "auth.webauthn-assertion.post", {
+      credentialId: toBase64Url(pk.rawId),
+      clientDataJSON: toBase64Url(response.clientDataJSON),
+      authenticatorData: toBase64Url(response.authenticatorData),
+      signature: toBase64Url(response.signature),
     });
-    return sent.ok ? { kind: "done" } : failure(sent.status, codeOf(sent), "finish");
   } catch {
     return { kind: "unavailable" };
   }

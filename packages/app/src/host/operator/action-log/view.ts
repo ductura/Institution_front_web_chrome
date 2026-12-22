@@ -1,12 +1,13 @@
 import { matchesIgnoringDiacritics } from "@ductura/ui";
 
 import { actionLogMessages as t } from "./messages.hr";
+import { kindKey, kindName, type KindNames } from "../kind-names";
 import type { ActionLogEntry } from "./read";
 
 export type ActionRow = {
   readonly id: string;
   readonly at: string;
-  readonly actionKey: ActionLogEntry["action"];
+  readonly actionKey: string;
   readonly action: string;
   readonly actorRole: ActionLogEntry["actorRole"];
   /** The person's name with the role when the server gave a name, otherwise the role in words. */
@@ -23,7 +24,7 @@ export const PAGE_SIZE = 25;
 const nameOf = (entry: ActionLogEntry): string | null => entry.actorName?.trim() || null;
 
 /** One row per entry, newest first; a name appears only for the staff member who acted, never for a student. */
-export function rowsOf(entries: readonly ActionLogEntry[]): ActionRow[] {
+export function rowsOf(entries: readonly ActionLogEntry[], names: KindNames = t.actions): ActionRow[] {
   return [...entries]
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((entry, index) => {
@@ -32,8 +33,8 @@ export function rowsOf(entries: readonly ActionLogEntry[]): ActionRow[] {
       return {
         id: `${entry.at}#${index}`,
         at: entry.at,
-        actionKey: entry.action,
-        action: t.actions[entry.action],
+        actionKey: kindKey(names, entry.action),
+        action: kindName(names, entry.action),
         actorRole: entry.actorRole,
         actor: name === null ? role : t.actorWithRole.replace("{name}", name).replace("{role}", role),
         actorName: name,
@@ -61,4 +62,30 @@ export function pageOf<T>(rows: readonly T[], page: number, size: number = PAGE_
   const start = (at - 1) * size;
   const items = rows.slice(start, start + size);
   return { page: at, pages, from: rows.length === 0 ? 0 : start + 1, to: start + items.length, total: rows.length, items };
+}
+
+export const CHART_DAYS = 30;
+const DAY = 24 * 60 * 60 * 1000;
+const zagrebDay = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Zagreb" });
+const dayName = new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "numeric", timeZone: "UTC" });
+/** The Zagreb calendar day of an instant, as that day's midnight in UTC, so whole days add without clock changes. */
+const dayOf = (at: string): number => Date.parse(`${zagrebDay.format(new Date(at))}T00:00:00Z`);
+
+export type DayBar = { id: string; label: string; value: number };
+
+/**
+ * OP-EKRAN-DNEVNIK: actions per Zagreb day, counted only from the rows given. The row ends at the newest action
+ * and starts at the oldest one, but at most CHART_DAYS earlier (`cut` says that older rows are left out).
+ */
+export function actionsPerDay(rows: readonly ActionRow[]): { bars: DayBar[]; cut: boolean } {
+  const days = rows.map((row) => dayOf(row.at));
+  if (days.length === 0) return { bars: [], cut: false };
+  const last = days.reduce((a, b) => Math.max(a, b));
+  const oldest = days.reduce((a, b) => Math.min(a, b));
+  const first = Math.max(oldest, last - (CHART_DAYS - 1) * DAY);
+  const counts = new Map<number, number>();
+  for (const day of days) counts.set(day, (counts.get(day) ?? 0) + 1);
+  const bars: DayBar[] = [];
+  for (let day = first; day <= last; day += DAY) bars.push({ id: String(day), label: dayName.format(new Date(day)), value: counts.get(day) ?? 0 });
+  return { bars, cut: oldest < first };
 }

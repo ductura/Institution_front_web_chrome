@@ -80,6 +80,7 @@ import { WorkGrade } from "./rubric/WorkGrade";
 import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
+import { useShownSubmission } from "./shown-submission";
 import { useShownRevision } from "./shown-revision";
 import ReviewPage from "./review/ReviewPage";
 import { reviewMessages } from "./review/messages.hr";
@@ -182,7 +183,7 @@ function OpenWork({ documentId, path, view, session }: {
   // WEB-V14-SHEET-SUBMIT: a spreadsheet work opens the read-only grid; every other kind falls through to the line above.
   // The milestone review (approve, ask for a revision) is mounted in the slides and the sheet reading too, so a
   // teacher can answer a stage a student submitted for any kind of work (WEB#1360).
-  const milestones = <KindWorkReview documentId={documentId} current={current} />;
+  const milestones = (shown: number | null) => <KindWorkReview documentId={documentId} shown={shown} workHref={workHref} current={current} />;
   return <SheetOrWork read={kind.sheet} key={`${documentId}:${session.tag}`} documentId={documentId} path={path} below={milestones} fallback={
     <SlidesOrWork read={kind.slides} documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
@@ -205,12 +206,13 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
-function KindWorkReview({ documentId, current }: { documentId: string; current: () => boolean }) {
+function KindWorkReview({ documentId, shown, workHref, current }: { documentId: string; shown: number | null; workHref: string; current: () => boolean }) {
   const call = useMemo(() => createApi(), []);
+  const submission = useShownSubmission(documentId, { revision: shown, snapshot: "", href: workHref });
   return <>
     <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />
-    <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={call} />
-    <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} />
+    <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={call} submission={submission} />
+    <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} submission={submission} />
   </>;
 }
 
@@ -271,6 +273,9 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
+  // ARH-C2: a grade and a level go to the submission on screen; the text of a draft changes all the time, its state does not.
+  const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? `${view.hash}` : "draft",
+    href: workHref, enabled: !stopped });
   // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
   // Use only the verified bytes on the page. A receipt can predate the current draft.
   const sources = useMemo(() => stopped ? [] : studioSources(view.document), [stopped, view.document]);
@@ -372,10 +377,10 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
-              <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
-              <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} />
+              <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
+              <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
-                documentId={documentId} call={rubricCall} current={current} />
+                documentId={documentId} call={rubricCall} current={current} submission={submission} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
               <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold></div>
