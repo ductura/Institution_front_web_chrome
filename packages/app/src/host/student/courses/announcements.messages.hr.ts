@@ -9,6 +9,7 @@ export const announcementsText = {
   signedOut: "Prijava je istekla. Prijavite se ponovno da vidite obavijesti.",
   denied: "Obavijesti ovog kolegija nisu vam dostupne.",
   more: "Prikaži starije obavijesti",
+  missing: "Tražena obavijest više nije dostupna na ovom kolegiju.",
   moreBusy: "Učitavanje starijih obavijesti…",
   wholeCourse: "Cijeli kolegij",
   forGroup: (name: string): string => `Grupa ${name}`,

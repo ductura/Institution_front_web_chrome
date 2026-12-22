@@ -67,13 +67,27 @@ describe("dnevnik radnji operatera: prikaz", () => {
   });
 
   it("filtrira po ustanovi i radnji; tuđa ustanova daje prazan popis, ne sve", () => {
-    expect(filterRows(rows, { institution: INST_A, what: "" }).map((r) => r.seq)).toEqual([1]);
-    expect(filterRows(rows, { institution: INST_A, what: "log_read" })).toEqual([]);
-    expect(filterRows(rows, { institution: "", what: "job_failed" }).map((r) => r.seq)).toEqual([2]);
-    expect(filterRows(rows, { institution: "33333333-3333-4333-8333-333333333333", what: "" })).toEqual([]);
+    expect(filterRows(rows, { ...NO_FILTER, institution: INST_A }).map((r) => r.seq)).toEqual([1]);
+    expect(filterRows(rows, { ...NO_FILTER, institution: INST_A, what: "log_read" })).toEqual([]);
+    expect(filterRows(rows, { ...NO_FILTER, what: "job_failed" }).map((r) => r.seq)).toEqual([2]);
+    expect(filterRows(rows, { ...NO_FILTER, institution: "33333333-3333-4333-8333-333333333333" })).toEqual([]);
     expect(filterRows(rows, NO_FILTER)).toHaveLength(3);
     expect(isFiltering(NO_FILTER)).toBe(false);
     expect(institutionOptions(rows).map((o) => o.value)).toEqual([INST_A, INST_B]);
+  });
+
+  it("ARH-E8: filtri predmeta i osobe iz bivšeg dnevnika konzole; osoba ne razlikuje velika slova ni dijakritike i ne pogađa redak bez imena", () => {
+    const people = rowsOf([
+      entry(4, { actorName: { givenName: "Đuro", familyName: "Čakić" }, subjectKind: "account", subjectId: INST_A }),
+      entry(5, { subjectKind: "institution", subjectId: INST_B }),
+    ]);
+    expect(filterRows(rows, { ...NO_FILTER, subject: "institution" }).map((r) => r.seq)).toEqual([3, 1]);
+    expect(filterRows(people, { ...NO_FILTER, person: "  djuro " })).toEqual([]);
+    expect(filterRows(people, { ...NO_FILTER, person: "CAKIC" }).map((r) => r.seq)).toEqual([4]);
+    expect(filterRows(people, { ...NO_FILTER, person: "ana", subject: "institution" }).map((r) => r.seq)).toEqual([5]);
+    expect(filterRows(rows, { ...NO_FILTER, person: "sustav" })).toEqual([]);
+    expect(isFiltering({ ...NO_FILTER, person: "  " })).toBe(false);
+    expect(isFiltering({ ...NO_FILTER, subject: "account" })).toBe(true);
   });
 
   it("stranica je ograničena i vraća se u raspon", () => {

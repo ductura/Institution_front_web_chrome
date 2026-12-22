@@ -109,7 +109,7 @@ describe("step 4 declaration gate (PIL-K-IZJAVA-VRATA)", () => {
     };
     const closed = await mountWith({ kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" });
     expect([...closed.querySelectorAll("button")].some((b) => b.textContent === "Zatraži kasnu predaju")).toBe(true);
-    expect(read).toHaveBeenCalledWith(ASSIGNMENT);
+    expect(read).toHaveBeenCalledWith(ASSIGNMENT, "late_exception");
     act(() => root?.unmount());
     root = null;
     read.mockClear();

@@ -6,6 +6,7 @@ import { openWorkFolds } from "./fixtures/folds";
 import { exercisePublicationHr as teacher } from "../src/host/teacher/work/rubric/messages.hr";
 import { publishedExerciseRubricHr as student } from "../src/host/student/rubric/messages.hr";
 import { clickBarTool } from "./fixtures/bar-tool";
+import { me } from "./fixtures/me";
 
 const ASSIGNMENT = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d5a";
@@ -177,10 +178,10 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
 
 async function studentRoutes(page: Page, workKind: "text" | "spreadsheet" | "slides",
   assignmentId = ASSIGNMENT, workState: "in_progress" | "submitted" = "in_progress") {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Ogledni fakultet" },
-    journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-vjezba",
-  } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({
+    roles: ["student"], institution: { displayName: "Ogledni fakultet" },
+    journalScope: "d".repeat(64), sessionTag: "f".repeat(64),
+  }) }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{
     id: COURSE, name: "Ogledni kolegij", assignments: [{
       id: assignmentId, title: "Ogledni rad", dueAt: DUE, noticeFirst: false,

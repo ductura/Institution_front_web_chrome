@@ -81,9 +81,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mount() {
+async function mount(revision = RECEIPT.revision) {
   await act(async () => root!.render(<SubmittedWorkWorkspace
-    assignmentId={ASSIGNMENT} documentId={RECEIPT.documentId} revision={RECEIPT.revision}
+    assignmentId={ASSIGNMENT} documentId={RECEIPT.documentId} revision={revision}
     base="/aplikacija" title="Ogledni predani rad" byline={{ kind: "Esej", institution: "Ogledni fakultet" }}
     header={<ShellView editable={false} historyAvailable={false}>
       <WorkspaceTopBarView assignmentId={ASSIGNMENT} base="/aplikacija" title="Ogledni predani rad"
@@ -113,6 +113,20 @@ function expectNoWriting() {
 }
 
 describe("SubmittedWorkWorkspace", () => {
+  it("drops the previous preview and paper while a new receipt is loading", async () => {
+    await mount();
+    const button = () => host.querySelector<HTMLButtonElement>("[data-mentor-switch]")!;
+    act(() => button().click());
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    api.answer = new Promise(() => {});
+    await mount(RECEIPT.revision + 1);
+    expect(button().disabled).toBe(true);
+    expect(button().hasAttribute("aria-pressed")).toBe(false);
+    expect(host.querySelector("[data-submitted-editor]")).toBeNull();
+    expect(host.querySelector("[data-submitted-word-count]")).toBeNull();
+    expectNoWriting();
+  });
+
   it("uses the receipt revision in the shared outline and moves through its headings without changing the document", async () => {
     await mount();
     expect(api.calls.filter(({ operation }) => operation === "work.version.get")).toEqual([

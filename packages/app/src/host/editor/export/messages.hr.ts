@@ -1,4 +1,20 @@
 export const pdfExportText = {
+  preview: "Prikaži PDF",
+  hide: "Sakrij pregled",
+  wordDone: "Word dokument je preuzet.",
+  downloadFailed: "Preuzimanje nije uspjelo. Pokušajte ponovno.",
+  pairedWord: "Word iz ovog pregleda",
+  pairedNote: "Word i PDF nastali su iz iste verzije rada.",
+  source: "PDF prikazuje predani rad ili zadnju verziju spremljenu na poslužitelju. Lokalne izmjene mogu izostati.",
+  cached: "Za noviju verziju zatvorite i ponovno otvorite pregled ispisa.",
+  opening: "Učitavam stranice…",
+  cannotDisplay: "Pregled nije dostupan u ovom pregledniku. PDF možete preuzeti.",
+  retryView: "Ponovi prikaz",
+  jump: "Idi na list",
+  zoom: "Povećanje pregleda",
+  previous: "Prethodni list",
+  next: "Sljedeći list",
+  position: (value: string) => `List ${value}`,
   start: "Preuzmi PDF",
   loading: "Pripremam PDF…",
   retry: "Pokušaj ponovno",
@@ -11,4 +27,18 @@ export const pdfExportText = {
   pdfA: "PDF/A",
   pdfAExplain: "Datoteka je provjerena i u formatu je PDF/A.",
   fingerprint: (prefix: string) => `Otisak PDF-a: ${prefix}…`,
+} as const;
+
+/** LM-E1-WEB: the words the locally built .docx and print page write into the work itself. */
+export const localExportText = {
+  bibliography: "Literatura",
+  source: "Izvor:",
+  table: "Tablica",
+  figure: "Slika",
+  listing: "Ispis",
+  chapter: "poglavlje",
+  brokenReference: "[referenca?]",
+  brokenCitation: "[?]",
+  proof: "Dokaz",
+  boxes: { definition: "Definicija", theorem: "Teorem", lemma: "Lema", corollary: "Korolar", example: "Primjer", remark: "Napomena" },
 } as const;

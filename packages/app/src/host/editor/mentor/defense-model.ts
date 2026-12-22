@@ -61,7 +61,7 @@ export function defenseInputOf(doc: DefenseNode, question: string): DefenseInput
 const CONCLUSION = /zaklju/iu;
 
 /** The chapter's opening: its first sentence, the first two for a conclusion. */
-function opening(chapter: DefenseChapter): string {
+export function opening(chapter: DefenseChapter): string {
   if (chapter.firstParagraph === null) return t.noText;
   const said = sentences(chapter.firstParagraph).map((s) => s.s.trim()).filter((s) => s !== "");
   if (said.length === 0) return t.noText;

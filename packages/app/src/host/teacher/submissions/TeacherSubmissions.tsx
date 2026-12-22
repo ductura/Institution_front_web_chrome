@@ -9,18 +9,18 @@ import type {
 } from "../../../../../../src/client/teacher-submissions.ts";
 import {
   answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt,
-  type DocumentBlock, type ListState, type VersionPanel,
+  type ListState, type VersionPanel,
 } from "./model";
 import { submissionsMessages as text } from "./messages.hr";
 import type { HistoryCall } from "./history/contract";
 import { historyMountText } from "./history/messages.hr";
 import { Icon } from "../n06/StudioIcons";
+import styles from "./submissions.module.css";
 import replay from "../../submitted/replay.module.css";
 import SubmittedReplay from "./SubmittedReplay";
 import SubmissionHistory from "./history/SubmissionHistory";
 import WithdrawalSwitch from "./history/WithdrawalSwitch";
-import { LiteratureList } from "./v4-view/Notes";
-import V4Blocks, { Run } from "./v4-view/V4Blocks";
+import DocumentText from "./DocumentText";
 import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "./skupno/model";
 import type { SkupnoPort } from "./skupno/port";
 import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
@@ -28,6 +28,7 @@ import ObjavaBar from "./objava/ObjavaBar";
 import { objavaMessages } from "./objava/messages.hr";
 import { stateOf } from "./objava/model";
 import type { ObjavaPort } from "./objava/port";
+import { useRegion } from "../../settings/region/use-region";
 
 /**
  * The submissions of one assignment in its detail (WEB-1502; M7.2): student, revision, time and the
@@ -57,7 +58,8 @@ export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
 function SubmissionsForAssignment(
   { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava }: TeacherSubmissionsProps,
 ) {
-  const [list, setList] = useState<ListState>(null);
+  const region = useRegion("hr");
+  const [list, setList] = useState<(NonNullable<ListState> & { refresh?: "pending" | "failed" }) | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [openPanel, setPanel] = useState<VersionPanel>(null);
   const read = forAssignment(list, assignmentId)?.read ?? null;
@@ -69,21 +71,35 @@ function SubmissionsForAssignment(
   const historyOf = shown?.assignmentId === assignmentId ? shown.row : null;
   const [selected, setSelected] = useState<{ assignmentId: string; keys: Selection }>({ assignmentId, keys: EMPTY });
   const selection = selected.assignmentId === assignmentId ? selected.keys : EMPTY;
-  // One person per student (a student may have several revisions); the work comes from any row that names it.
+  // List reads enforce one row per student. The work and revision must come from the same row.
   const subjects: readonly Subject[] = read?.kind === "ready" ? [...new Map(read.rows.map((row) => [row.studentId, {
     key: row.studentId, studentId: row.studentId, name: nameOf(row),
-    documentId: read.rows.find((r) => r.studentId === row.studentId && r.documentId !== null)?.documentId ?? null,
+    documentId: row.documentId, submissionRevision: row.revision,
   } satisfies Subject])).values()] : [];
   // Dates the server confirmed on this page (there is no read route for the state of a publication yet).
   const [published, setPublished] = useState<{ assignmentId: string; dates: ReadonlyMap<string, string> }>({ assignmentId, dates: new Map() });
   const dates = published.assignmentId === assignmentId ? published.dates : new Map<string, string>();
   const choose = (keys: Selection) => setSelected({ assignmentId, keys: pruneTo(keys, subjects) });
 
+  const refreshList = () => {
+    setPanel(null);
+    setShown(null);
+    setList(previous => previous && { ...previous, refresh: "pending" });
+    setAttempt(n => n + 1);
+  };
+
   useEffect(() => {
     let active = true;
-    void port.list(assignmentId)
-      .then((next) => { if (active) setList({ assignmentId, read: next }); })
-      .catch(() => { if (active) setList({ assignmentId, read: { kind: "nepoznato" } }); });
+    void port.list(assignmentId).catch(() => ({ kind: "nepoznato" as const })).then(next => {
+      if (!active) return;
+      // A transient error must not unmount the dialog's draft. Access failures still clear the list.
+      setList(previous => next.kind === "nepoznato" && previous?.refresh === "pending"
+        ? { ...previous, refresh: "failed" } : { assignmentId, read: next });
+      if (next.kind === "ready") {
+        const listed = new Set(next.rows.map(row => row.studentId));
+        setSelected(previous => ({ assignmentId, keys: new Set([...previous.keys].filter(key => listed.has(key))) }));
+      }
+    });
     return () => { active = false; };
   }, [port, assignmentId, attempt]);
 
@@ -110,20 +126,23 @@ function SubmissionsForAssignment(
         : read.rows.length === 0 ? <p className="meta">{text.empty}</p>
           : (
             <>
-            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} />}
-            {objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
+            {list?.refresh === "pending" && <p role="status">{text.loading}</p>}
+            {list?.refresh === "failed" && <p role="alert">{text.unavailable} <Button tone="secondary" size="small" onClick={refreshList}>{text.retry}</Button></p>}
+            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno}
+              onRefreshList={refreshList} listBlocked={list?.refresh !== undefined} />}
+            {list?.refresh === undefined && objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
               onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
-            <FocusList key={assignmentId} items={read.rows}>{visible=>
-            <TaskCardList label={text.caption}>
+            {list?.refresh === undefined && <FocusList key={assignmentId} items={read.rows}>{visible=>
+            <div className={styles.list}><TaskCardList label={text.caption}>
               {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
-                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId)}
+                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId, region)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
-            </TaskCardList>}
-            </FocusList>
+            </TaskCardList></div>}
+            </FocusList>}
             </>
           )}
     </Card>
@@ -136,7 +155,7 @@ function SubmissionsForAssignment(
       </>
     )}
     {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)}
-      onRefresh={() => { setPanel(null); setList(null); setAttempt((n) => n + 1); }} />}
+      onRefresh={refreshList} />}
     </>
   );
 }
@@ -152,7 +171,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
   return (
-    <TaskCard as="li" title={student} metaId={id}
+    <TaskCard as="li" marks={{ "data-submission-row": "" }} title={student} metaId={id}
       meta={<>
         <span>{`${text.revision} ${row.revision}`}</span>
         <span>{`${text.time}: ${submittedAt(row)}`}</span>
@@ -209,22 +228,5 @@ function SubmittedVersionView(
         <Button tone="quiet" onClick={onClose}>{text.close}</Button>
       </div>
     </Card>
-  );
-}
-
-function DocumentText({ view }: { view: ReturnType<typeof documentBlocks> }) {
-  if (view.kind === "unreadable") return <p role="alert">{text.unreadable}</p>;
-  if (view.kind === "v3" || view.kind === "v4") return <V4Blocks document={view.document} />;
-  const block = (b: DocumentBlock, i: number) => {
-    const content = b.runs?.map((node, index) => <Run key={index} node={node} />) ?? b.text;
-    if (b.kind === "heading") return <h4 key={i}>{content}</h4>;
-    if (b.kind === "quote") return <blockquote key={i}>{content}</blockquote>;
-    return <p key={i}>{b.kind === "bulletItem" ? "• " : null}{content}</p>;
-  };
-  return (
-    <article>
-      {view.blocks.map(block)}
-      <LiteratureList entries={view.literature ?? []} id="v2-literature-h" />
-    </article>
   );
 }

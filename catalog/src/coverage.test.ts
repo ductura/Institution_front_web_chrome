@@ -143,6 +143,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/rich/blocks/RichBlockTools.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/text-fixes/TextFixesPanel.tsx", // WEB-1103: not mounted yet; awaits the Pregled card mount.
   "editor/review/ReviewPanel.tsx", // WEB-1102: Pregled card, not mounted in the right panel yet; awaits its entry with the mount.
+  "editor/review/FindingList.tsx", // WEB-LEKTA-SAVJETI: subview of ReviewPanel (its findings list); exercised in ReviewPanel's tests, catalogued with ReviewPanel's entry.
   "editor/submission-rehearsal/SubmissionRehearsal.tsx", // WEB-1105: landed without a catalogue entry; awaits its lane.
   "editor/mentor/milestones/StagesCard.tsx", // WEB: landed without a catalogue entry; awaits its lane.
   "editor/find-replace/FindReplaceBar.tsx", // WEB-1605: needs a live editor; its FindBar is catalogued in @ductura/ui.

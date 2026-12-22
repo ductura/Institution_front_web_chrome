@@ -99,3 +99,42 @@ export function placementRows(placements: readonly Placement[], students: Studen
     .sort((a, b) => rank(a.placement) - rank(b.placement)
       || a.placement.startsOn.localeCompare(b.placement.startsOn) || a.placement.placementId.localeCompare(b.placement.placementId));
 }
+
+const DAY_MS = 86_400_000;
+const utcDay = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+/** Most missing days the warning lists by date; the rest are only counted. */
+export const MAX_LISTED_MISSING = 10;
+
+/**
+ * NTE-TIJ-3: the working days (Monday to Friday) of the practice, from its start to the day the mentor signs
+ * through (never past today or the end of the practice), on which the student wrote no entry. A correction
+ * does not count as a day of its own: any entry of a date, in any version, covers that date. Weekends are
+ * not expected, so they are never reported. Oldest first. An invalid or earlier-than-start date gives none.
+ */
+export function missingDays(
+  placement: Pick<Placement, "startsOn" | "endsOn">, entries: readonly Entry[], throughDate: string, today: string,
+): readonly string[] {
+  if (!isIsoDate(throughDate) || !isIsoDate(today)) return [];
+  const last = [throughDate, today, placement.endsOn].reduce((a, b) => (a < b ? a : b));
+  const written = new Set(entries.map((e) => e.date));
+  const out: string[] = [];
+  for (let t = utcDay(placement.startsOn); t <= utcDay(last); t += DAY_MS) {
+    const weekday = new Date(t).getUTCDay();
+    const iso = new Date(t).toISOString().slice(0, 10);
+    if (weekday !== 0 && weekday !== 6 && !written.has(iso)) out.push(iso);
+  }
+  return out;
+}
+
+export type BulkPreview = { readonly count: number; readonly hours: number };
+
+/**
+ * NTE-TIJ-3: what one signature through `throughDate` would newly confirm: the entries no signature covers
+ * yet with a date up to and including it, and their hours (an entry replaced by a correction counts no hours,
+ * as in the page's total).
+ */
+export function bulkPreview(entries: readonly Entry[], signoffs: readonly Signoff[], throughDate: string): BulkPreview {
+  const replaced = new Set(entries.flatMap((e) => (e.correctsEntryId === null ? [] : [e.correctsEntryId])));
+  const covering = waitingFor(entries, signoffs).filter((e) => e.date <= throughDate);
+  return { count: covering.length, hours: covering.reduce((sum, e) => (replaced.has(e.entryId) ? sum : sum + e.hours), 0) };
+}

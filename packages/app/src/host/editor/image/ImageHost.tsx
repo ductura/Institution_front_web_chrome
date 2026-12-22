@@ -12,6 +12,7 @@ import { readAttachment } from "../../../../../../src/client/work-attachments.ts
 import { ACCEPTED_TYPES, type UploadFailure } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { imageAvailability, imageViewKey, imageViewPlugin, supportsImages, type ImageAvailability } from "./image-view.ts";
+import { ImagePlacement } from "./ImagePlacement";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { uploadWorkImage } from "./upload-work-image";
 
@@ -62,6 +63,7 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
 
   const ui = (
     <>
+      {editor && supported && <ImagePlacement editor={editor} />}
       <input ref={picker} type="file" hidden tabIndex={-1} accept={ACCEPTED_TYPES.join(",")} aria-label={t.pickerLabel} data-image-picker=""
         onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; void onFile(file); }} />
       <span data-image-message="" role={message?.alert ? "alert" : "status"} aria-live={message?.alert ? "assertive" : "polite"}>{message?.text ?? ""}</span>

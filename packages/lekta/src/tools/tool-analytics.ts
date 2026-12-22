@@ -12,7 +12,7 @@
 // oznacenu CTA ili staru #analyzer poveznicu, delegirano).
 
 import { DEPLOYMENT_CONFIG } from '../config/deployment';
-import { zadaniPrijenos } from '../integration/ductura-adapteri';
+import { getNetworkTransport } from '../config/network';
 
 const CONSENT_KEY = 'lekta.analytics-consent.v1';
 const PRODUCTION_KEY = 'lekta.production.v2.1';
@@ -54,8 +54,8 @@ function consentGranted(): boolean {
 /** Salje dogadjaj SAMO uz vec danu privolu (fail-closed, isto kao trackEvent u app.ts). */
 export async function trackToolEvent(event: string): Promise<boolean> {
   const endpoint = analyticsEndpoint();
-  // Ductura: dogadjaj ide samo kroz postavljeni prijenos (zadano nijedan, analitika iskljucena).
-  const send = zadaniPrijenos('analitika-alata');
+  // L2: prijenos iz registra (src/config/network.ts); iskljucen prijenos znaci bez slanja.
+  const send = getNetworkTransport('tool-analytics');
   if (!endpoint || !consentGranted() || !send) return false;
   try {
     await send(endpoint, {
@@ -97,7 +97,7 @@ function ensureBanner(): HTMLElement | null {
 
 function renderBanner(): void {
   if (!analyticsEndpoint()) return; // admin je eksplicitno ugasio analitiku
-  if (!zadaniPrijenos('analitika-alata')) return; // Ductura: bez prijenosa nema analitike ni pitanja o privoli
+  if (!getNetworkTransport('tool-analytics')) return; // ugradbeni potrosac iskljucio je analitiku: nema ni pitanja o privoli
   if (readJson(CONSENT_KEY)) return; // izbor je vec napravljen, bilo gdje na stranici
   ensureBanner()?.classList.add('is-visible');
 }

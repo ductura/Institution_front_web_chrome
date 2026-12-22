@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, TextArea, TextField } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
+import { useRegion } from "../../settings/region/use-region";
 import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
 import type { InterviewPort, InterviewRead } from "./port";
 
@@ -20,6 +21,7 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
   /** A read already in hand (the tests); the page then reads again only on retry. */
   initial?: InterviewRead | null;
 }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<InterviewRead | null>(initial);
   const [attempt, setAttempt] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -102,11 +104,11 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
     <>
       <Card level={2} title={read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}>
         <p>{text.notice}</p>
-        {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt))}</p>}
+        {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
       </Card>
 
       <Card level={2} title={text.slotTitle}>
-        <p>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at)].filter((part) => part !== "").join(", ")}` : text.slotNone}</p>
+        <p>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at, region)].filter((part) => part !== "").join(", ")}` : text.slotNone}</p>
         {onChooseSlot && <p><Button onClick={onChooseSlot}>{text.chooseSlot}</Button></p>}
       </Card>
 

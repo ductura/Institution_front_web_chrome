@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  gap: 8px;
+  gap: 12px;
 }
 
 .pdf {
@@ -21,14 +21,8 @@
   background: white;
 }
 
-.intro { margin: 0; color: var(--ink-3); }
-
-/* Prototype editor.css .a4 and .a4p: the paper mock on a grey desk. */
-.a4 { box-sizing: border-box; width: 100%; background: #d9d6ce; padding: 12px; border-radius: var(--radius); max-height: calc(62vh / var(--editor-scale, 1)); overflow: auto; }
-/* The mock scrolls, so it takes the keyboard (axe scrollable-region-focusable) and shows where it is. */
-.a4:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.a4p { background: #fff; color: #000; font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; padding: 2.5cm; margin: 0 auto 12px; max-width: 21cm; text-align: justify; }
-.a4p h2 { font-size: 14pt; margin: 0 0 .4em; text-align: left; }
-.cover { min-height: 24cm; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
-.ct { font-size: 18pt; font-weight: bold; }
-@media (max-width: 640px) { .a4p { padding: 1.2cm; font-size: 11pt; } .cover { min-height: 14cm; } }
+.title { margin: 0; font: 600 20px/1.3 var(--ff-display); }
+.intro { margin: 0; color: var(--ink-2); }
+.preview { overflow-wrap: anywhere; }
+.version { width: 100%; padding-top: 16px; border-top: 1px solid var(--rule); }
+.version p { margin: 6px 0 0; font-size: 14px; }

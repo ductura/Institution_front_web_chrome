@@ -72,7 +72,11 @@ export type CapturedChange = {
    * the work. Only a v4 recorder writes it, as an `ai-transfer` event of its own (evidence segment v4).
    */
   aiTransfer?: AiTransferBinding;
+  /** A verified Studio receipt. Only the binding is written, never private Studio history. */
+  studioImport?: StudioImportBinding;
 };
+
+export type StudioImportBinding = { readonly importId: string; readonly importManifestSha256: string };
 
 /** The id and hash of one transfer record (`work.ai-transfer.post`); never its text. */
 export type AiTransferBinding = { readonly aiTransferId: string; readonly aiTransferSha256: string };
@@ -134,7 +138,12 @@ export function changeOf(
   return { steps, docs, after: transactions[transactions.length - 1]!.doc, source, at };
 }
 
-type RawEvent = { source: EvidenceSource; changes: CapturedChange[]; aiTransfer?: AiTransferBinding };
+type RawEvent = {
+  source: EvidenceSource;
+  changes: CapturedChange[];
+  aiTransfer?: AiTransferBinding;
+  studioImport?: StudioImportBinding;
+};
 
 const MINUTE_MS = 60_000;
 const encoder = new TextEncoder();
@@ -361,9 +370,9 @@ export class EvidenceRecorder {
       throw new CaptureError("gap");
     }
     const at = this.last === null ? change.at : Math.max(change.at, this.last.at);
-    // Only v4 and later have `ai-transfer`: an older recorder keeps the change and drops the binding, never the chain.
-    const { aiTransfer: _dropped, ...unbound } = change;
-    const kept: CapturedChange = change.aiTransfer !== undefined && this.version < 4 ? unbound : change;
+    // Older document formats keep the underlying change, without a v4 binding.
+    const { aiTransfer, studioImport, ...unbound } = change;
+    const kept: CapturedChange = this.version < 4 && (aiTransfer || studioImport) ? unbound : change;
     const timed = at === kept.at ? kept : { ...kept, at };
     this.last = timed;
     // The change left the document as it was: nothing to write. Its steps
@@ -379,13 +388,19 @@ export class EvidenceRecorder {
         // One transfer record binds to one event, and that event holds nothing else.
         this.open.aiTransfer !== undefined ||
         timed.aiTransfer !== undefined ||
+        this.open.studioImport !== undefined ||
+        timed.studioImport !== undefined ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)
     ) {
       this.close();
     }
     if (this.open) this.open.changes.push(timed);
-    else this.open = { source: change.source, changes: [timed], ...(timed.aiTransfer === undefined ? {} : { aiTransfer: timed.aiTransfer }) };
+    else this.open = {
+      source: change.source, changes: [timed],
+      ...(timed.aiTransfer && { aiTransfer: timed.aiTransfer }),
+      ...(timed.studioImport && { studioImport: timed.studioImport }),
+    };
   }
 
   /** Closes the open event, e.g. when the drain is about to send. */
@@ -497,11 +512,16 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
         beforeDocumentHash: before.sha256,
         afterDocumentHash: after.sha256,
       };
-      events.push(
-        event.aiTransfer === undefined
-          ? { ...base, source: event.source }
-          : { ...base, source: "ai-transfer", aiTransferId: event.aiTransfer.aiTransferId, aiTransferSha256: event.aiTransfer.aiTransferSha256 },
-      );
+      if (event.studioImport) {
+        if (event.aiTransfer) throw new CaptureError("unsupported_step");
+        const { importId, importManifestSha256 } = event.studioImport;
+        events.push({ ...base, source: "import", importId, importManifestSha256 });
+      } else if (event.aiTransfer) {
+        const { aiTransferId, aiTransferSha256 } = event.aiTransfer;
+        events.push({ ...base, source: "ai-transfer", aiTransferId, aiTransferSha256 });
+      } else {
+        events.push({ ...base, source: event.source });
+      }
       timing.push({ sequence, stepOffsetsMs: offsets });
       previousAfter = after;
     } catch (error) {

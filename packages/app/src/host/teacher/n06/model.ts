@@ -1,7 +1,7 @@
 // Pure rules of the N-06 frame (WEB-2150): heading, state line, "Slijed rada", links and banners.
 // A fact the server does not give (task title, due date of an unsubmitted work, time of the last change)
 // is left out or said as unavailable, never invented (B-6). No network call here.
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { workFrameMessages as text } from "./messages.hr";
 
 export type ServerState = "predano" | "nije_predano" | "nakon_roka" | "ceka";
@@ -16,7 +16,7 @@ export type Facts = {
   readonly revisionDue?: RevisionDue | null;
   /** Only for a signed receipt. */
   readonly receipt: {
-    readonly submittedAt: string; readonly dueAt: string; readonly afterDeadline: boolean;
+    readonly submissionId?: string; readonly submittedAt: string; readonly dueAt: string; readonly afterDeadline: boolean;
     readonly version: number; readonly record: "continuous" | "with_gaps";
   } | null;
 };
@@ -36,11 +36,11 @@ const isSubmittedState = (state: ServerState): boolean => state === "predano" ||
 
 export const isSubmitted = (facts: Pick<Facts, "state">): boolean => facts.state === "predano" || facts.state === "nakon_roka";
 
-export function stateLine(facts: Facts): string {
+export function stateLine(facts: Facts, stamp: Stamp = DEFAULT_STAMP): string {
   const { receipt } = facts;
   if (isSubmitted(facts)) {
     if (receipt === null) return text.submittedBare(facts.state === "nakon_roka");
-    return text.submitted(formatDateTimeHr(receipt.submittedAt), formatDateTimeHr(receipt.dueAt), receipt.afterDeadline,
+    return text.submitted(stamp.dateTime(receipt.submittedAt), stamp.deadline(receipt.dueAt), receipt.afterDeadline,
       receipt.version, receipt.record === "with_gaps");
   }
   if (facts.state === "ceka") return text.pending;
@@ -49,15 +49,15 @@ export function stateLine(facts: Facts): string {
 }
 
 /** F4-NAS-R16: "Zatražena dorada, rok …" for an open return; "bez roka" when the server gives no deadline. */
-export const revisionDueText = (due: RevisionDue): string =>
-  due.dueAt === null || !Number.isFinite(Date.parse(due.dueAt)) ? text.seqRevisionNoDue : text.seqRevision(formatDateTimeHr(due.dueAt));
+export const revisionDueText = (due: RevisionDue, stamp: Stamp = DEFAULT_STAMP): string =>
+  due.dueAt === null || !Number.isFinite(Date.parse(due.dueAt)) ? text.seqRevisionNoDue : text.seqRevision(stamp.deadline(due.dueAt));
 
 /** "Slijed rada": only what the server states; the open return for revision comes after the submission (NAS-46). */
-export function sequence(facts: Facts): readonly string[] {
+export function sequence(facts: Facts, stamp: Stamp = DEFAULT_STAMP): readonly string[] {
   const { receipt } = facts;
   return [
-    ...(receipt === null || !isSubmitted(facts) ? [] : [text.seqSubmitted(formatDateTimeHr(receipt.submittedAt), receipt.version)]),
-    ...(facts.revisionDue ? [revisionDueText(facts.revisionDue)] : []),
+    ...(receipt === null || !isSubmitted(facts) ? [] : [text.seqSubmitted(stamp.dateTime(receipt.submittedAt), receipt.version)]),
+    ...(facts.revisionDue ? [revisionDueText(facts.revisionDue, stamp)] : []),
   ];
 }
 
@@ -76,11 +76,11 @@ export function links(facts: Facts, workPath: string): readonly Link[] {
   ];
 }
 
-export function gapsBanner(gaps: readonly ProcessGap[]): string | null {
+export function gapsBanner(gaps: readonly ProcessGap[], stamp: Stamp = DEFAULT_STAMP): string | null {
   if (gaps.length === 0) return null;
   const from = gaps.map((g) => g.previousEndedAt).sort()[0]!;
   const to = gaps.map((g) => g.nextStartedAt).sort().at(-1)!;
-  return text.gaps(formatDateTimeHr(from), formatDateTimeHr(to));
+  return text.gaps(stamp.dateTime(from), stamp.dateTime(to));
 }
 
 /** The "not submitted" banner needs the deadline to have passed; the route does not say it, so only on request. */

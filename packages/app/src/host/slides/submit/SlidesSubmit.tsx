@@ -3,7 +3,7 @@
 // WEB-V13-PREDAJA: step 4 ("Predaja") of a slides work, mounted by host/student/submission/index.tsx
 // (SubmitStepPage) when the assignment's kind is slides. It is the text submission's step with the
 // document of a slides work: the same declaration gate (read from the server, PIL-K-IZJAVA-VRATA),
-// the same route (submission.submit-second.post through submitWork), the same deadline stages,
+// the same route (submission.submit-third.post through submitWork), the same deadline stages,
 // the same outcomes (a signed receipt is the only "predano"), and the same warning for a newer
 // version on this device (INT-16). Only the check of the work differs: the slide count against
 // the assignment's range (requirements.ts). Withdrawal and the history of submissions (step 5,

@@ -16,6 +16,8 @@ const READS: readonly [string, string][] = [
   ["institution.teaching-team-view.get", `/api/v1/courses/${COURSE_A}/team/view`],
   ["teacher.course-students.get", `/api/v1/teacher/courses/${COURSE_A}/students`],
   ["teacher.work.get", `/api/v1/teacher/works/${PREDANI_RAD}`],
+  ["teacher.submission-receipt.get", `/api/v1/teacher/assignments/${T1}/students/00000000-0000-4000-8000-0000000000e1/submission`],
+  ["work.versions.get", `/api/v1/works/${PREDANI_RAD}/versions`],
   ["live.document.get", `/api/v1/live/${PREDANI_RAD}`],
   ["teacher.submission-detail.get", `/api/v1/teacher/assignments/${T1}/submissions/00000000-0000-4000-8000-0000000000e1`],
   ["work.interview.get", `/api/v1/works/${PREDANI_RAD}/interview`],
@@ -23,7 +25,7 @@ const READS: readonly [string, string][] = [
 
 describe("NZ-18, PG-15: the puno teacher", () => {
   it("every joined read is the contract's 200 shape", () => {
-    const s = generatedServer("puno");
+    const s = generatedServer("puno", { potvrdeniRad: true });
     for (const [id, path] of READS) {
       const r = s.answer("teacher", "GET", path);
       expect(answered(r).status, id).toBe(200);
@@ -49,12 +51,19 @@ describe("NZ-18, PG-15: the puno teacher", () => {
   });
 
   it("the live text carries the ETag of its exact bytes, and the submitted version is that text", async () => {
-    const s = generatedServer("puno");
+    const pending = generatedServer("puno");
+    expect(answered(pending.answer("teacher", "GET", `/api/v1/live/${PREDANI_RAD}`)).headers?.["ductus-live-state"]).toBeUndefined();
+    const s = generatedServer("puno", { potvrdeniRad: true });
     const live = answered(s.answer("teacher", "GET", `/api/v1/live/${PREDANI_RAD}`));
     expect(live.body).toBe(JSON.stringify(ZIVI_TEKST));
     const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(live.body!));
     const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
     expect(live.headers?.etag).toBe(ZIVI_ETAG);
+    expect(live.headers?.["ductus-live-state"]).toBe("submitted");
+    const versions = body(s.answer("teacher", "GET", `/api/v1/works/${PREDANI_RAD}/versions`));
+    const receipt = body(s.answer("teacher", "GET", `/api/v1/teacher/assignments/${T1}/students/00000000-0000-4000-8000-0000000000e1/submission`));
+    expect(receipt.receipt.payload).toMatchObject({ documentId: PREDANI_RAD, assignmentId: T1, revision: versions.versions[0].revision });
+    expect(answered(s.answer("teacher", "GET", "/api/v1/live/izmisljeni-rad-0002")).headers?.["ductus-live-state"]).toBeUndefined();
     expect(ZIVI_ETAG).toBe(`"${hex}"`);
     expect(live.headers?.etag).toMatch(/^"[0-9a-f]{64}"$/);
     const detail = body(s.answer("teacher", "GET", `/api/v1/teacher/assignments/${T1}/submissions/00000000-0000-4000-8000-0000000000e2`));

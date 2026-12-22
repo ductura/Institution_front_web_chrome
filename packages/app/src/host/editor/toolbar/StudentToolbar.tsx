@@ -47,7 +47,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
-import { mentorViewHr, toggleMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { mentorViewHr } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
@@ -59,12 +59,16 @@ import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import EvidenceExport from "../../student/evidence/EvidenceExport";
+import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
+import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
 import { LektaDialog } from "../lekta/LektaDialog";
 import { PagedSheet } from "../paged/PagedSheet";
+import { useLastEdit } from "../writing-view/last-edit";
+import { useWritingView } from "../writing-view/use-writing-view";
 import { pagedHr } from "../paged/messages.hr";
 import { useActiveProfile } from "../areas/skeleton/active-profile";
 import { useSkeletonAvailability } from "../areas/skeleton/use-skeleton-availability";
@@ -139,6 +143,8 @@ import { requestStructureRail } from "@/components/editor/layout-prefs/structure
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { askComment } from "../comments/ask-comment";
 import { readSheetToc, setSheetToc, sheetTocKeyOf, subscribeSheetToc } from "../toc/sheet-toc";
+import { ExportTocDialog } from "../toc/ExportTocDialog";
+import { requestTocExport } from "../toc/toc-export-request";
 import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
 import { requestSelfNote } from "../status/SelfNoteStatus";
@@ -422,7 +428,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const editor = useLocalEditorIfAny();
   const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
-  const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog);
+  // The host title is separate from the manuscript; its outline includes first-level chapters.
+  const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
   // The profile the student chose in "Zahtjevi rada" (WEB-DIZ-B-V21); a profile given by the caller wins.
   const chosenProfile = useActiveProfile();
   const workProfile = skeletonProfile ?? chosenProfile;
@@ -467,9 +474,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
+  // ED-PAPIR-WORD: the A4 page as in Word is the default and what pages come back to.
   const [pageView, setPageView] = useState<PageView>("paper");
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
+  const writingView = useWritingView(editor, paged);
   const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
@@ -482,6 +491,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, workProfile);
   const writeOk = live(editor) && state.editable;
+  const resumeEdit = useLastEdit(editor, documentId, writeOk);
   const showUnderline = hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
   const onUnderline = useCallback(() => {
     if (writeOk) toggleUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
@@ -566,7 +576,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-71: "Sadržaj na listu", kept for this person and work (sheet-toc); off on the server's markup.
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
-  useToolbarActionRequest("sheetToc", () => setSheetToc(tocKey, !sheetToc));
+  // ED-OGL-24: the sample's "Sadržaj" turns the box on and tells what the export will carry ("Sadržaj pri izvozu"); it
+  // never hides it (that stays in Prikaz), so a second ask shows the same list.
+  useToolbarActionRequest("sheetToc", () => { if (!sheetToc) setSheetToc(tocKey, true); requestTocExport(); });
   // toolbar2.js CMD: the next and the previous change since the last send, from Uredi and from the palette.
   const stepChange = useCallback((direction: 1 | -1) => {
     if (!documentId || !editor || editor.isDestroyed || changePending.current) return;
@@ -738,6 +750,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { kind: "heading", label: toolbarBehaviourHr.viewPagesGroup },
     { id: "viewPages", label: `${paged ? "✓ " : ""}${pagedHr.menu}` },
     { id: "a4", label: `${pageView === "a4" ? "✓ " : ""}${pagedHr.print}` },
+    ...(documentId && writeOk ? [{ id: "resumeEdit", label: "Vrati se na zadnje mjesto pisanja" }] : []),
+    ...(editor ? [{ id: "formatMarks", label: writingView.marks ? "Sakrij znakove oblikovanja ¶" : "Prikaži znakove oblikovanja ¶" }] : []),
+    ...(editor && paged ? [{ id: "compactGaps", label: writingView.compact ? "Prikaži margine između listova" : "Sakrij margine između listova" }] : []),
+    ...(editor ? [{ id: "jumpPage", label: statusHostHr.pageJump.title }] : []),
     { id: "pageFormat", label: pagesMessages.formatTitle },
     { kind: "heading", label: "Traka" },
     { id: "customise", label: toolbarBehaviourHr.customise },
@@ -753,8 +769,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
-    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; the mentor's view is here (ED-MENTOR-POGLED).
-    { id: "viewMentor", label: mentorViewHr.off },
+    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
+    { id: "viewMentor", label: mentorViewHr.comments },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
@@ -870,7 +886,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "customise") document.querySelector("[data-student-tools]")?.dispatchEvent(new Event("ductura:customise-toolbar"));
         else if (id === "guide") requestEditorGuide();
         else if (id === "readingSettings") setDialog("reading");
+        else if (id === "jumpPage" && editor) requestPageJump(editor);
         else if (id === "pageFormat") setDialog("pageFormat");
+        else if (id === "resumeEdit") { if (!resumeEdit()) toast("U ovoj kartici još nema dostupnog mjesta pisanja."); }
+        else if (id === "formatMarks") writingView.toggleMarks();
+        else if (id === "compactGaps") writingView.toggleCompact();
         else if (id === "viewPages") togglePages();
         else if (id === "a4") toggleA4();
         else if (id === "structure") requestStructureRail();
@@ -889,8 +909,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
         else if (id.startsWith("dialog:")) requestDialog(id.slice(7) as "stats" | "timer" | "notes");
-        // ED-MENTOR-POGLED: the same switch as the top bar's "Mentor", on this page.
-        else if (id === "viewMentor") toggleMentorView();
+        // ED-MENTOR-POGLED: the same Mentor action as the draft top bar.
+        else if (id === "viewMentor") requestPanel("comments");
         else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewShape") requestDialog("shape");
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
@@ -1023,7 +1043,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
         schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} onClose={() => setDialog(null)} />}
-      {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)} />}
+      {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)}>
+        {editor && <SectionPreview key={workPartsKey} editor={editor} />}
+      </PageFormatDialog>}
+      <ExportTocDialog editor={editor as unknown as TocEditor | null} />
       <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{

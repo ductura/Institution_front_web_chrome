@@ -10,7 +10,6 @@ export const rubricText = {
   gone: "Kriteriji za ovaj zadatak nisu dostupni.",
   empty: "Nastavnik za ovaj zadatak nije naveo kriterije.",
   level: "Razina {n} od 3",
-  noDescriptor: "Bez opisa.",
 } as const;
 
 export const publishedExerciseRubricHr = {
@@ -33,7 +32,6 @@ export const publishedAssessmentHr = {
   published: "Objavljeno: {date}.",
   corrected: "Ovo je ispravak: zamjenjuje ranije objavljenu procjenu.",
   levelOf: "Razina {n} od 3",
-  noDescriptor: "Bez opisa.",
   feedbackHeading: "Obrazloženje nastavnika",
 } as const;
 

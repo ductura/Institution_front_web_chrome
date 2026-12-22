@@ -9,11 +9,12 @@ import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "./fixtures/test";
+import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const INSTITUTION = "Ogledni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
-  vectors: { name: string; response: { body: unknown } }[];
+  vectors: { name: string; response: { body: { courses: { assignments: { id: string; title: string }[] }[] } } }[];
 };
 const ready = assignments.vectors.find((v) => v.name === "ready")!.response.body;
 // Bodies of the teacher.courses.get "courses" and teacher.mentorships.get "works" vectors of @ductura/test-fakes 3.0.1.
@@ -37,6 +38,7 @@ async function fakeServer(page: Page, me: Me) {
   await page.route("**/api/v1/app-state", (route) => route.fulfill({ json: { state: "running", message: null, changedAt: null } }));
   // WEB-NUZ-NF1 (P-1): the shell's bell reads the inbox; it is empty here.
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/digest", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/muted-kinds/all", (route) => route.fulfill({ json: { kinds: [] } }));
@@ -49,6 +51,8 @@ async function fakeServer(page: Page, me: Me) {
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
   await page.route("**/api/v1/profile/interface-locale", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locale: null }) }));
+  // POST-WEB-PRECACI-LOGIKA: the shell's shortcuts read the person's own settings; none is saved here (the defaults hold).
+  await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [] } }));
   // WEB-POSTAVKE-PROFIL: the shell's avatar reads the person's state and picture; none is set here.
   await page.route("**/api/v1/profile/presence", (route) => route.fulfill({ json: { status: null } }));
   await page.route("**/api/v1/me/profile-photo", (route) => route.fulfill({ json: { photo: null } }));
@@ -121,7 +125,7 @@ test("401 sends the browser to AAI@EduHr sign-in with the current path as return
 // D-318 (DAN-1574): /app/web and /app/chrome are not served by this app; the edge redirects them to /aplikacija.
 for (const old of ["/app/web/", "/app/chrome/", "/app/web/zadaci", "/app/chrome/rad"]) {
   test(`the old address ${old} is not a page of the app`, async ({ page }) => {
-    await fakeServer(page, { status: 200, body: { role: "student", institution: { displayName: INSTITUTION } } });
+    await fakeServer(page, { status: 200, body: me({ roles: ["student"], institution: { displayName: INSTITUTION } }) });
     const response = await page.goto(old);
     expect(response?.status()).toBe(404);
   });
@@ -129,11 +133,12 @@ for (const old of ["/app/web/", "/app/chrome/", "/app/web/zadaci", "/app/chrome/
 
 test("a student lands on Moji zadaci with the institution's name, without console errors", async ({ page }) => {
   const errors = errorsOf(page);
-  const seen = await fakeServer(page, { status: 200, body: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } } });
+  const seen = await fakeServer(page, { status: 200, body: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji zadaci");
-  await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
+  const task = ready.courses[0]!.assignments[0]!;
+  await expect(page.locator(`[data-return-row="${task.id}"]`).getByText(task.title, { exact: true })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);
@@ -150,7 +155,7 @@ test("a student lands on Moji zadaci with the institution's name, without consol
 
 test("the session's faculty and role take precedence over a faculty address", async ({ page }) => {
   const slug = "drugo-izmisljeno-uciliste";
-  await fakeServer(page, { status: 200, body: { roles: ["teacher"], institution: { slug, displayName: INSTITUTION } } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["teacher"], institution: { slug, displayName: INSTITUTION } }) });
   const home = `/aplikacija/fakultet/${slug}/nastavnik/moji-kolegiji`;
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL(home);
@@ -185,9 +190,9 @@ async function institutionReads(page: Page) {
 
 test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({ page }) => {
   const errors = errorsOf(page);
-  await fakeServer(page, { status: 200, body: { roles: ["teacher"], institutionName: INSTITUTION } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["teacher"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/");
-  await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji$/);
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/nastavnik/moji-kolegiji");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
   await expect(page.getByRole("link", { name: /Ogledni kolegij nastavnika/ })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
@@ -201,10 +206,10 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await axe(page);
 
   await page.unrouteAll({ behavior: "wait" });
-  await fakeServer(page, { status: 200, body: { role: "institution_admin", institution: { displayName: INSTITUTION } } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["institution_admin"], institution: { displayName: INSTITUTION } }) });
   await institutionReads(page);
   await page.goto("/aplikacija/student/moji-zadaci");
-  await expect(page).toHaveURL(/\/aplikacija\/ustanova\/pregled$/);
+  await expect(page).toHaveURL("/aplikacija/ustanova/pregled");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pregled ustanove");
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   await axe(page);
@@ -212,7 +217,7 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
 });
 
 test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page }) => {
-  const seen = await fakeServer(page, { status: 200, body: { role: "student", institution: { displayName: INSTITUTION } } });
+  const seen = await fakeServer(page, { status: 200, body: me({ roles: ["student"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/student/moji-zadaci");
   await openAccountMenu(page);
   await page.getByRole("button", { name: "Odjava", exact: true }).click();
@@ -231,13 +236,18 @@ test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page
   expect(seen.logoutKinds).toEqual(["fetch", "document"]);
 });
 
-test("a 403 from /me shows the no-role card with Odjava, not the retry screen (E-1 bezuloge)", async ({ page }) => {
+test("a 403 from /me shows the unconfirmed card with a course code and Odjava, not the retry screen (ARH-B1a)", async ({ page }) => {
   const seen = await fakeServer(page, { status: 403, body: { code: "forbidden" } });
   await page.goto("/aplikacija/student/moji-zadaci");
-  const card = page.getByRole("status").filter({ hasText: "Prijava je uspjela" });
-  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Prijava je uspjela");
-  await expect(card).toContainText("Ovaj račun još nema dodijeljenu ulogu, pa se Vaš prostor ne može otvoriti.");
-  await expect(card).toContainText("Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.");
+  const card = page.getByRole("region", { name: "Uloga još nije potvrđena" });
+  await expect(card.getByRole("heading", { level: 2, name: "Uloga još nije potvrđena" })).toBeVisible();
+  await expect(card).toContainText("Prijava sustavom AAI@EduHr je uspjela, ali Vaš račun još nema potvrđenu ulogu u ustanovi.");
+  await expect(card).toContainText("upišite se u kolegij kodom koji ste dobili od nastavnika");
+  await expect(card).toContainText("Vaša uloga čeka potvrdu administratora ustanove.");
+  await expect(card.getByRole("textbox")).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveAttribute("placeholder", "KOD-KOLEGIJA");
+  await expect(page.getByRole("link", { name: "Pokušaj ponovno" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   await axe(page);
   await card.getByRole("button", { name: "Odjava", exact: true }).click();
   await page.getByRole("dialog", { name: "Odjava" }).getByRole("button", { name: "Odjavi se" }).click();
@@ -299,7 +309,7 @@ test("/prijava shows the six variants of E-1 and goes to AAI@EduHr only from the
 });
 
 test("/prijava is skipped when the session exists (KA-05-WEB)", async ({ page }) => {
-  await fakeServer(page, { status: 200, body: { role: "student", roles: ["student"], displayName: "Student Jedan" } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["student"], displayName: "Student Jedan" }) });
   await page.goto("/aplikacija/prijava");
   await expect(page).toHaveURL((url) => url.pathname !== "/aplikacija/prijava");
   await expect(page.getByText("Dobro došli")).toHaveCount(0);
@@ -335,7 +345,7 @@ test("an unanswering institution server shows a retry, not an empty app", async 
 });
 
 test("a teacher's read: 403 asks for a teacher account, 503 offers a retry that reads again", async ({ page }) => {
-  await fakeServer(page, { status: 200, body: { role: "teacher", institution: { displayName: INSTITUTION } } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["teacher"], institution: { displayName: INSTITUTION } }) });
   let courses = 0;
   await page.route("**/api/v1/teacher/courses", (route) => {
     courses += 1;
@@ -356,7 +366,7 @@ test("a teacher's read: 403 asks for a teacher account, 503 offers a retry that 
 });
 
 test("a teacher's read answering 401 sends the browser to sign-in", async ({ page }) => {
-  const seen = await fakeServer(page, { status: 200, body: { role: "teacher" } });
+  const seen = await fakeServer(page, { status: 200, body: me({ roles: ["teacher"] }) });
   await page.route("**/api/v1/teacher/courses", (route) =>
     route.fulfill({ status: 401, contentType: "application/json", body: "{\"code\":\"unauthorized\",\"error\":\"unauthorized\"}" }));
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");
@@ -366,7 +376,7 @@ test("a teacher's read answering 401 sends the browser to sign-in", async ({ pag
 
 test("a student's Ductus pages open at their addresses; the workspace without a work in progress points to Moji zadaci", async ({ page }) => {
   const errors = errorsOf(page);
-  const seen = await fakeServer(page, { status: 200, body: { role: "student", institution: { displayName: INSTITUTION } } });
+  const seen = await fakeServer(page, { status: 200, body: me({ roles: ["student"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/student/nastavi-pisati");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Radni prostor");
   // WEB-2105 (#359) connected /rad: it reads the works, and none is in progress here.
@@ -384,14 +394,14 @@ test("a student's Ductus pages open at their addresses; the workspace without a 
   expect(errors).toEqual([]);
 
   await page.unrouteAll({ behavior: "wait" });
-  await fakeServer(page, { status: 200, body: { roles: ["teacher"], institutionName: INSTITUTION } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["teacher"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/student/radni-prostor/izm-zadatak-1/predaja");
-  await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji$/);
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/nastavnik/moji-kolegiji");
 });
 
 test("a teacher's Ductus pages open at their addresses, and /nastavnik/kolegiji is its own page", async ({ page }) => {
   const errors = errorsOf(page);
-  await fakeServer(page, { status: 200, body: { roles: ["teacher"], institutionName: INSTITUTION } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["teacher"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/nastavnik/kolegiji-i-kodovi");
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/kolegiji-i-kodovi$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji i kodovi za upis");
@@ -408,7 +418,7 @@ test("a teacher's Ductus pages open at their addresses, and /nastavnik/kolegiji 
 
 test("the administrator's Ductus pages open at their addresses, and only for the administrator", async ({ page }) => {
   const errors = errorsOf(page);
-  const seen = await fakeServer(page, { status: 200, body: { role: "institution_admin", institution: { displayName: INSTITUTION } } });
+  const seen = await fakeServer(page, { status: 200, body: me({ roles: ["institution_admin"], institution: { displayName: INSTITUTION } }) });
   // WEB-1406 (#303) put the faculty rules page here in place of the placeholder; no rule is published yet.
   await page.route("**/api/v1/institution/faculty-rules", (route) => route.fulfill({ json: { rules: [] } }));
   await institutionReads(page);
@@ -436,9 +446,9 @@ test("the administrator's Ductus pages open at their addresses, and only for the
   expect(errors).toEqual([]);
 
   await page.unrouteAll({ behavior: "wait" });
-  await fakeServer(page, { status: 200, body: { role: "student", institution: { displayName: INSTITUTION } } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["student"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/ustanova/kolegiji");
-  await expect(page).toHaveURL(/\/aplikacija\/student\/moji-zadaci$/);
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
 });
 
 const ADMIN_COURSES = "**/api/v1/institution/admin/courses";
@@ -446,7 +456,7 @@ const COURSE_NAME = "Ogledni seminar o gradskim vrtovima";
 const HOLDER_ID = "00000000-0000-4000-8000-000000000001";
 
 async function openNewCourse(page: Page, base: "/aplikacija") {
-  await fakeServer(page, { status: 200, body: { role: "institution_admin", institution: { displayName: INSTITUTION } } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["institution_admin"], institution: { displayName: INSTITUTION } }) });
   await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: {
     pending: [],
     confirmed: [
@@ -514,7 +524,7 @@ test("401 during course creation returns to the administrator's Chrome route aft
 });
 
 test("Kako Ductura radi opens the explanation as a standalone page, with no side bar, also when signed in", async ({ page }) => {
-  await fakeServer(page, { status: 200, body: { role: "student", institutionName: INSTITUTION } });
+  await fakeServer(page, { status: 200, body: me({ roles: ["student"], institution: { displayName: INSTITUTION } }) });
   await page.goto("/aplikacija/student/moji-zadaci");
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Kako Ductura radi" }).click();
@@ -553,7 +563,7 @@ test("the public landing opens one sign-in screen and AAI returns to the role wo
 
   // The fake provider has signed in; follow the actual returnTo requested by the screen.
   session.status = 200;
-  session.body = { roles: ["student"], institution: { slug: "izm", displayName: INSTITUTION } };
+  session.body = me({ roles: ["student"], institution: { slug: "izm", displayName: INSTITUTION } });
   await page.goto(returnTo!);
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
   expect(seen.login).toHaveLength(1);

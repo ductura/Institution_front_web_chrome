@@ -1,6 +1,7 @@
 // PROC-DODATAK-WORD: pure helpers of the screen "Poveži dokument iz Worda".
 import { addinWordText as t } from "./messages.hr";
 import type { AddinRecord, Link } from "./read";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 /** The path of the screen for one assignment. */
 export const addinWordPath = (assignmentId: string) => `/student/zadatak/${encodeURIComponent(assignmentId)}/dokument-iz-worda`;
@@ -10,12 +11,10 @@ export function groupCode(code: string): string {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
 
-const TIME = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
-
-export function timeOf(iso: string | null): string {
+export function timeOf(iso: string | null, stamp: Stamp = DEFAULT_STAMP): string {
   if (iso === null) return "";
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : TIME.format(date);
+  return Number.isNaN(date.getTime()) ? iso : stamp.dateTime(date);
 }
 
 export function charactersOf(n: number): string {
@@ -35,11 +34,11 @@ export function kindOf(record: AddinRecord): string {
 }
 
 /** The line of the link's state; null (no link) has its own. */
-export function stateLine(link: Link | null): string {
+export function stateLine(link: Link | null, stamp: Stamp = DEFAULT_STAMP): string {
   if (link === null) return t.none;
   if (link.state === "pending") return t.pending;
   if (link.state === "expired") return t.expired;
-  if (link.state === "revoked") return t.revoked.replace("{when}", timeOf(link.revokedAt));
+  if (link.state === "revoked") return t.revoked.replace("{when}", timeOf(link.revokedAt, stamp));
   const app = link.source === "addin_libreoffice" ? t.appLibreoffice : t.appWord;
-  return t.paired.replace("{app}", app).replace("{when}", timeOf(link.pairedAt));
+  return t.paired.replace("{app}", app).replace("{when}", timeOf(link.pairedAt, stamp));
 }

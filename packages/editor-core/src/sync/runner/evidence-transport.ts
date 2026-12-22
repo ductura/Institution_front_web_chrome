@@ -68,6 +68,8 @@ export function createEvidenceTransport(
       // KR-V4-RESOLUTION: the row's own resolution, the same one on every retry of it.
       ...(tx.resolution === undefined ? {} : { resolution: tx.resolution }),
     }, watched, protocol);
+    // A real HTTP error (including 5xx) must keep its own error indication.
+    if (outcome.status === "transport_error" && seen.status === 0) return { ...outcome, unanswered: true };
     return seen.status === 429 ? { status: "rate_limited", retryAfter: seen.retryAfter } : outcome;
   };
 }

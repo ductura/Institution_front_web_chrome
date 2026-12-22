@@ -16,7 +16,7 @@ export function sessionRow(span: SessionSpan, pieces: readonly SessionPiece[], l
     let offset = 0;
     for (const [index, end] of piece.ends) {
       sizes.set(index, (sizes.get(index) ?? 0) + end - offset);
-      const label = large.has(index) && piece.kind === "paste" ? "Zalijepljeni tekst" :
+      const label = piece.kind === "studio" ? "Iz Studija" : large.has(index) && piece.kind === "paste" ? "Zalijepljeni tekst" :
         piece.text.slice(offset, Math.min(end, offset + 96));
       clips.push({ start: index, end: index, label, kind: piece.kind });
       offset = end;
@@ -51,7 +51,7 @@ export function clipBars(row: Row, first: number, last: number, limit: number): 
       const part = row.clips[next++]!;
       if (part.kind !== hit?.kind || label.length >= 96) break;
       label += part.label;
-      if (part.kind === "gap" || part.kind === "paste") break;
+      if (part.kind === "gap" || part.kind === "paste" || part.kind === "studio") break;
     }
     while (next < row.clips.length && row.clips[next]!.start <= end) next++;
     result.push({ start, end, label: label.slice(0, 96).trim(), kind: hit?.kind ?? "step" });

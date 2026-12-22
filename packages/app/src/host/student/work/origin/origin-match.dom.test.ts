@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DOCUMENT, FAKE_FINDING, fakeMatchCall } from "../../../teacher/provenance/fake-match";
 import type { MatchRead } from "../../../teacher/provenance/match-model";
 import type { OriginRead } from "../../../teacher/provenance/origin";
+import { EMPTY_PORT } from "../../../teacher/report-exclusions/fake";
 import { originText } from "../../../teacher/provenance/origin-messages.hr";
 import { OriginBody } from "./OriginBody";
 import { readOfParts } from "./model";
@@ -30,7 +31,7 @@ describe("student's Podrijetlo teksta with the assistant match", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(OriginBody, { read, onRetry: () => {}, documentId: DOCUMENT, matchCall: call })); });
+    await act(async () => { root?.render(h(OriginBody, { read, onRetry: () => {}, documentId: DOCUMENT, matchCall: call, exclusionsPort: EMPTY_PORT })); });
     return { host, calls, section: host.querySelector('[data-assistant-match="ready"]') };
   };
 

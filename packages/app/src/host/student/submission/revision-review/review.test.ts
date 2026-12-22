@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { changedRows, changedText, pendingItems } from "./RevisionReview";
+import { changedRows, changedText, pendingItems, planSummary } from "./RevisionReview";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", () => ({ createApi: () => api }));
@@ -53,4 +53,11 @@ it("uses the last response or decision for each item", () => {
   const returned = { ...item, id: "3", steps: [reply, decision] };
   expect(pendingItems([item, waiting, returned, { ...item, id: "4", steps: [reply, { ...decision, state: "accepted" }] }]))
     .toEqual({ todo: [item, returned], waiting: [waiting] });
+});
+
+it("keeps actionable, waiting and accepted plan items distinct", () => {
+  expect(planSummary(1, 0)).toContain("Za doradu");
+  expect(planSummary(1, 1)).toContain("Poslani odgovori");
+  expect(planSummary(0, 1)).toContain("nastavnikov pregled");
+  expect(planSummary(0, 0)).toBe("Sve stavke plana su prihvaćene.");
 });

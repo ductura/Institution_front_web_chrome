@@ -13,13 +13,14 @@ const accepted = { ok: true, body: { ...pending.body, acceptedAt: "2026-12-01T10
 function setup() {
   api.mockReset();
   const host = document.createElement("div");
+  document.body.append(host);
   const root = createRoot(host);
   const click = async (label: string) => act(async () => {
     Array.from(host.querySelectorAll("button")).find(b => b.textContent?.startsWith(label))!.click();
   });
   const render = (teacher: boolean, events: Parameters<typeof Rounds>[0]["events"] = [event]) =>
     act(async () => root.render(createElement(Rounds, { events, teacher })));
-  return { host, click, render, close: () => act(async () => root.unmount()) };
+  return { host, click, render, close: () => act(async () => { root.unmount(); host.remove(); }) };
 }
 
 it("requires a separate confirmation and shows the saved outcome to both roles", async () => {
@@ -63,5 +64,37 @@ it("lets students refresh without a write", async () => {
   await click("Provjeri");
   expect(host.textContent).toContain("Rad prihvaćen");
   expect(api.mock.calls.every(([id]) => id === "work.submission-acceptance.get")).toBe(true);
+  await close();
+});
+
+it("focuses cancellation first and lets Escape return to the same submission without a write", async () => {
+  const { host, render, click, close } = setup();
+  api.mockResolvedValueOnce(pending);
+  await render(true);
+  await click("Prihvati");
+  expect(document.activeElement?.textContent).toBe("Odustani");
+  const confirm = host.querySelector<HTMLButtonElement>("button[aria-describedby]")!;
+  expect(document.getElementById(confirm.getAttribute("aria-describedby")!)?.textContent).toContain("Ocjena i mentorova suglasnost");
+  confirm.focus();
+  await act(async () => { confirm.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(document.activeElement?.textContent).toBe("Prihvati cijeli rad");
+  expect(api).toHaveBeenCalledTimes(1);
+  await close();
+});
+
+it("writes once on a double activation and only reads to reconcile a lost response", async () => {
+  const { host, render, click, close } = setup();
+  api.mockResolvedValueOnce(pending).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(accepted);
+  await render(true);
+  await click("Prihvati");
+  const confirm = host.querySelector<HTMLButtonElement>("button[aria-describedby]")!;
+  await act(async () => { confirm.click(); confirm.click(); });
+  expect(host.textContent).toContain("Spremanje nije potvrđeno");
+  expect(Array.from(host.querySelectorAll("button"), b => b.textContent)).toEqual(["Provjeri odluku"]);
+  await click("Provjeri");
+  expect(api.mock.calls.map(([id]) => id)).toEqual([
+    "work.submission-acceptance.get", "work.submission-acceptance.put", "work.submission-acceptance.get",
+  ]);
+  expect(host.querySelector("time")?.dateTime).toBe(accepted.body.acceptedAt);
   await close();
 });

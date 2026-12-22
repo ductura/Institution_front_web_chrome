@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { REASON_MAX, type Decision, type MentorshipCall, type MentorshipRequest } from "../../../../../../src/client/mentorship-requests";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 import { submitDecision, type DecisionNote, type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 
@@ -18,6 +18,7 @@ const t = messagesHr.mentorshipRequests;
 const workTypes: Record<string, string> = messagesHr.teacher.assignment.workTypes;
 
 export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRead; here: string; call: MentorshipCall | null; onDecided: () => void }) {
+  const region = useRegion("hr");
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<{ id: string; decision: Decision } | null>(null);
   const [note, setNote] = useState<DecisionNote | null>(null);
@@ -62,7 +63,7 @@ export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRe
             const name = request.studentName ?? t.unnamed;
             const mine = busy?.id === request.requestId;
             const type = workTypes[request.workType] ?? "";
-            const sent = t.sentOn.replace("{date}", formatDateTimeHr(request.requestedAt));
+            const sent = t.sentOn.replace("{date}", region.dateTime(request.requestedAt));
             return (
               <CalmRow key={request.requestId} marks={{ "data-testid": "mentorship-request" }}
                 title={name} meta={type === "" ? sent : `${type}, ${sent}`}

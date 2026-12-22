@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Card, TaskCard, TaskCardList, formatDateTime } from "@ductura/ui";
+import { Button, Card, TaskCard, TaskCardList } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
 
+import { useRegion } from "../../settings/region/use-region";
 import { displayName } from "../views";
 import { mentorTransferMessages } from "./messages.hr";
 import { decideSubstitution, readRequests, type DecisionOutcome, type Read, type SubstitutionRequest } from "./transfer";
@@ -24,6 +25,7 @@ const lineOf = (o: DecisionOutcome): { text: string; ok: boolean } => {
 
 /** The temporary substitutions the administrator decides on (mentorship.substitution-decision.post). No work content is shown (§3). */
 export function SubstitutionRequests() {
+  const region = useRegion("hr");
   const [state, setState] = useState<{ kind: "loading" } | Read<readonly SubstitutionRequest[]>>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function SubstitutionRequests() {
         {state.value.map((row) => (
           <TaskCard key={row.substitutionId} as="li" title={fill(t.row, {
             type: w[row.workType], mentor: name(row.mentorName), substitute: name(row.substituteName),
-            from: formatDateTime(row.startsAt, "hr"), to: formatDateTime(row.endsAt, "hr") })}
+            from: region.dateTime(row.startsAt), to: region.dateTime(row.endsAt) })}
             action={<>
               <Button size="small" busy={busy === row.substitutionId} disabled={busy !== null}
                 aria-label={fill(t.confirmFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "confirm")}>{t.confirm}</Button>

@@ -10,6 +10,11 @@ import { revisionMessages as rev } from "../revision/messages.hr";
 import { n07Messages as text } from "./messages.hr";
 
 const SHA = "fedcba9876543210".repeat(4);
+const receiptId = "00000000-0000-4000-8000-0000000000c7";
+let frameId = receiptId;
+let returned = false;
+let receiptReads = 0;
+let receiptDelay: Promise<void> | undefined;
 const returnStatus = vi.fn(async (..._a: unknown[]) => 200);
 
 vi.mock("@/client/api", async (original) => ({
@@ -17,20 +22,25 @@ vi.mock("@/client/api", async (original) => ({
   createApi: () => async () => ({ ok: false, status: 404, code: "not_found" }), goToSignIn: () => {},
 }));
 vi.mock("@/client/teacher-work", () => ({
-  readTeacherWorkReceipt: async () => ({
-    kind: "ready", state: "predano", studentName: "Iva Ogledna",
-    submission: { kind: "potvrdeno", receipt: { payload: {
-      receiptSchema: "ductus-submission-receipt-v2", submissionId: "00000000-0000-4000-8000-0000000000c7", evidenceDomainId: "d",
-      principalId: "p", assignmentId: "a", assignmentVersion: 1, documentId: "doc", evidencePackageId: "e", revision: 1,
-      artifactSha256: SHA, evidenceHeadSegmentHash: "h", evidenceRecord: "continuous", requestedAt: "2026-11-05T20:14:07.482Z",
-      dueAt: "2026-11-05T22:59:59.000Z", afterDeadline: false, signedAt: "2026-11-05T20:14:09.106Z",
-    }, payloadDigestSha256: "x", signature: { algorithm: "Ed25519", keyId: "k", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "s" } } },
-  }),
+  readTeacherWorkReceipt: async () => {
+    receiptReads++;
+    if (receiptDelay) await receiptDelay;
+    if (returned) return { kind: "ready", state: "nije_predano", studentName: "Iva Ogledna", submission: { kind: "none" } };
+    return {
+      kind: "ready", state: "predano", studentName: "Iva Ogledna",
+      submission: { kind: "potvrdeno", receipt: { payload: {
+        receiptSchema: "ductus-submission-receipt-v2", submissionId: "00000000-0000-4000-8000-0000000000c7", evidenceDomainId: "d",
+        principalId: "p", assignmentId: "a", assignmentVersion: 1, documentId: "doc", evidencePackageId: "e", revision: 1,
+        artifactSha256: SHA, evidenceHeadSegmentHash: "h", evidenceRecord: "continuous", requestedAt: "2026-11-05T20:14:07.482Z",
+        dueAt: "2026-11-05T22:59:59.000Z", afterDeadline: false, signedAt: "2026-11-05T20:14:09.106Z",
+      }, payloadDigestSha256: "x", signature: { algorithm: "Ed25519", keyId: "k", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "s" } } },
+    };
+  },
 }));
 vi.mock("@/client/return-for-revision", () => ({ returnStatus: (...a: unknown[]) => returnStatus(...a) }));
 vi.mock("@/client/revision-requests", () => ({ listRevisionRequests: async () => ({ kind: "ok", requests: [] }) }));
 vi.mock("@/components/teacher/SummaryCard", () => ({ useProcessSummary: () => ({ outcome: null, load: async () => {} }) }));
-vi.mock("../n06/read", () => ({ readFrame: async () => ({ kind: "ready", facts: { state: "predano" } }) }));
+vi.mock("../n06/read", () => ({ readFrame: async () => ({ kind: "ready", facts: { state: "predano", receipt: { submissionId: frameId } } }) }));
 vi.mock("../ai-declaration/AiDeclarationSection", () => ({ default: () => null }));
 vi.mock("../pre-submit/PreSubmitPanel", () => ({ PreSubmitPanel: () => null, FallbackPanel: () => null }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
@@ -41,7 +51,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; returnStatus.mockClear(); });
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; returnStatus.mockClear(); frameId = receiptId; returned = false; receiptReads = 0; receiptDelay = undefined; vi.restoreAllMocks(); });
 
 async function show(loadPdf?: (id: string) => Promise<ReceiptPdfRead>) {
   const { default: Page } = await import("./ReceiptPage");
@@ -92,6 +102,7 @@ describe("N-07 revision action (NAS-38)", () => {
     expect(ask).not.toBeNull();
     await act(async () => { ask!.click(); });
     const dialog = host!.querySelector("dialog");
+    expect(button(rev.send)?.disabled).toBe(false);
     expect(dialog?.textContent).toContain(rev.explain);
     expect(dialog?.textContent).toContain(rev.dueHint);
     expect(dialog?.textContent).not.toContain("bez roka");
@@ -103,8 +114,86 @@ describe("N-07 revision action (NAS-38)", () => {
     expect(returnStatus).not.toHaveBeenCalled();
     expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
   });
+  it("blocks a return when the frame already refers to a different submission than the visible receipt", async () => {
+    frameId = "00000000-0000-4000-8000-0000000000c8";
+    await show();
+    await act(async () => { button(rev.ask)!.click(); });
+    expect(button(rev.send)?.disabled).toBe(true);
+    expect(host!.querySelector("dialog")?.textContent).toContain(rev.receiptChanged);
+    expect(returnStatus).not.toHaveBeenCalled();
+  });
   it("keeps the other receipt buttons", async () => {
     await show();
     expect(host!.textContent).toContain(text.fastPath);
+  });
+});
+
+function cachedPageEvent(name: "pagehide" | "pageshow") {
+  return Object.assign(new Event(name), { persisted: true });
+}
+
+describe("N-07 restored signed receipt", () => {
+  it("rechecks the same work after Back restores the page; returned work has no signed controls", async () => {
+    await show();
+    expect(button(text.pdf)).not.toBeNull();
+    expect(receiptReads).toBe(1);
+    await act(async () => {
+      window.dispatchEvent(cachedPageEvent("pagehide"));
+      // The DOM must be safe synchronously, not only after React's next commit.
+      expect(button(text.pdf)).toBeNull();
+      expect(button(rev.ask)).toBeNull();
+    });
+    returned = true;
+    await act(async () => { window.dispatchEvent(cachedPageEvent("pageshow")); });
+    expect(receiptReads).toBe(2);
+    expect(button(text.pdf)).toBeNull();
+    expect(button(rev.ask)).toBeNull();
+  });
+
+  it("keeps a valid signed receipt available after a fresh read", async () => {
+    await show();
+    await act(async () => { window.dispatchEvent(cachedPageEvent("pagehide")); });
+    await act(async () => { window.dispatchEvent(cachedPageEvent("pageshow")); });
+    expect(receiptReads).toBe(2);
+    expect(button(text.pdf)).not.toBeNull();
+  });
+
+  it("keeps a returning tab free of stale signed controls during a delayed refresh", async () => {
+    let hidden = false;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    await show();
+    expect(button(text.pdf)).not.toBeNull();
+
+    hidden = true;
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(button(text.pdf)).toBeNull();
+      expect(button(rev.ask)).toBeNull();
+    });
+    expect(receiptReads).toBe(1);
+
+    let release!: () => void;
+    receiptDelay = new Promise(resolve => { release = resolve; });
+    hidden = false;
+    returned = true;
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(receiptReads).toBe(2);
+    expect(button(text.pdf)).toBeNull();
+    expect(button(rev.ask)).toBeNull();
+    await act(async () => { release(); });
+    expect(button(text.pdf)).toBeNull();
+    expect(button(rev.ask)).toBeNull();
+  });
+
+  it("does not save a PDF requested before leaving the receipt page", async () => {
+    let finish!: (value: ReceiptPdfRead) => void;
+    const loadPdf = () => new Promise<ReceiptPdfRead>(resolve => { finish = resolve; });
+    const create = vi.fn(() => "blob:x");
+    URL.createObjectURL = create;
+    await show(loadPdf);
+    await act(async () => { button(text.pdf)!.click(); });
+    await act(async () => { window.dispatchEvent(cachedPageEvent("pagehide")); });
+    await act(async () => { finish({ kind: "ok", blob: PDF, filename: "potvrda.pdf" }); });
+    expect(create).not.toHaveBeenCalled();
   });
 });

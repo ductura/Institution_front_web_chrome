@@ -76,7 +76,6 @@
 }
 .heading svg {
   flex: none;
-  transition: rotate 0.32s ease;
 }
 .heading[aria-expanded="true"] svg {
   rotate: 90deg;
@@ -101,10 +100,13 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-display-motion="reduce"]):not([data-animation="off"]):not([data-animation="less"]))
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .heading svg {
+    transition: rotate var(--motion-feedback) var(--motion-ease);
+  }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"]))
     .reveal
     > * {
-    animation: settle 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation: settle var(--motion-enter) var(--motion-ease) backwards;
   }
   .reveal > :nth-child(2) {
     animation-delay: 28ms;
