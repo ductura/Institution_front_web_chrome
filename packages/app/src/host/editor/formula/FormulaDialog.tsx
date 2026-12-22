@@ -9,8 +9,10 @@
  * KaTeX's HTML is the only markup injected, and `trust` is off in `renderTex`.
  */
 
-import { Button, Dialog, useUiLocale } from "@ductura/ui";
+import { Dialog, useUiLocale } from "@ductura/ui";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+
+import { OglIcon } from "@/components/editor/ogl-dialog/parts";
 
 import ogl from "../shell/ogl-dialog.module.css";
 import { offerTex, tabOfShape, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
@@ -242,8 +244,8 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   return (
     <Dialog open={open} sheet wide initialFocus={firstTab} title={title} onClose={onClose} error={message}
       actions={<>
-        <Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>
-        <Button type="button" disabled={!canConfirm} aria-describedby={holes ? blanksId : undefined} onClick={confirm}>{t.confirm}</Button>
+        <button type="button" className={ogl.quiet} onClick={onClose}>{t.cancel}</button>
+        <button type="button" className={ogl.primary} disabled={!canConfirm} aria-describedby={holes ? blanksId : undefined} onClick={confirm}><OglIcon name="Check" size={16} />{t.confirm}</button>
       </>}>
       <div className={styles.stage}>
         <div className={`${styles.math} ${styles.preview}`} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>

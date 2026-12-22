@@ -2,18 +2,21 @@
    .filters (public/ogledni-rad/editor.css 60, 150, 151). Nothing here is framed: areas are parted by space and one hairline. */
 
 /* The HTML drawing needs inline positioning, which the page's policy refuses. Use KaTeX's equivalent MathML where the browser
-   can lay out native math. */
+   can lay out native math. Both rules name .katex as well: the package hides .katex .katex-mathml, its stylesheet may load after
+   this one, and an equal selector would then leave every drawing blank. */
 @supports (display: math) {
   .math :global(.katex) > :global(.katex-html) { display: none !important; }
-  .math :global(.katex-mathml) {
+  .math :global(.katex) > :global(.katex-mathml) {
     position: static; clip: auto; clip-path: none; width: auto; height: auto; overflow: visible; white-space: normal; display: block; text-align: center;
   }
 }
 .math :global(.katex-display) { margin: 0; }
+/* Roots, sums and brackets grow only in a font with a MATH table; the generic family may resolve to one without it. */
+.math math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; }
 
 .stage { position: sticky; top: -19px; z-index: 1; margin: -19px -24px 0; padding: 14px 24px 0; background: var(--pk-paper, var(--exercise-card)); border-bottom: 1px solid var(--line); }
 .preview { display: grid; align-items: center; min-height: 104px; max-height: 210px; overflow: auto; color: var(--text); font-size: 25px; text-align: center; }
-.preview .empty { max-width: 44ch; margin: auto; color: var(--muted); font-size: 14.4px; line-height: 1.5; }
+.preview .empty { max-width: 44ch; text-wrap: balance; margin: auto; color: var(--muted); font-size: 14.4px; line-height: 1.5; }
 .bar { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--sub); font-size: 13.68px; }
 .bar[data-empty] { min-height: 12px; }
 .edits { display: flex; gap: 6px; margin-left: auto; }
@@ -34,12 +37,12 @@
 .signs { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); }
 .ready { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
 .shapes button, .signs button, .ready button { min-width: 0; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; cursor: pointer; }
-.shapes button { display: grid; grid-template-rows: 58px auto; justify-items: center; align-items: center; gap: 4px; padding: 6px 4px 9px; font-size: 13.12px; line-height: 1.3; color: var(--sub); }
+.shapes button { display: grid; grid-template-rows: 58px auto; align-content: start; justify-items: center; align-items: center; gap: 4px; padding: 6px 4px 9px; font-size: 13.12px; line-height: 1.3; color: var(--sub); }
 .shapes .drawing { color: var(--text); font-size: 15px; }
 .signs button { min-height: 46px; padding: 0; font-family: var(--serif, Georgia, serif); font-size: 20px; }
-.ready button { display: grid; align-content: start; gap: 8px; padding: 10px 8px 12px; text-align: left; font-size: 13.68px; color: var(--sub); }
-.ready .drawing { overflow: hidden; color: var(--text); font-size: 15px; }
-.ready .drawing :global(.katex-mathml) { text-align: left; }
+.ready button { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 10px 8px 12px; text-align: left; font-size: 13.68px; color: var(--sub); }
+.ready .drawing { overflow: hidden; padding-block: 3px; color: var(--text); font-size: 15px; }
+.ready .drawing :global(.katex) > :global(.katex-mathml) { text-align: left; }
 :is(.shapes, .signs, .ready) button:hover { background: var(--exercise-field); color: var(--gold); }
 
 .label { color: var(--muted); font-size: 13.12px; }
@@ -50,7 +53,7 @@
 .units { margin: 0 0 12px; }
 
 .panel { margin-top: 4px; }
-.panelHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panelHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); column-gap: 14px; }
 .fields[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cells { display: grid; gap: 8px; margin: 4px 0 14px; }
@@ -67,7 +70,7 @@
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; color: var(--sub); font-size: 13.92px; }
 .controls:empty { display: none; }
 .choice, .stepper, .switch { display: inline-flex; align-items: center; gap: 9px; }
-.choice select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--exercise-field); color: var(--text); font: inherit; }
+.choice select { appearance: auto; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--exercise-field); color: var(--text); font: inherit; }
 .stepper button { width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--line2); border-radius: 8px; background: var(--exercise-card); color: var(--text); font: inherit; font-size: 17px; line-height: 1; cursor: pointer; }
 .stepper button:disabled { opacity: .45; cursor: default; }
 .stepper output { min-width: 1.2em; color: var(--text); text-align: center; font-variant-numeric: tabular-nums; }
@@ -92,9 +95,14 @@
   .preview { min-height: 84px; max-height: 150px; font-size: 21px; }
   .choice select { font-size: 16px; }
   .ready { grid-template-columns: minmax(0, 1fr); }
+  /* The sample's full-width sheet (mobile.css 40-43). ogl-dialog.module.css asks for it, but packages/ui's wide sheet outweighs it. */
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> div > .stage) { width: 100%; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> div > .stage) > header + div { padding: 15px 17px 8px; }
 }
 @media (max-width: 480px) {
   .shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bar:not([data-empty]) { flex-wrap: wrap; row-gap: 0; padding-bottom: 4px; }
+  .bar > span:first-child:not(.edits) { flex: 1 0 100%; text-align: center; }
 }
 @media (max-width: 760px) and (pointer: coarse) {
   .bar button, .signs button, .stepper button, .switch, .choice select, :is(.tabs, .parts, .units) button, .source summary { min-height: 44px; }
