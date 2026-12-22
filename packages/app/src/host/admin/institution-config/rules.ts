@@ -23,7 +23,7 @@ export type RuleDraft = {
   importAllowed: boolean;
 };
 
-export type RuleField = "aiPolicy" | "aiPurposes" | "evidenceProfile" | "importAllowed" | "form";
+export type RuleField = "aiPolicy" | "aiPurposes" | "evidenceProfile" | "importAllowed";
 export type FieldErrors = Partial<Record<RuleField, string>>;
 
 export type RulesRead =
@@ -41,7 +41,7 @@ export const draftOf = (version: RuleVersion | null): RuleDraft =>
     ? { aiPolicy: "prohibited", aiPurposes: [], evidenceProfile: "basic", importAllowed: false }
     : { aiPolicy: version.aiPolicy, aiPurposes: [...version.aiPurposes], evidenceProfile: version.evidenceProfile, importAllowed: version.importAllowed };
 
-export type DraftChange = { field: Exclude<RuleField, "form">; before: RuleDraft[Exclude<RuleField, "form">] | null; after: RuleDraft[Exclude<RuleField, "form">] };
+export type DraftChange = { field: RuleField; before: RuleDraft[RuleField] | null; after: RuleDraft[RuleField] };
 const FIELDS = ["aiPolicy", "aiPurposes", "evidenceProfile", "importAllowed"] as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = (purposes: readonly AiPurpose[]) => AI_PURPOSES.filter((purpose) => purposes.includes(purpose));
@@ -77,43 +77,24 @@ export async function readRules(options?: ApiOptions): Promise<RulesRead> {
   return { kind: "unavailable" };
 }
 
-export type PublishResult =
-  | { kind: "published"; versionNo: number }
-  | { kind: "invalid"; errors: FieldErrors }
-  | { kind: "stale" | "denied" | "unavailable" };
-
 const FIELD_OF_CODE: Readonly<Record<string, RuleField>> = {
   invalid_ai_policy: "aiPolicy",
   invalid_ai_purposes: "aiPurposes",
   invalid_evidence_profile: "evidenceProfile",
 };
 
-/**
- * Publishes a new version based on the one the administrator saw. A 422 names
- * its field by its code, so the refusal is shown beside that field; a code
- * that names none is shown for the form.
- */
-export async function publishRule(
-  workType: WorkType, basedOn: number | null, draft: RuleDraft, say: { invalid: string; fields: Readonly<Record<string, string>> },
-  options?: ApiOptions,
-): Promise<PublishResult> {
-  try {
-    const answer = await createApi(options)(PUBLISH, {
-      params: undefined, query: undefined,
-      body: {
-        workType, basedOnVersionNo: basedOn, aiPolicy: draft.aiPolicy, aiPurposes: sorted(draft.aiPurposes),
-        evidenceProfile: draft.evidenceProfile, importAllowed: draft.importAllowed,
-      },
-    });
-    if (answer.ok) return { kind: "published", versionNo: answer.body.versionNo };
-    if (answer.status === 422 || answer.status === 0) {
-      const field = FIELD_OF_CODE[answer.code] ?? "form";
-      return { kind: "invalid", errors: { [field]: say.fields[field] ?? say.invalid } };
-    }
-    if (answer.status === 409) return { kind: "stale" };
-    if (answer.status === 401 || answer.status === 403) return { kind: "denied" };
-  } catch {
-    return { kind: "unavailable" };
-  }
-  return { kind: "unavailable" };
+/** A 422 names its field by its code, so the refusal is also shown beside that field. */
+export function errorsOf(refusal: { status: number; code: string }, say: Readonly<Record<string, string>>): FieldErrors {
+  const field = refusal.status === 422 ? FIELD_OF_CODE[refusal.code] : undefined;
+  return field === undefined ? {} : { [field]: say[field] };
 }
+
+/** Publishes a new version based on the one the administrator saw. */
+export const publishRule = (workType: WorkType, basedOn: number | null, draft: RuleDraft, options?: ApiOptions): Promise<ApiResult<typeof PUBLISH>> =>
+  createApi(options)(PUBLISH, {
+    params: undefined, query: undefined,
+    body: {
+      workType, basedOnVersionNo: basedOn, aiPolicy: draft.aiPolicy, aiPurposes: sorted(draft.aiPurposes),
+      evidenceProfile: draft.evidenceProfile, importAllowed: draft.importAllowed,
+    },
+  });

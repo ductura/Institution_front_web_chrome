@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, Checkbox, DataTable, LinkArrow, Select, Tag, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
@@ -9,9 +9,12 @@ import { useHost } from "../../context";
 import { configMessages as t } from "./messages.config.hr";
 import {
   WORK_LANGUAGES, checkConfig, configChanges, draftOf, newestOf, publishConfig, readConfig,
-  type ConfigChange, type ConfigDraft, type ConfigErrors, type ConfigRead, type ConfigVersion, type WorkLanguage,
+  type ConfigChange, type ConfigDraft, type ConfigErrors, type ConfigState, type ConfigVersion, type WorkLanguage,
 } from "./config";
 import styles from "./rules.module.css";
+import { useActionList, type ActionList } from "../../shared/actions/action-list";
+import { ActionResult } from "../../shared/actions/ActionResult";
+import type { Refusal } from "../../shared/actions/write-outcome";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
 
@@ -30,8 +33,10 @@ const diffColumns: DataTableColumn<ConfigChange>[] = [
   { id: "after", header: t.diffAfter, cell: (c) => languagesText(c.after) },
 ];
 
-function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
-  current: ConfigVersion | null; versions: readonly ConfigVersion[]; onPublished: (n: number) => void; onStale: () => void; onDenied: () => void;
+const refused = ({ status }: Refusal) => (status === 409 ? t.stale : status === 422 ? t.invalid : undefined);
+
+function ConfigForm({ current, versions, actions }: {
+  current: ConfigVersion | null; versions: readonly ConfigVersion[]; actions: ActionList<ConfigState>;
 }) {
   const { date } = useRegion("hr");
   const { base } = useHost();
@@ -39,10 +44,9 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
   const [draft, setDraft] = useState<ConfigDraft>(() => draftOf(current));
   const [errors, setErrors] = useState<ConfigErrors>({});
   const [reviewed, setReviewed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const busy = actions.busy || actions.refreshing;
   const changes = configChanges(current, draft);
-  const edit = (next: Partial<ConfigDraft>) => { setDraft((d) => ({ ...d, ...next })); setReviewed(false); setErrors({}); setFailure(null); };
+  const edit = (next: Partial<ConfigDraft>) => { setDraft((d) => ({ ...d, ...next })); setReviewed(false); setErrors({}); };
 
   const review = () => {
     const found = checkConfig(draft, t);
@@ -50,15 +54,11 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
     setReviewed(Object.keys(found).length === 0);
   };
   const publish = async () => {
-    setBusy(true);
-    setFailure(null);
-    const result = await publishConfig(current?.version ?? null, draft, t.invalid);
-    setBusy(false);
-    if (result.kind === "published") onPublished(result.version);
-    else if (result.kind === "stale") onStale();
-    else if (result.kind === "denied") onDenied();
-    else if (result.kind === "invalid") { setErrors({ form: result.message }); setReviewed(false); }
-    else setFailure(t.formUnavailable);
+    const result = await actions.act(() => publishConfig(current?.version ?? null, draft), {
+      done: (r) => t.published.replace("{n}", String(r.body.version)), unconfirmed: t.unconfirmed, refused,
+    });
+    // After a 409 the version in force is another one, and after a 422 the values change: the difference is reviewed again.
+    if (result?.kind === "refused" && (result.status === 409 || result.status === 422)) setReviewed(false);
   };
   const messages = Object.values(errors);
   return (
@@ -115,7 +115,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
           />
           <div className={styles.actions}>
             <Button tone="quiet" onClick={review}>{t.review}</Button>
-            <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); setFailure(null); }}>{t.reset}</Button>
+            <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); }}>{t.reset}</Button>
           </div>
         </div>
         {reviewed && (
@@ -129,8 +129,6 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
             )}
           </section>
         )}
-        {failure !== null && <p role="alert" className={styles.error}>{failure}</p>}
-        {errors.form !== undefined && <p role="alert" className={styles.error}>{errors.form}</p>}
       </Card>
     </>
   );
@@ -138,45 +136,28 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
 
 /** OPE-R08: the institution's work languages, versioned (OPE-16). The citation style is the `citation.style` setting (D-298), so it is linked here. Every call goes through src/client. */
 export default function ConfigPage() {
-  const [read, setRead] = useState<ConfigRead | { kind: "loading" }>({ kind: "loading" });
-  const [notice, setNotice] = useState<string | null>(null);
-  const [staleNotice, setStaleNotice] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const load = useCallback(() => setAttempt((n) => n + 1), []);
+  const actions = useActionList(() => readConfig());
+  const { list, formKey, refresh } = actions;
 
-  useEffect(() => {
-    let active = true;
-    void readConfig().then((result) => { if (active) setRead(result); });
-    return () => { active = false; };
-  }, [attempt]);
-
-  if (read.kind === "loading") return <Card level={2} title={t.title}><p role="status">{t.loading}</p></Card>;
-  if (read.kind === "denied") return <Card level={2} title={t.title}><p role="alert">{t.denied}</p></Card>;
-  if (read.kind !== "ready") {
+  const content = () => {
+    if (list.kind === "loading") return <Card level={2} title={t.title}><p role="status">{t.loading}</p></Card>;
+    if (list.kind === "denied" || list.kind === "signedOut") return <Card level={2} title={t.title}><p role="alert">{t.denied}</p></Card>;
+    if (list.kind !== "ok") {
+      return (
+        <Card level={2} title={t.title}>
+          <p role="alert">{t.unavailable}</p>
+          <Button onClick={() => void refresh()}>{t.retry}</Button>
+        </Card>
+      );
+    }
+    const { current, versions } = list.value;
     return (
-      <Card level={2} title={t.title}>
-        <p role="alert">{t.unavailable}</p>
-        <Button onClick={() => { setRead({ kind: "loading" }); load(); }}>{t.retry}</Button>
-      </Card>
+      <>
+        <Card level={2} title={t.title}><p>{t.lead}</p></Card>
+        {/* a published version resets the form to the version in force; a 409 or a failed reread keeps the draft */}
+        <ConfigForm key={formKey} current={current ?? newestOf(versions)} versions={versions} actions={actions} />
+      </>
     );
-  }
-  const current = read.current ?? newestOf(read.versions);
-  return (
-    <>
-      <Card level={2} title={t.title}>
-        <p>{t.lead}</p>
-        {notice !== null && <p role="status" className={styles.notice}>{notice}</p>}
-        {staleNotice && <p role="alert" className={styles.notice}>{t.stale}</p>}
-      </Card>
-      {/* keyed by the version in force, so a published or reloaded configuration resets the form */}
-      <ConfigForm
-        key={current?.version ?? 0}
-        current={current}
-        versions={read.versions}
-        onPublished={(n) => { setNotice(t.published.replace("{n}", String(n))); setStaleNotice(false); load(); }}
-        onStale={() => { setNotice(null); setStaleNotice(true); load(); }}
-        onDenied={() => setRead({ kind: "denied" })}
-      />
-    </>
-  );
+  };
+  return <><ActionResult actions={actions} />{content()}</>;
 }

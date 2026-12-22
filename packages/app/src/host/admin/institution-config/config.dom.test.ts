@@ -118,4 +118,60 @@ describe("Postavke ustanove (OPE-R08)", () => {
     await click(t.publish);
     expect(text()).toContain(t.stale);
   });
+
+  const english = () => host!.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1]!;
+  const publishEnglish = async () => {
+    await act(async () => { english().click(); });
+    await click(t.review);
+    await click(t.publish);
+  };
+  const conflict = () => Response.json({ error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409 }, { status: 409 });
+
+  it("409 čuva unos i ponovno pregledana objava šalje novu očekivanu verziju", async () => {
+    let gets = 0;
+    const v3 = { ...v1, version: 3 };
+    stub(() => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current: v3, versions: [v1, v3] }), conflict);
+    await mount();
+    await publishEnglish();
+    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+    expect(document.activeElement?.textContent).toBe(t.stale);
+    expect(english().checked).toBe(true);
+    expect(text()).toContain("Verzija 3");
+    // The version in force moved, so the difference has to be reviewed again.
+    expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.publish)).toBe(false);
+  });
+
+  it("objavljeno, čitanje padne, novi unos dobije 409: novi unos ostaje", async () => {
+    let gets = 0;
+    let posts = 0;
+    stub(
+      () => (++gets === 2 ? new Response("{}", { status: 503 }) : Response.json(gets === 1 ? { current: v1, versions: [v1] } : { current: v2, versions: [v1, v2] })),
+      () => (++posts === 1 ? Response.json(v2, { status: 201 }) : conflict()),
+    );
+    await mount();
+    await publishEnglish();
+    expect(document.activeElement?.textContent).toBe("Objavljena je verzija 2.");
+    expect(document.activeElement?.getAttribute("role")).toBeNull();
+    expect(text()).toContain("Prikaz se nije osvježio");
+    const chosen = () => host!.querySelector("select")!;
+    await act(async () => { chosen().value = "en"; chosen().dispatchEvent(new Event("change", { bubbles: true })); });
+    await click(t.review);
+    await click(t.publish);
+    expect(document.activeElement?.textContent).toBe(t.stale);
+    expect(text()).toContain("Verzija 2");
+    expect(chosen().value).toBe("en");
+  });
+
+  it.each([
+    ["503", () => Response.json({ error: "unavailable" }, { status: 503 })],
+    ["izgubljen odgovor", () => { throw new TypeError("network"); }],
+  ])("%s ne tvrdi da ništa nije promijenjeno i čuva unos", async (_, answer) => {
+    stub(() => Response.json({ current: v1, versions: [v1] }), answer);
+    await mount();
+    await publishEnglish();
+    expect(text()).not.toContain("Ništa nije promijenjeno");
+    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+    expect(document.activeElement?.textContent).toBe(t.unconfirmed);
+    expect(english().checked).toBe(true);
+  });
 });

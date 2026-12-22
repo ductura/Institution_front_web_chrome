@@ -1,16 +1,19 @@
 "use client";
 
 import { Button, Card, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { rulesMessages as t } from "./messages.hr";
 import {
-  AI_POLICIES, AI_PURPOSES, PROFILES, changesOf, checkDraft, currentOf, draftOf, publishRule, readRules,
-  type AiPurpose, type DraftChange, type FieldErrors, type RuleDraft, type RuleRow, type RuleVersion, type RulesRead, type WorkType,
+  AI_POLICIES, AI_PURPOSES, PROFILES, changesOf, checkDraft, currentOf, draftOf, errorsOf, publishRule, readRules,
+  type AiPurpose, type DraftChange, type FieldErrors, type RuleDraft, type RuleRow, type RuleVersion, type WorkType,
 } from "./rules";
 import styles from "./rules.module.css";
+import { useActionList, type ActionList, type ListRead } from "../../shared/actions/action-list";
+import { ActionResult } from "../../shared/actions/ActionResult";
+import { settleWrite, type Refusal } from "../../shared/actions/write-outcome";
 import { useRegion } from "../../settings/region/use-region";
 import type { Stamp } from "../../settings/region/region";
 
@@ -32,7 +35,12 @@ function valueText(change: Pick<DraftChange, "field">, value: DraftChange["after
 }
 
 const fieldLabel = { aiPolicy: t.aiPolicy, aiPurposes: t.aiPurposes, evidenceProfile: t.evidenceProfile, importAllowed: t.importAllowed } as const;
-const sayFor = { invalid: t.invalid, fields: t.invalidFields };
+const refused = ({ status }: Refusal) => (status === 409 ? t.stale : status === 422 ? t.invalid : undefined);
+
+async function readList(): Promise<ListRead<readonly RuleRow[]>> {
+  const answer = await readRules();
+  return answer.kind === "ready" ? { kind: "ok", value: answer.rules } : answer;
+}
 
 const historyColumns = (date: Stamp["date"]): DataTableColumn<RuleVersion>[] => [
   { id: "version", header: copy.colVersion, cell: (v) => v.versionNo, numeric: true, rowHeader: true },
@@ -51,23 +59,19 @@ const diffColumns: DataTableColumn<DraftChange>[] = [
 ];
 
 /** One work type: the version in force, its history (read only) and the form for the next version. */
-function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
-  row: RuleRow; onPublished: (n: number) => void; onStale: () => void; onDenied: () => void;
-}) {
+function WorkTypeRules({ row, actions }: { row: RuleRow; actions: ActionList<readonly RuleRow[]> }) {
   const { date } = useRegion("hr");
   const current = currentOf(row);
   const ids = useId();
   const [draft, setDraft] = useState<RuleDraft>(() => draftOf(current));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [reviewed, setReviewed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const busy = actions.busy || actions.refreshing;
   const changes = changesOf(current, draft);
   const edit = (next: Partial<RuleDraft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setReviewed(false);
     setErrors({});
-    setFailure(null);
   };
 
   const review = () => {
@@ -76,15 +80,13 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
     setReviewed(Object.keys(found).length === 0);
   };
   const publish = async () => {
-    setBusy(true);
-    setFailure(null);
-    const result = await publishRule(row.workType, current?.versionNo ?? null, draft, sayFor);
-    setBusy(false);
-    if (result.kind === "published") onPublished(result.versionNo);
-    else if (result.kind === "stale") onStale();
-    else if (result.kind === "denied") onDenied();
-    else if (result.kind === "invalid") { setErrors(result.errors); setReviewed(false); }
-    else setFailure(t.formUnavailable);
+    const result = await actions.act(() => settleWrite(() => publishRule(row.workType, current?.versionNo ?? null, draft)), {
+      done: (r) => t.published.replace("{n}", String(r.body.versionNo)), unconfirmed: t.unconfirmed, refused,
+    });
+    if (result?.kind !== "refused") return;
+    setErrors(errorsOf(result, t.invalidFields));
+    // After a 409 the version in force is another one, and after a 422 the values change: the difference is reviewed again.
+    if (result.status === 409 || result.status === 422) setReviewed(false);
   };
 
   const messages = Object.values(errors);
@@ -161,7 +163,7 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
           <Checkbox label={t.importAllowed} checked={draft.importAllowed} onChange={(event) => edit({ importAllowed: event.target.checked })} />
           <div className={styles.actions}>
             <Button tone="quiet" onClick={review}>{t.review}</Button>
-            <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); setFailure(null); }}>{t.reset}</Button>
+            <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({}); setReviewed(false); }}>{t.reset}</Button>
           </div>
         </div>
 
@@ -176,8 +178,6 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
             )}
           </section>
         )}
-        {failure !== null && <p role="alert" className={styles.error}>{failure}</p>}
-        {errors.form !== undefined && <p role="alert" className={styles.error}>{errors.form}</p>}
       </Card>
     </>
   );
@@ -185,51 +185,37 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
 
 /** A-04: the faculty rule versions and the form for a new one. Every call goes through src/client. */
 export default function RulesPage() {
-  const [read, setRead] = useState<RulesRead | { kind: "loading" }>({ kind: "loading" });
+  const actions = useActionList(readList);
+  const { list, formKey, refresh } = actions;
   const [workType, setWorkType] = useState<WorkType>("seminar_paper");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [staleNotice, setStaleNotice] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const load = useCallback(() => setAttempt((n) => n + 1), []);
 
-  useEffect(() => {
-    let active = true;
-    void readRules().then((result) => { if (active) setRead(result); });
-    return () => { active = false; };
-  }, [attempt]);
-
-  if (read.kind === "loading") return <Card level={2} title={t.title}><p role="status">{t.loading}</p></Card>;
-  if (read.kind === "denied") return <Card level={2} title={t.title}><p role="alert">{t.denied}</p></Card>;
-  if (read.kind !== "ready") {
+  const content = () => {
+    if (list.kind === "loading") return <Card level={2} title={t.title}><p role="status">{t.loading}</p></Card>;
+    if (list.kind === "denied" || list.kind === "signedOut") return <Card level={2} title={t.title}><p role="alert">{t.denied}</p></Card>;
+    if (list.kind !== "ok") {
+      return (
+        <Card level={2} title={t.title}>
+          <p role="alert">{t.unavailable}</p>
+          <Button onClick={() => void refresh()}>{t.retry}</Button>
+        </Card>
+      );
+    }
+    const row = list.value.find((r) => r.workType === workType) ?? { workType, versions: [] };
     return (
-      <Card level={2} title={t.title}>
-        <p role="alert">{t.unavailable}</p>
-        <Button onClick={() => { setRead({ kind: "loading" }); load(); }}>{t.retry}</Button>
-      </Card>
+      <>
+        <Card level={2} title={t.title}>
+        <p>{t.lead}</p>
+        <Select
+          label={t.workType}
+          value={workType}
+          options={Object.entries(workTypes).map(([value, label]) => ({ value, label }))}
+          onChange={(event) => { setWorkType(event.target.value as WorkType); actions.clear(); }}
+        />
+        </Card>
+        {/* a published rule resets the form to the version in force; a 409 or a failed reread keeps the draft */}
+        <WorkTypeRules key={`${row.workType}:${formKey}`} row={row} actions={actions} />
+      </>
     );
-  }
-  const row = read.rules.find((r) => r.workType === workType) ?? { workType, versions: [] };
-  return (
-    <>
-      <Card level={2} title={t.title}>
-      <p>{t.lead}</p>
-      {notice !== null && <p role="status" className={styles.notice}>{notice}</p>}
-      {staleNotice && <p role="alert" className={styles.notice}>{t.stale}</p>}
-      <Select
-        label={t.workType}
-        value={workType}
-        options={Object.entries(workTypes).map(([value, label]) => ({ value, label }))}
-        onChange={(event) => { setWorkType(event.target.value as WorkType); setNotice(null); setStaleNotice(false); }}
-      />
-      </Card>
-      {/* keyed by the newest version, so a published or reloaded rule resets the form to the version in force */}
-      <WorkTypeRules
-        key={`${row.workType}:${currentOf(row)?.versionNo ?? 0}`}
-        row={row}
-        onPublished={(n) => { setNotice(t.published.replace("{n}", String(n))); setStaleNotice(false); load(); }}
-        onStale={() => { setNotice(null); setStaleNotice(true); load(); }}
-        onDenied={() => setRead({ kind: "denied" })}
-      />
-    </>
-  );
+  };
+  return <><ActionResult actions={actions} />{content()}</>;
 }
