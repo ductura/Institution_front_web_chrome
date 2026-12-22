@@ -8,6 +8,7 @@
  */
 
 import { createContext } from "react";
+import { editorShortcutsOn } from "../commands/shortcut-settings";
 
 /** The event the palette sends, since it lives outside the panel layout. */
 export const FOCUS_MODE_EVENT = "ductura:focus-mode";
@@ -21,7 +22,7 @@ type Key = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shift
  */
 export function togglesFocus(event: Key, focus: boolean, modalOpen: boolean): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen) return false;
-  const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === ".";
+  const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "." && editorShortcutsOn();
   return shortcut || (focus && event.key === "Escape");
 }
 

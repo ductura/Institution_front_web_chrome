@@ -431,6 +431,27 @@ test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the ro
   await expect(list(page)).toHaveCount(0);
 });
 
+// POST-WEB-PRECACI-EDITOR: the person's settings reach the editor's keys and its list.
+test("switched-off shortcuts do not fire in the editor, and the list shows only what still does", async ({ page }) => {
+  await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [
+    { key: "shortcuts.enabled", value: false, source: "user", bound: null, updatedAt: "2026-12-01T10:00:00.000Z" },
+  ] } }));
+  const answered = page.waitForResponse("**/api/v1/settings/personal");
+  await openEditor(page);
+  await (await answered).finished();
+  for (const keys of ["Control+K", "Control+/", "Control+."]) await page.keyboard.press(keys);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator('[data-focus="true"]')).toHaveCount(0);
+
+  await clickBarTool(page, "view", /^Prikaz ›/u);
+  await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
+  await expect(list(page).getByText("Podebljano", { exact: true })).toBeVisible();
+  await expect(list(page).getByText("Način fokusa", { exact: true })).toHaveCount(0);
+  await expect(list(page).getByText("Ovaj popis", { exact: true })).toHaveCount(0);
+});
+
 test("the palette's Prečaci opens the same list", async ({ page }) => {
   await openEditor(page);
   await page.keyboard.press("Control+K");

@@ -5,6 +5,8 @@
  * the same buttons open the drawers instead and this choice is not touched.
  */
 
+import { editorShortcutsOn } from "../commands/shortcut-settings";
+
 export type SideVisibility = { readonly rail: boolean; readonly panel: boolean };
 
 export const DEFAULT_VISIBILITY: SideVisibility = { rail: true, panel: true };
@@ -53,7 +55,7 @@ type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
  * else took, IME composition, a held key and a key while a modal dialog is open stay with their owner.
  */
 export function togglesPanel(event: Key, modalOpen: boolean): boolean {
-  if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen) return false;
+  if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen || !editorShortcutsOn()) return false;
   if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return false;
   return event.key === "\\" || event.key === "|" || (!event.altKey && event.code === "Backslash");
 }
