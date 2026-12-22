@@ -81,25 +81,28 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     expect(find(editor, "spellingNext")!.disabled).toBe(true);
   });
 
-  it("lists Sadržaj na listu and Diktiraj grey until the toolbar offers them, then asks it once the palette has closed", () => {
+  it("lists Sadržaj na listu grey until the toolbar offers it, then asks it once the palette has closed", () => {
     vi.useFakeTimers();
     const editor = editorWith(true);
     expect(find(editor, "sheetToc")!.label).toBe("Sadržaj na listu");
-    expect(find(editor, "dictate")!.label).toBe("Diktiraj");
     expect(find(editor, "sheetToc")!.disabled).toBe(true);
-    expect(find(editor, "dictate")!.disabled).toBe(true);
     const got: unknown[] = [];
     const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };
     document.addEventListener("ductura:toolbar-palette-request", on);
-    const stops = [offerToolbarAction("sheetToc"), offerToolbarAction("dictate")];
+    const stops = [offerToolbarAction("sheetToc")];
     expect(find(editor, "sheetToc")!.disabled).toBe(false);
-    expect(find(editor, "dictate")!.disabled).toBe(false);
     find(editor, "sheetToc")!.run!();
-    find(editor, "dictate")!.run!();
     vi.runAllTimers();
     document.removeEventListener("ductura:toolbar-palette-request", on);
     stops.forEach((stop) => stop());
-    expect(got).toEqual(["sheetToc", "dictate"]);
+    expect(got).toEqual(["sheetToc"]);
+  });
+
+  it("has no Diktiraj command, not even a grey one", () => {
+    const stop = offerToolbarAction("dictate");
+    expect(find(editorWith(true), "dictate")).toBeUndefined();
+    expect(find(editorWith(true), "sample:dictate")).toBeUndefined();
+    stop();
   });
 
   it("lists the change steps grey until the toolbar offers them, then asks it", () => {

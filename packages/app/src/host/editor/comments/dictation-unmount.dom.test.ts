@@ -1,17 +1,8 @@
 // @vitest-environment jsdom
-// Review fix: a running comment dictation is stopped when the comments panel unmounts (the microphone must not stay on).
+// The new-comment dialog offers no „Diktiraj”, also in a browser that has its own speech recognition.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-const stop = vi.fn();
-const onDevice = vi.hoisted(() => ({ ok: true }));
-vi.mock("@/components/editor/addons/speech", () => ({
-  dictationAvailable: async () => onDevice.ok,
-  startDictation: () => stop,
-  readAloud: () => false,
-  stopReading: () => undefined,
-}));
 
 import { askComment } from "./ask-comment";
 import { CommentsPanel } from "./CommentsPanel";
@@ -25,7 +16,7 @@ HTMLDialogElement.prototype.close = function close() { this.removeAttribute("ope
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { host?.remove(); root = null; host = null; stop.mockClear(); });
+afterEach(() => { host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
 
 async function openNewComment() {
   host = document.createElement("div");
@@ -39,22 +30,12 @@ async function openNewComment() {
   await act(async () => { askComment("Pitanje uz poglavlje: "); });
 }
 
-describe("comment dictation on unmount", () => {
-  it("stops the running dictation when the panel goes away with the dialog still open", async () => {
-    await openNewComment();
-    const dictate = Array.from(host!.querySelectorAll("button")).find((b) => b.textContent === t.dictate);
-    expect(dictate).toBeDefined();
-    await act(async () => { dictate!.click(); });
-    expect(stop).not.toHaveBeenCalled();
-    act(() => root!.unmount());
-    expect(stop).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows no Diktiraj without on-device recognition", async () => {
-    onDevice.ok = false;
+describe("comment dictation", () => {
+  it("is not offered", async () => {
+    vi.stubGlobal("webkitSpeechRecognition", class { static available = async () => "available"; });
     await openNewComment();
     expect(host!.textContent).toContain(t.newText);
-    expect(Array.from(host!.querySelectorAll("button")).some((b) => b.textContent === t.dictate)).toBe(false);
+    expect(Array.from(host!.querySelectorAll("button")).some((b) => b.textContent === "Diktiraj")).toBe(false);
     act(() => root!.unmount());
   });
 });
