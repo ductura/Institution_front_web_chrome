@@ -273,6 +273,7 @@
   :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] {
     inline-size: auto; padding-inline: 6px; gap: 4px; font-size: .84rem; font-weight: 550;
   }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] > svg { width: 11px; height: 11px; }
   :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group="block"] { margin-inline: 5px; }
   :global([data-above-sheet]) :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { margin-inline-start: 1px; }
 }

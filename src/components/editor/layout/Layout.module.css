@@ -269,7 +269,7 @@
 .app.framed[data-work-experience] > .body > .stage { scrollbar-width: none; }
 .app.framed[data-work-experience] > .body > .stage::-webkit-scrollbar { display: none; }
 @media (max-width: 760px) {
-  .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
+  .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 10px; }
 }
 /* ED-TRAKA-OGLEDNI: the sample's `.paper` starts right under `#tools` (no gap above it) with 7 px corners. */
 @media (min-width: 761px) {
