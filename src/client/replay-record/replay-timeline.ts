@@ -51,6 +51,12 @@ export interface ReplayStepReplayer<TDocument> {
   /** JSON form whose JCS string is hashed and compared. */
   toCanonical(document: TDocument): JcsJsonValue;
   /**
+   * Exactly `canonicalizeJcs(toCanonical(document))`, with the same refusals,
+   * but free to reuse the text of blocks that did not change since the
+   * document before (ARH-R1). The end of a segment never relies on it.
+   */
+  canonicalText?(document: TDocument): string;
+  /**
    * Every step of the event applied exactly and in order: the document after
    * each step and the ids of the top-level blocks the step touched, before or
    * after it. Throws or rejects on any step it refuses.
@@ -184,6 +190,9 @@ function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
   return "insert";
 }
 
+/** How many digests of one segment may wait for their comparison (ARH-R1). */
+const MAX_DIGESTS_IN_FLIGHT = 32;
+
 /** The part of `before` replaced by the part of `after`, by common prefix and suffix. */
 function difference(before: string, after: string): { removed: string; inserted: string } {
   const a = [...before];
@@ -316,54 +325,85 @@ export async function buildReplayTimeline<TDocument>(
       // documents. A restore describes only its final unattributed event.
       const annotation = atSegment.get(segmentIndex);
       if (annotation && !segment.events.at(-1)?.steps.length) return { ok: false, reason: "invalid_segment" };
-      for (const event of segment.events) {
-        // The format check above makes this the format of the segment.
-        const parsed = parseEditSteps(replayer.transactionFormat, event.steps) as
-          | { ok: true; steps: (EditStepV1 | EditStepV3 | EditStepV4)[] }
-          | { ok: false };
-        if (!parsed.ok) return { ok: false, reason: "step_failed" };
-        // A closed paste of blocks is recorded as one replace followed by
-        // nodeId assignments. They must not count as separate Studio imports.
-        let assigningStudioIds = false;
-        let step = 0;
-        for await (const applied of replayer.steps(current as TDocument, event)) {
-          const recorded = parsed.steps[step];
-          if (recorded === undefined) return { ok: false, reason: "step_failed" };
-          step++;
-          const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
-          const studioPart: boolean = assigningStudioIds && (
-            (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
-            (recorded.stepType === "replace" && !recorded.slice && recorded.to - recorded.from === 2)
-          );
-          assigningStudioIds = studioInsert || studioPart;
-          before.push(current as TDocument);
-          current = applied.document;
-          documents.push(current);
-          for (const blockId of new Set(applied.blockIds)) {
-            const positions = byBlock.get(blockId);
-            if (positions === undefined) byBlock.set(blockId, [changes.length]);
-            else positions.push(changes.length);
+      // ARH-R1: every event's document is still hashed and compared with its recorded hash; the digests run beside the
+      // steps and are compared together, every MAX_DIGESTS_IN_FLIGHT events and at the segment's end. Nothing is given
+      // out before that comparison.
+      const recordedHashes: string[] = [];
+      const digests: Promise<string>[] = [];
+      /** `failure`, unless an event before it already missed its recorded hash: the first failure of the record wins. */
+      const settle = async <T>(failure: T): Promise<T | { ok: false; reason: "document_mismatch" }> => {
+        const hashes = await Promise.all(digests);
+        return hashes.every((hash, i) => hash === recordedHashes[i]) ? failure : { ok: false, reason: "document_mismatch" };
+      };
+      try {
+        for (const event of segment.events) {
+          // The format check above makes this the format of the segment.
+          const parsed = parseEditSteps(replayer.transactionFormat, event.steps) as
+            | { ok: true; steps: (EditStepV1 | EditStepV3 | EditStepV4)[] }
+            | { ok: false };
+          if (!parsed.ok) return await settle({ ok: false, reason: "step_failed" });
+          // A closed paste of blocks is recorded as one replace followed by
+          // nodeId assignments. They must not count as separate Studio imports.
+          let assigningStudioIds = false;
+          let step = 0;
+          for await (const applied of replayer.steps(current as TDocument, event)) {
+            const recorded = parsed.steps[step];
+            if (recorded === undefined) return await settle({ ok: false, reason: "step_failed" });
+            step++;
+            const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
+            const studioPart: boolean = assigningStudioIds && (
+              (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
+              (recorded.stepType === "replace" && !recorded.slice && recorded.to - recorded.from === 2)
+            );
+            assigningStudioIds = studioInsert || studioPart;
+            before.push(current as TDocument);
+            current = applied.document;
+            documents.push(current);
+            for (const blockId of new Set(applied.blockIds)) {
+              const positions = byBlock.get(blockId);
+              if (positions === undefined) byBlock.set(blockId, [changes.length]);
+              else positions.push(changes.length);
+            }
+            changes.push({
+              index: changes.length + 1,
+              sequence: event.sequence,
+              kind: kindOf(recorded),
+              source: event.source,
+              ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
+              ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
+              evidenceKind: "observed",
+              minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
+              blockIds: [...applied.blockIds],
+              segment: segmentIndex,
+              ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
+              ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
+            });
           }
-          changes.push({
-            index: changes.length + 1,
-            sequence: event.sequence,
-            kind: kindOf(recorded),
-            source: event.source,
-            ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
-            ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
-            evidenceKind: "observed",
-            minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
-            blockIds: [...applied.blockIds],
-            segment: segmentIndex,
-            ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
-            ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
-          });
+          if (step !== parsed.steps.length) return { ok: false, reason: "document_mismatch" };
+          const reached = current as TDocument;
+          const text = event !== segment.events.at(-1) && replayer.canonicalText
+            ? replayer.canonicalText(reached)
+            : canonicalizeJcs(replayer.toCanonical(reached));
+          const digest = sha256WebCrypto(text);
+          // Awaited in `settle`; until then a rejection must not count as unhandled.
+          digest.catch(() => undefined);
+          digests.push(digest);
+          recordedHashes.push(event.afterDocumentHash);
+          // A long segment must not hold the text of every event at once, nor keep the page from responding.
+          if (digests.length >= MAX_DIGESTS_IN_FLIGHT) {
+            const mismatch = await settle(null);
+            if (mismatch !== null) return mismatch;
+            digests.length = 0;
+            recordedHashes.length = 0;
+          }
         }
-        const after = await sha256WebCrypto(canonicalizeJcs(replayer.toCanonical(current as TDocument)));
-        if (step !== parsed.steps.length || after !== event.afterDocumentHash) {
-          return { ok: false, reason: "document_mismatch" };
-        }
+      } catch (error) {
+        const earlier = await settle(null);
+        if (earlier !== null) return earlier;
+        throw error;
       }
+      const mismatch = await settle(null);
+      if (mismatch !== null) return mismatch;
     }
   } catch (error) {
     return { ok: false, reason: error instanceof EvidenceContentNotSupportedV2 ? "unsupported_format" : "step_failed" };

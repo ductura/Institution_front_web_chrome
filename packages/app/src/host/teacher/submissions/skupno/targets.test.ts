@@ -3,6 +3,7 @@ import { createApi } from "@/client/api";
 import { bodyOf, type SkupnoCall, type SkupnoRequest } from "./contract";
 import { skupnoPort } from "./port";
 import { readTargets } from "./targets";
+import { stubCall } from "../../../shared/api-call-stub";
 
 const assignmentId = "00000000-0000-4000-8000-0000000000aa";
 const requestKey = "00000000-0000-4000-8000-0000000000ff";
@@ -19,7 +20,7 @@ describe("bulk returns on the displayed submissions", () => {
       String(_url).endsWith("/submission-ids") ? Response.json({ items: [submitted, absent] }) :
         Response.json({ error: "conflict", code: "conflict", messageKey: "errors.conflict",
           requestId: requestKey, status: 409 }, { status: 409 }));
-    const port = skupnoPort(createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl }) as unknown as SkupnoCall);
+    const port = skupnoPort(createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl }));
     const targets = await port.targets!(assignmentId, ids, () => true);
     expect(targets?.get("doc-a")).toEqual(submitted);
     expect(targets?.get("doc-b")).toEqual(absent);
@@ -36,7 +37,7 @@ describe("bulk returns on the displayed submissions", () => {
     }
     for (const items of [[submitted], [absent, submitted], [submitted, { ...absent, revision: 1 }],
       [{ ...submitted, submissionId: null }, absent]]) {
-      const read: SkupnoCall = async () => ({ ok: true, status: 200, body: { items } });
+      const read = stubCall<SkupnoCall>(async () => ({ ok: true, status: 200, body: { items } }));
       expect(await readTargets(read, assignmentId, ids, () => true, vi.fn())).toBeNull();
     }
   });
@@ -45,11 +46,11 @@ describe("bulk returns on the displayed submissions", () => {
     const rows = Array.from({ length: 201 }, (_, n) => "d" + n);
     const batches: number[] = [];
     let active = true;
-    const read: SkupnoCall = async (_, { body }) => {
+    const read = stubCall<SkupnoCall>(async (_, { body }) => {
       const { documentIds } = body as { documentIds: string[] };
       batches.push(documentIds.length);
       return { ok: true, status: 200, body: { items: documentIds.map(documentId => ({ ...absent, documentId })) } };
-    };
+    });
     expect((await readTargets(read, assignmentId, rows, () => active, vi.fn()))?.size).toBe(201);
     expect(batches).toEqual([200, 1]);
     const old = readTargets(read, assignmentId, rows, () => active, vi.fn());

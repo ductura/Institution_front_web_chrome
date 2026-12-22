@@ -7,11 +7,11 @@ import { receiptWork } from "../../../shared/rounds/receipt";
 // server's answer (B-6).
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
+import type { ApiCall } from "../../../shared/api-call";
 
-export type HistoryCall = (
-  id: "teacher.submission-history.get" | "teacher.submission-withdrawal.get" | "teacher.submission-withdrawal.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type HistoryCall = ApiCall<
+  "teacher.submission-history.get" | "teacher.submission-withdrawal.get" | "teacher.submission-withdrawal.post"
+>;
 
 /** One entry of the server's history; receipts stay with the server's evidence, not on screen. */
 export type HistoryEvent = {
@@ -54,7 +54,7 @@ const SETTING: Schema = closed({ allowed: { type: "boolean" }, changedAt: { anyO
 export async function readSubmissionHistory(call: HistoryCall, assignmentId: string, studentId: string): Promise<HistoryRead> {
   if (!matchesSchema(UUID, assignmentId) || !matchesSchema(UUID, studentId)) return { kind: "greska", code: "not_found" };
   try {
-    const result = await call("teacher.submission-history.get", { params: { assignmentId, studentId } });
+    const result = await call("teacher.submission-history.get", { params: { assignmentId, studentId }, query: undefined, body: undefined });
     if (!result.ok) {
       if (result.status === 401) return { kind: "session-expired" };
       return result.status === 404 ? { kind: "greska", code: "not_found" } : UNKNOWN;
@@ -75,7 +75,7 @@ function toEvent({ kind, id, attempt, submissionId, revision, at, afterDeadline 
 export async function readWithdrawalSetting(call: HistoryCall, assignmentId: string): Promise<SettingRead> {
   if (!matchesSchema(UUID, assignmentId)) return UNKNOWN;
   try {
-    const result = await call("teacher.submission-withdrawal.get", { params: { assignmentId } });
+    const result = await call("teacher.submission-withdrawal.get", { params: { assignmentId }, query: undefined, body: undefined });
     if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
     return result.status === 200 && matchesSchema(SETTING, result.body)
       ? { kind: "ready", enabled: (result.body as { allowed: boolean }).allowed }
@@ -89,7 +89,7 @@ export async function readWithdrawalSetting(call: HistoryCall, assignmentId: str
 export async function saveWithdrawalSetting(call: HistoryCall, assignmentId: string, enabled: boolean): Promise<SettingOutcome> {
   if (!matchesSchema(UUID, assignmentId)) return { kind: "greska", code: "not_found" };
   try {
-    const result = await call("teacher.submission-withdrawal.post", { params: { assignmentId }, body: { allowed: enabled } });
+    const result = await call("teacher.submission-withdrawal.post", { params: { assignmentId }, query: undefined, body: { allowed: enabled } });
     if (result.ok) {
       if (result.status !== 200 || !matchesSchema(SETTING, result.body)) return UNKNOWN;
       return (result.body as { allowed: boolean }).allowed === enabled ? { kind: "spremljeno", enabled } : UNKNOWN;

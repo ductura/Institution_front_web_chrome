@@ -1,5 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
+import { settleWrite, type AnyAnswer, type WriteOutcome } from "../../shared/actions/write-outcome";
+
 const READ = "ops.infrastructure-permissions.get";
 const GRANT = "ops.infrastructure-permissions.post";
 const REVOKE = "ops.infrastructure-revocations.post";
@@ -13,7 +15,7 @@ export type PermissionRead = { kind: "ready"; data: PermissionData } | { kind: "
 export type PermissionState = PermissionRead | { kind: "loading" };
 
 export type ChangeKind = "grant" | "revoke";
-export type RefusedReason = "forbidden" | "notFound" | "notEligible" | "invalid" | "unavailable";
+export type RefusedReason = "forbidden" | "notFound" | "notEligible" | "invalid";
 /**
  * A change is shown only once the server confirms it for the account asked about; `changed` false is the server's
  * "already so" (a grant in force, or no grant to revoke). Anything short of a confirmation is "unconfirmed", never done.
@@ -44,45 +46,28 @@ export async function readPermissions(options?: ApiOptions): Promise<PermissionR
   }
 }
 
-type Failure = { status: number; code?: string };
-
 /**
  * The refusals both changes share. 403 `forbidden` is the refusal of the account; any other 403 is the mutation
  * guard (origin) and, like a missing answer, never reads as done. 409 (grant only) is an account that may not hold it.
  */
-function refusal(result: Failure): ChangeAnswer {
-  if (result.status === 403 && result.code === "forbidden") return { kind: "refused", reason: "forbidden" };
-  if (result.status === 404) return { kind: "refused", reason: "notFound" };
-  if (result.status === 409) return { kind: "refused", reason: "notEligible" };
-  if (result.status === 422) return { kind: "refused", reason: "invalid" };
-  if (result.status === 503) return { kind: "refused", reason: "unavailable" };
+function answerOf(outcome: WriteOutcome<{ ok: true; body: { changed: boolean } } | Extract<AnyAnswer, { ok: false }>>, change: ChangeKind, userId: string): ChangeAnswer {
+  if (outcome.kind === "done") return { kind: "confirmed", change, userId, changed: outcome.result.body.changed };
+  if (outcome.kind === "unconfirmed") return outcome;
+  if (outcome.status === 403 && outcome.code === "forbidden") return { kind: "refused", reason: "forbidden" };
+  if (outcome.status === 404) return { kind: "refused", reason: "notFound" };
+  if (outcome.status === 409) return { kind: "refused", reason: "notEligible" };
+  if (outcome.status === 422) return { kind: "refused", reason: "invalid" };
   return { kind: "unconfirmed" };
 }
 
 /** OPER-INFRA-DODJELA: grants "infrastruktura" to the account; confirmed only for the account asked about. */
 export async function grantPermission(userId: string, options?: ApiOptions): Promise<ChangeAnswer> {
-  try {
-    const result = await createApi(options)(GRANT, { ...none, body: { userId } });
-    if (result.ok) {
-      return result.body.userId === userId ? { kind: "confirmed", change: "grant", userId, changed: result.body.changed } : { kind: "unconfirmed" };
-    }
-    return refusal(result);
-  } catch {
-    return { kind: "unconfirmed" };
-  }
+  return answerOf(await settleWrite(() => createApi(options)(GRANT, { ...none, body: { userId } }), { expected: ({ body }) => body.userId === userId }), "grant", userId);
 }
 
 /** OPER-INFRA-DODJELA: revokes the account's grant; confirmed only for the account asked about. */
 export async function revokePermission(userId: string, options?: ApiOptions): Promise<ChangeAnswer> {
-  try {
-    const result = await createApi(options)(REVOKE, { ...none, body: { userId } });
-    if (result.ok) {
-      return result.body.userId === userId ? { kind: "confirmed", change: "revoke", userId, changed: result.body.changed } : { kind: "unconfirmed" };
-    }
-    return refusal(result);
-  } catch {
-    return { kind: "unconfirmed" };
-  }
+  return answerOf(await settleWrite(() => createApi(options)(REVOKE, { ...none, body: { userId } }), { expected: ({ body }) => body.userId === userId }), "revoke", userId);
 }
 
 export const serverPermissionSource: PermissionSource = {

@@ -73,7 +73,7 @@ export function InterruptedPublish({ onChecked, attempt }: {
         return setFailed(true);
       }
       const saved = session && courseId ? readPublishAttempt(session, courseId) : null;
-      const read = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
+      const read = await readTeacherCourses(createApi());
       if (!currentParams()) return;
       if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"));
       if (read.kind !== "ready") return setFailed(true);

@@ -8,6 +8,9 @@
 
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { settleWrite } from "../../shared/actions/write-outcome";
+import { invalidInput } from "../reads";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WORK_TYPES = ["bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"] as const;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -86,22 +89,19 @@ export type TransferOutcome =
 /** mentorship.transfer.post: every open mentorship and committee seat of `fromId` to `toId`. Never throws. */
 export async function transferMentorships(fromId: string, toId: string, options: ApiOptions = {}): Promise<TransferOutcome> {
   if (!UUID.test(fromId) || !UUID.test(toId) || fromId.toLowerCase() === toId.toLowerCase()) return { kind: "invalid" };
-  try {
-    const result = await createApi(options)("mentorship.transfer.post", { params: { teacherId: fromId }, query: undefined, body: { toTeacherId: toId } });
-    if (result.ok) {
-      const b: unknown = result.body;
-      if (!isRecord(b) || !Number.isInteger(b.mentorships) || !Number.isInteger(b.committees)) return { kind: "unknown" };
-      if (b.transferId === null) return { kind: "nothing" };
-      return typeof b.transferId === "string" && UUID.test(b.transferId)
-        ? { kind: "moved", mentorships: b.mentorships as number, committees: b.committees as number } : { kind: "unknown" };
-    }
-    if (result.status === 401) return { kind: "signedOut" };
-    if (result.status === 403) return { kind: "forbidden" };
-    if (result.status === 404) return { kind: "notFound" };
-    return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
-  } catch {
-    return { kind: "unknown" };
+  const outcome = await settleWrite(() => createApi(options)("mentorship.transfer.post", { params: { teacherId: fromId }, query: undefined, body: { toTeacherId: toId } }));
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  if (outcome.kind === "done") {
+    const b: unknown = outcome.result.body;
+    if (!isRecord(b) || !Number.isInteger(b.mentorships) || !Number.isInteger(b.committees)) return { kind: "unknown" };
+    if (b.transferId === null) return { kind: "nothing" };
+    return typeof b.transferId === "string" && UUID.test(b.transferId)
+      ? { kind: "moved", mentorships: b.mentorships as number, committees: b.committees as number } : { kind: "unknown" };
   }
+  if (outcome.status === 401) return { kind: "signedOut" };
+  if (outcome.status === 403) return { kind: "forbidden" };
+  if (outcome.status === 404) return { kind: "notFound" };
+  return invalidInput(outcome.status) ? { kind: "invalid" } : { kind: "unknown" };
 }
 
 export type SubstitutionRequest = {
@@ -161,20 +161,19 @@ export type DecisionOutcome =
 /** mentorship.substitution-decision.post. Never throws. */
 export async function decideSubstitution(substitutionId: string, decision: "confirm" | "decline", options: ApiOptions = {}): Promise<DecisionOutcome> {
   if (!UUID.test(substitutionId)) return { kind: "notFound" };
-  try {
-    const result = await createApi(options)("mentorship.substitution-decision.post", { params: { substitutionId }, query: undefined, body: { decision } });
-    if (result.ok) {
-      const b: unknown = result.body;
-      if (!isRecord(b) || b.substitutionId !== substitutionId.toLowerCase() && b.substitutionId !== substitutionId) return { kind: "unknown" };
-      if (decision === "confirm") return b.status === "scheduled" || b.status === "active" ? { kind: "confirmed" } : { kind: "unknown" };
-      return b.status === "declined" ? { kind: "declined" } : { kind: "unknown" };
-    }
-    if (result.status === 401) return { kind: "signedOut" };
-    if (result.status === 403) return { kind: "forbidden" };
-    if (result.status === 404) return { kind: "notFound" };
-    if (result.status === 409) return { kind: "settled" };
-    return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
-  } catch {
-    return { kind: "unknown" };
-  }
+  const outcome = await settleWrite(
+    () => createApi(options)("mentorship.substitution-decision.post", { params: { substitutionId }, query: undefined, body: { decision } }),
+    { expected: ({ body }) => {
+      const b: unknown = body;
+      if (!isRecord(b) || b.substitutionId !== substitutionId.toLowerCase() && b.substitutionId !== substitutionId) return false;
+      return decision === "confirm" ? b.status === "scheduled" || b.status === "active" : b.status === "declined";
+    } },
+  );
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  if (outcome.kind === "done") return { kind: decision === "confirm" ? "confirmed" : "declined" };
+  if (outcome.status === 401) return { kind: "signedOut" };
+  if (outcome.status === 403) return { kind: "forbidden" };
+  if (outcome.status === 404) return { kind: "notFound" };
+  if (outcome.status === 409) return { kind: "settled" };
+  return invalidInput(outcome.status) ? { kind: "invalid" } : { kind: "unknown" };
 }
