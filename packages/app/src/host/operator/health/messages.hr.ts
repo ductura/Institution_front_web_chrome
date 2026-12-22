@@ -3,6 +3,7 @@ export const healthMessages = {
   title: "Stanje sustava",
   lead: "Je li poslužitelj živ i spreman, radi li svaka sastavnica sustava i o čemu ovisi. Nema podataka o osobama.",
   board: {
+    summary: "Ukupno stanje i inačica",
     overall: "Ukupno stanje",
     parts: "Stanje sastavnica",
     version: "Inačica poslužitelja",
