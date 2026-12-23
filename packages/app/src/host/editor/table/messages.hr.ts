@@ -18,7 +18,7 @@ export const tableHr = {
   source: "Izvor (ide ispod prikaza)",
   sourcePlaceholder: "npr. izrada autora",
   counter: (length: number, max: number) => `${length} od ${max} znakova`,
-  empty: "Upišite barem jednu ćeliju.",
+  more: "Ćelije i izvor",
   tooLong: (length: number, max: number) => `Tekst je predug: ${length} od najviše ${max} znakova.`,
   tooMany: (max: number) => `Tablica može imati najviše ${max} ćelija.`,
   invalid: "Dokument ne prihvaća ovu tablicu. Provjerite ćelije, naslov i izvor.",

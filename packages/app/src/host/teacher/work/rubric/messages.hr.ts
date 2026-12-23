@@ -72,6 +72,8 @@ export const assessmentPublicationHr = {
   unconfirmed: "Nije potvrđeno je li objava zapisana na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
+  /** Follows a refusal of a repeated attempt: the refusal says nothing about the one before it. */
+  earlierUnknown: "Nije poznato je li prethodna objava provedena.",
 } as const;
 
 // NF-N-OCJENA-WEB: the working grade. Ductura keeps it, but it is neither official nor final: the official grade is in ISVU.
@@ -84,6 +86,8 @@ export const workGradeHr = {
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Rad nije pronađen.",
   none: "Ocjena još nije upisana.",
+  savedUnseen: "Ocjena je spremljena na poslužitelju, student je još ne vidi.",
+  stillShown: (grade: string): string => `Student vidi ranije objavljenu ocjenu: ${grade}.`,
   draft: "Rad još nije predan. Ocjenu možete upisati nakon predaje.",
   gradeLegend: "Ocjena",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,

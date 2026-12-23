@@ -1,7 +1,7 @@
 /* ED-09: prototype editor.css .ptitle, .card, .nf2-pur, .nf2-y, .nf2-n, .btn.sm, .sr, .muted. */
 .rules { margin-top: 16px; }
 .title { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
-.card { background: var(--exercise-card); border: 1px solid var(--line2); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; color: var(--text); }
+.card { padding: 0 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; color: var(--text); }
 .policy { margin: 0 0 6px; }
 .none { margin: 0; color: var(--muted); }
 .list { margin: 0; padding: 0; list-style: none; }

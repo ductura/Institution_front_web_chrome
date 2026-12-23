@@ -4,9 +4,7 @@ import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } fr
 import type { Transaction } from "@tiptap/pm/state";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { CitationForm } from "@/components/editor/citations/CitationPopover";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
-import { citationMessagesHr } from "@/components/editor/citations/messages.hr";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import SourceList from "@/components/editor/sources/panel/SourceList";
@@ -19,7 +17,8 @@ import {
   addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
-import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST } from "./new-source-request";
+import { CiteWindow } from "./CiteWindow";
+import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -32,6 +31,7 @@ import { PanelIcon } from "@/components/editor/panels/icons";
 import { OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
 type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new" } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
@@ -87,6 +87,14 @@ export function LiteratureList({ assignmentId, sync }: {
     document.addEventListener(IMPORT_SOURCES_REQUEST, listen);
     return () => document.removeEventListener(IMPORT_SOURCES_REQUEST, listen);
   }, []);
+  // "Uskladi literaturu" in Svi alati opens the window behind this list's own button.
+  const canSync = Boolean(sync);
+  useEffect(() => {
+    if (!canSync) return undefined;
+    const listen = (event: Event) => { event.preventDefault(); setOpen({ kind: "sync" }); };
+    document.addEventListener(SYNC_SOURCES_REQUEST, listen);
+    return () => document.removeEventListener(SYNC_SOURCES_REQUEST, listen);
+  }, [canSync]);
   const allPlaces = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
   // ED-PROTO-IZVORI (prototype right.js scopeBar, vSrc): "Ovo poglavlje / Cijeli rad", the chapter under the cursor.
   const chapter = useChapterScope(editor);
@@ -100,8 +108,6 @@ export function LiteratureList({ assignmentId, sync }: {
   const extras = useContext(SourceExtrasContext);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
-  const citationAttrs = editor.schema.nodes.citation?.spec.attrs;
-  const viaSupported = Boolean(citationAttrs && "via" in citationAttrs);
 
   const apply = (build: () => Transaction | null | "limit", done: string) => {
     if (editor.isDestroyed || !editor.isEditable) return setNotice({ alert: true, text: t.addFailed });
@@ -119,6 +125,19 @@ export function LiteratureList({ assignmentId, sync }: {
     if (!draft) { setNotice({ alert: true, text: t.editUnavailable }); return true; }
     setOpen({ kind: "edit", id, draft });
     return true;
+  };
+
+  const edited = open?.kind === "edit" ? items.find((item) => item.id === open.id) : undefined;
+  // A cited source asks once more before it goes; the first click leaves the window open.
+  const removeButton = (item: { readonly id: string; readonly entry: string }, done: () => void) => {
+    const count = citationCount(doc, item.id);
+    const ask = count > 0 && confirm !== item.id;
+    return <Button tone="quiet" aria-label={`${t.remove}: ${item.entry}`} data-keep-open={ask ? "" : undefined} onClick={() => {
+      if (ask) { setConfirm(item.id); return setNotice({ alert: false, text: t.removeConfirm(count) }); }
+      setConfirm(null);
+      done();
+      apply(() => removeSourceTransaction(editor.state, item.id), count > 0 ? t.removedCited : t.removed);
+    }}>{t.remove}</Button>;
   };
 
   return <div ref={anchor}>
@@ -167,43 +186,37 @@ export function LiteratureList({ assignmentId, sync }: {
         if (editor.isDestroyed || !editor.isEditable || !citationRange(editor.state)) return;
         setOpen({ kind: "cite", id: item.id });
       }}
-      rowActions={(item) => editable && <>
-        <Button tone="quiet" aria-label={`${t.edit}: ${item.entry}`} onClick={() => {
-          const draft = sourceDraftOf(editor.state.doc.attrs.sources, item.id);
-          if (draft) setOpen({ kind: "edit", id: item.id, draft });
-          else setNotice({ alert: true, text: t.editUnavailable });
-        }}>{t.edit}</Button>
-        <Button tone="quiet" aria-label={`${t.remove}: ${item.entry}`} data-keep-open={citationCount(editor.state.doc, item.id) > 0 && confirm !== item.id ? "" : undefined} onClick={() => {
-          const count = citationCount(editor.state.doc, item.id);
-          if (count > 0 && confirm !== item.id) { setConfirm(item.id); return setNotice({ alert: false, text: t.removeConfirm(count) }); }
-          setConfirm(null);
-          apply(() => removeSourceTransaction(editor.state, item.id), count > 0 ? t.removedCited : t.removed);
-        }}>{t.remove}</Button>
-      </>} />
+      // Sample `sourceDialog(id)`: "Detalji" of a source that can be edited is the form itself; "Ukloni" and the source's proofs
+      // stand under it. A source the form cannot hold keeps the shared window with "Ukloni".
+      onDetails={(item) => {
+        const draft = editable ? sourceDraftOf(editor.state.doc.attrs.sources, item.id) : null;
+        if (draft) { setConfirm(null); setOpen({ kind: "edit", id: item.id, draft }); }
+        return Boolean(draft);
+      }}
+      rowActions={(item) => editable && removeButton(item, () => undefined)} />
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
 
     {sync && <Dialog open={open?.kind === "sync"} sheet title={t.syncSources} onClose={close}>
       <OglScope />
       {open?.kind === "sync" && sync(close)}
     </Dialog>}
-    <Dialog open={open?.kind === "link"} title={t.link} onClose={close}
+    <Dialog sheet initialFocus={firstField} open={open?.kind === "link"} title={t.link} onClose={close}
       actions={<Button tone="quiet" onClick={close}>{t.cancel}</Button>}>
       {open?.kind === "link" && <SearchableList items={choices} emptyMessage={t.noSources} onSelect={(source) => {
         close();
         if (apply(() => linkPlaceTransaction(editor.state, open.pos, source.id), t.linked)) editor.commands.focus();
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
+    <Dialog sheet wide initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
       {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "import"} title={t.importSources} onClose={close}
-      actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
+    <Dialog sheet open={open?.kind === "import"} title={t.importSources} onClose={close}>
       {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
     </Dialog>
-    <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
+    <Dialog sheet wide initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
       {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
@@ -213,28 +226,32 @@ export function LiteratureList({ assignmentId, sync }: {
         }
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "cite"} sheet title={citationMessagesHr.insert} onClose={close}>
-      {open?.kind === "cite" && <CitationForm viaSupported={viaSupported}
-        sources={choices} recent={choices.filter((s) => s.id === open.id)}
-        onNewSource={() => setOpen({ kind: "new" })}
-        onCancel={() => { close(); editor.commands.focus(); }}
-        onInsert={(source, page, via) => {
-          if (editor.isDestroyed || !editor.isEditable) return false;
-          const range = citationRange(editor.state);
-          const tr = range && insertCitation(editor.state, range, source.id, page, via);
-          if (!tr) return false;
-          editor.view.dispatch(tr);
-          close();
-          editor.commands.focus();
-          return true;
-        }} />}
-    </Dialog>
-    <Dialog open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
+    {open?.kind === "cite" && <CiteWindow editor={editor} range={citationRange(editor.state)}
+      sources={choices} recent={choices.filter((s) => s.id === open.id)}
+      onClose={() => { close(); editor.commands.focus(); }}
+      onNewSource={() => setOpen({ kind: "new" })}
+      onImport={() => setOpen({ kind: "import" })}
+      onInsert={(source, page, via) => {
+        if (editor.isDestroyed || !editor.isEditable) return false;
+        const range = citationRange(editor.state);
+        const tr = range && insertCitation(editor.state, range, source.id, page, via);
+        if (!tr) return false;
+        editor.view.dispatch(tr);
+        close();
+        editor.commands.focus();
+        return true;
+      }} />}
+    <Dialog sheet wide initialFocus={firstField} open={open?.kind === "edit"} title={t.editTitle} onClose={close}>
       {open?.kind === "edit" && <SourceForm open floating={false} editing anchor={anchor} initial={open.draft}
         disabled={!editable} onClose={close} onSubmit={(draft) => {
           close();
           apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);
         }} />}
+      {edited && <div className={styles.under}>
+        {extras.row?.(edited.id)}
+        {confirm === edited.id && <p role="status">{t.removeConfirm(citationCount(doc, edited.id))}</p>}
+        {editable && removeButton(edited, close)}
+      </div>}
     </Dialog>
   </div>;
 }

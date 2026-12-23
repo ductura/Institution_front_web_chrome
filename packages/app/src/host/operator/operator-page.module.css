@@ -7,6 +7,7 @@ section.frame { max-width: none; margin: 0; padding: 0; }
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: var(--space-4, 16px);
   inline-size: 100%;
+  --figure-align: space-between;
 }
 
-.tiles > * { display: grid; min-inline-size: 0; align-content: space-between; }
+.tiles > * { display: grid; min-inline-size: 0; }

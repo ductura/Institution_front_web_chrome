@@ -4,7 +4,7 @@ export const oglViewsHr = {
   empty: "Nema stavki za ovaj pregled.",
   noHeading: "Rad",
   scope: { all: "Cijeli rad", chapter: "Ovo poglavlje", between: "Između poglavlja", within: "Unutar poglavlja" },
-  titles: { outline: "Prve rečenice", seams: "Prijelazi u tekstu", terms: "Česti pojmovi", holes: "Mjesta za dopunu" },
+  titles: { outline: "Prve rečenice", seams: "Prijelazi u tekstu", terms: "Česti pojmovi", holes: "Mjesta za dopunu", helpWriting: "Smjernice za pisanje" },
   outlineSmall: (heading: string, words: number, citations: number) => `${heading}, ${words} riječi, ${citations} navoda`,
   abbreviations: "Pronađene kratice",
   hole: "Mjesto za dopunu",

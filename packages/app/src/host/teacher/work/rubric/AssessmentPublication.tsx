@@ -13,11 +13,9 @@ import type { Call } from "./port";
 import {
   inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, type PublicationInput,
 } from "./publication-model";
-import { publishAssessment, type Published, type PublishAnswer } from "./publication-port";
+import { publishAssessment, type Published, type PublishFailure } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
 import { useRegion } from "../../../settings/region/use-region";
-
-type Failure = Exclude<PublishAnswer, { kind: "published" }>["kind"];
 
 /**
  * NF-N-OBRAZ-WEB: publishing to the student. The private notes are kept apart (they sit above, labelled private);
@@ -34,7 +32,7 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
   const [text, setText] = useState("");
   const [confirming, setConfirming] = useState<PublicationInput | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const [failure, setFailure] = useState<PublishFailure | null>(null);
   const [published, setPublished] = useState<string | null>(null);
   /** The submission the first input was for; undefined while nothing was entered. */
   const [bound, setBound] = useState<Bound | undefined>(undefined);
@@ -78,9 +76,10 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
       setConfirming(null);
     } else {
       setConfirming(null);
-      const unknown = answer.kind === "unconfirmed" || (unsure && (answer.kind === "conflict" || answer.kind === "unavailable"));
-      setUnsure(unsure || unknown);
-      setFailure(unknown ? "unconfirmed" : answer.kind);
+      const earlier = unsure || answer.unconfirmed === true;
+      const unknown = answer.kind === "unconfirmed" || (earlier && (answer.kind === "conflict" || answer.kind === "unavailable"));
+      setUnsure(earlier || unknown);
+      setFailure(unknown ? { kind: "unconfirmed" } : answer);
       if (answer.kind === "signedOut") onSessionEnd?.();
     }
   };
@@ -110,7 +109,7 @@ export function AssessmentPublication({ documentId, call, submission, rubric, ru
         {/* While nothing was entered, the marks above already say why; without a rubric there are none. */}
         {(bound !== undefined || rubric.length === 0) && <SubmissionNotice verdict={verdict} submission={submission} unsure={unsure}
           onContinue={bound === undefined ? undefined : () => { setFailure(null); setBound(shown); }} />}
-        {failure !== null && <LoadAlert body={t[failure]} />}
+        {failure !== null && <LoadAlert body={failure.unconfirmed ? `${t[failure.kind]} ${t.earlierUnknown}` : t[failure.kind]} />}
       </div>
       <Dialog open={confirming !== null} title={t.confirmTitle} initialFocus={safe} dismissible={!busy} onClose={() => { if (!busy) setConfirming(null); }}
         actions={<>

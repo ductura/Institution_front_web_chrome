@@ -6,7 +6,8 @@ const NOT_WRITTEN: readonly number[] = [400, 401, 403, 404, 409, 413, 415, 422, 
 
 /** Any answer of the generated client, or a test's loose one. */
 export type AnyAnswer = { ok: true } | { ok: false; status: number; code: string; reason?: string };
-export type Refusal = { kind: "refused"; status: number; code: string; reason?: string };
+/** `unconfirmed`: this request was not written, but an earlier attempt with the same key may be (see `useRequestKey`). */
+export type Refusal = { kind: "refused"; status: number; code: string; reason?: string; unconfirmed?: true };
 export type WriteOutcome<R extends AnyAnswer = AnyAnswer> = { kind: "done"; result: Extract<R, { ok: true }> } | Refusal | { kind: "unconfirmed" };
 
 /**
@@ -39,6 +40,28 @@ export async function settleWrite<R extends AnyAnswer>(send: () => Promise<R>, o
 }
 
 export type RefusalTexts = Readonly<Record<"invalid" | "signedOut" | "secondFactor" | "denied" | "missing" | "changed" | "tooLarge" | "tooMany", string>>;
+
+/** The sentences for a refusal while an earlier attempt is unknown: what to do first (`other` has nothing), then what is not known. */
+export type AfterUnknownTexts = Readonly<Record<"signedOut" | "secondFactor" | "denied" | "other", string>>;
+export type AfterUnknown = keyof AfterUnknownTexts;
+
+/** Which of those sentences a refusal needs; undefined when no earlier attempt is unknown, so "not written" is true. */
+export function whyAfterUnknown(refusal: { status: number; reason?: string; unconfirmed?: true }): AfterUnknown | undefined {
+  if (!refusal.unconfirmed) return undefined;
+  if (refusal.status === 401) return "signedOut";
+  if (refusal.status !== 403) return "other";
+  return asksSecondFactor(refusal.reason) ? "secondFactor" : "denied";
+}
+
+/**
+ * What to show for a refusal: the page's own sentence where it has one, else the shared one. Not so after an attempt
+ * whose outcome is unknown: every other sentence says "not written", which would deny that attempt.
+ */
+export function shownRefusal(refusal: Refusal, texts: { refused: RefusalTexts; afterUnknown: AfterUnknownTexts }, own?: (refusal: Refusal) => string | undefined): string {
+  const why = whyAfterUnknown(refusal);
+  if (why !== undefined) return texts.afterUnknown[why];
+  return own?.(refusal) ?? refusalText(refusal, texts.refused);
+}
 
 /** The shared sentence for a refusal; a page passes its own where it knows more. */
 export function refusalText({ status, reason }: Refusal, texts: RefusalTexts): string {

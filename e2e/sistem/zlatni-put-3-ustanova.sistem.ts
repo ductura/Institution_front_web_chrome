@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { thesisOverviewMessages } from '../../packages/app/src/host/admin/thesis-overview/messages.hr';
+import { thesisOverviewMessages } from '../../packages/app/src/host/institution/thesis-overview/messages.hr';
 import { newCourseMessages } from '../../packages/app/src/host/institution/messages.hr';
 import { messagesHr as t } from '../../src/lib/i18n/messages.hr';
 import { app, demoTeacherHome, webOrigin } from './stog';

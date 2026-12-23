@@ -6,11 +6,11 @@
 // (the contract of PORUKE-SRV); who may read and write is the server's (C-23), so a refusal is shown as it is.
 import { Button, CalmGroup, CalmRow, CalmRows, Checkbox, PageFrame, PageState, Tag, TextArea, TextField } from "@ductura/ui";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 
-import { createApi, goToSignIn } from "@/client/api";
+import { createApi, goToSignIn, signInHref } from "@/client/api";
 import {
-  markConversationRead, MAX_OTHERS, normalizeText, readConversations, readMessages, sendMessage, startConversation, textProblem, titleProblem,
+  markConversationRead, MAX_OTHERS, normalizeText, noteShown, readConversations, readMessages, sendMessage, startConversation, textProblem, titleProblem,
   type Conversation, type Message, type MessagePage,
 } from "@/client/messages";
 
@@ -61,7 +61,7 @@ export type MessagesViewProps = {
   readonly onSignedOut: () => void;
 };
 
-export function MessagesView({ base, role, call, conversationId, go, onSignedOut }: MessagesViewProps) {
+export function MessagesView({ base, role, call, conversationId, go, onSignedOut: leaveToSignIn }: MessagesViewProps) {
   const [list, setList] = useState<ListState>({ kind: "loading" });
   const [known, setKnown] = useState<string | null>(null);
   const [people, setPeople] = useState<People | null>(null);
@@ -74,6 +74,14 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
   const lastAnswer = useRef("");
   const head = useRef<Head | null>(null);
   const turn = useRef({ asked: 0, applied: 0 });
+
+  /**
+   * Forms that hold a text whose first sending has no known outcome. While one does, an expired sign-in met by a refresh
+   * does not take the page away: the text, its request key and the warning would go with it.
+   */
+  const holds = useRef(0);
+  const onSignedOut = useCallback(() => { if (holds.current === 0) leaveToSignIn(); }, [leaveToSignIn]);
+  const onHold = useCallback(() => { holds.current += 1; return () => { holds.current -= 1; }; }, []);
 
   const refreshList = useCallback(async (): Promise<boolean> => {
     const mine = ++turn.current.asked;
@@ -150,7 +158,7 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
       </div>
       {starting ? (
         <NewConversation id="novi-razgovor" call={call} people={people} conversations={conversations} selfId={selfId} directory={directory}
-          onCancel={closeStart} onSignedOut={onSignedOut} onSending={(now) => { sending.current = now; }}
+          onCancel={closeStart} base={base} onHold={onHold} onSignedOut={onSignedOut} onSending={(now) => { sending.current = now; }}
           onStarted={(conversation, message) => {
             learn(message.senderId);
             setStarting(false);
@@ -198,7 +206,7 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
             <p className={`note ${styles.choose}`}>{t.thread.choose}</p>
           ) : (
             <Thread key={conversationId} base={base} call={call} conversationId={conversationId} conversation={open} directory={directory} selfId={selfId}
-              onLearnSelf={learn} onChanged={() => void refreshList()} onSignedOut={onSignedOut} />
+              onLearnSelf={learn} onChanged={() => void refreshList()} onHold={onHold} onSignedOut={onSignedOut} />
           )}
         </div>
       </div></div>
@@ -229,10 +237,11 @@ type ThreadProps = {
   readonly selfId: string | null;
   readonly onLearnSelf: (id: string) => void;
   readonly onChanged: () => void;
+  readonly onHold: Hold;
   readonly onSignedOut: () => void;
 };
 
-function Thread({ base, call, conversationId, conversation, directory, selfId, onLearnSelf, onChanged, onSignedOut }: ThreadProps) {
+function Thread({ base, call, conversationId, conversation, directory, selfId, onLearnSelf, onChanged, onHold, onSignedOut }: ThreadProps) {
   const [state, setState] = useState<ThreadState>({ kind: "loading" });
   const alive = useRef(true);
   const marked = useRef<string | null>(null);
@@ -241,6 +250,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
   const head = useRef<Head | null>(null);
   const turn = useRef({ asked: 0, applied: 0 });
   const [olderFailed, setOlderFailed] = useState(false);
+  const settled = useRef<Settled | null>(null);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const mine = ++turn.current.asked;
@@ -281,6 +291,13 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
     poll.current = reads;
     return () => { alive.current = false; poll.current = null; reads.stop(); };
   }, [refresh]);
+
+  // A lost message that the thread now shows is settled: the field no longer offers it, and the same text written again is a new message.
+  useEffect(() => {
+    if (state.kind !== "ready" || selfId === null) return;
+    const bodies = noteShown(conversationId, state.messages, selfId);
+    if (bodies.length > 0) settled.current?.(bodies);
+  }, [state, conversationId, selfId]);
 
   // Reading the conversation marks it read up to its newest message (and its notifications in the bell), once per newest message.
   // The server marks everything up to its own newest, so only an answer that came to a visible tab counts: a thread opened in a
@@ -336,7 +353,10 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
             {awayNow(state.away, now, selfId).map((a) => (
               <p key={a.userId} className="note">{t.thread.away(nameOf(a.userId, directory, selfId), stampOf(a.endsAt))}</p>
             ))}
-            <Compose call={call} conversationId={conversationId} onSignedOut={onSignedOut}
+            <Compose base={base} call={call} conversationId={conversationId} onHold={onHold} onSignedOut={onSignedOut}
+              shown={new Set(state.messages.map((m) => m.messageId))}
+              settled={settled}
+              onUnclear={() => poll.current?.refresh()}
               onSent={(message) => {
                 onLearnSelf(message.senderId);
                 setState((s) => (s.kind === "ready" ? { ...s, messages: chronological(s.messages, [message]) } : s));
@@ -352,16 +372,59 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
 
 const composeProblem = { empty: t.compose.empty, tooLong: t.compose.tooLong, badCharacter: t.compose.badCharacter } as const;
 
-function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; conversationId: string; onSent: (message: Message) => void; onSignedOut: () => void }) {
+type Hold = () => () => void;
+
+/** Sign-in in another tab, so this one keeps the text and the request key it was first sent with. */
+function SignInAgain({ base, onHold }: { base: Base; onHold: Hold }) {
+  useEffect(() => onHold(), [onHold]);
+  return <p className="note"><a href={signInHref(appHref(base, routeOf(window.location.pathname, base)))} target="_blank" rel="noopener">{t.compose.signInNewTab}</a></p>;
+}
+
+/** Told the texts whose lost answer the thread has made up for: they are written. */
+type Settled = (bodies: readonly string[]) => void;
+
+type ComposeProps = {
+  readonly base: Base;
+  readonly call: Api;
+  readonly conversationId: string;
+  /** The messages on the page: an answer that names one of them is a repeat of it, not this message. */
+  readonly shown: ReadonlySet<string>;
+  readonly onSent: (message: Message) => void;
+  /** It is not known whether the message arrived: the thread reads again and shows it if it did. */
+  readonly onUnclear: () => void;
+  readonly settled: RefObject<Settled | null>;
+  readonly onHold: Hold;
+  readonly onSignedOut: () => void;
+};
+
+function Compose({ base, call, conversationId, shown, onSent, onUnclear, settled, onHold, onSignedOut }: ComposeProps) {
+  const [signInAgain, setSignInAgain] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [said, setSaid] = useState("");
   const [alert, setAlert] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  /** The text the warning is about: sent, and it is not known whether it arrived. */
+  const lost = useRef<string | null>(null);
+
+  // The lost message is on the page: say so, and take it out of the field, or the next press would write it again. A text changed since stays.
+  useEffect(() => {
+    settled.current = (bodies) => {
+      if (lost.current !== null && bodies.includes(lost.current)) {
+        lost.current = null;
+        setAlert("");
+        setSignInAgain(false);
+        setSaid(t.compose.sent);
+      }
+      setText((now) => (bodies.includes(normalizeText(now)) ? "" : now));
+    };
+    return () => { settled.current = null; };
+  }, [settled]);
 
   const send = async () => {
     if (busy) return;
+    lost.current = null;
     const body = normalizeText(text);
     const local = textProblem(body);
     setSaid("");
@@ -369,8 +432,10 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
     if (local !== null) { setProblem(composeProblem[local]); field.current?.focus(); return; }
     setProblem(undefined);
     setBusy(true);
-    const outcome = await sendMessage(call, conversationId, body);
+    const outcome = await sendMessage(call, conversationId, body, shown);
     setBusy(false);
+    setSignInAgain(outcome.kind === "signedOut" && outcome.unconfirmed === true);
+    if (outcome.kind === "unknown" || ("unconfirmed" in outcome && outcome.unconfirmed)) lost.current = body;
     if (outcome.kind === "sent") {
       // The person may write on while the message is on its way: only the text that was sent is cleared.
       setText((now) => (now === text ? "" : now));
@@ -379,9 +444,15 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
       field.current?.focus();
       return;
     }
+    if (outcome.kind === "signedOut" && outcome.unconfirmed) { setAlert(t.compose.signedOutAfterUnknown); return; }
     if (outcome.kind === "signedOut") { setAlert(t.compose.signedOut); onSignedOut(); return; }
     // The text stays in the field in every other case, so nothing the person wrote is lost.
-    setAlert(t.compose[outcome.kind]);
+    const unclear = "unconfirmed" in outcome && outcome.unconfirmed === true;
+    setAlert(unclear && outcome.kind === "refused" ? t.compose.refusedAfterUnknown
+      : unclear && outcome.kind === "invalid" ? t.compose.invalidAfterUnknown
+      : unclear && outcome.kind === "notFound" ? t.compose.notFoundAfterUnknown
+      : t.compose[outcome.kind]);
+    if (unclear || outcome.kind === "unknown") onUnclear();
   };
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -405,12 +476,15 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
       </div>
       <p role="status" className={said === "" ? styles.visuallyHidden : "note"}>{said}</p>
       {alert !== "" ? <p role="alert" className="note">{alert}</p> : null}
+      {signInAgain ? <SignInAgain base={base} onHold={onHold} /> : null}
     </form>
   );
 }
 
 type NewConversationProps = {
   readonly id: string;
+  readonly base: Base;
+  readonly onHold: Hold;
   readonly call: Api;
   readonly people: People | null;
   readonly conversations: readonly Conversation[];
@@ -422,7 +496,8 @@ type NewConversationProps = {
   readonly onStarted: (conversation: Conversation, message: Message) => void;
 };
 
-function NewConversation({ id, call, people, conversations, directory, selfId, onCancel, onSignedOut, onSending, onStarted }: NewConversationProps) {
+function NewConversation({ id, base, call, people, conversations, directory, selfId, onCancel, onHold, onSignedOut, onSending, onStarted }: NewConversationProps) {
+  const [signInAgain, setSignInAgain] = useState(false);
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [title, setTitle] = useState("");
@@ -471,11 +546,16 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
     // meanwhile can be lost with it.
     setBusy(true);
     onSending(true);
-    const outcome = await startConversation(call, { participantIds: [...chosen], title: groupTitle, body });
+    const outcome = await startConversation(call, { participantIds: [...chosen], title: groupTitle, body }, new Set(conversations.flatMap((c) => (c.lastMessage ? [c.lastMessage.messageId] : []))));
     setBusy(false);
     onSending(false);
+    setSignInAgain(outcome.kind === "signedOut" && outcome.unconfirmed === true);
     if (outcome.kind === "sent") { onStarted(outcome.value.conversation, outcome.value.message); return; }
+    if (outcome.kind === "signedOut" && outcome.unconfirmed) { setAlert(t.start.signedOutAfterUnknown); return; }
     if (outcome.kind === "signedOut") { onSignedOut(); return; }
+    if (outcome.kind === "refused" && outcome.unconfirmed) { setAlert(t.start.refusedAfterUnknown); return; }
+    if (outcome.kind === "invalid" && outcome.unconfirmed) { setAlert(t.start.invalidAfterUnknown); return; }
+    if (outcome.kind === "notFound" && outcome.unconfirmed) { setAlert(t.start.notFoundAfterUnknown); return; }
     setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : outcome.kind === "refused" ? t.start.refused : t.start.unknown);
   };
 
@@ -528,6 +608,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
             <Button type="button" tone="secondary" disabled={busy} onClick={onCancel}>{t.start.close}</Button>
           </div>
           {alert !== "" ? <p role="alert" className="note">{alert}</p> : null}
+          {signInAgain ? <SignInAgain base={base} onHold={onHold} /> : null}
         </form>
       </div></CalmGroup>
     </div>

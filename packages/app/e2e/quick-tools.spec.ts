@@ -49,7 +49,7 @@ test.describe("ED-31 on a wide screen", () => {
     await expect(editor.locator("h2", { hasText: "Ogledno poglavlje" })).toBeVisible();
     await button.click();
     await expect(page.getByRole("menuitem", { name: "✓ Poglavlje" })).toBeVisible();
-    await page.getByRole("menuitem", { name: "Potpoglavlje" }).click();
+    await page.getByRole("menuitem", { name: "Podnaslov" }).click();
     await expect(editor.locator("h3", { hasText: "Ogledno poglavlje" })).toBeVisible();
   });
 

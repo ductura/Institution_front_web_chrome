@@ -198,7 +198,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
           ))}
         </CalmRows>
       </CalmGroup>
-      <div className={styles.end}>
+      <div className={styles.end} data-flush="">
         {failed !== undefined && <p role="alert" className="err">{t.writeErrors[failed]}</p>}
         <p role="status" ref={answer} tabIndex={-1}>{note}</p>
         {failed === "unconfirmed" && <Button type="button" tone="secondary" size="small" busy={busy} onClick={() => void reload()}>{t.reload}</Button>}

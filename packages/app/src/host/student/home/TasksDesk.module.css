@@ -55,7 +55,7 @@
 .icon { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The search at the top right, level with the page title (the wrap is its containing block). */
-.search { position: absolute; inset-block-start: 20px; inset-inline-end: 0; inline-size: 270px; }
+.search { position: absolute; inset-block-start: 20px; inset-inline-end: 0; --sf-rest: 270px; }
 
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -194,9 +194,8 @@ label.title { cursor: pointer; }
 .clock[data-tone="late"] .ctime, .clock[data-tone="late"] .cday { color: var(--error); }
 .item[data-kind="predano"] .ctime { font-weight: 500; color: var(--ink-2); }
 
-.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; }
-/* The pin at the row's 36 px step. */
-.actions > :not(.more, .open) { inline-size: 36px; min-inline-size: 36px; block-size: 36px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; --pin-size: 36px; }
+/* The pin at the row's 36 px step; 44 px for the finger (below). */
 .actions > :not(.more, .open) svg { inline-size: 18px; block-size: 18px; }
 /* Match the pin to this row's surface, keeping the cap and needle solid. */
 .actions button [data-art="pin"] { color: var(--ink-3); filter: none; opacity: 1; }
@@ -312,7 +311,8 @@ label.title { cursor: pointer; }
 .item[data-lead] .open { min-block-size: 44px; padding: 9px 19px; border: 0; background: var(--cta); color: var(--cta-ink); font: 550 14px/1.1 var(--ff-ui); }
 .item[data-lead] .open:hover, .item[data-lead] .open:focus-visible { background: var(--cta); color: var(--cta-ink); filter: brightness(1.15); }
 .item[data-lead] .more { block-size: 44px; padding: 9px 16px; border: 0.8px solid var(--line-2); font-size: 14px; }
-.item[data-lead] .actions > :not(.more, .open) { inline-size: 42px; min-inline-size: 42px; block-size: 42px; border-radius: 50%; }
+.item[data-lead] .actions { --pin-size: 42px; }
+.item[data-lead] .actions > :not(.more, .open) { border-radius: 50%; }
 /* The right column: the day, the large time, the time left, behind a hairline. */
 .item[data-lead] > .clock { grid-area: clock; align-self: stretch; align-content: center; justify-items: center; gap: 10px; padding: 4px 14px; text-align: center; border-inline-start: 0.8px solid var(--line-2); }
 .item[data-lead] .cday { font: 550 14px/1.2 var(--ff-ui); color: var(--ink); }
@@ -337,7 +337,7 @@ label.title { cursor: pointer; }
 }
 
 @media (max-width: 900px) {
-  .search { position: static; inline-size: 100%; margin-block-end: 8px; }
+  .search { position: static; --sf-rest: 100%; margin-block-end: 8px; }
 }
 
 @media (max-width: 640px) {
@@ -593,6 +593,6 @@ label.title { cursor: pointer; }
   .desk .stepInput, .desk .stepDay, .desk .stepRemove { min-block-size: 44px; }
   .desk .filters > button, .desk .planProgress, .desk .planAct, .desk .stepRemove { min-inline-size: 44px; }
   .desk .stepInput, .desk .stepDay { font-size: max(16px, 1rem); }
-  .desk .actions { --task-pin-column: 44px; }
+  .desk .actions, .item[data-lead] .actions { --task-pin-column: 44px; --pin-size: 44px; }
   :global(html[data-look][data-face]) .desk .actions > :is(button, a) { min-block-size: 44px; }
 }

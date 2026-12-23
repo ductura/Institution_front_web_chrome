@@ -65,7 +65,8 @@ async function openReadingSettings(page) {
   return dialog;
 }
 
-const pressed = (scope, group, name) => scope.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true });
+/** Chooses an option in the window's select of that name. */
+const choose = (scope, name, option) => scope.getByRole('combobox', { name, exact: true }).selectOption({ label: option });
 
 if (process.env.DUCTURA_STOG === '1') {
   test.describe('val 20: čitanje i prikaz na lokalnom stogu', () => {
@@ -91,9 +92,9 @@ if (process.env.DUCTURA_STOG === '1') {
       const standardFont = await editorOf(page).evaluate((el) => getComputedStyle(el).fontFamily);
 
       const dialog = await openReadingSettings(page);
-      await pressed(dialog, 'Font teksta rada', 'Za disleksiju').click();
-      await pressed(dialog, 'Širina retka', 'Uža').click();
-      await pressed(dialog, 'Razmak redaka', 'Veći').click();
+      await choose(dialog, 'Pismo za čitanje', 'Za disleksiju');
+      await choose(dialog, 'Širina retka', 'Uža');
+      await choose(dialog, 'Prored na zaslonu', '1,9');
       await expect(page.locator('html')).toHaveAttribute('data-reading-font', 'dyslexia');
       await expect(page.locator('html')).toHaveAttribute('data-reading-width', 'narrow');
       await expect(page.locator('html')).toHaveAttribute('data-reading-line-height', 'relaxed');
@@ -110,7 +111,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await expect(page.locator('html')).toHaveAttribute('data-reading-line-height', 'relaxed');
 
       const again = await openReadingSettings(page);
-      await again.getByRole('button', { name: 'Zadano', exact: true }).click();
+      await again.getByRole('button', { name: 'Vrati na zadano', exact: true }).click();
       await expect(again.getByRole('status')).toHaveText('Prikaz i čitanje vraćeni su na zadano.');
       await expect(page.locator('html')).toHaveAttribute('data-reading-font', 'standard');
       await expect(page.locator('html')).toHaveAttribute('data-reading-width', 'standard');
@@ -171,9 +172,9 @@ if (process.env.DUCTURA_STOG === '1') {
         await openWork(page, assignmentId);
         await axe(page);
         const dialog = await openReadingSettings(page);
-        await pressed(dialog, 'Font teksta rada', 'Za disleksiju').click();
+        await choose(dialog, 'Pismo za čitanje', 'Za disleksiju');
         await axe(page);
-        await dialog.getByRole('button', { name: 'Zadano', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Vrati na zadano', exact: true }).click();
         await dialog.getByRole('button', { name: 'Gotovo', exact: true }).click();
       }
     });

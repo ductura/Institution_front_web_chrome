@@ -2863,7 +2863,7 @@ const en = {
     noteSending: "Adding…",
     noteAdd: "Add note",
     noteCancel: "Cancel",
-    noteUnknown: "It is not confirmed whether the note was added. Refresh the page before trying again.",
+    noteUnknown: "It is not known whether the note was added. Try again: the same note will not be added twice.",
     noteExpired: "The session has ended. Sign in again through AAI@EduHr.",
     noteRefused: "The note cannot be added.",
     summaryLoading: "Loading the process summary.",

@@ -1,13 +1,14 @@
 // NF-KOL-TJEDNI-WEB: the five calls of the weekly plan, only through src/client (the contract of NF-KOL-TJEDNI-SRV).
 // A failed read is never an empty plan, and a write is "saved" only when the answer is the plan with the change in it.
+import { sendWithKey } from "../../../shared/actions/request-key";
 import type { ApiCall } from "../../../shared/api-call";
 import { createApi, type Input } from "../../../../../../../src/client/api";
 import { writeOutcome } from "../../../shared/actions/write-outcome";
 import type { MaterialKind, WeekBody, WeeklyPlan } from "./model";
 
 /** The one call the port needs; the real client by default, a recorded one in tests. */
-export type PlanCall = ApiCall<"student.course-weekly-plan.get" | "teacher.course-weekly-plan.get" | WriteOp>;
-type WriteOp = "teacher.course-week.put" | "teacher.course-week-materials.post" | "teacher.course-week-materials.delete";
+export type PlanCall = ApiCall<"student.course-weekly-plan.get" | "teacher.course-weekly-plan.get" | "teacher.course-week-materials.post" | WriteOp>;
+type WriteOp = "teacher.course-week.put" | "teacher.course-week-materials.delete";
 
 export type PlanRead =
   | { kind: "ready"; plan: WeeklyPlan }
@@ -61,10 +62,20 @@ export async function saveWeek(courseId: string, weekNumber: number, body: WeekB
 }
 
 export type MaterialUpload = { kind: MaterialKind; title: string; fileName: string | null; fileBase64: string | null; url: string | null };
+/**
+ * teacher.course-week-materials.post with its requestKey (ARH-S9b): added only when the material is in the answer. The
+ * same upload after a lost answer repeats the same write.
+ */
 export async function addMaterial(courseId: string, weekNumber: number, body: MaterialUpload, call: PlanCall = real): Promise<PlanWrite> {
-  const r = await write(courseId, "teacher.course-week-materials.post", { params: { courseId, weekNumber: String(weekNumber) }, ...NO, body }, call);
-  const week = r.kind === "saved" ? r.plan.weeks.find((w) => w.weekNumber === weekNumber) : undefined;
-  return r.kind === "saved" && !week?.materials.some((m) => m.title === body.title && m.kind === body.kind) ? { kind: "unconfirmed" } : r;
+  const added = (plan: unknown): plan is WeeklyPlan => isPlanOf(courseId, plan)
+    && (plan.weeks.find((w) => w.weekNumber === weekNumber)?.materials.some((m) => m.title === body.title && m.kind === body.kind) ?? false);
+  const out = await sendWithKey(`teacher.course-week-materials.post:${courseId}:${weekNumber}`, body, (requestKey) =>
+    call("teacher.course-week-materials.post", { params: { courseId, weekNumber: String(weekNumber) }, ...NO, body: { ...body, requestKey } }), { expected: (r) => added(r.body) });
+  if (out.kind === "done" && added(out.result.body)) return { kind: "saved", plan: out.result.body };
+  if (out.kind !== "refused" || (out.unconfirmed && out.status !== 401)) return { kind: "unconfirmed" };
+  // A refusal with no lost answer before it says the material was not written, so a status without its own text is "not added", never "unknown".
+  const kind = failure(out);
+  return { kind: kind === "unconfirmed" ? "invalid" : kind };
 }
 
 /** teacher.course-week-materials.delete: a success only when the material is gone from the answer. */

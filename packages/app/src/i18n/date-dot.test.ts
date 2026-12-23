@@ -1,7 +1,7 @@
 // WEB-DATUM-TOCKA: no "2026.." after a Croatian date, on its own or inside a sentence (Ductus#2059 c.7213580738).
 import { describe, expect, it } from "vitest";
 
-import { facultySettingsMessages as fs } from "../host/admin/faculty-settings/messages.hr";
+import { facultySettingsMessages as fs } from "../host/institution/faculty-settings/messages.hr";
 import { stateView } from "../host/editor/mentor/mentor-model";
 import { assignmentCardMessages as card } from "../host/teacher/assignment-card/messages.hr";
 import { assignmentFactsMessages as facts } from "../host/teacher/assignment-facts/messages.hr";

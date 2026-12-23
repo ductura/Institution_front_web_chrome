@@ -37,7 +37,7 @@ describe("Svi alati without an editor", () => {
     act(() => more.click());
     const bold = options().find((o) => o.textContent?.includes("Podebljano"));
     expect(bold).toBeDefined();
-    expect(options().some((o) => o.textContent?.includes("Prilagodi alatnu traku"))).toBe(true);
+    expect(options().some((o) => o.textContent?.includes("Prilagodi alate"))).toBe(true);
     await act(async () => { bold!.click(); await new Promise((done) => setTimeout(done, 5)); });
     expect(onBold).toHaveBeenCalledTimes(1);
     expect(options()).toHaveLength(0);

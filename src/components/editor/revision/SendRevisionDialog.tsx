@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { sendRevisionHr as t } from "./messages.hr";
 import { buildSend, sendRevision, type SendOutcome, type SendSummary } from "./send-revision";
+import { firstField } from "../ogl-modal/first-field";
 
 export default function SendRevisionDialog({ documentId, summary, post, open, onClose, onSent }: {
   documentId: string; summary: SendSummary; open: boolean; onClose: () => void; onSent: () => void;
@@ -27,7 +28,7 @@ export default function SendRevisionDialog({ documentId, summary, post, open, on
   };
 
   return (
-    <Dialog open={open} title={t.title} onClose={onClose} dismissible={!busy}
+    <Dialog sheet initialFocus={firstField} open={open} title={t.title} onClose={() => { if (!busy) onClose(); }} dismissible={!busy}
       error={error === null ? undefined : t.errors[error]}
       actions={<>
         <Button tone="quiet" onClick={onClose} disabled={busy}>{t.cancel}</Button>

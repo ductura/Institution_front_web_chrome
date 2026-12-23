@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
+import { useDialogRequest } from "@/components/editor/commands/dialog-request";
 import { requestConsult, type ConsultPart } from "./consult-request";
 import { mentorWindowsHr } from "./mentor-windows/messages.hr";
 import { PlanWindow } from "./mentor-windows/PlanWindow";
@@ -35,6 +36,7 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
   const canAsk = askAllowed && !mentor;
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
   const [planOpen, setPlanOpen] = useState(false);
+  useDialogRequest("plan", () => setPlanOpen(true), onOpenPlan !== undefined);
   // The consultation windows are the Work tab's: switch there, then ask for the window (consult-request.ts waits for it).
   const consult = (part: ConsultPart) => { onOpenPlan?.(); requestConsult(part); };
 

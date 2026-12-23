@@ -19,7 +19,7 @@ const OURS: Record<string, PaletteGroup> = Object.fromEntries([
   ...IN("Pisanje", ["paragraph", "heading1", "heading2", "heading3", "chapter", "stash", "dictate", "phrase"]),
   ...IN("Umetanje", ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "specialChar"]),
   ...IN("Oblikovanje", ["undo", "redo", "bold", "italic", "underline", "bulletItem", "numberedList", "quote", "toQuote", "toFootnote", "cleanText",
-    "moveParagraphUp", "moveParagraphDown", "caseUp", "caseLow", "caseFirst"]),
+    "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock", "caseUp", "caseLow", "caseFirst"]),
 ]);
 
 /** A command the sample has stands in the sample's group (first one, where it lists it twice); our own extras keep the group above. */

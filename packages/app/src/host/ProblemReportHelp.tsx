@@ -5,12 +5,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button, Dialog, ProblemReportForm } from "@ductura/ui";
 
-import { createApi } from "../../../../src/client/api.ts";
-import { sendProblemReport, type ProblemReportCall } from "../../../../src/components/support/problem-report-send.ts";
+import { sendProblemReport } from "../../../../src/components/support/problem-report-send.ts";
 import { PROBLEM_REPORT_CATEGORIES } from "../../../../src/components/support/index.ts";
-import { INITIAL_FORM, createSender, formView, scheduleUnlock, type FormState } from "../../../../src/components/support/index.ts";
+import { INITIAL_FORM, createSender, scheduleUnlock, type FormState } from "../../../../src/components/support/index.ts";
 
 import { useLocale } from "../i18n";
+import { keyedFormView, keyedReportCall } from "./shared/problem-report/keyed";
 
 const APP_VERSION = "0.1.0";
 
@@ -18,12 +18,10 @@ const APP_VERSION = "0.1.0";
  * The transport of "Prijavi problem": support.problem-report.post, which is in the published
  * contract (src/client/problem-report-wire.test.ts), so the generated client sends it. A failed
  * or lost send ends in the form's own texts, with the description kept.
- * The transport is the client's own; no-direct-api keeps every call in src/client.
+ * The transport is the client's own; no-direct-api keeps every call in src/client. It goes with a
+ * requestKey (ARH-S9b), so the same report after a lost answer is recorded once.
  */
-const call: ProblemReportCall = async (id, input) => {
-  const answer = await createApi()(id, { params: undefined, query: undefined, body: input.body });
-  return answer.ok ? { ok: true, status: answer.status, body: answer.body } : { ok: false, status: answer.status, code: answer.code };
-};
+const call = keyedReportCall("help");
 
 /** "Prijavi problem" in the help place of the shell: a button and a modal dialog (WEB-1806, M11.10). */
 export default function ProblemReportHelp({ triggerClass, art }: { triggerClass?: string; art?: ReactNode }) {
@@ -36,7 +34,7 @@ export default function ProblemReportHelp({ triggerClass, art }: { triggerClass?
   const sender = useRef<ReturnType<typeof createSender> | null>(null);
   sender.current ??= createSender((body) => sendProblemReport(call, body, Date.now()));
 
-  const view = useMemo(() => formView(state, now), [state, now]);
+  const view = useMemo(() => keyedFormView(state, now), [state, now]);
   const context = { appVersion: APP_VERSION, pathname, syncState: null, userAgent: navigator.userAgent };
 
   const submit = async () => {

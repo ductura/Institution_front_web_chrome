@@ -51,7 +51,8 @@
   .toggle svg { flex: none; }
   .toggle[aria-expanded="true"] svg { rotate: 180deg; }
   .toggle:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }
-  .filters > *, .filters input, .filters select { inline-size: 100%; }
+  .filters { --sf-rest: 100%; --btn-inline: 100%; }
+  .filters > :is(.toggle, .criteria, .reset), .filters input, .filters select { inline-size: 100%; }
   .filters input, .filters select { font-size: max(16px, 1rem); }
   .filters button[type="submit"], .results button { min-block-size: 44px; }
   .results button { inline-size: 100%; }

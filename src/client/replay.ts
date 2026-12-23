@@ -251,6 +251,12 @@ async function beginningOf(page: ReplayPage): Promise<ReplayBeginning | null> {
  * Reads every page of the record of `documentId`, pinned to the head of the
  * first. `current()` is asked before every request: once the session has
  * ended in this browser nothing more is sent (F-093).
+ *
+ * `earlierHead` asks for the record as it was at an earlier head of the same
+ * chain (ARH-R1): the pages are read in order, pinned as always, up to the
+ * segment with that hash, and nothing after it is returned. A record without
+ * that segment is `unavailable`. Its beginning is never shown, since the first
+ * page may already hold text written after that head.
  */
 export async function fetchReplayRecord(
   documentId: string,
@@ -258,6 +264,7 @@ export async function fetchReplayRecord(
   fetcher: Transport = browserTransport,
   expectedHeadHash?: string,
   showBeginning?: ShowBeginning,
+  earlierHead?: string,
 ): Promise<ReplayRecordOutcome> {
   // The reading whose beginning may still be shown; one of a reading that was given up never is.
   let shown = -1;
@@ -292,7 +299,7 @@ export async function fetchReplayRecord(
         pin = page.head;
         startDocument = page.startDocument;
         sessions = page.sessions;
-        if (showBeginning !== undefined && page.next !== null) {
+        if (showBeginning !== undefined && earlierHead === undefined && page.next !== null) {
           shown = reading;
           beginningOf(page).then(
             (beginning) => { if (beginning !== null && shown === reading && current()) showBeginning(beginning); },
@@ -319,8 +326,29 @@ export async function fetchReplayRecord(
         suggestionIds.add(mark.suggestionId);
         suggestions[hash] = mark;
       }
-      segments.push(...page.segments);
       from = page.next;
+      if (earlierHead === undefined) {
+        segments.push(...page.segments);
+        continue;
+      }
+      const hashes = await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment)));
+      const at = hashes.indexOf(earlierHead);
+      if (at < 0) {
+        if (from === null) return refuse("unavailable");
+        segments.push(...page.segments);
+        continue;
+      }
+      segments.push(...page.segments.slice(0, at + 1));
+      for (const later of hashes.slice(at + 1)) {
+        delete resolutions[later];
+        delete restores[later];
+        delete suggestions[later];
+      }
+      pin = { segmentHash: earlierHead, segmentCount: segments.length };
+      // An opening of the work that went on after this head has no end time here, so then none is given.
+      const inside = sessions.filter((session) => session.lastIndex < segments.length);
+      sessions = inside.at(-1)?.lastIndex === segments.length - 1 ? inside : [];
+      from = null;
     }
     if (!changed) {
       const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };

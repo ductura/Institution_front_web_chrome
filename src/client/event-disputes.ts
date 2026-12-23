@@ -5,6 +5,7 @@
 // the description of the event it stands under.
 
 import type { createApi } from "./api";
+import type { KeyedSend } from "./keyed-send";
 
 type Api = ReturnType<typeof createApi>;
 
@@ -35,7 +36,8 @@ export type DisputeInput = { readonly eventId: string; readonly kind: DisputeKin
 /** 403 is `forbidden`, 422 is `invalid`; the client never names an author or a role. */
 export interface EventDisputesPort {
   list(documentId: string): Promise<DisputeListOutcome>;
-  send(documentId: string, input: DisputeInput): Promise<DisputeSubmitOutcome>;
+  /** With `keyed` a repeated send carries the same key, so a mark whose answer was lost is not recorded twice. */
+  send(documentId: string, input: DisputeInput, keyed?: KeyedSend): Promise<DisputeSubmitOutcome>;
 }
 
 /** Code points, not UTF-16 units: the limit counts what the student sees as characters. */
@@ -133,12 +135,16 @@ export function createEventDisputes(call: Api): EventDisputesPort {
         return { kind: "unavailable" };
       }
     },
-    async send(documentId, input) {
+    async send(documentId, input, keyed) {
       if (!isValidDisputeText(input.text)) return { kind: "invalid" };
       try {
-        const result = await call("work.event-disputes.post", {
-          params: { documentId }, query: undefined, body: { kind: toWire(input.kind), eventId: input.eventId, text: input.text },
+        const write = (requestKey?: string) => call("work.event-disputes.post", {
+          params: { documentId }, query: undefined,
+          body: { kind: toWire(input.kind), eventId: input.eventId, text: input.text, ...(requestKey === undefined ? {} : { requestKey }) },
         });
+        const result = keyed ? await keyed(write) : await write();
+        // A refusal after a lost answer does not say whether the first one was recorded.
+        if (!result.ok && "unconfirmed" in result && result.unconfirmed && result.status !== 401) return { kind: "unavailable" };
         if (!result.ok) return sendFailure(result.status, result.code);
         const body = result.body as { readonly disputeId: string; readonly createdAt: string };
         return { kind: "ok", dispute: { id: body.disputeId, eventId: input.eventId, kind: input.kind, text: input.text, createdWindow: body.createdAt } };

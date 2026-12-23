@@ -23,5 +23,6 @@ export const selectionBubbleHr = {
   failed: "To ovdje nije moguće.",
   paragraphEdge: "Odlomak je na rubu dokumenta.",
   paragraphMoved: "Odlomak je pomaknut.",
+  blockRemoved: "Obrisano. Ctrl+Z vraća.",
   caseNothing: "Promjena slova ne mijenja označeni tekst.",
 } as const;

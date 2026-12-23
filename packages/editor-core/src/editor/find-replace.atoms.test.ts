@@ -88,7 +88,7 @@ describe("find and replace in notes and table cells", () => {
     expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
   });
 
-  it("replaces one cell match alone, and leaves a note that would not validate as it is", () => {
+  it("replaces one cell match alone, and takes the white space left at the edge of a note too", () => {
     const { editor, dispatch, note, cells } = work();
     const result = searchDocument(editor.state.doc, { text: "mlin", matchCase: false })!;
     const one = replaceMatchTransaction(editor.state, result, 3, "Kula");
@@ -96,11 +96,27 @@ describe("find and replace in notes and table cells", () => {
     if (one.ok) dispatch(one.tr);
     expect(cells()).toEqual([["Mlin", "Grad"], ["Stari Kula", ""]]);
 
-    // A note may not end in white space: replacing its last word with " " would break it, so it is left out.
+    // A note may not end in white space, so the space before its last word goes with the word.
     const dot = searchDocument(editor.state.doc, { text: "mlinu.", matchCase: true })!;
     expect(dot.matches).toHaveLength(1);
-    expect(replaceAllTransaction(editor.state, dot, " ")).toEqual({ ok: false, reason: "unchanged" });
+    for (const replacement of [" ", ""]) {
+      const outcome = replaceAllTransaction(editor.state, dot, replacement);
+      expect(outcome.ok && outcome.tr.doc.firstChild!.lastChild!.attrs.text).toBe("Napomena o");
+    }
+    const first = searchDocument(editor.state.doc, { text: "napomena", matchCase: false })!;
+    const cut = replaceAllTransaction(editor.state, first, "");
+    expect(cut.ok && cut.tr.doc.firstChild!.lastChild!.attrs.text).toBe("o mlinu.");
     expect(note().attrs.text).toBe("Napomena o mlinu.");
+  });
+
+  it("never empties a note: it says so for one match and counts the kept one beside the others", () => {
+    const { editor, note } = work();
+    const whole = searchDocument(editor.state.doc, { text: "Napomena o mlinu.", matchCase: false })!;
+    expect(replaceAllTransaction(editor.state, whole, "")).toEqual({ ok: false, reason: "note_or_cell" });
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(12, "text", "Mlin"));
+    expect(note().attrs.text).toBe("Mlin");
+    const all = replaceAllTransaction(editor.state, searchDocument(editor.state.doc, { text: "mlin", matchCase: false })!, "");
+    expect(all).toMatchObject({ ok: true, count: 3, kept: 1 });
   });
 
   it("refuses a replace all whose rewritten notes would not fit one event, though under the match cap", () => {

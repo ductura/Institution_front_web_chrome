@@ -64,10 +64,12 @@ describe("publishAssessment", () => {
   it("a work that was not submitted is published as shown without a submission", async () => {
     const call = callOf(ok(SENT));
     await publishAssessment(call, "d1", INPUT, null);
-    expect((call.mock.calls[0]![1] as { body: object }).body).toEqual({ ...INPUT, expectedSubmissionId: null });
+    expect((call.mock.calls[0]![1] as { body: object }).body).toEqual({ ...INPUT, expectedSubmissionId: null, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
   it("maps refusals; a foreign work reads as not found", async () => {
-    const f = (status: number, code = "x") => publishAssessment(callOf({ ok: false, status, code }), "d1", INPUT, "s1").then((a) => a.kind);
+    // Each answer is a first attempt: a work of its own, so no earlier unknown attempt shares its key.
+    let work = 0;
+    const f = (status: number, code = "x") => publishAssessment(callOf({ ok: false, status, code }), `refused-${work += 1}`, INPUT, "s1").then((a) => a.kind);
     expect(await f(401)).toBe("signedOut");
     expect(await f(403)).toBe("notFound");
     expect(await f(404)).toBe("notFound");

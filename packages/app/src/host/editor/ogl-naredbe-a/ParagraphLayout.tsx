@@ -4,7 +4,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type ParagraphAlign } from "../../../../../editor-core/src/document/document/schema";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 import { sampleAHr } from "../../../../../../src/components/editor/commands/sample-a.messages.hr";
-import sheet from "../shell/ogl-dialog.module.css";
+import { OglField, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import styles from "./StyleGuide.module.css";
 
 const t = sampleAHr.style.layout;
@@ -60,19 +60,19 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
     onClose();
   };
   return <section className={styles.layout} aria-label={t.title}>
-    <label className={sheet.field}><span>{t.alignment}</span>
+    <OglField name={t.alignment}>
       <select value={alignment} onChange={(e) => setAlignment(e.currentTarget.value)}>
         {!target.alignment && <option value="">{t.mixed}</option>}
         {alignments.map((a) => <option value={a} key={a}>{t[a]}</option>)}
       </select>
-    </label>
-    <label className={sheet.field}><span>{t.indent}</span>
+    </OglField>
+    <OglField name={t.indent}>
       <select value={indent} onChange={(e) => setIndent(e.currentTarget.value)}>
         {!target.indent && <option value="">{t.mixed}</option>}
         {indents.map((i) => <option value={i} key={i}>{i === 0 ? t.none : i}</option>)}
       </select>
-    </label>
-    <button type="button" className={sheet.primary} onClick={apply}
+    </OglField>
+    <button type="button" className={oglStyles.primary} onClick={apply}
       disabled={stale || (alignment === target.alignment && indent === target.indent)}>{t.apply}</button>
     {stale && <span role="alert">{t.changed}</span>}
   </section>;

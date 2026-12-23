@@ -286,10 +286,11 @@ a:hover {
 
 input[type="checkbox"],
 input[type="radio"] {
+  /* The one owner of a box's size and top offset; a form that wants another passes it in these two properties. */
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
+  width: var(--check-size, 18px);
+  height: var(--check-size, 18px);
+  margin: var(--check-top, 0) 0 0;
   accent-color: var(--accent);
 }
 
@@ -1206,6 +1207,7 @@ fieldset.plain > legend {
 }
 
 .panel-tabs__list {
+  position: relative;
   gap: 2px;
   padding: 6px 12px;
 }

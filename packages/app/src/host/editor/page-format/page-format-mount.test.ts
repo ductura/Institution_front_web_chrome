@@ -80,7 +80,7 @@ describe("page format in the student toolbar", () => {
 
   it("closes with Zatvori", () => {
     const dialog = openPageFormat();
-    click([...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.textContent === t.close));
+    click([...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.getAttribute("aria-label") === t.close));
     expect(document.querySelector("dialog[open]")).toBeNull();
   });
 });

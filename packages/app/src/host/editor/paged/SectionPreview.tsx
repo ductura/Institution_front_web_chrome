@@ -2,8 +2,8 @@
 
 import type { Editor } from "@tiptap/core";
 import { useMemo, useState } from "react";
-import { Button, Checkbox, Select, TextField } from "@ductura/ui";
 
+import { OglButton, OglCheck, OglField } from "@/components/editor/ogl-modal/OglModal";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { sectionLayout, type SectionRule } from "./section-layout";
 import styles from "./SectionPreview.module.css";
@@ -56,26 +56,33 @@ export function SectionPreview({ editor }: { editor: Editor }) {
           Promjene se ne spremaju ni izvoze i nestaju zatvaranjem dijaloga.</p>
         {issues.length > 0 && <p role="status">Neke naslove više nije moguće jednoznačno prepoznati. Njihove su postavke preskočene.</p>}
         {!headings.length ? <p>Za primjer je potreban naslov s jedinstvenom oznakom u radu.</p> : <>
-          <Select label="Od naslova" value={page ? selected : ""} placeholder={page ? undefined : "Odaberi naslov"}
-            options={headings.map(({ id, title }, i) => ({ value: id, label: `${i + 1}. ${title}` }))}
-            onChange={(e) => pick(e.target.value)} />
+          <OglField name="Od naslova">
+            <select value={page ? selected : ""} onChange={(e) => pick(e.target.value)}>
+              {!page && <option value="" disabled>Odaberi naslov</option>}
+              {headings.map(({ id, title }, i) => <option key={id} value={id}>{`${i + 1}. ${title}`}</option>)}
+            </select>
+          </OglField>
           {page && <>
-            <TextField label="Zaglavlje" autoComplete="off" value={page.header}
-              onChange={(e) => update({ header: e.target.value })} />
-            <TextField label="Podnožje" autoComplete="off" value={page.footer}
-              onChange={(e) => update({ footer: e.target.value })} />
+            <OglField name="Zaglavlje"><input autoComplete="off" value={page.header}
+              onChange={(e) => update({ header: e.target.value })} /></OglField>
+            <OglField name="Podnožje"><input autoComplete="off" value={page.footer}
+              onChange={(e) => update({ footer: e.target.value })} /></OglField>
             <small>Neizmijenjena polja preuzimaju tekst prethodnog naslova. Za prazno polje izbriši njegov sadržaj.</small>
-            <Select label="Prikaz broja" options={numbering} value={current?.numbering ?? ""}
-              onChange={(e) => update({ numbering: (e.target.value || undefined) as SectionRule["numbering"] })} />
-            <Checkbox label="Počni od 1 na ovom naslovu" checked={!!current?.restart}
-              onChange={(e) => update({ restart: e.target.checked })} />
+            <OglField name="Prikaz broja">
+              <select value={current?.numbering ?? ""}
+                onChange={(e) => update({ numbering: (e.target.value || undefined) as SectionRule["numbering"] })}>
+                {numbering.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </OglField>
+            <OglCheck label="Počni od 1 na ovom naslovu" checked={!!current?.restart}
+              onChange={() => update({ restart: !current?.restart })} />
             <figure className={styles.sample} aria-label="Ogledna stranica">
               <span>{page.header}</span>
               <strong>{headings[index]?.title}</strong>
               <span>{page.footer}</span>
               <b aria-live="polite">{page.label ?? "Bez broja"}</b>
             </figure>
-            <Button type="button" disabled={!current} onClick={() => setRules(others)}>Poništi izmjene naslova</Button>
+            <OglButton kind="soft" disabled={!current} onClick={() => setRules(others)}>Poništi izmjene naslova</OglButton>
           </>}
         </>}
       </div>}

@@ -340,5 +340,22 @@ describe("peer review in the browser", () => {
         expect(area(m.response).value).toBe("Moj odgovor.");
       },
     );
+
+    it("ARH-G5: after an answer sent before, the way to the received reviews reads them again", async () => {
+      let answered = false;
+      const { call, calls } = apiOf({
+        "student.peer-reviews-received.get": () => ok({ reviews: [answered ? { ...received, response: "Poslano iz druge kartice." } : received] }),
+        "student.peer-review-response.post": () => { answered = true; return fail(409, "conflict"); },
+      });
+      await render(h(ReceivedPage, { assignmentId: A, call }));
+      await type(area(m.response), "Moj odgovor.");
+      await click(button(m.save));
+      await click(button(t.work.confirmYes));
+      expect(text()).toContain(m.sentBefore);
+      await click(button(t.list.receivedLink));
+      expect(calls.filter(({ id }) => id === "student.peer-reviews-received.get")).toHaveLength(2);
+      expect(text()).toContain("Poslano iz druge kartice.");
+      expect(host.querySelector("textarea")).toBeNull();
+    });
   });
 });

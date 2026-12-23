@@ -81,6 +81,19 @@ describe("Studio 60 document boundaries", () => {
       expect(sample).toContain("frame-ancestors 'none'");
       expect(sample).toContain("connect-src 'none'");
     }
+    // The teacher Studio window is framed and sandboxed exactly like the review document: same header set, nothing relaxed.
+    const policy = (path: string) => run(path).headers;
+    for (const header of ["content-security-policy", "x-frame-options", "referrer-policy"]) {
+      expect(policy("/aplikacija/studio60/studio.html").get(header)).toBe(policy("/aplikacija/studio60/review.html").get(header));
+      expect(policy("/studio60/studio.html").get(header)).toBe(policy("/studio60/review.html").get(header));
+    }
+    expect(policy("/studio60/studio.html").get("content-security-policy")).not.toContain("allow-same-origin");
+    // Only the exact path: neighbours and look-alikes keep the page policy (nonce, no sandbox).
+    for (const name of ["/studio60/studio.html/more", "/studio60/studio.htm", "/studio60/studio60.html", "/teacher/studio60/studio.html", "/studio60/studio/studio.html"]) {
+      const csp = run(name).headers.get("content-security-policy") ?? "";
+      expect(csp).toContain("'strict-dynamic'");
+      expect(csp).not.toContain("sandbox");
+    }
     for (const name of ["/studio60/review.html/more", "/teacher/studio60/index.html", "/studio60/another.html"]) {
       expect(run(name).headers.get("content-security-policy")).toContain("'strict-dynamic'");
     }

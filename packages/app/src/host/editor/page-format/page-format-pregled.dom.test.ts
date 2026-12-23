@@ -73,7 +73,7 @@ describe("Oblik stranice from Pregled", () => {
     expect(document.activeElement).toBe(dialog?.querySelector("p"));
     expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
 
-    const close = [...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.textContent === t.close);
+    const close = [...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.getAttribute("aria-label") === t.close);
     if (!close) throw new Error("missing Zatvori");
     await act(async () => { close.click(); });
     expect(document.querySelector("dialog[open]")).toBeNull();
