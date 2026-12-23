@@ -1,0 +1,4 @@
+/* FAK-20: one page of text height, the groups of the faculty's template spread over it. Type, size and alignment of a
+   line come from the template (inline); the note under the page is CoverPage's. */
+.page { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: var(--pg-h, 29.7cm); text-align: center; }
+.line { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }

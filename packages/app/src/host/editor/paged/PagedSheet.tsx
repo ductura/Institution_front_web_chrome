@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
+import { FacultyCoverPage } from "@/components/editor/pages/FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
@@ -22,6 +23,7 @@ import { coverFactsOf, withCoverFacts } from "./cover-facts";
 import { geometryOf, pageBreaks, type PageView } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
+import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
 const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after"] as const;
@@ -115,11 +117,14 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
 }
 
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
-export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
+export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titlePageTemplateId }: {
   editor: Editor | null; format: PageFormat; mode: PageView; toc: boolean; zoom: number; assignmentId?: string;
+  /** The faculty's title-page template; null without one, undefined while the rules are read. */
+  titlePageTemplateId?: string | null;
 }) {
   const host = useContext(HostContext);
   const facts = coverFactsOf(host, useAssignmentNotice(assignmentId ?? ""));
+  const titlePage = useTitlePage(mode === "a4" ? assignmentId : undefined, titlePageTemplateId);
   // The title page above the first page; null while the pages are not drawn.
   const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; editable: boolean } | null>(null);
 
@@ -266,9 +271,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
 
   if (!cover) return null;
   const rule = format.coverRules[0];
+  // The server's values stand first; the session and the notice fill in only what it does not say.
+  const page = withCoverFacts(titlePage ? withTitlePageValues(cover.data, titlePage.values) : cover.data,
+    titlePage ? { ...facts, university: undefined, student: titlePage.values.author ?? facts.student } : facts);
+  const faculty = titlePage && facultyCoverOf(page, titlePage, facts.course);
   return createPortal(
     <div className={styles.coverFrame}>
-      <CoverPage cover={withCoverFacts(cover.data, facts)} note={cover.editable ? { rule: rule ?? null, onEdit: openCoverData } : undefined} />
+      {faculty ? <FacultyCoverPage cover={faculty} basePt={format.size} onEdit={cover.editable ? openCoverData : undefined} />
+        : <CoverPage cover={page} note={cover.editable ? { rule: rule ?? null, onEdit: openCoverData } : undefined} />}
       <PageBand align={format.numberPosition} label={format.known.numbering && format.numberStart === "all" ? "1" : ""} />
     </div>,
     cover.host,

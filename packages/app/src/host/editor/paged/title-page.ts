@@ -1,0 +1,128 @@
+// FAK-20: the title page of the sheet fills itself in. The faculty, the kind of work, the mentor and the author come
+// from student.assignment-title-page.get, the order and the type of the lines from the faculty's Lekta template.
+// Without either the sheet keeps the general title page. Nothing is written to the work.
+import { useEffect, useState } from "react";
+
+import type { FacultyCover } from "@/components/editor/pages/FacultyCoverPage";
+import { DEFAULT_COVER_FIELDS, buildCover, type Cover } from "@/components/editor/pages/cover";
+import { createApi } from "../../../../../../src/client/api";
+import type { TitlePageTemplate, TitleRole } from "../export/local-lekta.mjs";
+import { pagedHr as t } from "./messages.hr";
+
+/** The kinds of work of the server and the level under which Lekta keeps the template of each. */
+const LEVELS = {
+  short_paper: "seminar", essay: "seminar", seminar_paper: "seminar", bachelor_thesis: "final",
+  master_thesis: "graduate", specialist_thesis: "specialist", doctoral_thesis: "doctoral",
+} as const;
+type WorkType = keyof typeof LEVELS;
+
+export type TitlePageValues = {
+  readonly university: string | null; readonly faculty: string; readonly workType: WorkType;
+  readonly mentor: string | null; readonly author: string | null; readonly year: number;
+};
+
+type Answer = { ok: true; body: unknown } | { ok: false };
+export type ReadTitlePage = (assignmentId: string) => Promise<Answer>;
+const viaClient: ReadTitlePage = (assignmentId) =>
+  createApi()("student.assignment-title-page.get", { params: { assignmentId }, query: {}, body: undefined });
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const textOrNull = (v: unknown): v is string | null => v === null || (typeof v === "string" && v.trim() !== "");
+
+/** The values of the answer; null when it is not the contract's shape. */
+export function titlePageValuesOf(body: unknown): TitlePageValues | null {
+  const v = isRecord(body) ? body.titlePageValues : null;
+  if (!isRecord(v) || !textOrNull(v.university) || !textOrNull(v.mentor) || !textOrNull(v.author)) return null;
+  if (typeof v.faculty !== "string" || v.faculty.trim() === "" || !Number.isInteger(v.year)) return null;
+  if (typeof v.workType !== "string" || !Object.hasOwn(LEVELS, v.workType)) return null;
+  const { university, faculty, workType, mentor, author, year } = v;
+  return { university, faculty, workType, mentor, author, year } as TitlePageValues;
+}
+
+export type Lekta = typeof import("../export/local-lekta.mjs");
+export type TitlePage = {
+  readonly values: TitlePageValues;
+  /** The faculty's template and the module that lays it out; null for the general title page. */
+  readonly layout: { readonly template: TitlePageTemplate; readonly official: boolean; readonly reused: boolean; readonly lekta: Lekta } | null;
+};
+
+/** Reads the values and the template. A failed read is null: the general title page, never made-up data. */
+export async function readTitlePage(
+  assignmentId: string, templateId: string | null,
+  read: ReadTitlePage = viaClient, load: () => Promise<Lekta> = () => import("../export/local-lekta.mjs"),
+): Promise<TitlePage | null> {
+  const answer = await read(assignmentId).catch((): Answer => ({ ok: false }));
+  const values = answer.ok ? titlePageValuesOf(answer.body) : null;
+  if (!values) return null;
+  if (templateId === null) return { values, layout: null };
+  try {
+    const lekta = await load();
+    const unitId = lekta.TITLE_PAGE_TEMPLATES.find((one) => one.id === templateId)?.unitId;
+    if (!unitId) return { values, layout: null };
+    await lekta.ensureTemplatesHeavy();
+    // The profile names one template of the faculty; the work takes the one of its own kind.
+    const { template, provenance, levelReused } = lekta.selectTemplate(unitId, LEVELS[values.workType]);
+    return { values, layout: template && { template, official: provenance === "official", reused: levelReused === true, lekta } };
+  } catch {
+    return { values, layout: null };
+  }
+}
+
+/** The general title page with the values of the work on it; what the student typed stays. */
+export function withTitlePageValues(cover: Cover, values: TitlePageValues): Cover {
+  return {
+    ...cover,
+    university: values.university ?? "",
+    unit: values.faculty,
+    kind: t.workTypes[values.workType],
+    student: values.author ?? cover.student,
+    mentor: cover.mentor || (values.mentor ?? ""),
+  };
+}
+
+const PLACEHOLDER = buildCover(DEFAULT_COVER_FIELDS, {}, new Date(0)).student;
+
+/** The lines of the faculty's title page. `cover` already holds the facts and the values of the work. */
+export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | undefined): FacultyCover | null {
+  if (!page.layout) return null;
+  const { values, layout: { template, official, reused, lekta } } = page;
+  const fixed = (role: TitleRole) => template.elements.some((el) => el.role === role && el.fixedText);
+  // The faculty's own wording holds; the kind of work only on the template of exactly that kind.
+  const ownKind = !reused && template.level !== null && values.workType !== "essay" && values.workType !== "short_paper";
+  const input = {
+    university: fixed("university") ? "" : cover.university,
+    faculty: fixed("faculty") ? "" : cover.unit,
+    workType: ownKind && fixed("worktype") ? "" : t.workTypes[values.workType],
+    study: cover.study,
+    author: cover.student === PLACEHOLDER ? "" : cover.student,
+    title: cover.title,
+    mentor: cover.mentor,
+    course: LEVELS[values.workType] === "seminar" ? course : "",
+    place: cover.place,
+    year: /\d{4}/u.exec(cover.date)?.[0] ?? String(values.year),
+  };
+  const { lines } = lekta.buildTitlePage(input, template);
+  const lacks = (role: TitleRole) => template.elements.some((el) => el.role === role) && !lines.some((line) => line.role === role);
+  const missing = [
+    ...(lacks("study") ? [t.missing.study] : []),
+    ...(lacks("author") ? [t.missing.author] : []),
+    ...(lacks("mentor") ? [t.missing.mentor] : []),
+    ...(template.elements.some((el) => el.role === "placeyear" && !el.fixedText) && !input.place ? [t.missing.place] : []),
+  ];
+  const source = reused ? t.coverReused : official ? t.coverOfficial : t.coverDerived;
+  return { lines, note: missing.length > 0 ? `${source} ${t.coverMissing} ${missing.join(", ")}.` : source };
+}
+
+/** The title page of the work; null while it is read, without an assignment, and when it cannot be read. */
+export function useTitlePage(assignmentId: string | undefined, templateId: string | null | undefined): TitlePage | null {
+  const [kept, setKept] = useState<{ key: string; page: TitlePage | null } | null>(null);
+  // An undefined template means the rules are still being read: wait, so the page is laid out once.
+  const key = assignmentId && templateId !== undefined ? JSON.stringify([assignmentId, templateId]) : null;
+  useEffect(() => {
+    if (!key || !assignmentId) return;
+    let live = true;
+    void readTitlePage(assignmentId, templateId ?? null).then((page) => { if (live) setKept({ key, page }); });
+    return () => { live = false; };
+  }, [key, assignmentId, templateId]);
+  return kept && kept.key === key ? kept.page : null;
+}
