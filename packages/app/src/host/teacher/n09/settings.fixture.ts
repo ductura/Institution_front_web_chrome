@@ -13,9 +13,10 @@ export function openSettings(host: ParentNode): HTMLElement {
   return host.querySelector<HTMLElement>("#rp-settings")!;
 }
 
-/** The rows the prototype does not have, at the end of the settings. */
+/** "Ostalo", the second dialog, opened from the last row of the settings. */
 export function openMore(host: ParentNode): HTMLElement {
-  return openSettings(host);
+  press(named(openSettings(host), `${tm.more}, ${tm.open}`));
+  return host.querySelector<HTMLElement>("#rp-more-settings")!;
 }
 
 /** What the marks stand for, opened from "Ostalo". */

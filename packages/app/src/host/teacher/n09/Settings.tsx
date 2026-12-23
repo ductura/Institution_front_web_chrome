@@ -1,9 +1,7 @@
 "use client";
 
-// "Postavke", copied from the approved prototype (`PR.postavke`), and after its rows what the prototype has no place for, so
-// nothing the replay could do before is lost.
-import type { ReactNode } from "react";
-
+// "Postavke", copied from the approved prototype (`PR.postavke`), and the one row it does not have: "Ostalo" (Daniel, 22 Dec
+// 2026). It opens a second dialog with what the prototype has no place for, so nothing the replay could do before is lost.
 import type { SheetTheme } from "@/lib/ui/sheet-theme";
 
 import { ZOOMS, type Zoom } from "./display";
@@ -23,9 +21,7 @@ export type SettingsProps = {
   repeat: string; onRepeat: (() => void) | null;
   /** Null when the track has no rows of sessions under it. */
   lanesOpen: boolean | null; onLanes: () => void;
-  onLook: () => void; onClose: () => void;
-  /** The rows the prototype does not have. */
-  more: ReactNode;
+  onLook: () => void; onMore: () => void; onClose: () => void;
 };
 
 export function SettingsDialog(p: SettingsProps) {
@@ -39,7 +35,7 @@ export function SettingsDialog(p: SettingsProps) {
       {p.lanesOpen !== null && <Post className="samomob" label={tm.lanes} note={tm.lanesNote}><button type="button" className="q" aria-label={p.lanesOpen ? tm.lanesClose : tm.lanesOpen} onClick={p.onLanes}>{p.lanesOpen ? tm.hide : tm.show}</button></Post>}
       <Post label={tm.look} note={tm.lookNote}><button type="button" className="q" aria-label={`${tm.look}, ${tm.open}`} onClick={p.onLook}>{tm.open}</button></Post>
       <Post className="tipke" label={tm.keys} note={tm.keysNote}><span>{tm.keysList.map((k, i) => <span key={k}>{i > 0 && " "}<kbd>{k}</kbd></span>)}</span></Post>
-      {p.more}
+      <Post label={tm.more} note={tm.moreNote}><button type="button" className="q" aria-label={`${tm.more}, ${tm.open}`} onClick={p.onMore}>{tm.open}</button></Post>
     </ReplayDialog>
   );
 }
@@ -52,15 +48,15 @@ export type MoreProps = {
   /** Plays the session the replay stands in alone; null when there is none. */
   session: { number: number; playing: boolean } | null; onSession: () => void;
   onPrevious: (() => void) | null; onNext: (() => void) | null; onRestart: (() => void) | null;
-  onLegend: () => void; onHelp: () => void;
+  onLegend: () => void; onHelp: () => void; onClose: () => void;
 };
 
-export function MoreRows(p: MoreProps) {
+export function MoreDialog(p: MoreProps) {
   const act = (label: string, does: (() => void) | null, word: string) => (
     <Post label={label}><button type="button" className="q" aria-label={label} disabled={does === null} onClick={does ?? undefined}>{word}</button></Post>
   );
   return (
-    <>
+    <ReplayDialog id="rp-more-settings" title={tm.more} onClose={p.onClose}>
       <label className="post"><span>{tm.allSpeeds}</span>
         <select value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
           {SPEEDS.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}
@@ -76,6 +72,6 @@ export function MoreRows(p: MoreProps) {
       {act(m.restart, p.onRestart, m.play)}
       {act(m.popLegend, p.onLegend, tm.open)}
       {act(tm.help, p.onHelp, tm.open)}
-    </>
+    </ReplayDialog>
   );
 }

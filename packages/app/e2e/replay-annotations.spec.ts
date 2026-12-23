@@ -54,9 +54,10 @@ async function openSettings(page: Page) {
   return player(page).getByRole("dialog", { name: "Postavke", exact: true });
 }
 
-/** The paper and the size of the text are at the end of the settings. */
+/** The paper and the size of the text are in the second dialog, opened from the last row of the settings. */
 async function openMore(page: Page) {
-  return openSettings(page);
+  await (await openSettings(page)).getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
+  return player(page).getByRole("dialog", { name: "Ostalo", exact: true });
 }
 
 async function choosePaper(page: Page, paper: "Svijetli" | "Tamni") {

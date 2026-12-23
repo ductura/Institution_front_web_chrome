@@ -63,6 +63,7 @@ test("whole work crosses all sessions unless the reader opts in to a pause", asy
     await expect.poll(() => player.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   }
   await settings.click();
+  await player.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
   const pause = page.getByLabel("Zastani između sesija");
   await expect(pause).not.toBeChecked();
   await pause.check();

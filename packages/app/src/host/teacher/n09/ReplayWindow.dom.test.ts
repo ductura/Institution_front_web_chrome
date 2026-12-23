@@ -277,7 +277,7 @@ describe("N09Player: the replay's own window", () => {
     let key: HTMLElement;
     try {
       key = openLegend(win(host));
-      expect(modal).toHaveBeenCalledTimes(2);
+      expect(modal).toHaveBeenCalledTimes(3);
       expect(modal.mock.contexts.at(-1)).toBe(key);
     } finally { delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal; }
     // The key is a window of its own and takes its name from its heading.

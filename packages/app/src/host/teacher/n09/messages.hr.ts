@@ -393,6 +393,9 @@ export const trackMessages = {
   keys: "Tipke",
   keysNote: "Pokreni, natrag, naprijed, pretraži, samo tekst",
   keysList: ["razmak", "←", "→", "/", "F"],
+  // What the prototype has no place for stands in a second dialog (Daniel, 22 Dec 2026).
+  more: "Ostalo",
+  moreNote: "Papir, sve brzine, oznake i pomoć",
   allSpeeds: "Sve brzine",
   scopeTitle: "Što se reproducira",
   scopeLabel: (scope: string): string => `Što se reproducira: ${scope}`,

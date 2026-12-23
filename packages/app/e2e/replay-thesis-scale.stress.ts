@@ -48,6 +48,7 @@ for (const count of [100, 300]) {
       await page.getByRole("button", { name: "Reproduciraj cijeli rad", exact: true }).click();
       const modal = page.locator("[data-rp-window]");
       await modal.getByRole("button", { name: "Postavke", exact: true }).click();
+      await modal.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
       await modal.getByLabel("Sve brzine", { exact: true }).selectOption("16");
       await modal.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
       // The settings paused the replay.

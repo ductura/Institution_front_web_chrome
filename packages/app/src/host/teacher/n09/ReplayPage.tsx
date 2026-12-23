@@ -19,7 +19,7 @@ import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
 import type { PaperFormat } from "./paper-format";
 import { SessionBar, SessionRows, type Loop } from "./SessionBar";
-import { MoreRows, SettingsDialog } from "./Settings";
+import { MoreDialog, SettingsDialog } from "./Settings";
 import { Legend } from "./Legend";
 import { Explore } from "./Explore";
 import exploreCss from "./Explore.module.css";
@@ -189,7 +189,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     return () => clearTimeout(timer);
   }, [note]);
   // One dialog at a time; each gives the focus back to what opened it.
-  const [dialog, setDialog] = useState<"search" | "help" | "settings" | "legend" | "scope" | "repeat" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "help" | "settings" | "more" | "legend" | "scope" | "repeat" | null>(null);
   useEffect(() => {
     if (!popOpen) return;
     setSaid("");
@@ -1116,13 +1116,16 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           alone={spans.length === 0 ? null : alone} onAlone={setAlone}
           repeat={loop === null ? tm.repeatOff : tm.repeatOn(loop.from, loop.to)} onRepeat={quick || player.total === 0 ? null : () => setDialog("repeat")}
           lanesOpen={spans.length === 0 ? null : lanesOpen} onLanes={() => { setLanesOpen(!lanesOpen); closeDialog(); }}
-          onLook={() => { closeDialog(); openLook(); }} onClose={closeDialog} more={<MoreRows speed={shownSpeed} onSpeed={pickSpeed} pauseBetween={spans.length > 1 ? pauseBetweenSessions : null} onPauseBetween={setPauseBetweenSessions}
+          onLook={() => { closeDialog(); openLook(); }} onMore={() => setDialog("more")} onClose={closeDialog} />
+      )}
+      {dialog === "more" && (
+        <MoreDialog speed={shownSpeed} onSpeed={pickSpeed} pauseBetween={spans.length > 1 ? pauseBetweenSessions : null} onPauseBetween={setPauseBetweenSessions}
           sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} tint={tint} onTint={setTint}
           session={hereSession === null ? null : { number: hereSession.number, playing: playing && only === hereSession.number }}
           onSession={() => { closeDialog(); if (hereSession !== null) playSession(hereSession.number); }}
           onPrevious={previousMark === null ? null : () => fromMore(previousMark)} onNext={nextMark === null ? null : () => fromMore(nextMark)}
           onRestart={steps.length === 0 ? null : () => { closeDialog(); restart(); }}
-          onLegend={() => setDialog("legend")} onHelp={() => setDialog("help")} />} />
+          onLegend={() => setDialog("legend")} onHelp={() => setDialog("help")} onClose={closeDialog} />
       )}
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
