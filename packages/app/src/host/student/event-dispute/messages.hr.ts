@@ -18,6 +18,6 @@ export const eventDisputeText = {
   invalid: "Tekst nije prihvaćen. Upiši tekst do dopuštene duljine.",
   forbidden: "Ovaj tekst ne možeš poslati za ovaj rad.",
   signedOut: "Sesija je istekla. Prijavi se ponovno.",
-  unavailable: "Tekst trenutačno nije moguće poslati. Pokušaj ponovno.",
+  unavailable: "Nije poznato je li tekst poslan. Pokušaj ponovno za koji trenutak.",
   loadError: "Dopune i osporavanja trenutačno nije moguće učitati.",
 } as const;

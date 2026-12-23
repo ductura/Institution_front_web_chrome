@@ -105,6 +105,7 @@ export const stageVersionsHr = {
       notConnected: "Pružatelj nije povezan. Najprije ga povežite.",
       notFound: "Rad ili datoteka nisu pronađeni.",
       expired: "Pregled je istekao. Pregledajte verzije ponovno.",
+      unknown: "Nije poznato jesu li verzije pročitane iz oblaka. Pokušajte ponovno: iste se verzije neće učitati dvaput.",
       unavailable: "Čitanje iz oblaka trenutačno nije dostupno. Možete učitati datoteku.",
     },
   },
@@ -119,6 +120,7 @@ export const stageVersionsHr = {
     expired: "Pregled je istekao. Učitajte datoteku ponovno.",
     signedOut: "Prijava je istekla. Prijavite se ponovno.",
     unavailable: "Radnja trenutačno nije uspjela. Pokušajte ponovno.",
+    unknown: "Nije poznato je li datoteka učitana. Pokušajte ponovno: ista se datoteka neće učitati dvaput.",
   },
 };
 

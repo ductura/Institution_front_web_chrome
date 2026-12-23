@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { QuestionnairePanel } from "./Questionnaires";
 import { questionnaireMessages as text } from "./messages.hr";
 import type { Failure, QuestionnairePort, Result } from "./port";
@@ -155,6 +156,18 @@ describe("questionnaire panel", () => {
     expect(host!.querySelector('[data-testid="questionnaire-form"]')).not.toBeNull();
   });
 
+  it("keeps the form and says the outcome is not known when the answer is lost", async () => {
+    await show(fake({ list: async () => ready([]), create: async () => ({ kind: "unconfirmed" }) }));
+    await click(text.newQuestionnaire);
+    await type(field(text.fieldTitle), "T");
+    await type(field(text.fieldText), "Pitanje?");
+    await type(field(text.fieldOptions), "A\nB");
+    await click(text.save);
+    expect(host!.textContent).toContain(text.saveUnconfirmed);
+    expect(host!.textContent).not.toContain(text.saveInvalid);
+    expect((field(text.fieldTitle) as HTMLInputElement).value).toBe("T");
+  });
+
   it("edits only a draft and patches it", async () => {
     const change = vi.fn(async () => ready(full("draft")));
     await show(fake({ change }));
@@ -219,6 +232,16 @@ describe("questionnaire panel", () => {
     expect(host!.textContent).toContain(text.manualSaved);
   });
 
+  it("a sheet refused after a lost answer says the first attempt may have saved it", async () => {
+    await show(fake({ addSheet: async () => ({ kind: "unknown", why: "other" }), list: async () => ready([item("open")]), read: async () => ready(full("open")) }));
+    await click(text.actionFor(text.manual, item("open").title));
+    await type(field("2. Koliko ste zadovoljni?"), "3");
+    await click(text.manualSubmit);
+    expect(host!.textContent).toContain(actionsHr.afterUnknown.other);
+    expect(host!.textContent).not.toContain(text.manualSaved);
+    expect(host!.textContent).not.toContain(text.manualConflict);
+  });
+
   it("a rejected sheet is not reported as saved", async () => {
     await show(fake({ addSheet: async () => ({ kind: "conflict" }), list: async () => ready([item("open")]), read: async () => ready(full("open")) }));
     await click(text.actionFor(text.manual, item("open").title));
@@ -226,6 +249,19 @@ describe("questionnaire panel", () => {
     await click(text.manualSubmit);
     expect(host!.textContent).not.toContain(text.manualSaved);
     expect(host!.textContent).toContain(text.manualConflict);
+  });
+
+  it("a sheet without a certain outcome says so, keeps the answers and rereads the list", async () => {
+    const list = vi.fn(async () => ready([item("open")]));
+    await show(fake({ addSheet: async () => ({ kind: "unknown" }), list, read: async () => ready(full("open")) }));
+    await click(text.actionFor(text.manual, item("open").title));
+    await type(field("2. Koliko ste zadovoljni?"), "3");
+    const before = list.mock.calls.length;
+    await click(text.manualSubmit);
+    expect(host!.textContent).toContain(text.manualUnknown);
+    expect(host!.textContent).not.toContain(text.manualSaved);
+    expect((field("2. Koliko ste zadovoljni?") as HTMLInputElement).value).toBe("3");
+    expect(list.mock.calls.length).toBe(before + 1);
   });
 
   it("keeps the typed answers when the server rejects the sheet, and clears them after a saved one", async () => {

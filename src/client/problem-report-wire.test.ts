@@ -35,6 +35,16 @@ describe("problem report wire", () => {
     expect(answer).toMatchObject({ ok: true, status: 201 });
   });
 
+  it("takes the requestKey of a repeated report, and nothing that is not a key", async () => {
+    const seen: { method: string; url: string; body: string | null }[] = [];
+    const call = apiAnswering(201, { reference: "PR-0123456789" }, seen);
+    const requestKey = "00000000-0000-4000-8000-0000000000a1";
+    expect(await call("support.problem-report.post", { body: { ...REPORT, requestKey } } as never)).toMatchObject({ ok: true });
+    expect(JSON.parse(seen[0]!.body!)).toEqual({ ...REPORT, requestKey });
+    expect(await call("support.problem-report.post", { body: { ...REPORT, requestKey: "tekst rada" } } as never)).toMatchObject({ ok: false, status: 0 });
+    expect(seen).toHaveLength(1);
+  });
+
   it("refuses an extra field before any request (no work content can leave)", async () => {
     const seen: { method: string; url: string; body: string | null }[] = [];
     const answer = await apiAnswering(201, { reference: "PR-0123456789" }, seen)(

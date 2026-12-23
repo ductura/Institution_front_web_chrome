@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, Card, Select, TextField } from "@ductura/ui";
+import { actionsHr } from "../../shared/actions/messages.hr";
 
 import { mentorJournalText as t } from "./messages.hr";
 import { checkOpen, type OpenDraft, type OpenError } from "./model";
@@ -44,7 +45,7 @@ export function OpenPlacementForm({ mentorships, open, onChanged }: {
       setNote({ tone: "status", text: t.opened });
       setDraft(EMPTY);
     } else {
-      setNote({ tone: "alert", text: NOTE[outcome.kind] });
+      setNote({ tone: "alert", text: outcome.kind === "unknown" && outcome.why !== undefined ? actionsHr.afterUnknown[outcome.why] : NOTE[outcome.kind] });
     }
     onChanged();
   }

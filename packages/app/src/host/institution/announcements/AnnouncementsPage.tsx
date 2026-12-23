@@ -17,12 +17,12 @@ type AudienceKind = Audience["kind"];
 const KINDS: readonly AudienceKind[] = ["teachers", "students", "study_year", "course"];
 
 export type Port = {
-  send: (draft: Draft) => Promise<SendOutcome>;
+  send: (draft: Draft, shown?: ReadonlySet<string>) => Promise<SendOutcome>;
   years: () => Promise<Read<readonly string[]>>;
   courses: (year: string) => Promise<Read<readonly InstitutionCourse[]>>;
 };
 const livePort: Port = {
-  send: (draft) => sendAnnouncement(draft),
+  send: (draft, shown) => sendAnnouncement(draft, {}, shown),
   years: () => readAcademicYears(),
   courses: (year) => readAdminCourses(year),
 };
@@ -58,7 +58,7 @@ function describe(audience: Audience, courses: CourseList): string {
   return t.audienceSummary(audience.kind);
 }
 
-function Compose({ port, onSent, onSignedOut }: { port: Port; onSent: (row: SentRow) => void; onSignedOut: () => void }) {
+function Compose({ port, shown, onSent, onSignedOut }: { port: Port; shown: ReadonlySet<string>; onSent: (row: SentRow) => void; onSignedOut: () => void }) {
   const [kind, setKind] = useState<AudienceKind>("students");
   const [studyYear, setStudyYear] = useState("");
   const [courseId, setCourseId] = useState("");
@@ -83,7 +83,7 @@ function Compose({ port, onSent, onSignedOut }: { port: Port; onSent: (row: Sent
   const send = async () => {
     setBusy(true);
     setAnswer(null);
-    const out = await port.send(draft);
+    const out = await port.send(draft, shown);
     setBusy(false);
     setConfirming(false);
     if (out.kind === "sent") {
@@ -92,7 +92,11 @@ function Compose({ port, onSent, onSignedOut }: { port: Port; onSent: (row: Sent
       setTitle("");
       setBody("");
       setAsked(false);
-    } else if (out.kind === "signedOut") onSignedOut();
+    } else if (out.kind === "signedOut" && !out.unconfirmed) onSignedOut();
+    // After a lost answer the form stays: the administrator must see that the notice may be out, and what it says.
+    else if (out.kind === "signedOut") setAnswer({ tone: "error", text: t.signedOutAfterUnknown });
+    else if (out.kind === "denied" && out.unconfirmed) setAnswer({ tone: "error", text: t.deniedAfterUnknown });
+    else if (out.kind === "invalid" && out.unconfirmed) setAnswer({ tone: "error", text: t.invalidAfterUnknown });
     else setAnswer({ tone: "error", text: out.kind === "denied" ? t.deniedAnswer : out.kind === "invalid" ? t.invalid : t.unknown });
   };
 
@@ -206,7 +210,7 @@ export default function AnnouncementsPage({ port = livePort }: { port?: Port }) 
       <PageFrame title={page.label} lede={role === "admin" ? t.lead : undefined}>
         {role !== "admin" ? <Notice>{t.denied}</Notice> : signedOut ? <Notice>{t.signedOut}</Notice> : (
           <>
-            <Compose port={port} onSent={(row) => setSent((rows) => [row, ...rows])} onSignedOut={() => setSignedOut(true)} />
+            <Compose port={port} shown={new Set(sent.map((row) => row.announcementId))} onSent={(row) => setSent((rows) => [row, ...rows])} onSignedOut={() => setSignedOut(true)} />
             <SentList rows={sent} />
           </>
         )}

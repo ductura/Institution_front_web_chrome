@@ -24,13 +24,15 @@ export type AnnouncementListProps = {
   readonly version?: number;
   readonly read?: AnnouncementsReader;
   readonly onSignedOut?: () => void;
+  /** Every announcement read so far, also those of other groups that the list leaves out. */
+  readonly onShown?: (announcements: readonly Announcement[]) => void;
 };
 
 export function AnnouncementList(props: AnnouncementListProps) {
   return <CourseAnnouncements key={JSON.stringify([props.role, props.courseId, props.onlyGroupId, props.version])} {...props} />;
 }
 
-function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = null, version = 0, read = readAnnouncements, onSignedOut }: AnnouncementListProps) {
+function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = null, version = 0, read = readAnnouncements, onSignedOut, onShown }: AnnouncementListProps) {
   const region = useRegion("hr");
   const [first, setFirst] = useState<AnnouncementsRead | null>(null);
   const [older, setOlder] = useState<readonly Announcement[]>([]);
@@ -70,6 +72,12 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
     });
     return () => { current = false; };
   }, [role, courseId, version, attempt, read]);
+
+  const reported = useRef(onShown);
+  reported.current = onShown;
+  useEffect(() => {
+    if (first?.kind === "ready") reported.current?.(appendPage(first.page.announcements, older));
+  }, [first, older]);
 
   const more = useCallback(async () => {
     if (next === null || busy) return;

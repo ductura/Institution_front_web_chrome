@@ -7,10 +7,10 @@ import { Button, Dialog, Notice } from "@ductura/ui";
 import { useLocale } from "../../../i18n";
 import type { ActionList, ShownOutcome } from "./action-list";
 import type { ActionsText } from "./messages.hr";
-import { refusalText, type AnyAnswer, type Refusal, type WriteOutcome } from "./write-outcome";
+import { shownRefusal, type AnyAnswer, type Refusal, type WriteOutcome } from "./write-outcome";
 
 function outcomeText(outcome: ShownOutcome, t: ActionsText): string {
-  if (outcome.kind === "refused") return outcome.texts.refused?.(outcome) ?? refusalText(outcome, t.refused);
+  if (outcome.kind === "refused") return shownRefusal(outcome, t, outcome.texts.refused);
   if (outcome.kind === "unconfirmed") return outcome.texts.unconfirmed ?? t.unconfirmed;
   if (outcome.kind !== "done") return t[outcome.kind];
   const done = outcome.texts.done ?? t.done;
@@ -91,7 +91,7 @@ export function ConfirmAction({ actions, open, title, children, confirmLabel, ca
   };
   return (
     <Dialog open={open} title={title} onClose={cancel} dismissible={!actions.busy}
-      error={refusal ? refused?.(refusal) ?? refusalText(refusal, t.refused) : undefined}
+      error={refusal ? shownRefusal(refusal, t, refused) : undefined}
       actions={<>
         <Button tone="secondary" busy={actions.busy} onClick={cancel}>{cancelLabel ?? t.cancel}</Button>
         <Button tone={tone} busy={actions.busy} onClick={() => void confirm()}>{confirmLabel}</Button>

@@ -3,9 +3,8 @@
 //   notifications.institution-announcements.post -> 200 { announcementId, recipientCount, emailSentCount, createdAt }
 // The extract has no preview of recipients and no list of what was sent (the list route is the recipient's inbox),
 // so the page counts recipients only from what the server answers after sending and lists what this session sent.
-import { createApi, type ApiOptions, type Input } from "@/client/api";
-
-import { settleWrite } from "../../shared/actions/write-outcome";
+import { createApi, type ApiOptions, type ApiResult, type Input } from "@/client/api";
+import { answerWithKey } from "../../shared/actions/request-key";
 import { invalidInput } from "../reads";
 
 export const TITLE_MAX = 120;
@@ -65,23 +64,36 @@ export type Sent = {
 
 export type SendOutcome =
   | { readonly kind: "sent"; readonly sent: Sent }
-  | { readonly kind: "invalid" } // 400, 413, 415, 422: nothing was sent
-  | { readonly kind: "signedOut" } // 401
-  | { readonly kind: "denied" } // 403
-  | { readonly kind: "unknown" }; // anything else: it may or may not have been sent, and is never retried
+  // `unconfirmed`: this one was not sent, but an earlier attempt with the same content may have been.
+  | { readonly kind: "invalid"; readonly unconfirmed?: true } // 400, 413, 415, 422
+  | { readonly kind: "signedOut"; readonly unconfirmed?: true } // 401
+  | { readonly kind: "denied"; readonly unconfirmed?: true } // 403
+  | { readonly kind: "unknown" }; // anything else: it may or may not have been sent; the page does not retry it
 
-/** Sends one notice, once. An answer that does not prove the outcome is "unknown": the page never sends again by itself. */
-export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): Promise<SendOutcome> {
+/**
+ * Sends one notice, once. An answer that does not prove the outcome is "unknown": the page never sends again
+ * by itself, and when the administrator does, the same notice repeats its `requestKey`, so no one gets it twice.
+ * `shown`: the notices the page lists as sent; an answer about one of them is a repeat, not this notice.
+ */
+export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}, shown?: ReadonlySet<string>): Promise<SendOutcome> {
   if (draftProblems(draft).length > 0) return { kind: "invalid" };
-  const outcome = await settleWrite(() => createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: wireBody(draft) }));
-  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
-  if (outcome.kind === "done") {
-    const { announcementId, recipientCount, emailSentCount, emailCountUnknown, createdAt } = outcome.result.body;
+  const body = wireBody(draft);
+  let result: ApiResult<"notifications.institution-announcements.post"> & { unconfirmed?: true };
+  try {
+    result = await answerWithKey("notifications.institution-announcements.post", body, (requestKey) =>
+      createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: { ...body, requestKey } }),
+    shown === undefined ? undefined : { shown: { ids: shown, idOf: (answer) => answer.body.announcementId } });
+  } catch {
+    return { kind: "unknown" };
+  }
+  if (result.ok) {
+    const { announcementId, recipientCount, emailSentCount, emailCountUnknown, createdAt } = result.body;
     return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, ...(emailCountUnknown ? { emailCountUnknown } : {}), createdAt } };
   }
-  if (outcome.status === 401) return { kind: "signedOut" };
-  if (outcome.status === 403) return { kind: "denied" };
-  return invalidInput(outcome.status) ? { kind: "invalid" } : { kind: "unknown" };
+  const earlier = result.unconfirmed ? { unconfirmed: true as const } : {};
+  if (result.status === 401) return { kind: "signedOut", ...earlier };
+  if (result.status === 403) return { kind: "denied", ...earlier };
+  return invalidInput(result.status) ? { kind: "invalid", ...earlier } : { kind: "unknown" };
 }
 
 /** One row of "sent in this session": the server keeps no list of the administrator's sent notices. */

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { markRead, readConversations, readThread, sendMessage, startConversation, type ConversationsCall } from "./contract";
+import { markRead, noteShown, readConversations, readThread, sendMessage, startConversation, type ConversationsCall } from "./contract";
 
 type Answer = { ok: boolean; status: number; body?: unknown } | Error;
 function fake(answers: Answer[], seen: unknown[] = []) {
@@ -65,7 +65,7 @@ describe("sendMessage and startConversation", () => {
   it("sends and carries the written message over", async () => {
     const seen: unknown[] = [];
     expect(await sendMessage(fake([{ ok: true, status: 201, body: { message: msg(M1) } }], seen), C1, "Hvala.")).toEqual({ kind: "sent", value: msg(M1) });
-    expect(seen).toEqual([["messages.conversation-messages.post", { params: { conversationId: C1 }, query: undefined, body: { body: "Hvala." } }]]);
+    expect(seen).toEqual([["messages.conversation-messages.post", { params: { conversationId: C1 }, query: undefined, body: { body: "Hvala.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]]);
   });
 
   it("names a refused message and a limit", async () => {
@@ -78,7 +78,68 @@ describe("sendMessage and startConversation", () => {
     const seen: unknown[] = [];
     const started = await startConversation(fake([{ ok: true, status: 201, body: { conversation: conv(C1), message: msg(M1) } }], seen), [T1], "Dobar dan.");
     expect(started).toEqual({ kind: "sent", value: { conversation: conv(C1), message: msg(M1) } });
-    expect(seen).toEqual([["messages.conversations.post", { params: undefined, query: undefined, body: { participantIds: [T1], title: null, body: "Dobar dan." } }]]);
+    expect(seen).toEqual([["messages.conversations.post", { params: undefined, query: undefined, body: { participantIds: [T1], title: null, body: "Dobar dan.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]]);
+  });
+});
+
+describe("requestKey", () => {
+  const written = { ok: true, status: 201, body: { message: msg(M1) } } as const;
+  const started = { ok: true, status: 201, body: { conversation: conv(C1), message: msg(M1) } } as const;
+  const keyOf = (seen: unknown[]) => (seen[0] as [string, { body: { requestKey: string } }])[1].body.requestKey;
+  it.each([
+    ["a message", written, (seen: unknown[], answer: Parameters<typeof fake>[0][number], text: string) => sendMessage(fake([answer], seen), C1, text)],
+    ["a new conversation", started, (seen: unknown[], answer: Parameters<typeof fake>[0][number], text: string) => startConversation(fake([answer], seen), [T1], text)],
+  ] as const)("%s repeats its key after a lost or unreadable answer; another text or a proven one takes a new key", async (_, done, send) => {
+    const key = async (answer: Parameters<typeof fake>[0][number], text: string) => { const seen: unknown[] = []; await send(seen, answer, text); return keyOf(seen); };
+    const first = await key(new Error("mreža"), "Prvi.");
+    expect(await key({ ok: true, status: 201, body: {} }, "Prvi.")).toBe(first);
+    const other = await key(new Error("mreža"), "Drugi.");
+    expect(other).not.toBe(first);
+    expect(await key(done, "Drugi.")).toBe(other);
+    expect(await key(done, "Drugi.")).not.toBe(other);
+  });
+
+  it("a sign-in that ran out after a lost answer says the message may be there; the key stays", async () => {
+    const seen: unknown[] = [];
+    const call = fake([{ ok: false, status: 503 }, { ok: false, status: 401 }, written], seen);
+    expect(await sendMessage(call, C1, "Treći.")).toEqual({ kind: "unavailable" });
+    expect(await sendMessage(call, C1, "Treći.")).toEqual({ kind: "signedOut", unconfirmed: true });
+    expect(await sendMessage(call, C1, "Treći.")).toEqual({ kind: "sent", value: msg(M1) });
+    expect(new Set(seen.map((one) => keyOf([one]))).size).toBe(1);
+  });
+
+  it.each([[404, "notFound"], [422, "refused"]])("a %i after a lost answer is marked, a first one is not", async (status, kind) => {
+    const text = `Nepoznat ishod ${status}.`;
+    const first = await sendMessage(fake([{ ok: false, status }]), C1, text);
+    expect(first.kind).toBe(kind);
+    expect(first).not.toHaveProperty("unconfirmed");
+    const call = fake([{ ok: false, status: 503 }, { ok: false, status }]);
+    await sendMessage(call, C1, text);
+    expect(await sendMessage(call, C1, text)).toMatchObject({ kind, unconfirmed: true });
+    const start = fake([{ ok: false, status: 503 }, { ok: false, status }]);
+    await startConversation(start, [T1], text);
+    expect(await startConversation(start, [T1], text)).toMatchObject({ kind, unconfirmed: true });
+  });
+
+  it("an answer that names a message already on the page is a repeat: the text goes once more, with a new key", async () => {
+    const M2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0c02";
+    const seen: unknown[] = [];
+    const call = fake([written, { ok: true, status: 201, body: { message: msg(M2) } }], seen);
+    expect(await sendMessage(call, C1, "Pogledajte uvod.", new Set([M1]))).toEqual({ kind: "sent", value: msg(M2) });
+    expect(seen).toHaveLength(2);
+    expect(keyOf([seen[1]])).not.toBe(keyOf([seen[0]]));
+  });
+
+  it("a lost message that the thread shows is settled; another person's same text is not", async () => {
+    const seen: unknown[] = [];
+    const lost = () => sendMessage(fake([{ ok: false, status: 503 }], seen), C1, "Pogledajte uvod.");
+    await lost();
+    noteShown(C1, [msg(M1)], ME);
+    await lost();
+    expect(keyOf([seen[1]])).toBe(keyOf([seen[0]]));
+    noteShown(C1, [msg(M1)], T1);
+    await lost();
+    expect(keyOf([seen[2]])).not.toBe(keyOf([seen[0]]));
   });
 });
 
