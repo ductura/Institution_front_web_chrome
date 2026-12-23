@@ -67,6 +67,8 @@ export function slozi() {
   js = izrezi("js", js, "addEventListener('message', e => {", "else javi({ studio: 'spreman' });\n", "}, { once: true });\n");
   // Funkcije aplikacije koje prototip nema, a ostaju: naziv polja za pretragu, pretraga po broju alata (kao na staroj početnoj),
   // pogledi samo za one koje uloga ima (host.views), i radnje starog zaglavlja u izborniku „Više”.
+  // Prototip tvrdi da se bilješke čuvaju na uređaju; aplikacija ih sprema privatno na poslužitelju, pa tekst prati stanje spremanja (host.status).
+  js = zamijeni("js", js, '<p class="su-dno">Bilješke Studija čuvaju se na ovom uređaju.</p>', '<p class="su-dno" data-save-home></p>');
   js = zamijeni("js", js, 'aria-label="Pretraži alate"', 'aria-label="Pretraži sve alate"');
   js = zamijeni("js", js, "n.hidden = !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);",
     "n.hidden = /^\\d+$/.test(s) ? !String(t.n || '').split(', ').includes(String(+s)) : !normalize([t.title, t.group, t.desc, window.STUDIO_ALIASES?.[t.id] || ''].join(' ')).includes(s);");

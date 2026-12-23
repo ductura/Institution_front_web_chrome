@@ -76,30 +76,28 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
   return { frame, click, go };
 }
 
-test("mentor replay opens from the mobile header and returns focus without losing the search", async ({ page }) => {
+test("mentor replay opens from the Više window and returns focus without losing the search", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 750 });
   const { frame } = await openReview(page, "empty");
   const replay = frame.getByRole("button", { name: "Reprodukcija rada", exact: true });
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+  const more = frame.getByRole("button", { name: "Više", exact: true });
   await expect(replay).toBeDisabled();
   await search.fill("24");
   await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
   await expect(replay).toBeEnabled();
-  await expect(replay).toBeInViewport();
+  // The header holds no replay button any more; the same action is the first row of the Više window.
+  await expect(frame.locator(".su-glava > [data-sys=work-replay]")).toHaveCount(0);
   for (const width of [375, 1440, 400]) {
     await page.setViewportSize({ width, height: 750 });
+    await more.click();
     await expect(replay).toBeInViewport();
     expect((await replay.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const shift = await replay.evaluate(button => {
-      const header = button.closest(".d-head")!;
-      const height = header.getBoundingClientRect().height;
-      button.style.display = "none";
-      try { return header.getBoundingClientRect().height - height; }
-      finally { button.style.removeProperty("display"); }
-    });
-    expect(shift).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(replay).toBeHidden();
   }
   await page.setViewportSize({ width: 375, height: 750 });
+  await more.click();
   await replay.click();
   await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
   await expect(page.locator("body")).toHaveAttribute("data-target", "2");
@@ -116,6 +114,7 @@ for (const way of ["frame focus", "a click"]) {
     const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
     await search.fill("24");
     await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+    await frame.getByRole("button", { name: "Više", exact: true }).click();
     await replay.click();
     await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
     // The screen above the frame holds the focus, and the button it held inside is no longer active.

@@ -89,6 +89,10 @@
     label.textContent = labels[saved] || labels.offline;
     const warning = !['ready','saving','saved'].includes(saved);
     label.parentElement.hidden = !warning;
+    // Where notes go is the same in every working state: the private notes on the server. Otherwise nothing is being saved.
+    for (const home of document.querySelectorAll('[data-save-home]')) {
+      home.textContent = ['ready', 'saving', 'saved'].includes(saved) ? 'Bilješke Studija spremaju se privatno na poslužitelju.' : labels[saved] || labels.offline;
+    }
     const menuLabel = document.querySelector('[data-save-label]');
     if (menuLabel) menuLabel.textContent = warning ? '' : label.textContent;
     document.querySelector('[data-sys=retry]').hidden = saved !== 'retry';

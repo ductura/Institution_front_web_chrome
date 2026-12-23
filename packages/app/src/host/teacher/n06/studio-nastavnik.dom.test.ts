@@ -12,8 +12,10 @@ const hostile = `<img src=x onerror=alert(1)> "quoted" 'single' &amp;`;
 
 type Env = { D30: any; [key: string]: any };
 const ports: MessagePort[] = [];
+const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const port of ports.splice(0)) port.close();
+  for (const cleanup of cleanups.splice(0)) cleanup();
   document.body.replaceChildren();
 });
 
@@ -32,9 +34,14 @@ async function open(input: Record<string, unknown>, { header = true } = {}) {
   document.body.innerHTML = '<div id="app"><div id="head"></div><div id="paper"></div></div>';
   const posted: { message: any; ports: readonly MessagePort[] }[] = [];
   const listeners: Record<string, ((event?: unknown) => void)[]> = {};
+  const errors: unknown[] = [];
+  const onError = (event: ErrorEvent) => errors.push(event.error ?? event.message);
+  window.addEventListener("error", onError);
+  cleanups.push(() => window.removeEventListener("error", onError));
   const env = vm.createContext({
     document, MutationObserver, NodeFilter, MessageChannel, URL, Event, queueMicrotask, setTimeout, clearTimeout,
-    localStorage: window.localStorage, ResizeObserver: undefined, console,
+    localStorage: window.localStorage, ResizeObserver: undefined,
+    console: { ...console, error: (...args: unknown[]) => errors.push(args), warn: (...args: unknown[]) => errors.push(args) },
   }) as Env;
   env.window = env;
   env.self = env;
@@ -57,7 +64,7 @@ async function open(input: Record<string, unknown>, { header = true } = {}) {
   port.onmessage = (event) => received.push(event.data);
   port.postMessage({ type: "studio-init", status: "ready", notes: {}, theme: "dark", paper: "light", sources: [], history: [], ...input });
   await new Promise((resolve) => setTimeout(resolve, 40));
-  return { env, received, listeners };
+  return { env, received, listeners, errors, port };
 }
 
 const blocks = [
@@ -181,4 +188,67 @@ it("finds a tool by its number and by its exact title field name", async () => {
   const shown = [...document.querySelectorAll<HTMLElement>(".d30 .su-popis button:not([hidden])")].map((b) => b.dataset.dgo);
   expect(shown).toContain(target.id);
   for (const id of shown) expect(String(env.D30.entries.find((entry: any) => entry.id === id).n).split(", ")).toContain("28");
+});
+
+it("tells the truth about where notes go in every saving state", async () => {
+  const text = () => document.querySelector(".d30 [data-save-home]")!.textContent ?? "";
+  const { port, errors } = await open({ title: "Rad", blocks, status: "ready" });
+  // Notes are private notes on the server; the prototype's "na ovom uređaju" is not true here.
+  expect(document.body.textContent).not.toContain("na ovom uređaju");
+  expect(text()).toBe("Bilješke Studija spremaju se privatno na poslužitelju.");
+  expect(document.querySelector("[data-save-label]")!.textContent).toBe("Privatno spremanje je uključeno.");
+  const states: [string, string][] = [
+    ["saving", "Bilješke Studija spremaju se privatno na poslužitelju."],
+    ["saved", "Bilješke Studija spremaju se privatno na poslužitelju."],
+    ["offline", "Bilješke nisu učitane. Ponovno otvori Studio za novi pokušaj."],
+    ["conflict", "Spremljene bilješke razlikuju se od nacrta. Kopiraj svoje bilješke prije ponovnog učitavanja."],
+    ["retry", "Promjene nisu spremljene."],
+    ["limit", "Promjene nisu spremljene. Skrati bilješke."],
+    ["expired", "Provjeri prijavu. Nove bilješke nisu spremljene."],
+  ];
+  for (const [status, expected] of states) {
+    port.postMessage({ type: "studio-status", status });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(text(), status).toBe(expected);
+    expect(document.body.textContent, status).not.toContain("na ovom uređaju");
+  }
+  expect(errors).toEqual([]);
+});
+
+it("keeps the comment button reachable for core.js with Više closed and after the header is redrawn", async () => {
+  const { env, errors } = await open({ title: "Rad", blocks });
+  const head = () => document.querySelector(".d30 .d-head")!;
+  const comment = () => head().querySelector<HTMLButtonElement>("[data-sys=comment]");
+  const dialog = () => head().querySelector<HTMLDialogElement>("dialog.su-vise")!;
+  // The two bare lookups in core.js (lines 278 and 387) are head.querySelector("[data-sys=comment]").hidden = ...
+  expect(comment()).toBeTruthy();
+  expect(dialog().open).toBe(false);
+  expect(dialog().contains(comment())).toBe(true);
+  for (let round = 0; round < 3; round += 1) {
+    comment()!.hidden = false;
+    expect(comment()!.hidden).toBe(false);
+    comment()!.hidden = true;
+    // A render redraws head.innerHTML; the header observer rebuilds the Više window around the same nodes.
+    env.D30.open(env.D30.entries[round % env.D30.entries.length].id);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(head().querySelectorAll("dialog.su-vise").length).toBe(1);
+    expect(head().querySelectorAll("[data-sys=comment]").length).toBe(1);
+    expect(dialog().open).toBe(false);
+    expect(dialog().contains(comment())).toBe(true);
+    expect(() => { comment()!.hidden = false; }).not.toThrow();
+  }
+  expect(errors).toEqual([]);
+});
+
+it("shows the comment row when a paragraph is selected on open and keeps the old state without one", async () => {
+  const { errors } = await open({ title: "Rad", blocks, selected: "q\"2", offset: 6, quote: "odlomak" });
+  const comment = document.querySelector<HTMLButtonElement>(".d30 .d-head [data-sys=comment]")!;
+  expect(comment.closest("dialog.su-vise")).toBeTruthy();
+  expect(comment.hidden).toBe(false);
+  // Without an explicit selection core.js decides; the moved button must end in the same state as in the old header.
+  await open({ title: "Rad", blocks }, { header: false });
+  const old = document.querySelector<HTMLButtonElement>(".d30 .d-head [data-sys=comment]")!.hidden;
+  await open({ title: "Rad", blocks });
+  expect(document.querySelector<HTMLButtonElement>(".d30 .d-head [data-sys=comment]")!.hidden).toBe(old);
+  expect(errors).toEqual([]);
 });

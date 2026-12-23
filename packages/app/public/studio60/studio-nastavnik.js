@@ -38,7 +38,7 @@ register('home', {
       <section class="su-pogledi su-vrh"><h2>Pogledi na rad</h2><div>${pogledi.filter(([k]) => D.host.views?.().includes(k)).map(([k, t]) => `<button type="button" data-pogled="${k}">${h(t)}</button>`).join('')}</div></section>
       <section class="su-svi"><h2>Svi alati</h2><div class="su-popis">${groups.map(([g, , sub]) => `<section><h3>${h(g)}</h3>${sub.map(([id, t, ic, opis]) => `<button type="button" data-dgo="${id}" title="${h(opis)}">${icon(ic, 16)}<span>${h(t)}</span></button>`).join('')}</section>`).join('')}</div>
       <p role="status" class="su-nema" hidden>Nema takvog alata. Pokušaj s drugom riječi.</p></section>
-      <p class="su-dno">Bilješke Studija čuvaju se na ovom uređaju.</p></div>`;
+      <p class="su-dno" data-save-home></p></div>`;
   },
   mount(c) {
     const q = c.root.querySelector('input'), popis = c.root.querySelector('.su-popis');
