@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { bezIda, greskeOpisa, isti, izvuci, jeGreska, jeUspjeh, kontrola, noviRedci, popuni, presuda, produlji, sazmi } from "./pravila.mjs";
+import { bezIda, greskeOpisa, ispitanoKontrola, isti, izvuci, jeGreska, jeUspjeh, kazeGresku, kontrola, noviRedci, popuni, presuda, produlji, sazmi, zastoPrije } from "./pravila.mjs";
 
 const primjeri = new URL("./primjeri/", import.meta.url);
 const primjer = () => JSON.parse(readFileSync(new URL("objave-kolegija.zivo.json", primjeri), "utf8"));
@@ -66,4 +66,25 @@ test("presuda nikad ne hvali ono što nije izvedeno", () => {
 
 test("isti nalaz ispisuje se jednom, s mjestima", () => {
   assert.deepEqual(sazmi(["500 » nema poruke", "403 » nema poruke", "drugo"]), ["drugo", "nema poruke [403; 500]"]);
+});
+
+test("upozorenje koje stoji i uz uredne podatke nije poruka o grešci", () => {
+  const s = (tekst, ...upozorenja) => ({ tekst, upozorenja });
+  const redovno = s("Popis\nRok je blizu", "Rok je blizu"), prazno = s("Popis\nPopis nije objavljen.", "Popis nije objavljen.");
+  assert.equal(kazeGresku(s("Popis\nRok je blizu", "Rok je blizu"), redovno, prazno), false);
+  assert.equal(kazeGresku(s("Popis\nPopis nije objavljen.", "Popis nije objavljen."), redovno, prazno), false);
+  assert.equal(kazeGresku(s("Popis", "Rok je blizu", "Pokušaj kasnije"), redovno, prazno), true);
+  assert.equal(kazeGresku(s("Popis\nPopis se nije učitao."), redovno, prazno), true);
+});
+
+test("nepročitano stanje prije radnje nije dokaz", () => {
+  assert.equal(zastoPrije(false), null);
+  assert.match(zastoPrije(true), /i prije radnje/);
+  assert.match(zastoPrije(null), /ne može se pročitati/);
+});
+
+test("samo onemogućene ili već odabrane kontrole nisu ispitane kontrole", () => {
+  const nula = { zive: 0, poveznice: 0, izuzete: 0, onemogucene: 3, odabrane: 1 };
+  assert.equal(ispitanoKontrola(nula), false);
+  for (const x of ["zive", "poveznice", "izuzete"]) assert.equal(ispitanoKontrola({ ...nula, [x]: 1 }), true);
 });

@@ -2,6 +2,8 @@
 // datoteka i provjeru da kopija nije ostala bez nečega što joj treba.
 import { posix } from "node:path";
 
+import { blokovi, zamijeniBlokove } from "./html.mjs";
+
 const NASTAVCI = String.raw`(?:svg|png|jpe?g|webp|gif|ico|pdf|m?js|css|json|woff2?|ttf|otf|mp[34]|webm|wasm)`;
 const LICENCA = /(?:licen[cs]e|^ofl|copying|notice)[^/]*(?:\.txt|\.md)?$/i;
 const vanjska = (u) => /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|$)/i.test(u);
@@ -13,11 +15,13 @@ function izCssa(css) {
 }
 
 function izHtmla(html) {
-  const bez = html.replace(/<!--[\s\S]*?-->/g, "");
   const datoteke = [], stranice = [], stilovi = [], skripte = [];
-  for (const m of bez.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) stilovi.push(m[1]);
-  for (const m of bez.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) if (!/\bsrc\s*=/i.test(m[1])) skripte.push(m[2]);
-  for (const m of bez.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, "$1").matchAll(/<([a-z]+)\b([^>]*)>/gi)) {
+  for (const b of blokovi(html)) {
+    if (b.vrsta === "style") stilovi.push(b.tijelo);
+    else if (b.vrsta === "script" && !/\bsrc\s*=/i.test(b.atributi)) skripte.push(b.tijelo);
+  }
+  const samoOznake = zamijeniBlokove(html, (b) => (b.vrsta === "komentar" ? "" : b.glava));
+  for (const m of samoOznake.matchAll(/<([a-z]+)\b([^>]*)>/gi)) {
     for (const a of m[2].matchAll(/\b(src|href|poster|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
       const adresa = (a[2] ?? a[3] ?? a[4]).trim();
       if (m[1].toLowerCase() === "iframe") stranice.push(adresa);

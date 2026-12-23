@@ -68,6 +68,14 @@ test("drukčiji izvor nije tiho osvježenje", async () => {
   await assert.rejects(dohvati(k, "z", { ...izvor, citaj: async () => Buffer.from("x") }), /izvor nema upisani sha256/);
 });
 
+test("odstupanja izvan mape zaslona se ne čitaju", async () => {
+  const k = await zaslon({ css: { ...OPIS.css, odstupanja: "../../../tajna.css" } });
+  writeFileSync(join(k, "tajna.css"), ".tajna { color: red; }\n");
+  const s = slozi(k, "z");
+  assert.match(s.greske.join("\n"), /odstupanja „\.\.\/\.\.\/\.\.\/tajna\.css” nije dopuštena/);
+  assert.ok(!s.izlazi.some((x) => x.bajtovi.includes("tajna")));
+});
+
 test("promašen broj zamjena je greška i ništa se ne piše", async () => {
   const k = await zaslon({ izmjene: [{ datoteka: "app.js", trazi: "o.ime", zamijeni: "o.naziv", broj: 2, razlog: "proba" }] });
   assert.match(slozi(k, "z").greske.join("\n"), /očekujem 2, našao 1/);

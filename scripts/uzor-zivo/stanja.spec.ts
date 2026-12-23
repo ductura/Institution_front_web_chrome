@@ -3,7 +3,7 @@ import { test, type Page, type TestInfo } from "@playwright/test";
 
 import { setTheme } from "../../packages/app/e2e/a11y/check";
 import { bazen, izvedi, lokator, opis, opseg, otvoriLazno, procitajStanje, SESIJA, spremno, zakljuci, zapisi, type Presretni, type Promet, type Radnja } from "./pokretac";
-import { bezIda, isti, jeGreska, jePonovi, jeUspjeh, noviRedci, popuni, produlji } from "./pravila.mjs";
+import { bezIda, isti, jeGreska, jePonovi, jeUspjeh, kazeGresku, noviRedci, popuni, produlji } from "./pravila.mjs";
 import { raspored } from "./strana.mjs";
 
 const SIRINE = [1440, 400];
@@ -48,7 +48,7 @@ for (const sirina of SIRINE) {
     const kvar = ([ime, presretni]: [string, Presretni]) => [uz(ime), async () => {
       const o = await otvoriLazno(browser, { presretni }, sirina);
       const s = await opce(info, uz(`sva čitanja: ${ime}`), o.page, o.promet);
-      const poruka = s.upozorenja.length > 0 || noviRedci(`${redovno.tekst}\n${prazno.tekst}`, s.tekst).some(jeGreska);
+      const poruka = kazeGresku(s, redovno, prazno);
       if (!poruka) zapisi(info, "nalaz", `${uz(ime)} » nijedno čitanje nije uspjelo, a zaslon to ne kaže`);
       else if (ime !== "zabrana 403" && !s.gumbi.some(jePonovi)) zapisi(info, "nalaz", `${uz(ime)} » uz poruku o grešci nema gumba za ponovni pokušaj`);
       await o.kontekst.close();
@@ -129,7 +129,7 @@ test("svako čitanje zasebno", async ({ browser }, info) => {
   // Čitanja ljuske (obavijesti, slika profila ...) rade se na svakoj stranici uloge; ovdje se ispituju samo čitanja zaslona.
   const [puno, bez, druga] = await Promise.all([otvoriLazno(browser), otvoriLazno(browser, { scenarij: "prazno" }), otvoriLazno(browser, { putanja: opis.putanja === "/profil" ? "/kako-radi" : "/profil" })]);
   const redovno = await procitajStanje(puno.page);
-  const prazno = noviRedci(redovno.tekst, (await procitajStanje(bez.page)).tekst);
+  const prazno = await procitajStanje(bez.page);
   await Promise.all([puno.kontekst.close(), bez.kontekst.close(), druga.kontekst.close()]);
   const citanjaOd = (p: Promet) => [...new Set(p.svi.filter((z) => z.metoda === "GET" && !SESIJA.test(z.putanja)).map((z) => bezIda(z.putanja)))];
   const ljuska = new Set(citanjaOd(druga.promet));
@@ -142,8 +142,7 @@ test("svako čitanje zasebno", async ({ browser }, info) => {
     const o = await otvoriLazno(browser, { presretni: (route, p, odgovori) => (bezIda(p) === putanja && route.request().method() === "GET" ? KVAROVI["greška 500"]!(route, p, odgovori) : undefined) });
     const s = await opce(info, `ne uspije samo GET ${putanja}`, o.page, o.promet);
     const novi = noviRedci(redovno.tekst, s.tekst);
-    // Rečenica koju zaslon piše i kad podataka nema nije poruka o grešci.
-    const kaze = novi.some((r: string) => jeGreska(r) && !prazno.includes(r)) || s.upozorenja.some((u) => !redovno.upozorenja.includes(u));
+    const kaze = kazeGresku(s, redovno, prazno);
     if (tiho !== undefined) zapisi(info, kaze ? "nalaz" : "napomena", kaze ? `GET ${putanja}: greška se vidi, a u tihaCitanja je; makni izuzetak` : `GET ${putanja}: neuspjeh se ne vidi, izuzeto: ${tiho.razlog}`);
     else if (!kaze) {
       const nestalo = noviRedci(s.tekst, redovno.tekst);

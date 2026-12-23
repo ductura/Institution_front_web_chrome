@@ -8,7 +8,7 @@ pnpm uzor:kopiraj --pocetak <zaslon> --izvor <repo>@<puni commit> --stranica <pu
 pnpm uzor:kopiraj <zaslon>               # dohvati, složi izlaze i spajanje.txt
 pnpm uzor:kopiraj --dopuni <zaslon>      # u opis upiši prazna mjesta za sve što čeka odluku
 pnpm uzor:kopiraj --pokreni <zaslon>     # otvori uzor i kopiju u Chromiumu i usporedi ih
-pnpm uzor:kopiraj --provjeri [zaslon]    # ništa ne piše; bez imena provjerava sve zaslone
+pnpm uzor:kopiraj --provjeri [zaslon]    # ništa ne piše; bez imena provjerava sve zaslone, a pada ako nema nijednog
 ```
 
 Izvor je GitHub (token u `GH_TOKEN`; iza posrednika `NODE_USE_ENV_PROXY=1`) ili lokalni klon: `--klon <mapa>`,
@@ -57,6 +57,7 @@ stranica za `<iframe>` ili zasebnu adresu: bez ograde i bez zamjena), `--gradnja
 | Polje | Značenje |
 |---|---|
 | `izvor` | repo, puni commit, mapa; `zbrojevi` (neobavezno) je popis SHA256SUMS za usporedbu |
+| `bezKontrola` | razlog zašto stranica nema što kliknuti; bez njega `--pokreni` s nula klikova nije prolaz |
 | `izvor.gradnja` | prototip koji u repou nije složen (niže) |
 | `stranice` | HTML stranice od kojih počinje provjera da ništa ne nedostaje; bez polja su to sve HTML datoteke |
 | `datoteke` | `iz` je datoteka ili mapa (`.` je cijela), `u` odredište od korijena repoa. Bez `u` datoteka se samo čuva i analizira. Točnije pravilo pobjeđuje širu mapu. `analiza: false` traži `razlog` |

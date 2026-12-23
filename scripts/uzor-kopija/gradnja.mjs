@@ -3,7 +3,9 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
+
+import { greskeGradnje } from "./kopija.mjs";
 
 const datoteke = (mapa, prefiks = "") => readdirSync(join(mapa, prefiks), { withFileTypes: true })
   .flatMap((u) => (u.isDirectory() ? datoteke(mapa, `${prefiks}${u.name}/`) : u.isFile() ? [prefiks + u.name] : []));
@@ -14,6 +16,8 @@ const datoteke = (mapa, prefiks = "") => readdirSync(join(mapa, prefiks), { with
  * @returns izvor s `zatvori()`, koji briše privremenu mapu
  */
 export async function izGradnje(gradnja, { repo, commit }, izvorZa) {
+  const greske = greskeGradnje(gradnja);
+  if (greske.length > 0) throw new Error(greske.join("\n"));
   const privremena = realpathSync(mkdtempSync(join(tmpdir(), "uzor-gradnja-")));
   const zatvori = () => rmSync(privremena, { recursive: true, force: true });
   try {
@@ -23,6 +27,7 @@ export async function izGradnje(gradnja, { repo, commit }, izvorZa) {
         if (popis.length === 0) throw new Error(`gradnja: u izvoru nema „${ulaz}”`);
         for (const p of popis) {
           const cilj = join(privremena, ime, p);
+          if (!cilj.startsWith(join(privremena, ime) + sep) || !cilj.startsWith(privremena + sep)) throw new Error(`gradnja: „${p}” izlazi iz privremene mape`);
           mkdirSync(dirname(cilj), { recursive: true });
           writeFileSync(cilj, await izvor.citaj(p));
         }

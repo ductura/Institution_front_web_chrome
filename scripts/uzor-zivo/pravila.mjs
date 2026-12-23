@@ -89,6 +89,20 @@ export const jePonovi = (ime) => PONOVI.test(ime);
 const redci = (t) => t.split("\n").map((r) => r.trim()).filter(Boolean);
 export function noviRedci(prije, poslije) { const p = new Set(redci(prije)); return redci(poslije).filter((r) => !p.has(r)); }
 
+/**
+ * Kaže li zaslon da čitanje nije uspjelo. Upozorenje ili rečenica koja stoji i kad je sve u redu (ili kad podataka
+ * nema) nije poruka o grešci.
+ */
+export const kazeGresku = (sad, ...inace) => noviRedci(inace.map((s) => s.tekst).join("\n"), sad.tekst).some(jeGreska)
+  || sad.upozorenja.some((u) => !inace.some((s) => s.upozorenja.includes(u)));
+
+/** Zašto se radnja ne može dokazati iz stanja prije nje; null kad se može. Nepročitano stanje nije „ne vrijedi”. */
+export const zastoPrije = (vrijedi) => (vrijedi === true ? "vrijedi i prije radnje, pa provjera ne bi ništa dokazala; dodaj {jedinstveno} ili pripremi"
+  : vrijedi === null ? "ne može se pročitati prije radnje (kontrole nema, nije jedina ili nema stanje), pa promjena ne bi bila dokazana" : null);
+
+/** Onemogućene i već odabrane kontrole nisu ispitane; ako drugih nema, provjera kontrola nije izvedena. */
+export const ispitanoKontrola = ({ zive, poveznice, izuzete }) => zive + poveznice + izuzete > 0;
+
 const DUGO = " Vrlo dugi naziv koji se mora prelomiti: đački šaputavci Najneprotumačivijegaprekograničnoga";
 /** Isti odgovor s dugim imenima i naslovima; id-jevi, oznake i datumi ostaju. */
 export function produlji(v, kljuc = "") {

@@ -4,6 +4,8 @@
 // „csp” (stranica aplikacije to blokira, pa kopija ne bi izgledala ili radila kao uzor).
 import ts from "typescript";
 
+import { blokovi, zamijeniBlokove } from "./html.mjs";
+
 const S = { r: 0, stanje: "sigurno" };
 const E = { r: 1, stanje: "zasticeno" };
 const P = (zasto) => ({ r: 2, stanje: "provjeri", zasto });
@@ -26,14 +28,16 @@ const jeFunkcija = (n) => n && (ts.isArrowFunction(n) || ts.isFunctionExpression
 const jeZbroj = (n) => ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken;
 const imeSvojstva = (n) => ts.isPropertyAccessExpression(n) ? n.name.text : ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression) ? n.argumentExpression.text : null;
 
+/** Vanjska skripta ili podaci: u oznaci nema koda. */
+const NIJE_KOD = /\bsrc\s*=|type\s*=\s*["']?(?:application\/(?:ld\+)?json|text\/template)/i;
 /** Sadržaj <script> blokova HTML datoteke; ostalo postaje prazan redak, pa brojevi redaka ostaju. */
 function skripteIzHtmla(html) {
   let izlaz = "", od = 0;
-  for (const m of html.matchAll(/(<script\b([^>]*)>)([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc\s*=|type\s*=\s*["']?(?:application\/(?:ld\+)?json|text\/template)/i.test(m[2])) continue;
-    const pocetak = m.index + m[1].length;
-    izlaz += html.slice(od, pocetak).replace(/[^\n]/g, " ") + m[3];
-    od = pocetak + m[3].length;
+  for (const b of blokovi(html)) {
+    if (b.vrsta !== "script" || NIJE_KOD.test(b.atributi)) continue;
+    const pocetak = b.od + b.glava.length;
+    izlaz += html.slice(od, pocetak).replace(/[^\n]/g, " ") + b.tijelo;
+    od = pocetak + b.tijelo.length;
   }
   return izlaz + html.slice(od).replace(/[^\n]/g, " ");
 }
@@ -502,9 +506,8 @@ const praznine = (s) => s.replace(/[^\n]/g, " ");
 
 /** Atributi i umetci u samoj oznaci HTML datoteke. */
 function uOznakama({ ime, tekst }, mjesta, nalazi) {
-  const oznake = tekst.replace(/<!--[\s\S]*?-->/g, praznine)
-    .replace(/(<script\b[^>]*>)([\s\S]*?)<\/script>/gi, (_, glava, tijelo) => (/\bsrc\s*=|type\s*=\s*["']?(?:application\/(?:ld\+)?json|text\/template)/i.test(glava) ? glava.replace(/<script/i, "       ") : glava) + praznine(tijelo))
-    .replace(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi, (_, glava, tijelo) => glava + praznine(tijelo));
+  const oznake = zamijeniBlokove(tekst, (b) => (b.vrsta === "komentar" ? praznine(b.sve)
+    : (b.vrsta === "script" && NIJE_KOD.test(b.atributi) ? b.glava.replace(/^<script/i, "       ") : b.glava) + praznine(b.tijelo)));
   const redak = (i) => oznake.slice(0, i).split("\n").length;
   for (const [vrsta, izraz, zasto] of BLOKIRANO) for (const m of oznake.matchAll(izraz)) {
     nalazi.push({ datoteka: ime, redak: redak(m.index), izraz: sazmi(oznake.slice(m.index, m.index + 200).split(/>|\n/)[0], 80), stanje: "csp", csp: vrsta, zasto });

@@ -35,3 +35,15 @@ test("skripta ne može čitati ni pisati izvan privremene mape", async () => {
 test("ulaz kojeg nema u izvoru je greška", async () => {
   await assert.rejects(gradi("", { ulazi: ["nema"] }), /nema „nema”/);
 });
+
+test("ime ili putanja izvan privremene mape odbija se prije pisanja", async () => {
+  const trag = join(tmpdir(), "uzor-izlaz-proba");
+  rmSync(trag, { recursive: true, force: true });
+  const drugi = (ime, ulazi = ["w"]) => ({ drugi: { [ime]: { repo: "a/c", commit: D, ulazi } } });
+  for (const d of [drugi("../uzor-izlaz-proba"), drugi("../../x"), drugi("izvor"), drugi("web", ["../x"]), { ulazi: ["/etc"] }, { skripta: "../g.cjs" }, { argumenti: [1] }, { nepoznato: 1 }]) await assert.rejects(gradi("", d), /gradnja/);
+  assert.equal(existsSync(trag), false);
+  // I kad izvor sam vrati putanju koja izlazi iz mape.
+  const los = { popis: async () => ["../../uzor-izlaz-proba/x"], citaj: async () => Buffer.from("x") };
+  await assert.rejects(izGradnje({ skripta: "p/g.cjs", ulazi: ["p"] }, { repo: "a/b", commit: C }, () => los), /izlazi iz privremene mape/);
+  assert.equal(existsSync(trag), false);
+});

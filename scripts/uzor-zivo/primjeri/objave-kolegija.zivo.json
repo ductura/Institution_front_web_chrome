@@ -9,7 +9,7 @@
       "koraci": [
         { "klikni": "button:Nova objava" },
         { "upisi": "textbox:Naslov", "tekst": "Ogledna objava {jedinstveno}" },
-        { "upisi": "textbox:Tekst objave", "tekst": "Izmišljeni tekst objave {jedinstveno}." },
+        { "upisi": "textbox:Tekst objave", "tekst": "Ogledni tekst objave {jedinstveno}." },
         { "klikni": "button:Pregled" },
         { "klikni": "button:Objavi" }
       ],

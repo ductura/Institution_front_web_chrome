@@ -1,4 +1,4 @@
-// pnpm test:uzor-zivo: funkcije koje mjere stranicu, na malim izmišljenim stranicama. Ne treba ni aplikaciju ni poslužitelj.
+// pnpm test:uzor-zivo: funkcije koje mjere stranicu, na malim oglednim stranicama. Ne treba ni aplikaciju ni poslužitelj.
 import { expect, test, type Page } from "@playwright/test";
 
 import { kontrole, mjeriUcinak, pocniUcinak, raspored, stanje, ucinak } from "./strana.mjs";

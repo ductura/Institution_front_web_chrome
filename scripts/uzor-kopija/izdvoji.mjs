@@ -3,6 +3,8 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
+import { blokovi, zamijeniBlokove } from "./html.mjs";
+
 const NASTAVAK = {
   "font/woff2": "woff2", "font/woff": "woff", "application/font-woff2": "woff2", "image/svg+xml": "svg", "image/png": "png",
   "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif",
@@ -33,21 +35,21 @@ export function izdvoji(rel, tekst) {
   if (posix.extname(rel) !== ".html") return { tekst: bezData(tekst), nove: popis(), opis };
 
   let skripta = 0, stil = 0;
-  const izlaz = tekst.replace(/<!--[\s\S]*?-->|<script\b([^>]*)>([\s\S]*?)<\/script>|<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (sve, uSkripti, js, uStilu, css) => {
-    if (js !== undefined) {
-      const vrsta = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(uSkripti)?.[1];
-      if (/\bsrc\s*=/i.test(uSkripti) || js.trim() === "" || (vrsta && !/^(?:module|(?:text|application)\/javascript)$/i.test(vrsta))) return sve;
-      if (/\b(?:defer|async)\b/i.test(uSkripti)) throw new Error(`${rel}: umetnuta skripta s defer ili async promijenila bi redoslijed; izdvoji je izmjenom`);
+  const izlaz = zamijeniBlokove(tekst, ({ vrsta: blok, sve, atributi, tijelo }) => {
+    if (blok === "script") {
+      const vrsta = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(atributi)?.[1];
+      if (/\bsrc\s*=/i.test(atributi) || tijelo.trim() === "" || (vrsta && !/^(?:module|(?:text|application)\/javascript)$/i.test(vrsta))) return sve;
+      if (/\b(?:defer|async)\b/i.test(atributi)) throw new Error(`${rel}: umetnuta skripta s defer ili async promijenila bi redoslijed; izdvoji je izmjenom`);
       const ime = `${osnova}.skripta-${skripta += 1}.js`;
-      nove.set(ime, Buffer.from(bezData(js)));
+      nove.set(ime, Buffer.from(bezData(tijelo)));
       opis.push(`<script> -> ${ime}`);
-      return `<script${uSkripti} src="${ime}"></script>`;
+      return `<script${atributi} src="${ime}"></script>`;
     }
-    if (css !== undefined) {
+    if (blok === "style") {
       const ime = `${osnova}.stil-${stil += 1}.css`;
-      nove.set(ime, Buffer.from(bezData(css)));
+      nove.set(ime, Buffer.from(bezData(tijelo)));
       opis.push(`<style> -> ${ime}`);
-      return `<link rel="stylesheet"${uStilu} href="${ime}">`;
+      return `<link rel="stylesheet"${atributi} href="${ime}">`;
     }
     return sve;
   });
@@ -65,5 +67,13 @@ export const zaIzdvojiti = (rel, tekst) => {
 export function samoTijelo(html) {
   const m = /<body\b[^>]*>([\s\S]*)<\/body\s*>/i.exec(html);
   if (!m) throw new Error("stranica nema <body>");
-  return `${m[1].replace(/[ \t]*<script\b[^>]*>[\s\S]*?<\/script>\n?/gi, "").trim()}\n`;
+  let tijelo = "", od = 0;
+  for (const b of blokovi(m[1])) {
+    if (b.vrsta !== "script") continue;
+    tijelo += m[1].slice(od, b.od).replace(/[ \t]+$/, "");
+    od = m[1][b.kraj] === "\n" ? b.kraj + 1 : b.kraj;
+  }
+  tijelo = `${(tijelo + m[1].slice(od)).trim()}\n`;
+  if (blokovi(tijelo).some((b) => b.vrsta === "script")) throw new Error("u tijelu stranice je ostala skripta");
+  return tijelo;
 }

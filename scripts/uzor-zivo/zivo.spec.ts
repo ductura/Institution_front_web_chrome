@@ -4,11 +4,12 @@ import { randomUUID } from "node:crypto";
 import { test, type Page } from "@playwright/test";
 
 import { bazen, izvedi, lokator, naStogu, opis, opseg, otvoriLazno, prazanPreglednik, prijaviNaStog, Promet, spremno, zakljuci, zapisi, type Trajno, type Vrijednosti } from "./pokretac";
-import { isti, popuni } from "./pravila.mjs";
+import { isti, ispitanoKontrola, popuni, zastoPrije } from "./pravila.mjs";
 import { kontrole, mjeriUcinak, pocniUcinak, ucinak } from "./strana.mjs";
 
 type Kontrola = ReturnType<typeof kontrole>[number];
 
+/** null: kontrole nema ili joj se stanje ne može pročitati. To nije „ne vrijedi”. */
 async function vrijedi(page: Page, t: Trajno, v: Vrijednosti) {
   if (t.tekst !== undefined) return (await page.locator(opseg).getByText(popuni(t.tekst, v)).filter({ visible: true }).count()) > 0;
   const l = lokator(page, t.kontrola!, v);
@@ -38,12 +39,13 @@ for (const radnja of opis.radnje ?? []) {
     } else ({ kontekst, page, promet } = await otvoriLazno(browser));
     v = { ...v, jedinstveno };
     try {
-      if (radnja.pripremi !== undefined && await vrijedi(page, radnja.trajno, v)) {
+      if (radnja.pripremi !== undefined && await vrijedi(page, radnja.trajno, v) === true) {
         await izvedi(page, radnja.pripremi, v);
         await promet.mirno();
         if (naStogu) { await page.reload(); await spremno(page, promet); }
       }
-      if (await vrijedi(page, radnja.trajno, v)) { neprovjereno(`„${popuni(sto, v)}” vrijedi i prije radnje, pa provjera ne bi ništa dokazala; dodaj {jedinstveno} ili pripremi`); return; }
+      const zasto = zastoPrije(await vrijedi(page, radnja.trajno, v));
+      if (zasto !== null) { neprovjereno(`„${popuni(sto, v)}” ${zasto}`); return; }
       const od = promet.svi.length;
       let zadnji: string;
       try { zadnji = await izvedi(page, radnja.koraci, v); } catch (e) { nalaz((e as Error).message); return; }
@@ -88,7 +90,7 @@ for (const s of [{ ime: "početni zaslon", koraci: [] }, ...(opis.stanja ?? [])]
     const prva = await otvori();
     await prva.kontekst.close();
     const izuzeci = new Map((opis.bezUcinka ?? []).map((x) => [x.kontrola, x.razlog]));
-    const broj = { zive: 0, poveznice: 0, onemogucene: 0, izuzete: 0 };
+    const broj = { zive: 0, poveznice: 0, onemogucene: 0, izuzete: 0, odabrane: 0 };
     const zaKlik: Kontrola[] = [];
     for (const k of prva.popis) {
       if (k.onemogucena) { broj.onemogucene += 1; zapisi(info, "napomena", `${s.ime}: ${k.kljuc} » onemogućeno, nije ispitano`); }
@@ -139,11 +141,12 @@ for (const s of [{ ime: "početni zaslon", koraci: [] }, ...(opis.stanja ?? [])]
           if (uc[0] === "samo vlastita kvačica") zapisi(info, "napomena", `${gdje}: mijenja samo svoju kvačicu`);
           if (izuzeci.has(k.kljuc)) zapisi(info, "nalaz", `${gdje}: ima učinak, a u bezUcinka je; makni izuzetak`);
         } else if (izuzeci.has(k.kljuc)) { broj.izuzete += 1; zapisi(info, "napomena", `${gdje}: bez učinka, izuzeto: ${izuzeci.get(k.kljuc)}`); }
-        else if (k.odabrana) zapisi(info, "napomena", `${gdje} » već je odabrano, ponovni klik ne mijenja ništa; nije dokazano da radi`);
+        else if (k.odabrana) { broj.odabrane += 1; zapisi(info, "napomena", `${gdje} » već je odabrano, ponovni klik ne mijenja ništa; nije dokazano da radi`); }
         else zapisi(info, "nalaz", `${gdje}: klik nema nikakav učinak`);
       } catch (e) { zapisi(info, "neprovjereno", `${gdje}: ${(e as Error).message.split("\n")[0]}`); } finally { await o.kontekst.close(); }
     });
     if (prva.popis.length === 0) zapisi(info, "neprovjereno", `${s.ime}: u „${opseg}” nema nijedne kontrole`);
+    else if (!ispitanoKontrola(broj)) zapisi(info, "neprovjereno", `${s.ime}: nijedna od ${prva.popis.length} kontrola nije ispitana (onemogućenih ${broj.onemogucene}, već odabranih ${broj.odabrane}); dodaj stanje u kojem se mogu kliknuti`);
     else zapisi(info, "izvedeno", `kontrole, ${s.ime} (lažni API): ${prva.popis.length} ukupno, ${broj.zive} s učinkom, ${broj.poveznice} poveznica s adresom, ${broj.onemogucene} onemogućenih, ${broj.izuzete} izuzetih`);
     zakljuci(info);
   });

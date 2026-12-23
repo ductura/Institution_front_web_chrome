@@ -64,7 +64,9 @@ try {
 
   if (o.provjeri) {
     let palo = 0;
-    for (const z of zaslon ? [zaslon] : nadjiZaslone(korijen)) {
+    const zasloni = zaslon ? [zaslon] : nadjiZaslone(korijen);
+    if (zasloni.length === 0) throw new Error(`ništa nije provjereno: u ${MAPA} nema nijednog uzor.json`);
+    for (const z of zasloni) {
       const { greske } = provjeri(korijen, z);
       if (greske.length === 0) { console.log(`uzor ${z}: u redu`); continue; }
       palo += 1;

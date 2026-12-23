@@ -5,6 +5,7 @@ import { dirname, extname, join, posix } from "node:path";
 
 import { lintCss } from "../crta-lint/lint.mjs";
 import { ogradi } from "../css-uzora/ogradi.mjs";
+import { zamijeniBlokove } from "./html.mjs";
 import { izdvoji, samoTijelo } from "./izdvoji.mjs";
 import { ZA_GASENJE, analiziraj } from "./mjesta.mjs";
 import { obidiVeze } from "./veze.mjs";
@@ -12,7 +13,7 @@ import { obidiVeze } from "./veze.mjs";
 export const MAPA = "docs/uzori";
 // Datoteke na koje se zaslon oslanja (učitava ih njegov HTML), a ne kopiraju se u aplikaciju.
 const KONTEKST = "_kontekst/";
-const POLJA = new Set(["izvor", "stranice", "datoteke", "izostavljeno", "kontekst", "csp", "css", "zastita", "izmjene", "objasnjeno", "zakljucano", "sha256"]);
+const POLJA = new Set(["izvor", "stranice", "datoteke", "izostavljeno", "kontekst", "csp", "css", "zastita", "izmjene", "objasnjeno", "zakljucano", "sha256", "bezKontrola"]);
 const CSS_POLJA = ["korijen", "tijelo", "izvan", "dokument", "kljuc", "fontovi", "url", "animacije", "izostavi", "odstupanja", "upozorenja"];
 const BINARNE = new Set([".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".zip", ".tgz", ".gz", ".pdf"]);
 const GRADNJA_POLJA = new Set(["skripta", "argumenti", "ulazi", "drugi"]);
@@ -26,6 +27,16 @@ export const hash = (b) => createHash("sha256").update(b).digest("hex");
 const citljivo = (putanja) => (existsSync(putanja) ? readFileSync(putanja) : null);
 const binarna = (ime, b) => BINARNE.has(extname(ime).toLowerCase()) || b.includes(0);
 const sigurna = (p) => typeof p === "string" && p !== "" && !posix.isAbsolute(p) && !/^[A-Za-z]:|\\/.test(p) && !p.split("/").includes("..");
+
+/** Pogreške u opisu gradnje. Provjerava se i kad gradnja dolazi iz --gradnja, prije nego što se išta zapiše. */
+export function greskeGradnje(g) {
+  if (typeof g !== "object" || g === null || Array.isArray(g)) return ["gradnja nije objekt"];
+  const greske = Object.keys(g).filter((k) => !GRADNJA_POLJA.has(k)).map((k) => `gradnja: nepoznato polje „${k}”`);
+  if (!sigurna(g.skripta) || !Array.isArray(g.ulazi) || g.ulazi.length === 0 || !g.ulazi.every(sigurna)) greske.push("gradnja treba skriptu i ulaze (putanje u izvornom repou)");
+  if (g.argumenti !== undefined && !(Array.isArray(g.argumenti) && g.argumenti.every((a) => typeof a === "string"))) greske.push("gradnja: argumenti su popis tekstova");
+  for (const [ime, d] of Object.entries(g.drugi ?? {})) if (ime === "izvor" || !/^[\w-]+$/.test(ime) || !REPO.test(d?.repo ?? "") || !COMMIT.test(d.commit ?? "") || !Array.isArray(d.ulazi) || !d.ulazi.every(sigurna)) greske.push(`gradnja: drugi izvor „${ime}” treba repo, puni commit i ulaze`);
+  return greske;
+}
 
 export const nadjiZaslone = (korijen) => (existsSync(join(korijen, MAPA))
   ? readdirSync(join(korijen, MAPA), { withFileTypes: true }).filter((u) => u.isDirectory() && existsSync(join(korijen, MAPA, u.name, "uzor.json"))).map((u) => u.name).sort()
@@ -45,12 +56,8 @@ export function procitajOpis(korijen, zaslon) {
   const { repo, commit, mapa } = opis.izvor ?? {};
   if (!REPO.test(repo ?? "") || !COMMIT.test(commit ?? "") || !sigurna(mapa)) greske.push("izvor treba repo, puni commit i mapu");
   if (!Array.isArray(opis.datoteke) || opis.datoteke.length === 0) greske.push("datoteke: popis je prazan");
-  const g = opis.izvor?.gradnja;
-  if (g !== undefined) {
-    for (const k of Object.keys(g)) if (!GRADNJA_POLJA.has(k)) greske.push(`gradnja: nepoznato polje „${k}”`);
-    if (!sigurna(g.skripta) || !Array.isArray(g.ulazi) || g.ulazi.length === 0 || !g.ulazi.every(sigurna)) greske.push("gradnja treba skriptu i ulaze (putanje u izvornom repou)");
-    for (const [ime, d] of Object.entries(g.drugi ?? {})) if (ime === "izvor" || !/^[\w-]+$/.test(ime) || !REPO.test(d.repo ?? "") || !COMMIT.test(d.commit ?? "") || !Array.isArray(d.ulazi) || !d.ulazi.every(sigurna)) greske.push(`gradnja: drugi izvor „${ime}” treba repo, puni commit i ulaze`);
-  }
+  if (opis.izvor?.gradnja !== undefined) greske.push(...greskeGradnje(opis.izvor.gradnja));
+  if (opis.bezKontrola !== undefined && (typeof opis.bezKontrola !== "string" || opis.bezKontrola.trim() === "")) greske.push("bezKontrola treba razlog");
   for (const x of opis.stranice ?? []) if (!sigurna(x) || !x.endsWith(".html")) greske.push(`stranice: „${x}” nije putanja HTML datoteke`);
   for (const x of opis.izostavljeno ?? []) if (!x.putanja) greske.push(`izostavljeno treba putanju i razlog: ${JSON.stringify(x).slice(0, 100)}`);
   if (opis.csp && !(Array.isArray(opis.csp.dopusta) && opis.csp.dopusta.every((x) => CSP_POLJA.has(x)))) greske.push(`csp.dopusta smije imati samo: ${[...CSP_POLJA].join(", ")}`);
@@ -200,6 +207,7 @@ export function slozi(korijen, zaslon) {
     if (css.includes(x)) {
       const postavke = { ...cssPostavke(x), animacije: [...animacije] };
       for (const k of Object.keys(postavke)) if (!CSS_POLJA.includes(k)) greske.push(`css: nepoznato polje „${k}”`);
+      if (postavke.odstupanja !== undefined && !sigurna(postavke.odstupanja)) { greske.push(`css: putanja odstupanja „${postavke.odstupanja}” nije dopuštena`); continue; }
       try {
         // Sve odluke jedne datoteke javljaju se odjednom: odluka koja nedostaje privremeno se pretpostavi.
         const osnova = (() => {
@@ -243,8 +251,10 @@ export function slozi(korijen, zaslon) {
   const analiza = { ...cijela, mjesta: [...cijela.mjesta], nalazi: [...cijela.nalazi] };
   for (const x of izlazi) if (extname(x.rel) === ".css") uStilu(x, analiza);
   for (const x of izlazi) if (!binarna(x.rel, x.bajtovi) && /\.(?:html|js|mjs|css)$/.test(x.rel)) {
-    x.bajtovi.toString("utf8").split("\n").forEach((red, i) => {
-      const bez = red.replace(/\/\*.*?\*\/|<!--.*?-->|^\s*\/\/.*/g, "");
+    const izvorno = x.bajtovi.toString("utf8");
+    const tekst = extname(x.rel) === ".html" ? zamijeniBlokove(izvorno, (b) => (b.vrsta === "komentar" ? b.sve.replace(/[^\n]/g, "") : undefined)) : izvorno;
+    tekst.split("\n").forEach((red, i) => {
+      const bez = red.replace(/\/\*.*?\*\/|^\s*\/\/.*/g, "");
       if (bez.includes("·")) analiza.mjesta.push({ vrsta: "znak „·” (u sučelju ga ne koristimo)", datoteka: x.rel, redak: i + 1, isjecak: bez.slice(Math.max(0, bez.indexOf("·") - 40), bez.indexOf("·") + 40).trim() });
     });
   }

@@ -15,7 +15,7 @@ const VRSTE = {
 const SIRINE = [1440, 400];
 // Ono što aplikacija daje oko zaslona: bez razmaka preglednika i s punom visinom. Ostalo je na kopiji.
 const OSNOVA = "/__uzor/osnova.css";
-const NAJVISE_KLIKOVA = 60;
+const NAJVISE_KLIKOVA = 300;
 
 /** Statički poslužitelj jedne mape; `umjesto` daje sadržaj pojedinih adresa, `zaglavlja` se čitaju kod svakog zahtjeva. */
 export async function posluzi(mapa, { umjesto = new Map(), zaglavlja = () => ({}) } = {}) {
@@ -153,7 +153,7 @@ async function istaSlika(a, b, snimka) {
 
 async function par(preglednik, uzor, kopija, sirina, snimka) {
   const [a, b] = [await otvori(preglednik, uzor, sirina), await otvori(preglednik, kopija, sirina)];
-  let klikova = 0, razlika = null, elemenata = 0;
+  let klikova = 0, razlika = null, elemenata = 0, sveKliknuto = false;
   const slike = {};
   try {
     const pocetno = await usporedi(a, b);
@@ -162,7 +162,7 @@ async function par(preglednik, uzor, kopija, sirina, snimka) {
     if (!pocetno.isto) razlika = `nakon učitavanja\n    ${prvaRazlika(pocetno.x, pocetno.y)}`;
     for (let i = 0; !razlika && i < NAJVISE_KLIKOVA; i += 1) {
       const [x, y] = [await a.stranica.evaluate(klikni, i), await b.stranica.evaluate(klikni, i)];
-      if (x === null && y === null) break;
+      if (x === null && y === null) { sveKliknuto = true; break; }
       if (x !== y) { razlika = `klik ${i + 1}: uzor „${x}”, kopija „${y}”`; break; }
       klikova += 1;
       const r = await usporedi(a, b);
@@ -171,7 +171,7 @@ async function par(preglednik, uzor, kopija, sirina, snimka) {
     slike.kraj = await istaSlika(a, b, snimka && `${snimka}-kraj`);
     const vec = [...a.greske];
     const nove = b.greske.filter((g) => { const i = vec.indexOf(g); if (i >= 0) vec.splice(i, 1); return i < 0; });
-    return { sirina, elemenata, klikova, slike, razlika, uUzoru: a.greske, nove: [...new Set(nove)], csp: b.csp };
+    return { sirina, elemenata, klikova, sveKliknuto, slike, razlika, uUzoru: a.greske, nove: [...new Set(nove)], csp: b.csp };
   } finally {
     await a.zatvori();
     await b.zatvori();
@@ -199,7 +199,7 @@ export async function pokreni(korijen, zaslon, snimke) {
     const ishodi = [];
     for (const p of stranice) for (const uzCsp of [false, true]) for (const sirina of SIRINE) {
       zaglavlja = uzCsp ? { "Content-Security-Policy": csp } : {};
-      ishodi.push({ stranica: p, uzCsp, ...await par(preglednik, `${uzor.adresa}/${p}`, `${kopija.adresa}/${izlaz.get(p).u}`, sirina, snimke && join(snimke, `${p.replace(/\W+/g, "-")}-${sirina}${uzCsp ? "-csp" : ""}`)) });
+      ishodi.push({ stranica: p, uzCsp, bezKontrola: opis.bezKontrola, ...await par(preglednik, `${uzor.adresa}/${p}`, `${kopija.adresa}/${izlaz.get(p).u}`, sirina, snimke && join(snimke, `${p.replace(/\W+/g, "-")}-${sirina}${uzCsp ? "-csp" : ""}`)) });
     }
     return ishodi;
   } finally {
@@ -209,11 +209,18 @@ export async function pokreni(korijen, zaslon, snimke) {
   }
 }
 
-export const uRedu = (i) => !i.razlika && i.nove.length === 0 && i.csp.size === 0;
+/** Što nije izmjereno. Dvije jednako prazne stranice ili nijedan klik nisu dokaz da kopija radi. */
+export const neizmjereno = (i) => [
+  i.elemenata === 0 && "stranica je prazna i u uzoru i u kopiji",
+  i.elemenata > 0 && i.klikova === 0 && !i.razlika && !i.bezKontrola && "nijedan klik; ako stranica nema kontrola, u opis upiši bezKontrola s razlogom",
+  !i.razlika && !i.sveKliknuto && `klikanje je stalo na ${i.klikova}. kontroli, ostale nisu ispitane`,
+].filter(Boolean);
+export const uRedu = (i) => !i.razlika && i.nove.length === 0 && i.csp.size === 0 && neizmjereno(i).length === 0;
 
 export function redakIshoda(i) {
   const r = [`${i.stranica} ${i.sirina} px${i.uzCsp ? ", CSP aplikacije" : ""}: ${uRedu(i) ? "u redu" : "NIJE U REDU"} (${i.elemenata} elemenata, ${i.klikova} klikova, grešaka u uzoru ${i.uUzoru.length}, novih ${i.nove.length}; slika na početku ${i.slike.pocetak ? "jednaka" : "različita"}, na kraju ${i.slike.kraj ? "jednaka" : "različita"})`];
   if (i.razlika) r.push(`  DOM: ${i.razlika}`);
+  for (const n of neizmjereno(i)) r.push(`  nije izmjereno: ${n}`);
   for (const g of i.nove) r.push(`  novo: ${g}`);
   for (const [sto, broj] of i.csp) r.push(`  CSP blokira ${sto} ×${broj}`);
   return r.join("\n");
