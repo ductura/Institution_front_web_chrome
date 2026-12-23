@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { buildCover, type Cover } from "@/components/editor/pages/cover";
 import { coverGroups } from "@/components/editor/pages/FacultyCoverPage";
 import * as lekta from "../export/local-lekta.mjs";
+import type { TitlePageTemplate } from "../export/local-lekta.mjs";
 import { facultyRulesOf } from "../format-check/format-rules-port";
+import { facultyPlace } from "./faculty-places";
 import { facultyCoverOf, readTitlePage, titlePageValuesOf, withTitlePageValues, type TitlePage } from "./title-page";
 
 const VALUES = { university: "Ogledno sveučilište", faculty: "Ogledni fakultet", workType: "master_thesis", mentor: "Ogledna Mentorica", author: "Ogledni Student", place: null, year: 2027 };
@@ -13,10 +15,9 @@ const load = async () => lekta;
 const read = async (templateId: string | null, extra: object = {}) => (await readTitlePage("a", templateId, answer(extra), load))!;
 const cover = (page: TitlePage, fields: object = {}): Cover =>
   withTitlePageValues(buildCover(fields, { title: "Ogledni naslov", kind: "Seminarski rad", unit: "Naziv fakulteta" }, new Date(2026, 10, 30)), page.values);
-const text = (page: TitlePage, fields: { study?: string; place?: string; date?: string } = {}, course?: string) => {
-  const made = facultyCoverOf(cover(page, fields), page, course, fields.date)!;
-  return { lines: made.lines.map((line) => line.text), note: made.note };
-};
+const DUE = "2027-06-15T21:59:00.000Z";
+const text = (page: TitlePage, fields: { study?: string; place?: string; date?: string } = {}, course?: string, dueAt: string | undefined = DUE) =>
+  facultyCoverOf(cover(page, fields), page, course, { typed: fields.date, dueAt })!.map((line) => line.text);
 
 describe("titlePageValuesOf", () => {
   it("reads the contract's values and refuses any other shape", () => {
@@ -44,50 +45,72 @@ describe("readTitlePage", () => {
 });
 
 describe("facultyCoverOf", () => {
-  it("lays out the faculty's order with its own wording and says what is still missing", async () => {
-    const page = await read("fpzg-graduate");
-    const { lines, note } = text(page);
-    expect(lines).toEqual(["Sveučilište u Zagrebu", "Fakultet političkih znanosti", "Ogledni naslov", "DIPLOMSKI RAD", "Mentor: Ogledna Mentorica", "Ogledni Student", "2027."]);
-    expect(note).toBe("Složeno prema službenom predlošku fakulteta. Još nedostaje: studij, mjesto.");
+  it("lays out the faculty's order with its own wording, its seat and the date of the deadline", async () => {
+    expect(text(await read("fpzg-graduate"))).toEqual(
+      ["Sveučilište u Zagrebu", "Fakultet političkih znanosti", "Ogledni naslov", "DIPLOMSKI RAD", "Mentor: Ogledna Mentorica", "Ogledni Student", "Zagreb, lipanj 2027."]);
   });
 
-  it("puts in what the student typed and then misses nothing", async () => {
-    const { lines, note } = text(await read("fpzg-graduate"), { study: "Ogledni studij", place: "Zagreb", date: "lipanj 2028." });
+  it("puts what the student wrote before what is known", async () => {
+    const lines = text(await read("fpzg-graduate"), { study: "Ogledni studij", place: "Split", date: "lipanj 2028." });
     expect(lines).toContain("Ogledni studij");
-    expect(lines.at(-1)).toBe("Zagreb, 2028.");
-    expect(note).toBe("Složeno prema službenom predlošku fakulteta.");
+    expect(lines.at(-1)).toBe("Split, lipanj 2028.");
+  });
+
+  it("adds the month only where the faculty asks for it, and none that is not known", async () => {
+    expect(text(await read("mef-graduate")).at(-1)).toBe("Zagreb, 2027.");
+    expect(text(await read("mef-graduate"), { date: "rujan 2028." }).at(-1)).toBe("Zagreb, 2028.");
+    expect(text(await read("effectus-seminar", { workType: "seminar_paper" })).at(-1)).toBe("Zagreb, 2027.");
+    const page = await read("ffzg-graduate");
+    expect(text(page).at(-1)).toBe("Zagreb, lipanj 2027.");
+    expect(text(page, { date: "rujan 2028." }).at(-1)).toBe("Zagreb, rujan 2028.");
+    expect(facultyCoverOf(cover(page), page, undefined, {})!.at(-1)!.text).toBe("Zagreb, 2027.");
+    // 30 June 22:30 UTC is already July in Croatia.
+    expect(text(page, {}, undefined, "2027-06-30T22:30:00.000Z").at(-1)).toBe("Zagreb, srpanj 2027.");
   });
 
   it("never prints another kind of work: a seminar on a thesis template says seminar, with its course", async () => {
-    const { lines, note } = text(await read("fpzg-graduate", { workType: "seminar_paper" }), {}, "Ogledni kolegij");
+    const lines = text(await read("fpzg-graduate", { workType: "seminar_paper" }), {}, "Ogledni kolegij");
     expect(lines).toContain("Seminarski rad");
     expect(lines).toContain("Kolegij: Ogledni kolegij");
     expect(lines.join(" ")).not.toMatch(/diplomski/iu);
-    expect(note).toContain("Fakultet nema predložak za ovu vrstu rada");
   });
 
-  it("asks for an unknown author instead of printing the placeholder", async () => {
-    const { lines, note } = text(await read("fpzg-graduate", { author: null }));
-    expect(lines).not.toContain("Ime i prezime studenta");
-    expect(note).toContain("ime i prezime");
+  it("leaves out an unknown author instead of printing the placeholder", async () => {
+    expect(text(await read("fpzg-graduate", { author: null }))).not.toContain("Ime i prezime studenta");
   });
 
   it("lays out every template of Lekta with the title and without an empty line", async () => {
     const level = { seminar: "seminar_paper", final: "bachelor_thesis", graduate: "master_thesis", specialist: "specialist_thesis", doctoral: "doctoral_thesis" } as Record<string, string>;
     for (const { id, level: of } of lekta.TITLE_PAGE_TEMPLATES) {
       const page = await read(id, { workType: level[of ?? "seminar"] ?? "seminar_paper" });
-      const made = facultyCoverOf(cover(page), page, undefined, undefined)!;
-      expect(made.lines.map((line) => line.text), id).toContain("Ogledni naslov");
-      expect(made.lines.every((line) => line.text.trim() !== ""), id).toBe(true);
-      expect(coverGroups(made.lines).flat(), id).toEqual(made.lines);
+      const lines = facultyCoverOf(cover(page), page, undefined, { dueAt: DUE })!;
+      expect(lines.map((line) => line.text), id).toContain("Ogledni naslov");
+      expect(lines.every((line) => line.text.trim() !== ""), id).toBe(true);
+      expect(coverGroups(lines).flat(), id).toEqual(lines);
+    }
+  });
+});
+
+describe("facultyPlace", () => {
+  it("knows the seat of every faculty with a template, except the one with two centres", () => {
+    const unknown = new Set(lekta.TITLE_PAGE_TEMPLATES.map((one) => one.unitId).filter((unit) => facultyPlace(unit) === null));
+    expect([...unknown]).toEqual(["unin"]);
+  });
+
+  it("agrees with the place the faculty's own template names", async () => {
+    await lekta.ensureTemplatesHeavy();
+    const places = /^(Zagreb|Rijeka|Osijek|Split|Čakovec|Knin|Krapina)\b/u;
+    for (const one of lekta.TITLE_PAGE_TEMPLATES as readonly TitlePageTemplate[]) {
+      const named = places.exec(one.elements.find((el) => el.role === "placeyear")?.label ?? "")?.[1];
+      if (named) expect(facultyPlace(one.unitId), one.id).toBe(named);
     }
   });
 });
 
 it("keeps the general title page, with the values of the work, when there is no template", async () => {
   const page = await read(null);
-  expect(facultyCoverOf(cover(page), page, undefined, undefined)).toBeNull();
-  expect(cover(page, { mentor: "Upisani Mentor" })).toMatchObject({ university: "Ogledno sveučilište", unit: "Ogledni fakultet", kind: "Diplomski rad", student: "Ogledni Student", mentor: "Upisani Mentor" });
+  expect(facultyCoverOf(cover(page), page, undefined, {})).toBeNull();
+  expect(cover(page, { mentor: "Upisani Mentor" })).toMatchObject({ university: "Ogledno sveučilište", unit: "Ogledni fakultet", kind: "Diplomski rad", student: "Ogledni Student", mentor: "Upisani Mentor", date: "2027." });
 });
 
 it("reads the template id of the faculty's rules and drops one that is not an id", () => {

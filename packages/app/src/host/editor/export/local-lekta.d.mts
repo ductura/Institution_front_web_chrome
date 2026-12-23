@@ -16,7 +16,8 @@ export type TitlePageTemplate = {
   id: string; unitId: string; level: string | null;
   marginsCm?: { top: number; right: number; bottom: number; left: number };
   /** Only after ensureTemplatesHeavy. */
-  elements: { role: TitleRole; required: boolean; group: number; fixedText?: string }[];
+  elements: { role: TitleRole; required: boolean; group: number; label?: string; fixedText?: string }[];
+  provenance: { status: string; quote?: string };
 };
 /** The light index: everything but `elements` and `marginsCm`. */
 export const TITLE_PAGE_TEMPLATES: readonly Pick<TitlePageTemplate, "id" | "unitId" | "level">[];

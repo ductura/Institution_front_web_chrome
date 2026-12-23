@@ -4,9 +4,10 @@
 import { useEffect, useState } from "react";
 
 import type { FacultyCover } from "@/components/editor/pages/FacultyCoverPage";
-import { DEFAULT_COVER_FIELDS, buildCover, type Cover } from "@/components/editor/pages/cover";
+import { DEFAULT_COVER_FIELDS, buildCover, monthYear, type Cover } from "@/components/editor/pages/cover";
 import { createApi } from "../../../../../../src/client/api";
 import type { TitlePageTemplate, TitleRole } from "../export/local-lekta.mjs";
+import { facultyPlace } from "./faculty-places";
 import { pagedHr as t } from "./messages.hr";
 
 /** The kinds of work of the server and the level under which Lekta keeps the template of each. */
@@ -43,7 +44,7 @@ export type Lekta = typeof import("../export/local-lekta.mjs");
 export type TitlePage = {
   readonly values: TitlePageValues;
   /** The faculty's template and the module that lays it out; null for the general title page. */
-  readonly layout: { readonly template: TitlePageTemplate; readonly official: boolean; readonly reused: boolean; readonly lekta: Lekta } | null;
+  readonly layout: { readonly template: TitlePageTemplate; readonly reused: boolean; readonly lekta: Lekta } | null;
 };
 
 /** Reads the values and the template. A failed read is null: the general title page, never made-up data. */
@@ -61,15 +62,15 @@ export async function readTitlePage(
     if (!unitId) return { values, layout: null };
     await lekta.ensureTemplatesHeavy();
     // The profile names one template of the faculty; the work takes the one of its own kind.
-    const { template, provenance, levelReused } = lekta.selectTemplate(unitId, LEVELS[values.workType]);
-    return { values, layout: template && { template, official: provenance === "official", reused: levelReused === true, lekta } };
+    const { template, levelReused } = lekta.selectTemplate(unitId, LEVELS[values.workType]);
+    return { values, layout: template && { template, reused: levelReused === true, lekta } };
   } catch {
     return { values, layout: null };
   }
 }
 
 /** The general title page with the values of the work on it; what the student typed stays. */
-export function withTitlePageValues(cover: Cover, values: TitlePageValues): Cover {
+export function withTitlePageValues(cover: Cover, values: TitlePageValues, typedDate?: string): Cover {
   return {
     ...cover,
     university: values.university ?? "",
@@ -77,22 +78,42 @@ export function withTitlePageValues(cover: Cover, values: TitlePageValues): Cove
     kind: t.workTypes[values.workType],
     student: values.author ?? cover.student,
     mentor: cover.mentor || (values.mentor ?? ""),
+    date: typedDate || `${values.year}.`,
   };
 }
 
 const PLACEHOLDER = buildCover(DEFAULT_COVER_FIELDS, {}, new Date(0)).student;
 
+/** Whether the faculty asks for the month beside the year: its template or the quoted rule says so. */
+const asksForMonth = (template: TitlePageTemplate) => {
+  const label = template.elements.find((el) => el.role === "placeyear")?.label;
+  return /mjesec|\b(?:sije|velja|ožuj|trav|svib|lip|srp|kolov|ruj|listopad|studen|prosin)\p{L}*\s+\d{4}/iu.test(
+    [label, template.provenance.quote].filter(Boolean).join(" "));
+};
+
+/** The month and year of the deadline in Croatia, null when it is not known. */
+function deadlineMonth(dueAt: string | undefined): string | null {
+  const due = new Date(dueAt ?? "");
+  if (Number.isNaN(due.getTime())) return null;
+  const [month, year] = new Intl.DateTimeFormat("en", { timeZone: "Europe/Zagreb", year: "numeric", month: "numeric" }).format(due).split("/");
+  return monthYear(new Date(Number(year), Number(month) - 1, 1));
+}
+
+/** What the last line of the page needs: the date the student wrote for the cover and the deadline of the work. */
+export type CoverDate = { readonly typed?: string; readonly dueAt?: string };
+
 /**
- * The lines of the faculty's title page. `cover` already holds the facts and the values of the work; `typedDate` is the
- * date the student wrote for the cover. Without one the year is the deadline's, not the current month of `cover.date`.
+ * The lines of the faculty's title page. `cover` already holds the facts and the values of the work. The last line is the
+ * faculty's: its seat and the year, with the month only where the faculty asks for it. What the student wrote comes first.
  */
-export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | undefined, typedDate: string | undefined): FacultyCover | null {
+export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | undefined, date: CoverDate): FacultyCover | null {
   if (!page.layout) return null;
-  const { values, layout: { template, official, reused, lekta } } = page;
+  const { values, layout: { template, reused, lekta } } = page;
   const fixed = (role: TitleRole) => template.elements.some((el) => el.role === role && el.fixedText);
   // The faculty's own wording holds; the kind of work only on the template of exactly that kind.
   const ownKind = !reused && template.level !== null && values.workType !== "essay" && values.workType !== "short_paper";
-  const input = {
+  const month = asksForMonth(template) ? date.typed || deadlineMonth(date.dueAt) : null;
+  return lekta.buildTitlePage({
     university: fixed("university") ? "" : cover.university,
     faculty: fixed("faculty") ? "" : cover.unit,
     workType: ownKind && fixed("worktype") ? "" : t.workTypes[values.workType],
@@ -101,19 +122,9 @@ export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | u
     title: cover.title,
     mentor: cover.mentor,
     course: LEVELS[values.workType] === "seminar" ? course : "",
-    place: cover.place,
-    year: /\d{4}/u.exec(typedDate ?? "")?.[0] ?? String(values.year),
-  };
-  const { lines } = lekta.buildTitlePage(input, template);
-  const lacks = (role: TitleRole) => template.elements.some((el) => el.role === role) && !lines.some((line) => line.role === role);
-  const missing = [
-    ...(lacks("study") ? [t.missing.study] : []),
-    ...(lacks("author") ? [t.missing.author] : []),
-    ...(lacks("mentor") ? [t.missing.mentor] : []),
-    ...(template.elements.some((el) => el.role === "placeyear" && !el.fixedText) && !input.place ? [t.missing.place] : []),
-  ];
-  const source = reused ? t.coverReused : official ? t.coverOfficial : t.coverDerived;
-  return { lines, note: missing.length > 0 ? `${source} ${t.coverMissing} ${missing.join(", ")}.` : source };
+    place: cover.place || (facultyPlace(template.unitId) ?? ""),
+    year: month ?? /\d{4}/u.exec(date.typed ?? "")?.[0] ?? String(values.year),
+  }, template).lines;
 }
 
 /** The title page of the work; null while it is read, without an assignment, and when it cannot be read. */
