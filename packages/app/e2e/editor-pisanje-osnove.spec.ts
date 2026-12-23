@@ -6,6 +6,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -76,7 +77,8 @@ test("typing goes on under a page break and a table, not in the title", async ({
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
   await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByRole("textbox").nth(1).fill("A");
+  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
+  await dialog.locator("[data-table-cells]").fill("A");
   await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
   await expect(dialog).toHaveCount(0);
   await page.keyboard.type("Ispod tablice");
@@ -142,6 +144,26 @@ test("Tab in the last cell of a table adds a row and goes on in it", async ({ pa
   await expect(table.locator("tr")).toHaveCount(rows + 1);
   await page.keyboard.type("Novi grad");
   await expect(table.locator("tr").last().locator("td").first()).toHaveText("Novi grad");
+});
+
+test("Tab before the first letter of a paragraph keeps the author in the text", async ({ page }) => {
+  const editor = await newLine(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Uvučeni odlomak");
+  await expect(page.locator(".ProseMirror p", { hasText: /^Uvučeni odlomak$/u })).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).not.toBeFocused();
+});
+
+// The first paragraph of this work is one of the versions of a paragraph, so the new line was begun by Enter in it.
+test("what is written on after a version of a paragraph stays when that version is kept", async ({ page }) => {
+  await newLine(page);
+  await page.keyboard.type("Ogledni nastavak");
+  await page.locator(".ProseMirror p").first().click();
+  await clickBarTool(page, "convert", /^Uredi$/u);
+  await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
+  await expect(page.getByText("Zadržana je prikazana inačica. Ostale su obrisane.")).toBeVisible();
+  await expect(page.locator(".ProseMirror p", { hasText: /^Ogledni nastavak$/u })).toHaveCount(1);
 });
 
 // A table, a picture and a page break stand one after another in this work.

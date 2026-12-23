@@ -26,7 +26,8 @@ export function middleware(request: NextRequest) {
   // These static documents contain only local scripts and styles. Review runs
   // with an opaque origin, cannot persist data and accepts no network connections.
   const path = request.nextUrl.pathname.replace(/^\/aplikacija\//, "/");
-  const review = path === "/studio60/review.html";
+  // studio.html is the teacher Studio window (STUDIO-NASTAVNIK-IZGLED-WEB): the exact same policy as review.html, listed by its exact path.
+  const review = path === "/studio60/review.html" || path === "/studio60/studio.html";
   if (review || path === "/studio60/index.html" || path === "/studio60/draft.html") {
     const response = NextResponse.next();
     response.headers.set("Content-Security-Policy", [

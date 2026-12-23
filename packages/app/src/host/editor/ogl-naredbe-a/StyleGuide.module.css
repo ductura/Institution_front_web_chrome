@@ -11,11 +11,16 @@
 }
 .help strong { color: var(--text); font-weight: 600; }
 .help kbd { font: inherit; color: var(--muted); white-space: nowrap; }
-:global([data-editor-look]) .choices button[aria-current="true"] {
-  background: var(--exercise-field);
-  box-shadow: inset 3px 0 var(--text);
+:global(:root[data-editor-look]) .commands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  gap: 0 14px;
+  margin: 12px 0 22px;
 }
-:global([data-editor-look]) .choices button[aria-current="true"] b { font-weight: 700; }
+:global(:root[data-editor-look]) .choices.choices button[aria-current="true"] {
+  color: var(--gold);
+}
+:global(:root[data-editor-look]) .choices.choices button[aria-current="true"] b { color: var(--gold); font-weight: 700; }
 @media (forced-colors: active) {
   .choices button[aria-current="true"] b { text-decoration: underline; }
 }
@@ -27,9 +32,9 @@
   gap: 8px;
   margin-block-start: 14px;
 }
-:global([data-editor-look]) .layout label { margin: 0; min-width: 0; }
-:global([data-editor-look]) .layout label select,
-:global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby] .layout button { min-height: 44px; }
+:global(:root[data-editor-look]) .layout.layout label { margin: 0; min-width: 0; }
+:global(:root[data-editor-look]) .layout.layout select,
+:global(:root[data-editor-look]) .layout.layout button { min-height: 44px; }
 .layout > span { grid-column: 1 / -1; color: var(--exercise-danger); }
 @media (max-width: 500px) {
   .layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }

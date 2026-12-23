@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Dialog, Select, type SelectOption } from "@ductura/ui";
 
 import { workPartsMessages as t } from "./messages.hr";
+import { firstField } from "../ogl-modal/first-field";
 
 export type CitationSettings = { readonly styleId: string; readonly profileId: string };
 
@@ -27,7 +28,7 @@ export function CitationSettingsDialog({ value, styles, profiles, onApply, onClo
   const changed = draft.styleId !== value.styleId || draft.profileId !== value.profileId;
 
   return (
-    <Dialog open title={t.citationTitle} error={error} onClose={onClose} actions={<>
+    <Dialog sheet initialFocus={firstField} open title={t.citationTitle} error={error} onClose={onClose} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button disabled={!available || !styleValid || !profileValid || !changed}
         onClick={() => { if (onApply(draft)) onClose(); else setError(t.applyError); }}>{t.done}</Button>

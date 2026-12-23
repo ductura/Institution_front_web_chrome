@@ -175,8 +175,7 @@
 }
 
 :root[data-editor-look] [data-next-step] {
-  display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
-  border: 1px solid var(--accent); border-radius: var(--radius);
+  display: block; margin-bottom: 10px; padding: 9px 0; border-block: 1px solid var(--rule);
 }
 :root[data-editor-look] [data-next-step] > span {
   display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
@@ -288,8 +287,8 @@
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][data-active="true"] {
   background: var(--chrome); color: var(--ink); font-weight: 500;
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel input:not([type="checkbox"]):not([type="radio"]),
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel textarea {
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel input:not([type="checkbox"]):not([type="radio"]):where(:not(dialog *)),
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel textarea:where(:not(dialog *)) {
   background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius));
   padding: 7px 9px; font-size: 13px; color: var(--ink); min-block-size: 36px;
 }
@@ -752,9 +751,10 @@
 }
 :root[data-editor-look] [data-rail-switch] { flex: none; margin-inline-start: auto; --mini-icon: url("./tool-icons/rail-switch.svg"); }
 :root[data-editor-look] [data-rail-switch]::before { inline-size: 16px; block-size: 16px; background: var(--ink-3); }
-:root[data-editor-look] [data-rail-faculty] > span:nth-child(2) { min-inline-size: 0; display: grid; gap: 2px; }
-:root[data-editor-look] [data-rail-faculty] b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root[data-editor-look] [data-rail-faculty] small { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-faculty] > span:nth-child(2) { min-inline-size: 0; display: grid; gap: 4px; line-height: 1.28; }
+:root[data-editor-look] [data-rail-faculty] b { font-size: 14px; font-weight: 600; line-height: 1.28; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-faculty] small { font-size: 12px; line-height: 1.28; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-variant] > button[data-rail-help] > span { inline-size: 18px; block-size: 18px; }
 
 /* The subhead: .72rem capitals at .11em, muted, 18 px above and 8 px below; the icons are small and frameless. */
 :root[data-editor-look] .outline__head { gap: 2px; min-block-size: 32px; margin: 18px 0 8px; padding-inline-start: 6px; }
@@ -797,7 +797,7 @@
 }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::before,
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis::before {
-  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  content: ""; flex: none; inline-size: 18px; block-size: 18px; background: var(--ink-3);
   -webkit-mask: var(--row-icon, url("./tool-icons/rail-chapter.svg")) center / contain no-repeat; mask: var(--row-icon, url("./tool-icons/rail-chapter.svg")) center / contain no-repeat;
 }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::after { margin-inline-start: auto; color: var(--ink-3); font-size: 11px; }
@@ -827,25 +827,25 @@
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis > span { font-size: inherit; -webkit-line-clamp: 1; }
 /* "Pronađi alat" (package `.leftRows` first row): the search icon, the label and the key in a quiet frame at the end. */
 :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) {
-  display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 33px; margin: 0; padding: 6px 8px; border: 0;
+  display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px; border: 0;
   border-radius: var(--radius-sm); background: transparent; font-size: 0.912rem; font-weight: 460; color: var(--ink-2); justify-content: flex-start;
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"]::before {
-  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  content: ""; flex: none; inline-size: 18px; block-size: 18px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/find.svg") center / contain no-repeat; mask: url("./tool-icons/find.svg") center / contain no-repeat;
 }
-/* STUD-2 (package "Literatura" under the chapters): the book, then the word, on the chapters' 35 px row (sample .chapter); it leads to the list under the text. */
-:root[data-editor-look] button[data-rail-row="literature"][data-rail-row="literature"] { min-block-size: max(35px, var(--target)); margin-top: 3px; }
+/* STUD-2 (package "Literatura" under the chapters): the sample's `.chapter` row, 42 px, gap 10, the book as a 15 px icon in the 17 px number column; it leads to the list under the text. */
+:root[data-editor-look] button[data-rail-row="literature"][data-rail-row="literature"] { min-block-size: 42px; gap: 10px; margin-top: 3px; }
 :root[data-editor-look] button[data-rail-row="literature"]:hover { background: var(--hover); }
 :root[data-editor-look] button[data-rail-row="literature"]::before {
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
-  -webkit-mask: url("./tool-icons/rail-literature.svg") center / contain no-repeat; mask: url("./tool-icons/rail-literature.svg") center / contain no-repeat;
+  -webkit-mask: url("./tool-icons/rail-literature.svg") center / 15px no-repeat; mask: url("./tool-icons/rail-literature.svg") center / 15px no-repeat;
 }
 @media (pointer: coarse), (max-width: 640px) {
   :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) { min-block-size: 44px; }
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"] > kbd {
-  margin-inline-start: auto; padding: 1px 6px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 11px/1.5 var(--ff-ui, inherit); color: var(--ink-3);
+  margin-inline-start: auto; padding: 2px 5px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 0.74rem/1.28 var(--ff-ui, inherit); color: var(--ink-3);
 }
 
 /* The foot (`.goal`): the scope as a label with the gold target and its percent, a 5 px gold meter, then the words. */
@@ -867,22 +867,24 @@
   border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: var(--chrome);
 }
 :root[data-editor-look] [data-rail-variant] > button[data-rail-help] {
-  flex: none; display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent;
+  flex: none; display: grid; place-items: center; inline-size: 35px; block-size: 36px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent;
   --mini-icon: url("./tool-icons/rail-help.svg");
 }
 :root[data-editor-look] [data-rail-variant] > button[data-rail-help] > span { background: var(--ink-3); }
-@media (pointer: coarse) { :root[data-editor-look] [data-rail-variant] > button[data-rail-help] { inline-size: 36px; block-size: 36px; } }
-/* "Prikaz" is a disclosure: its row is the sliders icon and the word; the way of listing and "Prilagodi panel" open above it. */
-:root[data-editor-look] [data-rail-variant] > details[data-rail-view] { position: relative; flex: 1; min-inline-size: 0; }
+@media (pointer: coarse), (max-width: 640px) { :root[data-editor-look] [data-rail-variant] > button[data-rail-help] { inline-size: 44px; block-size: 44px; } }
+/* "Prikaz" is a disclosure: its row is the sliders icon and the word (the sample's `.quiet`: 39 px, 7 px inset, 8 px gap, 16 px icon); the way of listing and "Prilagodi panel" open above it. */
+:root[data-editor-look] [data-rail-variant] > details[data-rail-view] { position: relative; flex: none; min-inline-size: 0; }
+:root[data-editor-look] [data-rail-variant] { justify-content: space-between; }
+@media (pointer: coarse), (max-width: 640px) { :root[data-editor-look] [data-rail-view] > summary { min-block-size: 44px; } }
 :root[data-editor-look] [data-rail-view] > summary {
-  display: flex; align-items: center; gap: 10px; min-block-size: 36px; padding: 0 6px; margin-inline-start: -6px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; gap: 8px; min-block-size: 39px; padding: 0 7px; margin-inline-start: 0; border-radius: var(--radius-sm);
   list-style: none; cursor: pointer; font-size: 0.86rem; font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-view] > summary::-webkit-details-marker { display: none; }
 :root[data-editor-look] [data-rail-view] > summary:hover { background: var(--hover); color: var(--ink); }
 :root[data-editor-look] [data-rail-view] > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :root[data-editor-look] [data-rail-view] > summary::before {
-  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  content: ""; flex: none; inline-size: 16px; block-size: 16px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat; mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat;
 }
 
@@ -957,7 +959,7 @@
     inline-size: auto; margin-inline: var(--student-rail-pad); padding-inline: 5px; border-radius: 8px; line-height: 1.28; font-weight: 500;
   }
   :root[data-editor-look] aside [data-rail-foot] [data-foot-meter] { background: var(--rule); }
-  :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0 0 0 4px; }
+  :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0; }
   /* Every part of the scrolling column lies inside its padded box (the sample's #left, padding-inline var(--pad)): nothing in it
      may be wider than the box. The shared Details body is a grid whose single `auto` track grows to the widest min-content
      (a select, a long word), which pushed the sections past the box and into the column's edge; the body is a block here and
@@ -973,6 +975,10 @@
   :root[data-editor-look] aside .outline__head { margin-block: 10px 6px; }
   :root[data-editor-look] aside [data-rail-sections] { margin-top: 11px; padding-top: 10px; }
   :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
+  /* The sample's compact rows (max-height 820): "Pronađi alat" 33, the chapter-like "Literatura" 35. */
+  :root[data-editor-look] aside [data-rail-sections] > button[data-rail-row="find"] { min-block-size: 33px; padding-block: 6px; }
+  :root[data-editor-look] aside button[data-rail-row="literature"][data-rail-row="literature"] { min-block-size: 35px; padding-block: 6px; }
+  :root[data-editor-look] aside [data-rail-variant] > details[data-rail-view] > summary { min-block-size: 39px; }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }
 }
 /* Match the manuscript on screen without changing the faculty's A4 metrics or print rules. */

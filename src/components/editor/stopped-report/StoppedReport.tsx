@@ -60,7 +60,7 @@ export function StoppedReport({ call = stoppedReportCall }: { call?: ProblemRepo
         {t.open}
       </Button>
       <p className="editor-notice" role="status">{result}</p>
-      {typeof document === "undefined" ? null : createPortal(<Dialog
+      {typeof document === "undefined" ? null : createPortal(<Dialog sheet
         open={open}
         title={t.title}
         onClose={close}

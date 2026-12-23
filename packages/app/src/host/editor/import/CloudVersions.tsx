@@ -13,6 +13,7 @@ import {
 import type { ImportPreview } from "../../../../../../src/client/import.ts";
 
 import { cloudImportHr as t } from "./cloud-messages.hr";
+import styles from "./Import.module.css";
 
 type Api = NonNullable<Parameters<typeof cloudProviders>[0]>;
 type Props = { documentId: string; call?: Api; onPreview: (preview: ImportPreview) => void };
@@ -92,10 +93,10 @@ export function CloudVersions({ documentId, call, onPreview }: Props) {
 
   if (providers === null && message === "") return <p role="status">{t.loading}</p>;
   return (
-    <section aria-labelledby="uvoz-oblak" data-cloud-import="">
+    <section className={styles.stack} aria-labelledby="uvoz-oblak" data-cloud-import="">
       <h3 id="uvoz-oblak">{t.heading}</h3>
       <p>{t.note}</p>
-      <div role="group" aria-label={t.providers}>
+      <div className={styles.row} role="group" aria-label={t.providers}>
         {CLOUD_PROVIDERS.map((name) => {
           const known = providers?.find((p) => p.provider === name);
           return (

@@ -8,13 +8,14 @@
 // checks, a note and the `.flex.wrap` soft buttons. Our own controls (reading mode, speed) follow the sample's in the same field form.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { OglButton, OglCheck, OglField, OglFoot, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
+import { panelSettingsOffered, requestPanelSettings } from "@/components/editor/layout-prefs/panel-settings-request";
+import { requestToolbar } from "@/components/editor/commands/toolbar-request";
 import { PanelsDialog } from "../ogl-alati/PanelsDialog";
 import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
-import styles from "../reading-mode/reading-mode.module.css";
 import { emitStep, readingModeGroups } from "../reading-mode/reading-mode-model";
 import type { ReadAloudRate } from "../read-aloud/controller";
 import { readingSettingsHr as t } from "./messages.hr";
@@ -96,9 +97,10 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
   useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter)) setResetDone(false); }, [prefs, rate, typewriter]);
   const groups = readingModeGroups();
-  const spacing = (group: (typeof groups)[number]) => ["lineHeight", "paragraphBefore", "paragraphGap"].includes(group.field);
+  /** Another window takes over: this one closes first, so two never stand on top of each other. */
+  const leaveFor = (next: () => void) => { onClose(); setTimeout(next, 0); };
   const modeField = (group: (typeof groups)[number]): ReactNode => (
-    <Pick key={group.field} name={group.label} value={prefs[group.field]} options={group.options}
+    <Pick key={group.field} name={group.field === "lineHeight" ? t.lineHeight : group.label} value={prefs[group.field]} options={group.options}
       onChange={(value) => emitStep(group.field, value, (field, step) => store.set(field, step))} />
   );
   return (
@@ -114,14 +116,10 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
               onChange={(value) => { const theme = value === "dark" ? "dark" : "light"; if (view) view.onSheet(theme); else setSheetTheme(theme); }} />
             <Pick name={t.font.label} value={prefs.font} options={FONT_OPTIONS}
               onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
-            {groups.filter((g) => g.field === "width").map(modeField)}
-          </div>
-          <div className={styles.spacing}>
-            <OglNote>{t.spacing}</OglNote>
-            {groups.filter(spacing).map(modeField)}
+            {groups.filter((g) => g.field === "lineHeight").map(modeField)}
           </div>
           {view !== undefined && view.onZoomTo !== undefined ? (
-            <OglField name={t.view.size(view.zoomPercent)}>
+            <OglField name={<>{t.view.size}, <b>{view.zoomPercent} %</b></>}>
               <input type="range" min={85} max={170} step={5} value={view.zoomPercent} aria-label={t.view.sizeSlider}
                 onChange={(e) => view.onZoomTo?.(Number(e.currentTarget.value))} />
             </OglField>
@@ -136,14 +134,18 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
             onChange={(value) => { if (isStep("density", value)) store.set("density", value); }} />
           {view?.toggles.map((x) => <OglCheck key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
-          {groups.filter((g) => g.field === "letterSpacing").map(modeField)}
-          <Pick name={t.rate.label} value={String(rate)} options={RATE_OPTIONS}
-            onChange={(value) => { const step = chosenRate(value); if (step !== null) setReadAloudRate(step); }} />
-          <OglNote>{t.font.help}</OglNote>
-          <OglNote>{t.rate.note}</OglNote>
-          <OglNote>{t.intro}</OglNote>
+          <OglNote>{t.spacing}</OglNote>
+          {/* Ours, not in the sample: the other reading choices, in the sample's two columns. */}
+          <div className={oglStyles.grid2}>
+            {groups.filter((g) => g.field !== "lineHeight").map(modeField)}
+            <Pick name={t.rate.label} value={String(rate)} options={RATE_OPTIONS}
+              onChange={(value) => { const step = chosenRate(value); if (step !== null) setReadAloudRate(step); }} />
+          </div>
+          <OglNote>{t.own}</OglNote>
           <div className={`${oglStyles.flex} ${oglStyles.wrap}`}>
+            {view !== undefined ? <OglButton kind="soft" icon="LayoutGrid" onClick={() => leaveFor(() => { requestToolbar("customise"); })}>{t.customise}</OglButton> : null}
             <OglButton kind="soft" icon="PanelRight" onClick={() => setPanelsOpen(true)}>{oglAlatiHr.panels.menuEntry}</OglButton>
+            {panelSettingsOffered("left") ? <OglButton kind="soft" icon="ListTree" onClick={() => leaveFor(() => { requestPanelSettings("left"); })}>{t.rowParts}</OglButton> : null}
           </div>
           <p role="status">{resetDone ? t.resetDone : ""}</p>
           <OglFoot>

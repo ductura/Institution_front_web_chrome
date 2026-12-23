@@ -62,9 +62,8 @@ type Props = {
 };
 
 export function EditorHelpDialogs({ view, onClose, help, counts, notice, documentId, assignmentId }: Props) {
-  const close = <Button tone="quiet" onClick={onClose}>{t.close}</Button>;
   return <>
-    <Dialog open={view === "writing"} title={t.settingsTitle} actions={close} onClose={onClose}>
+    <Dialog sheet open={view === "writing"} title={t.settingsTitle} onClose={onClose}>
       <p className={styles.quiet}>{t.settingsIntro}</p>
       <div className={styles.levels}>
         {(Object.keys(t.levels) as Level[]).map((level) => (
@@ -80,7 +79,7 @@ export function EditorHelpDialogs({ view, onClose, help, counts, notice, documen
           hint={count ? `${hint}, ${t.inText.replace("{count}", String(count))}` : hint} />;
       })}
     </Dialog>
-    <Dialog open={view === "firstSentence" && Boolean(notice)} title={t.firstSentence} actions={close} onClose={onClose}>
+    <Dialog sheet open={view === "firstSentence" && Boolean(notice)} title={t.firstSentence} onClose={onClose}>
       {notice && <>
         <div className={styles.assignment}>
           <strong>{notice.course} / {notice.title}</strong>
@@ -92,7 +91,7 @@ export function EditorHelpDialogs({ view, onClose, help, counts, notice, documen
         {notice.instructions}
       </>}
     </Dialog>
-    <Dialog open={view === "recorded"} title={t.recorded} actions={close} onClose={onClose}>
+    <Dialog sheet open={view === "recorded"} title={t.recorded} onClose={onClose}>
       <WhatIsRecorded documentId={documentId} assignmentId={assignmentId} />
     </Dialog>
   </>;
