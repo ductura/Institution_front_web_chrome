@@ -65,11 +65,13 @@ for (const { unit, last, ...faculty } of FACULTIES) test(`FAK-20: the title page
 test("FAK-21: a phone opens the readable sheet without the title page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openWork(page, FACULTIES[1]);
-  await expect(page.locator("[data-paged-cover]")).toHaveCount(0);
+  await expect(page.locator("main > .sheet")).toHaveAttribute("data-pages", "paper");
+  await expect(page.getByRole("region", { name: "Naslovnica" })).toHaveCount(0);
 });
 
 for (const [choice, name] of [["0", "one piece"], ["2", "the plain sheet"]] as const) test(`FAK-21: the person's own choice of ${name} stays`, async ({ page }) => {
   await page.addInitScript((value) => localStorage.setItem("ductura:editor:paged", value), choice);
   await openWork(page, FACULTIES[1]);
-  await expect(page.locator("[data-paged-cover]")).toHaveCount(0);
+  if (choice === "2") await expect(page.locator("main > .sheet")).toHaveAttribute("data-pages", "paper");
+  await expect(page.getByRole("region", { name: "Naslovnica" })).toHaveCount(0);
 });
