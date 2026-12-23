@@ -93,7 +93,7 @@
     "datoteka": "packages/app/src/host/editor/rules/profiles.ts",
     "broj": 13,
     "zadatak": "FAK-3",
-    "razlog": "Izmišljeni fakulteti u „Zahtjevi rada”; brišu se kad pravila dođu iz važećeg profila (FAK-3-SRV)."
+    "razlog": "Ogledni fakulteti u „Zahtjevi rada”; brišu se kad pravila dođu iz važećeg profila (FAK-3-SRV)."
   },
   {
     "datoteka": "packages/app/src/host/editor/sources-mention/CitationLabels.tsx",
