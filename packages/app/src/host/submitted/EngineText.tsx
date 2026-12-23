@@ -5,7 +5,7 @@ import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReadOnlySheetText } from "../editor/readonly/ReadOnlySheetText";
 import type { BlockLook } from "./work-text";
 
-export type EngineFill = (holder: HTMLElement, id: string) => void;
+type EngineFill = (holder: HTMLElement, id: string) => void;
 
 /** Copies one block of our engine's drawing into the reader; what is not the author's text (a citation, a footnote mark) is `data-atom`. */
 export function fillFrom(engine: HTMLElement | null, holder: HTMLElement, id: string, look: BlockLook | undefined, text: string) {
