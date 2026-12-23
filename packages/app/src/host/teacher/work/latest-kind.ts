@@ -6,7 +6,7 @@ export type LatestKind = Awaited<ReturnType<typeof readLatestKind>>;
 /** One consistent list and its newest revision for detecting sheets and slides only. */
 export async function readLatestKind(documentId: string, call = createApi()) {
   try {
-    const list = await askWorkVersions(call, documentId);
+    const list = await askWorkVersions(documentId, call);
     if (!list.ok) return { kind: "failed", status: list.status } as const;
     const { versions, nextBeforeRevision } = list.body;
     const latest = versions.reduce<number | null>((max, v) => max === null || v.revision > max ? v.revision : max, null);

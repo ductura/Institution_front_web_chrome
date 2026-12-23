@@ -9,7 +9,7 @@ export type WorkVersionsAnswer = ApiResult<"work.versions-second.get">;
  * asked first, so students, works without hidden names and older servers get exactly the answer they always
  * had; a refusal of the second route is the refusal of the list.
  */
-export async function askWorkVersions(api: Api, documentId: string): Promise<WorkVersionsAnswer> {
+export async function askWorkVersions(documentId: string, api: Api): Promise<WorkVersionsAnswer> {
   const input = { params: { documentId }, query: {}, body: undefined };
   const first = await api("work.versions.get", input);
   return first.ok || first.status !== 503 ? first : api("work.versions-second.get", input);

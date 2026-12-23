@@ -20,7 +20,7 @@ const refused = (status: number) => Response.json({ error: "unavailable" }, { st
 describe("versions of a work", () => {
   it("takes the first answer, so a student and a work without hidden names see what they always saw", async () => {
     const { api, paths } = server(Response.json(known));
-    expect(await askWorkVersions(api, "rad-1")).toMatchObject({ ok: true, body: known });
+    expect(await askWorkVersions("rad-1", api)).toMatchObject({ ok: true, body: known });
     expect(paths()).toEqual(["/api/v1/works/rad-1/versions"]);
   });
   it("asks the second route only after 503, and keeps the withheld time empty", async () => {
@@ -33,7 +33,7 @@ describe("versions of a work", () => {
   });
   it.each([401, 403, 404])("never asks a second time after %i", async (status) => {
     const { api, paths } = server(refused(status));
-    expect(await askWorkVersions(api, "rad-1")).toMatchObject({ ok: false, status });
+    expect(await askWorkVersions("rad-1", api)).toMatchObject({ ok: false, status });
     expect(paths()).toHaveLength(1);
   });
   it.each([[401, "signedOut"], [404, "unavailable"], [503, "unavailable"]])("a refusal %i of the second route is %s, never an empty list", async (status, kind) => {

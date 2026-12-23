@@ -67,7 +67,7 @@ export async function readConsultationList(documentId: string, options?: ApiOpti
 export async function readConsultationVersions(documentId: string, beforeRevision: number | null, options: ApiOptions = {}) {
   if (beforeRevision !== null && (!Number.isSafeInteger(beforeRevision) || beforeRevision < 2)) return null;
   const transport = options.fetchImpl ?? browserTransport;
-  const answer = await readBody(() => askWorkVersions(createApi({
+  const answer = await readBody(() => askWorkVersions(documentId, createApi({
     ...options,
     // The temporary contract bridge cannot serialise query parameters yet.
     // Attach the checked cursor to this route until the published client carries it.
@@ -76,7 +76,7 @@ export async function readConsultationVersions(documentId: string, beforeRevisio
       if (beforeRevision !== null) url.searchParams.set("beforeRevision", String(beforeRevision));
       return transport(url, init);
     },
-  }), documentId));
+  })));
   if (answer?.nextBeforeRevision != null && beforeRevision !== null && answer.nextBeforeRevision >= beforeRevision) {
     return null;
   }

@@ -26,7 +26,7 @@ export type CompareResult = { kind: "ready"; blocks: TimeMachineBlock[] } | { ki
 
 export async function readTimeMachineVersions(documentId: string, api = createApi()): Promise<VersionsResult> {
   try {
-    const result = await askWorkVersions(api, documentId);
+    const result = await askWorkVersions(documentId, api);
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
     if (result.body.versions.some((v) => "restoredFromRevision" in v &&
         (typeof v.restoredFromRevision !== "number" || !Number.isSafeInteger(v.restoredFromRevision) ||
