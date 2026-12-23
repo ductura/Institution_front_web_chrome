@@ -1043,7 +1043,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         {editor && <SectionPreview key={workPartsKey} editor={editor} />}
       </PageFormatDialog>}
       <ExportTocDialog editor={editor as unknown as TocEditor | null} />
-      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} />
+      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId}
+        titlePageTemplateId={formatRules === null ? undefined : formatRules.kind === "ready" ? formatRules.faculty?.titlePageTemplateId ?? null : null} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
         shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),

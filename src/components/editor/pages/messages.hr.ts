@@ -47,7 +47,6 @@ export const pagesMessages = {
   date: "Mjesec i godina",
   dateHint: "Prazno znači tekući mjesec",
   coverRules: "Što o naslovnici kažu pravila",
-  coverRuleIs: "Pravilo fakulteta:",
   coverGeneral:"Naslovnica je složena po općem obrascu. Usporedite je sa službenim predloškom fakulteta.",
   cancel: "Odustani",
   saveCover: "Spremi",
