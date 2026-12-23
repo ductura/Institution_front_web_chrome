@@ -44,7 +44,7 @@ import { askPrintPreview } from "../print-export/print-event";
 import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
-import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { BLOCK_ACTIONS, requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
 import { requestCleanToggle } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
 import { addonsMessages } from "../addons/messages.hr";
 import { dictationRunning } from "../addons/dictation/running";
@@ -120,8 +120,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
-    action("moveParagraphUp", text.moveParagraphUp, later(edit(() => { requestSelectionAction("moveParagraphUp"); })), undefined, !state.editable),
-    action("moveParagraphDown", text.moveParagraphDown, later(edit(() => { requestSelectionAction("moveParagraphDown"); })), undefined, !state.editable),
+    ...BLOCK_ACTIONS.map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.blockHint, !state.editable)),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
