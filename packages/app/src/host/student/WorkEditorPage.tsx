@@ -287,7 +287,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
-            <SubmittedOrigin assignmentId={assignmentId} documentId={documentId} replayHref={replayPage} factsHref={replayLink(replayPage, "submitted")} />
+            <SubmittedOrigin documentId={documentId} submittedAt={after.submitted.at} replayHref={replayLink(replayPage, "submitted")} />
             <DirectEditSettingHost documentId={documentId} here={here} submitted /></>} /> });
       };
       if (frame.view === "draft" && kind === "text" && !spreadsheet && returned !== null) return showSubmitted(returned);

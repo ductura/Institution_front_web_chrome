@@ -115,6 +115,12 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
   return body.receipt.payload.submissionId as string;
 }
 
+/** A returned work first shows what the teacher asked for; the student goes on to the editor from there. */
+async function continueWriting(page: Page) {
+  await page.locator('#mast').getByRole('button', { name: 'Nastavi pisati' }).click({ timeout: 30_000 });
+  await page.getByRole('dialog').getByRole('button', { name: 'Otvori editor' }).click();
+}
+
 // The return of a whole submission and a decision on its plan item are separate server operations.
 test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
   test.setTimeout(150_000);
@@ -191,6 +197,8 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     expect(await returned.json()).toMatchObject({ state: 'returned_for_revision', comment: expect.stringContaining(comment) });
 
     await student.goto(path);
+    await expect(student.getByRole('complementary', { name: 'Pregled predanog rada' }).getByRole('heading', { name: 'Zatražena je dorada' })).toBeVisible({ timeout: 30_000 });
+    await continueWriting(student);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText(original, { timeout: 30_000 });
     const second = await save(student, ' Voda dotječe s krova.');
     expect(second.documentId).toBe(first.documentId);
@@ -222,7 +230,8 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await student.keyboard.press('Escape');
     await student.setViewportSize({ width: 390, height: 844 });
     await student.goto(path);
-    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.');
+    await continueWriting(student);
+    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.', { timeout: 30_000 });
     const secondId = await submit(student, assignmentId, second, 'stale');
     expect(secondId).not.toBe(firstId);
 

@@ -22,6 +22,7 @@ import { LoadingCard } from "../../work/frame";
 import { receiptPdf } from "../receipt/pdf";
 import { readSubmittedBlocks, SubmittedWork } from "../SubmittedWork";
 import type { SubmittedBlock } from "../submitted-text";
+import styles from "./beside.module.css";
 import { readerDataOf, studentScreenOf, type Byline, type Texts } from "./data";
 import { readAfterSubmission, type AfterSubmission } from "./read";
 import { studentParts } from "./student-parts";
@@ -156,8 +157,8 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
           showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} />
       </div>
       {texts.has(submitted.revision) ? <SubmittedView key={`${submitted.submissionId} ${work.standing}`} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
-      {place && createPortal(<button type="button" className="fr-option" onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
-      <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? props.more : null}</Dialog>
+      {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
+      <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>
   );
