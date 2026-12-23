@@ -4,6 +4,8 @@
 // Nothing is kept until confirmVersion.
 import type { ApiResult } from "@/client/api";
 import { isFileRef, type CloudProvider } from "../../../../../../src/client/cloud-import";
+import { answerWithKey } from "../actions/request-key";
+import { writeOutcome } from "../actions/write-outcome";
 import type { Call, PreviewBlock, VersionPreview } from "./port";
 
 type Ok<Id extends Parameters<Call>[0]> = Extract<ApiResult<Id>, { ok: true }>["body"];
@@ -15,7 +17,8 @@ export type CloudFailure = "notAllowed" | "signedOut" | "disabled" | "notConnect
 export type CloudStagePreview = VersionPreview & { readonly provider: CloudProvider; readonly providerSavedAt: string };
 export type CloudStageResult =
   | { readonly kind: "previews"; readonly previews: readonly CloudStagePreview[] }
-  | { readonly kind: "empty" | CloudFailure };
+  /** "unknown": the answer was lost, so the server may have read the versions; the same choice goes again with the same key. */
+  | { readonly kind: "empty" | "unknown" | CloudFailure };
 export type CloudSource = { readonly provider: CloudProvider; readonly providerSavedAt: string };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -39,14 +42,19 @@ export async function previewCloudStage(
 ): Promise<CloudStageResult> {
   if (!isFileRef(fileRef) || versionIds.length === 0 || versionIds.length > CLOUD_MAX_VERSIONS) return { kind: "invalid" };
   try {
-    const result = await call("work.cloud-imports.milestone-versions.post", {
-      params: { documentId, provider, milestoneId }, query: undefined, body: { fileRef, versionIds: [...versionIds] },
-    });
-    if (!result.ok) return { kind: failure(result) };
-    if (result.body.versions.length !== versionIds.length) return { kind: "unavailable" };
+    const content = { fileRef, versionIds: [...versionIds] };
+    const result = await answerWithKey(`work.cloud-imports.milestone-versions.post:${documentId}:${provider}:${milestoneId}`, content, (requestKey) =>
+      call("work.cloud-imports.milestone-versions.post", { params: { documentId, provider, milestoneId }, query: undefined, body: { ...content, requestKey } }),
+    { expected: ({ body }) => body.versions.length === versionIds.length
+      && body.versions.every((version) => same(version.milestoneId, milestoneId) && version.provider === provider) });
+    if (!result.ok) {
+      const kind = failure(result);
+      return { kind: kind === "unavailable" && writeOutcome(result).kind === "unconfirmed" ? "unknown" : kind };
+    }
+    if (result.body.versions.length !== versionIds.length) return { kind: "unknown" };
     const previews: CloudStagePreview[] = [];
     for (const body of result.body.versions) {
-      if (!same(body.milestoneId, milestoneId) || body.provider !== provider) return { kind: "unavailable" };
+      if (!same(body.milestoneId, milestoneId) || body.provider !== provider) return { kind: "unknown" };
       const blocks: PreviewBlock[] = body.content.nodes
         .map((node) => ({ heading: node.type === "heading", text: textOf(node) }))
         .filter((block) => block.text.trim() !== "");
@@ -58,7 +66,7 @@ export async function previewCloudStage(
     }
     return { kind: "previews", previews };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unknown" };
   }
 }
 

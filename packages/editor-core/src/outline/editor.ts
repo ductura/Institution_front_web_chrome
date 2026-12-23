@@ -13,6 +13,7 @@ import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { blockPosition, numberedHeadings } from "../editor/chapter-numbers";
+import { asMovedText } from "../editor/moved-text";
 import { currentHeading } from "../editor/outline";
 import { changesPlainTextOnly } from "../editor/text-only-edit";
 
@@ -138,7 +139,8 @@ function dispatchChapterMove(editor: Editor, direction: MoveDirection, key?: str
   const blockPos = (i: number) => (i < doc.childCount ? offsetOf(doc, i) : doc.content.size);
   const nodes: PmNode[] = [];
   for (let i = plan.chapterFrom; i < plan.chapterTo; i += 1) nodes.push(doc.child(i));
-  const cut = state.tr.delete(blockPos(plan.chapterFrom), blockPos(plan.chapterTo));
+  const [from, to] = [blockPos(plan.chapterFrom), blockPos(plan.chapterTo)];
+  const cut = state.tr.delete(from, to);
   const target = cut.mapping.map(blockPos(plan.insertAt));
   editor.view.dispatch(cut);
   // The identity plugin may append a fix after the cut; its steps only set ids
@@ -148,7 +150,7 @@ function dispatchChapterMove(editor: Editor, direction: MoveDirection, key?: str
   insert.setSelection(TextSelection.near(insert.doc.resolve(at + 1)));
   // One undo step for the cut and the insert (prosemirror-history merges an appended transaction).
   insert.setMeta("appendedTransaction", cut);
-  editor.view.dispatch(insert.scrollIntoView());
+  editor.view.dispatch(asMovedText(insert, [{ from, to, at }], cut).scrollIntoView());
   return true;
 }
 

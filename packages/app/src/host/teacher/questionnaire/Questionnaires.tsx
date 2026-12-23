@@ -10,6 +10,7 @@ import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { courseSlot } from "../../student/home/desk";
 import { leafOf } from "../../student/home/taskCard";
 import { LoadAlert } from "../../states/States";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { exportPath } from "../questionnaire-export/model";
 import { questionnairePort, type Failure, type QuestionnairePort } from "./port";
 import {
@@ -224,7 +225,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       const result = id === null ? await port.create(courseId, checked.value) : await port.change(id, checked.value);
       if (result.kind !== "ready") {
         if (result.kind === "signedOut") onSignedOut();
-        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : result.kind === "unconfirmed" ? text.unconfirmed : text.saveUnavailable });
+        setFeedback({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.saveInvalid : result.kind === "notFound" ? text.notFound : result.kind === "signedOut" ? text.signedOut : result.kind === "unconfirmed" ? (id === null ? text.saveUnconfirmed : text.unconfirmed) : text.saveUnavailable });
         return;
       }
       setMode({ kind: "list" });
@@ -248,6 +249,8 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
     await run(async () => {
       const result = await port.addSheet(questionnaire.id, answers);
       if (result.kind === "ready") { setSheetNotice({ error: false, label: text.manualSaved }); setSheetRound((n) => n + 1); void reload(); }
+      // It may have been written: the form keeps the answers and the list shows the server's count.
+      else if (result.kind === "unknown") { setSheetNotice({ error: true, label: result.why === undefined ? text.manualUnknown : actionsHr.afterUnknown[result.why] }); void reload(); }
       else {
         if (result.kind === "signedOut") onSignedOut();
         setSheetNotice({ error: true, label: result.kind === "invalid" || result.kind === "conflict" ? text.manualConflict : failureText(result.kind) });

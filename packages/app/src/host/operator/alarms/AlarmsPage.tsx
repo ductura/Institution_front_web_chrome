@@ -8,7 +8,7 @@ import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import { useActionList } from "../../shared/actions/action-list";
 import { ActionResult, ConfirmAction } from "../../shared/actions/ActionResult";
-import type { Refusal, WriteOutcome } from "../../shared/actions/write-outcome";
+import type { Refusal } from "../../shared/actions/write-outcome";
 import pageStyles from "../operator-page.module.css";
 import { SYSTEM_HEALTH } from "../paths";
 import styles from "./alarms.module.css";
@@ -19,7 +19,7 @@ import { checkForm, isEmpty, journalOf, openIncidentOf, sortAlarms, sortIncident
 const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
 const when = (iso: string) => stamp.format(new Date(iso));
 
-type Form = { mode: "open"; alarmId: string } | { mode: "update"; incident: Incident };
+type Form = { mode: "open"; alarmId: string } | { mode: "update"; incident: Incident; entries: number };
 const refused = ({ status }: Refusal) => (status === 422 ? t.status.invalid : undefined);
 // An alarm has two separate actions, so each is settled under its own key.
 const acknowledged = (alarmId: string) => `acknowledged:${alarmId}`;
@@ -111,7 +111,7 @@ function Board({ data, busy, isSettled, onAcknowledge, setForm }: { data: Alarms
       <Card title={t.incidents.title} level={2} empty={data.incidents.length === 0 ? t.incidents.empty : undefined}>
         {data.incidents.length > 0 ? (
           <ul className={styles.list} aria-label={t.incidents.list} data-e2="incidents">
-            {sortIncidents(data.incidents).map((i) => <IncidentItem key={i.incidentId} incident={i} data={data} busy={busy} onUpdate={() => setForm({ mode: "update", incident: i })} />)}
+            {sortIncidents(data.incidents).map((i) => <IncidentItem key={i.incidentId} incident={i} data={data} busy={busy} onUpdate={() => setForm({ mode: "update", incident: i, entries: journalOf(i.incidentId, data.journal).length })} />)}
           </ul>
         ) : null}
       </Card>
@@ -132,7 +132,12 @@ export default function AlarmsPage() {
   const [asking, setAsking] = useState<Alarm | null>(null);
   const [settled, setSettled] = useState<readonly string[]>([]);
   // What was already done is not offered again until the list shows it.
-  const isSettled = (key: string) => settled.includes(key) && (refreshing || (list.kind === "ok" && list.stale));
+  const behind = refreshing || (list.kind === "ok" && list.stale);
+  const isSettled = (key: string) => settled.includes(key) && behind;
+  // The incidents exactly as the server answered them, on screen until the list is read again.
+  const [stored, setStored] = useState<readonly Incident[]>([]);
+  const withStored = (data: AlarmsData): AlarmsData => !behind || stored.length === 0 ? data
+    : { ...data, incidents: [...data.incidents.filter((i) => !stored.some((s) => s.incidentId === i.incidentId)), ...stored] };
 
   /** The confirmation is for every operator, so it is asked for first; a refusal stays in the dialog. */
   const acknowledge = async () => {
@@ -146,16 +151,18 @@ export default function AlarmsPage() {
     return out;
   };
   /** The note stays in the form until the server confirmed it. */
-  const save = async (write: () => Promise<WriteOutcome>, done: string, settles?: string) => {
+  const save = async (write: () => ReturnType<typeof openIncident | typeof updateIncident>, done: string, settles?: string) => {
     const out = await actions.act(write, { done, refused });
     if (out?.kind !== "done") return;
+    const incident = out.result.body;
+    setStored((all) => [...all.filter((i) => i.incidentId !== incident.incidentId), incident]);
     if (settles !== undefined) setSettled((keys) => [...keys, settles]);
     setForm(null);
   };
   const submit = (state: IncidentState, note: string, publicMessage: string) => {
     if (form === null) return;
     if (form.mode === "open") void save(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened, opened(form.alarmId));
-    else void save(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated);
+    else void save(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage, seen: { state: form.incident.state, updatedAt: form.incident.updatedAt, entries: form.entries } }), t.status.incidentUpdated);
   };
 
   return (
@@ -175,7 +182,7 @@ export default function AlarmsPage() {
           <>
             {isEmpty(list.value) && <p role="status" className={styles.line}>{t.open.empty}</p>}
             {form !== null && <IncidentForm key={form.mode === "open" ? form.alarmId : form.incident.incidentId} form={form} busy={busy} onSubmit={submit} onCancel={() => setForm(null)} />}
-            <Board data={list.value} busy={busy} isSettled={isSettled} onAcknowledge={(alarm) => { actions.clear(); setAsking(alarm); }} setForm={setForm} />
+            <Board data={withStored(list.value)} busy={busy} isSettled={isSettled} onAcknowledge={(alarm) => { actions.clear(); setAsking(alarm); }} setForm={setForm} />
           </>
         )}
         <ConfirmAction actions={actions} open={asking !== null} title={t.alarm.confirmTitle} confirmLabel={t.alarm.confirmConfirm} onConfirm={acknowledge} refused={refused} onClose={() => setAsking(null)}>

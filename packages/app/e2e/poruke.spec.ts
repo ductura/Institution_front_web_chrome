@@ -96,7 +96,7 @@ test("the bell's new message opens the conversation, which is read and answered 
   await expect(log.getByRole("listitem").last()).toContainText("Vi");
   await expect(log.getByRole("listitem").last()).toContainText("Stigne, šaljem u četvrtak.\nLijep pozdrav");
   const sent = writes.filter((w) => w.startsWith(`POST /api/v1/conversations/${C1}/messages `)).map((w) => JSON.parse(w.slice(w.indexOf("{"))) as unknown);
-  expect(sent).toEqual([{ body: "Stigne, šaljem u četvrtak.\nLijep pozdrav" }]);
+  expect(sent).toEqual([{ body: "Stigne, šaljem u četvrtak.\nLijep pozdrav", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
 
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations.filter((v) => BLOCKING.includes(v.impact ?? ""))).toEqual([]);
@@ -128,7 +128,7 @@ test("a new conversation starts from the keyboard with a person of the instituti
   await page.getByRole("button", { name: "Započni razgovor" }).press("Enter");
   await expect(page).toHaveURL(new RegExp(`/aplikacija/poruke/${C2}$`));
   const starts = writes.filter((w) => w.startsWith("POST /api/v1/conversations ")).map((w) => JSON.parse(w.slice("POST /api/v1/conversations ".length)) as unknown);
-  expect(starts).toEqual([{ participantIds: [BORNA], body: "Dobar dan, mogu li doći na konzultacije?" }]);
+  expect(starts).toEqual([{ participantIds: [BORNA], body: "Dobar dan, mogu li doći na konzultacije?", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
 });
 
 test("someone else's conversation says so and offers nothing to write", async ({ page }) => {

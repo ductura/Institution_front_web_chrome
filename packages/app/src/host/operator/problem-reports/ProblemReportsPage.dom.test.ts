@@ -147,6 +147,27 @@ describe("Prijave problema: pretinac operatera", () => {
     expect(rows()).toBe(3);
   });
 
+  it("nepoznat ishod eskalacije ne tvrdi da incident nije otvoren", async () => {
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 500 }));
+    await mount();
+    await escalate();
+    expect(text()).toContain("Nije potvrđeno je li incident");
+    expect(text()).not.toContain("nije otvoren");
+    expect(text()).not.toContain("je eskalirana");
+  });
+
+  it("odbijanje nakon izgubljenog odgovora ne tvrdi da incident nije otvoren", async () => {
+    const lone = { truncated: false, reports: [report(4, "technical", "received")] };
+    let writes = 0;
+    stub((key) => key.startsWith("GET") ? Response.json(lone) : new Response("{}", { status: ++writes === 1 ? 503 : 422 }));
+    await mount();
+    await escalate();
+    await escalate();
+    expect(writes).toBe(2);
+    expect(text()).toContain(actionsHr.afterUnknown.other);
+    expect(text()).not.toContain("nije otvoren");
+  });
+
   it("promjena stanja pokazuje novo stanje tek nakon odgovora", async () => {
     let written = false;
     stub((key) => {
@@ -196,7 +217,9 @@ describe("Prijave problema: pretinac operatera", () => {
   });
 
   it("403 zbog drugog koraka ne govori da nema prava, ni za promjenu ni za eskalaciju", async () => {
-    stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({ error: "forbidden", reason: "second_factor_required" }, { status: 403 }));
+    // A report of its own: no other test left an escalation of it unknown.
+    const own = { truncated: false, reports: [report(5, "technical", "received")] };
+    stub((key) => key.startsWith("GET") ? Response.json(own) : Response.json({ error: "forbidden", reason: "second_factor_required" }, { status: 403 }));
     await mount();
     await click(t.markResolved);
     expect(text()).toContain(actionsHr.refused.secondFactor);

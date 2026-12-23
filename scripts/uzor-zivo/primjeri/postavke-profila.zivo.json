@@ -1,0 +1,14 @@
+{
+  "ime": "student: postavke profila",
+  "uloga": "student",
+  "putanja": "/profil",
+  "radnje": [
+    {
+      "ime": "prvi dan tjedna",
+      "pripremi": [{ "odaberi": "combobox:Prvi dan tjedna", "vrijednost": "Ponedjeljak" }],
+      "koraci": [{ "odaberi": "combobox:Prvi dan tjedna", "vrijednost": "Nedjelja" }],
+      "zahtjev": "PATCH /api/v1/settings/personal",
+      "trajno": { "kontrola": "combobox:Prvi dan tjedna", "vrijednost": "Nedjelja" }
+    }
+  ]
+}
