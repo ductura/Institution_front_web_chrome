@@ -71,6 +71,9 @@ export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: nu
     if (/pdf/.test(r.request().url())) seen.receiptPdf += 1;
     return r.fulfill(unavailable);
   });
+  await page.route(`${student}/submission-history-v2`, (r) => r.fulfill({ json: vector("teacher.submission-history-second.get", "withheld") }));
+  await page.route(`${assignment}/merlin/roster`, (r) => r.fulfill(unavailable));
+  await page.route(`${assignment}/merlin/roster-v2`, (r) => r.fulfill({ json: vector("teacher.merlin-roster-second.get", "withheld") }));
   await page.route(`${student}/submission-v2`, (r) => r.fulfill({ json: { ...vector("teacher.submission-receipt-second.get", "zadrzano"), revision: 3 } }));
   await page.route(`${student}/declaration-v4`, (r) => r.fulfill({ json: declaration }));
   await page.route(`**/api/v1/teacher/works/${DOCUMENT}`, (r) => r.fulfill({ json: {

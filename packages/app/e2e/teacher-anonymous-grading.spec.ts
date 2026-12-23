@@ -5,8 +5,10 @@ import { ASSIGNMENT, DOCUMENT, NAMES, withheldWork } from "./fixtures/withheld-w
 import { axe, setTheme } from "./a11y/check";
 import { aiDeclarationMessages as declaration } from "../src/host/teacher/ai-declaration/messages.hr";
 import { anonymousGradingMessages as grading } from "../src/host/teacher/anonymous-grading/messages.hr";
+import { merlinMessages as merlin } from "../src/host/teacher/merlin/messages.hr";
 import { n07Messages as receipt } from "../src/host/teacher/n07/messages.hr";
 import { eventLogMessages as log } from "../src/host/teacher/review/event-log/messages.hr";
+import { historyText as history } from "../src/host/teacher/submissions/history/messages.hr";
 
 const submissions = `/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`;
 const work = `/aplikacija/nastavnik/rad/${DOCUMENT}`;
@@ -68,4 +70,19 @@ test("the review opens for such a work, with its declaration and its event log",
   await expect(events).toHaveAttribute("data-signature", "withheld");
   await expect(events).toContainText(log.signatureWithheld);
   await axe(page, info, "anonimno-zapisnik");
+});
+
+test("the submission history lists its entries without a time, and the Merlin page says that the file holds no names", async ({ page }, info) => {
+  await withheldWork(page);
+  await page.goto(submissions);
+  await page.getByRole("button", { name: /^Povijest predaja: / }).first().click();
+  const entries = page.getByRole("list", { name: history.caption }).locator("li[data-event]");
+  await expect(entries.first()).toBeVisible();
+  for (const entry of await entries.all()) await expect(entry).not.toContainText(/20\d\d/);
+  await expect(page.getByText(history.withheldNote)).toBeVisible();
+  await axe(page, info, "anonimno-povijest");
+  await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/merlin`);
+  await expect(page.getByTestId("merlin-personal-data")).toHaveText(merlin.noPersonalData);
+  await expect(page.getByText(merlin.submittedNoTime, { exact: true }).first()).toBeVisible();
+  await axe(page, info, "anonimno-merlin");
 });
