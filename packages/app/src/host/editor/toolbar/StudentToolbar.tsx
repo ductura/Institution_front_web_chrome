@@ -66,7 +66,7 @@ import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
-import { keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
+import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
 import { LektaDialog } from "../lekta/LektaDialog";
 import { PagedSheet } from "../paged/PagedSheet";
 import { useLastEdit } from "../writing-view/last-edit";
@@ -472,12 +472,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
-  // ED-PAPIR-WORD: the A4 page as in Word is the default and what pages come back to.
+  // FAK-21: pages with the title page are the default and what pages come back to.
   const [pageView, setPageView] = useState<PageView>("paper");
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
   const writingView = useWritingView(editor, paged);
-  const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
+  const togglePages = () => { keepPageView(paged ? "continuous" : DEFAULT_PAGE_VIEW); toast(paged ? pagedHr.off : pagedHr.printOn); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
