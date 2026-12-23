@@ -1,5 +1,5 @@
 import { Editor } from "@tiptap/core";
-import { undo } from "@tiptap/pm/history";
+import { undo, undoDepth } from "@tiptap/pm/history";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
@@ -144,8 +144,8 @@ describe("OriginReporter (PM1-R01)", () => {
     const s = sheet();
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
-    reporter.note(s.insertAt(s.endOf(A), " Tipkano 😊"), "editor");
-    reporter.note(s.insertAt(s.endOf(A), " Zalijepljeno"), "paste");
+    reporter.note(s.insertAt(s.endOf(A), " Tipkano 😊"), "editor", undoDepth(s.state()));
+    reporter.note(s.insertAt(s.endOf(A), " Zalijepljeno"), "paste", undoDepth(s.state()));
     await reporter.confirmed(5, s.confirmedDoc());
     expect(record).toHaveBeenCalledTimes(1);
     const typedEnd = points(TEXT_A) + points(" Tipkano 😊");
@@ -159,8 +159,8 @@ describe("OriginReporter (PM1-R01)", () => {
     const s = sheet();
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
-    reporter.note(s.insertAt(s.endOf(B), " ZZ"), "paste");
-    reporter.note(s.insertAt(s.endOf(B) - points(TEXT_B) - 3, "Novo "), "editor");
+    reporter.note(s.insertAt(s.endOf(B), " ZZ"), "paste", undoDepth(s.state()));
+    reporter.note(s.insertAt(s.endOf(B) - points(TEXT_B) - 3, "Novo "), "editor", undoDepth(s.state()));
     await reporter.confirmed(2, s.confirmedDoc());
     expect(record.mock.calls[0]![2]).toEqual([
       { blockId: B, start: 0, end: 5, kind: "typed" },
@@ -173,8 +173,8 @@ describe("OriginReporter (PM1-R01)", () => {
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
     const start = s.endOf(A);
-    reporter.note(s.insertAt(start, "abcdef"), "paste");
-    reporter.note(s.change((current) => asFindReplace(current.tr.insertText("XY", start + 3))), "unattributed");
+    reporter.note(s.insertAt(start, "abcdef"), "paste", undoDepth(s.state()));
+    reporter.note(s.change((current) => asFindReplace(current.tr.insertText("XY", start + 3))), "unattributed", undoDepth(s.state()));
     await reporter.confirmed(3, s.confirmedDoc());
     const base = points(TEXT_A);
     expect(record.mock.calls[0]![2]).toEqual([
@@ -188,9 +188,9 @@ describe("OriginReporter (PM1-R01)", () => {
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
     const start = s.endOf(A);
-    reporter.note(s.insertAt(start, " Tipkano"), "editor");
-    reporter.note(s.insertAt(start + 8, " Umetnuto"), "unattributed");
-    reporter.note(s.insertAt(s.endOf(B), " Bez tipke"), "keyless-input");
+    reporter.note(s.insertAt(start, " Tipkano"), "editor", undoDepth(s.state()));
+    reporter.note(s.insertAt(start + 8, " Umetnuto"), "unattributed", undoDepth(s.state()));
+    reporter.note(s.insertAt(s.endOf(B), " Bez tipke"), "keyless-input", undoDepth(s.state()));
     await reporter.confirmed(3, s.confirmedDoc());
     const base = points(TEXT_A);
     expect(record.mock.calls[0]![2]).toEqual([
@@ -205,8 +205,8 @@ describe("OriginReporter (PM1-R01)", () => {
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
     const start = s.endOf(A);
-    reporter.note(s.insertAt(start, "abcd"), "paste");
-    reporter.note(s.change((current) => current.tr.setSelection(TextSelection.create(current.doc, start, start + 4)).insertText("q")), "editor");
+    reporter.note(s.insertAt(start, "abcd"), "paste", undoDepth(s.state()));
+    reporter.note(s.change((current) => current.tr.setSelection(TextSelection.create(current.doc, start, start + 4)).insertText("q")), "editor", undoDepth(s.state()));
     await reporter.confirmed(4, s.confirmedDoc());
     expect(record.mock.calls[0]![2]).toEqual([{ blockId: A, start: points(TEXT_A), end: points(TEXT_A) + 1, kind: "typed" }]);
   });
@@ -215,10 +215,10 @@ describe("OriginReporter (PM1-R01)", () => {
     const s = sheet();
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
-    reporter.note(s.insertAt(s.endOf(A), " jedan"), "editor");
-    reporter.note(s.insertAt(s.endOf(B), " dva"), "paste");
+    reporter.note(s.insertAt(s.endOf(A), " jedan"), "editor", undoDepth(s.state()));
+    reporter.note(s.insertAt(s.endOf(B), " dva"), "paste", undoDepth(s.state()));
     const confirmed = s.confirmedDoc();
-    reporter.note(s.insertAt(s.endOf(A), " poslije"), "editor");
+    reporter.note(s.insertAt(s.endOf(A), " poslije"), "editor", undoDepth(s.state()));
     await reporter.confirmed(6, confirmed);
     expect(record.mock.calls[0]![2]).toEqual([{ blockId: B, start: points(TEXT_B), end: points(TEXT_B) + 4, kind: "pasted_unknown" }]);
   });
@@ -229,8 +229,8 @@ describe("OriginReporter (PM1-R01)", () => {
     const reporter = new OriginReporter(port, DOCUMENT);
     const split = s.change((current) => current.tr.split(s.endOf(B)));
     expect(split.length).toBeGreaterThan(1); // the identity plugin appended the new block's id
-    reporter.note(split, "editor");
-    reporter.note(s.insertAt(s.endOf(B) + 2, "Nov odlomak"), "editor");
+    reporter.note(split, "editor", undoDepth(s.state()));
+    reporter.note(s.insertAt(s.endOf(B) + 2, "Nov odlomak"), "editor", undoDepth(s.state()));
     await reporter.confirmed(7, s.confirmedDoc());
     const segments = record.mock.calls[0]![2];
     expect(segments).toHaveLength(1);
@@ -245,7 +245,7 @@ describe("OriginReporter (PM1-R01)", () => {
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
     await expect(reporter.confirmed(1, s.confirmedDoc())).resolves.toBeNull();
-    reporter.note(s.insertAt(s.endOf(A), "x"), "editor");
+    reporter.note(s.insertAt(s.endOf(A), "x"), "editor", undoDepth(s.state()));
     await reporter.confirmed(4, s.confirmedDoc());
     await expect(reporter.confirmed(4, s.confirmedDoc())).resolves.toBeNull();
     await expect(reporter.confirmed(3, s.confirmedDoc())).resolves.toBeNull();
@@ -256,14 +256,14 @@ describe("OriginReporter (PM1-R01)", () => {
     const s = sheet();
     const already = fakePort(undefined, { kind: "already" });
     const reporter = new OriginReporter(already.port, DOCUMENT);
-    reporter.note(s.insertAt(s.endOf(A), "x"), "editor");
+    reporter.note(s.insertAt(s.endOf(A), "x"), "editor", undoDepth(s.state()));
     await reporter.confirmed(2, s.confirmedDoc());
     await reporter.confirmed(2, s.confirmedDoc());
     expect(already.record).toHaveBeenCalledTimes(1);
 
     const down = fakePort(undefined, { kind: "unavailable" });
     const again = new OriginReporter(down.port, DOCUMENT);
-    again.note(s.insertAt(s.endOf(A), "y"), "editor");
+    again.note(s.insertAt(s.endOf(A), "y"), "editor", undoDepth(s.state()));
     await again.confirmed(3, s.confirmedDoc());
     await again.confirmed(4, s.confirmedDoc());
     expect(down.record.mock.calls.map((call) => call[1])).toEqual([3, 4]);
@@ -280,7 +280,7 @@ describe("OriginReporter (PM1-R01)", () => {
     const reporter = new OriginReporter(port, DOCUMENT);
     await reporter.seed(8, loaded);
     await expect(reporter.confirmed(8, loaded)).resolves.toBeNull();
-    reporter.note(s.insertAt(s.endOf(B), " više"), "editor");
+    reporter.note(s.insertAt(s.endOf(B), " više"), "editor", undoDepth(s.state()));
     await reporter.confirmed(9, s.confirmedDoc());
     expect(record.mock.calls[0]![2]).toEqual([
       { blockId: A, start: 0, end: 10, kind: "pasted_known" },
@@ -296,7 +296,7 @@ describe("OriginReporter (PM1-R01)", () => {
       const { port, record } = fakePort(stored);
       const reporter = new OriginReporter(port, DOCUMENT);
       await reporter.seed(loadedAt, s.confirmedDoc());
-      reporter.note(s.insertAt(s.endOf(B), "!"), "editor");
+      reporter.note(s.insertAt(s.endOf(B), "!"), "editor", undoDepth(s.state()));
       await reporter.confirmed(9, s.confirmedDoc());
       expect(record.mock.calls[0]![2]).toEqual([{ blockId: B, start: points(s.state().doc.child(1).textContent) - 1, end: points(s.state().doc.child(1).textContent), kind: "typed" }]);
     }
@@ -311,8 +311,8 @@ describe("OriginReporter (PM1-R01)", () => {
     const reporter = new OriginReporter(port, DOCUMENT);
     const seeding = reporter.seed(8, loaded);
     // Typed in front of the stored range before the read answers: the range moves with its text.
-    reporter.note(s.insertAt(1, "Novo "), "editor");
-    reporter.note(s.insertAt(s.endOf(B), " više"), "editor");
+    reporter.note(s.insertAt(1, "Novo "), "editor", undoDepth(s.state()));
+    reporter.note(s.insertAt(s.endOf(B), " više"), "editor", undoDepth(s.state()));
     const sent = reporter.confirmed(9, s.confirmedDoc());
     answer({ kind: "ready", revision: 8, segments: [{ blockId: A, start: 0, end: 10, kind: "pasted_known" }, { blockId: B, start: 0, end: 5, kind: "imported_file" }] });
     await seeding;
@@ -334,14 +334,14 @@ describe("OriginReporter (PM1-R01)", () => {
     });
     const reporter = new OriginReporter({ record, stored: vi.fn(async () => ({ kind: "unavailable" }) as const) }, DOCUMENT);
     const start = s.endOf(A);
-    reporter.note(s.insertAt(start, "a"), "editor");
+    reporter.note(s.insertAt(start, "a"), "editor", undoDepth(s.state()));
     const first = reporter.confirmed(2, s.confirmedDoc());
-    reporter.note(s.insertAt(start + 1, "xyz"), "paste");
+    reporter.note(s.insertAt(start + 1, "xyz"), "paste", undoDepth(s.state()));
     const second = reporter.confirmed(3, s.confirmedDoc());
     await vi.waitFor(() => { expect(record).toHaveBeenCalledTimes(1); });
     // While revision 2 is on its way, the pasted text is deleted and the same letters typed.
-    reporter.note(s.change((current) => current.tr.delete(start + 1, start + 4)), null);
-    reporter.note(s.insertAt(start + 1, "xyz"), "editor");
+    reporter.note(s.change((current) => current.tr.delete(start + 1, start + 4)), null, undoDepth(s.state()));
+    reporter.note(s.insertAt(start + 1, "xyz"), "editor", undoDepth(s.state()));
     release();
     await first;
     await second;
@@ -357,9 +357,9 @@ describe("OriginReporter (PM1-R01)", () => {
     const s = sheet();
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
-    reporter.note(s.insertAt(s.endOf(A), " zalijepljeno"), "paste");
+    reporter.note(s.insertAt(s.endOf(A), " zalijepljeno"), "paste", undoDepth(s.state()));
     s.insertAt(1, "Neviđeno ");
-    reporter.note(s.insertAt(s.endOf(B), "!"), "editor");
+    reporter.note(s.insertAt(s.endOf(B), "!"), "editor", undoDepth(s.state()));
     await reporter.confirmed(3, s.confirmedDoc());
     expect(record.mock.calls[0]![2]).toEqual([{ blockId: B, start: points(TEXT_B), end: points(TEXT_B) + 1, kind: "typed" }]);
   });

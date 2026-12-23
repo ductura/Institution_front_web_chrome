@@ -89,3 +89,21 @@ test('ED-NEMOGUC-UNOS-WEB: a long run of keys pressed and released at once is no
   await keysAt(cdp, 'ogledna recenica za probu', 1, 0);
   await expect.poll(async () => (await origin(page)).runs.map(([, kind]) => kind)).toEqual(['typed', 'unknown_input']);
 });
+
+test('Ctrl+Z and Ctrl+Y bring removed text back with the kinds it had, and redo the kinds of what replaced it', async ({ page }) => {
+  const cdp = await open(page);
+  await page.keyboard.type('Uvod ');
+  await cdp.send('Input.insertText', { text: 'izmisljeni diktat' });
+  const whole = { text: 'Uvod izmisljeni diktat', runs: [['Uvod ', 'typed'], ['izmisljeni diktat', 'unknown_input']] };
+  await expect.poll(() => origin(page)).toEqual(whole);
+  // The history starts a new event only after a pause of half a second.
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Novo');
+  await expect.poll(async () => (await origin(page)).text).toBe('Novo');
+  const over = await origin(page);
+  for (let i = 0; i < 6 && (await origin(page)).text !== whole.text; i += 1) await page.keyboard.press('Control+z');
+  await expect.poll(() => origin(page)).toEqual(whole);
+  for (let i = 0; i < 6 && (await origin(page)).text !== over.text; i += 1) await page.keyboard.press('Control+y');
+  await expect.poll(() => origin(page)).toEqual(over);
+});
