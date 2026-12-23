@@ -16,7 +16,7 @@ import { replayStart } from "./start";
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { panelMessages as pm } from "./panel.messages.hr";
-import { closeSettings, openMore, openSettings, pickScope, press as clickOn, setMode, switchOf } from "./settings.fixture";
+import { closeSettings, openMore, openSettings, pickScope, press as clickOn, rowButton, setMode, switchOf } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -93,7 +93,7 @@ describe("N09Player mobile and desktop controls", () => {
     clickOn(pop(host).querySelector<HTMLButtonElement>("[data-rp-scope]")!);
     expect(pop(host).querySelector("#rp-scope")!.textContent).not.toContain("Sesija");
     closeSettings(pop(host).querySelector<HTMLElement>("#rp-scope")!);
-    expect(openMore(pop(host)).querySelector(`[aria-label="${m.lanePlay(1)}"]`)).toBeNull();
+    expect(rowButton(openMore(pop(host)), m.lanePlay(1))).toBeNull();
   });
 
   it("seeks across V5 session lanes, zooms and switches back to the original marks", async () => {
@@ -156,7 +156,7 @@ describe("N09Player mobile and desktop controls", () => {
     // The last session, one change long: reached by its row under the track, played alone from "Ostalo".
     act(() => [...deck.querySelectorAll<HTMLButtonElement>("#rp-lanes button")].at(-1)!.click());
     expect(shown(host)).toBe(m.sliderValue(3, 3));
-    clickOn(openMore(deck).querySelector<HTMLButtonElement>(`[aria-label="${m.lanePlay(2)}"]`)!);
+    clickOn(rowButton(openMore(deck), m.lanePlay(2))!);
     expect(scope.textContent).toBe(m.markerLabel(2));
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     pickScope(deck, m.scopeChipWhole);

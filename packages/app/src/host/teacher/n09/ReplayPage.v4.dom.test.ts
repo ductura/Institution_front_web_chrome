@@ -16,7 +16,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import ReplayPage from "./ReplayPage";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
-import { barSpeed, closeSettings, openMore, openSettings, switchOf } from "./settings.fixture";
+import { barSpeed, closeSettings, openMore, openSettings, rowButton, switchOf } from "./settings.fixture";
 import { DISPLAY_KEY } from "./display";
 import { railMessages as rail } from "./rail.messages.hr";
 
@@ -232,7 +232,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(barSpeed(host)).toBe("2×");
     const more = openMore(host);
     expect([...more.querySelector("select")!.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "16", "32", "64", "128"]);
-    expect(more.querySelector(`button[aria-label="${m.restart}"]`)).not.toBeNull();
+    expect(rowButton(more, m.restart)).not.toBeNull();
     closeSettings(more);
     const settings = openSettings(host);
     expect(switchOf(settings, m.pauseAtMarks)).not.toBeNull();

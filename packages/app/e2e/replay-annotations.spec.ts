@@ -23,10 +23,13 @@ async function open(page: Page, role: ReplayRole, at = 2) {
   return served;
 }
 
+/** The phone's change row, named by the change it shows; it opens the list as a drawer. */
+const mobileRow = (page: Page) => player(page).locator("[data-rp-mobile-row]");
+
 async function showChanges(page: Page) {
   if ((page.viewportSize()?.width ?? 1440) <= 900) {
     const close = player(page).getByRole("button", { name: "Zatvori tijek pisanja", exact: true });
-    if (!await close.isVisible()) await player(page).getByRole("button", { name: "Otvori tijek pisanja", exact: true }).click();
+    if (!await close.isVisible()) await mobileRow(page).click();
   }
 }
 
@@ -246,7 +249,7 @@ for (const role of ["student", "teacher"] as const) {
       await showChanges(page);
       await audit(role + "-" + viewport.width + "-drawer");
       await hideChanges(page);
-      await expect(player(page).getByRole("button", { name: "Otvori tijek pisanja", exact: true })).toBeFocused();
+      await expect(mobileRow(page)).toBeFocused();
     }
     expect(failures, "every theme and viewport must pass all accessibility rules").toEqual([]);
   });
@@ -263,7 +266,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 
       // The bar names the work to both, and whose it is to the teacher alone. The line is checked by its text, then taken out of both pictures.
       const named = player(page).locator("[data-work]");
       await expect(named).toHaveText(role === "teacher" ? "Ogledni student, Seminarski rad „Ogledni rad za reprodukciju”" : "Ogledni rad za reprodukciju");
-      await page.addStyleTag({ content: "[data-rp-window] [data-work] { display: none !important; }" });
+      // Through the style object: the page's Content-Security-Policy takes no inline style sheet.
+      await named.evaluate((line) => (line as HTMLElement).style.setProperty("display", "none", "important"));
       for (const theme of themes) {
         await chooseTheme(page, theme);
         await page.evaluate(async () => { await document.fonts.ready; });

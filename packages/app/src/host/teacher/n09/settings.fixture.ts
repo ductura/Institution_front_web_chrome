@@ -19,9 +19,13 @@ export function openMore(host: ParentNode, settings = openSettings(host)): HTMLE
   return host.querySelector<HTMLElement>("#rp-more-settings")!;
 }
 
+/** The button of a row of "Ostalo", by the words of its row; its name ends with the word on the button itself. */
+export const rowButton = (more: ParentNode, label: string): HTMLButtonElement | null =>
+  more.querySelector<HTMLButtonElement>(`button[aria-label^="${label}, "]`);
+
 /** What the marks stand for, opened from "Ostalo". */
 export function openLegend(host: ParentNode): HTMLElement {
-  press(named(openMore(host), m.popLegend));
+  press(rowButton(openMore(host), m.popLegend)!);
   return host.querySelector<HTMLElement>("#rp-legend")!;
 }
 

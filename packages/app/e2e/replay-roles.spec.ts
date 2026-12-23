@@ -77,20 +77,18 @@ for (const role of ["student", "teacher"] as const) {
     await page.screenshot({ path: `test-results/editor-roles/postavke-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
     await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).tap();
     await expect(settings).toBeHidden();
-    // What is replayed is chosen in the settings on a phone, and in its own dialog.
-    const choose = async (name: string) => {
-      await options.tap();
-      await settings.getByRole("button", { name: /^Što se reproducira/ }).tap();
+    // What is replayed is chosen in its own dialog, on a phone from the button that keeps only its icon and its name.
+    const scope = dialog.getByRole("button", { name: /^Što se reproducira: / });
+    const choose = async (name: string, said: RegExp) => {
+      await scope.tap();
       const choices = dialog.getByRole("dialog", { name: "Što se reproducira", exact: true });
       await expect(choices.getByRole("button", { name })).toBeInViewport();
       await choices.getByRole("button", { name }).tap();
       await expect(choices).toBeHidden();
-      await options.tap();
-      await expect(settings.getByRole("button", { name: /^Što se reproducira/ })).toHaveText(name);
-      await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).tap();
+      await expect(scope).toHaveAccessibleName(said);
     };
-    await choose("Samo ovaj odlomak");
-    await choose("Cijeli rad");
+    await choose("Samo ovaj odlomak", /: Odlomak 1$/);
+    await choose("Cijeli rad", /: Cijeli rad$/);
     const row = dialog.locator("[data-rp-mobile-row]");
     await row.tap();
     // Before and after the change, on the change's own row of the drawer; both keep the same place in the list.

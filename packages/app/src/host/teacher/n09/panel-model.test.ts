@@ -63,6 +63,25 @@ describe("groupChanges", () => {
     expect(g.map((x) => [x.first, x.last, x.session])).toEqual([[1, 1, 1], [2, 2, 2], [3, 3, 2]]);
   });
 
+  it("ends an entry where a submitted version ends, and loses, doubles or moves no change by it", () => {
+    const run = Array.from({ length: 12 }, (_, i) => change(i + 1));
+    const typed = new Map(run.map((c) => [c.index, c.index % 5 === 0 ? text("x", "") : text("", String.fromCharCode(96 + c.index))]));
+    const spans = [span(1, 1, 7), span(2, 8, 12)];
+    const plain = groupChanges(run, typed, spans);
+    // Inside a run of typing, on its last change, on a deletion, at a session's end and at the end of the work.
+    const ends = new Map([[2, 1], [4, 2], [5, 3], [7, 4], [12, 5]]);
+    const groups = groupChanges(run, typed, spans, undefined, ends);
+    const steps = (of: typeof groups) => of.flatMap((g) => Array.from({ length: g.last - g.first + 1 }, (_, i) => [g.first + i, g.kind, g.blockId, g.session]));
+    expect(steps(groups).map(([index]) => index)).toEqual(run.map((c) => c.index));
+    // Each change keeps its kind, its paragraph and its session, and the words stay whole and in order.
+    expect(steps(groups)).toEqual(steps(plain));
+    for (const key of ["inserted", "removed"] as const) expect(groups.map((g) => g[key]).join("")).toBe(plain.map((g) => g[key]).join(""));
+    for (const index of ends.keys()) expect(groups.filter((g) => g.last === index)).toHaveLength(1);
+    // The only new break is the one inside the run of typing; without versions nothing is broken.
+    expect(groups).toHaveLength(plain.length + 1);
+    expect(groupChanges(run, typed, spans, undefined, new Map())).toEqual(plain);
+  });
+
   it("finds the group of a change by position", () => {
     const g = groupChanges(changes, texts, []);
     expect(groupIndexAt(g, 2)).toBe(0);

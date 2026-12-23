@@ -23,7 +23,7 @@ for (const role of ["student", "teacher"] as const) {
     const whole = pop.getByLabel("Položaj u zapisu");
     const choose = async (name: string) => {
       await scope.click();
-      await pop.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name }).click();
+      await pop.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
       await expect(pop.locator("dialog")).toHaveCount(0);
     };
     await whole.press("End");

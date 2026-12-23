@@ -173,6 +173,13 @@ describe("the submitted versions in the window", () => {
     expect(onTrack(win)).toEqual([["1", "calc(40% - 2px)"], ["2", "calc(60% - 2px)"], ["3", "calc(100% - 2px)"]]);
     const rows = list(win);
     expect(versions(rows)).toEqual([1, 2, 3].map(km.submitted));
+    // Every change is still counted and still in the list.
+    expect(win.querySelector("[role=tab][aria-selected=true]")!.textContent).toBe(`${pm.tabChanges}5`);
+    // An entry says the words of its own changes only, also when the list was first drawn before the versions were read.
+    expect(rows.filter((text) => text.startsWith(km.title.type)).map((text) => ["Prva.", "Druga.", "Treća.", "Četvrta.", "Kraj."].filter((word) => text.includes(word))))
+      .toEqual([["Prva."], ["Treća."], ["Četvrta.", "Kraj."]]);
+    act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${m.next}"]`)!.click());
+    expect(list(win).find((text) => text.includes("Druga."))).toContain("Prva.");
     // The second version stands between the third change and the fourth.
     expect(rows[rows.indexOf(km.submitted(2)) - 1]).toContain("Treća.");
     expect(rows[rows.indexOf(km.submitted(2)) + 1]).toContain("Četvrta.");

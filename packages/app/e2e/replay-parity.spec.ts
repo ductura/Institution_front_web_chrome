@@ -76,7 +76,7 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
           } else {
             await expect(sheet.locator("table,canvas")).toHaveCount(0);
           }
-          if (width === 390) await player.getByRole("button", { name: "Otvori tijek pisanja", exact: true }).click();
+          if (width === 390) await player.locator("[data-rp-mobile-row]").click();
           const active = player.getByRole("region", { name: "Zapis promjena po skupinama" }).locator('button[aria-current="step"]');
           if (step === 2 || step === 3) await expect(active).toContainText("Prihvaćen prijedlog nastavnika");
           else await expect(active).not.toContainText("Prihvaćen prijedlog nastavnika");

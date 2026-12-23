@@ -5,7 +5,7 @@ for (const role of ["student", "teacher"] as const) {
   test("shows every submitted version to the " + role + " after the change it ends with", async ({ page }) => {
     const { path } = await serveReplay(page, role, await annotatedReplay(), "valid", [1, 2, 3]);
     await page.setViewportSize({ width: 1440, height: 844 });
-    await page.goto(path + "?iz=history&verzija=2");
+    await page.goto(path + "?promjena=2");
     const player = page.locator("[data-rp-window]");
     await expect(player.locator("[data-submitted]")).toHaveCount(3);
     const versions = player.getByRole("listitem").filter({ hasText: /^Predana verzija \d$/ });

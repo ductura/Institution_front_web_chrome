@@ -14,7 +14,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
-import { closeButton, openLegend, openMore } from "./settings.fixture";
+import { closeButton, openLegend, openMore, rowButton } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -331,7 +331,7 @@ describe("N09Player: the replay's own window", () => {
     open(host);
     const help = () => {
       const more = openMore(win(host));
-      act(() => more.querySelector<HTMLButtonElement>(`[aria-label="${tm.help}"]`)!.click());
+      act(() => rowButton(more, tm.help)!.click());
       return win(host).querySelector<HTMLElement>("[data-rp-dialog]")!;
     };
     let dialog = help();

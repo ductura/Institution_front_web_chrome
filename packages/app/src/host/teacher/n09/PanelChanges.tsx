@@ -130,12 +130,13 @@ export function PanelChanges(props: ChangesProps) {
     return ordinals.current.get(g.first) ?? null;
   };
 
-  // As the numbers: read when a row is drawn, once each.
+  // As the numbers: read when a row is drawn, once each. By the entry, not its first change: the list is grouped anew when the
+  // submitted versions are read, and an entry with the same first change may then end earlier.
   const wordsOf = useMemo(() => {
-    const known = new Map<number, GroupWords>();
+    const known = new Map<ChangeGroup, GroupWords>();
     return (g: ChangeGroup): GroupWords => {
-      const words = known.get(g.first) ?? wordsUpTo(g, g.last, props.paragraphs);
-      known.set(g.first, words);
+      const words = known.get(g) ?? wordsUpTo(g, g.last, props.paragraphs);
+      known.set(g, words);
       return words;
     };
   }, [props.paragraphs]);

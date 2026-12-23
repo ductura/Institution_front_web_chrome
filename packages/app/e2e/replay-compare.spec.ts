@@ -10,10 +10,11 @@ for (const role of ["student", "teacher"] as const) {
     const toggle = pop.getByRole("button", { name: "Usporedi verzije" });
     const slider = pop.getByLabel("Položaj u zapisu");
     const pages = pop.getByRole("document");
-    const speed = pop.locator('select:has(option[value="128"])');
-    await expect(speed).toHaveValue("2");
+    // The bar's own speed; on a phone it is out of sight, with the same speed in the settings.
+    const speed = pop.locator('button[aria-label^="Brzina "]');
+    await expect(speed).toHaveText("2×");
     await toggle.click();
-    await expect(speed).toHaveValue("1");
+    await expect(speed).toHaveText("1×");
     await expect(pages).toHaveCount(2);
     await expect(pages.first()).toHaveText(OWN_TEXT);
     await expect(pages.last()).toHaveText(OWN_TEXT + FIRST_PART);
@@ -40,7 +41,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(pages.last()).toContainText("zalijepljena");
     await toggle.click();
     await expect(pages).toHaveCount(1);
-    await expect(speed).toHaveValue("2");
+    await expect(speed).toHaveText("2×");
     await expect(slider).toHaveValue("5");
     await slider.press("Home");
     await toggle.click();

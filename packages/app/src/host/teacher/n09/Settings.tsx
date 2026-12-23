@@ -53,7 +53,7 @@ export type MoreProps = {
 
 export function MoreDialog(p: MoreProps) {
   const act = (label: string, does: (() => void) | null, word: string) => (
-    <Post label={label}><button type="button" className="q" aria-label={label} disabled={does === null} onClick={does ?? undefined}>{word}</button></Post>
+    <Post label={label}><button type="button" className="q" aria-label={`${label}, ${word}`} disabled={does === null} onClick={does ?? undefined}>{word}</button></Post>
   );
   return (
     <ReplayDialog id="rp-more-settings" title={tm.more} onClose={p.onClose}>
