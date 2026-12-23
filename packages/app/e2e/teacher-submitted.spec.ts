@@ -78,6 +78,18 @@ test("a conversation opens in the mentor's view at its comment", async ({ page }
   await expect(page.locator('[data-tool="comments"]').getByText("Dodan je primjer rasporeda.")).toBeVisible();
 });
 
+test("on a phone a dialog is a sheet from the bottom, not the whole screen", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await teacherSubmitted(page);
+  await page.goto(submittedPath);
+  await page.locator("#mast").getByRole("button", { name: "Završni osvrt" }).click();
+  // Polled: the sheet grows into place while it opens.
+  const box = async () => (await page.locator("#popup").boundingBox())!;
+  await expect.poll(async () => (await box()).width).toBe(400);
+  await expect.poll(async () => Math.round((await box()).y + (await box()).height)).toBe(860);
+  expect((await box()).y).toBeGreaterThan(60);
+});
+
 test("the submitted work has no accessibility findings in either theme", async ({ page }) => {
   await teacherSubmitted(page);
   await page.goto(submittedPath);
