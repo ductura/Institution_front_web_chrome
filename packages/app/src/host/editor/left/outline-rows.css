@@ -4,7 +4,7 @@
    (editor.css `.ra`, `.ram`, `.rmore`, `.nx`, `.nx-t`, `.nx-o`, `.rtxt`). Rows are links, not boxes:
    no frame, a soft ground on hover and on the chapter the cursor is in; the "…" is the prototype's
    `.rmore` at the row's end. The rows keep 44 px where the pointer is coarse (--target). */
-:root[data-editor-look] .outline__item { display: flex; flex-wrap: wrap; align-items: stretch; border-radius: var(--radius-sm); }
+:root[data-editor-look] .outline__item { display: flex; flex-wrap: wrap; align-items: stretch; border-radius: 8px; }
 :root[data-editor-look] .outline__item.l3 { padding-inline-start: 11px; } /* link padding 8 + 11 = the sample's .depth1 19px */
 :root[data-editor-look] .outline__item.l3 > .outline__link { font-size: 0.875rem; } /* .depth1 */
 :root[data-editor-look] .outline__item:hover { background: var(--hover); }
@@ -50,7 +50,7 @@
 :root[data-editor-look] .outline__item.l2 > .outline__link > .rt { line-height: 1.28; }
 :root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
 /* Package `--shade`: the gold at 9 % in the panel's ground, softer than the text selection. */
-:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); border-radius: var(--radius-sm); }
+:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"],
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rnum { color: var(--accent); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 570; }

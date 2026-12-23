@@ -760,7 +760,7 @@
 :root[data-editor-look] .outline__head { gap: 2px; min-block-size: 32px; margin: 18px 0 8px; padding-inline-start: 6px; }
 :root[data-editor-look] .outline__head > h2 { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; white-space: nowrap; color: var(--ink-3); }
 :root[data-editor-look] .outline__head > button.outline__mini {
-  inline-size: 28px; block-size: 28px; border: 0; border-radius: var(--radius-sm); color: var(--ink-3); background: transparent; font-size: 15px;
+  inline-size: 28px; block-size: 28px; border: 0; border-radius: 8px; color: var(--ink-3); background: transparent; font-size: 15px;
 }
 :root[data-editor-look] .outline__head > button[data-head-icon] > span {
   display: block; inline-size: 16px; block-size: 16px; margin: auto; background: currentColor;
@@ -793,7 +793,7 @@
 :root[data-editor-look] [data-rail-sections] { margin: 17px 0 10px; padding-top: 16px; border-top: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) { border-bottom: 0; }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary {
-  gap: 12px; min-block-size: 39px; padding: 8px; border-radius: var(--radius-sm); font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+  gap: 12px; min-block-size: 39px; padding: 8px; border-radius: 8px; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::before,
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis::before {
@@ -821,14 +821,14 @@
 :root[data-editor-look] [data-rail-section="thread"] { --row-icon: url("./tool-icons/rail-thread.svg"); }
 :root[data-editor-look] [data-rail-row="thesis"] { --row-icon: url("./tool-icons/rail-thesis.svg"); }
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis {
-  display: flex; align-items: center; gap: 12px; min-block-size: 39px; margin: 0; padding: 8px; border: 0; border-radius: var(--radius-sm);
+  display: flex; align-items: center; gap: 12px; min-block-size: 39px; margin: 0; padding: 8px; border: 0; border-radius: 8px;
   font-size: 0.912rem; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis > span { font-size: inherit; -webkit-line-clamp: 1; }
 /* "Pronađi alat" (package `.leftRows` first row): the search icon, the label and the key in a quiet frame at the end. */
 :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) {
   display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px; border: 0;
-  border-radius: var(--radius-sm); background: transparent; font-size: 0.912rem; font-weight: 460; color: var(--ink-2); justify-content: flex-start;
+  border-radius: 8px; background: transparent; font-size: 0.912rem; font-weight: 460; color: var(--ink-2); justify-content: flex-start;
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: var(--ink-3);
@@ -867,7 +867,7 @@
   border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: var(--chrome);
 }
 :root[data-editor-look] [data-rail-variant] > button[data-rail-help] {
-  flex: none; display: grid; place-items: center; inline-size: 35px; block-size: 36px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent;
+  flex: none; display: grid; place-items: center; inline-size: 35px; block-size: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent;
   --mini-icon: url("./tool-icons/rail-help.svg");
 }
 :root[data-editor-look] [data-rail-variant] > button[data-rail-help] > span { background: var(--ink-3); }
@@ -877,7 +877,7 @@
 :root[data-editor-look] [data-rail-variant] { justify-content: space-between; }
 @media (pointer: coarse), (max-width: 640px) { :root[data-editor-look] [data-rail-view] > summary { min-block-size: 44px; } }
 :root[data-editor-look] [data-rail-view] > summary {
-  display: flex; align-items: center; gap: 8px; min-block-size: 39px; padding: 0 7px; margin-inline-start: 0; border-radius: var(--radius-sm);
+  display: flex; align-items: center; gap: 8px; min-block-size: 39px; padding: 0 7px; margin-inline-start: 0; border-radius: 8px;
   list-style: none; cursor: pointer; font-size: 0.86rem; font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-view] > summary::-webkit-details-marker { display: none; }
@@ -915,7 +915,7 @@
 }
 :root[data-editor-look] .outline__head > button.outline__add {
   flex: none; display: grid; place-items: center; inline-size: 32px; block-size: 32px;
-  padding: 0; color: var(--ink-2); border-radius: var(--radius-sm);
+  padding: 0; color: var(--ink-2); border-radius: 8px;
 }
 @media (pointer: coarse) {
   :root[data-editor-look] .outline__head > button.outline__add { inline-size: 36px; block-size: 36px; }

@@ -18,6 +18,8 @@ async function open(page: Page, role: "student" | "teacher" | "sample") {
     await expect(page.locator("#writing h2").first()).toBeVisible();
     return;
   }
+  // The sample is the plain sheet, without the title page a work opens with (FAK-21).
+  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
   await openDraft(page, role);
   if (role === "student") await expect(page.locator("article[data-pages=paper] .ProseMirror")).toBeVisible();
   // Both roles read T1. Wait out the temporary title while the course loads.
@@ -211,6 +213,7 @@ test("paper, header, toolbar and dock follow the sample across draft breakpoints
 
 // The wide-paper rule must not reach semantic children of the manuscript.
 test("continuous draft hyphenation is limited to top-level text on screen", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
   await page.setViewportSize({ width: 1440, height: 900 });
   const doc = structuredClone(FIXTURE_V4);
   const words = "intercommunication characteristics institutionalization counterrevolutionary internationalization";

@@ -48,8 +48,13 @@
 :where(:root[data-editor-look]) :where(button) {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 0;
   font-weight: 500; line-height: 1.28; border-radius: 8px;
+}
+/* Sample editor.css lines 27 and 30: colours change in .16s and a pressed control darkens. Our links and disclosure rows that
+   stand where the sample has a button do the same. The profile's calmer motion settings switch the change of colours off. */
+:where(:root[data-editor-look]:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) :where(button, summary, a:not(.ProseMirror *)) {
   transition: background .16s, color .16s, opacity .16s, border-color .16s;
 }
+:where(:root[data-editor-look]) :where(button:not(:disabled, [aria-disabled="true"]), summary, a:not(.ProseMirror *)):where(:active) { filter: brightness(.91); }
 :where(:root[data-editor-look]) :where(button:disabled) { opacity: .42; cursor: default; }
 
 /* Sample `.primary` and `.soft` (39 px high, 14.5 px, weight 550/620). Gold is for the main action only. */

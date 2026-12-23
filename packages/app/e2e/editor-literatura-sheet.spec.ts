@@ -144,7 +144,7 @@ for (const { width, paged, reading } of [
 ] as { width: number; paged: boolean; reading?: string }[]) {
   test(`Literatura has the type of the text at ${width}px, ${paged ? "A4 pages" : "one sheet"}${reading ? `, line height ${reading}` : ""}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
-    if (paged) await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
+    await page.addInitScript((view) => localStorage.setItem("ductura:editor:paged", view), paged ? "1" : "2");
     const fake = generatedServer("puno");
     await page.route("**/api/v1/**", (route) => {
       const request = route.request();
