@@ -6,8 +6,8 @@
   overflow-wrap: anywhere;
 }
 .start h2 { margin: 0; font: var(--fw-heading, 480) 1.75rem/1.2 var(--ff-display); letter-spacing: -.025em; }
-/* The gap is padding: a page's own `.stack p` also sets the margin to 0, so the two never disagree. */
-.start p { max-width: 48ch; margin: 0; padding-block-start: 12px; color: var(--ink-2); }
+/* Doubled so it wins over the page's own `.stack p` whichever file the build puts last. */
+.start.start p { max-width: 48ch; margin: 12px 0 0; color: var(--ink-2); }
 .start :is(a,button) {
   box-sizing: border-box;
   min-height: 44px;

@@ -22,8 +22,6 @@ Uspoređeni su main `d6e0828e` i vlak A, s istim izmišljenim podacima, na 1440,
 
 Ako jedan pokušaj ostane bez odgovora, a sljedeći poslužitelj odbije, zaslon više ne tvrdi da ništa nije spremljeno. Takva poruka, na istom mjestu i u istom obliku kao dosadašnja poruka o grešci, postoji na ovim zaslonima: obavijesti ustanove, pokrivenost Lekte, razgovori i novi razgovor, verzije etapa, prijava problema, razgovor o radu, mentorstva, obavijesti nastavnika, upitnici, objava ocjene, radni timovi i rubrika. Snimljen je razgovor kao primjer; ostale nisu snimljene.
 
-## Bez razlike
-
-`FirstStep.module.css` ima jedno pravilo za odlomak umjesto dvostruke klase. Mjereno na 6 stanja, 4 širine i 2 teme (48 usporedbi): mijenja se samo okvir samog odlomka (viši 12 px, na 1440 px 13,5 px, i toliko ranije počinje). Donji rub odlomka i svi ostali elementi na istom su mjestu.
+## Širina stranice
 
 Ni na jednoj snimci vlaka nema vodoravnog pomicanja stranice.
