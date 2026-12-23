@@ -128,6 +128,7 @@ export default async (page, { sirina, tema, mirno }) => {
 
 - Podaci neka budu isti kao u uzoru; inače je svaki tekst razlika.
 - Uz pravi lokalni poslužitelj istraživanje klikće i na „Spremi” i „Obriši”, pa se podaci mijenjaju između koraka. Tada upotrijebi `page.route` ili `preskoci`. Nikad ne usmjeravaj na staging ili produkciju.
+- Uvodni obilazak i slične prozore koji se otvore sami isključi u `priprema` (npr. `page.addInitScript` koji upiše isti zapis kao da su već zatvoreni); inače prekrivaju zaslon.
 - Prijavu napravi jednom i u modulu zadrži kolačiće: `await page.context().addCookies(kolacici)`.
 - Zaslon koji se još nigdje ne prikazuje otvori na maloj stranici koja ga samo prikaže, i u nalazu to napiši.
 
