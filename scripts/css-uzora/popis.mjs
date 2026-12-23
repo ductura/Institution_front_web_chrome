@@ -12,11 +12,25 @@ export function uvod() {
 
   const vidjene = new WeakSet();
   const osobine = (k) => Object.fromEntries(Object.entries(k).filter(([x]) => !["computedOffset", "composite"].includes(x)).sort(([a], [b]) => (a < b ? -1 : 1)));
+  /**
+   * Zadano trajanje, krivulja i odgoda prijelaza. Prijelaz koji se okrene na pola preglednik skrati prema trenutku
+   * okretanja, pa njegovo stvarno trajanje ovisi o brzini računala, a ne o stranici.
+   */
+  const zadano = (a, t) => {
+    const c = getComputedStyle(a.effect.target, a.effect.pseudoElement);
+    const dijelovi = (v) => v.split(/,\s*(?![^(]*\))/);
+    const ime = a.transitionProperty;
+    const i = dijelovi(c.transitionProperty).findLastIndex((p) => p === "all" || p === ime || ime.startsWith(`${p}-`) || (p.startsWith("border") && ime.startsWith("border")));
+    if (i < 0) return t;
+    const uzmi = (v) => { const d = dijelovi(v); return d[i % d.length]; };
+    const ms = (v) => Math.round(parseFloat(v) * (v.endsWith("ms") ? 1 : 1000) * 100) / 100;
+    return { ...t, duration: ms(uzmi(c.transitionDuration)), easing: uzmi(c.transitionTimingFunction), delay: ms(uzmi(c.transitionDelay)) };
+  };
   u.zabiljezi = (a) => {
     if (vidjene.has(a) || !a.effect?.target) return;
     vidjene.add(a);
-    const t = a.effect.getTiming();
     const prijelaz = a instanceof CSSTransition;
+    const t = prijelaz ? zadano(a, a.effect.getTiming()) : a.effect.getTiming();
     const css = a instanceof CSSAnimation;
     const kadrovi = a.effect.getKeyframes();
     u.zapisa++;
@@ -86,8 +100,9 @@ export async function smiri(mis) {
   await new Promise((r) => { u.raf(() => u.raf(r)); });
   if ([u.promjene, pomaci()].join() !== prije || document.getAnimations().some((a) => a.playState === "running")) mirno = false;
   const pod = mis ? document.elementFromPoint(mis.x, mis.y) : null;
-  const ispod = pod && !pod.matches(":hover") ? pod : null;
-  return { mirno, misKasni: ispod !== null };
+  // Kasni i element koji je prekriven, a preglednik ga još drži pod pokazivačem. Oznaka drži i svoju kontrolu.
+  const visak = pod && [...document.querySelectorAll(":hover")].some((e) => !e.contains(pod) && !(e.labels?.length > 0));
+  return { mirno, misKasni: pod !== null && (visak || !pod.matches(":hover")) };
 }
 
 /**

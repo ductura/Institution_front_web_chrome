@@ -1,11 +1,12 @@
 // Traži preglednik; pokreće se s `pnpm test:uzor-usporedba`, a ne u `test:helpers`. Bez preglednika pada, ne preskače se.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 
-import { pokreniPreglednik, usporedi, zakljucak } from "../usporedi.mjs";
+import { Mapa, ispis, zakljucak } from "../izvjestaj.mjs";
+import { pokreniPreglednik, usporedi } from "../usporedi.mjs";
 
 const STRANICA = `<!doctype html><html lang="hr"><head><style>
 :root{--ink:#111}:root[data-theme=dark]{--ink:#eee}
@@ -46,12 +47,12 @@ before(async () => { mapa = mkdtempSync(join(tmpdir(), "usporedba-")); pregledni
 after(async () => { await preglednik?.close(); rmSync(mapa, { recursive: true, force: true }); });
 
 let redni = 0;
-async function prema(promijeni, dodatno = {}, stranica = STRANICA) {
+async function prema(promijeni, dodatno = {}, stranica = STRANICA, alat = {}) {
   const broj = redni++;
   const [uzor, nas] = [join(mapa, `uzor${broj}.html`), join(mapa, `nas${broj}.html`)];
   writeFileSync(uzor, stranica);
   writeFileSync(nas, promijeni(stranica));
-  return usporedi({ uzor: { adresa: uzor }, nas: { adresa: nas }, sirine: [1050, 400], istrazi: false, najmanje: 3, probniPodaci: false, ...dodatno }, { preglednik });
+  return usporedi({ uzor: { adresa: uzor }, nas: { adresa: nas }, sirine: [1050, 400], istrazi: false, najmanje: 3, probniPodaci: false, ...dodatno }, { preglednik, ...alat });
 }
 const zamijeni = (a, b) => (t) => { assert.ok(t.includes(a), a); return t.replace(a, b); };
 const istrazeno = (promijeni) => prema(promijeni, { sirine: [1050], teme: ["light"], istrazi: true }, PONASANJE);
@@ -119,10 +120,43 @@ test("a page that fails to load, an empty page and a root that is never found ar
   assert.equal(zakljucak(korijen).izlaz, 3);
 });
 
+test("two equal empty pages, no controls or a reached limit are unchecked, not equal", async () => {
+  const uvjeti = { sirine: [400], teme: ["light"], istrazi: true };
+  const isti = (stranica, dodatno = {}) => prema((t) => t, { ...uvjeti, ...dodatno }, stranica);
+  const red = (n) => `<!doctype html><html lang="hr"><body><h1>Popis</h1><p>Uvod</p>${Array.from({ length: n }, (_, i) => `<button class="r" data-n="${i}">Redak ${i}</button>`).join("")}<script>document.body.onclick=(e)=>{if(e.target.dataset.n)document.querySelector("p").textContent="Otvoren "+e.target.dataset.n}</script></body></html>`;
+  assert.equal(zakljucak(await isti("<!doctype html><html lang=hr><body></body></html>", { najmanje: 1 })).izlaz, 3);
+  const bezKontrola = zakljucak(await isti("<!doctype html><html lang=hr><body><h1>Naslov</h1><p>Prvi</p><p>Drugi</p></body></html>"));
+  assert.equal(bezKontrola.izlaz, 3);
+  assert.match(bezKontrola.tekst, /ispitanih kontrola/);
+  const granica = await isti(red(4), { granice: { kontrola: 2 } });
+  assert.match(granica.nedosegnuto.join("\n"), /stalo na granici: 2 kontrola/);
+  assert.equal(zakljucak(granica).izlaz, 3);
+  // Kvar samo na jednom od mnogo jednakih redaka: uzorak bi ga preskočio.
+  const kvar = await prema(zamijeni("if(e.target.dataset.n)", "if(e.target.dataset.n&&e.target.dataset.n!=='10')"), uvjeti, red(12));
+  jedan(kvar, /ponašanje .*klik: mijenja zaslon → ne mijenja ništa .*Redak 10/);
+  assert.equal(kvar.pokrivenost.samoKlik, 8);
+});
+
+test("the report folder holds the proof and a picture for each cause, without paths of this computer", async () => {
+  const odrediste = join(mapa, "izvjestaj");
+  const slike = new Mapa(odrediste, preglednik);
+  const r = await prema(zamijeni("gap:8px", "gap:12px"), { sirine: [400], teme: ["light"] }, STRANICA, { mapa: slike });
+  slike.zavrsi(ispis(r).redci);
+  const popis = readdirSync(odrediste);
+  assert.ok(popis.includes("01.png") && popis.includes("izvjestaj.txt"), popis.join());
+  const tekst = readFileSync(join(odrediste, "izvjestaj.txt"), "utf8");
+  assert.match(tekst, /gap: 8px → 12px/);
+  assert.ok(!tekst.includes(mapa) && !tekst.includes(tmpdir()), tekst);
+  assert.match(r.porijeklo.uzor, /sha256 posluženih datoteka [0-9a-f]{64}/);
+  assert.match(r.porijeklo.nas, /commit nije poznat/);
+});
+
 test("discovery finds states nobody listed and is stable", async () => {
   const [a, b] = [await istrazeno((t) => t), await istrazeno((t) => t)];
   assert.deepEqual([a.redci, a.nedosegnuto], [[], []]);
-  assert.deepEqual(a.pokrivenost, b.pokrivenost);
+  // Svako pokretanje u testu ima svoju datoteku, pa se ime skripte ne uspoređuje.
+  const bezImena = (p) => ({ ...p, skripte: p.skripte.map(({ skripta: _, ...x }) => x) });
+  assert.deepEqual(bezImena(a.pokrivenost), bezImena(b.pokrivenost));
   assert.equal(a.koraka, b.koraka);
   assert.deepEqual(a.pokrivenost.skripte.flatMap((x) => x.neizvedene), []);
   assert.ok(a.pokrivenost.ispitano >= 5 && a.pokrivenost.stanja >= 3 && a.pokrivenost.tipke.includes("Control+k"), JSON.stringify(a.pokrivenost));

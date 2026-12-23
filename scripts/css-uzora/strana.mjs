@@ -14,11 +14,11 @@ const NAKON_KORAKA = 600;
 
 /** Mrežna adresa ostaje, a lokalna datoteka dobiva svoj poslužitelj. */
 export async function pripremiAdresu({ adresa, mapa }) {
-  if (/^https?:/.test(adresa)) return { adresa, zatvori: async () => {} };
+  if (/^https?:/.test(adresa)) return { adresa, otisak: () => null, zatvori: async () => {} };
   const [, putanja, ostalo] = /^([^?#]*)(.*)$/s.exec(adresa);
   const puna = (p) => (isAbsolute(p) ? p : join(REPO, p));
-  const { osnova, zatvori } = await posluzi(puna(putanja), mapa && puna(mapa));
-  return { adresa: osnova + ostalo, zatvori };
+  const { osnova, otisak, zatvori } = await posluzi(puna(putanja), mapa && puna(mapa));
+  return { adresa: osnova + ostalo, otisak, zatvori };
 }
 
 const poruka = (e) => String(e.message ?? e).split("\n")[0];
@@ -39,6 +39,7 @@ export class Strana {
   static async otvori(preglednik, strana, uvjeti, popis, sat, funkcije) {
     const s = new Strana();
     s.popis = popis;
+    s.chromium = preglednik.browserType().name() === "chromium";
     s.preskoci = popis.preskoci ?? [];
     s.#kontekst = await preglednik.newContext({ viewport: { width: uvjeti.sirina, height: VISINA[uvjeti.sirina] ?? 900 }, colorScheme: uvjeti.tema, reducedMotion: uvjeti.mirno ? "reduce" : "no-preference", locale: "hr-HR", timezoneId: "Europe/Zagreb", serviceWorkers: "block" });
     try {
@@ -57,7 +58,7 @@ export class Strana {
       str.on("filechooser", () => s.#dogadaji.push("izbor datoteke"));
       str.on("download", (d) => { s.#dogadaji.push(`preuzimanje ${d.suggestedFilename()}`); d.cancel().catch(() => {}); });
       str.on("popup", (p) => { s.#dogadaji.push(`novi prozor ${p.url().split("/").pop()}`); p.close().catch(() => {}); });
-      if (funkcije) { s.#funkcije = funkcije; await str.coverage.startJSCoverage({ resetOnNavigation: false }); }
+      if (funkcije && s.chromium) { s.#funkcije = funkcije; await str.coverage.startJSCoverage({ resetOnNavigation: false }); }
       if (strana.priprema) await (await import(pathToFileURL(isAbsolute(strana.priprema) ? strana.priprema : join(REPO, strana.priprema)).href)).default(str, uvjeti);
       const cilj = strana.adresa.replaceAll("{tema}", uvjeti.tema);
       const odgovor = await str.goto(cilj, { waitUntil: "load", timeout: CEKAJ });
@@ -294,6 +295,7 @@ export class Strana {
 
   /** Slika vidljivog dijela, bez skrivanja kursora i bez diranja stranice. */
   async slika() {
+    if (!this.chromium) return (await this.stranica.screenshot({ caret: "initial" })).toString("base64");
     this.#cdp ??= await this.#kontekst.newCDPSession(this.stranica);
     return (await this.#cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data;
   }

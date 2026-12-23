@@ -1,6 +1,7 @@
 // Poslužuje mapu uzora na ovom računalu dok usporedba traje. Preko `file:` preglednik ne učitava fontove
 // i okvire drži odvojenima, pa uzor ne bi izgledao kao na poslužitelju.
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -14,11 +15,14 @@ export async function posluzi(datoteka, mapa = dirname(dirname(datoteka))) {
   const korijen = resolve(mapa);
   const put = relative(korijen, resolve(datoteka));
   if (put.startsWith("..") || isAbsolute(put)) throw new Error("adresa nije unutar polja „mapa”");
+  // Zbroj svega što je stranica doista dobila: isti uzor daje isti otisak na svakom računalu.
+  const posluzeno = new Map();
   const server = createServer(async (zahtjev, odgovor) => {
     try {
       const trazeno = resolve(join(korijen, decodeURIComponent(new URL(zahtjev.url, "http://x").pathname)));
       if (trazeno !== korijen && !trazeno.startsWith(korijen + sep)) throw new Error("izvan mape");
       const tijelo = await readFile(trazeno);
+      posluzeno.set(relative(korijen, trazeno).split(sep).join("/"), createHash("sha256").update(tijelo).digest("hex"));
       odgovor.writeHead(200, { "content-type": VRSTE[extname(trazeno).toLowerCase()] ?? "application/octet-stream", "cache-control": "no-store" }).end(tijelo);
     } catch {
       // Preglednik sam traži ikonu stranice; njezin izostanak nije greška uzora.
@@ -26,5 +30,5 @@ export async function posluzi(datoteka, mapa = dirname(dirname(datoteka))) {
     }
   });
   await new Promise((r, p) => { server.once("error", p); server.listen(0, "127.0.0.1", r); });
-  return { osnova: `http://127.0.0.1:${server.address().port}/${put.split(sep).map(encodeURIComponent).join("/")}`, zatvori: () => { server.closeAllConnections(); return new Promise((r) => { server.close(r); }); } };
+  return { osnova: `http://127.0.0.1:${server.address().port}/${put.split(sep).map(encodeURIComponent).join("/")}`, otisak: () => createHash("sha256").update([...posluzeno].map((x) => x.join(" ")).sort().join("\n")).digest("hex"), zatvori: () => { server.closeAllConnections(); return new Promise((r) => { server.close(r); }); } };
 }

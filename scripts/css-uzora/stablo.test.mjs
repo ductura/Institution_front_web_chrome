@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
-import { provjeriOpis, zakljucak } from "./usporedi.mjs";
+import { ocisti, zakljucak } from "./izvjestaj.mjs";
+import { izborPreglednika, nadjiOpise, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
 
 let broj = 0;
 const e = (tekst, dodatno = {}) => ({ broj: `0:${broj++}`, oznaka: "li", id: "", klase: [], tekst, ime: "", atributi: {}, pomak: "0 0", kutija: [0, 0, 10, 10], sazetak: "s", odstupanja: [], djeca: [], potpis: tekst, ...dodatno });
@@ -83,12 +87,51 @@ test("a description with an unknown field, step or a deviation without a reason 
 });
 
 test("zero differences is a success only when everything was measured", () => {
-  const r = { broj: 0, nedosegnuto: [], pokrivenost: { istrazeno: true }, kombinacija: 1, mjerenja: 1, koraka: 1, parova: 1 };
+  const r = { broj: 0, nedosegnuto: [], pokrivenost: { istrazeno: true, ispitano: 1 }, kombinacija: 1, mjerenja: 1, koraka: 1, parova: 1 };
   assert.equal(zakljucak(r).izlaz, 0);
   assert.equal(zakljucak({ ...r, broj: 2 }).izlaz, 1);
-  for (const manjka of [{ nedosegnuto: ["x"] }, { pokrivenost: { istrazeno: false } }]) {
+  for (const manjka of [{ nedosegnuto: ["x"] }, { pokrivenost: { istrazeno: false } }, { pokrivenost: { istrazeno: true, ispitano: 0 } }, { broj: null }, ...["kombinacija", "mjerenja", "koraka", "parova"].flatMap((k) => [{ [k]: 0 }, { [k]: null }, { [k]: Number.NaN }])]) {
     const z = zakljucak({ ...r, ...manjka });
     assert.equal(z.izlaz, 3);
     assert.match(z.tekst, /NIJE POTPUNA/);
   }
+});
+
+test("a scope or a path that would measure nothing or leave its folder is refused", () => {
+  const osnova = { uzor: { adresa: "a" }, nas: { adresa: "b" } };
+  for (const lose of [{ sirine: [] }, { teme: [] }, { korijeni: [] }, { najmanje: 0 }, { granice: { kontrola: 0 } }, { granice: { tab: null } }, { probniPodaci: [{ datoteka: "../../tajno.json" }] }, { nas: { adresa: "b", priprema: "../x.mjs" } }, { nas: { adresa: "b", priprema: resolve("/drugdje/x.mjs") } }]) assert.equal(provjeriOpis({ ...osnova, ...lose }).length, 1, JSON.stringify(lose));
+  assert.deepEqual(provjeriOpis({ ...osnova, nas: { adresa: "b", priprema: "packages/app/x.mjs" } }), []);
+  assert.deepEqual(provjeriOpis({ ...osnova, nas: { adresa: "b", priprema: resolve("/drugdje/x.mjs") } }, resolve("/drugdje")), []);
+});
+
+test("all screens: an empty list is not a success and the worst result wins", () => {
+  assert.equal(skupniIzlaz([]), 3);
+  assert.deepEqual([[0, 0], [0, 3], [3, 1, 0], [0, 2, 3]].map(skupniIzlaz), [0, 3, 1, 2]);
+  const mapa = mkdtempSync(join(tmpdir(), "usporedba-"));
+  try {
+    assert.deepEqual(nadjiOpise(mapa), []);
+    for (const p of ["a/x.usporedba.json", "node_modules/y.usporedba.json", ".next/z.usporedba.json", "a/drugo.json"]) { mkdirSync(join(mapa, p, ".."), { recursive: true }); writeFileSync(join(mapa, p), "{}"); }
+    assert.deepEqual(nadjiOpise(mapa), [join(mapa, "a", "x.usporedba.json")]);
+  } finally { rmSync(mapa, { recursive: true }); }
+});
+
+test("the command line refuses what it does not know", () => {
+  assert.deepEqual(procitajNaredbu(["a.json", "--sirine", "1440,400", "--sve"]), { putanje: ["a.json"], z: { sirine: "1440,400", sve: true }, greske: [] });
+  assert.deepEqual(procitajNaredbu(["--svi", "--preglednik", "firefox"]).greske, []);
+  for (const lose of [[], ["a", "b"], ["--svi", "a"], ["a", "--sirina", "1"], ["a", "--sirine"], ["a", "--izvjestaj", "--sve"], ["a", "--preglednik", "opera"], ["a", "--poslova", "0"], ["a", "--sirine", "x"], ["a", "--teme", ","]]) assert.equal(procitajNaredbu(lose).greske.length > 0, true, lose.join(" "));
+});
+
+test("the browser is the asked one; only chromium falls back to an installed Chrome or Edge", () => {
+  const nema = { zadani: undefined, playwrightov: "/pw", postoji: () => false };
+  assert.deepEqual(izborPreglednika("chromium", nema).map((x) => x.channel), ["chrome", "msedge"]);
+  assert.deepEqual(izborPreglednika("firefox", nema), []);
+  assert.deepEqual(izborPreglednika("webkit", { ...nema, postoji: () => true }), [{}]);
+  assert.deepEqual(izborPreglednika("firefox", { ...nema, zadani: "/f" }), [{ executablePath: "/f" }]);
+  assert.throws(() => izborPreglednika("opera", nema), /nepoznat/);
+});
+
+test("printed lines hold no path of this computer, no query and no login data", () => {
+  assert.equal(ocisti("https://ja:tajna@app.example/rad/1?token=abc#x stoji"), "https://app.example/rad/1 stoji");
+  assert.doesNotMatch(ocisti(`greška u ${homedir()}/a/b.mjs, C:\\Users\\netko\\c.js i /home/netko/d.js`), /netko|Users|\/home/);
+  assert.equal(ocisti("polozaj a/b 1/2"), "polozaj a/b 1/2");
 });

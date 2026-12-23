@@ -196,8 +196,9 @@ function kratko(prije, poslije, n = 90) {
 export class Zbirka {
   #redci = new Map();
   #mjerenja = new Set();
-  /** Poziva se i kad razlika nema, da se zna gdje je sve mjereno. */
+  /** Poziva se i kad razlika nema, da se zna gdje je sve mjereno. Vraća koliko je uzroka novo. */
   dodaj(razlike, gdje) {
+    const prije = this.#redci.size;
     this.#mjerenja.add(gdje);
     for (const r of razlike) {
       const e = r.uzor ?? r.nas;
@@ -211,6 +212,7 @@ export class Zbirka {
       z.mjesta.add(mjesto);
       z.gdje.add(gdje);
     }
+    return this.#redci.size - prije;
   }
   get broj() { return this.#redci.size; }
   redci() {

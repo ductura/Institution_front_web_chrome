@@ -7,11 +7,11 @@ const STRELICE = new Set(["tab", "menuitem", "menuitemradio", "menuitemcheckbox"
 const UVIJEK = ["Escape", "Enter", "Space", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Home", "End", "PageDown"];
 /** Riječ koje u oglednim radovima ima, pa pretraga daje rezultate. */
 const UPIS = "rad";
-/** Skupina jednakih redaka veća od `skupina` ispituje se na `uzorak` njih. */
+/** Od skupine jednakih redaka veće od `skupina` potpuno se ispituje `uzorak` njih, a ostali samo klikom. */
 export const GRANICE = { kontrola: 500, dubina: 4, skupina: 8, uzorak: 4, tab: 80 };
 
 export class Pokrivenost {
-  ispitane = new Map(); preskocene = new Map(); radnji = 0; tipke = new Set(); prekidi = new Set(); nedosegnuto = new Set(); stanja = []; tabova = 0;
+  ispitane = new Map(); kratke = new Set(); preskocene = new Map(); radnji = 0; tipke = new Set(); prekidi = new Set(); nedosegnuto = new Set(); stanja = []; tabova = 0;
   preskoci(k, razlog) { if (!this.ispitane.has(k.kljuc)) this.preskocene.set(k.kljuc, { opis: k.opis, razlog }); }
   ispitana(k) { this.ispitane.set(k.kljuc, k.opis); this.preskocene.delete(k.kljuc); }
 }
@@ -51,7 +51,7 @@ class Radnik {
     const neuspjeh = await par.korak(element ? [korak[0], { broj: element.broj }, ...korak.slice(1)] : korak, element ? [korak[0], { broj: nas.broj }, ...korak.slice(1)] : korak);
     const razlike = await par.usporedi({ radnja: naziv, element, neuspjeh });
     const gdje = `${stanje.ime ? `${stanje.ime} › ` : ""}${naziv}${element ? ` na ${element.opis}` : ""}`;
-    this.prijavi(razlike, gdje);
+    await this.prijavi(razlike, gdje, par);
     return { promjena: par.promjena[0], razisloSe: neuspjeh !== null || par.promjena[0] !== par.promjena[1], gdje };
   }
   /** Brojevi elemenata vrijede do idućeg popisa, pa se kontrola nakon promjene traži ponovno. */
@@ -109,6 +109,15 @@ async function ispitaj(r, stanje, k0) {
   return nova;
 }
 
+/** Ostali redci dugog popisa: jedan klik i usporedba, bez istraživanja onoga što otvore. */
+async function samoKlik(r, stanje, k0) {
+  if (k0.onemogucena || k0.upis || k0.oznaka === "select" || k0.oznaka === "label") return;
+  await r.vrati(stanje);
+  const k = await r.ponovno(k0);
+  if (!k) throw new Nedosegnuto("kontrole više nema");
+  await r.izvedi("klik", ["klik"], k);
+}
+
 /** Radnje koje ne pripadaju jednoj kontroli: prečaci, označavanje teksta, klizanje i promjena širine. */
 async function cijeliZaslon(r, stanje, p) {
   const poslovi = [];
@@ -120,21 +129,24 @@ async function cijeliZaslon(r, stanje, p) {
     p.tipke.add(t);
     poslovi.push(async (w) => { const i = await w.izvedi(`tipka ${t}`, ["tipka", t]); if (i.promjena && !i.razisloSe) await w.izvedi(`tipka ${t}, Esc`, ["tipka", "Escape"]); });
   }
+  // Naslov i odlomak ne moraju imati iste alate, pa se označava prvi tekst i po jedan od najduljih različitog oblika.
   const tekstovi = [];
   const obidi = (n) => { if (n.vidljiv && n.tekst.length > 15) tekstovi.push(n); n.djeca.forEach(obidi); };
   for (const k of await r.par.A.stabla()) if (k) obidi(k);
-  const tekst = tekstovi[0] && { broj: tekstovi[0].broj, opis: `${tekstovi[0].oznaka} „${tekstovi[0].tekst.slice(0, 30)}”` };
-  if (tekst) {
+  const oblik = (n) => `${n.oznaka}.${n.klase.join(".")}`;
+  const najdulji = tekstovi.toSorted((a, b) => b.tekst.length - a.tekst.length).filter((n, i, svi) => svi.findIndex((x) => oblik(x) === oblik(n)) === i).slice(0, 3);
+  for (const n of new Set([...tekstovi.slice(0, 1), ...najdulji])) {
+    const tekst = { broj: n.broj, opis: `${n.oznaka} „${n.tekst.slice(0, 30)}”` };
     poslovi.push((w) => w.izvedi("dvoklik na tekst", ["dvoklik"], tekst), (w) => w.izvedi("desni klik na tekst", ["desni"], tekst));
     poslovi.push(async (w) => {
       const i = await w.izvedi("označavanje teksta", ["oznaci"], tekst);
       if (!i.promjena || i.razisloSe) return;
       // Alati uz označeni tekst nestaju s klikom, pa svaki dobiva svoje označavanje.
-      for (const k of (await w.par.A.kontrole()).filter((x) => !x.nedostupna && !stanje.kontrole.some((y) => y.kljuc === x.kljuc && !y.nedostupna))) {
+      for (const k of (await w.par.A.kontrole()).filter((x) => !x.nedostupna && x.izuzeta < 0 && !stanje.kontrole.some((y) => y.kljuc === x.kljuc && !y.nedostupna))) {
         await w.dovedi(stanje);
         await w.izvedi("označavanje teksta", ["oznaci"], tekst);
         const isti = await w.ponovno(k);
-        if (!isti) continue;
+        if (!isti) { p.nedosegnuto.add(`označavanje teksta › ${k.opis}: nakon ponovnog označavanja nije dostupno`); continue; }
         p.ispitana(k);
         await w.izvedi("označavanje teksta › klik", ["klik"], isti);
         await w.izvedi(`označavanje teksta › klik na ${k.opis}, Esc`, ["tipka", "Escape"]);
@@ -149,7 +161,7 @@ async function cijeliZaslon(r, stanje, p) {
 /**
  * Obilazi zaslon razinu po razinu. Popis zadataka razine slaže se redom kojim su kontrole u dokumentu, a tek onda se
  * dijeli radnicima, pa ishod ne ovisi o tome tko je prije gotov.
- * @param {{ otvori: () => Promise<any>, prijavi: (razlike: any[], gdje: string) => void, p: Pokrivenost, granice: typeof GRANICE, preskoci: { selektor: string, razlog: string }[], javi: (t: string) => void, radnika: number, mjesto: <T>(posao: () => Promise<T>) => Promise<T> }} ulaz
+ * @param {{ otvori: () => Promise<any>, prijavi: (razlike: any[], gdje: string, par: any) => Promise<any>, p: Pokrivenost, granice: typeof GRANICE, preskoci: { selektor: string, razlog: string }[], javi: (t: string) => void, radnika: number, mjesto: <T>(posao: () => Promise<T>) => Promise<T> }} ulaz
  *   `javi` ispisuje napredak, a `mjesto` čeka slobodno mjesto među svim otvorenim parovima
  */
 export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, radnika, mjesto }) {
@@ -163,16 +175,16 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
     for (const k of kontrole) if (!k.nedostupna) n.set(k.skupina, (n.get(k.skupina) ?? 0) + 1);
     for (const [s, x] of n) velicine.set(s, Math.max(x, velicine.get(s) ?? 0));
   };
+  /** Kako se kontrola ispituje: "puno", "klik" ili null kad se ne ispituje (već je ispitana ili je razlog zapisan). */
   const uzmi = (k) => {
-    if (zauzete.has(k.kljuc)) return false;
-    if (k.izuzeta >= 0) { p.preskoci(k, `izuzeto: ${preskoci[k.izuzeta].razlog}`); return false; }
-    if (k.nedostupna) { p.preskoci(k, k.nedostupna); return false; }
-    if (zauzete.size >= granice.kontrola) { p.prekidi.add(`${granice.kontrola} kontrola`); p.preskoci(k, "granica"); return false; }
+    if (zauzete.has(k.kljuc)) return null;
+    if (k.izuzeta >= 0) { p.preskoci(k, `izuzeto: ${preskoci[k.izuzeta].razlog}`); return null; }
+    if (k.nedostupna) { p.preskoci(k, k.nedostupna); return null; }
+    if (zauzete.size >= granice.kontrola) { p.prekidi.add(`${granice.kontrola} kontrola`); p.preskoci(k, "granica"); return null; }
     const n = skupine.get(k.skupina) ?? 0;
-    if (n >= dopusteno(k)) { p.preskoci(k, "isti oblik"); return false; }
     skupine.set(k.skupina, n + 1);
     zauzete.add(k.kljuc);
-    return true;
+    return n >= dopusteno(k) ? "klik" : "puno";
   };
   /** Pad jednog zadatka ne prekida ostale, ali se uvijek bilježi. */
   const odradi = async (zadaci) => {
@@ -201,14 +213,17 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
     const nova = [];
     for (const [i, stanje] of razina.entries()) {
       izbroji(stanje.kontrole);
-      const moje = stanje.kontrole.filter(uzmi);
-      for (const [j, k] of moje.entries()) zadaci.push({ stanje, k, posao: async (r) => { for (const n of await ispitaj(r, stanje, k)) nova.push([i, j, n]); p.ispitana(k); } });
+      const moje = stanje.kontrole.map((k) => [k, uzmi(k)]).filter(([, kako]) => kako);
+      for (const [j, [k, kako]] of moje.entries()) zadaci.push({ stanje, k, posao: async (r) => {
+        if (kako === "klik") { await samoKlik(r, stanje, k); p.kratke.add(k.kljuc); } else for (const n of await ispitaj(r, stanje, k)) nova.push([i, j, n]);
+        p.ispitana(k);
+      } });
       // Redoslijed tipkom Tab, na početku i u svakom stanju koje donosi nove kontrole.
-      if (moje.length > 0) zadaci.push({ stanje, posao: async (r) => {
+      if (moje.some(([, kako]) => kako === "puno")) zadaci.push({ stanje, posao: async (r) => {
         await r.dovedi(stanje);
         const t = await r.par.redoslijed(granice.tab);
         p.tabova += t.koraka;
-        prijavi(t.razlike, `${stanje.ime ? `${stanje.ime} › ` : ""}tipka Tab`);
+        await prijavi(t.razlike, `${stanje.ime ? `${stanje.ime} › ` : ""}tipka Tab`, r.par);
         if (t.prekinuto) p.prekidi.add(`Tab ${granice.tab} puta: ${stanje.ime || "početno"}`);
         await r.zatvori();
       } });
@@ -223,8 +238,8 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
       vidjena.add(n.znak);
       p.stanja.push({ ime: n.ime, put: n.put });
       izbroji(n.kontrole);
-      const imaNovih = n.kontrole.some((k) => !k.nedostupna && k.izuzeta < 0 && !zauzete.has(k.kljuc) && (skupine.get(k.skupina) ?? 0) < dopusteno(k));
-      if (!imaNovih) { for (const k of n.kontrole) if (!zauzete.has(k.kljuc) && !k.nedostupna) uzmi(k); continue; }
+      const imaNovih = n.kontrole.some((k) => !k.nedostupna && k.izuzeta < 0 && !zauzete.has(k.kljuc));
+      if (!imaNovih) continue;
       if (n.put.length > granice.dubina) p.prekidi.add(`dubina ${granice.dubina}: ${n.ime}`); else razina.push(n);
     }
   }
@@ -256,7 +271,7 @@ export async function ponovi({ otvori, prijavi, stanja, p }) {
         const osnovno = [par.a.ponasanje, par.b.ponasanje];
         p.radnji++;
         const neuspjeh = await par.korak([zadnji.radnja, { broj: c.broj }, ...zadnji.ulaz], [zadnji.radnja, { broj: nas.broj }, ...zadnji.ulaz]);
-        prijavi(await par.usporedi({ radnja: "klik", element: c, neuspjeh }), s.ime);
+        await prijavi(await par.usporedi({ radnja: "klik", element: c, neuspjeh }), s.ime, par);
         await par.korak(["tipka", "Escape"]);
         await par.snimi(true);
         if (par.a.ponasanje !== osnovno[0] || par.b.ponasanje !== osnovno[1]) gdjeSam = null;
