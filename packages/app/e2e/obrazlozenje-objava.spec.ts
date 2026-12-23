@@ -35,9 +35,11 @@ test("work page: private note apart, confirmation before sending, 'Objavljeno' o
   })));
   const sent: Record<string, unknown>[] = [];
   await page.route(`**/api/v1/teacher/works/${submitted.documentId}/assessment-publication`, (route) => {
-    const { expectedSubmissionId, ...body } = route.request().postDataJSON() as Record<string, unknown>;
-    sent.push({ ...body, expectedSubmissionId });
-    return route.fulfill(json({ id: "c1000000-0000-4000-8000-000000000001", replaces: null, publishedAt: PUBLISHED_AT, ...body }));
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    sent.push(body);
+    // As the server: the request key and the expected submission are taken in and never given back.
+    const { requestKey: _key, expectedSubmissionId: _expected, ...published } = body;
+    return route.fulfill(json({ id: "c1000000-0000-4000-8000-000000000001", replaces: null, publishedAt: PUBLISHED_AT, ...published }));
   });
   await page.goto(`/aplikacija/nastavnik/rad/${submitted.documentId}`);
   await openWorkFolds(page);
@@ -60,7 +62,7 @@ test("work page: private note apart, confirmation before sending, 'Objavljeno' o
 
   await dialog.getByRole("button", { name: "Objavi studentu" }).click();
   await expect(card.getByTestId("objava-stanje")).toHaveText(/^Objavljeno 13\. ?12\. ?2026/);
-  expect(sent).toEqual([{ rubricVersion: 1, selectedLevels: [{ criterionId: "struktura", level: 2 }], feedback: "Struktura je jasna.", expectedSubmissionId: submitted.submissionId }]);
+  expect(sent).toEqual([{ rubricVersion: 1, selectedLevels: [{ criterionId: "struktura", level: 2 }], feedback: "Struktura je jasna.", expectedSubmissionId: submitted.submissionId, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   expect(JSON.stringify(sent)).not.toContain(NOTE);
   await expect(card.getByRole("button", { name: "Objavi ispravak" })).toBeVisible();
   await axeClean(page);
@@ -120,7 +122,7 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   await axeClean(page);
   await dialog.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(dialog.getByTestId("objava-result").getByRole("listitem")).toHaveText([/^Ana Kovač: objavljeno 13\. ?12\. ?2026/]);
-  expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }], expectedSubmissionIds: [ANA_SUBMISSION] }]);
+  expect(sent).toEqual([{ rubricVersion: 2, works: [{ documentId: DOCUMENT, feedback: null }], expectedSubmissionIds: [ANA_SUBMISSION], requestKey: expect.stringMatching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/) }]);
   await axeClean(page);
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(states).toHaveText([/^Objava: Objavljeno 13\. ?12\. ?2026/]);

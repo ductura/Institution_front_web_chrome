@@ -50,7 +50,7 @@ for (const width of [1280, 390]) {
     await plan.getByRole("button", { name: m.send }).focus();
     await page.keyboard.press("Enter");
     await expect(plan.getByText("Ogledni odgovor mentora.")).toBeVisible();
-    expect(sent).toEqual([{ path: `/api/v1/works/${DOKUMENT_T1}/messages`, body: { text: "Ogledni odgovor mentora." } }]);
+    expect(sent).toEqual([{ path: `/api/v1/works/${DOKUMENT_T1}/messages`, body: { text: "Ogledni odgovor mentora.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

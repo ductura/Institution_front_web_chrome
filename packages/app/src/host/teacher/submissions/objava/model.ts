@@ -61,9 +61,7 @@ export function stateOf(published: Published, documentId: string | null, stamp: 
 }
 
 export function failureText(outcome: Exclude<ObjavaOutcome, { kind: "odgovor" }>): string {
-  switch (outcome.kind) {
-    case "session-expired": return text.failed.signedOut;
-    case "greska": return text.failed[outcome.code];
-    case "nepoznato": return text.failed.unknown;
-  }
+  if (outcome.kind === "nepoznato") return text.failed.unknown;
+  const refused = outcome.kind === "greska" ? text.failed[outcome.code] : text.failed.signedOut;
+  return outcome.unconfirmed ? `${refused} ${text.earlierUnknown}` : refused;
 }

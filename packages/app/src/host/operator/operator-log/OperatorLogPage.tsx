@@ -7,6 +7,7 @@ import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableCo
 import { useEffect, useRef, useState } from "react";
 
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { OTHER_KIND } from "../kind-names";
 import pageStyles from "../operator-page.module.css";
 import { operatorLogMessages as t } from "./messages.hr";
@@ -50,7 +51,7 @@ function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset
               caption={t.table} columns={columns} summaryColumn="action" rows={matching} range={{ start: view.from - 1, end: view.to }} rowKey={(row) => row.id} empty="" />
             <p role="status">{t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(view.total))}</p>
             {view.pages > 1 && (
-              <nav aria-label={t.paging}>
+              <nav className={fields.actions} aria-label={t.paging}>
                 <Button type="button" disabled={view.page === 1} onClick={() => onAt(view.page - 1)}>{t.previous}</Button>
                 <span>{t.pageOf.replace("{page}", String(view.page)).replace("{pages}", String(view.pages))}</span>
                 <Button type="button" disabled={view.page === view.pages} onClick={() => onAt(view.page + 1)}>{t.next}</Button>

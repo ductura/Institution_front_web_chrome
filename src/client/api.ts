@@ -97,6 +97,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
   // The canonical server accepts optional task details and the existing team document mode.
   "work.consultation-tasks.post", "institution.assignment-team-setting.put",
+  // ARH-S9b: the package's bodies name no `requestKey`; the extract's routes take it. A write without one still goes by the package.
+  "work.event-disputes.post", "work.studio-exchange.post",
   // WEB-V13-VRSTA-ZADATKA: the package's body names no `documentKind`; the extract's route takes it (SRV-V13-UGOVOR-VRSTA, WEB#828).
   "institution.course-assignments.post", "institution.assignment-versions.post",
   // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,
@@ -118,6 +120,16 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // AI-RAZINE-KOLEGIJ-SRV (SRV #1846): the package's course bodies name no `aiLevelKey` (the institution's AI level
   // for the course); the extract's routes take it. A course without one still goes by the package.
   "institution.courses.post", "institution.admin-courses.post",
+  // ARH-S9b (SRV claude/arh-s9b-objave-poruke): the package's body names no `requestKey`; the extract's route takes
+  // it. A write without one still goes by the package.
+  "work.messages.post", "support.problem-report.post", "teacher.questionnaires.post",
+  // ARH-S9b part 2 (SRV ARH-SRV-4): the same for a mentor's note and a student's explanation.
+  "mentorship.notes.post", "work.interview-explanations.post",
+  // ARH-S9b: the same for a step of the shared revision plan and for the bulk publication of prepared levels.
+  "work.revision-plan-steps.post", "teacher.assessment-publications.post",
+  "work.imports.post", "work.cloud-imports.versions.post", "work.milestone-plan.add.post", "student.submission-notes.post",
+  "institution.legal-holds.post", "practice.entries.post", "practice.placements.post",
+  "teacher.questionnaire-manual-responses.post", "ops.incidents.post", "ops.incident-updates.post",
   // ARH-C1 (SRV #1928): the package's bodies name no `expectedSubmittedRevisionId` (the version of the milestone the
   // teacher was shown); the extract's routes take it. A decision without one still goes by the package.
   "work.milestones.approve.post", "work.milestones.request-revision.post",
@@ -364,12 +376,13 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
 }
 
 /**
- * ARH-S9d (Institution_server claude/arh-s9d-dijeljene-rute): the reads of the action logs. The server records new kinds
+ * ARH-S9d (API 1.433.0): the reads of the action logs. The server records new kinds
  * of action over time, so `action` of an entry is any code here and the page names the ones it does not know; one new
  * kind must not hide the whole log. Every other field stays as the contract says, and an unknown field is still refused.
  */
 const ACTION_LOG_READS: ReadonlySet<string> = new Set([
   "institution.admin-actions.get", "institution.operator-actions.get", "ops.action-log.get",
+  "institution.admin-actions-second.page.get", "institution.operator-actions-second.get",
 ] satisfies ApiOperationId[]);
 const ACTION_CODE: Schema = { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" };
 

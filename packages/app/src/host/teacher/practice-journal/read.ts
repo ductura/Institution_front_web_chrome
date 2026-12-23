@@ -4,6 +4,8 @@
 // mentorships they lead. A refusal is never "saved": "not found", "signed out", "nothing to sign" and
 // "unknown" (503, a timeout, a lost answer: it may have been recorded) are states of their own.
 import type { createApi, Input } from "@/client/api";
+import { answerWithKey } from "../../shared/actions/request-key";
+import { whyAfterUnknown, type AfterUnknown } from "../../shared/actions/write-outcome";
 
 export { readEntries, readPlacements } from "../../shared/practice-journal/read";
 export type { EntriesRead,  Placement, PlacementsRead,  } from "../../shared/practice-journal/read";
@@ -16,7 +18,8 @@ export type OpenOutcome =
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
   | { readonly kind: "invalid" }
-  | { readonly kind: "unknown" };
+  /** `why`: refused, but an earlier attempt with the same key may have been written. */
+  | { readonly kind: "unknown"; readonly why?: AfterUnknown };
 
 export type SignInput = Input<"practice.signoffs.post">["body"];
 export type SignOutcome =
@@ -41,10 +44,13 @@ async function attempt<T>(run: () => Promise<T>): Promise<T | null> {
 }
 
 export async function openPlacement(call: Api, body: OpenInput): Promise<OpenOutcome> {
-  const r = await attempt(() => call("practice.placements.post", { params: undefined, query: undefined, body }));
+  const r = await attempt(() => answerWithKey("practice.placements.post", body, (requestKey) =>
+    call("practice.placements.post", { params: undefined, query: undefined, body: { ...body, requestKey } })));
   if (r === null) return { kind: "unknown" };
   if (r.ok) return { kind: "opened", placementId: r.body.placementId };
   if (signedOut(r)) return { kind: "signedOut" };
+  const why = whyAfterUnknown(r);
+  if (why !== undefined) return { kind: "unknown", why };
   if (r.code === "not_found" || r.status === 404) return { kind: "notFound" };
   return INVALID.has(r.code) ? { kind: "invalid" } : { kind: "unknown" };
 }

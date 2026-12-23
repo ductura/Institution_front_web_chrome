@@ -9,7 +9,7 @@ import TeacherSubmissions from "../TeacherSubmissions";
 import type { SkupnoPort } from "../skupno/port";
 import type { ObjavaOutcome } from "./contract";
 import { objavaMessages as t } from "./messages.hr";
-import type { ObjavaPort } from "./port";
+import { objavaPort, type ObjavaPort, type ObjavaTransport } from "./port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -36,8 +36,9 @@ describe("Objavi pripremljeno on the submissions screen", () => {
   const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
   const box = (name: string) => [...document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((i) => i.closest("label")?.textContent === `Odaberi: ${name}` || i.closest("label")?.textContent?.includes(name));
-  async function mount(answer: (ids: readonly string[]) => ObjavaOutcome) {
-    const publish = vi.fn(async (_assignmentId: string, ids: readonly string[], _expected: readonly (string | null)[]) => answer(ids));
+  const mount = (answer: (ids: readonly string[]) => ObjavaOutcome) =>
+    mountPort(vi.fn(async (_assignmentId: string, ids: readonly string[], _expected: readonly (string | null)[]) => answer(ids)));
+  async function mountPort<P extends ObjavaPort["publish"]>(publish: P) {
     const targets = vi.fn(async (_assignmentId: string, ids: string[]) => current(ids));
     const list = vi.fn(async () => ROWS);
     const listPort = { list, open: async () => ({ kind: "nepoznato" }) } as unknown as TeacherSubmissionsPort;
@@ -81,6 +82,27 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     expect(document.querySelector("[role=alert]")?.textContent).toContain("možda nije provedena");
     expect(host.querySelectorAll("[data-testid=objava-state]")).toHaveLength(0);
     expect(host.querySelector("[data-testid=objava-napomena]")?.textContent).toBe(t.stateNote);
+  });
+
+  it("trying again in the open dialog after a lost answer shows the publication, though the rubric changed between", async () => {
+    let version = 2;
+    const bodies: { rubricVersion: number; requestKey: string }[] = [];
+    const call = (async (id: string, input: { body?: unknown }) => {
+      if (id === "teacher.assignment-rubric.get") return { ok: true, status: 200, body: { version, criteria: [] } };
+      const body = input.body as (typeof bodies)[number];
+      bodies.push(body);
+      if (bodies.length === 1) { version = 3; throw new TypeError("connection lost"); }
+      if (JSON.stringify(body) !== JSON.stringify(bodies[0])) return { ok: false, status: 409, code: "conflict" };
+      return { ok: true, status: 200, body: { publications: [{ documentId: "doc-b", created: false, publication: { publishedAt: "2026-12-13T10:00:00.000Z" } }] } };
+    }) as unknown as ObjavaTransport;
+    await mountPort(objavaPort(call).publish);
+    await click(box("Ana Kovač"));
+    await click(button(t.publish));
+    await click(button(t.send));
+    await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toContain("možda nije provedena"));
+    await click(button(t.send));
+    await vi.waitFor(() => expect(document.querySelector("[data-testid=objava-summary]")?.textContent).toBe("Objavljen je 1 rad."));
+    expect(bodies).toHaveLength(2);
   });
 
   it("a submission newer than the list is named before anything is sent; the selection survives the fresh list", async () => {
