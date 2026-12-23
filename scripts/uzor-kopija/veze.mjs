@@ -2,7 +2,7 @@
 // datoteka i provjeru da kopija nije ostala bez nečega što joj treba.
 import { posix } from "node:path";
 
-import { blokovi, zamijeniBlokove } from "./html.mjs";
+import { blokovi, elementi } from "./html.mjs";
 
 const NASTAVCI = String.raw`(?:svg|png|jpe?g|webp|gif|ico|pdf|m?js|css|json|woff2?|ttf|otf|mp[34]|webm|wasm)`;
 const LICENCA = /(?:licen[cs]e|^ofl|copying|notice)[^/]*(?:\.txt|\.md)?$/i;
@@ -20,14 +20,14 @@ function izHtmla(html) {
     if (b.vrsta === "style") stilovi.push(b.tijelo);
     else if (b.vrsta === "script" && !/\bsrc\s*=/i.test(b.atributi)) skripte.push(b.tijelo);
   }
-  const samoOznake = zamijeniBlokove(html, (b) => (b.vrsta === "komentar" ? "" : b.glava));
-  for (const m of samoOznake.matchAll(/<([a-z]+)\b([^>]*)>/gi)) {
-    for (const a of m[2].matchAll(/\b(src|href|poster|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
-      const adresa = (a[2] ?? a[3] ?? a[4]).trim();
-      if (m[1].toLowerCase() === "iframe") stranice.push(adresa);
-      else if (m[1].toLowerCase() !== "a" || !/\.html?$/i.test(cista(adresa))) datoteke.push(adresa);
+  for (const { ime, atributi } of elementi(html)) {
+    for (const [kljuc, vrijednost] of atributi) {
+      const adresa = vrijednost.trim();
+      if (kljuc === "srcset") datoteke.push(...adresa.split(",").map((x) => x.trim().split(/\s+/)[0]));
+      else if (!["src", "href", "poster", "data"].includes(kljuc)) continue;
+      else if (ime === "iframe") stranice.push(adresa);
+      else if (ime !== "a" || !/\.html?$/i.test(cista(adresa))) datoteke.push(adresa);
     }
-    for (const a of m[2].matchAll(/\bsrcset\s*=\s*"([^"]*)"/gi)) datoteke.push(...a[1].split(",").map((x) => x.trim().split(/\s+/)[0]));
   }
   return { datoteke, stranice, stilovi, skripte };
 }

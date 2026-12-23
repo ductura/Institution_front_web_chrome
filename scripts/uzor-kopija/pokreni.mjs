@@ -186,6 +186,7 @@ export async function pokreni(korijen, zaslon, snimke) {
   if (s.greske.length > 0) throw new Error(`kopija nije složena:\n${s.greske.join("\n")}`);
   const po = new Map(s.izvornici.map((x) => [x.rel, x])), izlaz = new Map(s.izlazi.map((x) => [x.rel, x]));
   const stranice = s.stranice.filter((p) => izlaz.has(p));
+  for (const p of Object.keys(opis.bezKontrola ?? {})) if (!stranice.includes(p)) throw new Error(`bezKontrola: „${p}” nije stranica ovog zaslona`);
   if (stranice.length === 0) throw new Error("nijedna stranica nema odredište, pa se kopija ne može otvoriti");
   const umjesto = new Map(stranice.filter((p) => po.get(p).d.samoTijelo).map((p) => [`/${izlaz.get(p).u}`, Buffer.from(stranicaUOgradi(s.tekst(po.get(p)), opis.css))]));
   umjesto.set(OSNOVA, Buffer.from("html,body{height:100%;margin:0}\n"));
@@ -199,7 +200,7 @@ export async function pokreni(korijen, zaslon, snimke) {
     const ishodi = [];
     for (const p of stranice) for (const uzCsp of [false, true]) for (const sirina of SIRINE) {
       zaglavlja = uzCsp ? { "Content-Security-Policy": csp } : {};
-      ishodi.push({ stranica: p, uzCsp, bezKontrola: opis.bezKontrola, ...await par(preglednik, `${uzor.adresa}/${p}`, `${kopija.adresa}/${izlaz.get(p).u}`, sirina, snimke && join(snimke, `${p.replace(/\W+/g, "-")}-${sirina}${uzCsp ? "-csp" : ""}`)) });
+      ishodi.push({ stranica: p, uzCsp, bezKontrola: opis.bezKontrola?.[p], ...await par(preglednik, `${uzor.adresa}/${p}`, `${kopija.adresa}/${izlaz.get(p).u}`, sirina, snimke && join(snimke, `${p.replace(/\W+/g, "-")}-${sirina}${uzCsp ? "-csp" : ""}`)) });
     }
     return ishodi;
   } finally {
@@ -212,7 +213,8 @@ export async function pokreni(korijen, zaslon, snimke) {
 /** Što nije izmjereno. Dvije jednako prazne stranice ili nijedan klik nisu dokaz da kopija radi. */
 export const neizmjereno = (i) => [
   i.elemenata === 0 && "stranica je prazna i u uzoru i u kopiji",
-  i.elemenata > 0 && i.klikova === 0 && !i.razlika && !i.bezKontrola && "nijedan klik; ako stranica nema kontrola, u opis upiši bezKontrola s razlogom",
+  i.elemenata > 0 && i.klikova === 0 && !i.razlika && !i.bezKontrola && "nijedan klik; ako stranica nema kontrola, u opis upiši bezKontrola za nju, s razlogom",
+  i.klikova > 0 && i.bezKontrola && "bezKontrola je suvišan, stranica ima što kliknuti; makni ga",
   !i.razlika && !i.sveKliknuto && `klikanje je stalo na ${i.klikova}. kontroli, ostale nisu ispitane`,
 ].filter(Boolean);
 export const uRedu = (i) => !i.razlika && i.nove.length === 0 && i.csp.size === 0 && neizmjereno(i).length === 0;

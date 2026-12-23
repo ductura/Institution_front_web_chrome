@@ -35,7 +35,7 @@ test("razlika, nova greška i CSP kršenje znače da kopija nije u redu", () => 
 test("prazna stranica, nijedan klik i prekinuto klikanje nisu prolaz", () => {
   const i = { stranica: "i.html", sirina: 400, uzCsp: false, elemenata: 5, klikova: 2, sveKliknuto: true, slike: { pocetak: true, kraj: true }, razlika: null, uUzoru: [], nove: [], csp: new Map() };
   assert.ok(uRedu(i));
-  for (const [x, tekst] of [[{ elemenata: 0, klikova: 0, bezKontrola: "tekst" }, /prazna/], [{ klikova: 0 }, /nijedan klik/], [{ sveKliknuto: false }, /klikanje je stalo/]]) {
+  for (const [x, tekst] of [[{ elemenata: 0, klikova: 0, bezKontrola: "tekst" }, /prazna/], [{ klikova: 0 }, /nijedan klik/], [{ sveKliknuto: false }, /klikanje je stalo/], [{ bezKontrola: "tekst" }, /suvišan/]]) {
     assert.equal(uRedu({ ...i, ...x }), false);
     assert.match(redakIshoda({ ...i, ...x }), tekst);
   }

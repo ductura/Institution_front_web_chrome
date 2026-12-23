@@ -57,7 +57,8 @@ export function procitajOpis(korijen, zaslon) {
   if (!REPO.test(repo ?? "") || !COMMIT.test(commit ?? "") || !sigurna(mapa)) greske.push("izvor treba repo, puni commit i mapu");
   if (!Array.isArray(opis.datoteke) || opis.datoteke.length === 0) greske.push("datoteke: popis je prazan");
   if (opis.izvor?.gradnja !== undefined) greske.push(...greskeGradnje(opis.izvor.gradnja));
-  if (opis.bezKontrola !== undefined && (typeof opis.bezKontrola !== "string" || opis.bezKontrola.trim() === "")) greske.push("bezKontrola treba razlog");
+  if (opis.bezKontrola !== undefined && (typeof opis.bezKontrola !== "object" || opis.bezKontrola === null || Array.isArray(opis.bezKontrola))) greske.push("bezKontrola je objekt: stranica i razlog");
+  else for (const [s, razlog] of Object.entries(opis.bezKontrola ?? {})) if (!sigurna(s) || typeof razlog !== "string" || razlog.trim() === "") greske.push(`bezKontrola: „${s}” treba putanju stranice i razlog`);
   for (const x of opis.stranice ?? []) if (!sigurna(x) || !x.endsWith(".html")) greske.push(`stranice: „${x}” nije putanja HTML datoteke`);
   for (const x of opis.izostavljeno ?? []) if (!x.putanja) greske.push(`izostavljeno treba putanju i razlog: ${JSON.stringify(x).slice(0, 100)}`);
   if (opis.csp && !(Array.isArray(opis.csp.dopusta) && opis.csp.dopusta.every((x) => CSP_POLJA.has(x)))) greske.push(`csp.dopusta smije imati samo: ${[...CSP_POLJA].join(", ")}`);

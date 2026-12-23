@@ -57,7 +57,7 @@ stranica za `<iframe>` ili zasebnu adresu: bez ograde i bez zamjena), `--gradnja
 | Polje | Značenje |
 |---|---|
 | `izvor` | repo, puni commit, mapa; `zbrojevi` (neobavezno) je popis SHA256SUMS za usporedbu |
-| `bezKontrola` | razlog zašto stranica nema što kliknuti; bez njega `--pokreni` s nula klikova nije prolaz |
+| `bezKontrola` | `{ "stranica.html": "razlog" }` za stranicu na kojoj nema što kliknuti; bez njega `--pokreni` s nula klikova nije prolaz |
 | `izvor.gradnja` | prototip koji u repou nije složen (niže) |
 | `stranice` | HTML stranice od kojih počinje provjera da ništa ne nedostaje; bez polja su to sve HTML datoteke |
 | `datoteke` | `iz` je datoteka ili mapa (`.` je cijela), `u` odredište od korijena repoa. Bez `u` datoteka se samo čuva i analizira. Točnije pravilo pobjeđuje širu mapu. `analiza: false` traži `razlog` |

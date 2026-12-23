@@ -16,6 +16,8 @@ test("priloženi opisi su ispravni", () => {
 test("opis s rupom se odbija i imenuje polje", () => {
   const uz = (mijenjaj) => { const o = primjer(); mijenjaj(o); return greskeOpisa(o).join("\n"); };
   assert.match(uz((o) => { o.radnje = []; }), /radnje: nema nijedne/);
+  assert.match(uz((o) => { o.radnje = []; o.bezRadnji = true; }), /bezRadnji: nedostaje tekst/);
+  assert.equal(uz((o) => { o.radnje = []; o.bezRadnji = "samo čitanje"; }), "");
   assert.match(uz((o) => { o.radnja = []; }), /nepoznato polje „radnja”/);
   assert.match(uz((o) => { delete o.radnje[0].trajno; }), /radnje\[0\]\.trajno/);
   assert.match(uz((o) => { o.radnje[0].zahtjev = "GET /api/v1/me"; }), /zahtjev/);

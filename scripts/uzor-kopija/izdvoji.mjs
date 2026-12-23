@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
-import { blokovi, zamijeniBlokove } from "./html.mjs";
+import { blokovi, tijeloStranice, zamijeniBlokove } from "./html.mjs";
 
 const NASTAVAK = {
   "font/woff2": "woff2", "font/woff": "woff", "application/font-woff2": "woff2", "image/svg+xml": "svg", "image/png": "png",
@@ -65,15 +65,15 @@ export const zaIzdvojiti = (rel, tekst) => {
 
 /** Sadržaj <body> bez skripti: oznake koje aplikacija stavlja u svoj element. */
 export function samoTijelo(html) {
-  const m = /<body\b[^>]*>([\s\S]*)<\/body\s*>/i.exec(html);
-  if (!m) throw new Error("stranica nema <body>");
-  let tijelo = "", od = 0;
-  for (const b of blokovi(m[1])) {
-    if (b.vrsta !== "script") continue;
-    tijelo += m[1].slice(od, b.od).replace(/[ \t]+$/, "");
-    od = m[1][b.kraj] === "\n" ? b.kraj + 1 : b.kraj;
+  const m = tijeloStranice(html);
+  if (m === null) throw new Error("stranica nema <body>");
+  let tijelo = "", od = m.od;
+  for (const b of blokovi(html)) {
+    if (b.vrsta !== "script" || b.od < m.od || b.kraj > m.kraj) continue;
+    tijelo += html.slice(od, b.od).replace(/[ \t]+$/, "");
+    od = html[b.kraj] === "\n" ? b.kraj + 1 : b.kraj;
   }
-  tijelo = `${(tijelo + m[1].slice(od)).trim()}\n`;
-  if (blokovi(tijelo).some((b) => b.vrsta === "script")) throw new Error("u tijelu stranice je ostala skripta");
+  tijelo = `${(tijelo + html.slice(od, m.kraj)).trim()}\n`;
+  if (blokovi(`<body>${tijelo}</body>`).some((b) => b.vrsta === "script")) throw new Error("u tijelu stranice je ostala skripta");
   return tijelo;
 }

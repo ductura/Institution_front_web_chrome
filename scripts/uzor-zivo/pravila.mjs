@@ -36,7 +36,8 @@ export function greskeOpisa(opis) {
   for (const [k, v] of Object.entries(opis.vrijednosti ?? {})) if (!v?.iz?.startsWith("/api/v1/") || !v.polje) g.push(`vrijednosti.${k}: treba iz (/api/v1/...) i polje`);
   for (const [, k] of String(opis.putanja).matchAll(/\{(\w+)\}/g)) if (!(k in (opis.vrijednosti ?? {}))) g.push(`putanja: {${k}} nije u vrijednosti`);
   const radnje = popis(opis.radnje, "radnje");
-  if (radnje.length === 0 && !opis.bezRadnji) g.push("radnje: nema nijedne; zaslon koji ništa ne sprema traži bezRadnji s razlogom");
+  if (opis.bezRadnji !== undefined) tekst(opis.bezRadnji, "bezRadnji");
+  if (radnje.length === 0 && opis.bezRadnji === undefined) g.push("radnje: nema nijedne; zaslon koji ništa ne sprema traži bezRadnji s razlogom");
   radnje.forEach((r, i) => {
     const gdje = `radnje[${i}]`;
     for (const k of Object.keys(r)) if (!POLJA_RADNJE.includes(k)) g.push(`${gdje}: nepoznato polje „${k}”`);
