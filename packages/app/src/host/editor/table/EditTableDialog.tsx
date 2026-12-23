@@ -2,11 +2,11 @@
 
 // ED-OGL-4: "Uredi tablicu", the sample's dialog (tools.js l.164): four entries, each one change at the
 // cell with the cursor: the row under it, the column right of it, that row, that column.
-import { Dialog } from "@ductura/ui";
 import { useState } from "react";
 
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
-import { Entry } from "../shell/sample-parts";
+import { OglModal } from "../../../../../../src/components/editor/ogl-modal/OglModal";
+import { OglRow } from "../ogl-naredbe-b/OglRow";
 import { MAX_GRID_COLUMNS, MAX_GRID_ROWS } from "./table-commands.ts";
 import { tableHr as t } from "./messages.hr.ts";
 import type { CellEdit } from "./table-edit.ts";
@@ -26,11 +26,11 @@ export function EditTableDialog({ table, onConfirm, onClose }: {
     if (full || !onConfirm(action)) setMessage(t.editRefused);
   };
   return (
-    <Dialog open sheet title={t.editTitle} onClose={onClose} error={message}>
-      <Entry icon="Plus" title={t.addRow} data-edit-table="addRow" onClick={() => go("rowAdd")} />
-      <Entry icon="Plus" title={t.addColumn} data-edit-table="addColumn" onClick={() => go("columnAdd")} />
-      <Entry icon="Minus" title={t.removeRow} data-edit-table="removeRow" onClick={() => go("rowDelete")} />
-      <Entry icon="Minus" title={t.removeColumn} data-edit-table="removeColumn" onClick={() => go("columnDelete")} />
-    </Dialog>
+    <OglModal title={t.editTitle} onClose={onClose} error={message}>
+      <OglRow icon="Plus" title={t.addRow} data-edit-table="addRow" onClick={() => go("rowAdd")} />
+      <OglRow icon="Plus" title={t.addColumn} data-edit-table="addColumn" onClick={() => go("columnAdd")} />
+      <OglRow icon="Minus" title={t.removeRow} data-edit-table="removeRow" onClick={() => go("rowDelete")} />
+      <OglRow icon="Minus" title={t.removeColumn} data-edit-table="removeColumn" onClick={() => go("columnDelete")} />
+    </OglModal>
   );
 }

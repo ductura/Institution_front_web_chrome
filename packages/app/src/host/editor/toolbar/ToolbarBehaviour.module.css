@@ -219,12 +219,7 @@
    under them it made the row two lines tall, and the fit folded every tool into Više. Outside the student's row
    (the wrap's display is contents there) the wrap keeps its own line. */
 .wrap { display: flex; align-items: center; }
-.rows { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
-.row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
-.rowName { font-size: 14px; }
-.rowNote { display: block; font-size: 12px; color: var(--ink-3); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.help { margin: 4px 0 8px; font-size: 13px; color: var(--ink-3); }
+.rows { margin: 0; padding: 0; list-style: none; }
 .sizeGroup { display: inline-flex; gap: 2px; }
 
 /* STUD-1 (phone, the student package's `.tb`): "Tekst ⌄" is plain text with a small chevron, no frame (the native select

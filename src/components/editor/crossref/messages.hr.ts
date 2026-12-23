@@ -1,5 +1,5 @@
 export const crossReferenceMessages = {
-  title: "Unakrsna referenca",
+  title: "Unakrsna uputnica",
   empty: "Još nema mjesta na koja možete uputiti.",
   missing: "Ono na što referenca upućuje više ne postoji.",
   hint: "Broj se mijenja sam kad premjestite poglavlje, tablicu ili sliku.",

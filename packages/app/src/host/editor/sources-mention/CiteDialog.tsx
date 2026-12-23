@@ -4,16 +4,15 @@
 // bubble ask for a citation through requestCiteAtCaret. Here that request opens one dialog (search among the
 // sources, then page and "cit. prema", then "Umetni") instead of the list at the caret. What it does is the
 // list's own: insertCitation at the caret, and the recent sources kept per work. "@" in the text is unchanged.
-import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { CitationForm, type CitationSource } from "@/components/editor/citations/CitationPopover";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
-import { citationMessagesHr as t } from "@/components/editor/citations/messages.hr";
 import { CITE_REQUEST } from "@/components/editor/triggers/TriggerPopover";
 import type { Source } from "@/components/editor/triggers/items";
+import { CiteWindow, type CiteChoice } from "./CiteWindow";
+import { openImportSources } from "./new-source-request";
 
 type Open = { readonly editor: Editor; readonly range: NonNullable<ReturnType<typeof citationRange>> };
 
@@ -44,30 +43,28 @@ export function CiteDialog({ editor, sources, recent, writable, onInserted, onNe
     return () => window.removeEventListener(CITE_REQUEST, take, true);
   }, [editor, writable]);
 
-  if (typeof document === "undefined") return null;
-  const items: CitationSource[] = sources.map((s) => ({ id: s.id, label: s.label, description: s.title }));
+  if (!open || typeof document === "undefined") return null;
+  const items: CiteChoice[] = sources.map((s) => ({ id: s.id, label: s.label, description: s.title, search: s.search }));
   const recentItems = recent.flatMap((id) => items.find((item) => item.id === id) ?? []).slice(0, 5);
+  const { editor: e, range } = open;
   const close = () => setOpen(null);
-  const viaSupported = Boolean(open && open.editor.schema.nodes.citation?.spec.attrs && "via" in open.editor.schema.nodes.citation.spec.attrs);
 
   // Under <body> (not in the sheet), as the quick source dialog: the dialog follows the shell theme.
   return createPortal(
-    <Dialog open={open !== null} sheet title={t.insert} onClose={close}>
-      {open && <CitationForm viaSupported={viaSupported} sources={items} recent={recentItems}
-        onNewSource={() => { close(); onNewSource(); }}
-        onCancel={() => { const e = open.editor; close(); e.commands.focus(); }}
-        onInsert={(source, page, via) => {
-          const { editor: e, range } = open;
-          if (e.isDestroyed || !e.isEditable) return false;
-          const tr = insertCitation(e.state, range, source.id, page, via);
-          if (!tr) return false;
-          e.view.dispatch(tr);
-          onInserted(source.id);
-          close();
-          e.commands.focus();
-          return true;
-        }} />}
-    </Dialog>,
+    <CiteWindow editor={e} range={range} sources={items} recent={recentItems}
+      onClose={() => { close(); e.commands.focus(); }}
+      onNewSource={() => { close(); onNewSource(); }}
+      onImport={() => { close(); openImportSources(); }}
+      onInsert={(source, page, via) => {
+        if (e.isDestroyed || !e.isEditable) return false;
+        const tr = insertCitation(e.state, range, source.id, page, via);
+        if (!tr) return false;
+        e.view.dispatch(tr);
+        onInserted(source.id);
+        close();
+        e.commands.focus();
+        return true;
+      }} />,
     document.body,
   );
 }

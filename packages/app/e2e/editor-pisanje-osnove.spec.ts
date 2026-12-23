@@ -6,6 +6,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -21,13 +22,13 @@ for (const node of manuscript.nodes) {
 }
 const jcs = canonicalizeJcs(manuscript);
 
-/** The work open, with the caret in a new empty line under its first paragraph. */
-async function newLine(page: Page) {
+/** The work open; every save it sends goes to `saved`. */
+async function openWork(page: Page, saved: string[] = []) {
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/v1/evidence/commit") return;
+    if (path === "/api/v1/evidence/commit") { saved.push(request.postData() ?? "{}"); return; }
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -42,6 +43,12 @@ async function newLine(page: Page) {
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+  return editor;
+}
+
+/** The work open, with the caret in a new empty line under its first paragraph. */
+async function newLine(page: Page) {
+  const editor = await openWork(page);
   await editor.locator("p").first().click();
   await page.keyboard.press("End");
   // The browser reports a moved caret a moment after the key; an Enter before that splits the paragraph at the old place.
@@ -76,7 +83,8 @@ test("typing goes on under a page break and a table, not in the title", async ({
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
   await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByRole("textbox").nth(1).fill("A");
+  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
+  await dialog.locator("[data-table-cells]").fill("A");
   await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
   await expect(dialog).toHaveCount(0);
   await page.keyboard.type("Ispod tablice");
@@ -144,6 +152,26 @@ test("Tab in the last cell of a table adds a row and goes on in it", async ({ pa
   await expect(table.locator("tr").last().locator("td").first()).toHaveText("Novi grad");
 });
 
+test("Tab before the first letter of a paragraph keeps the author in the text", async ({ page }) => {
+  const editor = await newLine(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Uvučeni odlomak");
+  await expect(page.locator(".ProseMirror p", { hasText: /^Uvučeni odlomak$/u })).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).not.toBeFocused();
+});
+
+// The first paragraph of this work is one of the versions of a paragraph, so the new line was begun by Enter in it.
+test("what is written on after a version of a paragraph stays when that version is kept", async ({ page }) => {
+  await newLine(page);
+  await page.keyboard.type("Ogledni nastavak");
+  await page.locator(".ProseMirror p").first().click();
+  await clickBarTool(page, "convert", /^Uredi$/u);
+  await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
+  await expect(page.getByText("Zadržana je prikazana inačica. Ostale su obrisane.")).toBeVisible();
+  await expect(page.locator(".ProseMirror p", { hasText: /^Ogledni nastavak$/u })).toHaveCount(1);
+});
+
 // A table, a picture and a page break stand one after another in this work.
 test("the arrows go through a table, a picture and a page break one by one, and never to the title", async ({ page }) => {
   await newLine(page);
@@ -165,4 +193,38 @@ test("the arrows go through a table, a picture and a page break one by one, and 
   await page.keyboard.type("Iza svega");
   await expect(page.locator(".ProseMirror > p").last()).toContainText("Iza svega");
   await expect(title(page)).toHaveText("Kućno kompostiranje");
+});
+
+test("ED-POB-102: a click between a table and a picture opens a place to write, and a letter never erases a block", async ({ page }) => {
+  await newLine(page);
+  const table = page.locator('.ProseMirror > [data-atom="table"]').first();
+  const figure = page.locator(".ProseMirror > figure[data-image]").first();
+  await figure.scrollIntoViewIfNeeded();
+  const above = (await table.boundingBox())!;
+  const below = (await figure.boundingBox())!;
+  await page.mouse.click(below.x + 80, (above.y + above.height + below.y) / 2);
+  await page.keyboard.type("Između");
+  await expect(page.locator('.ProseMirror > [data-atom="table"] + p')).toHaveText("Između");
+  await expect(page.locator(".ProseMirror > p + figure[data-image]")).toHaveCount(1);
+  await expect(title(page)).toHaveText("Kućno kompostiranje");
+});
+
+test("ED-POB-102: a letter on a selected picture goes under it, not into the title, and is the student's own typing", async ({ page }) => {
+  const saved: string[] = [];
+  await openWork(page, saved);
+  const figure = page.locator(".ProseMirror > figure[data-image]").first();
+  await figure.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await figure.click();
+    await expect(page.locator(".ProseMirror > figure.ProseMirror-selectednode")).toHaveCount(1, { timeout: 500 });
+  }).toPass();
+  await page.keyboard.type("Ispod slike");
+  await expect(page.locator(".ProseMirror > figure[data-image] + p")).toHaveText("Ispod slike");
+  await expect(title(page)).toHaveText("Kućno kompostiranje");
+  // The evidence names a key as the source of every letter, the first one too.
+  const events = () => saved.flatMap((body) => (JSON.parse(body) as { segments?: string[] }).segments ?? [])
+    .flatMap((segment) => (JSON.parse(Buffer.from(segment, "base64").toString("utf8")) as { events: { source: string; steps: unknown }[] }).events);
+  await expect.poll(() => events().length, { timeout: 30_000 }).toBeGreaterThan(0);
+  expect(JSON.stringify(events()[0]?.steps)).toContain('"I');
+  expect([...new Set(events().map((event) => event.source))]).toEqual(["editor"]);
 });

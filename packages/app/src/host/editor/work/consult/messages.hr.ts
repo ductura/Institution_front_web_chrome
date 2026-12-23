@@ -83,7 +83,7 @@ export const consultHr = {
     },
   },
   records: {
-    title: "Zapisnik (vide ga student i mentor)",
+    title: "Zapisnik konzultacija",
     loading: "Učitavanje zapisnika…",
     unavailable: "Zapisnik trenutačno nije dostupan. Pokušajte ponovno.",
     emptyTeacher: "Zapišite dogovoreno dok je svježe.",
@@ -111,9 +111,9 @@ export const consultHr = {
     objectionSend: "Pošalji primjedbu",
     objectionNeeded: "Upišite primjedbu (najviše 2000 znakova).",
     answerFailed: "Odgovor na zapis trenutačno nije dostupan. Pokušajte ponovno.",
-    confirmedLine: "Student je potvrdio zapis, {date}.",
+    confirmedLine: "Student je potvrdio zapis, {date}",
     objectedLine: "Student ima primjedbu na zapis ({date}): {text}",
-    confirmedMine: "Potvrdili ste zapis, {date}.",
+    confirmedMine: "Potvrdili ste zapis, {date}",
     objectedMine: "Imate primjedbu na zapis ({date}): {text}",
   },
   criteria: {

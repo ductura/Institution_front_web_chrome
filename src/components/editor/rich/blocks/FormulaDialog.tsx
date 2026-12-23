@@ -16,6 +16,7 @@ import styles from "./blocks.module.css";
 import { FORMULA_GROUPS, applyTemplate, hasHoles, nextHole } from "./formula-templates";
 import { renderTex } from "./katex-render";
 import { richBlocksMessages as m } from "./messages.hr";
+import { firstField } from "../../ogl-modal/first-field";
 
 export type FormulaDialogProps = {
   open: boolean;
@@ -65,7 +66,7 @@ export function FormulaDialog({ open, inline, editing, initialTex, onSave, onRem
   };
 
   return (
-    <Dialog open={open} title={inline ? m.inlineFormulaTitle : m.formulaTitle} onClose={onClose} error={error}
+    <Dialog sheet initialFocus={firstField} open={open} title={inline ? m.inlineFormulaTitle : m.formulaTitle} onClose={onClose} error={error}
       actions={<>
         {editing && onRemove && <Button type="button" tone="quiet" onClick={() => { onRemove(); onClose(); }}>{m.remove}</Button>}
         <Button type="button" tone="quiet" onClick={onClose}>{m.cancel}</Button>

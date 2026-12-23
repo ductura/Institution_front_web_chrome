@@ -1,5 +1,6 @@
 /* M1.8: the no-access and session-ended screen, on the shared tokens. */
-.screen {
+/* Names the .page of globals.css (a byte-for-byte port) whose width it replaces. */
+.screen:global(.page):not(:global([data-shell-role] *)) {
   max-width: 40rem;
 }
 

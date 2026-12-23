@@ -21,11 +21,8 @@ export function CodeRunResult({ shown, onClose, onRetry }: { shown: Shown | null
   const outcome = shown.state === "done" ? shown.outcome : null;
   const error = shown.state === "unavailable" ? t.unavailable : outcome?.kind === "failed" ? t.frameFailed : outcome?.kind === "missing-solve" ? t.missingSolve : undefined;
   return (
-    <Dialog open title={t.title} onClose={onClose} error={error}
-      actions={<>
-        {error && shown.state !== "running" ? <Button type="button" tone="quiet" onClick={onRetry}>{t.retry}</Button> : null}
-        <Button type="button" onClick={onClose}>{t.close}</Button>
-      </>}>
+    <Dialog sheet open title={t.title} onClose={onClose} error={error}
+      actions={error && shown.state !== "running" ? <Button type="button" tone="quiet" onClick={onRetry}>{t.retry}</Button> : undefined}>
       <p>{t.notice}</p>
       {shown.state === "running" ? <p role="status">{t.running}</p> : null}
       {shown.state === "done" && outcome?.kind === "results" ? (

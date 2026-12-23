@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 const WEB = process.env.DUCTURA_STOG_WEB ?? 'http://localhost:3000';
 const OIDC = new URL(process.env.DUCTURA_STOG_OIDC ?? 'http://localhost:8090').origin;
 const ASSIGNMENT = 'Seminarski rad: kućno kompostiranje';
-const SETTINGS = 'Stil citiranja i Lektin profil';
+const SETTINGS = 'Stil citiranja';
 const SYNCED = 'Spremljeno na poslužitelju';
 
 const editorOf = (page) => page.getByRole('textbox', { name: 'Tekst rada' });
@@ -32,10 +32,12 @@ async function readCitationSettings(page) {
   await toolbar.getByRole('button', { name: 'Prikaz', exact: true }).click();
   await toolbar.getByRole('menuitem', { name: SETTINGS, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: SETTINGS, exact: true });
-  await expect(dialog.getByRole('term')).toHaveText(['Stil citiranja', 'Lektin profil']);
-  const values = dialog.getByRole('definition');
-  await expect(values).toHaveText([/\S/, /\S/]);
-  const settings = await values.allTextContents();
+  const style = dialog.getByRole('combobox', { name: 'Oblik navoda', exact: true });
+  await expect(style).toBeDisabled();
+  await expect(style).not.toHaveValue('');
+  const profile = dialog.locator('div', { has: page.getByText('Lektin profil', { exact: true }) }).last().getByRole('paragraph');
+  await expect(profile).toHaveText(/\S/);
+  const settings = [await style.inputValue(), await profile.textContent()];
   await dialog.getByRole('button', { name: 'Zatvori', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   return settings;

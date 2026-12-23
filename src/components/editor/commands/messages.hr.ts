@@ -69,7 +69,7 @@ export const editorCommandsHr = {
   compareHint: "razlike između dviju predaja",
   firstSteps: "Vodič",
   firstStepsHint: "obilazak sučelja",
-  customise: "Prilagodi alatnu traku",
+  customise: "Prilagodi alate",
   aiDeclaration: "Izjava o AI-ju",
   writingStart: "Sesija pisanja: započni",
   writingEnd: "Sesija pisanja: završi",

@@ -73,11 +73,12 @@ test.describe("customising the toolbar", () => {
     await expect(italic).toBeVisible();
 
     await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
-    const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
+    const dialog = page.getByRole("dialog", { name: "Prilagodi alate" });
     const italicRow = dialog.getByRole("listitem").filter({ has: page.getByText("Kurziv", { exact: true }) });
-    await expect(italicRow.getByRole("button", { name: "Na traci" })).toHaveAttribute("aria-pressed", "true");
-    await italicRow.getByRole("button", { name: "Na traci" }).click();
-    await expect(italicRow.getByRole("button", { name: "U prozoru Svi alati" })).toHaveAttribute("aria-pressed", "false");
+    const onBar = italicRow.getByRole("checkbox", { name: "Kurziv", exact: true });
+    await expect(onBar).toBeChecked();
+    await onBar.click();
+    await expect(onBar).not.toBeChecked();
     await dialog.getByRole("button", { name: "Gotovo" }).click();
     await expect(dialog).toHaveCount(0);
 
@@ -105,10 +106,10 @@ test.describe("customising the toolbar", () => {
     await expect(wrap).toHaveAttribute("data-look", "both");
 
     await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
-    const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
-    const look = dialog.getByRole("group", { name: "Izgled gumba" });
-    await look.getByRole("button", { name: "Riječi", exact: true }).click();
-    await expect(look.getByRole("button", { name: "Riječi", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const dialog = page.getByRole("dialog", { name: "Prilagodi alate" });
+    const look = dialog.getByRole("combobox", { name: "Izgled gumba" });
+    await look.selectOption({ label: "Riječi" });
+    await expect(look).toHaveValue("words");
     await expect(wrap).toHaveAttribute("data-look", "words");
     await dialog.getByRole("button", { name: "Gotovo" }).click();
 
@@ -126,12 +127,12 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
   const dialog = page.getByRole("dialog", { name: "Prikaz i čitanje" });
-  await dialog.getByRole("combobox", { name: "Prored" }).selectOption({ label: "1,9" });
+  await dialog.getByRole("combobox", { name: "Prored na zaslonu" }).selectOption({ label: "1,9" });
   const before = dialog.getByRole("combobox", { name: "Prije odlomka" });
   const after = dialog.getByRole("combobox", { name: "Poslije odlomka" });
   await before.selectOption({ label: "6 pt" });
   await after.selectOption({ label: "12 pt" });
-  await dialog.getByRole("combobox", { name: "Font teksta rada" }).selectOption({ label: "Za disleksiju" });
+  await dialog.getByRole("combobox", { name: "Pismo za čitanje" }).selectOption({ label: "Za disleksiju" });
   await expect(html).toHaveAttribute("data-reading-line-height", "relaxed");
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
   await dialog.getByRole("button", { name: "Gotovo" }).click();

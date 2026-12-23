@@ -22,7 +22,11 @@ export const PHRASE_GROUPS: readonly PhraseGroup[] = [
 ];
 
 export const phrasesHr = {
-  title: "Fraze",
+  title: "Vlastite fraze",
+  own: "Spremi svoju frazu",
+  save: "Spremi",
+  notKept: "Fraza nije zapisana jer preglednik ne dopušta spremanje.",
+  ready: "Gotove fraze",
   intro: "Fraza se umeće na mjesto kursora, a oznaka … ostaje označena da je odmah zamijenite.",
   groups: "Skupine fraza",
   close: "Zatvori",
@@ -128,14 +132,36 @@ export function languageTrapsFor(tag: string | null | undefined): readonly Langu
   return language === "hr" ? [] : LANGUAGE_TRAPS[language];
 }
 
+/** Where the writer's own phrases are kept on the device: one list for all works. */
+export const OWN_PHRASES = { kind: "phrases", scope: "all-works" } as const;
+
+/** One line without spaces at its ends: what the field offers and what is kept. */
+export const ownPhraseFrom = (text: string): string => text.replace(/\s+/gu, " ").trim();
+
+export function parseOwnPhrases(raw: unknown): readonly string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((x): x is string => typeof x === "string").map(ownPhraseFrom).filter((x) => x !== ""))];
+}
+
+/** The list with `text` at its end; the same list when there is nothing new to keep. */
+export function addOwnPhrase(own: readonly string[], text: string): readonly string[] {
+  const phrase = ownPhraseFrom(text);
+  return phrase === "" || own.includes(phrase) ? own : [...own, phrase];
+}
+
+const offered = (phrase: string): boolean => PHRASE_GROUPS.some((g) => g.phrases.includes(phrase));
+
 /** Puts `phrase` in place of the selection (a space before it when the text runs on) and selects its first "…". */
 export function insertPhrase(editor: Editor, phrase: string): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
   const { from, to } = editor.state.selection;
   const before = from > 1 ? editor.state.doc.textBetween(from - 1, from, "\n", "\n") : "";
   const text = before && !/\s/u.test(before) ? ` ${phrase}` : phrase;
-  // A phrase of the application's list: no kind of origin (ORIG-VRSTA-WEB).
-  if (!editor.chain().command(appChange()).focus().insertContentAt({ from, to }, text).run()) return false;
+  // A phrase of the application's list keeps no kind of origin (ORIG-VRSTA-WEB). The writer's own phrase comes from the
+  // device's storage, where any text could be put, so it stays `unknown_input`, as a stashed text does.
+  const chain = editor.chain();
+  if (offered(phrase)) chain.command(appChange());
+  if (!chain.focus().insertContentAt({ from, to }, text).run()) return false;
   const at = text.indexOf("…");
   if (at >= 0) editor.commands.setTextSelection({ from: from + at, to: from + at + 1 });
   return true;

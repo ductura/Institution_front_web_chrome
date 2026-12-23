@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 // ED-OGL-4: the sample's sheet and field look.
-import { Dialog } from "@ductura/ui";
+import { Dialog, FileInput } from "@ductura/ui";
 
 import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
 import { Foot, InfoBox, Note } from "../../../../packages/app/src/host/editor/shell/sample-parts";
@@ -25,6 +25,7 @@ export function ImportTextDialog({ onImport, onClose, now = () => new Date() }: 
   const [reading, setReading] = useState(false);
   /** Id of the latest file read or edit; an older read finishing later is ignored. */
   const latest = useRef(0);
+  const fileId = useId();
 
   const words = text.trim() === "" ? 0 : text.trim().split(/\s+/u).length;
 
@@ -57,9 +58,9 @@ export function ImportTextDialog({ onImport, onClose, now = () => new Date() }: 
       {/* The sample's order: infoBox (what is imported, how many words), the excerpt, the note, the footer. Paste and file are ours. */}
       <label className={styles.field}><span>{t.body}</span>
         <textarea value={text} rows={8} placeholder={t.bodyHint} onChange={(event) => { latest.current += 1; setReading(false); setText(event.target.value); setError(""); }} /></label>
-      <label className={styles.field}><span>{t.file}</span>
-        <input type="file" accept=".txt,.md,text/plain,text/markdown"
-          onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ""; }} /></label>
+      <div className={styles.field}><span><label htmlFor={fileId}>{t.file}</label></span>
+        <div><FileInput id={fileId} accept=".txt,.md,text/plain,text/markdown"
+          onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ""; }} /></div></div>
       {words > 0 && <>
         <InfoBox title={t.body}><p>{t.words(words)}</p></InfoBox>
         <blockquote className={styles.excerpt}>{text.trim().slice(0, 550)}</blockquote>

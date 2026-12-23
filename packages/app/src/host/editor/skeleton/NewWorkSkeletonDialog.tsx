@@ -2,10 +2,10 @@
 
 // WEB-KOSTUR-RADA: the student sees the parts and confirms; nothing is inserted before the confirmation.
 import { useState } from "react";
-import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
-import { Foot } from "../shell/sample-parts";
+import { OglButton, OglFoot, OglModal } from "@/components/editor/ogl-modal/OglModal";
+
 import type { RuleProfile } from "../rules/profiles";
 import { newWorkSkeletonMessages as t } from "./messages.hr";
 import { applyNewWorkSkeleton, skeletonHeadings } from "./new-work-skeleton";
@@ -19,12 +19,15 @@ export function NewWorkSkeletonDialog({ editor, profile, onClose, onDone }: { ed
     onClose();
   };
   return (
-    <Dialog open sheet title={t.title} error={error} onClose={onClose}>
+    <OglModal title={t.title} error={error} onClose={onClose}>
       <p>{t.intro}</p>
       {profile && <p>{t.profileLine(profile.label)}</p>}
       <p>{t.partsHeading}</p>
       <ol>{skeletonHeadings(profile).map((title, i) => <li key={`${i}:${title}`}>{title}</li>)}</ol>
-      <Foot cancel={t.cancel} onCancel={onClose} label={t.confirm} icon="Check" onPrimary={confirm} />
-    </Dialog>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
+        <OglButton kind="primary" icon="Check" onClick={confirm}>{t.confirm}</OglButton>
+      </OglFoot>
+    </OglModal>
   );
 }
