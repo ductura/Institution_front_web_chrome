@@ -5,7 +5,7 @@
 .figure {
   --plain-1: #a08fe6; --chart-1: var(--plain-1); --chart-2: #b8963a;
   --tone-ok: #4fae7b; --tone-medium: #5a94dc; --tone-high: #e08a3c; --tone-critical: #e8604f;
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: var(--figure-align, start); gap: var(--space-3);
   min-width: 0; margin: 0; padding: 16px 18px; container-type: inline-size;
   background: linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 40%), color-mix(in oklch, var(--raised) 62%, transparent);
   color: var(--ink); border: 1px solid var(--glass-rim); border-radius: var(--radius-glass);

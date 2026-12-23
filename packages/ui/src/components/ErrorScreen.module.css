@@ -3,14 +3,18 @@
  * column of the prototype's .main, one .card with a Newsreader title, the
  * note in --ink-2 and the actions; the retry is primary, the way home outlined.
  */
-.screen {
+/* globals.css is a byte-for-byte port, so its .page stays; this screen's own frame names the .page it replaces. */
+.screen:global(.page):not(:global([data-shell-role] *)) {
   max-width: var(--main-w);
   padding: var(--main-pad-top) var(--space-6) var(--space-9);
   font-size: var(--fs-ui);
+}
+
+.screen:global(.page) {
   line-height: var(--lh-ui);
 }
 
-.screen > * {
+.screen:global(.page):not(:global([data-shell-role] *)) > * {
   max-width: none;
 }
 
@@ -47,7 +51,7 @@
 }
 
 @media (max-width: 640px) {
-  .screen {
+  .screen:global(.page):not(:global([data-shell-role] *)) {
     padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
   }
 

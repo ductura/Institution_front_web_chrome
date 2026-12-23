@@ -45,7 +45,10 @@ describe("an arrow on a selected block", () => {
     const read = (at = 1) => editor.view.someProp("createSelectionBetween", (f) => f(editor.view, doc.resolve(at), doc.resolve(at)));
     const arrive = () => { editor.commands.setNodeSelection(4); press("ArrowDown"); expect(editor.state.selection.from).toBe(5); };
     editor.commands.setNodeSelection(5);
-    expect(read()).toBeFalsy(); // selected by a click or a command: nothing is held
+    expect(read(2)).toBeFalsy(); // selected by a click or a command: only the start of the text is not believed
+    expect(read()).toBeInstanceOf(NodeSelection);
+    press("x"); // the letter itself makes Chromium move its caret there
+    expect(read()).toBeInstanceOf(NodeSelection);
     arrive();
     expect(read()).toBeInstanceOf(NodeSelection);
     expect(read(2)).toBeInstanceOf(NodeSelection);
