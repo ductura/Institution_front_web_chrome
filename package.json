@@ -32,6 +32,7 @@
     "css:uzora": "node scripts/css-uzora/cli.mjs",
     "test:uzor-zivo": "playwright test --config scripts/uzor-zivo/playwright.config.ts",
     "uzor:zivo": "node scripts/uzor-zivo/cli.mjs zivo",
+    "uzor:stanja": "node scripts/uzor-zivo/cli.mjs stanja",
     "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
