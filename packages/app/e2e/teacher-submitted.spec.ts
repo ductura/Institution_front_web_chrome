@@ -42,6 +42,11 @@ test("a teacher reads a new submitted work, notes a passage and concludes the re
   expect(saved.letter.published).toMatchObject({ text: "Rad jasno pokazuje što drži vrt na okupu." });
   expect(saved.notes).toMatchObject([{ state: "confirmed" }]);
 
+  // The student's review as a file, and the conversation in the mentor's view.
+  const download = page.waitForEvent("download");
+  await page.getByRole("dialog").getByRole("button", { name: "Preuzmi osvrt" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Ductura_Osvrt_V\d+\.html$/);
+
   // An earlier submission is read only when it is compared.
   await page.getByRole("dialog").getByRole("button", { name: "Gotovo" }).click();
   expect(saved.versionsRead).toEqual([]);
@@ -49,6 +54,28 @@ test("a teacher reads a new submitted work, notes a passage and concludes the re
   await expect(work.locator("ins").first()).toBeVisible();
   expect(saved.versionsRead).toEqual([EARLIER]);
   expect(errors).toEqual([]);
+});
+
+test("prints the whole work, not the window", async ({ page }) => {
+  await teacherSubmitted(page);
+  await page.goto(submittedPath);
+  await expect(page.getByRole("region", { name: "Predani rad", exact: true }).locator("table")).toBeAttached();
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator('#mast [data-act="exports"]').click();
+  await page.locator('#popup [data-act="print"]').click();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#fr-print")).toContainText("Vrt opstaje kada posao nije ovisan o jednoj osobi.");
+  await expect(page.locator("#fr-print table")).toBeVisible();
+  await expect(page.locator("#folio")).toBeHidden();
+});
+
+test("a conversation opens in the mentor's view at its comment", async ({ page }) => {
+  await teacherSubmitted(page);
+  await page.goto(submittedPath);
+  await page.locator('#rail [data-act="panel:remarks"]').click();
+  await page.locator("#rail").getByRole("link", { name: "Razgovor" }).click();
+  await expect(page).toHaveURL(/prikaz=mentorski&komentar=1$/);
+  await expect(page.locator('[data-tool="comments"]').getByText("Dodan je primjer rasporeda.")).toBeVisible();
 });
 
 test("the submitted work has no accessibility findings in either theme", async ({ page }) => {

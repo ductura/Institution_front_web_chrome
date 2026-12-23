@@ -3,3 +3,8 @@
 :global([data-shell-role="teacher"]):has(.screen) { display: block; }
 :global([data-page]):has(.screen) { margin: 0; padding: 0; width: 100%; max-width: none; min-width: 0; }
 .screen { height: 100dvh; }
+/* On paper only the work itself (uzor, #fr-print), on white in either theme. */
+@media print {
+  :global(html):has(.screen), :global(body):has(.screen), :global([data-shell-role="teacher"]):has(.screen), :global([data-page]):has(.screen) { background: #fff; }
+  .screen { height: auto; }
+}

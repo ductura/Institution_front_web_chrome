@@ -4,6 +4,7 @@
 import { createTextAnchor, resolveTextAnchor, type TextAnchor } from "@/domain/collaboration";
 import type { Parts, ReaderKit } from "../reader";
 import { esc as h, type Anchor } from "../reader-model";
+import { reviewPage, savePage } from "./files";
 import { concludeReview, type Answer, type Fault, type Letter, type Note, type NoteType, type ReviewData } from "./review-data";
 
 const TYPES: Readonly<Record<NoteType, string>> = { personal: "Privatna bilješka", feedback: "Osvrt uz tekst" };
@@ -54,16 +55,20 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
     const refused = (got: { readonly fault: Fault }) => message(FAULTS[got.fault], got.fault !== "unavailable");
 
     async function load() {
-      const [n, r, l] = await Promise.all([data.notes(), data.readChapters(), data.letter()]);
+      // A part already read stays: a second attempt must not take back what was changed since.
+      const kept = <T,>(value: T | null, ask: () => Promise<Answer<T>>): Promise<Answer<T>> => (value === null ? ask() : Promise.resolve({ ok: true, value }));
+      const [n, r, l] = await Promise.all([kept(notes, data.notes), kept(read, data.readChapters), kept(letter, data.letter)]);
       if (closed) return;
-      if (n.ok) notes = n.value;
-      if (r.ok) read = r.value;
-      if (l.ok) { letter = l.value; body = l.value.draft?.text ?? l.value.published?.text ?? ""; }
+      if (n.ok) notes ??= n.value;
+      if (r.ok) read ??= r.value;
+      if (l.ok && !letter) { letter = l.value; body = l.value.draft?.text ?? l.value.published?.text ?? ""; }
       failed = !n.ok || !r.ok || !l.ok;
       redraw();
       const lost = [n, r, l].find((x): x is Extract<Answer<never>, { ok: false }> => !x.ok);
-      if (lost) message(lost.fault === "signedOut" ? FAULTS.signedOut : "Bilješke i osvrt nisu se učitali do kraja. Osvježi stranicu.", true);
+      if (lost) message(lost.fault === "signedOut" ? FAULTS.signedOut : "Bilješke i osvrt nisu se učitali do kraja.", lost.fault === "signedOut");
     }
+
+    const again = () => { if (failed) { failed = false; kit.renderSide(); void load(); } };
 
     // One save at a time: each carries the revision the one before it returned.
     function saveLetter(): Promise<boolean> {
@@ -81,7 +86,7 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
     finishWriting = async () => { if (timer !== undefined) await saveLetter(); };
 
     async function readChapter(i: number) {
-      if (!read) return message("Oznake čitanja nisu učitane. Osvježi stranicu.");
+      if (!read) { again(); return message("Učitavam oznake čitanja."); }
       const before = read, was = completed(i), next = new Set(before);
       if (was) next.delete(chapterId(i)); else next.add(chapterId(i));
       const inToc = !!document.activeElement?.classList.contains("fr-check");
@@ -104,7 +109,7 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
     }
     function panelBody() {
       if (kit.panel() !== "notes") return kit.panelBody();
-      if (!notes) return `<p class="fr-fine" role="status">${failed ? "Bilješke se nisu učitale. Osvježi stranicu." : "Učitavam bilješke."}</p>`;
+      if (!notes) return `<div class="fr-stack"><p class="fr-fine" role="status">${failed ? "Bilješke se nisu učitale." : "Učitavam bilješke."}</p>${failed ? B("again", "Pokušaj ponovno", "", "secondary") : ""}</div>`;
       return `<div class="fr-stack">${B("new", "Dodaj bilješku", "Plus", "secondary")}${placed().map(noteBox).join("")
         || '<p class="fr-fine">Označi rečenicu u radu ili odaberi odlomak. Uz njega možeš spremiti privatnu bilješku ili osvrt.</p>'}</div>`;
     }
@@ -120,7 +125,7 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
         .map((id) => btn("note:" + id, `<strong>${h(chapterName(id))}</strong><span>${h(content(id))}</span>`, "fr-pick")).join("")}</div>`);
     }
     function edit(a: Anchor | null, type: NoteType = "personal", n: Note | null = null, txt?: string) {
-      if (!notes) return message("Bilješke nisu učitane. Osvježi stranicu.");
+      if (!notes) { again(); return message("Učitavam bilješke."); }
       if (!n && !kit.validAnchor(a)) return message("Prvo odaberi tekst u predanoj verziji.");
       anchor = a; editing = n; draftType = type;
       const text = txt ?? n?.text ?? "", quote = a?.quote ?? n?.anchor.quote ?? "", block = a?.block ?? n?.anchor.nodeId;
@@ -163,7 +168,7 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
     }
 
     function showReview() {
-      if (!letter || !notes) return message(failed ? "Osvrt se nije učitao. Osvježi stranicu." : "Učitavam osvrt.");
+      if (!letter || !notes) { again(); return message("Učitavam osvrt."); }
       const items = placed().filter((n) => n.note.type === "feedback"), own = notes.length - items.length, { student, revision } = kit.data();
       dlg("Završni osvrt", `<div class="fr-stack"><div class="fr-summarybadge">${I("BookCheck", 22)}<span><b>${h(student)}, V${revision}</b><small>Pročitana poglavlja: ${read ? readCount() + " od " + chapters().length : "nije učitano"}</small></span></div>
  <label class="fr-field">Poruka studentu<textarea id="reflection" data-first rows="5" maxlength="${LETTER_LIMIT}" placeholder="Što želiš istaknuti nakon čitanja rada?">${h(body)}</textarea></label>
@@ -184,7 +189,15 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
  ${ready ? `<h3>Završni osvrt${teacher ? ", " + h(teacher) : ""}</h3><p class="fr-letter">${lines(text)}</p>${items.map(({ note }) => `<div class="fr-record"><b>${TYPES[note.type]}, ${h(chapterName(note.anchor.nodeId))}</b><blockquote class="fr-quote">${h(note.anchor.quote)}</blockquote><p>${lines(note.text)}</p></div>`).join("")}`
         : `<p>${draft ? "Dodaj poruku studentu. Bez nje se osvrt ne može objaviti." : letter ? "Završni osvrt još nije dostupan studentu." : "Osvrt se nije učitao."}</p>`}</div>`,
       draft ? B("review", "Uredi", "", "soft") + (finalDone() ? B("dismiss", "Gotovo", "Check", "primary") : B("finish", letter?.published ? "Ažuriraj osvrt" : "Zaključi pregled", "Check", "primary", ready ? "" : "disabled"))
-        : B("dismiss", "Zatvori", "", "soft"), "fr-modalwide");
+        : (ready ? B("shared", "Preuzmi osvrt", "FileDown", "secondary") : "") + B("dismiss", "Zatvori", "", "soft"), "fr-modalwide");
+    }
+    /** The review the student has, never the draft. */
+    function saveReview() {
+      if (!letter?.published) return;
+      const items = placed().filter((n) => n.note.type === "feedback" && n.note.shared)
+        .map(({ note }) => ({ chapter: chapterName(note.anchor.nodeId), quote: note.anchor.quote, text: note.text }));
+      savePage(reviewPage(kit.data(), letter.published.text, items), "Osvrt", kit.data().revision);
+      message("Osvrt je preuzet.");
     }
     async function finish() {
       if (busy || !notes || !letter) return;
@@ -200,7 +213,7 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
       const left = got.value.left.length;
       dlg(left ? "Osvrt je objavljen djelomično" : "Pregled zaključen", `<div class="fr-stack"><div class="fr-summarybadge">${I("CircleCheck", 26)}<span><b>Osvrt za studenta</b><small>Poruka je dostupna studentu.</small></span></div><p>${left
         ? "Osvrti uz tekst koje student još ne vidi: " + left + ". Pokušaj ponovno." : "Predani rad ostaje zaključan."}</p>
- ${B("preview", "Pogledaj prikaz studenta", "Eye", "secondary")}</div>`, (left ? B("finish", "Pokušaj ponovno", "", "soft") : "") + B("dismiss", "Gotovo", "Check", "primary"));
+ ${B("preview", "Pogledaj prikaz studenta", "Eye", "secondary")}</div>`, B(left ? "finish" : "shared", left ? "Pokušaj ponovno" : "Preuzmi osvrt", left ? "" : "FileDown", "soft") + B("dismiss", "Gotovo", "Check", "primary"));
     }
 
     void load();
@@ -232,7 +245,9 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
       foot: () => B("preview", "Prikaz studenta", "Eye", "soft"),
       selectionTools: () => B("sel:personal", "Bilješka", "LockKeyhole", "soft") + B("sel:feedback", "Osvrt", "Feather", "soft"),
       atBlock,
-      menuOptions: () => option("preview", "Eye", "Prikaz studenta", "Objavljeni osvrt i podaci o radu") + menuOptions(kit),
+      menuFirst: () => option("preview", "Eye", "Prikaz studenta", "Objavljeni osvrt i podaci o radu"),
+      menuOptions: () => menuOptions(kit),
+      downloadOptions: () => (letter?.published ? option("shared", "Feather", "Završni osvrt", "Osvrt koji student vidi") : ""),
       input: (field) => {
         if (field.id === "entry") { const save = kit.popup.querySelector<HTMLButtonElement>('[data-act="keep"]'); if (save) save.disabled = !field.value.trim(); }
         if (field.id === "reflection") {
@@ -259,6 +274,8 @@ export function teacherReview(data: ReviewData, menuOptions: (kit: ReaderKit) =>
         if (a === "review") showReview();
         if (a === "check") preview(true);
         if (a === "preview") preview(false);
+        if (a === "again") again();
+        if (a === "shared") saveReview();
         if (a === "finish") void finish();
       },
     };

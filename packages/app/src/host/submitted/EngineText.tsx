@@ -9,7 +9,7 @@ export type EngineFill = (holder: HTMLElement, id: string) => void;
 
 /** Copies one block of our engine's drawing into the reader; what is not the author's text (a citation, a footnote mark) is `data-atom`. */
 export function fillFrom(engine: HTMLElement | null, holder: HTMLElement, id: string, look: BlockLook | undefined, text: string) {
-  const drawn = [...(engine?.querySelectorAll<HTMLElement>("[data-node-id]") ?? [])].find((block) => block.dataset.nodeId === id);
+  const drawn = engine?.querySelector<HTMLElement>(`[data-node-id=${JSON.stringify(id)}]`);
   if (look?.marker) { holder.dataset.marker = look.marker; holder.style.setProperty("--razina", String(look.level ?? 0)); }
   if (look?.quote) holder.dataset.quote = "";
   if (!drawn) { holder.textContent = text; return; }

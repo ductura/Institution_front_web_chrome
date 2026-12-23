@@ -141,6 +141,26 @@ describe("the teacher's submitted work", () => {
     expect(actOn("review", "#mast").textContent).toBe("Pregled završen");
   });
 
+  it("saves the review the student has, without private notes, and only once there is one", async () => {
+    const files: Blob[] = [];
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: (file: Blob) => { files.push(file); return "blob:x"; }, revokeObjectURL: () => {} }));
+    await open({}, [note("p", "personal", "Tajna"), note("f", "feedback", "Pojasni.")]);
+    await press("exports", "#mast");
+    expect(actOn("shared", "#popup")).toBeNull();
+    await press("review", "#mast"); type("reflection", "Dobar rad."); await press("check"); await press("finish");
+    await press("shared", "#popup");
+    const text = await new Promise((done) => { const read = new FileReader(); read.onload = () => done(read.result); read.readAsText(files[0]!); });
+    expect(text).toContain("Dobar rad."); expect(text).toContain("Pojasni."); expect(text).not.toContain("Tajna");
+  });
+
+  it("prints the whole work and puts the sheet away", async () => {
+    await open();
+    window.dispatchEvent(new Event("beforeprint")); window.dispatchEvent(new Event("beforeprint"));
+    expect([...document.querySelectorAll("#fr-print p")].map((p) => p.textContent)).toEqual(["Prvi odlomak rada.", "Drugi odlomak."]);
+    window.dispatchEvent(new Event("afterprint"));
+    expect($("#fr-print")).toBeNull();
+  });
+
   it("publishes nothing when another tab changed the letter", async () => {
     const data = await open({ saveLetter: vi.fn(async () => refused("conflict")) });
     await press("review", "#mast");
@@ -156,5 +176,18 @@ describe("the teacher's submitted work", () => {
     expect($("#rail .fr-sidebody").textContent).toContain("nisu učitale");
     await press("review", "#mast");
     expect(($("#popup") as HTMLDialogElement).open).toBe(false);
+  });
+
+  it("reads again only what was not read, and keeps a mark made meanwhile", async () => {
+    const notes = vi.fn(async (): Promise<Answer<Note[]>> => refused("unavailable"));
+    const data = await open({ notes });
+    await press("read:0", "#rail");
+    await press("panel:notes", "#rail");
+    notes.mockResolvedValueOnce(ok([note("p", "personal", "Stigla je")]));
+    await press("again", "#rail");
+    expect($("#rail .fr-record p").textContent).toBe("Stigla je");
+    expect(data.readChapters).toHaveBeenCalledOnce();
+    await press("panel:contents", "#rail");
+    expect($(".fr-progress b").textContent).toBe("1 od 2");
   });
 });

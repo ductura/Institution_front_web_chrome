@@ -56,7 +56,9 @@ Obojena lijeva crta ne ide na zaslon (`crta-lint`; odluka orkestratora, Ductus #
 | fokus se gubi kad `innerHTML` zamijeni gumb | vraća se na istu radnju | tipkovnica |
 | tipke `F` i strelice svugdje | ne dok se piše u polje ni izvan zaslona | pristupačnost |
 | broj u naslovu poglavlja dodaje skripta | naslov ostaje kako ga je autor napisao; sadržaj i nazivi ga pokazuju bez broja | inače „01 1. Uvod” |
-| `download`, `print` | `ports.onReceipt`, `onText`, `onPrint` | naša potvrda i ispis |
+| `download` | `ports.onReceipt`, `onText`; bez njih nema gumba | naša potvrda (PDF s poslužitelja) i tekst iz našeg motora |
+| `preparePrint` | isti ispis, tekst crta naš motor | tablice, popisi i citati |
+| cijeli rad stalno nacrtan | iznad 150 odlomaka preglednik crta samo poglavlja na ekranu; skok na mjesto se dotjera kad se visine izračunaju | rad od 100 stranica: klik je trajao oko sekunde |
 | „Ogledni primjer”, „nema službenu valjanost”, prilozi | nema | tekst prototipa |
 
 Bilješke, oznake čitanja, mjesto za nastavak, završni osvrt i „Prikaz studenta” samo su nastavnikovi. Dolaze s ED-NAST-PREDAN-OSNOVA kroz `parts`, kao što `student.js` zamjenjuje dijelove za studenta.
@@ -90,3 +92,8 @@ Test u `SubmittedView.dom.test.ts` stavlja `<img src=x onerror=…>` i navodnike
 | „Pitanje za obranu” | treća vrsta bilješke | nema je | poslužitelj nema tu vrstu |
 | Mjesto za nastavak čitanja | pamti se | nema ga | ruta je samo za studentov vlastiti rad |
 | Podnaslovi, popisi, citati, tablice, slike | ogledni tekst ih nema | crta ih naš motor, na istom mjestu u tekstu | stvarni rad ih ima |
+| „Mentorski prikaz”, „Studio”, „Reprodukcija” | tri poveznice | i kriteriji, predaja i dorada, sažetak procesa, konzultacije, susjedni radovi | ono što nastavnik danas ima na istom mjestu |
+| „Razgovor” uz komentar | otvara mentorski prikaz | isto, na tom komentaru (`?komentar=<broj>`) | |
+| „Obrana uživo” | poveznica | nema je | čeka oblik poruke za Studio |
+| „Pročitaj kao studentica” | otvara studentski zaslon | nema ga | nastavnik nema studentsku prijavu |
+| Neuspjelo učitavanje | nema ga | u „Bilješkama” piše što nije učitano i nudi „Pokušaj ponovno” | poslužitelj može ne odgovoriti |
