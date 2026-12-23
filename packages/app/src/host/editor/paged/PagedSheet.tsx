@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
-import { FacultyCoverPage } from "@/components/editor/pages/FacultyCoverPage";
+import { FacultyCoverPage } from "./FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";

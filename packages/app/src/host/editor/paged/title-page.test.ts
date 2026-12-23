@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCover, type Cover } from "@/components/editor/pages/cover";
-import { coverGroups } from "@/components/editor/pages/FacultyCoverPage";
+import { coverGroups } from "./FacultyCoverPage";
 import * as lekta from "../export/local-lekta.mjs";
 import type { TitlePageTemplate } from "../export/local-lekta.mjs";
 import { facultyRulesOf } from "../format-check/format-rules-port";

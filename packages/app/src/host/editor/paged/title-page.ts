@@ -3,7 +3,7 @@
 // Without either the sheet keeps the general title page. Nothing is written to the work.
 import { useEffect, useState } from "react";
 
-import type { FacultyCover } from "@/components/editor/pages/FacultyCoverPage";
+import type { FacultyCover } from "./FacultyCoverPage";
 import { DEFAULT_COVER_FIELDS, buildCover, monthYear, type Cover } from "@/components/editor/pages/cover";
 import { createApi } from "../../../../../../src/client/api";
 import type { TitlePageTemplate, TitleRole } from "../export/local-lekta.mjs";
