@@ -15,6 +15,11 @@ function greska(poruka, isjecak = "") {
   throw new Error(`css-uzora: ${poruka}${isjecak ? `: ${isjecak.trim().replace(/\s+/g, " ").slice(0, 120)}` : ""}`);
 }
 
+/** Greška koju rješava odluka čovjeka u opisu; `polje` je ime postavke. */
+function traziOdluku(polje, poruka) {
+  throw Object.assign(new Error(`css-uzora: ${poruka}`), { polje });
+}
+
 /** Mjesto iza komentara, niza ili izbjegnutog znaka koji počinje na `i`; inače isti `i`. */
 function preskoci(css, i) {
   if (css.startsWith("/*", i)) {
@@ -287,7 +292,7 @@ export function ogradi(css, postavke) {
       } else if (PRENOSI.has(ime)) izlaz += `${glava}{${blok(tijelo)}}`;
       else if (/keyframes$/.test(ime ?? "")) izlaz += glava.replace(/^(@[\w-]+\s+)(\S+)/, `$1${o.kljuc}-$2`) + `{${tijelo}}`;
       else if (ime === "font-face") {
-        if (!o.fontovi) greska('datoteka ima @font-face; odaberi "fontovi": "izostavi" ili "zadrzi"');
+        if (!o.fontovi) traziOdluku("fontovi", 'datoteka ima @font-face; odaberi "fontovi": "izostavi" ili "zadrzi"');
         if (o.fontovi === "zadrzi") izlaz += `${glava}{${tijelo}}`;
       } else if (ime) greska("pravilo nije podržano", glava);
       else {
@@ -309,7 +314,7 @@ export function ogradi(css, postavke) {
   const izlaz = blok(css);
   for (const p of o.izostavi) if (!iskoristeno.has(p)) greska("izostavljena deklaracija ne postoji u uzoru", `${p.selektor} { ${p.svojstvo} }`);
   const cist = bezKomentara(izlaz);
-  if (!o.url && /url\(\s*(?!["']?(?:data:|#))/i.test(cist)) greska('datoteka ima url() izvan data:; provjeri putanje i postavi "url": "zadrzi"');
+  if (!o.url && /url\(\s*(?!["']?(?:data:|#))/i.test(cist)) traziOdluku("url", 'datoteka ima url() izvan data:; provjeri putanje i postavi "url": "zadrzi"');
   if (slovaNaKorijenu && /\d(?:rem)\b/.test(cist)) upozori("uzor mijenja veličinu slova na :root i koristi rem; rem u aplikaciji ovisi o <html>");
   if (o.tijelo === o.korijen) {
     const isto = [...svojstva.korijen].filter((a) => [...svojstva.tijelo].some((b) => a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`)));
