@@ -2,12 +2,44 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../src/client/migration-contract-vectors.generated.json";
 import catalog from "../../../../lekta/data/catalog/zagreb-catalog.json";
+import profiles from "../../../../lekta/data/profiles/verified-profiles-heavy.json";
 import { groupName, settingName, UNNAMED, valueName } from "./index";
 import { FACULTIES } from "./profiles.hr";
 
 type Definition = { readonly key: string; readonly kind: string; readonly group?: string; readonly values?: readonly string[] };
 const catalogue = (vectors as unknown as readonly { route: string; name: string; response: { body: { keys: readonly Definition[] } } }[])
   .find((v) => v.route === "settings.catalogue.get" && v.name === "catalogue")!.response.body.keys;
+
+/** Faculties written better here than in the catalogue, by what the catalogue says: a diacritic, or the city. */
+const CATALOGUE_SAYS: Readonly<Record<string, string>> = {
+  arca: "Veleučilište Arca (Split)",
+  biolos: "Odjel za biologiju, Sveučilište u Osijeku",
+  btho: "Biotehnicki odjel (UNISB)",
+  ebus: "Europska poslovna skola Zagreb",
+  evtos: "Evanđeosko teološko veleučilište (Osijek)",
+  fesb: "Fakultet elektrotehnike, strojarstva i brodogradnje (FESB)",
+  fgag: "Fakultet gradevinarstva, arhitekture i geodezije u Splitu",
+  fizos: "Odjel za fiziku, Sveučilište u Osijeku",
+  forenzika: "Fakultet za forenzicke znanosti",
+  ftrr: "Fakultet turizma i ruralnog razvoja u Pozegi",
+  grafos: "Gradevinski i arhitektonski fakultet Osijek",
+  iv: "Istarsko veleučilište (Universita Istriana), Pula",
+  kbfdj: "Katolicki bogoslovni fakultet u Djakovu",
+  kemos: "Odjel za kemiju, Sveučilište u Osijeku",
+  kifos: "Kinezioloski fakultet Osijek",
+  mathos: "Fakultet primijenjene matematike i informatike (Osijek)",
+  more: "Fakultet znanosti o moru",
+  odhz: "Odjel društveno-humanističkih znanosti (UNISB)",
+  oss: "Sveucilisni odjel za strucne studije (Split)",
+  ozs: "Fakultet zdravstvenih znanosti (Split)",
+  pmfst: "Prirodoslovno-matematicki fakultet u Splitu",
+  securus: "Veleučilište menadžmenta i sigurnosti Securus (Pula)",
+  simet: "Metalurski fakultet",
+  "sois-ft": 'Sveuciliste obrane i sigurnosti "Dr. Franjo Tudjman"',
+  teho: "Tehnicki odjel (UNISB)",
+  tfpu: "Tehnicki fakultet u Puli",
+  umas: "Umjetnicka akademija u Splitu",
+};
 
 const enums = catalogue.filter((d) => d.kind === "enum");
 
@@ -78,6 +110,24 @@ describe("the names of the settings catalogue", () => {
       Object.values(node).forEach(walk);
     };
     walk(catalog);
-    for (const [id, name] of Object.entries(FACULTIES)) expect(official.get(id), id).toBe(name);
+    for (const [id, name] of Object.entries(FACULTIES)) {
+      expect(official.get(id), id).toBe(CATALOGUE_SAYS[id] ?? name);
+      expect(CATALOGUE_SAYS[id], id).not.toBe(name);
+    }
+    expect(Object.keys(CATALOGUE_SAYS).filter((id) => !(id in FACULTIES))).toEqual([]);
+  });
+
+  it("names every rule profile Lekta has, by its own faculty, and tells them apart", () => {
+    const all = Object.entries(profiles as Readonly<Record<string, { readonly unitId: string }>>);
+    expect(all.length).toBeGreaterThan(480);
+    const names = all.map(([id]) => valueName("lekta.profile", id));
+    expect(all.filter((_, i) => names[i] === UNNAMED.value).map(([id]) => id)).toEqual([]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+    expect(all.filter(([, p], i) => !new RegExp(`^${FACULTIES[p.unitId]}[,:]`).test(names[i] as string)).map(([id]) => id)).toEqual([]);
+  });
+
+  it("names a profile whose id starts with a university, or ends with the language", () => {
+    expect(valueName("lekta.profile", "unisb-sfsb-zavrsni")).toBe("Strojarski fakultet u Slavonskom Brodu: završni rad");
+    expect(valueName("lekta.profile", "libertas-diplomski-en")).toBe("Sveučilište Libertas: diplomski rad na engleskom");
   });
 });
