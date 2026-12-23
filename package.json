@@ -10,7 +10,7 @@
     "dev": "pnpm --filter @ductura/app run dev",
     "start": "pnpm --filter @ductura/app run start",
     "test": "pnpm run test:helpers && pnpm run test:functional && pnpm run test:editor6e && pnpm run test:editor10e && pnpm run test:editor11e && pnpm run test:mentor && pnpm run test:mentor-timeline && pnpm run test:origin && pnpm run test:direct-edit",
-    "test:helpers": "node --test \"test/unit/*.test.js\" \"e2e/vs-run/*.test.mjs\" \"scripts/ci/perf-budzet.test.mjs\" \"scripts/mrtvi-kod/*.test.mjs\" \"scripts/css-uzora/*.test.mjs\"",
+    "test:helpers": "node --test \"test/unit/*.test.js\" \"e2e/vs-run/*.test.mjs\" \"scripts/ci/perf-budzet.test.mjs\" \"scripts/mrtvi-kod/*.test.mjs\" \"scripts/css-uzora/*.test.mjs\" \"scripts/uzor-zivo/*.test.mjs\"",
     "test:functional": "playwright test",
     "test:sistem": "playwright test --config playwright.sistem.config.ts",
     "test:editor6e": "playwright test --config src/components/editor/triggers/browser/playwright.config.test.cjs",
@@ -30,6 +30,8 @@
     "tekst:lint": "node scripts/tekst-lint/cli.mjs && node scripts/crta-lint/cli.mjs",
     "crta:lint": "node scripts/crta-lint/cli.mjs",
     "css:uzora": "node scripts/css-uzora/cli.mjs",
+    "test:uzor-zivo": "playwright test --config scripts/uzor-zivo/playwright.config.ts",
+    "uzor:zivo": "node scripts/uzor-zivo/cli.mjs zivo",
     "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
