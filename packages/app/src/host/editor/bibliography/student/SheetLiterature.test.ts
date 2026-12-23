@@ -8,7 +8,7 @@ import { citationStyleOf } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { SheetBibliographyBox, SheetFootnotesBox, SheetLiterature, SheetLiteratureView } from "./SheetLiterature";
 import { bibliographyStudentHr as t } from "./messages.hr";
-import { defaultEffectiveStyle, effectiveStyle } from "./styled-entries";
+import { defaultEffectiveStyle, effectiveStyle, sheetEntries, styledLiterature } from "./styled-entries";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getSchema } from "@tiptap/core";
@@ -34,8 +34,31 @@ describe("SheetLiteratureView", () => {
     expect(html).not.toContain('id="fnlist"');
   });
 
-  it("says the list builds itself when nothing is cited yet", () => {
-    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources), shown: defaultEffectiveStyle() }));
+  it("ED-POB-106: a source not cited yet stands in its place, marked; a submitted work leaves it out", () => {
+    const three = [...sources, book("Barić", "Treći")];
+    const json = docOf(three, cite("s-Prvi"), cite("s-Treći"));
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json, shown: defaultEffectiveStyle() }));
+    expect([...html.matchAll(/>([^<]*?) \(20\d\d\)/gu)].map((m) => m[1])).toEqual(["Anić, Ana", "Babić, Ana", "Barić, Ana"]);
+    expect(html.match(/data-uncited/gu)).toHaveLength(1);
+    expect(html).toContain(`Drugi. Zagreb: Ogledna naklada.<small> (${t.sheetUncited})</small>`);
+    expect(renderToStaticMarkup(h(SheetLiteratureView, { json, shown: defaultEffectiveStyle(), readOnly: true }))).not.toContain("Drugi");
+  });
+
+  it("ED-POB-106: a source not cited yet takes no number and no year letter", () => {
+    const twins = [book("Anić", "A"), book("Anić", "B"), book("Anić", "C")];
+    const json = docOf(twins, cite("s-A"), cite("s-C"));
+    const own = styledLiterature(json, defaultEffectiveStyle().style);
+    const all = sheetEntries(json, defaultEffectiveStyle().style, own);
+    expect(all.filter((entry) => !entry.uncited)).toEqual(own.entries);
+    expect(all.map((entry) => entry.sourceId)).toEqual(["s-A", "s-B", "s-C"]);
+    expect(all[1]?.text).toContain("(2020)");
+    const ieee = citationStyleOf("ieee")!;
+    const numbered = sheetEntries(json, ieee, styledLiterature(json, ieee));
+    expect(numbered.map((entry) => entry.number)).toEqual([1, 2, undefined]);
+  });
+
+  it("says the list builds itself when the work has no source yet", () => {
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf([]), shown: defaultEffectiveStyle() }));
     expect(html).toContain(t.sheetEmpty);
   });
 
