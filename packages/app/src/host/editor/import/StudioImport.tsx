@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
+import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { studioAi } from "./studio-ai";
@@ -266,7 +266,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
         {!received && resume && <p>{t.interrupted}</p>}
         {!file ? <>
           <label htmlFor="studio-package">{t.file}</label>
-          <input id="studio-package" type="file" accept=".ductura" onChange={(e) => setFile(e.target.files?.[0])} />
+          <FileInput id="studio-package" accept=".ductura" onChange={(e) => setFile(e.target.files?.[0])} />
           <small>{t.help} {t.limits}</small>
           {studentId && <small>{t.reopen}</small>}
         </> : !received && <div className={styles.meta}>

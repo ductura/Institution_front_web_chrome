@@ -1,4 +1,4 @@
-// ED-06 (NF2-P23): "Izvezi ▾" offers "Pregled ispisa", which opens the page's own print preview, and the copy
+// ED-06 (NF2-P23): the export offers "Pregled ispisa", which opens the page's own print preview, and the copy
 // of the work's text says how it went in a toast (prototype ACT.copy). Invented assignment, invented server.
 import { readFile } from "node:fs/promises";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
@@ -41,21 +41,21 @@ async function openEditor(page: Page) {
   return editor;
 }
 
-const exportMenu = (page: Page) => page.getByRole("button", { name: "Izvezi ▾" });
-const item = (page: Page, name: string) => page.getByRole("menuitem", { name });
+// ED-PARITET-STUDENT: "Izvoz rada" in the palette opens the sample's window, whose rows are the ways out of the editor.
+// (The bar's own "Izvezi" menu is there only where the row has room for it.)
+const exportWindow = (page: Page) => page.getByRole("dialog", { name: "Izvoz rada", exact: true });
+const row = (page: Page, name: RegExp) => exportWindow(page).getByRole("button", { name });
+const ROW = {
+  docx: /^Word dokument/u, print: /^Ispis i PDF/u, txt: /^Običan tekst/u, latex: /^LaTeX/u, copy: /^Stavi tekst u međuspremnik/u,
+} as const;
 
-async function openExportMenu(page: Page) {
-  if (await exportMenu(page).isVisible()) return exportMenu(page).click();
-  // Folded by the prototype's fit(): Više is a menu, Izvezi one of its items.
+async function openExport(page: Page) {
   await pickAllTool(page, /^Izvoz rada\b/u);
+  await expect(exportWindow(page)).toBeVisible();
 }
 
-// ED-TRAKA-GORE: from the keyboard too, Izvezi on the bar or, folded, through Više: focus, Enter, the item, Enter.
-async function openExportMenuByKeyboard(page: Page) {
-  if (await exportMenu(page).isVisible()) {
-    await exportMenu(page).focus();
-    return page.keyboard.press("Enter");
-  }
+// ED-TRAKA-GORE: from the keyboard too: focus on Više, Enter, the name, Enter.
+async function openExportByKeyboard(page: Page) {
   await page.getByRole("toolbar").first().getByRole("button", { name: "Svi alati i naredbe", exact: true }).focus();
   await page.keyboard.press("Enter");
   // The palette's search field has focus; typing the label highlights the first match and Enter runs it.
@@ -66,9 +66,9 @@ async function openExportMenuByKeyboard(page: Page) {
   await page.keyboard.press("Enter");
 }
 
-async function choose(page: Page, name: string) {
-  await openExportMenu(page);
-  await item(page, name).click();
+async function choose(page: Page, name: keyof typeof ROW) {
+  await openExport(page);
+  await row(page, ROW[name]).click();
 }
 
 for (const width of [390, 1440]) {
@@ -80,9 +80,9 @@ for (const width of [390, 1440]) {
     const exports: string[] = [];
     page.on("request", r => { if (new URL(r.url()).pathname.includes("/export")) exports.push(r.url()); });
     const pending = page.waitForEvent("download");
-    await choose(page, "Obični tekst (.txt)");
+    await choose(page, "txt");
     const file = await pending;
-    expect(file.suggestedFilename()).toBe("rad.txt");
+    expect(file.suggestedFilename()).toBe("Ogledni seminar o gradskim vrtovima.txt");
     expect(await readFile(await file.path(), "utf8")).toContain(sentence);
     await expect(editor).toContainText(sentence);
     expect(exports).toEqual([]);
@@ -112,7 +112,7 @@ for (const width of [390, 1440]) {
       return route.fulfill({ json: body });
     });
     await openEditor(page);
-    await choose(page, "Pregled ispisa");
+    await choose(page, "print");
     const dialog = page.getByRole("dialog", { name: "Pregled ispisa" });
     const show = dialog.getByRole("button", { name: "Prikaži PDF" });
     await expect(show).toBeVisible();
@@ -149,7 +149,7 @@ for (const width of [390, 1440]) {
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await choose(page, "Pregled ispisa");
+    await choose(page, "print");
     await show.click();
     await expect(sheet.locator("canvas")).toBeVisible();
     expect(calls).toBe(2);
@@ -159,19 +159,23 @@ for (const width of [390, 1440]) {
 test.describe("ED-06 Izvezi", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("Izvezi offers Pregled ispisa before the copy", async ({ page }) => {
+  test("the export window offers every way out, the print before the copy", async ({ page }) => {
     await openEditor(page);
-    await openExportMenu(page);
-    const names = await page.getByRole("menuitem").allInnerTexts();
-    // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
+    await openExport(page);
     // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Izvoz rada", "Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
-    await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
+    await expect(exportWindow(page).locator("button b")).toHaveText(["Word dokument", "Ispis i PDF", "Običan tekst", "LaTeX",
+      "Stavi tekst u međuspremnik", "Oblik stranice", "Preuzmi svoju evidenciju"]);
+    // WEB-V21-STEM-LATEX-IZVOZ: the fixture's work is not in schema v4, so no file is made and the student is told why.
+    const files: string[] = [];
+    page.on("download", (file) => files.push(file.suggestedFilename()));
+    await row(page, ROW.latex).click();
+    await expect(page.getByText("Izvoz u LaTeX traži rad u novom obliku dokumenta (formule, kod).")).toBeVisible();
+    expect(files).toEqual([]);
   });
 
   test("Pregled ispisa opens the print preview", async ({ page }) => {
     await openEditor(page);
-    await choose(page, "Pregled ispisa");
+    await choose(page, "print");
     await expect(page.getByRole("dialog", { name: "Pregled ispisa" })).toBeVisible();
   });
 
@@ -190,7 +194,7 @@ test.describe("ED-06 Izvezi", () => {
     });
     await openEditor(page);
     const download = page.waitForEvent("download");
-    await choose(page, "Word (.docx)");
+    await choose(page, "docx");
     expect((await download).suggestedFilename()).toMatch(/\.docx$/u);
     await expect(page.locator("[data-word-export-status]")).toHaveText("Otisak izvoza: aaaaaaaaaaaa…");
   });
@@ -198,28 +202,30 @@ test.describe("ED-06 Izvezi", () => {
   test("the copy puts the text on the clipboard and says so", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openEditor(page);
-    await choose(page, "Stavi tekst rada u međuspremnik");
+    await choose(page, "copy");
     await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Ogledna rečenica.");
   });
 
-  test("a refused copy tells the student to use Ctrl+C", async ({ page }) => {
+  test("a refused copy gives the student the text to copy with Ctrl+C", async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("odbijeno")) } });
     });
     await openEditor(page);
-    await choose(page, "Stavi tekst rada u međuspremnik");
-    await expect(page.getByText("Nije uspjelo. Označite tekst i upotrijebite Ctrl+C.")).toBeVisible();
+    await choose(page, "copy");
+    const manual = page.getByRole("dialog", { name: "Stavi tekst u međuspremnik", exact: true });
+    await expect(manual).toContainText("(Ctrl+C)");
+    await expect(manual.getByRole("textbox")).toHaveValue(/Ogledna rečenica\./u);
   });
 
-  test("the menu works from the keyboard", async ({ page }) => {
+  test("the window works from the keyboard", async ({ page }) => {
     await openEditor(page);
-    await openExportMenuByKeyboard(page);
-    await expect(item(page, "Izvoz rada")).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(item(page, "Word (.docx)")).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(item(page, "Pregled ispisa")).toBeFocused();
+    await openExportByKeyboard(page);
+    await expect(exportWindow(page).getByRole("button", { name: "Zatvori" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(row(page, ROW.docx)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(row(page, ROW.print)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Pregled ispisa" })).toBeVisible();
   });
@@ -232,10 +238,10 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await openEditor(page);
       await setTheme(page, theme);
-      await choose(page, "Stavi tekst rada u međuspremnik");
+      await choose(page, "copy");
       await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
       await axe(page, test.info(), `ed06-toast-${width}-${theme}`);
-      await choose(page, "Pregled ispisa");
+      await choose(page, "print");
       const dialog = page.getByRole("dialog", { name: "Pregled ispisa" });
       await expect(dialog).toBeVisible();
       await axe(page, test.info(), `ed06-print-${width}-${theme}`);

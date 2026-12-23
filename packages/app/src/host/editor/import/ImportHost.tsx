@@ -5,7 +5,7 @@
 // and only "Potvrdi uvoz" (confirmImport) puts the text
 // at the end of the work. It opens only while the work can be edited.
 import { useRef, useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
+import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { confirmImport, previewImport, reviewDocxImport, type ImportPreview } from "../../../../../../src/client/import.ts";
@@ -17,6 +17,7 @@ import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
+import styles from "./Import.module.css";
 import { insertImported } from "./insert-imported";
 import { StudioImport } from "./StudioImport";
 import { captureStudioTarget } from "./studio-insert";
@@ -161,6 +162,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
           }} />
       ) : open && (
         <Dialog open sheet title={t.title} onClose={close} actions={actions}>
+          <div className={styles.stack}>
           <p>{t.note}</p>
           {state.step === "notebook" ? <>
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
@@ -188,13 +190,16 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
             </section>
             <p role="status">{t.waiting}</p>
           </> : state.step === "reading" ? <p role="status">{t.reading}</p> : <>
-            <label htmlFor="uvoz-datoteka">{t.file}</label>
-            <input ref={input} id="uvoz-datoteka" type="file" accept=".docx,.pdf,.ipynb,.ductura" aria-describedby="uvoz-greska" />
+            <div className={styles.field}>
+              <label htmlFor="uvoz-datoteka">{t.file}</label>
+              <FileInput ref={input} id="uvoz-datoteka" accept=".docx,.pdf,.ipynb,.ductura" aria-describedby="uvoz-greska" />
+            </div>
             <p>{ipynbHr.hint}</p>
             <Button tone="quiet" onClick={() => enterStudio()}>{studioHr.title}</Button>
             <CloudVersions documentId={documentId} call={client} onPreview={(next) => setState({ step: "preview", preview: next })} />
           </>}
           <p id="uvoz-greska" role="alert">{error}</p>
+          </div>
         </Dialog>
       )}
     </>

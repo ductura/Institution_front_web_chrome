@@ -481,6 +481,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
   useDialogRequest("pageFormat", () => setDialog("pageFormat"));
+  useDialogRequest("evidence", () => setDialog("evidence"), !!documentId);
+  // The pictures of the work are read through the shared client; a work with pictures is saved as rad.zip.
+  const saveLatex = () => {
+    void downloadLatexPackage(editor, confirmedWorkSchemaVersion, latexStyle, (attachmentId) => readAttachment(createApi(), attachmentId))
+      .then((done) => toast(!done.ok ? done.reason : done.images > 0 ? stemHr.latex.donePackage(done.images) : stemHr.latex.done), () => toast(stemHr.latex.failed));
+  };
+  // From the export window the row is always there; a work that cannot be made into LaTeX gets the reason as a notice.
+  useDialogRequest("latex", saveLatex, !!editor);
   useDialogRequest("reading", () => setDialog("reading"));
   const [pageEstimate, setPageEstimate] = useState(false);
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
@@ -594,10 +602,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-OGL-3b: "Izmjene od zadnje predaje" and "Stil citiranja" in Svi alati open the dialogs of the View menu.
   useToolbarActionRequest("diff", () => setDialog("diff"), Boolean(documentId));
+  useToolbarActionRequest("structure", () => setDialog("missingStructure"), writeOk && !newSkeletonState.enabled);
   useToolbarActionRequest("citation", () => setDialog("citation"));
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
   const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
-  const tableItem = blocks.items.find((i) => i.id === "table");
   const openFormula = (kind: "block" | "inline") => formula.open(kind);
   const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
     link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
@@ -608,7 +616,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },
     workParts: { run: () => openWorkParts(null), enabled: true },
     marker: { run: () => setMarkerOpen(true), enabled: markerSupported },
-    editTable: { run: () => blocks.run("table"), enabled: !!tableItem && !tableItem.disabled } });
+    editTable: { run: () => { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }, enabled: writeOk } });
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
@@ -934,11 +942,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (id === "exportDialog") requestDialog("export");
           else if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
-          else if (id === "latex") {
-            // The pictures of the work are read through the shared client; a work with pictures is saved as rad.zip.
-            void downloadLatexPackage(editor, confirmedWorkSchemaVersion, latexStyle, (attachmentId) => readAttachment(createApi(), attachmentId))
-              .then((done) => toast(!done.ok ? done.reason : done.images > 0 ? stemHr.latex.donePackage(done.images) : stemHr.latex.done), () => toast(stemHr.latex.failed));
-          }
+          else if (id === "latex") saveLatex();
           else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
@@ -979,7 +983,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           },
           foldAlways: inBar,
         }} />
-      <Dialog open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
+      <Dialog sheet open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
@@ -994,12 +998,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
-        <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}
-          actions={<Button onClick={() => setDialog(null)}>{toolbarBehaviourHr.viewStructureClose}</Button>}>
+        <Dialog sheet open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}>
           <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
         </Dialog>
       )}
-      {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
+      {dialog === "evidence" && documentId && <Dialog sheet open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
         <EvidenceExport documentId={documentId} />
       </Dialog>}
       {dialog === "diff" && <SubmittedChangesDialog changes={submittedChanges} font={editor ? fontOfSheet(editor) : undefined} onClose={() => setDialog(null)}

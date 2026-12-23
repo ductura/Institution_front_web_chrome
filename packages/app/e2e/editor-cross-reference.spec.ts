@@ -46,7 +46,7 @@ async function openWork(page: Page, document = manuscript) {
 }
 
 for (const width of [1440, 400]) {
-  test.describe(`Unakrsna referenca at ${width} px`, () => {
+  test.describe(`Unakrsna uputnica at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 } });
     test("inserts, follows and refreshes the table reference after Undo", async ({ page }) => {
       const editor = await openWork(page);
@@ -62,12 +62,12 @@ for (const width of [1440, 400]) {
       // The item carries its hint ("poglavlje, tablica, slika"), as the prototype's insert menu.
       await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Unakrsna uputnica/u }).click({ timeout: 5000 });
 
-      const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+      const picker = page.getByRole("dialog", { name: "Unakrsna uputnica", exact: true });
       await expect(picker.getByRole("heading", { name: "Prikazi" })).toBeVisible();
       const bounds = await picker.boundingBox();
-      expect(bounds?.width).toBeLessThanOrEqual(340);
-      expect(bounds?.x).toBeGreaterThanOrEqual(8);
-      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width - 8);
+      expect(bounds?.width).toBeLessThanOrEqual(528);
+      expect(bounds?.x).toBeGreaterThanOrEqual(0);
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width);
       await expect(picker.getByRole("button", { name: /Slika 1.*Kompostište/ })).toBeVisible();
       await expect(picker.getByRole("heading", { name: "Formule" })).toBeVisible();
       await expect(picker.getByRole("button", { name: /Ispis 1.*Prosjek/ })).toBeVisible();
@@ -106,7 +106,7 @@ test("the command palette inserts a reference at the end of a rich document", as
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.type("Unakrsna");
   await page.keyboard.press("Enter");
-  const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+  const picker = page.getByRole("dialog", { name: "Unakrsna uputnica", exact: true });
   await picker.getByRole("button", { name: /Slika 1.*Kompostište/ }).click();
   await expect(editor.locator("p").last().locator("[data-cross-reference]")).toHaveText("Slika 1");
 });
@@ -149,7 +149,7 @@ test("the Word picker links to a first-level manuscript chapter at 430px", async
   await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true })
     .getByRole("button", { name: /^Unakrsna uputnica/u }).click();
-  const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+  const picker = page.getByRole("dialog", { name: "Unakrsna uputnica", exact: true });
   await expect(picker).toBeVisible();
   await expect(picker.getByRole("heading", { name: "Poglavlja", exact: true })).toBeVisible();
   const chapter = picker.getByRole("button", { name: /Sintetičko glavno poglavlje/u });

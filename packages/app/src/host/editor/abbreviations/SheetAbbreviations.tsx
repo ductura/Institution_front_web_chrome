@@ -13,6 +13,7 @@ import { afterTyping } from "../../../../../../src/components/editor/use-editor-
 import { fullNamesKey, listAbbreviations, readFullNames, subscribeFullNames, writeFullName, type Abbreviation } from "./abbreviations";
 import { abbreviationsHr as t } from "./messages.hr";
 import styles from "./SheetAbbreviations.module.css";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 /** What the box needs of the editor: its text blocks, its changes and whether it can be edited. */
 export type AbbreviationsEditor = {
@@ -54,7 +55,7 @@ export function SheetAbbreviationsBox({ list, onEdit }: { list: readonly Abbrevi
 export function AbbreviationDialog({ abbreviation, onSave, onClose }: { abbreviation: Abbreviation; onSave: (full: string) => void; onClose: () => void }) {
   const [value, setValue] = useState(abbreviation.full);
   return (
-    <Dialog open title={t.dialogTitle(abbreviation.abbreviation)} onClose={onClose}
+    <Dialog sheet initialFocus={firstField} open title={t.dialogTitle(abbreviation.abbreviation)} onClose={onClose}
       actions={<>
         <Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>
         <Button type="button" onClick={() => onSave(value)}>{t.save}</Button>

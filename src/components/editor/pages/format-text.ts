@@ -19,5 +19,4 @@ export function numbersText(format: PageFormat) {
   return `${place}, ${start}`;
 }
 
-export const fontText = (format: PageFormat) => `${format.font}, ${typeSize(format)}`;
 export const spacingText = (format: PageFormat) => decimal(format.spacing);

@@ -76,7 +76,8 @@ test("typing goes on under a page break and a table, not in the title", async ({
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
   await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByRole("textbox").nth(1).fill("A");
+  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
+  await dialog.locator("[data-table-cells]").fill("A");
   await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
   await expect(dialog).toHaveCount(0);
   await page.keyboard.type("Ispod tablice");

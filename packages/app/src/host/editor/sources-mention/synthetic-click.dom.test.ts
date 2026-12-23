@@ -24,14 +24,15 @@ const book = { id: ID, type: "book", title: "Ogledni vrt", year: 2026, place: "O
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; current?.destroy(); current = null; document.body.innerHTML = ""; });
 
-async function mount() {
+async function mount(cited = false) {
   current = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources: [book] }, content: [{
-    type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: "Tekst bez navoda." }] }] } });
+    type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [
+      { type: "text", text: "Tekst bez navoda." }, ...(cited ? [{ type: "citation", attrs: { sourceId: ID, locator: null } }] : [])] }] } });
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => { root?.render(createElement(LiteratureList)); });
-  // The row's own actions are in the "Detalji" window, as the sample's srcDetails.
+  // "Detalji" is the edit form with "Ukloni" under it.
   await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-haspopup=dialog]")!.click(); });
   return host;
 }
@@ -50,22 +51,31 @@ describe("source buttons without the isTrusted guard", () => {
     expect(host.querySelector('[role="status"]')?.textContent).toBe("Izvor je obrisan.");
   });
 
-  it("opens the edit dialog on a synthetic click", async () => {
+  it("opens the edit form straight from Detalji on a synthetic click, as the sample does", async () => {
     const host = await mount();
-    await act(async () => { button(host, "Uredi").click(); });
-    expect(document.querySelector("dialog[open]")).not.toBeNull();
+    const titles = [...host.querySelectorAll("dialog[open] h2")].map((h) => h.textContent);
+    expect(titles).toEqual(["Uredi izvor"]);
+    expect(host.querySelector("dialog[open] input")).not.toBeNull();
   });
 
-  // The details window closes when one of its actions is used; the edit window then stands alone.
-  it("closes the details window when an action is used", async () => {
+  it("closes the window when the source is removed", async () => {
     const host = await mount();
-    expect(host.querySelector("dialog[open] h2")?.textContent).toBe("Detalji");
-    await act(async () => { button(host, "Uredi").click(); });
-    expect([...host.querySelectorAll("dialog[open] h2")].some((h) => h.textContent === "Detalji")).toBe(false);
+    await act(async () => { button(host, "Ukloni").click(); });
+    expect(host.querySelector("dialog[open]")).toBeNull();
+  });
+
+  it("asks once more inside the window before a cited source goes", async () => {
+    const host = await mount(true);
+    await act(async () => { button(host, "Ukloni").click(); });
+    expect((current!.state.doc.attrs.sources as unknown[]).length).toBe(1);
+    expect(host.querySelector('dialog[open] [role="status"]')?.textContent).toContain("Izvor je citiran 1");
+    await act(async () => { button(host, "Ukloni").click(); });
+    expect((current!.state.doc.attrs.sources as unknown[]).length).toBe(0);
+    expect(host.querySelector("dialog[open]")).toBeNull();
   });
 
   // "Umetni navod" of a card opens the pick list (sample `citation()`) and only for a real click; jsdom cannot send one, so the
-  // guard is what is checked here, and the form itself is CitationForm's own (citations/CitationPopover tests).
+  // guard is what is checked here, and the window itself is CiteWindow (CiteDialog.test.ts, citation-labels.test.ts).
   it("keeps the pick list of Umetni navod closed and writes nothing on a script's click", async () => {
     const host = await mount();
     await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-label^='Umetni navod']")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });

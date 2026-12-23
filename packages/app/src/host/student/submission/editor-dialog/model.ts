@@ -15,7 +15,7 @@ import { editorSubmitText as t } from "./messages.hr";
 
 /** Where a row leads: a position in the text, the work's facts at the top, or reading the work again. */
 export type CheckGo = { readonly kind: "pos"; readonly pos: number } | { readonly kind: "facts" } | { readonly kind: "reload" };
-export type CheckRow = { readonly id: string; readonly severity: "block" | "warn"; readonly title: string; readonly detail: string; readonly go: CheckGo };
+export type CheckRow = { readonly id: string; readonly severity: "block" | "warn" | "ok" | "info"; readonly title: string; readonly detail: string; readonly go: CheckGo };
 /** What the text in the editor says before the submission: places left for later and the review's advice. */
 export type EditorChecks = {
   readonly places: readonly string[];
@@ -54,10 +54,14 @@ export type CheckInput = {
   readonly editor: EditorChecks | null;
   /** IDE-F3-WEB-PREDAJA-BLOK: too few or too many words of the revision that would be sent; a warning, never a stop. */
   readonly length?: LengthNotice | null;
+  /** The word count of the revision that would be sent and whether the assignment sets a range; absent while either is unknown. */
+  readonly words?: { readonly count: number; readonly ranged: boolean } | null;
 };
 
-/** The rows of "Prije predaje": blocking ones first, as the prototype lists them. */
-export function checkRows({ online, work, timing, stageUnavailable, editor, length = null }: CheckInput): { readonly blocks: readonly CheckRow[]; readonly warns: readonly CheckRow[] } {
+/** The rows of the submission window: what blocks first, then warnings, then what is in order (the sample lists those too). */
+export function checkRows({ online, work, timing, stageUnavailable, editor, length = null, words = null }: CheckInput):
+  { readonly blocks: readonly CheckRow[]; readonly warns: readonly CheckRow[]; readonly rest: readonly CheckRow[] } {
+  const rest: CheckRow[] = [];
   const blocks: CheckRow[] = [];
   const warns: CheckRow[] = [];
   const late = lateLine(timing);
@@ -73,7 +77,14 @@ export function checkRows({ online, work, timing, stageUnavailable, editor, leng
     const pos = editor?.lengthPos?.[length.kind];
     warns.push({ id: "words", severity: "warn", title: length.title, detail: length.text, go: pos === undefined ? facts : { kind: "pos", pos } });
   }
+  if (length === null && words !== null) {
+    rest.push({
+      id: "words", severity: words.ranged ? "ok" : "info", title: t.extent,
+      detail: fill(words.ranged ? t.extentInRange : t.extentOnly, { words: words.count }), go: facts,
+    });
+  }
   if (editor !== null) {
+    if (editor.places.length === 0) rest.push({ id: "places", severity: "ok", title: t.placesTitle, detail: t.placesNone, go: facts });
     if (editor.places.length > 0) {
       const first = editor.placePos?.[0];
       warns.push({
@@ -86,5 +97,5 @@ export function checkRows({ online, work, timing, stageUnavailable, editor, leng
       warns.push({ id: `advice-${row.id}`, severity: "warn", title: row.title, detail: row.detail, go: row.pos === undefined ? facts : { kind: "pos", pos: row.pos } });
     }
   }
-  return { blocks, warns };
+  return { blocks, warns, rest };
 }
