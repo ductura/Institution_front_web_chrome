@@ -1,5 +1,8 @@
 // Usporedba dvaju popisanih zaslona (uzor i naš): sparivanje elemenata i sažimanje razlika na uzroke.
-// Čista logika bez preglednika; popis elemenata radi popis.mjs, a sve pokreće usporedi.mjs.
+// Čista logika bez preglednika; popis elemenata radi popis.mjs, stranicom upravlja strana.mjs, a sve pokreće usporedi.mjs.
+
+/** Najveće odstupanje položaja u px. U istom pregledniku isti raspored daje isti broj; ovo pokriva samo zaokruživanje. */
+const ZAOKRUZIVANJE = 0.15;
 
 /** Koliko su dva elementa slična; ispod 0 se ne sparuju. */
 function slicnost(a, b) {
@@ -42,34 +45,36 @@ export const opis = (e) => `${e.oznaka}${e.id ? `#${e.id}` : ""}${e.klase.map((k
 
 /**
  * Obilazi parove i skuplja razlike u oznakama, tekstu, atributima i položaju, te parove kojima se stil razlikuje.
- * @returns {{ razlike: { vrsta: string, uzor: any, nas: any, svojstvo: string, prije: string, poslije: string }[], stilovi: { uzor: any, nas: any, roditelj: number }[], parova: number }}
+ * @returns {{ razlike: { vrsta: string, uzor: any, nas: any, svojstvo: string, prije: string, poslije: string }[], stilovi: { uzor: any, nas: any, roditelj: number }[], parova: number, par: Map<string, any> }}
  */
 export function usporediStabla(uzor, nas) {
   const razlike = [];
   const stilovi = [];
-  let parova = 0;
-  const zapisi = (vrsta, a, b, svojstvo, prije, poslije) => razlike.push({ vrsta, uzor: a, nas: b, svojstvo, prije: String(prije), poslije: String(poslije) });
+  // Naš element za svaki element uzora, po broju iz popisa.
+  const par = new Map();
+  const zapisi = (vrsta, a, b, svojstvo, prije, poslije, gornji) => razlike.push({ vrsta, uzor: a, nas: b, svojstvo, prije: String(prije), poslije: String(poslije), ...(gornji ? { u: opis({ ...gornji, tekst: "", ime: "" }) } : {}) });
   /** Vraća je li u podstablu nađena razlika u položaju, da se predak ne javlja zbog djeteta. */
-  const hodaj = (a, b, roditelj) => {
-    parova++;
+  const hodaj = (a, b, roditelj, gornji) => {
+    par.set(a.broj, b);
     if (a.oznaka !== b.oznaka) zapisi("element", a, b, "oznaka", a.oznaka, b.oznaka);
     if (a.tekst !== b.tekst) zapisi("tekst", a, b, "tekst", a.tekst, b.tekst);
     for (const k of new Set([...Object.keys(a.atributi), ...Object.keys(b.atributi)])) if (a.atributi[k] !== b.atributi[k]) zapisi("atribut", a, b, k, a.atributi[k] ?? "(nema)", b.atributi[k] ?? "(nema)");
+    if (a.pomak !== b.pomak) zapisi("pomak", a, b, "scroll x y", a.pomak, b.pomak);
     let moj = roditelj;
     if (a.sazetak !== b.sazetak) { moj = stilovi.length; stilovi.push({ uzor: a, nas: b, roditelj }); }
     let dolje = false;
     for (const [x, y] of spari(a.djeca, b.djeca)) {
-      if (x && y) dolje = hodaj(x, y, moj) || dolje;
+      if (x && y) dolje = hodaj(x, y, moj, a) || dolje;
       else { dolje = true; if (x) zapisi("element", x, null, "nema kod nas", opis(x), ""); else zapisi("element", null, y, "nema u uzoru", "", opis(y)); }
     }
     const pomak = a.kutija.map((v, i) => Math.abs(v - b.kutija[i]));
-    const drukcije = pomak.some((v) => v > 0.6);
+    const drukcije = pomak.some((v) => v > ZAOKRUZIVANJE);
     // Pomak se javlja uvijek, a veličina samo na najdubljem mjestu, jer je predak veći zbog djeteta.
-    if (pomak[0] > 0.6 || pomak[1] > 0.6 || (drukcije && !dolje)) zapisi("polozaj", a, b, "x y š v", a.kutija.join(" "), b.kutija.join(" "));
+    if (pomak[0] > ZAOKRUZIVANJE || pomak[1] > ZAOKRUZIVANJE || (drukcije && !dolje)) zapisi("polozaj", a, b, "x y š v", a.kutija.join(" "), b.kutija.join(" "), gornji);
     return dolje || drukcije;
   };
-  hodaj(uzor, nas, -1);
-  return { razlike, stilovi, parova };
+  hodaj(uzor, nas, -1, null);
+  return { razlike, stilovi, parova: par.size, par };
 }
 
 const BOJE = /color$|^(fill|stroke|text-emphasis|text-decoration|outline|column-rule|caret|border-.*)$/;
@@ -110,11 +115,39 @@ export function usporediAnimacije(uzor, nas, kljuc) {
   return razlike;
 }
 
+/**
+ * Animacije pokrenute u jednom koraku. Isti element na dvjema stranama prepoznaje se po paru, ne po klasi.
+ * @param {Map<string, any>} par  naš element za broj elementa uzora
+ */
+export function usporediPokrenute(uzor, nas, par) {
+  const kod = (z) => [z.pseudo, z.vrsta, z.ime, z.vrijeme, z.kadrovi].join("|");
+  const naziv = (z) => [z.vrsta, z.ime, z.pseudo].filter(Boolean).join(" ");
+  const ostalo = [...nas];
+  const uzmi = (z, uvjet) => {
+    const nasBroj = z.broj === null ? null : (par.get(z.broj)?.broj ?? undefined);
+    const i = ostalo.findIndex((x) => (nasBroj === null || x.broj === null ? x.opis === z.opis : x.broj === nasBroj) && uvjet(x));
+    return i < 0 ? null : ostalo.splice(i, 1)[0];
+  };
+  const cekaju = uzor.filter((z) => !uzmi(z, (x) => kod(x) === kod(z)));
+  const razlike = [];
+  const zapisi = (a, b) => razlike.push({ vrsta: "pokret", uzor: a, nas: b, svojstvo: naziv(a ?? b), prije: a ? `${a.vrijeme} ${a.kadrovi}`.trim() : "(ne pokreće se)", poslije: b ? `${b.vrijeme} ${b.kadrovi}`.trim() : "(ne pokreće se)" });
+  for (const z of cekaju) zapisi(z, uzmi(z, (x) => naziv(x) === naziv(z)));
+  for (const z of ostalo) zapisi(null, z);
+  return razlike;
+}
+
+/** Tipke koje skripte izrijekom spominju (e.key === "…"), da se isprobaju prečaci. */
+export function precaci(izvori) {
+  const nadjene = new Set();
+  for (const t of izvori) for (const m of t.matchAll(/\b(?:key|k|code)(?:\.toLowerCase\(\))?\s*===?\s*(["'])([^"'\\]{1,12})\1/g)) if (/^.$|^[A-Z][A-Za-z]+\d*$/.test(m[2])) nadjene.add(m[2]);
+  return [...nadjene].sort();
+}
+
 /** Odvaja dogovorena odstupanja; `iskoristeno` pamti koja su nađena. */
 export function primijeniOdstupanja(razlike, odstupanja, iskoristeno) {
   return razlike.filter((r) => {
     const i = odstupanja.findIndex((o, n) => {
-      const svojstvo = o.svojstvo === "*" || o.svojstvo === r.svojstvo || o.svojstvo === r.vrsta;
+      const svojstvo = o.svojstvo === "*" || o.svojstvo === r.svojstvo || o.svojstvo === skupno(r.svojstvo) || o.svojstvo === r.vrsta;
       return svojstvo && (o.selektor === undefined || r.uzor?.odstupanja.includes(n) || r.nas?.odstupanja.includes(n));
     });
     if (i >= 0) iskoristeno.add(i);
@@ -122,7 +155,23 @@ export function primijeniOdstupanja(razlike, odstupanja, iskoristeno) {
   });
 }
 
-const kratko = (t, n = 90) => (t.length > n ? `${t.slice(0, n)}…` : t);
+/** Četiri strane ili dva smjera istog svojstva jedan su uzrok: `row-gap` i `column-gap` su `gap`. */
+function skupno(svojstvo) {
+  return svojstvo
+    .replace(/\b(padding|margin|scroll-margin|scroll-padding)-(top|right|bottom|left)$/, "$1")
+    .replace(/\bborder-(top|right|bottom|left)-(color|width|style)$/, "border-$2")
+    .replace(/\bborder-(top|bottom)-(left|right)-radius$/, "border-radius")
+    .replace(/\b(row|column)-gap$/, "gap");
+}
+
+/** Dugačke vrijednosti krate se oko mjesta na kojem se počinju razlikovati. */
+function kratko(prije, poslije, n = 90) {
+  if (prije.length <= n && poslije.length <= n) return [prije, poslije];
+  let i = 0;
+  while (i < prije.length && prije[i] === poslije[i]) i++;
+  const od = i > 40 ? i - 20 : 0;
+  return [prije, poslije].map((t) => `${od > 0 ? "…" : ""}${t.slice(od, od + n)}${t.length > od + n ? "…" : ""}`);
+}
 
 /** Skuplja iste uzroke s raznih širina, tema i stanja u jedan redak. */
 export class Zbirka {
@@ -130,22 +179,24 @@ export class Zbirka {
   dodaj(razlike, gdje) {
     for (const r of razlike) {
       const e = r.uzor ?? r.nas;
-      const mjesto = e ? `${e.oznaka}${e.id ? `#${e.id}` : ""}${e.klase.map((k) => `.${k}`).join("")}` : "";
+      const mjesto = e ? (e.klase ? opis({ ...e, tekst: "", ime: "" }) : e.opis) : "";
       const vrijednost = r.vrsta === "polozaj" ? "" : `${r.prije}→${r.poslije}`;
       // Isti uzrok na više elemenata jedan je redak; razlika u elementu ili tekstu ostaje svoja.
-      const kljuc = r.vrsta === "stil" ? `stil|${r.svojstvo}|${vrijednost}` : `${r.vrsta}|${mjesto}|${r.svojstvo}|${vrijednost}`;
-      if (!this.#redci.has(kljuc)) this.#redci.set(kljuc, { ...r, mjesta: new Set(), gdje: new Set() });
+      const svojstvo = r.vrsta === "stil" ? skupno(r.svojstvo) : r.svojstvo;
+      const kljuc = r.vrsta === "stil" || r.vrsta === "pokret" ? `${r.vrsta}|${svojstvo}|${vrijednost}` : r.vrsta === "polozaj" ? `polozaj|${r.u ?? mjesto}` : `${r.vrsta}|${mjesto}|${svojstvo}|${vrijednost}`;
+      if (!this.#redci.has(kljuc)) this.#redci.set(kljuc, { ...r, svojstvo, mjesta: new Set(), gdje: new Set() });
       const z = this.#redci.get(kljuc);
       z.mjesta.add(mjesto);
       z.gdje.add(gdje);
     }
   }
   get broj() { return this.#redci.size; }
+  /** @param {number} kombinacija  broj svih mjerenja; razlika nađena u svima piše se kao „svugdje” */
   redci(kombinacija) {
     return [...this.#redci.values()].map((z) => {
       const mjesta = [...z.mjesta];
       const gdje = z.gdje.size === kombinacija ? "svugdje" : [...z.gdje].slice(0, 3).join("; ") + (z.gdje.size > 3 ? ` i još ${z.gdje.size - 3}` : "");
-      const sto = z.vrsta === "element" && (z.prije === "" || z.poslije === "") ? `${z.svojstvo}: ${z.prije || z.poslije}` : `${mjesta.slice(0, 2).join(", ")}${mjesta.length > 2 ? ` i još ${mjesta.length - 2}` : ""}  ${z.svojstvo}: ${kratko(z.prije)} → ${kratko(z.poslije)}`;
+      const sto = z.vrsta === "element" && (z.prije === "" || z.poslije === "") ? `${z.svojstvo}: ${z.prije || z.poslije}` : `${mjesta.slice(0, 2).join(", ")}${mjesta.length > 2 ? ` i još ${mjesta.length - 2}` : ""}${z.u ? ` (u ${z.u})` : ""}${mjesta[0] ? "  " : ""}${z.svojstvo}: ${kratko(z.prije, z.poslije).join(" → ")}`;
       return `${z.vrsta.padEnd(9)} ${sto}  [${gdje}]`;
     });
   }
