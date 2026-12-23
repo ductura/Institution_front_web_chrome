@@ -59,14 +59,14 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 
 # uzor:usporedi: je li naš zaslon isti kao prototip
 
-`pnpm uzor:usporedi <opis.usporedba.json>` otvara prototip i naš zaslon, na obje strane radi isto i ispisuje samo razlike, jedan redak po uzroku. Nije dio `ci-ok`.
+`pnpm uzor:usporedi <opis.usporedba.json>` (ili `--svi` za sve opise u repou) otvara prototip i naš zaslon, na obje strane radi isto i ispisuje samo razlike, jedan redak po uzroku. Nije dio `ci-ok`.
 
 | Izlaz | Značenje |
 | --- | --- |
 | 0 | `jednako u svemu što je izmjereno` |
 | 1 | ima razlika |
 | 2 | neispravan opis |
-| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata). To nije dokaz jednakosti. |
+| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata, nijedna kontrola, popis probnih podataka ne postoji, `--svi` bez ijednog opisa). To nije dokaz jednakosti. |
 
 ## Opis
 
@@ -76,6 +76,7 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
   "nas": { "adresa": "http://127.0.0.1:5191/aplikacija/rad/1", "cekaj": "[data-reprodukcija]", "priprema": "packages/app/e2e/uzori/reprodukcija.priprema.mjs" },
   "korijeni": [["body", "[data-reprodukcija]"]],
   "kljuc": "rp",
+  "probniPodaci": ["Ana Ogledni", { "selektor": ".ime-studenta" }],
   "odstupanja": [{ "selektor": "#play", "svojstvo": "background-color", "razlog": "svijetla tema iz #2914: grafitni gumb" }]
 }
 ```
@@ -83,17 +84,26 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 | Polje | Značenje |
 | --- | --- |
 | `uzor`, `nas` | `adresa`: mrežna, ili putanja datoteke (od korijena repoa ili puna), s upitom ako treba. `{tema}` se zamjenjuje s `dark` ili `light`. `cekaj`: element koji znači da je zaslon spreman. `priprema`: skripta prije otvaranja. `mapa`: najviša mapa koju lokalni uzor čita; zadano je mapa iznad one u kojoj je HTML. |
+| `uzor.izvor` | `{ "repo": "...", "commit": "...", "putanja": "..." }` kad je uzor izvađen iz gita pa mu se commit ne može pročitati. |
+| `nas.verzija` | Adresa koja vraća commit izgrađene aplikacije. Bez nje dokaz piše da verzija nije potvrđena. |
 | `korijeni` | Parovi korijena: `[uzor, naš]`. Zadano `body`. Dijalog izvan korijena navodi se kao drugi par. |
 | `odstupanja` | Dogovorene razlike: `selektor` (vrijedi i za sve unutar njega), `svojstvo` (ime svojstva, vrsta iz ispisa ili `*`) i `razlog`. Ono koje se više ne pojavljuje ispisuje se. |
 | `omotaci` | Naši elementi kojih u uzoru nema, a nisu vidljivi: `selektor` i `razlog`. |
 | `nazivi`, `kljuc` | Imena koja su kod nas drukčija, npr. `{ "Instrument Sans Variable": "Instrument" }`, i prefiks animacija iz `css:uzora`. |
 | `stanja` | Vlastiti niz koraka uz istraživanje: `{ "ime": "...", "koraci": [["klik", "#a"], ["tipka", "Escape"]] }`. `koraciNas` kad su selektori kod nas drukčiji. Uspoređuje se nakon svakog koraka. |
+| `probniPodaci` | Ogledna imena, naslovi i datumi iz uzora kojih kod nas ne smije biti: tekst, `{ "selektor" }` na uzoru ili `{ "datoteka" }` (JSON popis). Vrijednost koja se kod nas vidi u bilo kojem stanju je razlika vrste `probni`. Bez polja usporedba nije potpuna. `false` isključuje provjeru (uzor prema samom sebi, ili podaci namjerno isti kao u uzoru), i to piše u završnom retku. |
 | `preskoci` | Kontrole koje se ne ispituju: `selektor` i `razlog`. |
 | `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 80 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
 
 Koraci: `klik`, `dvoklik`, `desni`, `mis`, `makni`, `fokus` (selektor); `upis` (selektor, tekst); `tipkaj` (tekst); `tipka` (npr. `Control+k`); `odaberi` (selektor, redni broj); `kotac` (selektor, px); `povuci` (selektor, dx, dy); `oznaci` (selektor); `velicina` (širina, visina); `vrijeme` (ms); `cekaj` (selektor); `natrag`. Unutar okvira: `#studioOkvir >>> .gumb`.
 
-Zastavice: `--bez-istrazivanja` (samo izgled i zadana stanja, pola minute, izlaz je najbolje 3), `--sirine`, `--teme`, `--stanja`, `--temeljito` (puno istraživanje na svakoj širini i temi), `--poslova 2` (manje memorije), `--sve` (cijeli ispis).
+Zastavice: `--bez-istrazivanja` (samo izgled i zadana stanja, pola minute, izlaz je najbolje 3), `--sirine`, `--teme`, `--stanja`, `--temeljito` (puno istraživanje na svakoj širini i temi), `--poslova 2` (manje memorije), `--sve` (cijeli ispis), `--izvjestaj <mapa>` (cijeli ispis i do 40 slika „uzor, naše, razlika”), `--preglednik chromium|firefox|webkit`, `--svi` (jedan redak po zaslonu; izlaz nije 0 ako je ijedan različit ili nepotpun). Suženo pokretanje (`--sirine`, `--teme`, `--stanja`) nikad nije izlaz 0.
+
+`priprema` i `datoteka` moraju biti u repou ili uz opis.
+
+## Dokaz za PR
+
+Blok između `--- dokaz ---` i `--- kraj dokaza ---` zalijepi u opis PR-a. U njemu su puni commit našeg repoa i nespremljene izmjene, repo i commit uzora, zbroj posluženih datoteka, zbroj opisa, preglednik, opseg i broj razlika. Putanje računala i upiti iz adresa se izostavljaju. Slike iz `--izvjestaj` prikazuju ono što je na zaslonu, pa ih pregledaj prije objave.
 
 ## Što radi
 
@@ -123,16 +133,18 @@ export default async (page, { sirina, tema, mirno }) => {
 
 ## Preglednik
 
-Redom: `UZOR_PREGLEDNIK` (putanja izvršne datoteke Chromiuma), preglednik koji je preuzeo Playwright, instalirani Chrome, pa Edge. Testovi koji ga trebaju su u `pnpm test:uzor-usporedba` i bez njega padaju; ostali su u `pnpm test:helpers`.
+Obje strane uvijek otvara isti preglednik, zadano Chromium. Redom: `UZOR_PREGLEDNIK` (putanja izvršne datoteke traženog preglednika), preglednik koji je preuzeo Playwright, instalirani Chrome, pa Edge. Testovi koji ga trebaju su u `pnpm test:uzor-usporedba` i bez njega padaju; ostali su u `pnpm test:helpers`.
 
 ## Granice
 
 - Jednako znači: jednako u izmjerenim stanjima. Zadnji redci ispisa kažu koliko je kontrola ispitano i koje se funkcije uzora nisu izvele.
-- Od popisa s više od 8 jednakih redaka ispituju se 4. Ista kontrola (isti tekst i isto mjesto) ispituje se u prvom stanju u kojem se pojavi, a ne u svakoj kombinaciji s drugima.
+- Od popisa s više od 8 jednakih redaka potpuno se ispituju 4, a ostali samo jednim klikom; ono što oni otvore dalje se ne istražuje. Ista kontrola (isti tekst i isto mjesto) ispituje se u prvom stanju u kojem se pojavi, a ne u svakoj kombinaciji s drugima.
 - Do stanja do kojih se dolazi samo određenim nizom radnji ili podatkom (npr. određena riječ u pretrazi) istraživanje ne dolazi. Navedi ih u `stanja`.
 - Vremenski tijek mjeri se nakon 0,6 s i nakon još 5 s. Zaustavni kadrovi usred animacije se ne uspoređuju, nego njezino ime, trajanje, krivulja, odgoda i kadrovi.
 - Klase, `id` i `data-*` se ne uspoređuju. Mjere se njihov izgled i ponašanje.
 - Radnja koja napusti zaslon uspoređuje se samo po tome kamo vodi, a kod preuzimanja samo ime datoteke.
 - Stil elemenata koji nisu na zaslonu ne čita se dok se ne prikažu. Ispis na papir, zvuk, dodir i pomagala (čitač zaslona) se ne mjere.
 - Slika se uspoređuje samo kad u elementima i stilu nema razlike.
-- Ne pokriva: Firefox i WebKit te stanja kojih u uzoru nema (prazno, učitavanje, greška, vrlo duga imena, bez mreže).
+- Firefox i WebKit nisu isprobani, samo odabir preglednika. U njima se ne mjeri koje su funkcije uzora izvedene.
+- Podatak zapisan u slici ili platnu provjera probnih podataka ne vidi, a ni onaj koji nije na popisu.
+- Ne pokriva stanja kojih u uzoru nema (prazno, učitavanje, greška, vrlo duga imena, bez mreže).
