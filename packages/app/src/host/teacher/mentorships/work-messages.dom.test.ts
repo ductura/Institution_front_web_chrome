@@ -72,7 +72,7 @@ describe("WorkPlan messages (F4-MEN-R02)", () => {
     expect(host.textContent).toContain(m.sender.student);
     expect(host.querySelector("textarea")?.labels?.[0]?.textContent).toContain(m.label.teacher);
     await send(host, "  Ogledni odgovor.  ");
-    expect(seen.filter((s) => s.method === "POST")).toEqual([{ method: "POST", path: `/api/v1/works/${DOC}/messages`, body: { text: "Ogledni odgovor." } }]);
+    expect(seen.filter((s) => s.method === "POST")).toEqual([{ method: "POST", path: `/api/v1/works/${DOC}/messages`, body: { text: "Ogledni odgovor.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]);
     expect(host.textContent).toContain(m.sender.teacher);
     expect(host.textContent).toContain(m.count.replace("{total}", "2"));
   });

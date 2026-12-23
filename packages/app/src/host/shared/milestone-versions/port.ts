@@ -4,6 +4,8 @@
 // scores or marks anything (C-6, C-7, C-8); the student and the teacher read the same list (C-4).
 import type { ApiResult, createApi } from "@/client/api";
 import { fileBase64, IMPORT_MAX_BYTES } from "../../../../../../src/client/import";
+import { answerWithKey } from "../actions/request-key";
+import { writeOutcome } from "../actions/write-outcome";
 
 export type Call = ReturnType<typeof createApi>;
 
@@ -31,7 +33,8 @@ export type VersionsRead =
 
 export type UploadResult =
   | { readonly kind: "preview"; readonly preview: VersionPreview }
-  | { readonly kind: "type" | "tooLarge" | "empty" | "unreadable" | "notAllowed" | "signedOut" | "unavailable" };
+  /** "unknown": the answer was lost, so the server may have taken the file in; the same file goes again with the same key. */
+  | { readonly kind: "type" | "tooLarge" | "empty" | "unreadable" | "notAllowed" | "signedOut" | "unavailable" | "unknown" };
 
 export type WriteResult =
   | { readonly kind: "done" }
@@ -67,20 +70,28 @@ export async function uploadVersion(call: Call, documentId: string, milestoneId:
   if (format === null) return { kind: "type" };
   if (file.size === 0) return { kind: "empty" };
   if (file.size > IMPORT_MAX_BYTES) return { kind: "tooLarge" };
+  let content: { fileBase64: string };
   try {
-    const result = await call("work.milestone-versions.post", {
-      params: { documentId, milestoneId }, query: undefined, body: { fileBase64: await fileBase64(file) },
-    });
+    content = { fileBase64: await fileBase64(file) };
+  } catch {
+    // The file could not be read here: nothing was sent.
+    return { kind: "unavailable" };
+  }
+  try {
+    // ARH-S9b: the same file picked again after a lost answer goes with the same key, so it is not taken in twice.
+    const result = await answerWithKey(`work.milestone-versions.post:${documentId}:${milestoneId}`, content, (requestKey) =>
+      call("work.milestone-versions.post", { params: { documentId, milestoneId }, query: undefined, body: { ...content, requestKey } }),
+    { expected: ({ body }) => same(body.milestoneId, milestoneId) });
     if (!result.ok) {
       if (result.status === 401) return { kind: "signedOut" };
       if (result.code === "import_not_allowed") return { kind: "notAllowed" };
       if (result.code === "body_too_large") return { kind: "tooLarge" };
       if (result.code === "invalid_document") return { kind: "unreadable" };
       if (result.code === "unsupported_media_type") return { kind: "type" };
-      return { kind: "unavailable" };
+      return { kind: writeOutcome(result).kind === "unconfirmed" ? "unknown" : "unavailable" };
     }
     const body = result.body;
-    if (!same(body.milestoneId, milestoneId)) return { kind: "unavailable" };
+    if (!same(body.milestoneId, milestoneId)) return { kind: "unknown" };
     // The server read the file as the other format (an .odt renamed .docx): trying again changes nothing.
     if (body.fileFormat !== format) return { kind: "type" };
     const blocks = body.content.nodes
@@ -92,7 +103,7 @@ export async function uploadVersion(call: Call, documentId: string, milestoneId:
       preview: { versionId: body.versionId, milestoneId: body.milestoneId, contentSha256: body.contentSha256, fileFormat: format, blocks },
     };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unknown" };
   }
 }
 

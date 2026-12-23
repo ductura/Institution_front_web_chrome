@@ -67,12 +67,12 @@ describe("palette selection actions and Čisti tekst (ED-CIJELI)", () => {
     expect(find(editor, "caseUp")?.disabled).toBe(true);
     expect(find(editor, "moveParagraphUp")?.disabled).toBe(false);
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3, 12)));
-    for (const id of ["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"]) {
+    for (const id of ["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock"]) {
       expect(find(editor, id)!.disabled).toBe(false);
       find(editor, id)!.run!();
     }
     vi.runAllTimers();
-    expect(asked.got).toEqual(["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"]);
+    expect(asked.got).toEqual(["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown", "duplicateBlock", "removeBlock"]);
     asked.stop(); editor.destroy();
   });
 

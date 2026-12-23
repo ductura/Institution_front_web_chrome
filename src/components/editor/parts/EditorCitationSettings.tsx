@@ -26,7 +26,7 @@ export function EditorCitationSettings({ onClose }: { onClose: () => void }) {
         <OglField name={t.citationForm}>
           <select disabled value={style} aria-describedby="citation-style-note"><option value={style}>{style}</option></select>
         </OglField>
-        <div id="citation-style-note" data-style-note=""><OglNote>{settings.styleId === "fpzg" ? `${t.styleByInstitution} ${t.fpzgInPilot}` : t.styleByInstitution}</OglNote></div>
+        <div id="citation-style-note" data-style-note=""><OglNote>{[t.styleByInstitution, t.styleNotes.get(settings.styleId)].filter(Boolean).join(" ")}</OglNote></div>
         {!settings.formattingStyle && <p role="status">{t.unsupportedStyle}</p>}
       </>}
     </OglModal>

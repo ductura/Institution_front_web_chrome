@@ -8,6 +8,7 @@ import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { retentionMessages as t } from "./messages.hr";
 
 /** The catalogue text for an answer: the page never shows a raw server code. */
@@ -66,9 +67,9 @@ function useHolds() {
     setNote("");
     const out = await call();
     if (out.kind === "ok") setNote(done);
-    else setActionError(out.kind === "denied" ? denied : out.kind === "unavailable" ? unconfirmed : say(out.kind));
-    // A stale answer means the list is out of date, an ok answer changed it and an unknown one may have: read it again.
-    if (out.kind === "ok" || out.kind === "stale" || out.kind === "unavailable") await read();
+    else setActionError(out.kind === "denied" ? denied : out.kind === "unknown" ? (out.why === undefined ? unconfirmed : actionsHr.afterUnknown[out.why]) : say(out.kind));
+    // A stale answer means the list is out of date; an ok answer changed it, an unknown one may have. Read it again either way.
+    if (out.kind === "ok" || out.kind === "stale" || out.kind === "unknown") await read();
     setBusy(false);
     // For LegalHolds.onPlace: whether the entry was saved. The form keeps the entry until it hears true.
     return out.kind === "ok";

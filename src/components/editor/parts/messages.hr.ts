@@ -38,8 +38,8 @@ export const workPartsMessages = {
   unsupportedStyle: "Editor trenutačno ne može oblikovati navode i literaturu u ovom stilu.",
   // NF2-P24: the style is chosen by the institution, not in the editor.
   styleByInstitution: "Stil citiranja postavka je ustanove, a ne Vaš izbor u editoru.",
-  /** Only beside the style FPZG: beside another style it would contradict the value shown above it. */
-  fpzgInPilot: "U pilotu na FPZG-u vrijedi stil FPZG.",
+  /** A note that belongs to one style: beside another style it would contradict the value shown above it. */
+  styleNotes: new Map<string, string>([["fpzg", "U pilotu na FPZG-u vrijedi stil FPZG."]]),
   citationStyles: new Map([
     ["fpzg", "FPZG"], ["apa", "APA"], ["chicago", "Chicago"],
     ["ieee", "IEEE"], ["vancouver", "Vancouver"], ["fusnote", "Navodi u fusnotama"],

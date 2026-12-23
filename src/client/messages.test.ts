@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApi } from "./api";
 import {
-  markConversationRead, MAX_TEXT, normalizeText, readConversations, readMessages, sendMessage, startConversation, textProblem, titleProblem,
+  markConversationRead, MAX_TEXT, normalizeText, noteShown, readConversations, readMessages, sendMessage, startConversation, textProblem, titleProblem,
 } from "./messages";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 
@@ -78,17 +78,18 @@ describe("sendMessage", () => {
     expect(sent).toEqual({ kind: "sent", value: (answer.body as { message: unknown }).message });
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ method: "POST" });
-    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ body: "Prvi red.\nDrugi red." });
+    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ body: "Prvi red.\nDrugi red.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
   it("tells a refusal of the text, of the member, of the rate and an unclear outcome apart", async () => {
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "body-over-4000")).call, C1, "x")).toEqual({ kind: "invalid" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "not-a-member")).call, C1, "x")).toEqual({ kind: "notFound" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "too-many-attempts")).call, C1, "x")).toEqual({ kind: "tooMany" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unavailable")).call, C1, "x")).toEqual({ kind: "unknown" });
+    // (Another text: after the unknown answer above, the same one would carry `unconfirmed`.)
     // 403 is the server's guard (origin, cross-site): refused before anything was written, never "may have arrived".
-    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "cross-site")).call, C1, "x")).toEqual({ kind: "refused" });
-    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "origin-missing")).call, C1, "x")).toEqual({ kind: "refused" });
-    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unauthorized")).call, C1, "x")).toEqual({ kind: "signedOut" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "cross-site")).call, C1, "y")).toEqual({ kind: "refused" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "origin-missing")).call, C1, "y")).toEqual({ kind: "refused" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unauthorized")).call, C1, "y")).toEqual({ kind: "signedOut" });
   });
   it("a blank, too long or hidden-character text never leaves the browser", async () => {
     for (const text of ["   \n ", "a".repeat(MAX_TEXT + 1), "nevidljivo\u200b", "zvono\u0007"]) {
@@ -105,7 +106,7 @@ describe("startConversation", () => {
     const { call, seen } = answering(answer);
     const started = await startConversation(call, { participantIds: [OTHER, OTHER.toUpperCase()], title: null, body: "Dobar dan." });
     expect(started).toEqual({ kind: "sent", value: answer.body });
-    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ participantIds: [OTHER], body: "Dobar dan." });
+    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ participantIds: [OTHER], body: "Dobar dan.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
   it("sends a group's title", async () => {
     const { call, seen } = answering(vector("messages.conversations.post", "start-group-with-title"));
@@ -148,5 +149,141 @@ describe("text checks", () => {
   });
   it("normalizes line endings of another system", () => {
     expect(normalizeText("a\r\nb\rc")).toBe("a\nb\nc");
+  });
+});
+
+describe("requestKey", () => {
+  const LOST = { status: 503, body: { error: "unavailable", code: "unavailable" } };
+  const keyOf = async (send: (call: ReturnType<typeof answering>["call"]) => Promise<unknown>, response: { status: number; body?: unknown }) => {
+    const { call, seen } = answering(response);
+    await send(call);
+    return (JSON.parse(seen[0]?.body ?? "{}") as { requestKey?: string }).requestKey;
+  };
+  it.each([
+    ["a message", "messages.conversation-messages.post", "write", (text: string) => (call: ReturnType<typeof answering>["call"]) => sendMessage(call, C1, text)],
+    ["a new conversation", "messages.conversations.post", "start-direct", (text: string) => (call: ReturnType<typeof answering>["call"]) => startConversation(call, { participantIds: [OTHER], body: text })],
+  ] as const)("%s repeats its key until the outcome is known; another text or a final answer takes a new one", async (_, route, name, send) => {
+    const first = await keyOf(send("Prvi pokušaj."), LOST);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await keyOf(send("Prvi pokušaj."), LOST)).toBe(first);
+    const other = await keyOf(send("Drugi tekst."), LOST);
+    expect(other).not.toBe(first);
+    expect(await keyOf(send("Drugi tekst."), vector(route, name))).toBe(other);
+    expect(await keyOf(send("Drugi tekst."), vector(route, name))).not.toBe(other);
+  });
+
+  it("says the outcome is unknown when a 429 follows a lost answer, never that nothing was sent", async () => {
+    const limited = answering(vector("messages.conversation-messages.post", "too-many-attempts")).call;
+    expect(await sendMessage(limited, C1, "Izgubljen odgovor.")).toEqual({ kind: "tooMany" });
+    await sendMessage(answering(LOST).call, C1, "Izgubljen odgovor.");
+    expect(await sendMessage(limited, C1, "Izgubljen odgovor.")).toEqual({ kind: "unknown" });
+  });
+
+  it.each([[400, "invalid_input", "invalid"], [401, "unauthorized", "signedOut"], [403, "forbidden", "refused"], [404, "not_found", "notFound"], [422, "invalid_input", "invalid"]])("marks a %i that follows a lost answer", async (status, code, kind) => {
+    const refused = { status, body: { error: code, code } };
+    const text = `Izgubljen odgovor, ${status}.`;
+    expect(await sendMessage(answering(refused).call, C1, text)).toEqual({ kind });
+    await sendMessage(answering(LOST).call, C1, text);
+    expect(await sendMessage(answering(refused).call, C1, text)).toEqual({ kind, unconfirmed: true });
+    const start = { participantIds: [OTHER], body: text };
+    await startConversation(answering(LOST).call, start);
+    expect(await startConversation(answering(refused).call, start)).toEqual({ kind, unconfirmed: true });
+  });
+});
+
+describe("the same text written twice", () => {
+  const ME = "00000000-0000-4000-8000-0000003510a1";
+  type Stored = { messageId: string; conversationId: string; senderId: string; body: string; createdAt: string };
+  /** A server that keeps one message for each key. `lose` answers the next write with a 503, after writing it or before. */
+  function server() {
+    const stored: Stored[] = [];
+    const byKey = new Map<string, Stored>();
+    let lose: "after" | "before" | null = null;
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { body, requestKey } = JSON.parse(String(init?.body)) as { body: string; requestKey: string };
+      const lost = lose;
+      lose = null;
+      const answer = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+      if (lost === "before") return answer(503, { error: "unavailable", code: "unavailable" });
+      let message = byKey.get(requestKey);
+      if (message === undefined) {
+        const n = stored.length + 1;
+        message = { messageId: `00000000-0000-4000-8000-0000003520${String(n).padStart(2, "0")}`, conversationId: C1, senderId: ME, body, createdAt: `2026-12-14T09:00:${String(n).padStart(2, "0")}.000Z` };
+        stored.push(message);
+        byKey.set(requestKey, message);
+      }
+      return lost === "after" ? answer(503, { error: "unavailable", code: "unavailable" }) : answer(201, { message });
+    }) as typeof fetch;
+    const call = createApi({ baseUrl: "https://app.test", fetchImpl });
+    const screen = new Set<string>();
+    return {
+      texts: () => stored.map((m) => m.body),
+      lose: (when: "after" | "before") => { lose = when; },
+      /** The thread is read again: what is stored is now on the page. */
+      refresh: () => { noteShown(C1, stored, ME); for (const m of stored) screen.add(m.messageId); },
+      send: async (text: string) => {
+        const outcome = await sendMessage(call, C1, text, new Set(screen));
+        if (outcome.kind === "sent") screen.add(outcome.value.messageId);
+        return outcome.kind;
+      },
+    };
+  }
+
+  it("a lost \"Da\" that the thread showed since does not swallow the \"Da\" written later", async () => {
+    const s = server();
+    s.lose("after");
+    expect(await s.send("Da")).toBe("unknown");
+    s.refresh();
+    expect(await s.send("Vidimo se u utorak.")).toBe("sent");
+    expect(await s.send("Hvala.")).toBe("sent");
+    expect(await s.send("Da")).toBe("sent");
+    expect(s.texts()).toEqual(["Da", "Vidimo se u utorak.", "Hvala.", "Da"]);
+  });
+
+  it("a \"Da\" that never arrived is written once", async () => {
+    const s = server();
+    s.lose("before");
+    expect(await s.send("Da")).toBe("unknown");
+    s.refresh();
+    expect(await s.send("Hvala.")).toBe("sent");
+    expect(await s.send("Da")).toBe("sent");
+    expect(s.texts()).toEqual(["Hvala.", "Da"]);
+  });
+
+  it("sent again at once, before the thread showed the first, it stays one message", async () => {
+    const s = server();
+    s.lose("after");
+    expect(await s.send("Da")).toBe("unknown");
+    expect(await s.send("Da")).toBe("sent");
+    expect(s.texts()).toEqual(["Da"]);
+  });
+
+  it("sent again after the thread showed the first, it is a second message", async () => {
+    const s = server();
+    s.lose("after");
+    expect(await s.send("Da")).toBe("unknown");
+    s.refresh();
+    expect(await s.send("Da")).toBe("sent");
+    expect(s.texts()).toEqual(["Da", "Da"]);
+  });
+
+  it("an older \"Da\" already on the page does not settle the lost one", async () => {
+    const s = server();
+    expect(await s.send("Da")).toBe("sent");
+    s.lose("after");
+    expect(await s.send("Da")).toBe("unknown");
+    // The refresh that ends now was answered before the second message was stored.
+    noteShown(C1, [{ messageId: "00000000-0000-4000-8000-000000352001", senderId: ME, body: "Da" }], ME);
+    expect(await s.send("Da")).toBe("sent");
+    expect(s.texts()).toEqual(["Da", "Da"]);
+  });
+
+  it("the same text of the other person does not settle the lost one", async () => {
+    const s = server();
+    s.lose("after");
+    expect(await s.send("Da")).toBe("unknown");
+    noteShown(C1, [{ messageId: "00000000-0000-4000-8000-000000352099", senderId: OTHER, body: "Da" }], ME);
+    expect(await s.send("Da")).toBe("sent");
+    expect(s.texts()).toEqual(["Da"]);
   });
 });

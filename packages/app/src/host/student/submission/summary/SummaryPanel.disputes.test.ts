@@ -103,7 +103,7 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     const host = await mount({ ...base, disputes: { port, documentId: DOC } });
     await write(host, "Ogledno: sesija je bila kraća.");
     expect(posts(fetchImpl)).toHaveLength(1);
-    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: "sessions/0", kind: "dispute", text: "Ogledno: sesija je bila kraća." });
+    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: "sessions/0", kind: "dispute", text: "Ogledno: sesija je bila kraća.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(marks(host)).toEqual(["Ogledno: sesija je bila kraća."]);
     expect(host.querySelector('li[data-event="sessions/0"]')?.querySelector(MARKS)?.textContent).toContain("Ogledno: sesija je bila kraća.");
     expect(gets(fetchImpl)).toHaveLength(1);

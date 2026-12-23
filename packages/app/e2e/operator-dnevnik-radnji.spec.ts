@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { expectSpacedPager } from "./fixtures/pager";
 
 const ME = me({ roles: [], operator: true, displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/notifications/mentorship-opened", "/api/v1/notifications/muted-kinds", "/api/v1/profile/interface-locale"];
@@ -72,6 +73,13 @@ test("NF-O-DNEVNIK-WEB: an end day before the start is refused on the page and n
   await expect(page.getByText("Završni dan ne smije biti prije početnog.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Prikaži razdoblje" })).toBeDisabled();
   expect(queries).toHaveLength(1);
+});
+
+test("NF-O-DNEVNIK-WEB: the pages of a long log are spaced from their buttons", async ({ page }) => {
+  await fakeServer(page, () => ({ status: 200, json: { entries: Array.from({ length: 60 }, (_, n) => entry(60 - n)), next: null } }));
+  await page.goto("/aplikacija/operater/dnevnik-operatera");
+  await expect(page.getByText("Stranica 1 od 3")).toBeVisible();
+  await expectSpacedPager(page, "Stranice dnevnika");
 });
 
 test("NF-O-DNEVNIK-WEB: empty, refused and failed answers are each shown as what they are", async ({ page }) => {

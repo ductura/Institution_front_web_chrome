@@ -77,7 +77,8 @@ it("returns from Escape to the saved fields, isolates courses and clears only a 
   } });
   await action("Pregled");
   await action("Objavi");
-  expect(post).toHaveBeenLastCalledWith("c0", { title: "Promjena termina", body: "Dolazak u petak.", groupId: "g1" });
+  // The dialog shows no list of announcements, so it says nothing about which ones were already on screen.
+  expect(post).toHaveBeenLastCalledWith("c0", { title: "Promjena termina", body: "Dolazak u petak.", groupId: "g1" }, undefined);
   await close();
   expect(launcher().textContent).toContain("Nova objava");
   await click(launcher());

@@ -12,7 +12,9 @@
  * An input that breaks a shape is never sent (`odbijeno`).
  */
 
+import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import { browserTransport, createApi, responseMatches, type ApiResult } from "./api";
+import { fileBase64 } from "./import";
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
@@ -139,31 +141,41 @@ export function draftFits(draft: ProofDraft): boolean {
 
 /**
  * Sends the cut-out and nothing else. The multipart body carries exactly
- * `image` (the JPEG), `page` and, when written, `note`; a draft that does not
- * fit is not sent. Success only on 201 with a proof of this source (B-6).
+ * `image` (the JPEG), `page`, when written `note`, and `requestKey` (ARH-S9b),
+ * which stays the same when the same cut-out is sent again after a lost answer;
+ * a draft that does not fit is not sent. Success only on 201 with a proof of
+ * this source (B-6).
  */
 export async function uploadProof(
   assignmentId: string, sourceId: string, draft: ProofDraft, options: ProofsOptions = {},
 ): Promise<ProofUpload> {
   const path = proofsPath(assignmentId, sourceId);
   if (path === null || !draftFits(draft)) return { kind: "odbijeno" };
-  const form = new FormData();
-  form.append("image", draft.image, "isjecak.jpg");
-  form.append("page", normalPage(draft.page));
+  const page = normalPage(draft.page);
   const note = draft.note?.trim() ?? "";
-  if (note !== "") form.append("note", note);
   const transport = options.transport ?? browserTransport;
-  try {
+  const send = async (requestKey: string): Promise<{ ok: true; proof: SourceProof | null } | { ok: false; status: number; code: string }> => {
+    const form = new FormData();
+    form.append("image", draft.image, "isjecak.jpg");
+    form.append("page", page);
+    if (note !== "") form.append("note", note);
+    form.append("requestKey", requestKey);
     const res = await transport(new URL(path, options.baseUrl ?? globalThis.location.origin), {
       method: "POST", credentials: "include", redirect: "manual", headers: { accept: "application/json" }, body: form,
     });
-    if (res.status !== 201) return failure(res.status);
-    if (res.headers.get("content-type")?.startsWith("application/json") !== true) return UNKNOWN;
+    if (res.status !== 201) return { ok: false, status: res.status, code: "" };
+    if (res.headers.get("content-type")?.startsWith("application/json") !== true) return { ok: true, proof: null };
     const bytes = await res.arrayBuffer();
     const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (!responseMatches("student.source-proofs.post", 201, body, bytes.byteLength) || !matchesSchema(PROOF_SCHEMA, body)) return UNKNOWN;
-    const proof = proofOf(body as ProofBody, assignmentId, sourceId);
-    return proof === null ? UNKNOWN : { kind: "ok", proof };
+    if (!responseMatches("student.source-proofs.post", 201, body, bytes.byteLength) || !matchesSchema(PROOF_SCHEMA, body)) return { ok: true, proof: null };
+    return { ok: true, proof: proofOf(body as ProofBody, assignmentId, sourceId) };
+  };
+  try {
+    const content = { imageBase64: await fileBase64(draft.image), page, note };
+    const answer = await answerWithKey(`student.source-proofs.post:${assignmentId}:${sourceId}`, content, send, { expected: (sent) => sent.proof !== null });
+    // Refused after an attempt whose outcome is unknown: that attempt may have saved the proof.
+    if (!answer.ok) return answer.unconfirmed && answer.status !== 401 ? UNKNOWN : failure(answer.status);
+    return answer.proof === null ? UNKNOWN : { kind: "ok", proof: answer.proof };
   } catch {
     return UNKNOWN;
   }
