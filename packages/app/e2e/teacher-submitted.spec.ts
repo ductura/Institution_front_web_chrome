@@ -67,6 +67,9 @@ test("prints the whole work, not the window", async ({ page }) => {
   await expect(page.locator("#fr-print")).toContainText("Vrt opstaje kada posao nije ovisan o jednoj osobi.");
   await expect(page.locator("#fr-print table")).toBeVisible();
   await expect(page.locator("#folio")).toBeHidden();
+  // The shell glides the page when the paper is narrower than the window; on paper the work must already be in place.
+  await page.locator("[data-page]").evaluate((main) => { main.animate([{ transform: "translateX(300px)" }, { transform: "translateX(300px)" }], { duration: 60_000 }); });
+  expect((await page.locator("#fr-print").boundingBox())!.x).toBe(0);
 });
 
 test("a conversation opens in the mentor's view at its comment", async ({ page }) => {
