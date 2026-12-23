@@ -82,7 +82,7 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
     // The server holds a stage that was already submitted: show its list, never leave the line looking removed.
     if (outcome.kind === "conflict") return void load({ tone: "alert", text: t.conflict });
     if (outcome.kind === "gone") return void load();
-    setNote({ tone: "alert", text: outcome.kind === "invalid" ? t.invalid(outcome.code) : t.failed });
+    setNote({ tone: "alert", text: outcome.kind === "invalid" ? t.invalid(outcome.code) : outcome.kind === "unconfirmed" ? t.unconfirmed : t.failed });
   }
 
   const change = (next: readonly Draft[]) => { setDrafts(next); setNote(null); setErrors(new Map()); setListError(null); };

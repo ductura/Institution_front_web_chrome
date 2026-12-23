@@ -8,7 +8,8 @@ import { createEditorExtensionsV2 } from "@/editor";
 import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { OPEN_PANEL_EVENT } from "../layout-prefs/open-panel";
 import { REVEAL_SECTION_EVENT } from "../layout-prefs/reveal-section";
-import { IMPORT_SOURCES_REQUEST } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
+import { takeConsult } from "../../../../packages/app/src/host/editor/right/consult-request";
+import { IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 import { panelSettingsOffered, requestPanelSettings } from "../layout-prefs/panel-settings-request";
 
 import { toolSections } from "./all-tools-logic";
@@ -101,7 +102,36 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
       document.removeEventListener(OPEN_PANEL_EVENT, panel);
       document.removeEventListener(REVEAL_SECTION_EVENT, section);
     }
-    expect(heard).toEqual(["panel:work", "panel:work", "section:progress", "section:stash"]);
+    expect(heard).toEqual(["panel:comments", "panel:work", "section:progress", "section:stash"]);
+  });
+
+  it("opens the windows the page holds: export, reading aloud, the plan, the records, the literature check, the structure", () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const dialog = (e: Event) => { asked.push(String((e as CustomEvent<unknown>).detail)); e.preventDefault(); };
+    const sync = (e: Event) => { asked.push("sync"); e.preventDefault(); };
+    const panels: unknown[] = [];
+    const panel = (e: Event) => panels.push((e as CustomEvent<unknown>).detail);
+    document.addEventListener("ductura:editor-dialog", dialog);
+    document.addEventListener("ductura:toolbar-palette-request", dialog);
+    document.addEventListener(SYNC_SOURCES_REQUEST, sync);
+    document.addEventListener(OPEN_PANEL_EVENT, panel);
+    const off = [offerDialog("export"), offerDialog("readAloud"), offerDialog("plan"), offerToolbarAction("structure")];
+    try {
+      const run = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`)?.run?.();
+      for (const id of ["export", "readAloud", "plan", "bibliography", "structure", "minutes"]) run(id);
+      vi.runAllTimers();
+    } finally {
+      off.forEach((withdraw) => withdraw());
+      vi.useRealTimers();
+      document.removeEventListener("ductura:editor-dialog", dialog);
+      document.removeEventListener("ductura:toolbar-palette-request", dialog);
+      document.removeEventListener(SYNC_SOURCES_REQUEST, sync);
+      document.removeEventListener(OPEN_PANEL_EVENT, panel);
+    }
+    expect(asked).toEqual(["export", "readAloud", "plan", "sync", "structure"]);
+    expect(panels).toEqual(["comments", "sources", "work"]);
+    expect(takeConsult()).toBe("records");
   });
 
   it("opens the toolbar dialogs for changes since the last submission and the citation style only while the toolbar is there", () => {
@@ -134,7 +164,7 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
       document.removeEventListener(OPEN_PANEL_EVENT, panel);
       document.removeEventListener(IMPORT_SOURCES_REQUEST, imp);
     }
-    expect(heard).toEqual(["import", "panel:sources"]);
+    expect(heard).toEqual(["panel:sources", "import", "panel:sources"]);
   });
 
   it("offers Sadržaj i komentari only while the left panel settings are on the page", () => {

@@ -10,6 +10,8 @@ export type StageState = "not_submitted" | "submitted" | "revision_requested" | 
 export type StageEntry = {
   readonly id: string;
   readonly state: StageState;
+  /** The version of the submitted stage; null when the stage is not submitted or the server named none. */
+  readonly submittedRevisionId: number | null;
   readonly submittedAt: string | null;
   readonly revisionComment: string | null;
   readonly revisionDueAt: string | null;
@@ -27,7 +29,7 @@ export type ReviewResult =
   | { readonly kind: "signedOut" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "gone" }
-  /** 409: the state changed meanwhile (the student took it back, another review): the states are read again. */
+  /** 409: the state changed meanwhile (taken back, submitted again, another review): the states are read again. */
   | { readonly kind: "conflict" }
   | { readonly kind: "invalid" }
   /** A transport failure, 408/5xx or an answer that does not name the milestone: the write may be recorded, so the states are read again. */
@@ -38,7 +40,8 @@ type Body = { readonly id: string } & Record<string, unknown>;
 export function entryOf(b: Body): StageEntry {
   const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
   return {
-    id: b.id, state: b.state as StageState, submittedAt: text(b.submittedAt), revisionComment: text(b.revisionComment),
+    id: b.id, state: b.state as StageState,
+    submittedRevisionId: typeof b.submittedRevisionId === "number" ? b.submittedRevisionId : null, submittedAt: text(b.submittedAt), revisionComment: text(b.revisionComment),
     revisionDueAt: text(b.revisionDueAt), approvedAt: text(b.approvedAt), approvalMessage: text(b.approvalMessage),
   };
 }
@@ -63,18 +66,21 @@ function settle(result: { ok: true; body: Body } | { ok: false; status: number }
     : s === 409 ? { kind: "conflict" } : s === 422 ? { kind: "invalid" } : { kind: "unknown" };
 }
 
-export async function approveStage(call: Call, documentId: string, milestoneId: string, message?: string): Promise<ReviewResult> {
+/** The version the teacher had on the screen: a review of any other version is refused (409). Omitted only when the state named none. */
+const forVersion = (revisionId: number | null) => (revisionId === null ? {} : { expectedSubmittedRevisionId: revisionId });
+
+export async function approveStage(call: Call, documentId: string, milestoneId: string, shownRevisionId: number | null, message?: string): Promise<ReviewResult> {
   try {
-    const body = message === undefined || message.trim() === "" ? {} : { message: message.trim() };
+    const body = { ...(message === undefined || message.trim() === "" ? {} : { message: message.trim() }), ...forVersion(shownRevisionId) };
     return settle(await call("work.milestones.approve.post", { params: { documentId, milestoneId }, query: undefined, body }), milestoneId, "approved");
   } catch {
     return { kind: "unknown" };
   }
 }
 
-export async function requestStageRevision(call: Call, documentId: string, milestoneId: string, comment: string, revisionDueAt: string): Promise<ReviewResult> {
+export async function requestStageRevision(call: Call, documentId: string, milestoneId: string, shownRevisionId: number | null, comment: string, revisionDueAt: string): Promise<ReviewResult> {
   try {
-    const body = { comment: comment.trim(), revisionDueAt };
+    const body = { comment: comment.trim(), revisionDueAt, ...forVersion(shownRevisionId) };
     return settle(await call("work.milestones.request-revision.post", { params: { documentId, milestoneId }, query: undefined, body }), milestoneId, "revision_requested");
   } catch {
     return { kind: "unknown" };

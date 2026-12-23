@@ -56,10 +56,20 @@ describe("the summary in the bell", () => {
     const [teacher] = entriesOf(state, () => "/x", undefined, undefined, undefined, "teacher");
     expect(teacher!.text).toBe("Dnevni sažetak od 12. 10. 2026. Nepročitano: Rokovi: 1, Komentari: 2, Poruke: 3.");
     expect(teacher!.kind).toBeUndefined();
-    expect(teacher!.links).toEqual([{ text: "Rokovi: 1", href: "/nastavnik/kalendar" }, { text: "Komentari: 2", href: "/nastavnik/moji-kolegiji" }]);
+    expect(teacher!.links).toEqual([{ text: "Rokovi: 1", href: "/nastavnik/kalendar" }, { text: "Komentari: 2", href: "/nastavnik/moji-kolegiji" }, { text: "Poruke: 3", href: "/poruke" }]);
+    const [admin] = entriesOf(state, () => "/x", undefined, undefined, undefined, "admin");
+    expect(admin!.href).toBe("/poruke");
+    expect(admin!.links).toEqual([{ text: "Poruke: 3", href: "/poruke" }]);
     const [unknown] = entriesOf(state, () => "/x");
     expect(unknown!.href).toBe("/x");
     expect(unknown!.links).toBeUndefined();
+  });
+
+  it("leads an administrator's summary to the conversations", async () => {
+    await mount(createElement(ShellNotifications, { base: "/aplikacija", role: "admin", owner: "p2", transport: inbox() }));
+    act(() => (document.querySelector('button[aria-label="Obavijesti, nepročitanih: 1"]') as HTMLButtonElement).click());
+    const links = [...document.querySelectorAll('ul[aria-label="Popisi iz sažetka"] a')];
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Poruke: 3", "/aplikacija/poruke"]]);
   });
 
   it("shows the summary as one link with a named list of group links, and marks it read from a group link", async () => {
@@ -69,7 +79,7 @@ describe("the summary in the bell", () => {
     const line = [...document.querySelectorAll("a")].find((a) => a.textContent?.includes("Dnevni sažetak"))!;
     expect(line.textContent).toContain("Nepročitano: Rokovi: 1, Komentari: 2, Poruke: 3.");
     const links = [...document.querySelectorAll('ul[aria-label="Popisi iz sažetka"] a')] as HTMLAnchorElement[];
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Rokovi: 1", "/aplikacija/student/moj-tjedan"], ["Komentari: 2", "/aplikacija/student/moji-radovi"]]);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Rokovi: 1", "/aplikacija/student/moj-tjedan"], ["Komentari: 2", "/aplikacija/student/moji-radovi"], ["Poruke: 3", "/aplikacija/poruke"]]);
     const found = await axe.run(document.body, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(found.violations.map((v) => v.id)).toEqual([]);
     links[0]!.addEventListener("click", (event) => event.preventDefault());

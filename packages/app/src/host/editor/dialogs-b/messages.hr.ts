@@ -7,7 +7,6 @@ export const dialogsBHr = {
     chapterWords: (words: string) => `${words} riječi`,
     unnamed: "Bez naslova",
     rules: "Zahtjevi rada",
-    close: "Zatvori",
   },
   timer: {
     title: "Vrijeme za pisanje",
@@ -17,6 +16,7 @@ export const dialogsBHr = {
     stop: "Zaustavi",
     done: "Vrijeme je za predah.",
     chip: "Preostalo vrijeme pisanja",
+    dismiss: "Zatvori",
   },
   notes: {
     title: "Moje bilješke",
@@ -24,6 +24,6 @@ export const dialogsBHr = {
     whole: "Cijeli rad",
     chapter: "Uz poglavlje",
     save: "Spremi",
-    close: "Zatvori",
+    cancel: "Odustani",
   },
 } as const;

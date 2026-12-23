@@ -6,7 +6,7 @@ import { createApi } from "../../../../../../src/client/api";
 import type { MentorshipCall } from "../../../../../../src/client/mentorship-requests";
 import { readMentoredWorks, type MentoredWork, type MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
 import { readMentorshipRequests } from "../../../../../../src/client/mentorship-requests";
-import { type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
+import type { DecisionNote, RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
 import { Button, Card, PageFrame } from "@ductura/ui";
@@ -41,13 +41,13 @@ import { SubstitutionCard } from "./SubstitutionCard";
 import type { SubstitutionCall } from "./substitution";
 
 const HREF = "/nastavnik/radovi-uz-mentora";
-const requestsCall = () => createApi() as unknown as MentorshipCall;
-const worksCall = () => createApi() as unknown as MentoredWorksCall;
-const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
-const overviewCall = () => createApi() as unknown as OverviewCall;
-const openCall = () => createApi() as unknown as OpenCall;
-const notesCall = () => createApi() as unknown as NotesCall;
-const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
+const requestsCall = () => createApi();
+const worksCall = () => createApi();
+const keyDatesCall = () => createApi();
+const overviewCall = () => createApi();
+const openCall = () => createApi();
+const notesCall = () => createApi();
+const substitutionsCall = () => createApi();
 
 const actions = [
   ["zahtjevi", "Zahtjevi"],
@@ -94,6 +94,8 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
     return () => window.removeEventListener("hashchange", readHash);
   }, []);
   const [justOpened, setJustOpened] = useState(false);
+  // Held above the read, like `justOpened`: a decision reads the page again and takes the card down.
+  const [decision, setDecision] = useState<DecisionNote | null>(null);
   const [read, retry] = useTeacherRead<{ asked: RequestsRead; works: MentoredWork[] }>(base, async () => {
     const [list, mentored] = await Promise.all([readMentorshipRequests(requests()), readMentoredWorks(works())]);
     if (mentored.kind === "signedOut") return { kind: "signedOut" };
@@ -111,6 +113,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
           : read.kind === "notTeacher" ? <Card title={mw.title}><p role="status">{t.teacher.signedOut}</p></Card>
           : read.kind === "unavailable" ? (
             <Card title={mw.title}>
+              {decision !== null && <p role={decision.tone === "alert" ? "alert" : "status"}>{decision.text}</p>}
               <p role="alert">{mw.unavailable}</p>
               <div><Button onClick={retry}>{mw.retry}</Button></div>
             </Card>
@@ -141,7 +144,8 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
           </a>
         </nav>
         <div className={styles.destination} id="zahtjevi" hidden={active !== "zahtjevi" && value.asked.kind === "ready"}>
-          <RequestsCard read={value.asked} here={here} call={requests()} onDecided={retry} />
+          <RequestsCard read={value.asked} here={here} call={requests()} note={decision} onNote={setDecision}
+            onDecided={retry} onRetry={retry} />
         </div>
         <div id="studenti" className={styles.students} hidden={active === "zahtjevi"}>
           <div className={styles.actions}>

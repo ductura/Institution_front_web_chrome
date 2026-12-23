@@ -224,16 +224,51 @@ async function readPage(
 }
 
 /**
+ * The text at the end of the record's first page, for the wait while the rest
+ * is read and checked (ARH-R1). That page passed every check on its own, but
+ * the record it belongs to has not: it is never a player, never an answer, and
+ * whoever shows it says so. `null` withdraws it.
+ */
+export type ReplayBeginning = { document: unknown };
+export type ShowBeginning = (beginning: ReplayBeginning | null) => void;
+
+/**
+ * The first page as a record of its own, ending at its own last segment, under
+ * the same checks as a whole record; `null` if any of them fails.
+ */
+async function beginningOf(page: ReplayPage): Promise<ReplayBeginning | null> {
+  const last = page.segments.at(-1);
+  if (last === undefined) return null;
+  const head = { segmentHash: await sha256WebCrypto(last), segmentCount: page.segments.length };
+  const steps = replayStepsFor(page);
+  if (steps === null) return null;
+  const { startDocument, segments, resumeDocuments, resolutions, restores, suggestions } = page;
+  const player = await buildReplayPlayer({ startDocument, segments, head, resumeDocuments, resolutions, restores, suggestions }, steps);
+  return player.ok ? { document: player.documentAt(player.total) } : null;
+}
+
+/**
  * Reads every page of the record of `documentId`, pinned to the head of the
  * first. `current()` is asked before every request: once the session has
  * ended in this browser nothing more is sent (F-093).
+ *
+ * `earlierHead` asks for the record as it was at an earlier head of the same
+ * chain (ARH-R1): the pages are read in order, pinned as always, up to the
+ * segment with that hash, and nothing after it is returned. A record without
+ * that segment is `unavailable`. Its beginning is never shown, since the first
+ * page may already hold text written after that head.
  */
 export async function fetchReplayRecord(
   documentId: string,
   current: () => boolean = () => true,
   fetcher: Transport = browserTransport,
   expectedHeadHash?: string,
+  showBeginning?: ShowBeginning,
+  earlierHead?: string,
 ): Promise<ReplayRecordOutcome> {
+  // The reading whose beginning may still be shown; one of a reading that was given up never is.
+  let shown = -1;
+  const refuse = (kind: "unavailable" | "notFound" | "signedOut") => { shown = -1; return { kind }; };
   for (let reading = 0; reading <= REPLAY_RESTARTS; reading++) {
     // A fresh reading keeps nothing of the one before it.
     let pin: EvidenceChainHeadV2 | null = null;
@@ -248,42 +283,72 @@ export async function fetchReplayRecord(
     let from: number | null = 0;
     let changed = false;
     while (from !== null) {
-      if (!current()) return { kind: "signedOut" };
+      if (!current()) return refuse("signedOut");
       const read = await readPage(documentId, from, pin, fetcher);
       if (read.kind === "changed") {
         changed = true;
+        shown = -1;
+        showBeginning?.(null);
         break;
       }
-      if (read.kind !== "page") return { kind: read.kind };
+      if (read.kind !== "page") return refuse(read.kind);
       const { page } = read;
       if (pin === null) {
         // A frozen submission must also match after a 409 restart. Never follow a newer record.
-        if (expectedHeadHash !== undefined && page.head?.segmentHash !== expectedHeadHash) return { kind: "unavailable" };
+        if (expectedHeadHash !== undefined && page.head?.segmentHash !== expectedHeadHash) return refuse("unavailable");
         pin = page.head;
         startDocument = page.startDocument;
         sessions = page.sessions;
+        if (showBeginning !== undefined && earlierHead === undefined && page.next !== null) {
+          shown = reading;
+          beginningOf(page).then(
+            (beginning) => { if (beginning !== null && shown === reading && current()) showBeginning(beginning); },
+            () => undefined, // The whole record is still read and judged below.
+          );
+        }
       }
       for (const [hash, text] of Object.entries(page.resumeDocuments)) {
         // The same hash names one text; two texts for it are no record.
-        if (Object.hasOwn(resumeDocuments, hash) && resumeDocuments[hash] !== text) return { kind: "unavailable" };
+        if (Object.hasOwn(resumeDocuments, hash) && resumeDocuments[hash] !== text) return refuse("unavailable");
         resumeDocuments[hash] = text;
       }
       for (const [hash, mark] of Object.entries(page.resolutions)) {
         // A segment is on one page only; a second mark for it is no record.
-        if (Object.hasOwn(resolutions, hash)) return { kind: "unavailable" };
+        if (Object.hasOwn(resolutions, hash)) return refuse("unavailable");
         resolutions[hash] = mark;
       }
       for (const [hash, mark] of Object.entries(page.restores)) {
-        if (Object.hasOwn(restores, hash)) return { kind: "unavailable" };
+        if (Object.hasOwn(restores, hash)) return refuse("unavailable");
         restores[hash] = mark;
       }
       for (const [hash, mark] of Object.entries(page.suggestions)) {
-        if (Object.hasOwn(suggestions, hash) || suggestionIds.has(mark.suggestionId)) return { kind: "unavailable" };
+        if (Object.hasOwn(suggestions, hash) || suggestionIds.has(mark.suggestionId)) return refuse("unavailable");
         suggestionIds.add(mark.suggestionId);
         suggestions[hash] = mark;
       }
-      segments.push(...page.segments);
       from = page.next;
+      if (earlierHead === undefined) {
+        segments.push(...page.segments);
+        continue;
+      }
+      const hashes = await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment)));
+      const at = hashes.indexOf(earlierHead);
+      if (at < 0) {
+        if (from === null) return refuse("unavailable");
+        segments.push(...page.segments);
+        continue;
+      }
+      segments.push(...page.segments.slice(0, at + 1));
+      for (const later of hashes.slice(at + 1)) {
+        delete resolutions[later];
+        delete restores[later];
+        delete suggestions[later];
+      }
+      pin = { segmentHash: earlierHead, segmentCount: segments.length };
+      // An opening of the work that went on after this head has no end time here, so then none is given.
+      const inside = sessions.filter((session) => session.lastIndex < segments.length);
+      sessions = inside.at(-1)?.lastIndex === segments.length - 1 ? inside : [];
+      from = null;
     }
     if (!changed) {
       const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };
@@ -293,7 +358,7 @@ export async function fetchReplayRecord(
       return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions };
     }
   }
-  return { kind: "unavailable" };
+  return refuse("unavailable");
 }
 
 /** The step formats the replay reads, each with the replayer of its document schema (INT-23). */
@@ -333,14 +398,16 @@ export type ReplayOutcome =
 /**
  * The one entry both views call: the record read and verified, then replayed.
  * There is no input about who looks; a record that fails any check is
- * `unavailable`, never shown in part.
+ * `unavailable`, never shown in part. While a record of more than one page is
+ * still on its way, `showBeginning` is given its first page's text (ARH-R1).
  */
 export async function loadReplay(
   documentId: string,
   current: () => boolean = () => true,
   fetcher?: Transport,
+  showBeginning?: ShowBeginning,
 ): Promise<ReplayOutcome> {
-  const read = await fetchReplayRecord(documentId, current, fetcher);
+  const read = await fetchReplayRecord(documentId, current, fetcher, undefined, showBeginning);
   if (read.kind !== "ok") return read;
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };

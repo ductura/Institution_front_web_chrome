@@ -70,19 +70,31 @@ Pročitano iz koda; tajne nikad u repou.
 - Stvarna staging adresa servera i ključ nisu poznati agentu; build je rađen s lažnim vrijednostima.
 - Deploy radi Daniel.
 
-## 6. Ručna objava provjerenog `maina`
+## 6. Objava provjerenog `maina`
 
-CI se i dalje pokreće automatski. Spajanje promjena i završetak CI-ja ne pokreću objavu. Dok je staging pauziran, nemoj pokretati objavu.
+Objava se pokreće ručno ili, kad je uključena, automatski nakon CI-ja na `mainu`. Dok je staging pauziran, nemoj pokretati objavu.
+
+### Automatska objava
+
+Zadano je **isključena**. Uključuje je repo varijabla `STAGING_AUTO_DEPLOY` s vrijednošću `true` (Settings → Secrets and variables → Actions → Variables), a postavlja je samo onaj kome Daniel to odobri, nakon što su baza, poslužitelj i web prvi put usklađeni ručno. Brisanjem varijable ili drugom vrijednošću opet se isključuje.
+
+- Pokreće se kad CI završi za push na `main`. Objavljuje se samo ako je `ci-ok` uspješan i commit je još vrh `maina`.
+- **Prvo poslužitelj, zatim web.** Job **Server version** čita verziju ugovora poslužitelja s kojim je taj commit provjeren (`e2e/sistem/pins.json` → `API_VERSION`) i verziju koju javlja staging (`/api/v1/health` → `apiVersion`). Ako je poslužitelj na stagingu stariji ili se verzija ne može pročitati, web se ne objavljuje, a razlog piše u sažetku pokreta. To je očekivano nakon svakog podizanja verzije u `pins.json`, dok se poslužitelj ne objavi ručno.
+- Nakon ručne objave poslužitelja preskočeni web objavljuje se sa sljedećim pushem na `main` ili ručno.
+
+### Ručna objava
 
 1. Pričekaj uspješan `ci-ok` za najnoviji commit na `mainu`.
 2. U GitHub Actions odaberi **Deploy staging → Run workflow → main → Run workflow**.
 3. Provjeri je li korak **Deploy to staging** uspio. Ako se `main` promijenio, pričekaj nove provjere pa ponovno pokreni postupak za novu verziju.
 
-Workflow `.github/workflows/deploy-staging.yml` prihvaća samo ručno pokretanje s grane `main`. Provjerava najnoviji rezultat `ci-ok` za odabrani SHA i zaustavlja objavu ako nije uspješan ili se vrh grane promijenio. Testovi su u `test/unit/deploy-staging.test.js`.
+Ručna objava zbog starije ili nepoznate verzije poslužitelja samo upozorava, jer je to i put za popravak staginga koji ne odgovara.
+
+Workflow `.github/workflows/deploy-staging.yml` radi samo za granu `main`. Provjerava najnoviji rezultat `ci-ok` za odabrani SHA i zaustavlja objavu ako nije uspješan ili se vrh grane promijenio. Testovi su u `test/unit/deploy-staging.test.js`.
 
 - **Kako:** Vercel REST API gradi točno taj commit iz GitHuba (`gitSource`, `ref: main`, `sha`) kao **preview**, nikad produkciju. Kad je build `READY` i Vercel potvrdi isti SHA, host iz `STAGING_URL` usmjerava se na taj deploy (alias), Vercel API potvrđuje da alias pokazuje upravo na njega, a zatim se provjerava `/api/v1/health` (200; health sam ne nosi SHA). Ako je u međuvremenu `main` napredovao, alias se ne mijenja. Deploy koji ne smije ostati (nije preview, build ne završi, izgrađen je drugi commit) otkazuje se, a ako je već izgrađen, briše se, prije nego što job padne.
 - **Bez koda repoa uz tajne:** job s tajnama nema checkout ni akcija; izvodi samo svoju skriptu. Log ne ispisuje adrese (maskira host, projekt i deploy).
-- **Nikad automatski:** migracije, seed i reset baze (ostaju ručni korak uz Daniela; ovaj repo ih nema) i produkcija. Produkcija ostaje ručna, jedan klik uz Danielovo odobrenje u GitHub Environments, tek kad postoje backup, rollback i nadzor. Workflow za produkciju ne postoji; produkcijska domena (`ductura.org` i poddomene) odbija se i kao `STAGING_URL`.
+- **Nikad automatski:** objava poslužitelja, migracije, seed i reset baze (ostaju ručni korak uz Daniela; ovaj repo ih nema) i produkcija. Produkcija ostaje ručna, jedan klik uz Danielovo odobrenje u GitHub Environments, tek kad postoje backup, rollback i nadzor. Workflow za produkciju ne postoji; produkcijska domena (`ductura.org` i poddomene) odbija se i kao `STAGING_URL`.
 - `vercel.json` ostaje s `"**": false` za `main`: Vercel sam ne gradi `main` bez vrata `ci-ok`.
 
 Postavke koje postavlja samo onaj kome Daniel to izričito odobri (Settings → Environments):

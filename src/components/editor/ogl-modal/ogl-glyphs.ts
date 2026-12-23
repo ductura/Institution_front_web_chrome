@@ -1,9 +1,18 @@
 // ED-OGL-7: the sample's own icons (ogledni-rad/vendor/icons.js, Lucide), the inner SVG markup copied literally. Constants only.
 export const OGL_GLYPHS: Record<string, string> = {
+  LayoutGrid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  ListTree: '<path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/>',
+  MessageSquareText: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/>',
   X: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   Search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
   Replace: '<path d="M14 4a1 1 0 0 1 1-1"/><path d="M15 10a1 1 0 0 1-1-1"/><path d="M21 4a1 1 0 0 0-1-1"/><path d="M21 9a1 1 0 0 1-1 1"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a2 2 0 0 1 2-2h2"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  Hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
   ChevronRight: '<path d="m9 18 6-6-6-6"/>',
+  ArrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  ArrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  ArrowUpRight: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+  History: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  Send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
   ArrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   ArrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   Check: '<path d="M20 6 9 17l-5-5"/>',

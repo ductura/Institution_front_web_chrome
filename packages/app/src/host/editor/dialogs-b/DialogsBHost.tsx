@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
 
-import { OglButton, OglCheck, OglField, OglFoot, OglModal } from "@/components/editor/ogl-modal/OglModal";
+import { OglButton, OglCheck, OglField, OglFoot, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestFocusMode } from "../../../../../../src/components/editor/layout-prefs/focus-mode.ts";
 import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useScopeNote, useSelectionWords } from "../../../../../../src/components/editor/stats-note.ts";
 import { withSelfNote } from "../assist";
+import { selectedLabel } from "../status/status-model";
 import { docParts } from "../ogl-alati/doc-parts";
 import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
 import { dialogsBHr as t } from "./messages.hr";
 import styles from "./DialogsB.module.css";
-import { CAP, CHEVRON, FILE, Glyph, INFO } from "./Glyph";
+import { OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
 import { clock, pageEstimate, readingMinutes } from "./open";
 
 const nf = new Intl.NumberFormat("hr-HR");
@@ -30,34 +32,29 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
   const counted = parts ? countWorkWords(parts.blocks, parts.footnotes) : null;
   const words = counted?.words ?? fallbackWords;
   const characters = counted?.chars ?? 0;
+  // The sample's status bar carries neither the assignment's scope nor the selection; the window says them (stats-note).
+  const scope = useScopeNote();
+  const selected = useSelectionWords();
   const go = (pos: number) => {
     onClose();
     if (!editor || editor.isDestroyed) return;
     editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
+  if (!open) return null;
   return (
-    <Dialog open={open} sheet title={t.stats.title} onClose={onClose}
-      actions={<Button tone="primary" onClick={onClose}>{t.stats.close}</Button>}>
-      <div className={styles.box}>
-        <strong>{t.stats.headline(nf.format(words))}</strong>
-        <span>{t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}</span>
-      </div>
-      <p className={styles.note}><Glyph d={INFO} />{t.stats.note}</p>
-      <ul className={styles.list}>
-        {snapshot.headings.map((h, i) => (
-          <li key={h.id ?? i}>
-            <button type="button" className={styles.row} onClick={() => go(h.pos)}>
-              <Glyph d={FILE} />
-              <span className={styles.rowText}><strong>{`${h.number} ${h.title}`.trim() || t.stats.unnamed}</strong><small>{t.stats.chapterWords(nf.format(snapshot.words[i] ?? 0))}</small></span>
-              <Glyph d={CHEVRON} />
-            </button>
-          </li>
-        ))}
-        {dialogOffered("rules") && (
-          <li><button type="button" className={styles.row} onClick={() => { onClose(); requestDialog("rules"); }}><Glyph d={CAP} /><span className={styles.rowText}><strong>{t.stats.rules}</strong></span><Glyph d={CHEVRON} /></button></li>
-        )}
-      </ul>
-    </Dialog>
+    <OglModal title={t.stats.title} onClose={onClose}>
+      <OglLead title={t.stats.headline(nf.format(words))}>
+        {t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}
+        {scope === null ? null : <><br />{scope}</>}
+        {selectedLabel(selected) === null ? null : <><br />{selectedLabel(selected)}</>}
+      </OglLead>
+      <OglNote>{t.stats.note}</OglNote>
+      {snapshot.headings.map((h, i) => (
+        <OglRow key={h.id ?? i} icon="FileText" title={`${h.number} ${h.title}`.trim() || t.stats.unnamed}
+          small={t.stats.chapterWords(nf.format(snapshot.words[i] ?? 0))} onClick={() => go(h.pos)} />
+      ))}
+      {dialogOffered("rules") && <OglRow icon="GraduationCap" title={t.stats.rules} onClick={() => { onClose(); requestDialog("rules"); }} />}
+    </OglModal>
   );
 }
 
@@ -66,17 +63,18 @@ export function NotesDialog({ open, workId, onClose }: { open: boolean; workId: 
   const [notes, change] = useWritingNotes(workId);
   const [text, setText] = useState(notes.selfNote);
   useEffect(() => { if (open) setText(notes.selfNote); }, [open, notes.selfNote]);
+  if (!open) return null;
   return (
-    <Dialog open={open} sheet title={t.notes.title} onClose={onClose}
-      actions={<>
-        <Button tone="quiet" onClick={onClose}>{t.notes.close}</Button>
-        <Button tone="primary" onClick={() => { change((n) => withSelfNote(n, text)); onClose(); }}>{t.notes.save}</Button>
-      </>}>
-      <p className={styles.note}>{t.notes.note}</p>
-      <label className={styles.field}>{t.notes.whole}
-        <textarea value={text} maxLength={2000} onChange={(e) => setText(e.currentTarget.value)} />
-      </label>
-    </Dialog>
+    <OglModal title={t.notes.title} onClose={onClose} initialFocus={firstField}>
+      <OglNote>{t.notes.note}</OglNote>
+      <OglField name={t.notes.whole}>
+        <textarea rows={4} value={text} maxLength={2000} onChange={(e) => setText(e.currentTarget.value)} />
+      </OglField>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={onClose}>{t.notes.cancel}</OglButton>
+        <OglButton kind="primary" icon="Check" onClick={() => { change((n) => withSelfNote(n, text)); onClose(); }}>{t.notes.save}</OglButton>
+      </OglFoot>
+    </OglModal>
   );
 }
 
@@ -148,7 +146,7 @@ export function DialogsBHost({ workId }: { workId: string }) {
       <TimerDialog open={timer} running={deadline !== null} left={left} onClose={() => setTimer(false)} onStop={stop}
         onStart={(minutes, hide) => { setDone(false); setDeadline(Date.now() + minutes * 60000); if (hide) { requestFocusMode(); setFocused(true); } }} />
       {deadline !== null && <button type="button" className={styles.chip} aria-label={t.timer.chip} onClick={() => setTimer(true)}>{clock(left)}</button>}
-      {done && <div role="status" className={styles.chip}>{t.timer.done}<button type="button" className={styles.dismiss} aria-label={t.stats.close} onClick={() => setDone(false)}>×</button></div>}
+      {done && <div role="status" className={styles.chip}>{t.timer.done}<button type="button" className={styles.dismiss} aria-label={t.timer.dismiss} onClick={() => setDone(false)}>×</button></div>}
     </>
   );
 }

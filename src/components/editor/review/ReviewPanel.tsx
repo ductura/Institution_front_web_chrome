@@ -150,8 +150,8 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
       )}
       {kindNote && <p role="status">{kindNote}</p>}
       <button type="button" className={oglStyles.quiet} onClick={() => setDigestOpen(true)} aria-haspopup="dialog">{t.digestOpen}</button>
-      <Dialog open={digestOpen} title={t.digest.title} onClose={() => { setDigestOpen(false); setCopyNote(null); }}
-        actions={<><Button tone="quiet" onClick={copy}>{t.digest.copy}</Button><Button onClick={() => { setDigestOpen(false); setCopyNote(null); }}>{t.digest.close}</Button></>}>
+      <Dialog sheet open={digestOpen} title={t.digest.title} onClose={() => { setDigestOpen(false); setCopyNote(null); }}
+        actions={<><Button tone="quiet" onClick={copy}>{t.digest.copy}</Button></>}>
         <h3>{digest.title ?? t.digest.untitled}</h3>
         <dl>
           <dt>{t.digest.question}</dt><dd>{question?.trim() || t.digest.questionNone}</dd>

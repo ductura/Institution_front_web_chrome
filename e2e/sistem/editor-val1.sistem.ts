@@ -255,7 +255,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     const phone = { width: 520, height: 900 };
     const desktop = { width: 1920, height: 1000 };
     await page.setViewportSize(phone);
-    const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
+    const more = toolbarOf(page).getByRole('button', { name: 'Svi alati i naredbe', exact: true });
     const menu = page.getByRole('listbox', { name: 'Svi alati', exact: true });
     for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
       const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });
@@ -289,7 +289,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
     // The block style (PIL-K-TRAKA, WEB #527; since ED-OGL-12 the sample's button opening "Stil odlomka"):
     // the button names the current style, and each heading card makes the line a heading.
-    const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Tekst'] as const;
+    const STYLES = ['Naslov rada', 'Poglavlje', 'Podnaslov', 'Tekst'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
     const blockStyle = toolbarOf(page).locator('[data-toolbar-action="block"]');
     for (const name of STYLES) {

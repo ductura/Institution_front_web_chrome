@@ -123,7 +123,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
             {points.length > 6 && <span aria-hidden="true" className={s.point} data-marker=""
               style={{ left: points[current.index]!.x + "%", insetBlockStart: points[current.index]!.y + "%" }} />}
             {points.length > 6 && <input className={s.range} type="range" min={1} max={rows.length}
-              aria-label="Odaberi sesiju na grafikonu" aria-valuetext={t.sessionOf(current.index + 1, rows.length) + " · " + current.day}
+              aria-label="Odaberi sesiju na grafikonu" aria-valuetext={t.sessionOf(current.index + 1, rows.length) + ", " + current.day}
               value={current.index + 1} onChange={event => choose(rows[event.target.valueAsNumber - 1]!.from)} />}
           </div>
           <figcaption>
@@ -141,14 +141,14 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
                 <span aria-hidden="true">{t.sessionOf(current.index + 1, rows.length)}<Icon name="down" /></span>
                 <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" aria-describedby={gradient + "-time"}
                   value={current.from} onChange={event => choose(event.target.value)}>
-                  {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day} · {r.time}</option>)}
+                  {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)}, {r.day}, {r.time}</option>)}
                 </select>
               </div>
               {rows.length > 1 && <button type="button" aria-label={t.nextSession} disabled={!next}
                 onClick={() => next && choose(next.from)}><Icon name="right" /></button>}
             </div>
             <span id={gradient + "-time"} className={s.time} aria-live="polite" aria-atomic="true">
-              {current.day} · {current.time} · {duration(current.minutes)}
+              {current.day}, {current.time}, {duration(current.minutes)}
             </span>
           </div>
           <a href={replayLink(replayHref, origin, { kind: "session", at: current.from }) + "&predano=" + revision}>

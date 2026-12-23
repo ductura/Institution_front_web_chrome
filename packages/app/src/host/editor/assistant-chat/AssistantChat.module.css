@@ -61,9 +61,10 @@
 /* ED-D-SVRHE-PREKIDACI (prototype editor.css .ptitle, .rpai-g, .rpai-p, .rpai-top, .rpback, .rpd, .aiwhy): the purpose grid. */
 .picker { margin: 0 0 8px; }
 .ptitle { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.card { text-align: left; padding: 9px 10px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--exercise-card); color: var(--text); font: inherit; display: block; cursor: pointer; }
-.card:hover:not(:disabled) { border-color: var(--line); background: var(--hover); }
+/* No cards (22 Dec): each purpose is a row over one thin rule, as the sample's `.entry`. */
+.grid { display: grid; }
+.card { text-align: left; padding: 11px 6px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: inherit; display: block; cursor: pointer; }
+.card:hover:not(:disabled) { background: var(--hover); }
 .card:disabled { opacity: .5; cursor: not-allowed; }
 .card:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
 .card b { display: block; font-size: 13px; font-weight: 600; }

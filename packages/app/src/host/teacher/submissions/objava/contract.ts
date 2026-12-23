@@ -1,13 +1,12 @@
 // NF-N-OBRAZ-WEB: the bulk publication of prepared levels, over the transport the page gives (createApi's).
 //   teacher.assignment-rubric.get              -> version (the version the marks are published against)
-//   teacher.assessment-publications.post       { rubricVersion, works: [{ documentId, feedback }] } -> publications, in the order sent
+//   teacher.assessment-publications.post       { rubricVersion, works: [{ documentId, feedback }], expectedSubmissionIds } -> publications, in the order sent
+//     expectedSubmissionIds: one per work, the submission the teacher was shown (null: none); one that is no longer current refuses all (409)
 // A state is shown only from an answer that names every work asked, in order (B-6). No network primitive here.
+import type { ApiCall } from "../../../shared/api-call";
 export const OBJAVA_MAX = 50;
 
-export type ObjavaCall = (
-  id: "teacher.assignment-rubric.get" | "teacher.assessment-publications.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly query?: undefined; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type ObjavaCall = ApiCall<"teacher.assignment-rubric.get" | "teacher.assessment-publications.post">;
 
 export type ObjavaOutcome =
   | { readonly kind: "odgovor"; readonly published: ReadonlyMap<string, string> }
@@ -28,9 +27,10 @@ const refusal = (status: number, code: string): ObjavaOutcome => {
   }
 };
 
-/** Never throws. `documentIds` are the works to publish (1..50, no repeats). */
-export async function publishPrepared(call: ObjavaCall, assignmentId: string, documentIds: readonly string[]): Promise<ObjavaOutcome> {
-  if (documentIds.length < 1 || documentIds.length > OBJAVA_MAX || new Set(documentIds).size !== documentIds.length) return { kind: "greska", code: "invalid" };
+/** Never throws. `documentIds` are the works to publish (1..50, no repeats); `expectedSubmissionIds` follow the same order. */
+export async function publishPrepared(call: ObjavaCall, assignmentId: string, documentIds: readonly string[],
+  expectedSubmissionIds: readonly (string | null)[]): Promise<ObjavaOutcome> {
+  if (expectedSubmissionIds.length !== documentIds.length || documentIds.length < 1 || documentIds.length > OBJAVA_MAX || new Set(documentIds).size !== documentIds.length) return { kind: "greska", code: "invalid" };
   try {
     const rubric = await call("teacher.assignment-rubric.get", { params: { assignmentId }, query: undefined, body: undefined });
     if (!rubric.ok) return refusal(rubric.status, rubric.code);
@@ -38,7 +38,7 @@ export async function publishPrepared(call: ObjavaCall, assignmentId: string, do
     if (typeof version !== "number" || !Number.isInteger(version)) return UNKNOWN;
     const sent = await call("teacher.assessment-publications.post", {
       params: { assignmentId }, query: undefined,
-      body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })) },
+      body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })), expectedSubmissionIds: [...expectedSubmissionIds] },
     });
     if (!sent.ok) return refusal(sent.status, sent.code);
     const list = isRecord(sent.body) && Array.isArray(sent.body.publications) ? (sent.body.publications as unknown[]) : null;

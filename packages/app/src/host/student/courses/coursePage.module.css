@@ -80,7 +80,7 @@
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 /* DIZ-KARTICE-KOLEGIJI: the tasks are the "Moji zadaci" cards, under the heading, not on a card of their own. */
 .tasks { display: grid; gap: 14px; }
-.tasks h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
+.tasks h2 { margin: 0; font: var(--fw-heading, 500) var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 /* DIZ-KARTICE-KOLEGIJ-STUDENT: the elements are cards; the sum and the pass mark follow them as one line. */
 .sum { margin: 0; color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px 24px; }

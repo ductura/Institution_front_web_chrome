@@ -44,7 +44,10 @@
   min-block-size: max(35px, var(--target)); gap: 10px; padding: 6px 8px; align-items: center; font-size: 0.912rem; font-weight: 460;
 }
 :root[data-editor-look] .outline__item.l2 > .outline__link > .rt { font-weight: 460; }
-:root[data-editor-look] .outline__link > .rnum { min-inline-size: 17px; text-align: center; font-size: inherit; color: var(--ink-3); }
+:root[data-editor-look] .outline__link > .rnum { min-inline-size: 17px; text-align: center; font-size: inherit; line-height: 1.28; color: var(--ink-3); }
+/* The sample's buttons run at 1.28 (editor.css 27): the number and the name are 18.7 px lines at .912rem, not the page's 1.48. */
+:root[data-editor-look] .outline__item.l2 > .outline__link { line-height: 1.28; }
+:root[data-editor-look] .outline__item.l2 > .outline__link > .rt { line-height: 1.28; }
 :root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
 /* Package `--shade`: the gold at 9 % in the panel's ground, softer than the text selection. */
 :root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); border-radius: var(--radius-sm); }

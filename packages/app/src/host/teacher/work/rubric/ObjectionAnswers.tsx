@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, RouteLoading, TextArea } from "@ductura/ui";
 
 import { LoadAlert } from "../../../states/States";
-import { ObjectionItem } from "../../../student/rubric/objection/ObjectionPanel";
-import { OBJECTION_MAX, sortObjections, textLength, validText } from "../../../student/rubric/objection/model";
+import { ObjectionItem } from "../../../shared/objection/ObjectionPanel";
+import { OBJECTION_MAX, sortObjections, textLength, validText } from "../../../shared/objection/model";
 import { objectionAnswerHr as t } from "./messages.hr";
 import {
   answerObjection, readCriterionTitles, readTeacherObjections, readWorkAssignment, type AnswerOutcome, type ObjectionsList, type TeacherObjection,
@@ -78,6 +78,7 @@ export function ObjectionAnswers({ documentId, call, correctedPublicationId, onS
       case "invalid": patch(o.id, { busy: false, message: { tone: "alert", body: t.invalid } }); break;
       case "signedOut": patch(o.id, { busy: false, message: { tone: "alert", body: t.signedOut } }); onSessionEnd?.(); break;
       case "forbidden": case "notFound": setList({ kind: outcome.kind }); break;
+      case "unconfirmed": patch(o.id, { busy: false, message: { tone: "alert", body: t.unconfirmed } }); break;
       default: patch(o.id, { busy: false, message: { tone: "alert", body: t.failed } });
     }
   };

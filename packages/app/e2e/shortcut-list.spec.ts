@@ -145,6 +145,12 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Poveznica" })).toHaveCount(0);
   },
+  pageBreak: async (page) => {
+    await page.keyboard.type("Na staroj stranici");
+    await page.keyboard.press("Control+Enter");
+    await page.keyboard.type("Na novoj stranici");
+    await expect(page.locator('.ProseMirror [data-atom="pageBreak"] ~ p', { hasText: "Na novoj stranici" })).toBeVisible();
+  },
   paragraph: async (page) => {
     await page.keyboard.type("Natrag u odlomak");
     await page.keyboard.press("Control+Alt+2");
@@ -429,6 +435,30 @@ test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the ro
   for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the prototype lists "Komentar uz označeni tekst" twice (Ctrl+Alt+M and right click)
   await page.keyboard.press("Escape");
   await expect(list(page)).toHaveCount(0);
+});
+
+// POST-WEB-PRECACI-EDITOR: the person's settings reach the editor's keys and its list.
+test("switched-off shortcuts do not fire in the editor, and the list shows only what still does", async ({ page }) => {
+  await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [
+    { key: "shortcuts.enabled", value: false, source: "personal", bound: null, updatedAt: "2026-12-01T10:00:00.000Z" },
+  ] } }));
+  const answered = page.waitForResponse("**/api/v1/settings/personal");
+  await openEditor(page);
+  await (await answered).finished();
+  // Checked after every key: a second key can close what the first one opened.
+  for (const keys of ["Control+K", "Control+/", "?"]) {
+    if (keys === "?") await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press(keys);
+    await expect(page.getByRole("dialog"), keys).toHaveCount(0);
+  }
+  await page.keyboard.press("Control+.");
+  await expect(page.locator('[data-focus="true"]')).toHaveCount(0);
+
+  await clickBarTool(page, "view", /^Prikaz ›/u);
+  await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
+  await expect(list(page).getByText("Podebljano", { exact: true })).toBeVisible();
+  await expect(list(page).getByText("Način fokusa", { exact: true })).toHaveCount(0);
+  await expect(list(page).getByText("Ovaj popis", { exact: true })).toHaveCount(0);
 });
 
 test("the palette's Prečaci opens the same list", async ({ page }) => {

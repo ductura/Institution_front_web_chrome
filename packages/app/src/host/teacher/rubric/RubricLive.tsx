@@ -66,7 +66,7 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
       setAttempt((n) => n + 1);
       return;
     }
-    setNote({ tone: "alert", text: t.failed });
+    setNote({ tone: "alert", text: outcome.kind === "unconfirmed" ? t.unconfirmed : t.failed });
   }
 
   if (read === null) return <p role="status" className="meta">{t.loading}{note !== null && <span role="alert"> {note.text}</span>}</p>;

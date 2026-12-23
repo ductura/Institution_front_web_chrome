@@ -144,7 +144,7 @@ function VersionGraph({ versions = [], receipt }: Pick<RailProps, "versions" | "
   </>;
 }
 
-function History({ summary, versions, receipt, open }: Pick<RailProps, "summary" | "versions" | "receipt"> & { open: () => void }) {
+export function History({ summary, versions, receipt, open }: Pick<RailProps, "summary" | "versions" | "receipt"> & { open: () => void }) {
   const gradient = useId();
   const rows = useMemo(() => summary?.kind === "ok" ? sessionRows(summary.summary.sessions.items, []) : [], [summary]);
   const curve = useMemo(() => curveOf(rows, t.curveMonths), [rows]);
@@ -164,9 +164,12 @@ function History({ summary, versions, receipt, open }: Pick<RailProps, "summary"
 }
 
 const empty: readonly PlacedThread[] = [];
-export default function StudioRail({ studentName, context, outline, workHref, backHref, summary, versions, receipt, placed = empty,
-  onTool, onClose, search, closeSearch, manuscript }: RailProps) {
-  const initials = studentName?.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join("").toLocaleUpperCase("hr");
+
+/** The chapter under the reading marker, open comments per chapter and a jump that keeps focus on the sheet. */
+export function useRailOutline({ outline, placed = empty, manuscript, onClose, search = false, closeSearch }: {
+  outline: readonly OutlineEntry[]; placed?: readonly PlacedThread[]; manuscript: RailProps["manuscript"];
+  onClose: () => void; search?: boolean; closeSearch?: () => void;
+}) {
   const blocks = useBlocks(manuscript);
   const [active, setActive] = useState("");
   const counts = useMemo(() => {
@@ -207,7 +210,7 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
   const jump = (id: string) => {
     const target = blocks.get(id);
     if (!(target instanceof HTMLElement) || !manuscript.current?.contains(target)) return;
-    if (search) closeSearch();
+    if (search) closeSearch?.();
     onClose();
     requestAnimationFrame(() => {
       if (!target.isConnected) return;
@@ -216,6 +219,13 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
       target.focus({ preventScroll: true });
     });
   };
+  return { blocks, active, counts, jump };
+}
+
+export default function StudioRail({ studentName, context, outline, workHref, backHref, summary, versions, receipt, placed = empty,
+  onTool, onClose, search, closeSearch, manuscript }: RailProps) {
+  const initials = studentName?.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join("").toLocaleUpperCase("hr");
+  const { blocks, active, counts, jump } = useRailOutline({ outline, placed, manuscript, onClose, search, closeSearch });
   return <div className={s.rail}>
     <div>
       <button type="button" className={s.profile} onClick={() => onTool("facts")}>
@@ -231,7 +241,22 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
           {counts.has(e.id) && <small>{counts.get(e.id)}</small>}
         </button>)}
       </nav>}
-      <div className={s.tools}>
+      <RailTools workHref={workHref} onTool={onTool} />
+    </div>
+    <div className={s.footer}>
+      <History summary={summary} versions={versions} receipt={receipt} open={() => onTool("timeline")} />
+      <div className={s.links}>
+        {backHref && <a href={backHref} aria-label={t.backToCourses}><RailIcon name="ArrowLeft" />Na kolegije</a>}
+        <button type="button" onClick={() => onTool("sources")}><SampleIcon name="BookOpen" />Izvori</button>
+      </div>
+    </div>
+    {search && <SearchDialog blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
+  </div>;
+}
+
+/** The teacher's review tools, the same list in the reading rail and in the submitted work's side panel. */
+export function RailTools({ workHref, onTool, className = s.tools }: Pick<RailProps, "workHref" | "onTool"> & { className?: string }) {
+  return <div className={className}>
         <button type="button" onClick={() => onTool("search")} aria-keyshortcuts="Control+k Meta+k"><StudioIcon name="find" />Pronađi u radu<kbd aria-hidden="true">Ctrl K</kbd></button>
         <button type="button" onClick={() => onTool("mentor")}><RailIcon name="UserRound" />Mentorstvo</button>
         <a href={reviewPath(workHref, "podrijetlo")}><SampleIcon name="ListTree" />Karta rada</a>
@@ -244,15 +269,5 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
           title="Otvori vježbu u novoj kartici. Koristi samo ogledne podatke jer se promjene čuvaju u pregledniku.">
           <SampleIcon name="BookText" />Vježba na oglednom radu<span aria-hidden="true"><OglIcon name="ArrowUpRight" size={15} /></span>
         </a>
-      </div>
-    </div>
-    <div className={s.footer}>
-      <History summary={summary} versions={versions} receipt={receipt} open={() => onTool("timeline")} />
-      <div className={s.links}>
-        {backHref && <a href={backHref} aria-label={t.backToCourses}><RailIcon name="ArrowLeft" />Na kolegije</a>}
-        <button type="button" onClick={() => onTool("sources")}><SampleIcon name="BookOpen" />Izvori</button>
-      </div>
-    </div>
-    {search && <SearchDialog blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
-  </div>;
+      </div>;
 }

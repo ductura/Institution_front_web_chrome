@@ -118,6 +118,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // AI-RAZINE-KOLEGIJ-SRV (SRV #1846): the package's course bodies name no `aiLevelKey` (the institution's AI level
   // for the course); the extract's routes take it. A course without one still goes by the package.
   "institution.courses.post", "institution.admin-courses.post",
+  // ARH-C1 (SRV #1928): the package's bodies name no `expectedSubmittedRevisionId` (the version of the milestone the
+  // teacher was shown); the extract's routes take it. A decision without one still goes by the package.
+  "work.milestones.approve.post", "work.milestones.request-revision.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
@@ -360,11 +363,32 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
   return { ...schema, properties: { ...fields, conversations: { ...rows, items: conversation } } };
 }
 
+/**
+ * ARH-S9d (Institution_server claude/arh-s9d-dijeljene-rute): the reads of the action logs. The server records new kinds
+ * of action over time, so `action` of an entry is any code here and the page names the ones it does not know; one new
+ * kind must not hide the whole log. Every other field stays as the contract says, and an unknown field is still refused.
+ */
+const ACTION_LOG_READS: ReadonlySet<string> = new Set([
+  "institution.admin-actions.get", "institution.operator-actions.get", "ops.action-log.get",
+] satisfies ApiOperationId[]);
+const ACTION_CODE: Schema = { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" };
+
+function anyActionCode(schema: Schema): Schema {
+  if (typeof schema !== "object") return schema;
+  if (Array.isArray(schema.anyOf)) return { ...schema, anyOf: (schema.anyOf as Schema[]).map(anyActionCode) };
+  const fields = schema.properties as { entries?: { items?: { properties?: Record<string, Schema> } } } | undefined;
+  const item = fields?.entries?.items;
+  if (item?.properties?.action === undefined) return schema;
+  const items = { ...item, properties: { ...item.properties, action: ACTION_CODE } };
+  return { ...schema, properties: { ...fields, entries: { ...fields?.entries, items } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
 // one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
+  if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
@@ -426,7 +450,7 @@ export type ProtocolVersion = "1" | "2";
  * (`errorBody`): the extract declares no error schema, so the caller checks its shape
  * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
  */
-export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "evidence.commit-four.post"]);
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "submission.submit-third.post", "submission.submit-fourth.post", "evidence.commit-four.post"]);
 
 /**
  * ED-D-VEZA: migration routes whose answers are, by the extract's summary, those of a package route (SRV #1314:

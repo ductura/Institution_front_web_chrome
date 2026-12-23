@@ -2,15 +2,17 @@ import type { Editor } from "@tiptap/react";
 import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
 import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
-import { displayKeys, SHORTCUTS } from "./shortcut-definitions";
+import { displayKeys, SHORTCUTS, shortcutHint } from "./shortcut-definitions";
+import { currentShortcutSettings } from "./shortcut-settings";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
 import { toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
-import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
+import { requestWorkCompare, requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
+import { FOCUS_EXIT_TITLE } from "./command-glyphs";
 import { readingSettingsHr } from "../../../../packages/app/src/host/editor/reading-settings/messages.hr";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { dialogsBHr } from "../../../../packages/app/src/host/editor/dialogs-b/messages.hr";
@@ -35,6 +37,7 @@ import { addParagraphVariant } from "../../../../packages/app/src/host/editor/to
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
 import { linkActive, removeLink } from "../../../../packages/app/src/host/editor/link/link-commands";
 import { requestHelpView } from "../help/help-request";
+import { requestOglView } from "./ogl-view-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { mentorView, mentorViewHr, setMentorView } from "../experience/mentor-view";
 import { askPrintPreview } from "../print-export/print-event";
@@ -75,8 +78,12 @@ const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work
  */
 const MENTOR = new Set(["tab:comments", "nextComment", "prevComment", "history", "compare", "rules", "docx", "print", "find", "copy", "reading", "stats", "shortcuts", "outline", "focus"]);
 
-export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
+/** `focusOn`: focus mode is on, so the focus entry offers the way out (ED-OGL-15, as the tool row's button). */
+export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false): Action[] {
   const state = stateOf(editor);
+  // A switched-off shortcut is not promised beside its command.
+  const shortcuts = currentShortcutSettings();
+  const keyHint = (id: string) => shortcutHint(id, shortcuts);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
     id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
     group: !state.editable && id === "outline" ? "Pregled" : groupOf(id, text.palette),
@@ -91,8 +98,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const selected = !editor.state.selection.empty;
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
   const commands = [
-    action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
-    action("find", text.findAndReplace, openFind, "Ctrl+F"),
+    action("shortcuts", text.shortcuts, showShortcuts, keyHint("shortcuts")),
+    action("find", text.findAndReplace, openFind, keyHint("find")),
     ...(dialogOffered("findReplace") ? [action("findList", text.findList, later(() => { requestDialog("findReplace"); }))] : []),
     ...(dialogOffered("chapter") ? [action("chapter", leftHr.addChapter.title, later(edit(() => { requestDialog("chapter"); })))] : []),
     // ED-16 (NF2-P14): the one history dialog, offered only where a host knows the document.
@@ -116,14 +123,14 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("moveParagraphUp", text.moveParagraphUp, later(edit(() => { requestSelectionAction("moveParagraphUp"); })), undefined, !state.editable),
     action("moveParagraphDown", text.moveParagraphDown, later(edit(() => { requestSelectionAction("moveParagraphDown"); })), undefined, !state.editable),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
-    action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
+    action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
     action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
-    // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
-    action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
+    // B42 (features.js help): opens the sample's "Smjernice za pisanje"; a page without that window gets the help settings.
+    action("textHelp", text.textHelp, later(() => { if (!requestOglView("helpWriting")) requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
-    ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkHistory(); }), text.compareHint)] : []),
+    ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkCompare(); }), text.compareHint)] : []),
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
     action("customise", text.customise, later(() => { requestToolbar("customise"); })),
     // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.
@@ -138,7 +145,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
     action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
-    action("defenceSkeleton", text.defenceSkeleton, later(() => { requestPanel("work"); })),
+    action("defenceSkeleton", text.defenceSkeleton, later(() => { if (!requestOglView("defense")) requestPanel("work"); })),
     action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
     // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
@@ -164,8 +171,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
-    action("focus", text.focus, () => toggleFocusMode(), "Ctrl+."),
-    action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
+    action("focus", focusOn ? FOCUS_EXIT_TITLE : text.focus, () => toggleFocusMode(), focusOn ? "Esc" : keyHint("focus")),
+    action("outline", text.outline, () => requestStructureRail(), keyHint("outline")),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
     // ED-60: the file import, the same item as in Umetni, also where the toolbar is folded on a phone.
@@ -215,7 +222,6 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
   const present = new Map(commands.map((command) => [command.id, command]));
   const editable = editor.isEditable;
   const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
-    ...sampleDoorsB(later),
     lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
     page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
     export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,
@@ -226,6 +232,8 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
     sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
     sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
     unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    structure: { run: later(() => requestStructureRail()) },
+    ...sampleDoorsB(later),
     ...sampleDoorsA(editor, later),
     ...sampleDoorsC(editor, later, edit),
   };

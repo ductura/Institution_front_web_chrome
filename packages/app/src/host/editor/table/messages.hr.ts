@@ -18,7 +18,7 @@ export const tableHr = {
   source: "Izvor (ide ispod prikaza)",
   sourcePlaceholder: "npr. izrada autora",
   counter: (length: number, max: number) => `${length} od ${max} znakova`,
-  empty: "Upišite barem jednu ćeliju.",
+  more: "Ćelije i izvor",
   tooLong: (length: number, max: number) => `Tekst je predug: ${length} od najviše ${max} znakova.`,
   tooMany: (max: number) => `Tablica može imati najviše ${max} ćelija.`,
   invalid: "Dokument ne prihvaća ovu tablicu. Provjerite ćelije, naslov i izvor.",
@@ -42,7 +42,6 @@ export const tableHr = {
   actionRefused: "Ta izmjena tablice nije moguća (tablica mora imati barem jedan redak i stupac i najviše ćelija koliko dokument dopušta).",
   editMenu: "Uredi tablicu…",
   editTitle: "Uredi tablicu",
-  editHint: "Novi redci i stupci dolaze na kraj. Ako smanjite tablicu, brišu se zadnji redci i stupci s njihovim tekstom.",
   editKeepOne: "Zadrži najmanje jednu ćeliju.",
   // The sample's four entries of "Uredi tablicu".
   addRow: "Dodaj redak ispod",

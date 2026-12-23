@@ -4,7 +4,11 @@ import { useEffect, useRef } from "react";
 
 export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "prevChange" | "characters" | "diff" | "citation"
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries answered by the toolbar's own hosts (sample-c-answers.tsx).
-  | "link" | "formula" | "inlineFormula" | "chem" | "codeBlock" | "pageBreak" | "workParts" | "cover" | "marker" | "caseMenu" | "editTable";
+  | "link" | "formula" | "inlineFormula" | "chem" | "codeBlock" | "pageBreak" | "workParts" | "cover" | "marker" | "caseMenu" | "editTable"
+  // "Označi mjesto": ToolbarBookmarks marks the paragraph at the cursor.
+  | "bookmark"
+  // "Struktura": the window that adds the missing sections.
+  | "structure";
 
 const EVENT = "ductura:toolbar-palette-request";
 const offers = new Map<ToolbarPaletteRequest, number>();

@@ -8,17 +8,26 @@ import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
 import { workGradeHr as t } from "./messages.hr";
-import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "./work-grade-port";
-import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "./work-grade-model";
+import { readWorkGrade, saveWorkGrade, type Call, type GradeRead } from "../../../shared/work-grade/work-grade-port";
+import { buildPut, formOf, GRADE_VALUES, historyOf, isGradeValue, REASON_MAX, type FormState, type GradeEntry } from "../../../shared/work-grade/work-grade-model";
 
 type Ready = Extract<GradeRead, { kind: "ready" }>;
 
-const line = (e: GradeEntry): string => {
-  const parts = [t.gradeNames[e.grade] ?? e.grade];
-  if (e.points) parts.push(t.points(e.points.value, e.points.max));
-  if (e.previousGrade !== null) parts.push(t.from(t.gradeNames[e.previousGrade] ?? e.previousGrade));
-  parts.push(e.published ? t.published : t.unpublished);
-  return parts.join(", ");
+/** The grade alone. `previousGrade` also counts entries the student never saw, so it stays out of what the student sees. */
+const gradeOnly = (e: GradeEntry): string => {
+  const name = t.gradeNames[e.grade] ?? e.grade;
+  return e.points ? `${name}, ${t.points(e.points.value, e.points.max)}` : name;
+};
+const grade = (e: GradeEntry): string =>
+  e.previousGrade === null ? gradeOnly(e) : `${gradeOnly(e)}, ${t.from(t.gradeNames[e.previousGrade] ?? e.previousGrade)}`;
+const line = (e: GradeEntry): string => `${grade(e)}, ${e.published ? t.published : t.unpublished}`;
+
+/** The newest grade and what the student sees: `shown` is the last published entry, so a saved one may not be it. */
+const status = ({ current, shown }: Pick<Ready, "current" | "shown">): string => {
+  if (current === null) return t.none;
+  if (current.published) return line(current);
+  const saved = `${grade(current)}. ${t.savedUnseen}`;
+  return shown === null || shown.id === current.id ? saved : `${saved} ${t.stillShown(gradeOnly(shown))}`;
 };
 
 /**
@@ -107,7 +116,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd }: { docu
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
-      <p role="status">{state.shown ? line(state.shown) : t.none}</p>
+      <p role="status">{status(state)}</p>
       <OptionGroup legend={t.gradeLegend} name={`work-grade-${documentId}`} disabled={closed}
         value={form.grade ?? ""} options={GRADE_VALUES.map((v) => ({ value: v, label: t.gradeNames[v] ?? v }))}
         onChange={(v) => { if (isGradeValue(v)) enter({ grade: v }); }} />

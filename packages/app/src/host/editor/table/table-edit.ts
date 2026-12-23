@@ -2,7 +2,7 @@
 // atom block, so a "cell" is the one clicked in its drawn table; every edit goes through the shared table-ops and is
 // written back with `updateBlockAtom`, which the document validator judges (a refused edit changes nothing).
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
@@ -25,7 +25,13 @@ export function tableTarget(editor: Editor | null): { pos: number; attrs: Record
   const focusedGrid = focused instanceof Element && editor.view.dom.contains(focused) ? focused.closest<HTMLElement>('[data-atom="table"]') : null;
   const { selection } = editor.state;
   if (!focusedGrid && selection instanceof NodeSelection && selection.node.type.name === "table") return { pos: selection.from, attrs: selection.node.attrs };
-  const grid = focusedGrid ?? lastGrid.get(editor);
+  return gridTarget(editor, focusedGrid ?? lastGrid.get(editor));
+}
+
+type TableTarget = { pos: number; attrs: Record<string, unknown> };
+
+/** The table block a drawn grid belongs to. */
+function gridTarget(editor: Editor, grid: HTMLElement | null | undefined): TableTarget | null {
   if (!grid || !grid.isConnected || !editor.view.dom.contains(grid)) return null;
   try {
     const pos = editor.view.posAtDOM(grid, 0);
@@ -48,9 +54,63 @@ export function trackTableFocus(editor: Editor): () => void {
   return () => dom.removeEventListener("focusin", onFocusIn);
 }
 
-/** The table the bar edits; null when nothing table-like is selected or focused. */
-export function selectedTableState(editor: Editor | null): TableState | null {
-  const target = tableTarget(editor);
+type UsedCell = { grid: HTMLElement; cell: Cell; shape: string };
+/** The cell each editor's student used last (set by `trackUsedCell`), until the cursor leaves the table. */
+const usedCell = new WeakMap<Editor, UsedCell>();
+
+/** Rows x columns of a drawn grid; the table view writes `data-fields` before it draws the cells. */
+function shapeOf(grid: HTMLElement): string {
+  try {
+    const { rows } = JSON.parse(grid.getAttribute("data-fields") ?? "") as { rows: string[][] };
+    return `${rows.length}x${rows[0]?.length ?? 0}`;
+  } catch { return ""; }
+}
+
+/**
+ * Remembers the cell that holds the cursor, so "Uredi tablicu" acts on it after the menu and the dialog took the focus.
+ * Forgotten when the cursor goes elsewhere in the text, and when rows or columns change while no cell has the focus: the
+ * same numbers would then name another cell, and its text would be the one removed.
+ */
+export function trackUsedCell(editor: Editor): () => void {
+  const dom = editor.view.dom;
+  const remember = (event: Event) => {
+    const cell = cellOfTarget(event.target);
+    const grid = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-atom="table"]') : null;
+    if (cell && grid) usedCell.set(editor, { grid, cell, shape: shapeOf(grid) });
+  };
+  const onPointerDown = (event: Event) => { if (!cellOfTarget(event.target)) usedCell.delete(editor); };
+  let selection = editor.state.selection;
+  const onTransaction = ({ transaction }: { transaction: Transaction }) => {
+    const moved = transaction.selectionSet && !editor.state.selection.eq(selection);
+    selection = editor.state.selection;
+    const used = usedCell.get(editor);
+    if (!used || used.grid.contains(dom.ownerDocument.activeElement)) return;
+    const onTable = selection instanceof NodeSelection && gridTarget(editor, used.grid)?.pos === selection.from;
+    if ((moved && !onTable) || shapeOf(used.grid) !== used.shape) usedCell.delete(editor);
+  };
+  dom.addEventListener("focusin", remember);
+  dom.addEventListener("click", remember);
+  dom.addEventListener("pointerdown", onPointerDown);
+  editor.on("transaction", onTransaction);
+  return () => {
+    dom.removeEventListener("focusin", remember);
+    dom.removeEventListener("click", remember);
+    dom.removeEventListener("pointerdown", onPointerDown);
+    editor.off("transaction", onTransaction);
+    usedCell.delete(editor);
+  };
+}
+
+/** The table and the cell the student used last; null when the cursor is in no cell. */
+export function tableInUse(editor: Editor | null): { table: TableState; cell: Cell; grid: HTMLElement; target: TableTarget } | null {
+  const used = editor && !editor.isDestroyed ? usedCell.get(editor) : undefined;
+  const target = editor && used ? gridTarget(editor, used.grid) : null;
+  const table = target && selectedTableState(editor, target);
+  return used && target && table ? { table, cell: clampCell(table, used.cell), grid: used.grid, target } : null;
+}
+
+/** The table the bar edits (or the one at `target`); null when nothing table-like is selected or focused. */
+export function selectedTableState(editor: Editor | null, target: TableTarget | null = tableTarget(editor)): TableState | null {
   if (!target) return null;
   const fields = blockAtomFromAttrs("table", target.attrs);
   const rows = fields.rows;
@@ -117,8 +177,7 @@ export const withHeaderFill = setHeaderFill;
 export const withCellFill = setCellFill;
 
 /** Writes the edited table into the table block in use; false when the document refuses it (nothing changes). */
-export function writeTable(editor: Editor | null, table: TableState): boolean {
-  const target = tableTarget(editor);
+export function writeTable(editor: Editor | null, table: TableState, target: TableTarget | null = tableTarget(editor)): boolean {
   if (!editor || !target) return false;
   // `null` clears an optional field: the command drops empty values before the validator sees them.
   return editor.commands.updateBlockAtomAt(target.pos, {
@@ -127,24 +186,20 @@ export function writeTable(editor: Editor | null, table: TableState): boolean {
   });
 }
 
+/** The four entries of "Uredi tablicu". */
+export type CellEdit = "rowAdd" | "columnAdd" | "rowDelete" | "columnDelete";
+
 /**
- * ED-OGL-4 "Uredi tablicu": the table made `rows` x `columns` by adding or taking off the last rows and columns
- * through the shared table-ops (merges and fills follow them). Null when an operation is refused on the way
- * (fewer than one row or column, or past the cell limit).
+ * ED-OGL-4 "Uredi tablicu": the table after one entry, which acts on the cell with the cursor as the sample's `tableOps`
+ * does (merges and fills follow through the shared table-ops). A row under a merged cell, or a column right of it, goes
+ * after the whole merged cell. `line` is the row or column acted on. Null when refused (the last one, or the cell limit).
  */
-export function resizeTable(table: TableState, rows: number, columns: number): TableState | null {
-  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || columns < 1) return null;
-  let next = table;
-  const width = (t: TableState) => t.rows[0]?.length ?? 0;
-  while (next.rows.length !== rows) {
-    const step = next.rows.length > rows ? deleteRow(next, next.rows.length - 1) : addRowAfter(next, next.rows.length - 1);
-    if (step === next) return null;
-    next = step;
-  }
-  while (width(next) !== columns) {
-    const step = width(next) > columns ? deleteColumn(next, width(next) - 1) : addColumnAfter(next, width(next) - 1);
-    if (step === next) return null;
-    next = step;
-  }
-  return next;
+export function editAtCell(table: TableState, action: CellEdit, at: Cell): { table: TableState; line: number } | null {
+  const inside = clampCell(table, at);
+  const merge = (table.merges ?? []).find((m) => inside.row >= m.row && inside.row < m.row + m.rowSpan
+    && inside.column >= m.column && inside.column < m.column + m.columnSpan);
+  const row = !merge ? inside.row : action === "rowAdd" ? merge.row + merge.rowSpan - 1 : merge.row;
+  const column = !merge ? inside.column : action === "columnAdd" ? merge.column + merge.columnSpan - 1 : merge.column;
+  const next = tableAfter(table, action, { row, column }, { row, column, rowSpan: 1, columnSpan: 1 });
+  return next === table ? null : { table: next, line: action === "rowAdd" || action === "rowDelete" ? row : column };
 }

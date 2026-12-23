@@ -22,6 +22,7 @@ export const interviewSuggestHr = {
   notFound: "Rad nije pronađen.",
   failed: "Prijedlog trenutačno nije dostupan. Pokušajte ponovno ili dodajte pitanje sami.",
   saveFailed: "Pitanje nije spremljeno na poslužitelju. Pokušajte ponovno.",
+  saveUnconfirmed: "Nije potvrđeno je li pitanje spremljeno na poslužitelju. Provjerite popis pitanja prije nego što pokušate ponovno.",
 } as const;
 export type InterviewSuggestMessages = {
   readonly [K in keyof typeof interviewSuggestHr]: (typeof interviewSuggestHr)[K] extends (...a: infer A) => string ? (...a: A) => string : string;

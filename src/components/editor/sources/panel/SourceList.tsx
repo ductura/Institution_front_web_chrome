@@ -20,6 +20,13 @@ import { filterSources, splitByCitation, summarize, type ListedSource } from "./
 
 const t = messagesHr.workspace.sources.list;
 
+/** The row's two lines: the title over "Autor (godina)" as in the sample, or the entry cut at its first ". " when they are not known apart. */
+function linesOf({ entry, title, byline }: ListedSource): { head: string; rest: string } {
+  if (title && byline) return { head: title, rest: byline };
+  const cut = entry.indexOf(". ");
+  return cut > 0 ? { head: entry.slice(0, cut), rest: entry.slice(cut + 2) } : { head: entry, rest: "" };
+}
+
 type Props<T extends ListedSource> = {
   items: readonly T[];
   editable: boolean;
@@ -36,9 +43,11 @@ type Props<T extends ListedSource> = {
   summaryElsewhere?: boolean;
   /** The host's text for a work without sources (the sample's "Još nema spremljenih izvora."); the shared one by default. */
   emptyText?: string;
+  /** "Detalji": the host opens its own window for the source (the sample's `sourceDialog`) and returns true; false or absent opens the shared one. */
+  onDetails?: (item: T) => boolean;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText, onDetails }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -54,14 +63,12 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   const rowsOf = (rows: readonly T[]) => (
     <div className={styles.sources}>
       {rows.map((item) => {
-        const cut = item.entry.indexOf(". ");
-        const head = cut > 0 ? item.entry.slice(0, cut) : item.entry;
-        const rest = cut > 0 ? item.entry.slice(cut + 2) : "";
+        const { head, rest } = linesOf(item);
         const on = openRow === item.entry;
         const kind = item.tag ? t.tags[item.tag] : t.kindFallback;
         return (
           // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
-          // ED-OGL-5 (sample `sourcesPane`): a `section.source` card with the kind and the citation count, the name,
+          // ED-OGL-5 (sample `sourcesPane`): a `section.source` row with the kind and the citation count, the name,
           // the rest of the entry, "Umetni navod" and "Detalji"; the row's own actions open under "Detalji".
           <section key={item.entry} className={styles.source} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
             <small>{item.uses === undefined ? kind : `${kind}, ${t.uses(item.uses)}`}</small>
@@ -70,6 +77,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
             <div className={styles.sourceActions}>
               <QuietButton
                 icon="AtSign"
+                data-bare=""
                 aria-label={`${t.insertCite}: ${item.entry}`}
                 aria-disabled={editable ? undefined : "true"}
                 // A script's click writes nothing (contract on #866).
@@ -77,7 +85,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
               >
                 {t.insertCite}
               </QuietButton>
-              <QuietButton icon="ChevronRight" aria-haspopup="dialog" onClick={() => setOpenRow(item.entry)}>{t.details}</QuietButton>
+              <QuietButton icon="ChevronRight" data-bare="" aria-haspopup="dialog" onClick={() => { if (!onDetails?.(item)) setOpenRow(item.entry); }}>{t.details}</QuietButton>
             </div>
           </section>
         );
@@ -96,9 +104,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   const detailed = openRow === null ? undefined : items.find((item) => item.entry === openRow);
   const closeDetails = () => setOpenRow(null);
   const detailsWindow = detailed ? (() => {
-    const cut = detailed.entry.indexOf(". ");
-    const head = cut > 0 ? detailed.entry.slice(0, cut) : detailed.entry;
-    const rest = cut > 0 ? detailed.entry.slice(cut + 2) : "";
+    const { head, rest } = linesOf(detailed);
     const kind = detailed.tag ? t.tags[detailed.tag] : t.kindFallback;
     return (
       <Dialog open sheet title={t.details} onClose={closeDetails}>

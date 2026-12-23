@@ -14,9 +14,11 @@ import { teacherAiLabels } from "../host/teacher/work/ai-attachments/messages.hr
 import { teacherWorkMessages } from "../host/teacher/work/messages.hr";
 import { actionsHr } from "../host/shared/actions/messages.hr";
 import { stageVersionsHr } from "../host/shared/milestone-versions/messages.hr";
+import { actionLogMessages } from "../host/operator/action-log/messages.hr";
+import { operatorActionsMessages } from "../host/operator/operator-actions/messages.hr";
 import { hostText } from "../text";
 import {
-  accessDeniedEn, actionsEn, exercisePublicationEn, interviewSuggestEn, exerciseRubricDefaultsEn, hostTextEn, institutionEn, noticeReadEn,
+  accessDeniedEn, actionsEn, adminActionKindsEn, operatorActionKindsEn, exercisePublicationEn, interviewSuggestEn, exerciseRubricDefaultsEn, hostTextEn, institutionEn, noticeReadEn,
   pageLabelsEn, profileEn, publishedAssessmentEn, publishedExerciseRubricEn, stageVersionsEn, teacherAiLabelsEn, teacherWorkEn,
 } from "./messages.en";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./messages.hr";
@@ -42,6 +44,8 @@ export const appMessagesHr = {
   exerciseRubricDefaults: { names: consultHr.criteria.names, assessments: consultHr.criteria.assessments },
   stageVersions: stageVersionsHr,
   actions: actionsHr,
+  adminActionKinds: actionLogMessages.actions,
+  operatorActionKinds: operatorActionsMessages.actions,
 };
 
 export const appMessagesEn = {
@@ -60,6 +64,8 @@ export const appMessagesEn = {
   exerciseRubricDefaults: exerciseRubricDefaultsEn,
   stageVersions: stageVersionsEn,
   actions: actionsEn,
+  adminActionKinds: adminActionKindsEn,
+  operatorActionKinds: operatorActionKindsEn,
 };
 
 export type AppMessages = typeof appMessagesHr;

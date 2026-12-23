@@ -32,6 +32,12 @@ export const exercisePublicationHr = {
   published: "Objava je potvrđena.",
   conflict: "Kriteriji su izmijenjeni. Ponovno ih učitajte prije objave.",
   unavailable: "Objava trenutačno nije dostupna. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno vidi li student objavu. Prije nove objave osvježite stranicu.",
+  confirmTitle: "Što će student vidjeti",
+  confirmNoLevels: "Bez razina.",
+  confirmNoText: "Bez povratne informacije.",
+  confirmSend: "Objavi studentu",
+  cancel: "Odustani",
   invalid: "Provjerite odabrane razine i tekst povratne informacije.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
@@ -62,7 +68,8 @@ export const assessmentPublicationHr = {
   working: "Objava je u tijeku.",
   conflict: "Kriteriji su u međuvremenu izmijenjeni. Ponovno učitajte kriterije prije objave.",
   invalid: "Provjerite odabrane razine i tekst obrazloženja.",
-  unavailable: "Objava nije potvrđena na poslužitelju. Pokušajte ponovno.",
+  unavailable: "Objava nije zapisana na poslužitelju. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li objava zapisana na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
 } as const;
@@ -77,6 +84,8 @@ export const workGradeHr = {
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Rad nije pronađen.",
   none: "Ocjena još nije upisana.",
+  savedUnseen: "Ocjena je spremljena na poslužitelju, student je još ne vidi.",
+  stillShown: (grade: string): string => `Student vidi ranije objavljenu ocjenu: ${grade}.`,
   draft: "Rad još nije predan. Ocjenu možete upisati nakon predaje.",
   gradeLegend: "Ocjena",
   gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,
@@ -90,7 +99,9 @@ export const workGradeHr = {
   save: "Spremi ocjenu",
   saved: "Ocjena je spremljena na poslužitelju.",
   failed: "Ocjena nije spremljena na poslužitelju. Pokušajte ponovno.",
-  conflict: "Ocjena nije potvrđena na poslužitelju. Ako je objavljujete, prvo objavite obrazloženje (Objava studentu); inače je ocjena u međuvremenu izmijenjena pa je ponovno učitajte.",
+  // The server answers 409 for a work that is not submitted, an unpublished explanation, a grade changed meanwhile
+  // and a full history, without saying which: the text holds for all of them.
+  conflict: "Ocjena nije spremljena na poslužitelju. Osvježite rad i provjerite je li predan te je li obrazloženje objavljeno, pa pokušajte ponovno.",
   invalid: "Provjerite ocjenu, bodove i razlog.",
   errors: {
     grade: "Odaberite ocjenu.",
@@ -132,4 +143,5 @@ export const objectionAnswerHr = {
   conflict: "Stanje prigovora se promijenilo. Prikaz je osvježen; provjerite pa pokušajte ponovno.",
   invalid: "Provjerite tekst odgovora: ne smije biti prazan ni predug. Ispravak mora biti novija objava ovog rada.",
   failed: "Odgovor nije zabilježen na poslužitelju. Pokušajte ponovno.",
+  unconfirmed: "Nije potvrđeno je li odgovor zabilježen na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
 } as const;

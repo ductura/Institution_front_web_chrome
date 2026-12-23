@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { watchReviewUpdates } from "@/components/review-updates";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
@@ -39,11 +40,7 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
   const i = open.findIndex((c) => c.id === comment.id);
   const can = abilities(comment, "student", submitted);
   const replies = comment.replies;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscLayer(true, onClose, { background: true });
   return (
     <div className={styles.card2} role="dialog" aria-label={t.card.label} data-comment-card="">
       <div className={styles.card2Head}>

@@ -79,6 +79,8 @@ function SubmissionsForAssignment(
   // Dates the server confirmed on this page (there is no read route for the state of a publication yet).
   const [published, setPublished] = useState<{ assignmentId: string; dates: ReadonlyMap<string, string> }>({ assignmentId, dates: new Map() });
   const dates = published.assignmentId === assignmentId ? published.dates : new Map<string, string>();
+  // Works whose publication got no answer. The list carries no publication state, so only a confirmed answer clears them.
+  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   const choose = (keys: Selection) => setSelected({ assignmentId, keys: pruneTo(keys, subjects) });
 
   const refreshList = () => {
@@ -115,8 +117,8 @@ function SubmissionsForAssignment(
   // Only a publication the server confirmed on this page is a row's state; for the rest the list says once why it is silent.
   const publishedOf = (row: SubmittedRow) => stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId, region);
   const publishBar = list?.refresh !== undefined || objava === undefined ? null
-    : <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
-      onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />;
+    : <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava} workHref={workHref} onRefreshList={refreshList}
+      lost={lost} onLost={setLost} onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />;
 
   if (read !== null && read.kind !== "ready") {
     return canRetry(read)

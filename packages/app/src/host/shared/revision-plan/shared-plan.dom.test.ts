@@ -172,7 +172,7 @@ it("reviews in plan order, preserves a skipped reason, and advances focus only a
     await act(async () => finish());
     expect(focused()).toBe("1");
     expect(note.value).toBe("Navedi izvor.");
-    expect(host.textContent).toContain("Stavka 1 od 2 · Za pregled (1)");
+    expect(host.textContent).toContain("Stavka 1 od 2, za pregled (1)");
     await click("Vrati na doradu");
     expect(api.mock.calls.slice(1).map(([, request]) => request.params.itemId)).toEqual(["answer-2", "answer-1"]);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Pregled odgovora");

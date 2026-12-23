@@ -56,7 +56,7 @@ describe("reading settings in the student toolbar", () => {
     click(byText("Prikaz", "button"));
     click(byText(t.menu, "[role=menuitem], [role=menu] button, li, button"));
     const dialog = document.querySelector("dialog[open]");
-    expect(dialog?.textContent).toContain(t.intro);
+    expect(dialog?.textContent).toContain(t.own);
     expect([...(dialog?.querySelectorAll("label > span") ?? [])].map((s) => s.textContent)).toContain(t.rate.label);
   });
 
@@ -78,7 +78,7 @@ describe("the speed of the dialog reaches the reader", () => {
     class Utterance { lang = ""; rate = 1; voice = null; onstart = null; onend = null; onerror = null; constructor(public text: string) {} }
     const speech: ReadAloudHost = {
       SpeechSynthesisUtterance: Utterance as never,
-      speechSynthesis: { speak: (u) => void spoken.push(u as never), cancel: () => undefined, pause: () => undefined, resume: () => undefined, getVoices: () => [] },
+      speechSynthesis: { speak: (u) => void spoken.push(u as never), cancel: () => undefined, pause: () => undefined, resume: () => undefined, getVoices: () => [{ lang: "hr-HR", name: "Ogledni", voiceURI: "lokalni", localService: true }] },
     };
     return { reading: createEditorReading({ isDestroyed: false, state, view: { dispatch: () => undefined } } as never, speech), spoken };
   };

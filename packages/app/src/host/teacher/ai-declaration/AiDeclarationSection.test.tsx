@@ -61,7 +61,7 @@ describe("AiDeclarationSection", () => {
 
   it("shows the no-use declaration", async () => {
     const el = await show({ kind: "no_use", confirmedAt: "28. 10. 2026." });
-    expect(el.textContent).toContain("nije koristio/koristila AI alate");
+    expect(el.textContent).toContain("Izjava: AI alati nisu korišteni.");
   });
 
   it("shows the pending state", async () => {

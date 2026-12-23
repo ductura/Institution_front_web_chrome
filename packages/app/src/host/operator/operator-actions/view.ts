@@ -1,4 +1,5 @@
 import { operatorActionsMessages as t } from "./messages.hr";
+import { kindKey, kindName, type KindNames } from "../kind-names";
 import type { OperatorActionEntry } from "./read";
 
 export { pageOf } from "../operator-log/view";
@@ -6,7 +7,7 @@ export { pageOf } from "../operator-log/view";
 export type OperatorActionRow = {
   readonly id: string;
   readonly at: string;
-  readonly actionKey: OperatorActionEntry["action"];
+  readonly actionKey: string;
   readonly action: string;
   readonly outcomeKey: OperatorActionEntry["outcome"];
   readonly outcome: string;
@@ -17,14 +18,14 @@ export type OperatorActionFilter = { readonly what: string; readonly outcome: st
 export const NO_FILTER: OperatorActionFilter = { what: "", outcome: "" };
 
 /** One row per entry, newest first (the entry id breaks ties of the same instant). */
-export function rowsOf(entries: readonly OperatorActionEntry[]): OperatorActionRow[] {
+export function rowsOf(entries: readonly OperatorActionEntry[], names: KindNames = t.actions): OperatorActionRow[] {
   return [...entries]
     .sort((a, b) => b.at.localeCompare(a.at) || b.entryId.localeCompare(a.entryId))
     .map((entry) => ({
       id: entry.entryId,
       at: entry.at,
-      actionKey: entry.action,
-      action: t.actions[entry.action],
+      actionKey: kindKey(names, entry.action),
+      action: kindName(names, entry.action),
       outcomeKey: entry.outcome,
       outcome: t.outcomes[entry.outcome],
       operator: t.operatorCode.replace("{code}", entry.operatorId.slice(0, 8)),

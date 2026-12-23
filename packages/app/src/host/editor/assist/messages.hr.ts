@@ -109,7 +109,6 @@ export const assistHr = {
     tooShort: "Poglavlje ima manje od 150 riječi, pa zapažanja o sadržaju još nema.",
     nothing: "Editor nema zapažanja. To ne znači da je poglavlje gotovo; sadržaj procjenjujete Vi i mentor.",
     footer: "Zapažanja dolaze iz Vašeg teksta: pitanja rada, hipoteza i uloge poglavlja. Nisu pravila fakulteta.",
-    close: "Zatvori",
     later: "Vratit ću se",
     markDone: "Ipak označi gotovo",
   },

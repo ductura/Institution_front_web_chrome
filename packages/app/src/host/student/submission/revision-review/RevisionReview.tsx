@@ -119,7 +119,7 @@ function Items({ items, actionable = false }: { items: Item[]; actionable?: bool
     const next = actionable && items[index + 1];
     return <li key={item.id} tabIndex={actionable ? -1 : undefined}>
       <small>{!last ? "Bez odgovora" : last.kind === "decision" ? "Vraćeno na doradu" :
-        last.state === "kept" ? "Vaš odgovor · Zadržano" : "Vaš odgovor · Izmijenjeno"}</small>
+        last.state === "kept" ? "Vaš odgovor: zadržano" : "Vaš odgovor: izmijenjeno"}</small>
       <b>{item.position}. {item.text}</b>
       {last?.text && <div>{last.kind === "decision" && <span>Nastavnik piše – </span>}{last.text}</div>}
       {next && <button type="button" className={s.next} onClick={event => {

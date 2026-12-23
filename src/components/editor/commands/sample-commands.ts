@@ -66,14 +66,14 @@ export const SAMPLE_COMMANDS: readonly SampleCommand[] = [
   { group: "Dokument", id: "duplicate", name: "Napravi radnu kopiju", icon: "CopyPlus", ours: null, reason: "izvan editora" },
   // The sample's "Stil i poravnanje" opens a style and alignment menu; our "Tekst" only sets body text, so it is not the same function.
   { group: "Pisanje", id: "style", name: "Stil i poravnanje", icon: "Type", ours: null, reason: "nema vrata u paleti" },
-  { group: "Pisanje", id: "structure", name: "Struktura", icon: "ListTree", ours: "outline" },
+  { group: "Pisanje", id: "structure", name: "Struktura", icon: "ListTree", ours: null, reason: "kroz prozor Struktura rada" },
   { group: "Pisanje", id: "chapter", name: "Novo poglavlje", icon: "Plus", ours: "chapter" },
   { group: "Pisanje", id: "editWork", name: "Naslov i profil", icon: "PencilLine", ours: null, reason: "izvan editora" },
   { group: "Pisanje", id: "order", name: "Redoslijed poglavlja", icon: "ListOrdered", ours: null, reason: "ED-OGL-PANELI" },
   { group: "Pisanje", id: "bookmark", name: "Označi mjesto", icon: "Bookmark", ours: null, reason: "nema vrata u paleti" },
-  { group: "Pisanje", id: "stash", name: "Spremi isječak", icon: "BookmarkPlus", ours: "stash" },
-  // Answered through addParagraphVariant (palette.ts), the toolbar's Umetni item.
-  { group: "Pisanje", id: "variant", name: "Varijante odlomka", icon: "CopyPlus", ours: null, reason: "kroz inačicu odlomka" },
+  { group: "Pisanje", id: "stash", name: "Spremi isječak", icon: "BookmarkPlus", ours: null, reason: "kroz prozor Osobni isječak" },
+  // The sample's window (dialog-request "variant"); the toolbar's Umetni item keeps both wordings in the text.
+  { group: "Pisanje", id: "variant", name: "Varijante odlomka", icon: "CopyPlus", ours: null, reason: "kroz prozor Druga varijanta odlomka" },
   { group: "Umetanje", id: "chapter", name: "Novo poglavlje", icon: "Plus", ours: "chapter" },
   { group: "Umetanje", id: "cite", name: "Navod", icon: "AtSign", ours: "cite" },
   { group: "Umetanje", id: "source", name: "Novi izvor", icon: "BookOpen", ours: "newSource" },

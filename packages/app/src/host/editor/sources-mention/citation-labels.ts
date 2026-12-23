@@ -5,10 +5,11 @@
  * The editor-core atom stays an empty span, so copy, export and the canonical document do not change.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
+import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
 import { styledLiterature } from "../bibliography/student/styled-entries";
 
 export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
@@ -55,14 +56,29 @@ export function citationLabels(doc: PmNode, style: CitationStyle, footnote = fal
 
 export const citationLabelKey = new PluginKey("citationLabels");
 
+type LabelStyle = { readonly style: CitationStyle; readonly footnote: boolean; readonly name: string | null };
+
+/** What a citation put at `range` would read as in the text, with the style the sheet shows; null when that is not known. */
+export function citationPreview(state: EditorState, range: NonNullable<ReturnType<typeof citationRange>>, sourceId: string, page: string, via: string): { text: string; styleName: string | null } | null {
+  const shown = citationLabelKey.get(state)?.spec.labelStyle?.() as LabelStyle | undefined;
+  const tr = shown && insertCitation(state, range, sourceId, page, via);
+  if (!tr) return null;
+  const label = citationLabels(tr.doc, shown.style, shown.footnote).find((l) => l.pos >= range.from && tr.doc.nodeAt(l.pos)?.attrs.sourceId === sourceId);
+  if (!label || label.missing) return null;
+  // Beside another citation the two are drawn as one bracket; the window shows this one alone.
+  const start = label.text.startsWith("; ") ? `(${label.text.slice(2)}` : label.text;
+  return { text: start.startsWith("(") && !start.endsWith(")") ? `${start})` : start, styleName: shown.name };
+}
+
 /** The decorations, recomputed only when the document changes. `getStyle` is read on every recompute. */
-export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false): Plugin {
+export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false, getName: () => string | null = () => null): Plugin {
   let lastDoc: PmNode | null = null;
   let lastStyle: CitationStyle | null = null;
   let lastFootnote = false;
   let last = DecorationSet.empty;
   return new Plugin({
     key: citationLabelKey,
+    labelStyle: (): LabelStyle => ({ style: getStyle(), footnote: getFootnote(), name: getName() }),
     props: {
       decorations(state) {
         const style = getStyle();

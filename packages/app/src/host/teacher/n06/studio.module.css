@@ -23,7 +23,7 @@
 }
 :global(html[data-theme="light"]) .frame {
   --surface: #faf9f6; --stage: #eeede8; --stripe: #dfded7; --active: #805b20; --fg: #22231f;
-  --subtle: #4c4e47; --dim: #63645b; --cta: #866523; --on-cta: #fff; --stroke: #d4d2c9;
+  --subtle: #4c4e47; --dim: #63645b; --cta: var(--cta-fill, #866523); --on-cta: var(--cta-fill-ink, #fff); --stroke: #d4d2c9;
 }
 .header, .rail, .panel, .dock { background: var(--surface); }
 .header {
@@ -37,7 +37,7 @@
   font: 500 .935rem/1.3 "Ductura UI",sans-serif; text-decoration: none; border-radius: 8px;
 }
 .frame :is(button,a):focus-visible { outline: 2px solid var(--active); outline-offset: -2px; }
-.header .brand { font: 500 1.875rem/1 "Ductura Display",serif; letter-spacing: -.048em; gap: 8px; min-height: 40px; }
+.header .brand { font: 500 1.875rem/1 var(--ff-heading, "Ductura Display", serif); letter-spacing: -.048em; gap: 8px; min-height: 40px; }
 .identity { padding-left: var(--pad); }
 .brand span { padding-top: 4px; }
 .tabs { gap: 30px; padding-left: calc(var(--pad) + 2px); color: var(--subtle); }
@@ -320,8 +320,8 @@
 }
 @media (hover: hover) {
   .header .plan:hover, .dock .mobileComment:hover {
-    background: var(--accent-hover, var(--cta));
-    color: var(--accent-ink, var(--on-cta));
+    background: var(--cta-fill-hover, var(--accent-hover, var(--cta)));
+    color: var(--cta-fill-ink, var(--accent-ink, var(--on-cta)));
   }
   .toolbar button:enabled:hover, .panel .close:hover,
   .dock button:enabled:not(.mobileComment):hover {
@@ -346,3 +346,44 @@
 }
 @keyframes openRail { from { transform: translateX(-100%); } }
 @keyframes showShade { from { opacity: 0; } }
+
+/* ED-PREDANO-BEZ-KARTICA: a confirmed submission. No left rail; the submission, contents,
+   comments and tools live in the right panel, as in variant B of "editor-nastavnik-predano". */
+.frame[data-layout="predano"] { --right: var(--work-panel-width, clamp(336px,26vw,404px)); }
+@media (min-width:1051px) {
+  .frame[data-layout="predano"] .workspace,
+  .frame[data-layout="predano"][data-collapsed="true"] .workspace { grid-template-columns: minmax(0,1fr) var(--right); }
+  .frame[data-layout="predano"][data-focus="true"] .workspace { grid-template-columns: minmax(0,1fr); }
+}
+.frame[data-layout="predano"] .header { grid-template-columns: minmax(max-content,1fr) max-content minmax(max-content,1fr); }
+.frame[data-layout="predano"] .tabs { padding-left: 0; justify-content: center; }
+.frame[data-layout="predano"] .actions { justify-content: flex-end; }
+.place { margin-left: 22px; color: var(--subtle); font-size: .9rem; white-space: nowrap; }
+.frame[data-layout="predano"] .toolbar .desktop { display: none; }
+/* The rail's footer holds "Prikaz studenta" while the rail is a column; in the drawer layout the header keeps it. */
+@media (min-width:1051px) {
+  .frame[data-layout="predano"][data-preview="false"] .header .preview { display: none; }
+}
+.frame[data-layout="predano"] .panel > aside { min-height: 100%; }
+@media (max-width:1260px) { .place { display: none; } }
+@media (max-width:1050px) {
+  .frame[data-layout="predano"] .header { grid-template-columns: max-content 1fr max-content; column-gap: 18px; }
+  .frame[data-layout="predano"] .tabs { justify-content: flex-start; }
+  .frame[data-layout="predano"] .header .tabs > * svg { display: none; }
+}
+/* The tab already names the comments; keep the heading for screen readers only. */
+.frame[data-layout="predano"] [data-tool="comments"] section > div:first-child h2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* No cards in the submitted screen: the mentor sections, checks and the comment bank become
+   plain sections separated by a thin line. Fields and buttons keep their own look. */
+.frame[data-layout="predano"] .mentor { padding: 4px 0 0; }
+.frame[data-layout="predano"] .mentor :is(details, section),
+.frame[data-layout="predano"] .mentor div:has(> details) {
+  background: none; border: 0; border-radius: 0; box-shadow: none; margin-inline: 0; padding-inline: 0;
+}
+.frame[data-layout="predano"] .mentor :is(details, section):not(:last-child) { border-bottom: 1px solid var(--stripe); }
+.frame[data-layout="predano"] .sources :is(details, section, div:has(> details)) { background: none; border: 0; border-radius: 0; box-shadow: none; }
+/* The rows above the sheet read as lines of the reading bar, not boxes. */
+.frame[data-layout="predano"] .scroll > details:global(.banner) { background: none; border: 0; border-bottom: 1px solid var(--stripe); border-radius: 0; }
+.frame[data-layout="predano"] .ribbon > button { background: none; border: 0; border-bottom: 1px solid var(--stripe); border-radius: 0; padding-inline: 2px; }

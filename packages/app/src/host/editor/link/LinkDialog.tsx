@@ -2,6 +2,7 @@
 
 // ED-127: the address of a link on the selected text (the prototype's acLink prompt, as a dialog).
 // ED-OGL-4: the sample's sheet and field look, its "Tekst" field and, on a link, "Ukloni poveznicu".
+// 2.104: an empty "Tekst" takes the address, as in the sample.
 import { Dialog } from "@ductura/ui";
 import { useRef, useState } from "react";
 
@@ -23,8 +24,8 @@ export function LinkDialog({ initial, initialText, onSave, onRemove, onClose }: 
   const [text, setText] = useState(initialText);
   const [refused, setRefused] = useState(false);
   const first = useRef<HTMLInputElement>(null);
-  const ready = href.trim() !== "" && text.trim() !== "";
-  const save = () => { if (ready && !onSave(href, text)) setRefused(true); };
+  const ready = href.trim() !== "";
+  const save = () => { if (ready && !onSave(href, text.trim() === "" ? href.trim() : text)) setRefused(true); };
   const onEnter = (event: React.KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); save(); } };
   return (
     <Dialog open sheet title={linkHr.title} onClose={onClose} initialFocus={first} error={refused ? linkHr.invalid : undefined}>

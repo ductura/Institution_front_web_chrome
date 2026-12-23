@@ -44,7 +44,7 @@ async function skipGuide(page: Page) {
 /** Opens the "Mentor" tab by keyboard; on a phone first the panel's drawer. */
 async function openMentor(page: Page, width: number) {
   if (width <= 640) {
-    const drawer = page.getByRole("button", { name: "Bočni panel" });
+    const drawer = page.locator('[data-student-dock=""] [data-dock="mentor"]');
     await drawer.focus();
     await page.keyboard.press("Enter");
   }

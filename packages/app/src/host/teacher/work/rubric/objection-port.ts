@@ -2,8 +2,9 @@
 // (teacher.assessment-objections.get, teacher.assessment-objection-answer.post). An answer counts as recorded only when
 // the server's answer names this objection in the state asked for, with the text that was sent (B-6). The objection
 // carries no student name: the page joins it to the roster it already reads.
-import { objectionOf, validText, type Objection } from "../../../student/rubric/objection/model";
+import { objectionOf, validText, type Objection } from "../../../shared/objection/model";
 import type { Call } from "./port";
+import { writeOutcome } from "../../../shared/actions/write-outcome";
 
 export type TeacherObjection = Objection & { readonly documentId: string; readonly studentId: string; readonly answeredBy: string | null };
 
@@ -17,7 +18,7 @@ export type AnswerDraft =
 export type AnswerOutcome =
   | { readonly kind: "recorded"; readonly objection: TeacherObjection }
   | { readonly kind: "conflict" } | { readonly kind: "invalid" } | { readonly kind: "signedOut" }
-  | { readonly kind: "forbidden" } | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
+  | { readonly kind: "forbidden" } | { readonly kind: "notFound" } | { readonly kind: "unavailable" } | { readonly kind: "unconfirmed" };
 
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
 
@@ -71,13 +72,13 @@ export async function answerObjection(call: Call, assignmentId: string, objectio
       const o = teacherRow(r.body?.objection);
       const same = o !== null && o.id === objectionId && o.state === draft.outcome && o.answer === draft.text
         && (draft.outcome === "answered" || o.correctedPublicationId === draft.correctedPublicationId);
-      return same ? { kind: "recorded", objection: o } : { kind: "unavailable" };
+      return same ? { kind: "recorded", objection: o } : { kind: "unconfirmed" };
     }
     if (r.status === 409) return { kind: "conflict" };
     if (r.status === 400 || r.status === 413 || r.status === 415 || r.status === 422 || r.code === "client_rejected") return { kind: "invalid" };
-    return fail(r.status);
+    return writeOutcome(r).kind === "unconfirmed" ? { kind: "unconfirmed" } : fail(r.status);
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unconfirmed" };
   }
 }
 

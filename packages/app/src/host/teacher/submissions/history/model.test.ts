@@ -6,6 +6,7 @@ import { type HistoryCall, readSubmissionHistory, readWithdrawalSetting, saveWit
 import { ASSIGNMENT, FAKE_EVENTS, STUDENT, fakeHistoryServer } from "./fake-port";
 import { historyText } from "./messages.hr";
 import { eventText, eventTime, failureMessage, newestFirst, settingNote } from "./model";
+import { stubCall } from "../../../shared/api-call-stub";
 
 describe("submission history (WEB-1903, LOK-WEB-21)", () => {
   it("reads the server's own history vector for one student, keeping the server's order fields", async () => {
@@ -13,7 +14,7 @@ describe("submission history (WEB-1903, LOK-WEB-21)", () => {
       .find((v) => v.route === "teacher.submission-history.get" && v.name === "history");
     if (vector === undefined) throw new Error("vector missing");
     const asked: unknown[] = [];
-    const call: HistoryCall = async (_id, input) => { asked.push(input.params); return { ok: true, status: vector.response.status, body: vector.response.body }; };
+    const call = stubCall<HistoryCall>(async (_id, input) => { asked.push(input.params); return { ok: true, status: vector.response.status, body: vector.response.body }; });
     const { assignmentId, studentId } = vector.request.params as { assignmentId: string; studentId: string };
     const read = await readSubmissionHistory(call, assignmentId, studentId);
     expect(asked).toEqual([{ assignmentId, studentId }]);
@@ -50,7 +51,7 @@ describe("submission history (WEB-1903, LOK-WEB-21)", () => {
     delete noFlag.afterDeadline;
     expect(await readSubmissionHistory(fakeHistoryServer([noFlag]).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "nepoznato" });
     expect(await readSubmissionHistory(fakeHistoryServer().call, ASSIGNMENT, "nije-uuid")).toEqual({ kind: "greska", code: "not_found" });
-    const gone = async () => ({ ok: false as const, status: 401, code: "unauthorized" });
+    const gone = stubCall<HistoryCall>(async () => ({ ok: false, status: 401, code: "unauthorized" }));
     expect(await readSubmissionHistory(gone, ASSIGNMENT, STUDENT)).toEqual({ kind: "session-expired" });
     expect(failureMessage({ kind: "nepoznato" })).toBe(historyText.unavailable);
     expect(failureMessage({ kind: "greska", code: "not_found" })).toBe(historyText.notFound);
@@ -63,7 +64,7 @@ describe("withdrawal switch", () => {
     expect(await readWithdrawalSetting(server.call, ASSIGNMENT)).toEqual({ kind: "ready", enabled: true });
     expect(await saveWithdrawalSetting(server.call, ASSIGNMENT, false)).toEqual({ kind: "spremljeno", enabled: false });
     expect(server.enabled()).toBe(false);
-    const stale = async () => ({ ok: true as const, status: 200, body: { allowed: true, changedAt: null } });
+    const stale = stubCall<HistoryCall>(async () => ({ ok: true, status: 200, body: { allowed: true, changedAt: null } }));
     expect(await saveWithdrawalSetting(stale, ASSIGNMENT, false)).toEqual({ kind: "nepoznato" });
   });
 

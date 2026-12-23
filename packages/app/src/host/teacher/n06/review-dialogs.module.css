@@ -12,7 +12,7 @@
 :global(html[data-theme="light"]) .dialog {
   --bg: #eeede8; --panel: #faf9f6; --raised: #fffefa; --hover: #ebe9e1; --card: #fffefa;
   --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9;
-  --selection: #eee5d3; --gold: #805b20; --btn: #866523; --btn-text: #fff; --btn-hover: #765218;
+  --selection: #eee5d3; --gold: #805b20; --btn: var(--cta-fill, #866523); --btn-text: var(--cta-fill-ink, #fff); --btn-hover: var(--cta-fill-hover, #765218);
   --field: #f4f3ef; --ring: #996222; color-scheme: light;
 }
 .dialog[data-wide] { width: min(690px, 95vw); }
@@ -68,7 +68,7 @@
 .result mark { background: var(--btn); color: var(--btn-text); border-radius: 3px; padding: 0; }
 .empty { padding: 24px; text-align: center; }
 .empty svg { margin: auto; color: var(--gold); }
-.empty h3 { font: 500 1.5rem/1.2 "Ductura Display",serif; margin: 8px 0 12px; }
+.empty h3 { font: 500 1.5rem/1.2 var(--ff-heading, "Ductura Display", serif); margin: 8px 0 12px; }
 .task { --spot: #e4bf79; border: 1px solid var(--line2); margin: 10px 0; padding: 13px 15px; background: var(--card); border-radius: 11px; }
 .task .row { flex-wrap: wrap; gap: 6px; }
 .task[data-kind=sugg] { --spot: #92bbef; }

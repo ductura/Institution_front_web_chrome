@@ -7,7 +7,7 @@
 // invented proposals with source and SHA-256, confirms one and rejects the other (through the dialog); axe on the card.
 import { expect, test } from '@playwright/test';
 
-import { proposalMessages as t } from '../../packages/app/src/host/admin/faculty-exam-terms/messages.hr';
+import { proposalMessages as t } from '../../packages/app/src/host/institution/faculty-exam-terms/messages.hr';
 import { axe } from '../support/axe.js';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, expectDemoSession, signInThroughPreloader } from './student';
@@ -49,6 +49,9 @@ test('NF-A-PRIJEDLOZI-ROKOVA-WEB: administrator potvrđuje jedan prijedlog roka,
   await axe(page);
 
   await card.getByRole('button', { name: t.confirmAria(keep) }).click();
+  await expect(page.getByRole('dialog', { name: t.confirmTitle })).toBeVisible();
+  expect(decisions).toHaveLength(0);
+  await page.getByRole('button', { name: t.confirmConfirm, exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: t.confirmed(keep) })).toBeVisible();
   await expect(card.getByText(keep, { exact: true })).toHaveCount(0);
 

@@ -42,10 +42,10 @@ describe("MI-POSTAVKE: rows of a level", () => {
   });
 
   it("holds back the e-mail notifications (P-17) and the keys nothing reads yet, and keeps the rest", () => {
-    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy)\.|messages\.(notify|read_receipts|enter_sends)$|view\.page_size$)/;
+    const held = /^(notifications\.(email|push|quiet)(\.|$)|(display|a11y|editor|sound|privacy|operator)\.|messages\.(notify|read_receipts|enter_sends)$|view\.page_size$)/;
     const all = rowsOf(catalogue, "personal", OWN() as LevelValues);
     const shown = shownRows(all).map((row) => row.key);
-    for (const prefix of ["notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "messages.notify", "messages.read_receipts", "messages.enter_sends", "view.page_size", "teacher."]) {
+    for (const prefix of ["notifications.email.", "notifications.push.", "notifications.quiet.", "display.", "a11y.", "editor.", "sound.", "privacy.", "operator.", "messages.notify", "messages.read_receipts", "messages.enter_sends", "view.page_size", "teacher."]) {
       expect(all.some((row) => row.key.startsWith(prefix)), prefix).toBe(true);
     }
     expect(shown.filter((key) => held.test(key))).toEqual([]);
@@ -53,7 +53,7 @@ describe("MI-POSTAVKE: rows of a level", () => {
     // A teacher's own keys stand in the profile's settings; every other key that is not held stays.
     expect(shown.filter((key) => key.startsWith("teacher."))).toEqual([]);
     expect(shown).toHaveLength(all.filter((row) => !held.test(row.key) && !row.key.startsWith("teacher.")).length);
-    // The server takes the request limits from its environment, so the idle limit is the one network key shown.
+    // The request limits are applied by the server but stay hidden by decision, so the idle limit is the one network key shown.
     const network = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
     expect(network.length).toBeGreaterThan(1);
     expect(shownRows(network).map((row) => row.key)).toEqual(["network.session_idle_minutes"]);

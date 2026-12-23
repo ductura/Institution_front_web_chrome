@@ -72,6 +72,9 @@ jobs:
       baselines: ${{ steps.green.outputs.baselines }}
       sistem: ${{ steps.green.outputs.sistem }}
       build: ${{ steps.green.outputs.build }}
+      contract-drift: ${{ steps.green.outputs.contract-drift }}
+      # Not a job: how contract-drift treats a break (ARH-G1).
+      contract-strict: ${{ steps.paths.outputs.contract-strict }}
     steps:
       # Depth 2 is enough: on a pull request HEAD is the merge commit and the
       # base sha is its first parent. If the base moved after the merge commit
@@ -95,34 +98,45 @@ jobs:
           # typecheck, lints and unit tests. ci-ok fails on every draft, so what is
           # off here can never pass as checked.
           # `build` is the job of its own that builds the host: on when app or sistem is.
+          # `contract-strict` is the mode of contract-drift: only the path rule below
+          # turns it off, so whatever ends earlier (no list of files) stays strict.
+          strict=true
           emit() {
-            local t="$1" c="$2" u="$3" a="$4" b="$5" s="$6" p="$3" bld=false
+            local t="$1" c="$2" u="$3" a="$4" b="$5" s="$6" d="$7" p="$3" bld=false
             if [ "$EVENT" = "pull_request" ] && [ "${DRAFT:-}" = "true" ]; then
               echo "changes: draft pull request, only the quick checks run"
-              t=false a=false b=false s=false p=false
+              t=false a=false b=false s=false p=false d=false
             fi
             if [ "$a" = true ] || [ "$s" = true ]; then bld=true; fi
-            printf 'test=%s\nclient=%s\nui=%s\npreglednik=%s\napp=%s\napp-build=%s\nbaselines=%s\nsistem=%s\nbuild=%s\n' "$t" "$c" "$u" "$p" "$a" "$a" "$b" "$s" "$bld" | tee -a "$GITHUB_OUTPUT"
+            printf 'test=%s\nclient=%s\nui=%s\npreglednik=%s\napp=%s\napp-build=%s\nbaselines=%s\nsistem=%s\nbuild=%s\ncontract-drift=%s\ncontract-strict=%s\n' "$t" "$c" "$u" "$p" "$a" "$a" "$b" "$s" "$bld" "$d" "$strict" | tee -a "$GITHUB_OUTPUT"
           }
-          all() { b=true; [ "$EVENT" != "pull_request" ] || b=false; echo "changes: running every job ($1)"; emit true true true true "$b" true; exit 0; }
+          all() { b=true; [ "$EVENT" != "pull_request" ] || b=false; echo "changes: running every job ($1)"; emit true true true true "$b" true true; exit 0; }
           [ "$EVENT" = "pull_request" ] || all "not a pull request"
           [ -n "$BASE" ] || all "no base sha"
           # If the base moved after the merge commit was made, the base sha is
           # not in this depth-2 checkout and the diff fails. HEAD is then still
           # the merge commit, and its first parent is the base it was made on:
           # that diff is exactly this change. Anything else runs every job.
-          if ! files="$(git diff --name-only "$BASE" HEAD 2>/dev/null)"; then
+          # -z gives every name as it is, without quotes; a line break inside a name becomes "?".
+          names() { git diff --no-renames --name-only -z "$@" | tr '\n\0' '?\n'; }
+          if ! files="$(names "$BASE" HEAD 2>/dev/null)"; then
             [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ] || all "diff failed"
-            files="$(git diff --name-only HEAD^1 HEAD)" || all "diff failed"
+            files="$(names HEAD^1 HEAD)" || all "diff failed"
             echo "changes: base sha not in the checkout, diffing the merge commit's first parent"
           fi
           [ -n "$files" ] || all "empty diff"
+          hit() { if grep -Eq "$1" <<< "$files"; then echo true; else echo false; fi; }
+          # The contract (extract, generated types and vectors, the client) and the check itself.
+          # ci-ok and vec-zeleno decide whether that check counts, so they belong here too. --no-renames above lists a file moved away from here as well.
+          strict="$(hit '^(src/client/|scripts/(server-contract-diff|schema-accepts|replay-contracts|ci/contract-drift|ci/vec-zeleno)\.mjs$|test/unit/(server-contract-diff|contract-drift|ci-ok|vec-zeleno)\.test\.js$|\.github/workflows/ci\.yml$)')"
+          case "${HEAD_REF:-}" in vlak/*|claude/arh-vlak-*) strict=true ;; esac
           # Root files, .github/, the lockfiles and the workspace file.
           # Root markdown files are documentation: they need no job.
-          if grep -Ev '^[^/]+\.md$' <<< "$files" | grep -Eq '^([^/]+|\.github/.*)$'; then all "root file or .github/"; fi
-          hit() { if grep -Eq "$1" <<< "$files"; then echo true; else echo false; fi; }
-          t=false
-          if grep -Ev '^src/client/' <<< "$files" | grep -Eq '^(src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)'; then t=true; fi
+          # No pipe into grep -q: it stops reading at the first hit, and pipefail then turns a hit in a long list into a miss.
+          if grep -Eq '^([^/]+|\.github/.*)$' <<< "$(grep -Ev '^[^/]+\.md$' <<< "$files")"; then all "root file or .github/"; fi
+          # The root e2e fixtures render packages/app components with the client in
+          # src/client, on the Vite server of catalog/, so those paths need `test`.
+          t="$(hit '^(packages/|catalog/|src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)')"
           c="$(hit '^(src/client/|packages/editor-core/)')"
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
           a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
@@ -138,7 +152,9 @@ jobs:
           # skipped sistem on it left the base red (train #1166). head_ref is
           # passed through env, never interpolated into this script.
           case "${HEAD_REF:-}" in vlak/*) s=true ;; esac
-          emit "$t" "$c" "$u" "$a" "$b" "$s"
+          # scripts/server-contract-diff.mjs reads the extract and the code in src/ and packages/.
+          d="$(hit '^(src/|packages/)')"; if [ "$t" = true ]; then d=true; fi
+          emit "$t" "$c" "$u" "$a" "$b" "$s" "$d"
           # changes:end
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
@@ -319,6 +335,11 @@ jobs:
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
+          # Fixture suites on a loopback Vite server; without these they are skipped.
+          DUCTURA_VAL5_FIXTURE: '1'
+          DUCTURA_PREDAJE_FIXTURE: '1'
+          DUCTURA_ETAPE_VERZIJE_FIXTURE: '1'
+          DUCTURA_ETAPE_OBLAK_FIXTURE: '1'
         run: pnpm run test:functional
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -637,6 +658,12 @@ jobs:
       - name: Axe tests of the catalogue (light shell)
         if: always() && matrix.part == 'axe'
         run: pnpm --filter @ductura/catalog run test:visual --grep "$AXE_LIGHT"
+      # The root chain `test` does not run in CI (the unit legs leave the
+      # workspace root out), so this browser suite of packages/app has its own
+      # step here: this part has the browser and runs on every change of packages/.
+      - name: Browser tests of the teacher direct-edit area (behaviour and axe)
+        if: always() && matrix.part == 'axe'
+        run: pnpm run test:direct-edit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -875,18 +902,27 @@ jobs:
 
   # ARH-G1: the web's contract extract (src/client/migration-contracts.generated.json)
   # and the operation ids its code names, against openapi/v1.json of
-  # Institution_server main (scripts/server-contract-diff.mjs). Advisory for
-  # now: outside ci-ok and continue-on-error, so a server that moves first
-  # cannot turn main red; it is listed in ADVISORY in test/unit/ci-ok.test.js.
-  # It runs when changes says client or test (a change to src/), and on every
-  # push, schedule and run by hand, which catches the server moving. Node from
-  # the runner image, no install and no token: the spec is a public file.
+  # Institution_server main (scripts/server-contract-diff.mjs). ci-ok needs it.
+  # It fails only when an operation the web's code names can no longer be
+  # exchanged: the server lacks or moved it, refuses what the web may send, or
+  # sends what the web's closed schemas refuse (a new response field too). New
+  # server routes, new optional request fields and operations no code names are
+  # only printed. The fix is to refresh those operations in the extract.
+  # It runs when a change touches src/, packages/ or what the job test covers
+  # (the scripts too), and on every push, schedule and run by hand.
+  # The server moves without this repository, so an unrelated pull request is
+  # not stopped by it: a break fails the job on a push, a schedule, a run by
+  # hand, a train (vlak/* or claude/arh-vlak-*) and a pull request that touches
+  # the contract or this check, and is a warning on any other (contract-strict of the job changes;
+  # anything but a literal "false" is strict). deploy-staging.yml needs a green
+  # ci-ok of main, so a break on main stops a deploy too. An earlier green run
+  # on the same tree never switches it off (vec-zeleno.mjs). Node from the
+  # runner image, no install and no token: the spec is a public file.
   contract-drift:
     needs: changes
-    if: ${{ needs.changes.outputs.client == 'true' || needs.changes.outputs.test == 'true' }}
+    if: ${{ needs.changes.outputs.contract-drift == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     permissions:
       contents: read
     steps:
@@ -894,12 +930,10 @@ jobs:
         with: { persist-credentials: false }
       - name: Contract extract matches the server
         shell: bash
+        env:
+          MODE: ${{ needs.changes.outputs.contract-strict == 'false' && 'warn' || 'strict' }}
         run: |
-          set -euo pipefail
-          dir="$(mktemp -d)"
-          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
-            -o "$dir/v1.json" https://raw.githubusercontent.com/ductura/Institution_server/main/openapi/v1.json
-          node scripts/server-contract-diff.mjs "$dir/v1.json"
+          node scripts/ci/contract-drift.mjs
 
   # The one required status (DAN-885): green only when every job above
   # succeeded; failure, cancelled, skipped or a missing result fails it.
@@ -907,7 +941,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, build, test, ui, preglednik, app, sistem]
+    needs: [changes, build, test, ui, preglednik, app, sistem, contract-drift]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -3,10 +3,10 @@
 // version; one refresh reads the declaration once for both, so both show the same version and
 // neither writes on a version the other has already replaced (no 409 between them).
 //
-// F4-PRE-R02: the step reads the student's Asistent conversations and attaches them on declaration-v2
-// (Institution_server#890). The extract has student.declaration-second.*, so every read and write of the
-// step goes through v2, and each write keeps the attachments the server holds (the v1 draft builder sends
-// none). Only a client that rejects v2 without a request (client_rejected) falls back to v1 and offers no
+// F4-PRE-R02: the step reads the student's Asistent conversations and attaches them on declaration-v3
+// (Institution_server#890). The extract has student.declaration-third.*, so every read and write of the
+// step goes through v3, and each write keeps the attachments the server holds (the v1 draft builder sends
+// none). Only a client that rejects v3 without a request (client_rejected) falls back to v1 and offers no
 // attaching.
 import { createApi, type ApiOperationId, type Input } from "../../../../../../../src/client/api.ts";
 import { secondCall } from "./second-call";
@@ -18,6 +18,7 @@ import {
   createDeclarationPort, createDeclarationSession, declarationGateFrom, STUDENT_GET, STUDENT_PUT, writeDraft, type ConfirmResult, type StudentDeclarationRead,
 } from "../../../../../../../src/client/declaration.ts";
 import { createStatementPort, type StatementPort, type StatementRead } from "../../../../../../../src/client/statement.ts";
+import { writeOutcome } from "../../../shared/actions/write-outcome";
 import { statementMessages } from "../../statement/messages.hr";
 import { dateOf } from "../submit/model";
 import { declarationStepText as t } from "./messages.hr";
@@ -41,14 +42,17 @@ export type StepRead =
     };
 
 /**
- * How a confirmation ended. `technical`: the server could not be reached or failed (0, 5xx, or
- * nothing read to write on); `refused`: the server answered and did not accept it. Neither opens
- * "Dalje": only a confirmation the server holds does.
+ * How a confirmation ended. `technical`: nothing was sent (nothing read to write on, or the client
+ * rejected the body); `refused`: the server answered and did not accept it; `unconfirmed`: it was sent
+ * and no usable answer came back, so the server may hold it. None of them opens "Dalje": only a
+ * confirmation the server holds does.
  */
-export type ConfirmOutcome = "saved" | "conflict" | "stale" | "signedOut" | "refused" | "technical";
+export type ConfirmOutcome = "saved" | "conflict" | "stale" | "signedOut" | "refused" | "technical" | "unconfirmed";
 
 /** F4-PRE-R02: how attaching or taking off one conversation ended. */
 export type AttachOutcome = "saved" | "conflict" | "stale" | "signedOut" | "unavailable";
+/** The same, told apart when the change was sent and no answer says whether it was written. */
+export type AttachChange = AttachOutcome | "unconfirmed";
 
 export type StepPorts = {
   /** StudentStatement's port: its writes go on the version the step read. */
@@ -59,29 +63,34 @@ export type StepPorts = {
   chat?(conversationId: string): Promise<readonly ChatEntry[] | null>;
   /** F4-PRE-R02: attach (`true`) or take off one conversation, on the version the step read. */
   attach?(assignmentId: string, conversationId: string, on: boolean): Promise<AttachOutcome>;
+  /** The same write for the step, which also says when it is not known whether it was written. */
+  attachChange?(assignmentId: string, conversationId: string, on: boolean): Promise<AttachChange>;
 };
 
-const TECHNICAL = (status: number | null) => status === null || status === 0 || status >= 500;
+/** How the last PUT was answered; null when none was sent. */
+type PutAnswer = { readonly ok: boolean; readonly status: number; readonly code: string };
+/** A PUT on its way: until it is answered nobody knows whether the server wrote it. */
+const NO_ANSWER: PutAnswer = { ok: false, status: 0, code: "unexpected" };
 
 type Answer = { readonly ok: boolean; readonly status?: number; readonly code?: string; readonly body?: Parameters<typeof declarationGateFrom>[0] };
 type StepInput = { readonly params: { readonly assignmentId: string }; readonly query?: undefined; readonly body?: unknown };
 
-
 /** The step's ports over `call` (createApi by default). */
 export function createStepPorts(call: Call = createApi()): StepPorts {
-  // The v2 operations go through the narrow SecondCall shape of declaration-attachments.
+  // The v3 operations go through the narrow SecondCall shape of declaration-attachments.
   const second = secondCall(call);
-  // Whether the client knows declaration-v2: unknown until the first read tries it. Since WEB-IZJAVA-V2
+  // Whether the client knows declaration-v3: unknown until the first read tries it. Since WEB-IZJAVA-V2
   // the extract has it, so `unsupported` is only a stale extract: the step then says unavailable.
   let onSecond: boolean | null = null;
-  // The refs the server holds, by assignment, from the last v2 answer.
+  // The refs the server holds, by assignment, from the last v3 answer.
   const refs = new Map<string, readonly ConversationRef[]>();
   // The refs the next write sends instead of the held ones (attaching), and only that write.
   let pending: readonly ConversationRef[] | null = null;
   // The GET of the refresh that is running: both halves get this one answer.
   let held: Promise<Answer> | null = null;
-  // The status of the confirming PUT (confirm: true). The port sends at most one at a time.
-  let confirmStatus: number | null = null;
+  // The answers of the confirming PUT (confirm: true) and of the attaching one. At most one of each at a time.
+  let confirmPut: PutAnswer | null = null;
+  let attachPut: PutAnswer | null = null;
 
   async function getDeclaration(assignmentId: string): Promise<Answer> {
     if (onSecond !== false) {
@@ -96,7 +105,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
       }
       onSecond = false;
     }
-    // A stale extract without declaration-v2: nothing is sent, the step says it cannot read.
+    // A stale extract without declaration-v3: nothing is sent, the step says it cannot read.
     return { ok: false, status: 0, code: "unsupported" };
   }
 
@@ -105,7 +114,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     const assignmentId = input.params.assignmentId;
     const body = input.body as { readonly ai: Record<string, unknown> };
     const attachments = pending ?? refs.get(assignmentId) ?? [];
-    const answer = await second("student.declaration-second.put", { ...input, query: undefined, body: { ...body, ai: { ...body.ai, attachments } } });
+    const answer = await second("student.declaration-third.put", { ...input, query: undefined, body: { ...body, ai: { ...body.ai, attachments } } });
     if (answer.ok) refs.set(assignmentId, attachments);
     return answer as Answer;
   }
@@ -113,17 +122,19 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
   const shared = (async (op: ApiOperationId, input: Input<ApiOperationId>) => {
     if (op === STUDENT_GET) return held ?? getDeclaration((input as StepInput).params.assignmentId);
     if (op !== STUDENT_PUT) return call(op, input);
-    if ((input.body as { confirm?: boolean } | undefined)?.confirm !== true) return put(input as StepInput);
-    confirmStatus = 0;
+    const confirming = (input.body as { confirm?: boolean } | undefined)?.confirm === true;
+    if (!confirming && pending === null) return put(input as StepInput);
+    const note = (answer: PutAnswer) => { if (confirming) confirmPut = answer; else attachPut = answer; };
+    if (onSecond === true) note(NO_ANSWER);
     const result = await put(input as StepInput);
-    confirmStatus = result.ok ? 200 : result.status ?? 0;
+    if (onSecond === true) note({ ok: result.ok, status: result.status ?? 0, code: result.code ?? "" });
     return result;
-  }) as unknown as Call;
+  }) as Call;
   const session = createDeclarationSession();
   const declaration = createDeclarationPort(shared, { session });
   const statement = createStatementPort(shared, { session });
 
-  return {
+  const ports: StepPorts = {
     statement,
 
     async read(assignmentId) {
@@ -145,9 +156,9 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     },
 
     async confirm(assignmentId) {
-      confirmStatus = null;
+      confirmPut = null;
       const result = await declaration.confirm(assignmentId, []);
-      return outcomeOf(result, confirmStatus);
+      return outcomeOf(result, confirmPut);
     },
 
     async chat(conversationId) {
@@ -158,32 +169,43 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
     },
 
     async attach(assignmentId, conversationId, on) {
-      if (onSecond !== true) return "unavailable";
-      let ref: ConversationRef | null = null;
-      if (on) {
-        const messages = await readConversationMessages(call, conversationId);
-        ref = messages === null ? null : await conversationRef(conversationId, messages);
-        if (ref === null) return "unavailable";
-      }
-      pending = withRef(refs.get(assignmentId) ?? [], conversationId, ref);
-      try {
-        const write = await writeDraft(shared, session, assignmentId, {});
-        switch (write.kind) {
-          case "saved": return "saved";
-          case "conflict":
-          case "signedOut":
-            return write.kind;
-          case "refused": return write.code === "attachment_stale" ? "stale" : "unavailable";
-          default: return "unavailable";
-        }
-      } finally {
-        pending = null;
-      }
+      const outcome = await attachChange(assignmentId, conversationId, on);
+      return outcome === "unconfirmed" ? "unavailable" : outcome;
     },
+    attachChange,
   };
+  return ports;
+
+  async function attachChange(assignmentId: string, conversationId: string, on: boolean): Promise<AttachChange> {
+    if (onSecond !== true) return "unavailable";
+    let ref: ConversationRef | null = null;
+    if (on) {
+      const messages = await readConversationMessages(call, conversationId);
+      ref = messages === null ? null : await conversationRef(conversationId, messages);
+      if (ref === null) return "unavailable";
+    }
+    pending = withRef(refs.get(assignmentId) ?? [], conversationId, ref);
+    attachPut = null;
+    try {
+      const write = await writeDraft(shared, session, assignmentId, {});
+      switch (write.kind) {
+        case "saved": return "saved";
+        case "conflict":
+        case "signedOut":
+          return write.kind;
+        case "refused": return write.code === "attachment_stale" ? "stale" : "unavailable";
+        default: return neverAnswered(attachPut) ? "unconfirmed" : "unavailable";
+      }
+    } finally {
+      pending = null;
+    }
+  }
 }
 
-export function outcomeOf(result: ConfirmResult, putStatus: number | null): ConfirmOutcome {
+/** Sent, and no answer says whether it was written. */
+const neverAnswered = (put: PutAnswer | null) => put !== null && writeOutcome(put).kind === "unconfirmed";
+
+export function outcomeOf(result: ConfirmResult, put: PutAnswer | null): ConfirmOutcome {
   switch (result.kind) {
     case "confirmed": return "saved";
     case "conflict":
@@ -191,7 +213,8 @@ export function outcomeOf(result: ConfirmResult, putStatus: number | null): Conf
     case "signedOut":
       return result.kind;
     case "unavailable":
-      return TECHNICAL(putStatus) ? "technical" : "refused";
+      if (neverAnswered(put)) return "unconfirmed";
+      return put === null || put.status === 0 ? "technical" : "refused";
   }
 }
 

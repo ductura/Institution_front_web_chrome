@@ -3,7 +3,10 @@
 //   notifications.institution-announcements.post -> 200 { announcementId, recipientCount, emailSentCount, createdAt }
 // The extract has no preview of recipients and no list of what was sent (the list route is the recipient's inbox),
 // so the page counts recipients only from what the server answers after sending and lists what this session sent.
-import { createApi, type ApiOptions, type ApiResult, type Input } from "@/client/api";
+import { createApi, type ApiOptions, type Input } from "@/client/api";
+
+import { settleWrite } from "../../shared/actions/write-outcome";
+import { invalidInput } from "../reads";
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 4000;
@@ -55,6 +58,8 @@ export type Sent = {
   readonly announcementId: string;
   readonly recipientCount: number;
   readonly emailSentCount: number;
+  /** The server does not know how many e-mails went out; `emailSentCount` is then 0 and says nothing. */
+  readonly emailCountUnknown?: true;
   readonly createdAt: string;
 };
 
@@ -68,19 +73,15 @@ export type SendOutcome =
 /** Sends one notice, once. An answer that does not prove the outcome is "unknown": the page never sends again by itself. */
 export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}): Promise<SendOutcome> {
   if (draftProblems(draft).length > 0) return { kind: "invalid" };
-  let result: ApiResult<"notifications.institution-announcements.post">;
-  try {
-    result = await createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: wireBody(draft) });
-  } catch {
-    return { kind: "unknown" };
+  const outcome = await settleWrite(() => createApi(options)("notifications.institution-announcements.post", { params: undefined, query: undefined, body: wireBody(draft) }));
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  if (outcome.kind === "done") {
+    const { announcementId, recipientCount, emailSentCount, emailCountUnknown, createdAt } = outcome.result.body;
+    return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, ...(emailCountUnknown ? { emailCountUnknown } : {}), createdAt } };
   }
-  if (result.ok) {
-    const { announcementId, recipientCount, emailSentCount, createdAt } = result.body;
-    return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, createdAt } };
-  }
-  if (result.status === 401) return { kind: "signedOut" };
-  if (result.status === 403) return { kind: "denied" };
-  return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid" } : { kind: "unknown" };
+  if (outcome.status === 401) return { kind: "signedOut" };
+  if (outcome.status === 403) return { kind: "denied" };
+  return invalidInput(outcome.status) ? { kind: "invalid" } : { kind: "unknown" };
 }
 
 /** One row of "sent in this session": the server keeps no list of the administrator's sent notices. */

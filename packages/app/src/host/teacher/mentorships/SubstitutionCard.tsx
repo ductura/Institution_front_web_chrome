@@ -4,8 +4,9 @@
 // confirms), sees the state of each proposal and may end one; a teacher who substitutes sees the works held in a substitution
 // with the period marked. Each read is its own: its failure says "unavailable" and never hides the rest of the page.
 import { useEffect, useState } from "react";
-import { Button, Card, Select, Tag, TextField } from "@ductura/ui";
+import { Button, Card, Dialog, Select, Tag, TextField } from "@ductura/ui";
 
+import { useFocusAfterWrite } from "../../shared/actions/focus-after-write";
 import { substitutionText as t } from "./messages.hr";
 import {
   asMentor, asSubstitute, canEnd, endSubstitution, fullName, periodBody, periodText, proposeSubstitution, readSubstitutions,
@@ -35,7 +36,10 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  /** The confirmed substitution whose end waits for the mentor's confirmation. */
+  const [ending, setEnding] = useState<Substitution | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const focus = useFocusAfterWrite<HTMLParagraphElement>(read);
   const [field, setField] = useState<Partial<Record<"mentorship" | "substitute" | "period", string>>>({});
 
   useEffect(() => {
@@ -74,15 +78,23 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
     if (outcome.kind !== "invalid") setAttempt((n) => n + 1);
   }
 
+  /** A proposal nobody has confirmed can simply be sent again; a confirmed substitution also takes the work from a colleague. */
+  function askToEnd(item: Substitution) {
+    if (item.status === "pending") void end(item);
+    else setEnding(item);
+  }
+
   async function end(item: Substitution) {
     if (busy !== null) return;
     setNote(null);
     setBusy(item.substitutionId);
     const outcome = await endSubstitution(call(), item.substitutionId);
     setBusy(null);
+    setEnding(null);
     if (outcome.kind === "signedOut") { onSignedOut?.(); return; }
     setNote(outcome.kind === "ended" ? { tone: "status", text: t.mine.ended }
       : { tone: "alert", text: outcome.kind === "over" ? t.mine.endOver : outcome.kind === "notFound" ? t.mine.endNotFound : t.mine.endUnknown });
+    focus.answered();
     setAttempt((n) => n + 1);
   }
 
@@ -115,7 +127,7 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
                       <>
                         {" "}
                         <Button tone="quiet" busy={busy === item.substitutionId} disabled={busy !== null && busy !== item.substitutionId}
-                          aria-label={t.mine.endFor(student)} onClick={() => void end(item)}>
+                          aria-label={t.mine.endFor(student)} onClick={() => askToEnd(item)}>
                           {busy === item.substitutionId ? t.mine.ending : t.mine.end}
                         </Button>
                       </>
@@ -143,6 +155,14 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
           )}
         </>
       )}
+      <Dialog open={ending !== null} title={t.mine.endTitle} onClose={() => setEnding(null)} dismissible={busy === null}
+        actions={<>
+          <Button tone="quiet" disabled={busy !== null} onClick={() => setEnding(null)}>{t.mine.endCancel}</Button>
+          <Button busy={busy !== null} onClick={() => { if (ending !== null) void end(ending); }}>{busy !== null ? t.mine.ending : t.mine.end}</Button>
+        </>}>
+        {ending !== null && <p>{t.mine.endBody(nameOfMentorship(ending.mentorshipId), fullName(ending.substituteName) ?? t.mine.unnamedTeacher)}</p>}
+        <p>{t.mine.endAgain}</p>
+      </Dialog>
       <h3>{t.propose.title}</h3>
       {mentorships.length === 0 ? <p>{t.propose.noMentorships}</p> : (
         <div data-testid="substitution-form">
@@ -158,7 +178,7 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
           </Button></p>
         </div>
       )}
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
+      {note !== null && (note.tone === "alert" ? <p ref={focus.ref} tabIndex={-1} role="alert">{note.text}</p> : <p ref={focus.ref} tabIndex={-1} role="status">{note.text}</p>)}
     </Card>
   );
 }

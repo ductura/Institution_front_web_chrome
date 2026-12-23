@@ -212,7 +212,7 @@ function KindWorkReview({ documentId, shown, workHref, current }: { documentId: 
   return <>
     <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />
     <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={call} submission={submission} />
-    <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} />
+    <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} submission={submission} />
   </>;
 }
 
@@ -380,7 +380,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
-                documentId={documentId} call={rubricCall} current={current} />
+                documentId={documentId} call={rubricCall} current={current} submission={submission} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
               <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold></div>

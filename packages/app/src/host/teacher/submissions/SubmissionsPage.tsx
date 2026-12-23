@@ -25,32 +25,29 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useAssignmentNames } from "./names";
 import GradingSwitch from "../anonymous-grading/GradingSwitch";
 import { OFFER_ENABLE } from "../anonymous-grading/offer";
-import type { TeacherCall } from "../../../../../../src/client/teacher-reads.ts";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
-import type { ObjavaCall } from "./objava/contract";
 import { objavaPort } from "./objava/port";
 import styles from "./submissions.module.css";
 
 export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
   const signIn = useCallback(() => goToSignIn(signInReturn(base, assignmentId)), [base, assignmentId]);
-  // The casts as in the other host pages (Merlin, N-01): createApi is generic over every operation id,
-  // each call type names only the operations its module reads; the client checks each answer against the contract.
+  // One client for every port: each call type names only the operations its module reads, and createApi fits each as it is.
   const call = useMemo(() => createApi(), []);
-  const port = useMemo(() => clientSubmissionsPort(call as unknown as SubmissionsCall, signIn), [call, signIn]);
-  const history = useMemo(() => clientHistoryCall(call as unknown as HistoryTransport), [call]);
-  const skupno = useMemo(() => skupnoPort(call as unknown as SkupnoCall, signIn), [call, signIn]);
-  const objava = useMemo(() => objavaPort(call as unknown as ObjavaCall, signIn), [call, signIn]);
+  const port = useMemo(() => clientSubmissionsPort(call, signIn), [call, signIn]);
+  const history = useMemo(() => clientHistoryCall(call), [call]);
+  const skupno = useMemo(() => skupnoPort(call, signIn), [call, signIn]);
+  const objava = useMemo(() => objavaPort(call, signIn), [call, signIn]);
   // ARH-S8c: hiding or showing the names changes the ids of the works, so every list is read again from the start.
   const [reload, setReload] = useState(0);
-  const { names, hidden } = useAssignmentNames(call as unknown as TeacherCall, assignmentId, signIn, reload);
+  const { names, hidden } = useAssignmentNames(call, assignmentId, signIn, reload);
   const [seenHidden, setSeenHidden] = useState<string | null>(null);
   if (hidden && seenHidden !== assignmentId) setSeenHidden(assignmentId);
   const changed = useCallback(() => setReload((n) => n + 1), []);
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
-  const grade = useGradeRead(call as unknown as GradeCall, assignmentId, signIn);
+  const grade = useGradeRead(call, assignmentId, signIn);
   const practice = gradeSlot(grade.read) === "practice";
   return (
     <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
@@ -61,7 +58,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
       <TeacherSubmissions key={`predaje-${reload}`} port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} />
       {!practice && (
         <GradeGate read={grade.read} onRetry={grade.retry}>
-          <BulkDownload key={`zip-${reload}`} namesHidden={hidden} call={call as unknown as BulkCall} assignmentId={assignmentId} onSignedOut={signIn}>
+          <BulkDownload key={`zip-${reload}`} namesHidden={hidden} call={call} assignmentId={assignmentId} onSignedOut={signIn}>
             {/* NF-N-IZVOZ-WEB: the status of every student of this assignment as CSV or Excel, with the personal-data note. */}
             <div className={styles.status}>
               <ExportActions scope="assignment" id={assignmentId} label={text.pageTitle} noteId="predaje-izvoz-napomena" />

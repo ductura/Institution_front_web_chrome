@@ -99,12 +99,14 @@ const GLYPHS: Readonly<Record<string, string>> = {
   Library: "<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>",
   PenLine: "<path d=\"M13 21h8\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/>",
   Circle: "<circle cx=\"12\" cy=\"12\" r=\"10\"/>",
+  CirclePlay: "<path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>",
 };
 
 /** Our command id -> Lucide name, by the sample's own command it answers. */
 const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   rules: "GraduationCap",
   history: "History",
+  replay: "CirclePlay",
   compare: "Columns2",
   "tab:review": "ListChecks",
   focus: "Maximize",
@@ -205,7 +207,6 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   copy: "Stavi tekst rada u međuspremnik",
   outline: "Struktura",
   chapter: "Novo poglavlje",
-  stash: "Spremi isječak",
   dictate: "Diktiranje",
   cite: "Navod",
   newSource: "Novi izvor",
@@ -231,10 +232,14 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   toFootnote: "Odabir u fusnotu",
 };
 
-export const sampleTitle = (id: string, fallback: string): string => COMMAND_TITLE[id] ?? fallback;
+/** ED-OGL-15: the name of the focus command while focus mode is on, as the tool row's button names it (workspace.js:99). */
+export const FOCUS_EXIT_TITLE = "Izađi iz fokusa";
+
+export const sampleTitle = (id: string, fallback: string): string =>
+  (id === "focus" && fallback === FOCUS_EXIT_TITLE ? fallback : COMMAND_TITLE[id]) ?? fallback;
 
 /** Inner SVG markup of a command's glyph (headings and sources by prefix); the sample's plain circle when none fits. */
-/** ED-SVI-ALATI: the "Alatna traka" group's entries (bar:<toolbar id>) wear the bar tool's own icon. */
+/** ED-SVI-ALATI: the tool row's own entries (bar:<toolbar id>, bar-entries.ts) wear the bar tool's own icon. */
 const BAR_GLYPH: Readonly<Record<string, string>> = {
   sub: "Subscript", sup: "Superscript", clean: "RemoveFormatting", numberedList: "ListOrdered", bulletList: "List",
   underline: "Underline", strike: "Strikethrough", quote: "Quote", bold: "Bold", italic: "Italic", undo: "Undo2", redo: "Redo2",

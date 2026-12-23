@@ -88,7 +88,7 @@ function Compose({ port, onSent, onSignedOut }: { port: Port; onSent: (row: Sent
     setConfirming(false);
     if (out.kind === "sent") {
       onSent({ ...out.sent, audience, title: title.trim() });
-      setAnswer({ tone: "sent", text: `${t.sentTitle}. ${t.sentCount(out.sent.recipientCount)} ${t.sentEmail(out.sent.emailSentCount)}` });
+      setAnswer({ tone: "sent", text: `${t.sentTitle}. ${t.sentCount(out.sent.recipientCount)} ${out.sent.emailCountUnknown ? t.sentEmailUnknown : t.sentEmail(out.sent.emailSentCount)}` });
       setTitle("");
       setBody("");
       setAsked(false);
@@ -180,7 +180,7 @@ function SentList({ rows }: { rows: readonly SentRow[] }) {
     { id: "audience", header: t.colAudience, cell: (row) => t.audienceSummary(row.audience.kind, row.audience.kind === "study_year" ? t.studyYearOption(row.audience.studyYear) : undefined) },
     { id: "title", header: t.colTitle, cell: (row) => row.title },
     { id: "recipients", header: t.colRecipients, numeric: true, cell: (row) => String(row.recipientCount) },
-    { id: "email", header: t.colEmail, numeric: true, cell: (row) => String(row.emailSentCount) },
+    { id: "email", header: t.colEmail, numeric: true, cell: (row) => (row.emailCountUnknown ? t.emailUnknown : String(row.emailSentCount)) },
   ];
   return (
     <Card level={2} title={t.sentListTitle}>

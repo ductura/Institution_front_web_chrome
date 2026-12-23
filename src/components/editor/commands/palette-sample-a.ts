@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/react";
 
 import { leaveFor } from "../../../client/api";
 import { requestRevisionAction } from "../review/revision-action";
-import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { requestToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { requestSampleA, sampleAOffered } from "./sample-a-request";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { sampleAHr as text } from "./sample-a.messages.hr";
@@ -28,16 +28,10 @@ export function goToStudentPage(path: string, suffix: string = path): void {
   leaveFor(`${appBaseOf(window.location.pathname)}${path}`);
 }
 
-/** "Označi mjesto": the selected text, or the whole paragraph the cursor stands in, goes to the stash (Isječci). */
+/** "Označi mjesto": bookmarks the paragraph at the cursor (Oznake). It only marks: the text and the selection stay as they are. */
 export function bookmarkPlace(editor: Editor): boolean {
   if (editor.isDestroyed || !editor.isEditable) return false;
-  const { selection } = editor.state;
-  if (selection.empty) {
-    const { $from } = selection;
-    if ($from.parent.textContent.trim() === "") return false;
-    editor.chain().focus().setTextSelection({ from: $from.start(), to: $from.end() }).run();
-  }
-  return requestSelectionAction("stash");
+  return requestToolbarAction("bookmark");
 }
 
 /** A button of the header's "Način rada" switch (Pisanje, Čitanje, Provjera), or null when the shell has none. */
@@ -68,8 +62,7 @@ export function sampleDoorsA(editor: Editor, later: (fn?: () => void) => (() => 
     editWork: { hint: text.hint.needsServer, disabled: true },
     // The shell's reading view and the panel layout belong to the steps ED-OGL-1 (ljuska) and ED-OGL-7 (alati).
     "mode:read": modeButton("Čitanje") ? { run: later(() => { modeButton("Čitanje")?.click(); }) } : { hint: text.hint.modeRead, disabled: true },
-    // "Prilagodi panele" (ed/ogl-alati PanelsDialog) is opened from the reading dialog, which has no id of its own: go there.
-    panels: dialogOffered("reading") ? { run: later(() => { requestDialog("reading"); }), hint: text.hint.panels } : { hint: text.hint.panels, disabled: true },
+    panels: dialogOffered("panels") ? { run: later(() => { requestDialog("panels"); }) } : { hint: text.hint.panels, disabled: true },
     role: teacher ? { run: later(() => { teacher.click(); }) } : { hint: text.hint.noLink, disabled: true },
   };
 }

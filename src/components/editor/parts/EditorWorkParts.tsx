@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/react";
 
+import { OglButton, OglFoot, OglModal } from "../ogl-modal/OglModal";
 import { WorkPartsDialog, type ContextualWorkPart } from "./WorkPartsDialog";
 import { workPartsMessages as t } from "./messages.hr";
 import { overwritesWorkPart, readWorkParts, readWorkPartsDisplay, workPartPositions, writeWorkParts, writeWorkPartsDisplay } from "./work-parts-document";
@@ -17,8 +17,9 @@ export function EditorWorkParts({ editor, storageKey, initialPart, onClose }: {
     return { doc, display, parts: readWorkParts(doc, display) };
   });
   if (!initial.parts) return (
-    <Dialog open title={t.title} error={t.ambiguous} onClose={onClose}
-      actions={<Button onClick={onClose}>{t.close}</Button>} />
+    <OglModal title={t.title} error={t.ambiguous} onClose={onClose}>
+      <OglFoot><OglButton kind="primary" onClick={onClose}>{t.close}</OglButton></OglFoot>
+    </OglModal>
   );
   const original = initial.parts;
   return (

@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { readTeacherConfirmationCode } from "@/client/confirmation-code";
-import { readTeacherWorkReceiptPdf, type ReceiptPdfRead, type SubmissionsCall } from "@/client/teacher-submissions";
+import { readTeacherWorkReceiptPdf, type ReceiptPdfRead } from "@/client/teacher-submissions";
 import { readTeacherWorkReceipt } from "@/client/teacher-work";
 import { appHref } from "@/components/shell/nav";
 import { useProcessSummary } from "@/components/teacher/SummaryCard";
@@ -24,7 +24,7 @@ import { PracticeNotice } from "../submissions/grade/GradeGate";
 import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { fallbackKey, isSubmittedRead, qrCells, receiptView, type ReceiptInput, type ReceiptView, type Row } from "./model";
 import { n07Messages as text } from "./messages.hr";
-import { readWorkPractice, type PracticeCall } from "./practice";
+import { readWorkPractice } from "./practice";
 import { workFrameMessages as missing } from "../n06/messages.hr";
 import { useTaskCrumb } from "../n06/task-context";
 import stack from "../work/card-stack.module.css";
@@ -99,7 +99,7 @@ export function ReceiptPanel({ view, onRetry, onCopy, verifyHref, intro }: {
   );
 }
 /** The real read of "Preuzmi PDF potvrde" (teacher.receipt-pdf.get); a prop so the page can be driven without a server. */
-const realPdf = (documentId: string): Promise<ReceiptPdfRead> => readTeacherWorkReceiptPdf(createApi() as unknown as SubmissionsCall, documentId);
+const realPdf = (documentId: string): Promise<ReceiptPdfRead> => readTeacherWorkReceiptPdf(createApi(), documentId);
 
 /**
  * N-07 "Što je student predao" (WEB-2155): the frame, "Prije predaje", the receipt, the declaration and the
@@ -185,7 +185,7 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
   useEffect(() => {
     let active = true;
     setPractice(false);
-    void readWorkPractice(createApi() as unknown as PracticeCall, documentId).then((next) => { if (active && current()) setPractice(next); });
+    void readWorkPractice(createApi(), documentId).then((next) => { if (active && current()) setPractice(next); });
     return () => { active = false; };
   }, [documentId, current]);
 

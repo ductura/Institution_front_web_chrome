@@ -57,7 +57,7 @@ async function openWindow(page: Page, mock: () => Promise<void>): Promise<string
   await mock();
   await skipGuide(page);
   const tab = page.getByRole("tab", { name: /^Rad/ });
-  if (!(await tab.isVisible())) await page.getByRole("button", { name: "Bočni panel" }).first().click();
+  if (!(await tab.isVisible())) await page.locator('[data-side-toggle="right"]:visible, [data-student-dock=""] [data-dock="mentor"]:visible').first().click();
   await tab.click();
   await page.locator("[data-work-drawings]").scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: /^Crteži/ }).click();

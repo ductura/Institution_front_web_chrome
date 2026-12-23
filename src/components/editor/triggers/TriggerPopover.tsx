@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useEscLayer } from "../esc-layers";
 import { moveItem, triggerAt, triggerItems, type Actions, type Item, type Source, type Trigger } from "./items";
 import { editorTriggersHr as t } from "./messages.hr";
 import styles from "./TriggerPopover.module.css";
@@ -42,6 +43,7 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     citeAt.current = null;
     update(null);
   };
+  useEscLayer(menu !== null, dismiss, { popover: true });
   const placeAnchor = () => {
     if (!editor || editor.isDestroyed || !anchor.current || !latest.current) return;
     const caret = editor.view.coordsAtPos(latest.current.trigger.to);
@@ -61,7 +63,7 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     }
     if (!trigger || trigger.from === dismissed.current) { update(null); return; }
     if (trigger.mode !== "cite") citeAt.current = null;
-    const items = triggerItems(trigger, sources, actions, () => { citeAt.current = editor.state.selection.from; });
+    const items = triggerItems(trigger, sources, actions, () => { citeAt.current = editor.state.selection.from; }, editor.state.selection.$from);
     const previous = latest.current;
     const stillSelected = previous?.trigger.mode === trigger.mode && previous.trigger.from === trigger.from
       && previous.trigger.query === trigger.query ? previous.items[previous.active]?.id : undefined;
@@ -76,12 +78,13 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     const current = triggerIn(editor, citeAt.current);
     if (!current || current.from !== trigger.from || current.to !== trigger.to || current.query !== trigger.query || current.mode !== trigger.mode) return;
     const { from, to } = trigger;
-    if (item.transform && !item.transform(editor.can().chain().deleteRange({ from, to })).run()) return;
+    // A block that is already what the command asks for ("/tekst" in a paragraph) only loses the typed command.
+    const change = item.transform?.(editor.can().chain().deleteRange({ from, to })).run() ? item.transform : undefined;
     citeAt.current = null;
     update(null);
     const chain = editor.chain().focus();
     if (from !== to) chain.deleteRange({ from, to });
-    if (item.transform) item.transform(chain).run();
+    if (change) change(chain).run();
     else if (chain.run()) {
       item.run?.();
       if (citeAt.current !== null) refresh();

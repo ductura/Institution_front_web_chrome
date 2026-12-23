@@ -22,6 +22,7 @@ import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
 import { MoreWindow } from "./MoreWindow";
 import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
+import { StudentPanelIcon } from "../right/StudentPanelIcon";
 import { ThreadCard } from "../right/thread/ThreadCard";
 import styles from "./comments.module.css";
 import { cssZoomOf } from "@ductura/ui";
@@ -110,6 +111,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // separate unsent replies for ordinary writing, clarification and disagreement.
   const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
   const replyFor = reply?.id ?? null;
+  const newText = useRef<HTMLTextAreaElement>(null);
   const replyEditor = useRef<HTMLDivElement>(null);
   const [failedReply, setFailedReply] = useState<{ target: typeof reply; unknown: boolean } | null>(null);
   const [responses, setResponses] = useState<Record<string, ResponseDraft>>(() => replyMemory?.read() ?? {});
@@ -490,7 +492,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
       {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
-        <div key={g.key} className={`${styles.card} ${styles.note}`}>
+        <div key={g.key} className={styles.card}>
           <b>{t.repeated(g.total)}: {g.text}</b>
           <p>({g.open})</p>
           {(() => {
@@ -506,7 +508,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}
           onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
       )}
-      {walk === null && shown.length === 0 && <p className={styles.muted}>{byChapter ? t.emptyHere : t.empty}</p>}
+      {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : t.empty}</p>}
       {walk === null && shown.length > 1 && (
         <div className={styles.actions} role="group" aria-label={t.stepGroup}>
           <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>
@@ -523,14 +525,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <ThreadCard key={c.id} id={c.id} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+            <ThreadCard key={c.id} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
               quote={c.general ? null : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
-                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
-                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}>{t.rework}</Button>}
+                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}><StudentPanelIcon name="reply" size={16} />{t.reply}</Button>}
+                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
                 </>
               )}
               menu={replyFor === c.id && can.reply ? null : (
@@ -565,7 +567,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                   ) : null}
                 </div>
               )}
-              {c.replies.map((r) => <p key={r.id} className={styles.reply} data-role={r.role}>{r.text}</p>)}
+              {c.replies.map((r) => <p key={r.id} className={styles.reply} data-role={r.role}><b className={styles.who}>{t.card.who[r.role]}</b>{r.text}</p>)}
               {c.also.length > 0 && (
                 <div className={styles.also}>
                   <p className={styles.sub}>{t.alsoTitle(c.also.length)}</p>
@@ -705,7 +707,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         ))}
       </Dialog>
 
-      <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
+      <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} initialFocus={newText} onClose={() => setDlg(null)}>
         <OglScope />
         {form.sel && port?.createGeneral && (
           <label className={o.field}><span>{t.whereLabel}</span>
@@ -729,7 +731,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           </div>
         )}
         <label className={o.field}><span>{t.newText}</span>
-          <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+          <textarea ref={newText} rows={4} value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
         {role === "teacher" && form.place && (
@@ -737,6 +739,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         )}
         {message && message !== t.published && <p role="alert" className={o.error}>{message}</p>}
         <div className={o.foot}>
+          <button type="button" className={o.quiet} onClick={() => setDlg(null)}>{t.cancel}</button>
           <button type="button" className={o.primary} disabled={busy} aria-busy={busy || undefined} onClick={() => void publish()}>{t.publish}</button>
         </div>
       </Dialog>

@@ -1,10 +1,12 @@
 // ED-CIJELI (C-45): the in-text label of a citation, with and without "cit. prema"; every value is invented.
 import { getSchema } from "@tiptap/core";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
-import { citationLabels } from "./citation-labels";
+import { citationRange } from "@/components/editor/citations/citation-document";
+import { citationLabelPlugin, citationLabels, citationPreview } from "./citation-labels";
 
 const schema = getSchema(createEditorExtensionsV3());
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -73,3 +75,30 @@ describe("citationLabels", () => {
     expect(text.match(/[()]/g)).toEqual(["(", ")"]);
     expect(text.split("; ")).toHaveLength(3);
   });});
+
+describe("citationPreview", () => {
+  const at = (footnote: boolean, cites: Record<string, unknown>[], pos: number) => {
+    const d = doc(cites);
+    return EditorState.create({ doc: d, selection: TextSelection.create(d, pos), plugins: [citationLabelPlugin(() => style, () => footnote, () => "Ogledni stil")] });
+  };
+  const preview = (state: EditorState, id: string, page = "", via = "") => citationPreview(state, citationRange(state)!, id, page, via);
+
+  it("reads as the citation will in the text, with its page and secondary source, and writes nothing", () => {
+    const state = at(false, [{ sourceId: A, locator: null }], 4);
+    const before = JSON.stringify(state.doc.toJSON());
+    expect(preview(state, B, "47")).toMatchObject({ text: expect.stringMatching(/^\(.*Beta.*1973.*47.*\)$/), styleName: "Ogledni stil" });
+    expect(preview(state, A, "", "Beta, 1973")!.text.startsWith("(Beta, 1973, cit. prema")).toBe(true);
+    expect(JSON.stringify(state.doc.toJSON())).toBe(before);
+  });
+  it("shows whole brackets beside another citation and the note number in the footnote system", () => {
+    const beside = preview(at(false, [{ sourceId: A, locator: null }], 2), B)!.text;
+    expect(beside).toMatch(/^\(.*Beta.*\)$/);
+    expect(beside).not.toContain(";");
+    expect(preview(at(true, [{ sourceId: A, locator: null }], 4), B)!.text).toBe("2");
+  });
+  it("is unknown without the label plugin and for a source that is not in the work", () => {
+    const d = doc([]);
+    expect(preview(EditorState.create({ doc: d, selection: TextSelection.create(d, 1) }), A)).toBeNull();
+    expect(preview(at(false, [], 1), "dddddddd-dddd-4ddd-8ddd-dddddddddddd")).toBeNull();
+  });
+});

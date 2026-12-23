@@ -2,30 +2,32 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
   color: var(--ink);
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 .preview summary {
   box-sizing: border-box;
   min-block-size: 44px;
   padding-block: 12px;
-  font-weight: 600;
+  font-size: 0.935rem;
+  font-weight: 560;
   cursor: pointer;
 }
 .preview summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .fields, .sample {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  gap: 6px;
 }
 .fields p, .fields small { margin: 0; color: var(--ink-2); }
-.fields :is(select, input[type="text"], input:not([type]), button) { min-block-size: 44px; font-size: 1rem; }
-.fields button { white-space: normal; block-size: auto; }
+.fields :is(select, input:not([type]), button) { min-block-size: 44px; }
+.fields button { justify-self: start; }
 .sample {
   margin: 0;
-  border: 1px solid var(--rule);
-  background: var(--card);
-  padding: var(--space-3);
+  border-block: 1px solid var(--rule);
+  padding-block: 12px;
   text-align: center;
 }
 .sample span { min-block-size: 1.45em; color: var(--ink-2); white-space: pre-wrap; }
-.sample strong { border-block: 1px solid var(--rule); padding-block: var(--space-4); }
+.sample strong { padding-block: 16px; }

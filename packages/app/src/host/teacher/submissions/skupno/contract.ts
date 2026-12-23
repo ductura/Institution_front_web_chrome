@@ -1,12 +1,16 @@
 // NF-N-SKUPNO-WEB: the three bulk actions of the teacher over a selection. Server operations (contract extract):
 //   teacher.deadline-extension-some.post  { scope: "some", requestKey, studentIds, dueAt, reasonId }
 //   teacher.returns-for-revision.post     { requestKey, documentIds, expectedSubmissionIds, comment, revisionDueAt }
-//   teacher.comments-publish.post         { requestKey, documentIds }
+//   teacher.comments-publish.post         { requestKey, documentIds, expectedSubmissionIds }
+// ARH-C1: "return" and "publish" name, work by work, the submission the teacher was shown (null: none was handed in).
+// One that has changed refuses the whole request (409) and nothing is done.
 // Each answers 200 with one item per id, in the order asked: done, or skipped with a reason. A state is shown only
 // from such an answer (B-6): an answer that does not name every id asked, in order, proves nothing and reads as
 // "nepoznato". The same requestKey is sent again on a retry, so a repeated send does not repeat the action.
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
+import type { Input } from "@/client/api";
+import type { ApiCall } from "../../../shared/api-call";
 
 export type SkupnoOp = "extend" | "return" | "publish";
 export const SKUPNO_REASONS = ["justified", "technical", "agreement"] as const;
@@ -21,16 +25,13 @@ const ROUTES = {
   publish: "teacher.comments-publish.post",
 } as const;
 
-export type SkupnoCall = (
-  id: (typeof ROUTES)[SkupnoOp] | "teacher.assignment-submission-ids.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type SkupnoCall = ApiCall<(typeof ROUTES)[SkupnoOp] | "teacher.assignment-submission-ids.post">;
 
 /** What the teacher asked for; `ids` are student ids for "extend" and work ids for the other two. */
 export type SkupnoRequest =
   | { readonly op: "extend"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly dueAt: string; readonly reasonId: SkupnoReason }
   | { readonly op: "return"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly expectedSubmissionIds: readonly (string | null)[]; readonly comment: string; readonly revisionDueAt: string }
-  | { readonly op: "publish"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[] };
+  | { readonly op: "publish"; readonly assignmentId: string; readonly requestKey: string; readonly ids: readonly string[]; readonly expectedSubmissionIds: readonly (string | null)[] };
 
 export type SkippedReason = "not_later" | "not_submitted" | "no_drafts";
 export type ItemResult =
@@ -54,24 +55,28 @@ const schemaOf = (op: SkupnoOp): Schema =>
 /** The id each item of an answer is about (studentId or documentId). */
 const idOf = (item: Record<string, unknown>, op: SkupnoOp): string => String(op === "extend" ? item.studentId : item.documentId);
 
+type ExtendBody = Input<typeof ROUTES.extend>["body"];
+type ReturnBody = Input<typeof ROUTES.return>["body"];
+type PublishBody = Input<typeof ROUTES.publish>["body"];
+
 /** The body of a request, or null when it cannot be sent as it stands. */
-export function bodyOf(request: SkupnoRequest): Record<string, unknown> | null {
+export function bodyOf(request: SkupnoRequest): ExtendBody | ReturnBody | PublishBody | null {
   const { ids, requestKey } = request;
   if (!UUID.test(requestKey) || ids.length < 1 || ids.length > SKUPNO_MAX || new Set(ids).size !== ids.length) return null;
   if (request.op === "extend") {
     if (!INSTANT.test(request.dueAt) || !(SKUPNO_REASONS as readonly string[]).includes(request.reasonId)) return null;
     if (!ids.every((id) => UUID.test(id))) return null;
-    return { scope: "some", requestKey, studentIds: ids, dueAt: request.dueAt, reasonId: request.reasonId };
+    return { scope: "some", requestKey, studentIds: [...ids], dueAt: request.dueAt, reasonId: request.reasonId };
   }
+  const targets = request.expectedSubmissionIds;
+  if (!Array.isArray(targets) || targets.length !== ids.length || Array.from(targets).some((id) =>
+    id !== null && (typeof id !== "string" || !UUID.test(id) || id !== id.toLowerCase()))) return null;
   if (request.op === "return") {
-    const targets = request.expectedSubmissionIds;
-    if (!Array.isArray(targets) || targets.length !== ids.length || Array.from(targets).some((id) =>
-      id !== null && (typeof id !== "string" || !UUID.test(id) || id !== id.toLowerCase()))) return null;
     const comment = request.comment.trim();
     if (comment.length < 1 || comment.length > COMMENT_MAX || Number.isNaN(Date.parse(request.revisionDueAt))) return null;
-    return { requestKey, documentIds: ids, expectedSubmissionIds: targets, comment, revisionDueAt: request.revisionDueAt };
+    return { requestKey, documentIds: [...ids], expectedSubmissionIds: [...targets], comment, revisionDueAt: request.revisionDueAt };
   }
-  return { requestKey, documentIds: ids };
+  return { requestKey, documentIds: [...ids], expectedSubmissionIds: [...targets] };
 }
 
 /** Success only from a 200 answer that names every id asked, in the order asked (B-6). */
@@ -91,11 +96,19 @@ function parse(request: SkupnoRequest, body: unknown): readonly ItemResult[] | n
   return parsed;
 }
 
+/** One route per body, so each body is checked against its own operation of the contract. */
+function post(call: SkupnoCall, assignmentId: string, body: ExtendBody | ReturnBody | PublishBody) {
+  const params = { assignmentId };
+  if ("scope" in body) return call(ROUTES.extend, { params, query: undefined, body });
+  if ("comment" in body) return call(ROUTES.return, { params, query: undefined, body });
+  return call(ROUTES.publish, { params, query: undefined, body });
+}
+
 export async function sendSkupno(call: SkupnoCall, request: SkupnoRequest): Promise<SkupnoOutcome> {
   const body = bodyOf(request);
   if (body === null || !UUID.test(request.assignmentId)) return { kind: "greska", code: "invalid" };
   try {
-    const result = await call(ROUTES[request.op], { params: { assignmentId: request.assignmentId }, body });
+    const result = await post(call, request.assignmentId, body);
     if (result.ok) {
       const items = result.status === 200 ? parse(request, result.body) : null;
       return items === null ? UNKNOWN : { kind: "odgovor", items };

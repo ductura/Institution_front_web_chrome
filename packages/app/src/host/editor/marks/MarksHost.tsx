@@ -15,6 +15,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
+import { useEscLayer } from "@/components/editor/esc-layers";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { adviceRanges } from "../hints/HintsHost";
@@ -130,7 +131,7 @@ function HoleNoteFields({ initial, keepable, onSave }: { initial: HoleNote; keep
   return (
     <div className={styles.note}>
       <label htmlFor={`${id}-what`}>{t.actions.noteWhat}</label>
-      <textarea id={`${id}-what`} rows={2} value={note} placeholder={t.actions.noteWhatHint} maxLength={500}
+      <textarea id={`${id}-what`} rows={4} value={note} placeholder={t.actions.noteWhatHint} maxLength={500}
         onChange={(e) => { setNote(e.currentTarget.value); setState("idle"); }} />
       <label htmlFor={`${id}-where`}>{t.actions.noteWhere}</label>
       <input id={`${id}-where`} value={link} placeholder={t.actions.noteWhereHint} maxLength={500}
@@ -297,6 +298,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // Prototype acad.js 46: a click on a link says where it goes, with "Otvori", "Uredi" and "Ukloni poveznicu".
   const [linkPick, setLinkPick] = useState<{ rect: ClickRect; href: string; from: number; to: number } | null>(null);
   const [linkEdit, setLinkEdit] = useState<{ from: number; to: number; href: string } | null>(null);
+  useEscLayer(pick !== null, () => setPick(null), { popover: true, returnTo: () => anchor.current });
+  useEscLayer(linkPick !== null, () => setLinkPick(null), { popover: true, returnTo: () => anchor.current });
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
   // ED-126: "Procjena stranica u rubu" from the view menu.
   const [pagesOn, setPagesOn] = useState(false);
@@ -519,8 +522,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           setLinkEdit(null);
           return true;
         }} /> : null}
-      <Dialog open={legend} title={t.legend.title} onClose={() => setLegend(false)}
-        actions={<Button onClick={() => setLegend(false)}>{t.close}</Button>}>
+      <Dialog sheet open={legend} title={t.legend.title} onClose={() => setLegend(false)}>
         <p>{t.legend.intro}</p>
         {t.legend.groups.map((g) => (
           <section key={g.name}>

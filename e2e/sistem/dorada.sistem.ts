@@ -105,7 +105,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
   await expect(confirmation).toBeVisible();
   expect(await confirmation.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const [submitted] = await Promise.all([
-    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v3' && r.request().method() === 'POST'),
+    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v4' && r.request().method() === 'POST'),
     confirmation.getByRole('button', { name: 'Predaj rad', exact: true }).click(),
   ]);
   expect(submitted.status()).toBe(200);
@@ -284,7 +284,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await Promise.all([student.goto(receipt), openHistory()]);
     for (const page of [teacher, student]) {
       const area = decision(page);
-      await expect(area).toContainText('Predaja 2 · V' + second.revision);
+      await expect(area).toContainText('Predaja 2, V' + second.revision);
       await expect(area.getByRole('status')).toHaveText('Rad čeka odluku nastavnika.');
       await page.getByText('Usporedi predaje', { exact: true }).click();
       await page.getByRole('button', { name: 'Usporedi tekst' }).click();
@@ -303,7 +303,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await expect(start).toBeVisible();
     expect(writes).toEqual([]);
     await teacher.setViewportSize({ width: 390, height: 844 });
-    await expect(decision(teacher)).toContainText('Predaja 2 · V' + second.revision);
+    await expect(decision(teacher)).toContainText('Predaja 2, V' + second.revision);
     await start.click();
     const [saved] = await Promise.all([
       teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),

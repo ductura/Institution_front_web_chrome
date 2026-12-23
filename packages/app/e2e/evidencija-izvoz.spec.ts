@@ -59,11 +59,13 @@ async function openEditor(page: Page) {
 
 async function openEvidence(page: Page) {
   const exportMenu = page.getByRole("button", { name: "Izvezi ▾" });
-  if (await exportMenu.isVisible()) await exportMenu.click();
-  else {
-    await pickAllTool(page, /^Izvezi\b/u);
+  if (await exportMenu.isVisible()) {
+    await exportMenu.click();
+    await page.getByRole("menuitem", { name: /^Preuzmi svoju evidenciju/u }).click();
+  } else {
+    await pickAllTool(page, /^Izvoz rada\b/u);
+    await page.getByRole("dialog", { name: "Izvoz rada", exact: true }).getByRole("button", { name: /^Preuzmi svoju evidenciju/u }).click();
   }
-  await page.getByRole("menuitem", { name: /^Preuzmi svoju evidenciju/u }).click();
   const dialog = page.getByRole("dialog", { name: t.start });
   await expect(dialog).toBeVisible();
   return dialog;

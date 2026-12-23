@@ -7,14 +7,12 @@
 // never from a path written here, so the link the screen renders is exactly that route.
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
+import type { ApiCall } from "../../../shared/api-call";
 
 export type BulkFormat = "pdf" | "docx";
 export const BULK_FORMATS: readonly BulkFormat[] = ["pdf", "docx"];
 
-export type BulkCall = (
-  id: "teacher.submissions-bulk-link.post",
-  input: { readonly params?: Readonly<Record<string, string>>; readonly body?: unknown },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+export type BulkCall = ApiCall<"teacher.submissions-bulk-link.post">;
 
 export type BulkLink = { readonly format: BulkFormat; readonly href: string; readonly expiresAt: string };
 
@@ -65,7 +63,7 @@ export async function requestBulkLink(call: BulkCall, rawId: string, format: Bul
   // The contract's downloadPath names the assignment in lower case only ([0-9a-f-]), so the id is asked and compared so.
   const assignmentId = rawId.toLowerCase();
   try {
-    const result = await call("teacher.submissions-bulk-link.post", { params: { assignmentId }, body: { format } });
+    const result = await call("teacher.submissions-bulk-link.post", { params: { assignmentId }, query: undefined, body: { format } });
     if (result.ok) {
       const link = result.status === 201 ? parse(result.body, assignmentId, format) : null;
       return link === null ? UNKNOWN : { kind: "poveznica", link };

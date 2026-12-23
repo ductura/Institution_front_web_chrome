@@ -54,6 +54,7 @@ const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/postavke", label: t.shell.nav.operatorSettings },
   // ARH-B2: only the application administrator may open it; `placesFor` hides it from the others.
   { href: "/operater/lektin-popravak", label: t.shell.nav.editorRepair },
+  { href: "/operater/pravni-dodaci", label: t.shell.nav.legalAddendumProposals },
   { href: "/operater/upute", label: t.shell.nav.operatorGuide },
 ];
 

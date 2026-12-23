@@ -1,10 +1,12 @@
 "use client";
 
-// ED-OGL-7: the voice choice of reading aloud, in the sample's dialog layout ("Glas", then a note). The voices are those the
-// browser offers (the Croatian ones when it has any); the choice is kept in this browser and used by the next reading.
+// ED-OGL-7: the voice choice of reading aloud, in the sample's dialog layout ("Glas", then a note). The voices are the
+// device's own Croatian ones (never a network voice); the choice is kept in this browser and used by the next reading.
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { OglButton, OglEntry, OglField, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
+import { useDialogRequest } from "@/components/editor/commands/dialog-request";
+import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { getVoiceURI, setVoiceURI, subscribeVoice, voiceChoices } from "../ogl-alati/voice-store";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { READ_ALOUD_RATE_STEPS, isRateStep, readAloudRate, setReadAloudRate, subscribeReadAloudRate } from "../reading-settings/rate-store";
@@ -53,7 +55,7 @@ export function ReadAloudDialog({ open, onClose, host, editor = null }: { open: 
   return (
     <OglModal title={t.voice.dialogTitle} onClose={onClose}>
       {voices.length === 0 ? (
-        <OglNote>{t.voice.noVoices}</OglNote>
+        <OglNote>{t.status.noVoice}</OglNote>
       ) : (
         <>
           {ed && on ? (
@@ -82,4 +84,12 @@ export function ReadAloudDialog({ open, onClose, host, editor = null }: { open: 
       )}
     </OglModal>
   );
+}
+
+/** Opens the window for "Čitaj naglas" of Svi alati; mounted on the work page beside ReadAloudHost. */
+export function ReadAloudDialogHost() {
+  const editor = useLocalEditor();
+  const [open, setOpen] = useState(false);
+  useDialogRequest("readAloud", () => setOpen(true), editor !== null);
+  return <ReadAloudDialog open={open} onClose={() => setOpen(false)} editor={editor as never} />;
 }

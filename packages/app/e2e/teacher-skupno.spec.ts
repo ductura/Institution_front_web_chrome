@@ -90,6 +90,7 @@ test("submissions: keyboard-only selection, dialog with the names, outcome per s
   ]);
   expect(sent).toHaveLength(1);
   expect(sent[0]!.body.documentIds).toEqual(["izmisljeni-rad-ana", "izmisljeni-rad-sime"]);
+  expect(sent[0]!.body.expectedSubmissionIds).toEqual([ANA_SUBMISSION, SIME_SUBMISSION]);
   await axeClean(page);
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(count).toHaveText("Nitko nije odabran.");
@@ -154,6 +155,12 @@ test("submissions: extending the deadline asks for the date and the reason, and 
 
 test("student list: the actions wait for an assignment and act on the chosen one; axe finds nothing", async ({ page }) => {
   const sent = await session(page);
+  // The list takes the shown revision of each work from the submissions of the course's own assignments.
+  await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{
+    id: COURSE, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", aiLevelKey: "prohibited",
+    assignments: [{ id: ASSIGNMENT, title: "Ogledni esej", workType: "essay", opensAt: "2026-10-01T08:00:00.000Z",
+      dueAt: "2026-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 2, requestKey: "7b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e" }],
+  }] })));
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
   await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();
   await expect(page.getByRole("button", { name: "Objavi komentare" })).toBeDisabled();
@@ -166,6 +173,7 @@ test("student list: the actions wait for an assignment and act on the chosen one
   await dialog.getByRole("button", { name: "Objavi komentare" }).click();
   await expect(dialog.getByTestId("skupno-result").getByRole("listitem")).toHaveText(["Ana Kovač: objavljeno komentara: 2."]);
   expect(sent[0]!.body.documentIds).toEqual(["izmisljeni-rad-ana"]);
+  expect(sent[0]!.body.expectedSubmissionIds).toEqual([ANA_SUBMISSION]);
 });
 
 test.describe("mobile bulk return", () => {

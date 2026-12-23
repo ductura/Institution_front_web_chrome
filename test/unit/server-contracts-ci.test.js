@@ -22,7 +22,10 @@ test('canonical responses are checked against the exact server checkout before t
   assert.ok(checkout >= 0 && install > checkout && gate > install && stack > gate);
   assert.equal(job.steps[checkout].with.path, 'Institution_server');
   assert.equal(job.steps[gate].env, undefined, 'cannot substitute copied frontend vectors for the shared server checkout');
-  assert.equal(job.steps[gate].if, undefined, 'cannot silently skip the compatibility gate');
+  // CI-SISTEM-DIJELOVI-WEB: one part of the matrix runs it, always, and ci-ok needs every part.
+  const only = /^\$\{\{ matrix\.shard == '([^']+)' \}\}$/.exec(job.steps[gate].if ?? '');
+  assert.ok(only, 'the gate depends on the part and on nothing else');
+  assert.equal(job.strategy.matrix.shard.filter((shard) => shard === only[1]).length, 1, 'cannot silently skip the compatibility gate');
   assert.equal(job.steps[gate]['continue-on-error'], undefined, 'incompatible responses fail Sistem and ci-ok');
   assert.equal(job.steps[gate]['working-directory'], 'Institution_front_web_chrome');
 });

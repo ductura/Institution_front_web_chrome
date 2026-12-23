@@ -3,9 +3,10 @@
 // comment in focus, past the chapter scope. Invented comments only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { OPEN_PANEL_EVENT, requestedPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
+import { PREFERENCES_KEY } from "../../../../../../src/components/editor/layout-prefs/preferences";
 import { openComment } from "../marks/MarksHost";
 import { COMMENT_CARD_EVENT, COMMENT_FOCUS_EVENT, cardPosition, requestCommentFocus, takeCommentFocus } from "./comment-card";
 import { CommentsPanel } from "./CommentsPanel";
@@ -14,7 +15,9 @@ import { fakeCommentsPort } from "./fake-port";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; takeCommentFocus(); });
+// The chapter scope is a choice of the person since the lists open on the whole work.
+beforeEach(() => window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ left: { layout: "a", mobile: "c" }, right: { layout: "a", mobile: "same", scope: "chapter" } })));
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; takeCommentFocus(); window.localStorage.removeItem(PREFERENCES_KEY); });
 
 const mount = async () => {
   const host = document.createElement("div");

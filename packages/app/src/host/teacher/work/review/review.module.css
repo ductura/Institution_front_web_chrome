@@ -43,14 +43,14 @@
   font-size: .875rem;
 }
 .replayActions .play {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--cta-fill, var(--accent));
+  color: var(--cta-fill-ink, var(--accent-ink));
   padding-inline: 16px;
   border-radius: 8px;
   font-weight: 500;
   text-decoration: none;
 }
-.replayActions .play:hover { background: var(--accent-hover); }
+.replayActions .play:hover { background: var(--cta-fill-hover, var(--accent-hover)); }
 .replayActions .play:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
 
 /* The state of the work and its export: what is true on the left, what can be done on the right, so the tabs

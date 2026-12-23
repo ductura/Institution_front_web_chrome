@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { getSchema } from "@tiptap/core";
+
+import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms";
-import { moveItem, triggerAt, triggerItems, type Source } from "./items";
+import { blockedHere, moveItem, triggerAt, triggerItems, type Source } from "./items";
 import { editorTriggersHr } from "./messages.hr";
 
 describe("editor triggers", () => {
@@ -52,7 +55,7 @@ describe("editor triggers", () => {
     expect(items[0]).toMatchObject({ label: "/navod", disabled: true });
     expect(items.find(({ id }) => id === "tablica")?.disabled).toBe(true);
     // ED-03 (NF2-P5): a grey command says why, beside its name; an offered one does not.
-    for (const item of items.filter(({ disabled }) => disabled)) expect(item.hint).toMatch(/ \(nije u pilotu(, dolazi s novom shemom teksta)?\)$/);
+    for (const item of items.filter(({ disabled }) => disabled)) expect(item.hint).toMatch(/ \((nije u pilotu(, dolazi s novom shemom teksta)?|uključuje se u Dodacima editora|sada nije dostupno)\)$/);
     // ED-24 (NF2-P25): /tablica and /slika say they wait for the new text schema; other grey commands do not.
     expect(items.find(({ id }) => id === "tablica")?.hint).toBe("s brojem i izvorom (nije u pilotu, dolazi s novom shemom teksta)");
     expect(items.find(({ id }) => id === "slika")?.hint).toBe("s brojem, naslovom i izvorom (nije u pilotu, dolazi s novom shemom teksta)");
@@ -63,5 +66,60 @@ describe("editor triggers", () => {
     expect(items[moveItem(items, 1, -1)]?.id).toBe("popis");
     expect(moveItem([{ id: "demo", label: "", hint: "", disabled: true }], -1, 1)).toBe(-1);
     expect(findForbiddenTerms(JSON.stringify(editorTriggersHr), "hr")).toEqual([]);
+  });
+
+  const found = (query: string) => triggerItems({ mode: "slash", query, from: 0, to: query.length + 1 }, [], {}, vi.fn()).map(({ id }) => id);
+
+  it.each([
+    ["bilješka", "fusnota"], ["biljeska", "fusnota"], ["tabela", "tablica"], ["jednadzba", "formula"], ["JEDNADŽBA", "formula"],
+    ["kazalo", "sadržaj"], ["sadrzaj", "sadržaj"], ["kod", "kôd"], ["link", "poveznica"], ["literatura", "navod"], ["lista", "numerirano"],
+    ["stranica", "prijelom"], ["odlomak", "tekst"], ["unutar", "uretku"], ["referenca", "navod"], ["crtez", "slika"],
+  ])("NAR-3: /%s finds %s, with or without its signs", (query, id) => {
+    expect(found(query)[0]).toBe(id);
+  });
+
+  it("puts the command named by the query before the ones that only know the word, and finds nothing for nonsense", () => {
+    expect(found("naslov")).toEqual(["naslov", "naslovnica", "poglavlje", "potpoglavlje"]);
+    expect(found("citat")[0]).toBe("citat");
+    expect(found("xyz")).toEqual([]);
+    expect(found("")).toEqual(Object.keys(editorTriggersHr.command));
+  });
+
+  it("knows an alias only for a command it has, and every name can be typed after the slash", () => {
+    for (const id of Object.keys(editorTriggersHr.aliases)) expect(editorTriggersHr.command).toHaveProperty([id]);
+    for (const name of [...Object.keys(editorTriggersHr.command), ...Object.values(editorTriggersHr.aliases).flat()]) {
+      expect(triggerAt(`/${name}`, name.length + 1)?.query, name).toBe(name);
+    }
+  });
+
+  it("NAR-7: says why an insert of the toolbar is grey", () => {
+    const items = triggerItems({ mode: "slash", query: "", from: 0, to: 1 }, [], {}, vi.fn());
+    expect(items.find(({ id }) => id === "formula")?.hint).toBe("u svom retku (uključuje se u Dodacima editora)");
+    expect(items.find(({ id }) => id === "prijelom")?.hint).toBe("novi list u Wordu (sada nije dostupno)");
+  });
+});
+
+describe("a command where the caret stands", () => {
+  const schema = getSchema(createEditorExtensionsV4());
+  const text = { type: "text", text: "Ogledni redak" };
+  const at = (block: object, pos = 1) => schema.nodeFromJSON({ type: "doc", content: [block] }).resolve(pos);
+  const plain = at({ type: "paragraph", content: [text] });
+  const formula = at({ type: "paragraph", content: [text, { type: "inlineFormula", attrs: { tex: "x" } }] });
+  const box = at({ type: "box", attrs: { kind: "definition" }, content: [{ type: "paragraph", content: [text] }] }, 2);
+
+  it("offers every block in a plain paragraph", () => {
+    for (const id of ["naslov", "poglavlje", "potpoglavlje", "citat", "tekst", "numerirano", "popis"] as const) expect(blockedHere(id, plain), id).toBeNull();
+  });
+
+  it("greys a heading in a paragraph with a formula and says why", () => {
+    const [heading] = triggerItems({ mode: "slash", query: "naslov", from: 0, to: 7 }, [], {}, vi.fn(), formula);
+    expect(heading).toMatchObject({ id: "naslov", disabled: true });
+    expect(heading?.hint).toContain(editorTriggersHr.textOnly);
+    expect(blockedHere("popis", formula)).toBeNull();
+  });
+
+  it("greys a change of the block in a box, and keeps the inserts", () => {
+    for (const id of ["naslov", "citat", "numerirano", "popis"] as const) expect(blockedHere(id, box), id).toBe(editorTriggersHr.inBox);
+    for (const id of ["provjera", "tekst"] as const) expect(blockedHere(id, box), id).toBeNull();
   });
 });

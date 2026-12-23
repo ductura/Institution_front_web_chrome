@@ -2,7 +2,7 @@
 // own vectors, and what they still ask of a server that does not have the second routes. Invented data only.
 import { describe, expect, it } from "vitest";
 
-import { createApi } from "./api";
+import { createApi, type ApiResult } from "./api";
 import { createDeclarationPort } from "./declaration";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import { readTeacherReceiptOrWithheld, type TeacherCall } from "./teacher-reads";
@@ -24,13 +24,13 @@ const STUDENT = "0b6f1c2e-4a5d-4e8f-9a1b-2c3d4e5f6a7b";
 type Reply = { status: number; body: unknown } | Error;
 function asking(replies: Record<string, Reply>) {
   const asked: string[] = [];
-  const call: TeacherCall = async (id, input) => {
+  const call: TeacherCall = async <Id extends Parameters<TeacherCall>[0]>(id: Id, input: unknown) => {
     asked.push(id);
     expect(input).toEqual({ params: { assignmentId: ASSIGNMENT, studentId: STUDENT } });
     const reply = replies[id];
     if (reply === undefined) throw new Error(`not expected: ${id}`);
     if (reply instanceof Error) throw reply;
-    return reply.status < 400 ? { ok: true, status: reply.status, body: reply.body } : { ok: false, status: reply.status, code: "x" };
+    return (reply.status < 400 ? { ok: true, status: reply.status, body: reply.body } : { ok: false, status: reply.status, code: "x" }) as ApiResult<Id>;
   };
   return { asked, read: () => readTeacherReceiptOrWithheld(call, ASSIGNMENT, STUDENT) };
 }
@@ -129,9 +129,9 @@ describe("the teacher's declaration while names are hidden", () => {
   };
 
   it("says what was declared and counts what opens later, without a time", async () => {
-    const { asked, outcome } = read({ "/declaration-v2": unavailable, "/declaration-v4": fourth("withheld") });
+    const { asked, outcome } = read({ "/declaration-v3": unavailable, "/declaration-v4": fourth("withheld") });
     const got = await outcome;
-    expect(asked).toEqual(["/declaration-v2", "/declaration-v4"]);
+    expect(asked).toEqual(["/declaration-v3", "/declaration-v4"]);
     if (got.kind !== "withheld") throw new Error(got.kind);
     const ai = (fourth("withheld").body.payload as { ai: { use: string; declaredTools: unknown[]; attachments: { reason: string }[] } }).ai;
     expect(got.used).toBe(ai.use === "used");
@@ -143,18 +143,18 @@ describe("the teacher's declaration while names are hidden", () => {
 
   it("names shown in between: the declaration reads as on the first route, with the student's reflection too", async () => {
     const { body } = fourth("bound-declaration");
-    const first = await read({ "/declaration-v2": { status: 200, body } }).outcome;
+    const first = await read({ "/declaration-v3": { status: 200, body } }).outcome;
     expect(["confirmed", "no_use"]).toContain(first.kind);
     for (const reflection of [undefined, null, "Primjer osvrta."]) {
       const reply = { status: 200, body: { ...body, reflection } };
-      expect(await read({ "/declaration-v2": unavailable, "/declaration-v4": reply }).outcome).toEqual(first);
+      expect(await read({ "/declaration-v3": unavailable, "/declaration-v4": reply }).outcome).toEqual(first);
     }
   });
 
   it("without the new route it is as unavailable as before, and any other answer asks once", async () => {
-    expect((await read({ "/declaration-v2": unavailable, "/declaration-v4": fourth("not-found") }).outcome).kind).toBe("unavailable");
-    const missing = read({ "/declaration-v2": fourth("not-found") });
+    expect((await read({ "/declaration-v3": unavailable, "/declaration-v4": fourth("not-found") }).outcome).kind).toBe("unavailable");
+    const missing = read({ "/declaration-v3": fourth("not-found") });
     await missing.outcome;
-    expect(missing.asked).toEqual(["/declaration-v2"]);
+    expect(missing.asked).toEqual(["/declaration-v3"]);
   });
 });

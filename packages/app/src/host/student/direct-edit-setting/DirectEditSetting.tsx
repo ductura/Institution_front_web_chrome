@@ -9,9 +9,9 @@ import rowStyles from "../../editor/work/review/Review.module.css";
 
 import {
   afterChange, changeDirectEdit, changeMessage, directEditBadge, type DirectEditPort, type DirectEditState, type SettingShown,
-} from "./model";
-import { directEditSettingMessages as text } from "./messages.hr";
-import { directEditPort } from "./port";
+} from "../../shared/direct-edit-setting/model";
+import { directEditSettingMessages as text } from "../../shared/direct-edit-setting/messages.hr";
+import { directEditPort } from "../../shared/direct-edit-setting/port";
 
 /** One port for the page: the setting reads again only when the work changes, not on every render. */
 const serverPort = directEditPort();

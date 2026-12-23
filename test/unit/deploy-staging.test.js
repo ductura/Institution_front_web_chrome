@@ -1,6 +1,6 @@
-// An explicit dispatch can publish only the current main head
-// whose ci-ok is green; never production, never a migration, seed or reset.
-// The gate and deploy scripts of .github/workflows/deploy-staging.yml run here
+// By hand, or automatically once STAGING_AUTO_DEPLOY is on, only the current
+// main head whose ci-ok is green can be published; never production, never a migration, seed or reset.
+// The gate, server and deploy scripts of .github/workflows/deploy-staging.yml run here
 // against a fake `gh` and a fake `curl`. Run with pnpm test:helpers (CI job test).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,14 +22,15 @@ function parse(text) {
 const wf = parse(workflowText);
 const stepRun = (job, marker) => wf.jobs[job].steps.find((s) => String(s.run ?? '').includes(`# ${marker}:begin`)).run;
 const gateScript = stepRun('gate', 'gate');
+const serverScript = stepRun('server', 'server');
 const deployScript = stepRun('deploy', 'deploy');
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
 const HOST = 'staging.primjer-izmisljeni.test';
 
-// Fake gh: `gh api <path> [--jq .object.sha]`. Fake curl: the Vercel API and
-// the health check. Both log each call as one JSON line.
+// Fake gh: `gh api <path> [--jq .object.sha | -H ...]`. Fake curl: the Vercel
+// API and the health check (with -o only its status, else also its body). Both log each call as one JSON line.
 const FAKE_GH = `#!/usr/bin/env node
 const fs = require('fs');
 const f = JSON.parse(fs.readFileSync(process.env.FAKE, 'utf8'));
@@ -37,6 +38,7 @@ const path = process.argv[3];
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ tool: 'gh', args: process.argv.slice(2) }) + '\\n');
 if (path.includes('/check-runs')) process.stdout.write(JSON.stringify(f.checkRuns));
 else if (path.endsWith('/git/ref/heads/main')) process.stdout.write(f.head + '\\n');
+else if (path.includes('/contents/') && f.files && f.files[path] !== undefined) process.stdout.write(f.files[path]);
 else process.exit(9);
 `;
 const FAKE_CURL = `#!/usr/bin/env node
@@ -55,6 +57,13 @@ const counter = (name) => {
   return n;
 };
 if (!url.startsWith('https://api.vercel.com/')) {
+  if (!args.includes('-o')) {
+    const answers = f.answers ?? [];
+    const a = answers[Math.min(counter('answers'), answers.length - 1)];
+    if (!a) process.exit(6);
+    process.stdout.write(a.body + '\\n' + a.code);
+    process.exit(0);
+  }
   const codes = f.health ?? ['200'];
   process.stdout.write(codes[Math.min(counter('health'), codes.length - 1)]);
   process.exit(0);
@@ -94,6 +103,7 @@ function runScript(script, fake, env) {
         FAKE: join(dir, 'fake.json'),
         FAKE_LOG: join(dir, 'log'),
         GITHUB_OUTPUT: join(dir, 'out'),
+        GITHUB_STEP_SUMMARY: join(dir, 'summary'),
         ...env,
       },
       encoding: 'utf8',
@@ -104,7 +114,8 @@ function runScript(script, fake, env) {
     const outputs = Object.fromEntries(
       readFileSync(join(dir, 'out'), 'utf8').trim().split('\n').filter(Boolean).map((l) => l.split('=')),
     );
-    return { code: r.status, out: r.stdout + r.stderr, log, outputs };
+    const summary = existsSync(join(dir, 'summary')) ? readFileSync(join(dir, 'summary'), 'utf8') : '';
+    return { code: r.status, out: r.stdout + r.stderr, log, outputs, summary };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -170,6 +181,102 @@ test('gate: a value that is not a full SHA fails before any API call', () => {
     assert.equal(r.log.length, 0, sha);
     assert.notEqual(r.outputs.deploy, 'true');
   }
+});
+
+// ---------- server version ----------
+
+const PIN = 'c'.repeat(40);
+const PINS_PATH = `repos/ductura/x/contents/e2e/sistem/pins.json?ref=${SHA}`;
+const VERSION_PATH = `repos/ductura/server/contents/server/contracts/version.ts?ref=${PIN}`;
+const serverFiles = (needed) => ({
+  [PINS_PATH]: JSON.stringify({ server: PIN, preloader: OTHER }),
+  [VERSION_PATH]: `/** API_VERSION = "9.9.9" */\nexport const API_VERSION = "${needed}";\nexport const MIN_CLIENT_VERSION = "1.0.0";\n`,
+});
+const health = (apiVersion, code = '200') => ({ code, body: JSON.stringify({ status: 'ok', apiVersion }) });
+const server = ({ needed = '1.433.0', running = '1.433.0', auto = 'true', env = {}, ...fake } = {}) =>
+  runScript(
+    serverScript,
+    { files: serverFiles(needed), answers: [health(running)], ...fake },
+    { REPO: 'ductura/x', SERVER_REPO: 'ductura/server', SHA, AUTO: auto, STAGING_URL: `https://${HOST}`, POLL_SECONDS: '0', ...env },
+  );
+
+for (const [needed, running] of [
+  ['1.433.0', '1.433.0'],
+  ['1.433.0', '1.434.0'],
+  ['1.99.0', '1.100.0'],
+  ['1.433.9', '2.0.0'],
+  ['1.433.0', '1.433.1'],
+  ['1.08.0', '1.9.0'],
+]) {
+  test(`server: ${running} on the staging is enough for a web that needs ${needed}`, () => {
+    const r = server({ needed, running });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.outputs.ok, 'true', r.out);
+    assert.equal(r.summary, '');
+  });
+}
+
+for (const [needed, running] of [
+  ['1.433.0', '1.355.0'],
+  ['1.100.0', '1.99.0'],
+  ['2.0.0', '1.999.9'],
+  ['1.433.1', '1.433.0'],
+]) {
+  test(`server: ${running} on the staging stops an automatic deploy of a web that needs ${needed}`, () => {
+    const r = server({ needed, running });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.outputs.ok, 'false');
+    assert.match(r.out, /::warning::.*staging is not updated/);
+    assert.ok(r.summary.includes(running) && r.summary.includes(needed), r.summary);
+  });
+}
+
+const files = serverFiles('1.433.0');
+const UNREADABLE = [
+  ['no pin file', { files: {} }],
+  ['a pin file that is not JSON', { files: { ...files, [PINS_PATH]: 'nije json' } }],
+  ['a pin that is not a full SHA', { files: { ...files, [PINS_PATH]: '{"server":"main"}' } }],
+  ['no version file at the pin', { files: { [PINS_PATH]: files[PINS_PATH] } }],
+  ['a version file without API_VERSION', { files: { ...files, [VERSION_PATH]: 'export {};' } }],
+  ['two API_VERSION lines', { files: { ...files, [VERSION_PATH]: files[VERSION_PATH].repeat(2) } }],
+  ['a pinned version of another form', { needed: '1.433' }],
+  ['a health check that never answers', { answers: [] }],
+  ['a health check that answers 503', { answers: [health('1.433.0', '503')] }],
+  ['a health answer that is not JSON', { answers: [{ code: '200', body: '<html>' }] }],
+  ['a health answer without a version', { answers: [{ code: '200', body: '{"status":"ok"}' }] }],
+  ['a health version with a command in it', { running: '1.433.0$(id)' }],
+  ['no staging address', { env: { STAGING_URL: '' } }],
+  ['a staging address without https', { env: { STAGING_URL: `http://${HOST}` } }],
+  ['the production domain', { env: { STAGING_URL: 'https://app.ductura.org' } }],
+];
+for (const [name, fake] of UNREADABLE) {
+  test(`server: ${name} stops an automatic deploy with a reason`, () => {
+    const r = server(fake);
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.outputs.ok, 'false');
+    assert.match(r.summary, /^Staging is not updated: .+\.\n$/);
+  });
+}
+
+test('server: a deploy by hand is warned about the version, not stopped', () => {
+  for (const fake of [{ running: '1.355.0' }, { answers: [] }, { files: {} }]) {
+    const r = server({ ...fake, auto: 'false' });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.outputs.ok, 'true');
+    assert.match(r.out, /::warning::/);
+  }
+});
+
+test('server: anything but an explicit deploy by hand is treated as automatic', () => {
+  for (const auto of ['', 'False', 'x']) assert.equal(server({ running: '1.355.0', auto }).outputs.ok, 'false', auto);
+});
+
+test('server: waits for a sleeping server and prints no address', () => {
+  const r = server({ answers: [health('', '502'), health('', '503'), health('1.434.0')] });
+  assert.equal(r.outputs.ok, 'true', r.out);
+  assert.equal(r.log.filter((c) => c.tool === 'curl').length, 3);
+  assert.ok(!r.out.replace(/::add-mask::\S+/g, '').includes(HOST));
+  assert.ok(!r.log.some((c) => c.tool === 'curl' && c.url !== `https://${HOST}/api/v1/health`));
 });
 
 // ---------- deploy ----------
@@ -319,10 +426,45 @@ test('deploy: the health check waits for the new build to answer', () => {
 
 // ---------- the workflow ----------
 
-test('staging deploys only on manual dispatch from main, with no ref input', () => {
-  assert.deepEqual(wf.on, { workflow_dispatch: null });
-  assert.equal(wf.jobs.gate.if, "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}");
-  assert.equal(wf.jobs.gate.steps[0].env.SHA, '${{ github.sha }}');
+test('staging deploys only by hand from main or after CI on a push to main, with no ref input', () => {
+  assert.deepEqual(wf.on, {
+    workflow_run: { workflows: ['CI'], branches: ['main'], types: ['completed'] },
+    workflow_dispatch: null,
+  });
+  assert.equal(
+    wf.jobs.gate.if.replace(/\s+/g, ' ').trim(),
+    "${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')" +
+      " || (github.event_name == 'workflow_run'" +
+      " && vars.STAGING_AUTO_DEPLOY == 'true'" +
+      " && github.event.workflow_run.event == 'push'" +
+      " && github.event.workflow_run.head_branch == 'main'" +
+      " && github.event.workflow_run.path == '.github/workflows/ci.yml'" +
+      " && github.event.workflow_run.head_repository.full_name == github.repository" +
+      " && github.event.workflow_run.conclusion != 'cancelled') }}",
+  );
+  assert.equal(
+    wf.jobs.gate.steps[0].env.SHA,
+    "${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}",
+  );
+});
+
+test('the automatic way hangs on one variable, read once, in the condition of the gate', () => {
+  assert.deepEqual(workflowText.match(/\bvars\.\w+/g), ['vars.STAGING_AUTO_DEPLOY']);
+  assert.ok(wf.jobs.gate.if.includes("vars.STAGING_AUTO_DEPLOY == 'true'"));
+});
+
+test('the server version is checked on both ways and only a deploy by hand may pass it', () => {
+  const job = wf.jobs.server;
+  assert.equal(job.needs, 'gate');
+  assert.equal(job.if, "${{ needs.gate.outputs.deploy == 'true' }}");
+  assert.equal(job.environment, undefined, 'the Vercel secrets do not reach this job');
+  assert.deepEqual(job.outputs, { ok: '${{ steps.server.outputs.ok }}' });
+  const step = job.steps.find((s) => s.run === serverScript);
+  assert.equal(step.id, 'server');
+  assert.equal(step.env.AUTO, "${{ github.event_name == 'workflow_run' }}");
+  assert.equal(step.env.SHA, '${{ needs.gate.outputs.sha }}');
+  assert.equal(step.env.SERVER_REPO, 'ductura/Institution_server');
+  assert.deepEqual(JSON.stringify(job).match(/secrets\.\w+/g), ['secrets.STAGING_URL']);
 });
 
 test('Vercel Git integration has no branch exception for automatic deployments', () => {
@@ -338,10 +480,10 @@ test('CI still runs on main pushes and pull requests and publishes ci-ok', () =>
   assert.ok(Object.hasOwn(ci.on, 'pull_request'));
 });
 
-test('deploy needs the gate, runs only on its yes, in the environment staging', () => {
+test('deploy needs the gate and the server version, runs only on the yes of both, in the environment staging', () => {
   const job = wf.jobs.deploy;
-  assert.equal(job.needs, 'gate');
-  assert.equal(job.if, "${{ needs.gate.outputs.deploy == 'true' }}");
+  assert.deepEqual(job.needs, ['gate', 'server']);
+  assert.equal(job.if, "${{ needs.gate.outputs.deploy == 'true' && needs.server.outputs.ok == 'true' }}");
   assert.equal(job.environment, 'staging');
   assert.equal(job.steps.find((s) => s.run === deployScript).env.SHA, '${{ needs.gate.outputs.sha }}');
 });
@@ -349,26 +491,29 @@ test('deploy needs the gate, runs only on its yes, in the environment staging', 
 test('least privilege, one deploy at a time, nothing cancelled halfway', () => {
   assert.deepEqual(wf.permissions, { contents: 'read' });
   assert.deepEqual(wf.jobs.gate.permissions, { checks: 'read', contents: 'read' });
+  assert.deepEqual(wf.jobs.server.permissions, { contents: 'read' });
   assert.deepEqual(wf.jobs.deploy.permissions, { contents: 'read' });
-  assert.deepEqual(wf.concurrency, { group: 'deploy-staging', 'cancel-in-progress': false });
+  // On the job that deploys: a run that deploys nothing must not enter the queue.
+  assert.deepEqual(wf.jobs.deploy.concurrency, { group: 'deploy-staging', 'cancel-in-progress': false });
+  assert.equal(wf.concurrency, undefined);
 });
 
 test('no code of the repository runs next to a secret: no action, no checkout', () => {
   for (const job of Object.values(wf.jobs)) for (const step of job.steps) assert.equal(step.uses, undefined, step.name);
 });
 
-test('secrets only through env of the deploy step, never inside a script', () => {
+test('secrets only through env of the server and deploy steps, never inside a script', () => {
   assert.deepEqual(
     [...new Set(workflowText.match(/\bsecrets\.[A-Za-z_]+/g))].sort(),
     ['secrets.STAGING_URL', 'secrets.VERCEL_ORG_ID', 'secrets.VERCEL_PROJECT_ID', 'secrets.VERCEL_TOKEN'],
   );
-  assert.doesNotMatch(workflowText, /\b(inputs|vars)\./);
+  assert.doesNotMatch(workflowText, /\binputs\./);
   assert.doesNotMatch(JSON.stringify(wf.jobs.gate), /secrets\./);
   for (const job of Object.values(wf.jobs)) for (const step of job.steps) assert.doesNotMatch(step.run, /\$\{\{/, step.name);
 });
 
 test('never production, a migration, a seed or a reset', () => {
-  for (const script of [gateScript, deployScript]) {
+  for (const script of [gateScript, serverScript, deployScript]) {
     const code = script.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
     assert.doesNotMatch(code, /--prod\b|target:|"production"|\bmigrat|\bseed\b|\breset\b|db:|psql|pnpm|vercel@/i);
   }

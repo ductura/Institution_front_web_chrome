@@ -1,6 +1,6 @@
 /* Plain sections of rows, no cards. The row action is the shared RowAction. */
 .section { margin-block-start: 8px; }
-.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 500 1.8rem/1.2 var(--ff-display); letter-spacing: -0.02em; }
+.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: var(--fw-heading, 500) 1.8rem/1.2 var(--ff-display); letter-spacing: -0.02em; }
 .empty { margin: 0; padding-block: 16px; color: var(--ink-3); }
 .note { margin-block: 24px 0; }
 .name { display: block; font: 550 16px/1.4 var(--ff-ui); letter-spacing: normal; }
