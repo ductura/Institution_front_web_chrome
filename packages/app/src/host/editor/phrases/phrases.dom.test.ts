@@ -149,7 +149,7 @@ describe("Fraze (ED-94)", () => {
     expect(picked).toEqual(["Moja fraza …"]);
   });
 
-  it("says so when the browser refuses the storage", () => {
+  it("says so when the browser refuses the storage, keeps what was typed and saves it on the next try", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -160,9 +160,17 @@ describe("Fraze (ED-94)", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Moja fraza");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    act(() => { [...host!.querySelectorAll("button")].find((b) => b.textContent === t.save)!.click(); });
+    const save = () => act(() => { [...host!.querySelectorAll("button")].find((b) => b.textContent === t.save)!.click(); });
+    save();
+    save();
     refuse.mockRestore();
     expect(host.querySelector("[role=alert]")!.textContent).toContain(t.notKept);
+    expect(field.value).toBe("Moja fraza");
+    save();
+    expect(host.querySelector("[role=alert]")?.textContent ?? "").not.toContain(t.notKept);
+    expect(field.value).toBe("");
+    expect(host.querySelectorAll("[data-own-phrase]")).toHaveLength(1);
+    expect(Object.values(window.localStorage).join()).toContain("Moja fraza");
   });
 
   it("reads only text from the storage and adds no empty or repeated phrase", () => {
