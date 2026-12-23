@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ThemeSwitch } from "@ductura/ui";
 import { act, createElement as h, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,5 +98,21 @@ describe("the institution's lock on the theme", () => {
     await render(true, h(DisplaySettings));
     expect(host.querySelector('[role="group"][aria-label="Okvir"]')).toBeNull();
     expect(host.textContent).toContain("Temu određuje Vaša ustanova");
+  });
+
+  it("closes the shell's switch under a lock, also one mounted later, and opens it after sign-out", async () => {
+    const row = (key: string) => h(ThemeSwitch, { key, title: "Promijeni temu" });
+    const state = () => [...host.querySelectorAll<HTMLElement>("[data-theme-switch]")]
+      .map((s) => [s.title, ...[...s.querySelectorAll("button")].map((b) => b.disabled)]);
+    const why = "Temu određuje Vaša ustanova, pa je ovdje ne možete promijeniti.";
+    await render(true, [row("menu")]);
+    expect(state()).toEqual([["Promijeni temu", false, false]]);
+    server.locked = true;
+    await render(true, [row("menu")]);
+    expect(state()).toEqual([[why, true, true]]);
+    await render(true, [row("menu"), row("drawer")]);
+    expect(state()).toEqual([[why, true, true], [why, true, true]]);
+    await render(false, [row("menu"), row("drawer")]);
+    expect(state()).toEqual([["Promijeni temu", false, false], ["Promijeni temu", false, false]]);
   });
 });
