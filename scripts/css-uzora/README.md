@@ -56,3 +56,83 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 - Varijable prototipa (`--ink`, `--paper`, `--line`) vrijede unutar korijena i mogu promijeniti komponente aplikacije koje su u njemu.
 - `rem` ovisi o veličini slova na `<html>` aplikacije.
 - Skripta odbija ugniježđena pravila, `@import`, `@property` te `body` usred selektora ili unutar zagrada.
+
+# uzor:usporedi: je li naš zaslon isti kao prototip
+
+`pnpm uzor:usporedi <opis.usporedba.json>` otvara prototip i naš zaslon, na obje strane radi isto i ispisuje samo razlike, jedan redak po uzroku. Nije dio `ci-ok`.
+
+| Izlaz | Značenje |
+| --- | --- |
+| 0 | `jednako u svemu što je izmjereno` |
+| 1 | ima razlika |
+| 2 | neispravan opis |
+| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata). To nije dokaz jednakosti. |
+
+## Opis
+
+```json
+{
+  "uzor": { "adresa": "D:/prototipovi/reprodukcija-izgled/reprodukcija.html" },
+  "nas": { "adresa": "http://127.0.0.1:5191/aplikacija/rad/1", "cekaj": "[data-reprodukcija]", "priprema": "packages/app/e2e/uzori/reprodukcija.priprema.mjs" },
+  "korijeni": [["body", "[data-reprodukcija]"]],
+  "kljuc": "rp",
+  "odstupanja": [{ "selektor": "#play", "svojstvo": "background-color", "razlog": "svijetla tema iz #2914: grafitni gumb" }]
+}
+```
+
+| Polje | Značenje |
+| --- | --- |
+| `uzor`, `nas` | `adresa`: mrežna, ili putanja datoteke (od korijena repoa ili puna), s upitom ako treba. `{tema}` se zamjenjuje s `dark` ili `light`. `cekaj`: element koji znači da je zaslon spreman. `priprema`: skripta prije otvaranja. `mapa`: najviša mapa koju lokalni uzor čita; zadano je mapa iznad one u kojoj je HTML. |
+| `korijeni` | Parovi korijena: `[uzor, naš]`. Zadano `body`. Dijalog izvan korijena navodi se kao drugi par. |
+| `odstupanja` | Dogovorene razlike: `selektor` (vrijedi i za sve unutar njega), `svojstvo` (ime svojstva, vrsta iz ispisa ili `*`) i `razlog`. Ono koje se više ne pojavljuje ispisuje se. |
+| `omotaci` | Naši elementi kojih u uzoru nema, a nisu vidljivi: `selektor` i `razlog`. |
+| `nazivi`, `kljuc` | Imena koja su kod nas drukčija, npr. `{ "Instrument Sans Variable": "Instrument" }`, i prefiks animacija iz `css:uzora`. |
+| `stanja` | Vlastiti niz koraka uz istraživanje: `{ "ime": "...", "koraci": [["klik", "#a"], ["tipka", "Escape"]] }`. `koraciNas` kad su selektori kod nas drukčiji. Uspoređuje se nakon svakog koraka. |
+| `preskoci` | Kontrole koje se ne ispituju: `selektor` i `razlog`. |
+| `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 80 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
+
+Koraci: `klik`, `dvoklik`, `desni`, `mis`, `makni`, `fokus` (selektor); `upis` (selektor, tekst); `tipkaj` (tekst); `tipka` (npr. `Control+k`); `odaberi` (selektor, redni broj); `kotac` (selektor, px); `povuci` (selektor, dx, dy); `oznaci` (selektor); `velicina` (širina, visina); `vrijeme` (ms); `cekaj` (selektor); `natrag`. Unutar okvira: `#studioOkvir >>> .gumb`.
+
+Zastavice: `--bez-istrazivanja` (samo izgled i zadana stanja, pola minute, izlaz je najbolje 3), `--sirine`, `--teme`, `--stanja`, `--temeljito` (puno istraživanje na svakoj širini i temi), `--poslova 2` (manje memorije), `--sve` (cijeli ispis).
+
+## Što radi
+
+1. Na svakoj širini i temi, i uz `prefers-reduced-motion`, uspoređuje elemente, tekst, atribute, položaj i veličinu (0,15 px je zaokruživanje), izračunate stilove s `::before`, `::after`, `::placeholder`, `::marker` i `::backdrop`, `@keyframes` te sliku vidljivog dijela.
+2. Na najvećoj širini i na najmanjoj sam nalazi kontrole uzora i na obje strane radi isto: miš, pritisak, klik, čekanje 5 s, Esc, upis, tipke, Tab, prečaci iz skripti uzora, označavanje teksta, klizanje i promjena širine. Iz svakog novog stanja traži dalje.
+3. Nakon svake radnje uspoređuje sve iz prve točke i pokrenute animacije (ime, trajanje, krivulja, odgoda, i one iz skripte), otvorene prozore, fokus, pomak, označeni tekst, adresu, preuzimanja i greške u konzoli.
+4. Nađena stanja ponavlja na ostalim širinama i temama.
+
+Vrijeme u stranici stoji i pomiče se samo iz koraka, a slučajni brojevi su isti, pa se ishod ne mijenja od pokretanja do pokretanja.
+
+## Zaslon koji traži prijavu ili podatke
+
+`priprema` je modul koji se izvede prije otvaranja, svaki put kad se zaslon otvara (stotinjak puta), zato mora biti brz i uvijek dati iste podatke:
+
+```js
+// Ista zamjena poslužitelja kao u packages/app/e2e: nijedna radnja ne mijenja stvarne podatke.
+export default async (page, { sirina, tema, mirno }) => {
+  await page.route("**/api/v1/me", (r) => r.fulfill({ json: profil }));
+  await page.route("**/api/v1/works/*", (r) => r.fulfill({ json: rad }));
+};
+```
+
+- Podaci neka budu isti kao u uzoru; inače je svaki tekst razlika.
+- Uz pravi lokalni poslužitelj istraživanje klikće i na „Spremi” i „Obriši”, pa se podaci mijenjaju između koraka. Tada upotrijebi `page.route` ili `preskoci`. Nikad ne usmjeravaj na staging ili produkciju.
+- Prijavu napravi jednom i u modulu zadrži kolačiće: `await page.context().addCookies(kolacici)`.
+- Zaslon koji se još nigdje ne prikazuje otvori na maloj stranici koja ga samo prikaže, i u nalazu to napiši.
+
+## Preglednik
+
+Redom: `UZOR_PREGLEDNIK` (putanja izvršne datoteke Chromiuma), preglednik koji je preuzeo Playwright, instalirani Chrome, pa Edge. Testovi koji ga trebaju su u `pnpm test:uzor-usporedba` i bez njega padaju; ostali su u `pnpm test:helpers`.
+
+## Granice
+
+- Jednako znači: jednako u izmjerenim stanjima. Zadnji redci ispisa kažu koliko je kontrola ispitano i koje se funkcije uzora nisu izvele.
+- Od popisa s više od 8 jednakih redaka ispituju se 4. Ista kontrola (isti tekst i isto mjesto) ispituje se u prvom stanju u kojem se pojavi, a ne u svakoj kombinaciji s drugima.
+- Do stanja do kojih se dolazi samo određenim nizom radnji ili podatkom (npr. određena riječ u pretrazi) istraživanje ne dolazi. Navedi ih u `stanja`.
+- Vremenski tijek mjeri se nakon 0,6 s i nakon još 5 s. Zaustavni kadrovi usred animacije se ne uspoređuju, nego njezino ime, trajanje, krivulja, odgoda i kadrovi.
+- Klase, `id` i `data-*` se ne uspoređuju. Mjere se njihov izgled i ponašanje.
+- Radnja koja napusti zaslon uspoređuje se samo po tome kamo vodi, a kod preuzimanja samo ime datoteke.
+- Stil elemenata koji nisu na zaslonu ne čita se dok se ne prikažu. Ispis na papir, zvuk, dodir i pomagala (čitač zaslona) se ne mjere.
+- Slika se uspoređuje samo kad u elementima i stilu nema razlike.
+- Ne pokriva: Firefox i WebKit te stanja kojih u uzoru nema (prazno, učitavanje, greška, vrlo duga imena, bez mreže).

@@ -3,7 +3,7 @@
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { animacije, fokusirani, kontrole, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tocka, uvod } from "./popis.mjs";
+import { animacije, fokusirani, kontrole, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tocka, uvod, zaboraviPrijelaze } from "./popis.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -40,7 +40,7 @@ export class Strana {
     const s = new Strana();
     s.popis = popis;
     s.preskoci = popis.preskoci ?? [];
-    s.#kontekst = await preglednik.newContext({ viewport: { width: uvjeti.sirina, height: VISINA[uvjeti.sirina] ?? 900 }, colorScheme: uvjeti.tema, reducedMotion: uvjeti.mirno ? "reduce" : "no-preference", locale: "hr-HR", timezoneId: "Europe/Zagreb" });
+    s.#kontekst = await preglednik.newContext({ viewport: { width: uvjeti.sirina, height: VISINA[uvjeti.sirina] ?? 900 }, colorScheme: uvjeti.tema, reducedMotion: uvjeti.mirno ? "reduce" : "no-preference", locale: "hr-HR", timezoneId: "Europe/Zagreb", serviceWorkers: "block" });
     try {
       await s.#kontekst.addInitScript(uvod);
       await s.#kontekst.clock.install({ time: sat });
@@ -68,6 +68,7 @@ export class Strana {
       await s.#pusti(NAKON_KORAKA);
       // Aplikacija pri pokretanju može vratiti svoju temu.
       if (!await postaviTemu()) await s.#smiri();
+      await Promise.all(s.#okviri().map((f) => f.evaluate(zaboraviPrijelaze)));
       s.#pocetak = new URL(str.url());
       return s;
     } catch (e) { await s.zatvori(); throw e; }

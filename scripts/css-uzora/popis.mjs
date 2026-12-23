@@ -310,6 +310,9 @@ export function kontrole(preskoci) {
   return nadjene;
 }
 
+/** Prijelazi pri otvaranju nastaju od naše postavljene teme i redoslijeda učitavanja, pa nisu ponašanje stranice. */
+export const zaboraviPrijelaze = () => { const u = window.__uzor; u.zapis = u.zapis.filter((z) => z.vrsta !== "transition"); };
+
 /** Elementi koji se mogu klizati. */
 export const pomicni = () => window.__uzor.pomicni.map((e) => ({ broj: window.__uzor.brojevi.get(e), opis: window.__uzor.opisi(e).replace(/ „.*/, "") }));
 

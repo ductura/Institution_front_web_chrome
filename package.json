@@ -29,6 +29,8 @@
     "tekst:lint": "node scripts/tekst-lint/cli.mjs && node scripts/crta-lint/cli.mjs",
     "crta:lint": "node scripts/crta-lint/cli.mjs",
     "css:uzora": "node scripts/css-uzora/cli.mjs",
+    "uzor:usporedi": "node scripts/css-uzora/usporedi.mjs",
+    "test:uzor-usporedba": "node --test \"scripts/css-uzora/preglednik/*.test.mjs\"",
     "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
