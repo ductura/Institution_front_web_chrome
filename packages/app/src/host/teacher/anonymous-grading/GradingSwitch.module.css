@@ -1,5 +1,5 @@
 /* One calm strip: what holds on the left, what can be done on the right; the step opens under it. */
-.section[aria-labelledby] {
+.section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -16,5 +16,5 @@
 .live:empty { position: absolute; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 800px) {
-  .section[aria-labelledby] { grid-template-columns: minmax(0, 1fr); }
+  .section { grid-template-columns: minmax(0, 1fr); }
 }

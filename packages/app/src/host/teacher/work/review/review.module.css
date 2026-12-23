@@ -61,7 +61,6 @@
 .lines { display: grid; gap: var(--space-1); }
 .strip p { margin: 0; }
 .steps { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.review .steps > :is(a, span) { display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 800px) {
   .strip { grid-template-columns: minmax(0, 1fr); }
   .steps > * { flex: 1 1 auto; }

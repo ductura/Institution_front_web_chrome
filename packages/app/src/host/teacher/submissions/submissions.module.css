@@ -3,8 +3,9 @@
 .bars > section > p[data-testid="skupno-count"] { flex: 1 1 calc(100% - 220px); margin: 0; }
 .bars section section { display: contents; }
 
-/* The section under the list draws the closing rule; the row's own one comes from a stronger page rule. */
-.list li:last-child { border-block-end: 0 !important; padding-block-end: 0; }
+/* The card around the list draws the closing rule, so the last row's own line (--rule-2) has no colour here and takes no
+   height: a border stays one device pixel when the page is zoomed, so the margin is divided by the page scale. */
+.list li:last-child { --rule-2: transparent; margin-block-end: calc(-1px / var(--page-scale, 1)); padding-block-end: 0; }
 @container (min-width: 640.01px) { .list { margin-block-start: calc(-1 * var(--space-3)); } }
 .list [data-submission-row] a { border-radius: var(--radius-control); }
 
