@@ -63,6 +63,25 @@ describe("addEntry", () => {
   it("sends a correction with the id it corrects", async () => {
     const call = vi.fn(async () => ({ ok: true as const, status: 201, body: { entryId: "e2" } }));
     await addEntry(call as never, "p1", { ...ENTRY, correctsEntryId: "e1" });
-    expect(call).toHaveBeenCalledWith("practice.entries.post", { params: { placementId: "p1" }, query: undefined, body: { ...ENTRY, correctsEntryId: "e1" } });
+    expect(call).toHaveBeenCalledWith("practice.entries.post", { params: { placementId: "p1" }, query: undefined, body: { ...ENTRY, correctsEntryId: "e1", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+  });
+  it("keeps the request key while the outcome is unknown; a changed field or a refusal takes a new one", async () => {
+    const send = async (body: typeof ENTRY, answer: Answer) => {
+      const call = vi.fn(async (_operation: string, _input: { body: { requestKey: string } }) => answer);
+      await addEntry(call as never, "p7", body);
+      return call.mock.calls[0]![1].body.requestKey;
+    };
+    const down = fail(503, "unavailable");
+    const first = await send(ENTRY, down);
+    expect(await send(ENTRY, down)).toBe(first);
+    expect(await send(ENTRY, fail(409, "conflict"))).toBe(first);
+    const keys = [first, await send(ENTRY, down)];
+    for (const change of [{ date: "2026-04-11" }, { hours: 3 }, { text: "Drugi ogledni zapis" }, { correctsEntryId: "e1" }]) keys.push(await send({ ...ENTRY, ...change } as typeof ENTRY, down));
+    expect(new Set(keys).size).toBe(6);
+  });
+  it.each([[409, "conflict", "other"], [403, "forbidden", "denied"]] as const)("a %i after a lost answer stays unknown: the first attempt may have saved the entry", async (status, code, why) => {
+    const entry = { ...ENTRY, text: `Ogledni zapis ${status}` };
+    expect(await addEntry(api(fail(503, "unavailable")), "p8", entry)).toEqual({ kind: "unknown" });
+    expect(await addEntry(api(fail(status, code)), "p8", entry)).toEqual({ kind: "unknown", why });
   });
 });

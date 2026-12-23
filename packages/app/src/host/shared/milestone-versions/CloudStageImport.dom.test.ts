@@ -18,7 +18,7 @@ const CV1 = "ver-1";
 const CV2 = "ver-2";
 const SHA = "c".repeat(64);
 const ok = (body: unknown, status = 200) => ({ ok: true, status, body });
-type Input = { params?: Record<string, string>; query?: Record<string, string>; body?: { fileRef?: string; versionIds?: string[] } };
+type Input = { params?: Record<string, string>; query?: Record<string, string>; body?: { fileRef?: string; versionIds?: string[]; requestKey?: string } };
 const kept = (versionId: string) => ({
   versionId, milestoneId: M1, source: "import", evidenceKind: "imported", fileFormat: "docx", rawByteLength: 900,
   confirmedMinute: "2026-12-08T10:15:00.000Z", sharedMinute: null,
@@ -135,6 +135,26 @@ describe("CloudStageImport", () => {
     expect(calls(call, "work.milestone-versions.confirm.post")).toHaveLength(2);
     expect(host.querySelector("[role=status]")?.textContent).toBe("Verzije su spremljene na poslužitelju.");
     expect(calls(call, "work.milestone-versions.get").length).toBeGreaterThan(1);
+  });
+
+  it("a lost answer says it is not known, keeps the ticks and goes again with the same key; other ticks take a new one", async () => {
+    const call = server({ "work.cloud-imports.milestone-versions.post": () => ({ ok: false, status: 503, code: "unavailable" }) });
+    await open(call);
+    await click("OneDrive");
+    await type("Oznaka datoteke", "izgubljen-odgovor");
+    await click("Prikaži verzije");
+    const boxes = [...document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]")];
+    await act(async () => { boxes[0]!.click(); });
+    await click("Pregledaj označene");
+    expect(document.querySelector("dialog [role=alert]")?.textContent).toBe("Nije poznato jesu li verzije pročitane iz oblaka. Pokušajte ponovno: iste se verzije neće učitati dvaput.");
+    expect(boxes[0]!.checked).toBe(true);
+    await click("Pregledaj označene");
+    await act(async () => { boxes[1]!.click(); });
+    await click("Pregledaj označene");
+    const keys = calls(call, "work.cloud-imports.milestone-versions.post").map((c) => (c[1] as Input).body!.requestKey);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("a bad file reference is refused before anything is sent", async () => {

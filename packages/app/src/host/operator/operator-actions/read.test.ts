@@ -19,11 +19,11 @@ const entry = (n: number, over: Partial<OperatorActionsData["entries"][number]> 
 const demo: OperatorActionsData = { truncated: false, entries: [entry(1), entry(2, { action: "support_access", outcome: "refused" })] };
 
 describe("radnje operatera na ustanovi (ARH-E8, D-199)", () => {
-  it("čita samo institution.operator-actions.get kroz /api/v1 i ne šalje ustanovu", async () => {
+  it("čita samo institution.operator-actions-second.get kroz /api/v1 i ne šalje ustanovu", async () => {
     const calls: string[] = [];
     const fetchImpl = async (url: URL | RequestInfo, init?: RequestInit) => { calls.push(`${init?.method} ${new URL(String(url)).pathname}${new URL(String(url)).search}`); return Response.json(demo); };
     await expect(readOperatorActions({ baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", data: demo });
-    expect(calls).toEqual(["GET /api/v1/institution/operator-actions"]);
+    expect(calls).toEqual(["GET /api/v1/institution/operator-actions-v2"]);
   });
 
   it("odgovor s zapisima druge ustanove se ne prikazuje", async () => {

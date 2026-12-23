@@ -57,6 +57,7 @@ export const teacherTeamText = {
     conflict: "Radnja nije prihvaćena: student je već u timu, tim je pun, timovi su isključeni ili je dio člana već predan. Stanje je osvježeno.",
     notFound: "Zadatak, tim ili student više nisu dostupni. Stanje je osvježeno.",
     invalid: "Radnja nije ispravna.",
+    notDone: "Radnja nije izvršena. Pokušajte ponovno malo kasnije.",
     unknown: "Nije poznato je li radnja izvršena. Osvježite stranicu prije novog pokušaja.",
   },
   unassigned: {

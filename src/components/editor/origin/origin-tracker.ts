@@ -24,6 +24,7 @@ import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
 import { aiTransferOfTransaction, isDictation, isFindReplaceTransaction, isStoredLoad } from "@/editor";
+import { movedTextOf } from "@/editor/moved-text";
 
 /**
  * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
@@ -271,6 +272,8 @@ export class OriginTracker {
   private seedDone = false;
   /** The carries since the load, so that kinds that are only in the seed (an earlier session's) go with the text. */
   private seedCarries: SeedCarry[] = [];
+  /** The last change and the ranges before it: a move the editor makes in two transactions reads them (`movedTextOf`). */
+  private last: { readonly tr: Transaction; readonly ranges: readonly Range[]; readonly step: number | null } | null = null;
 
   /**
    * The ranges the server keeps for the revision the sheet was loaded at,
@@ -307,13 +310,18 @@ export class OriginTracker {
       this.seedCarries = [];
     }
     for (const tr of changing) {
-      const declared = carries.get(tr) ?? [];
-      const moved = declared.filter((carry) => fits(tr, carry));
+      const byEditor = movedTextOf(tr);
+      // A move in two transactions takes its text from the document of the cut, if that was the change just before.
+      const cut = byEditor?.cut && this.last?.tr === byEditor.cut ? this.last : null;
+      const source = cut?.tr.before ?? tr.before;
+      const step = cut ? cut.step : this.sinceLoad?.maps.length ?? null;
+      const declared = [...(carries.get(tr) ?? []), ...(byEditor && (byEditor.cut === null || cut) ? byEditor.spans : [])];
+      const moved = declared.filter((carry) => fits(source, tr.doc, carry));
       // A carry that does not fit its documents names no text: what the transaction put in is unknown_input.
       const own = moved.length < declared.length ? "unknown_input" : kind;
       // The kinds a carry takes along are read before the ranges move on.
-      const taken = moved.map((carry) => ({ carry, same: sameText(tr, carry), pieces: piecesOf(this.ranges, carry) }));
-      const step = this.sinceLoad?.maps.length ?? null;
+      const taken = moved.map((carry) => ({ carry, same: sameText(source, tr.doc, carry), pieces: piecesOf(cut?.ranges ?? this.ranges, carry) }));
+      this.last = { tr, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null };
       const inserted: { from: number; to: number }[] = [];
       tr.mapping.maps.forEach((map, index) => {
         const rest = tr.mapping.slice(index + 1);
@@ -335,7 +343,7 @@ export class OriginTracker {
         }
         this.ranges = paint(this.ranges, carry.at, end, null);
         for (const piece of pieces) this.ranges = paint(this.ranges, piece.from, piece.to, piece.kind);
-        if (step !== null) this.seedCarries.push({ step, after: step + tr.mapping.maps.length, ...carry });
+        if (step !== null && this.sinceLoad !== null) this.seedCarries.push({ step, after: this.sinceLoad.maps.length, ...carry });
       }
       const restored = restores.get(tr);
       if (restored !== undefined) this.ranges = restoredRanges(this.ranges, tr.doc, inserted, restored);
@@ -378,11 +386,14 @@ export class OriginTracker {
       seeded = mapRanges(seeded, mapping);
       at = until;
     };
-    for (const carry of this.seedCarries) {
-      if (carry.after > steps) break;
-      advance(carry.step);
-      const copies = piecesOf(seeded, carry);
-      advance(carry.after);
+    for (let i = 0; i < this.seedCarries.length;) {
+      const { step, after } = this.seedCarries[i]!;
+      if (after > steps) break;
+      advance(step);
+      // The carries of one change are read together, before any of its steps moves the ranges.
+      const copies: Range[] = [];
+      for (; this.seedCarries[i]?.step === step; i += 1) copies.push(...piecesOf(seeded, this.seedCarries[i]!));
+      advance(after);
       seeded.push(...copies);
     }
     advance(steps);
@@ -437,14 +448,14 @@ function mapRanges(ranges: readonly Range[], mapping: Mapping): Range[] {
 }
 
 /** A carry whose spans lie inside the documents before and after its transaction. */
-function fits(tr: Transaction, { from, to, at }: Carry): boolean {
-  return from >= 0 && to > from && to <= tr.before.content.size && at >= 0 && at + to - from <= tr.doc.content.size;
+function fits(before: PmNode, after: PmNode, { from, to, at }: Carry): boolean {
+  return from >= 0 && to > from && to <= before.content.size && at >= 0 && at + to - from <= after.content.size;
 }
 
 /** Whether the carried span has the same text (and the same size) in the documents before and after. */
-function sameText(tr: Transaction, { from, to, at }: Carry): boolean {
+function sameText(before: PmNode, after: PmNode, { from, to, at }: Carry): boolean {
   const text = (doc: PmNode, start: number) => doc.textBetween(start, start + to - from, "\n", "\ufffc");
-  return text(tr.before, from) === text(tr.doc, at);
+  return text(before, from) === text(after, at);
 }
 
 /** The parts of `ranges` inside the carry's source, put at its target. */

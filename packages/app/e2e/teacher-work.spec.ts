@@ -920,7 +920,7 @@ test("shared plan publishes edited instructions in order and counts only accepte
   });
   await page.route("**/revision-plans/*/items/*/steps", route => {
     expect(route.request().url()).toContain("/" + id + "/items/" + items[0]!.threadId + "/steps");
-    expect(route.request().postDataJSON()).toEqual({ kind: "decision", state: "accepted" });
+    expect(route.request().postDataJSON()).toEqual({ kind: "decision", state: "accepted", requestKey: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/) as unknown });
     return route.fulfill({ status: 201, json: { seq: 2, kind: "decision", state: "accepted", text: null, createdAt } });
   });
   await page.goto(work);
@@ -1981,7 +1981,7 @@ test("guided teacher review keeps skipped notes and advances only on a confirmed
   await page.route("**/revision-plans/*/items/*/steps", route => {
     const body = route.request().postDataJSON();
     decisions.push(route.request().url().split("/").at(-2) + "/" + body.state);
-    return route.fulfill({ status: 201, json: { ...body, seq: 2, text: body.text ?? null, createdAt } });
+    return route.fulfill({ status: 201, json: { kind: body.kind, state: body.state, seq: 2, text: body.text ?? null, createdAt } });
   });
   await plan.getByRole("button", { name: "Pregledaj odgovore (2)" }).click();
   const queue = plan.getByRole("group", { name: "Pregled odgovora" });

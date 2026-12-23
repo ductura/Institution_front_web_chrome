@@ -3040,7 +3040,7 @@ export const hr = {
     noteSending: "Dodaje se…",
     noteAdd: "Dodaj napomenu",
     noteCancel: "Odustani",
-    noteUnknown: "Nije potvrđeno je li napomena dodana. Osvježite stranicu prije ponovnog pokušaja.",
+    noteUnknown: "Nije poznato je li napomena dodana. Pokušajte ponovno: ista se napomena neće dodati dvaput.",
     noteExpired: "Sesija je istekla. Prijavite se ponovno preko AAI@EduHr.",
     noteRefused: "Napomenu nije moguće dodati.",
     summaryLoading: "Učitavam sažetak procesa.",

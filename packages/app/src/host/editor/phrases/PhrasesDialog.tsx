@@ -34,9 +34,11 @@ export function PhrasesDialog({ onPick, onClose, group = 0 }: {
   const shown = PHRASE_GROUPS[at] ?? PHRASE_GROUPS[0]!;
   const store = () => {
     const next = addOwnPhrase(own, text);
-    if (next === own) return;
-    setError(setOwn(next) ? undefined : t.notKept);
-    setText("");
+    // After a refused write the phrase is already in the list of this visit, so the same text is written again.
+    if (next === own && error === undefined) return;
+    const kept = setOwn(next);
+    setError(kept ? undefined : t.notKept);
+    if (kept) setText("");
   };
   return (
     <OglModal title={t.title} onClose={onClose} closeLabel={t.close} error={error}>
