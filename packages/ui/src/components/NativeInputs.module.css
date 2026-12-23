@@ -32,11 +32,11 @@
 .popover { margin-block-start: 4px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) :is(.fileButton, .calendarButton) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) :is(.fileButton, .calendarButton) {
     transition: scale var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
   }
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .fileNative:enabled:not([aria-disabled="true"]) + .fileButton:active,
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .calendarButton:enabled:active {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .fileNative:enabled:not([aria-disabled="true"]) + .fileButton:active,
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .calendarButton:enabled:active {
     scale: .97;
   }
 }

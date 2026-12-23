@@ -16,7 +16,6 @@
  * guide ([data-guide]) that open inside the row keep the shared buttons.
  */
 .row button:not(dialog *, [role="dialog"] *, [role="toolbar"] *, [role="menu"] *, [role="menuitem"], [data-guide] *) {
-  min-height: 32px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -27,9 +26,14 @@
   white-space: nowrap;
 }
 
-/* On a phone every target stays at least 44 × 44 px (e2e/toolbar-targets.spec.ts); the look is unchanged. */
+@media (min-width: 641px) {
+  .row button:not(dialog *, [role="dialog"] *, [role="toolbar"] *, [role="menu"] *, [role="menuitem"], [data-guide] *) { min-height: 32px; }
+}
+
+/* On a phone every target stays at least 44 × 44 px (e2e/toolbar-targets.spec.ts); the look is unchanged. The student bar's
+   own tools and counters have their one phone rule in ToolbarBehaviour.module.css, so they are left out here. */
 @media (max-width: 640px) {
-  .row button:not(dialog *, [role="dialog"] *, [role="toolbar"] *, [role="menu"] *, [role="menuitem"], [data-guide] *) {
+  .row button:not(dialog *, [role="dialog"] *, [role="toolbar"] *, [role="menu"] *, [role="menuitem"], [data-guide] *):not(:where([data-student-tools] > button[data-tool], [data-student-tools] > [data-counters] > button)) {
     min-width: 44px;
     min-height: 44px;
   }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -39,7 +40,7 @@ function sheet(blocks: Record<string, string> = { [A]: "Sadašnji tekst." }) {
   e.on("transaction", ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }) => {
     const all = [transaction, ...appendedTransactions];
     if (!all.some((tr) => tr.docChanged)) return;
-    tracker.apply(all, next ?? originOfChange(all, sourceOfChange(all, NO_OBSERVATION)));
+    tracker.apply(all, next ?? originOfChange(all, sourceOfChange(all, NO_OBSERVATION)), undoDepth(e.state));
     next = undefined;
   });
   /** The whole sheet replaced by `version`, as a restore declares it, or undeclared (`declare` false). */

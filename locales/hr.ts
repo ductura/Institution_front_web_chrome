@@ -1026,11 +1026,6 @@ export const hr = {
     // server's work differs (CONFLICT, RECOVERY_REQUIRED).
     evidenceConflict:
       "Rad na poslužitelju razlikuje se od teksta na ovom uređaju. Tekst ostaje na uređaju i ništa se ne šalje dok ne odlučite kako dalje.",
-    // 3d-2c2b, owner approved 25 Oct (#87 c.6397773534): a send refused for
-    // good. The contract's "spremljen na ovom uređaju" fails the PRODUCT §5
-    // scan, so "ovom" is dropped.
-    sendRefused:
-      "Tekst je spremljen na uređaju, ali ga poslužitelj nije primio. Ponovno učitajte stranicu.",
     // DAN-699 (#1876): the recorder stopped, so later changes stay only on
     // the device. Export keeps them; a reload does not resume sending. It
     // names no finished save: it shows while typing too (review c.6786923958).

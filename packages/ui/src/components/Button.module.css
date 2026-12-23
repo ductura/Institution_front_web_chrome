@@ -96,13 +96,14 @@
 @keyframes button-spin { to { transform: rotate(360deg); } }
 @keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
 /* Use the shell's scale property so the two press effects cannot multiply.
-   Keep the colours immediate for contrast during theme and state changes. */
+   Keep the colours immediate for contrast during theme and state changes.
+   The editor has the motion of its own sample instead (app: host/editor/shell/ogl-base.css). */
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .button {
     transition: box-shadow var(--motion-feedback, 280ms), scale var(--motion-press, 180ms);
     transition-timing-function: var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
   }
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button:active:not(:disabled, [aria-disabled="true"], [data-tone="segment"]) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .button:active:not(:disabled, [aria-disabled="true"], [data-tone="segment"]) {
     scale: .97;
   }
   :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button:not([data-labelled])[aria-busy="true"]::before,
