@@ -1,6 +1,6 @@
 # WEB vlak B: snimke prije i poslije
 
-„Prije” je `main` na `af2d27a2d`, „poslije” je grana `claude/arh-web-vlak-b` na `7e74a80a2`. Nakon snimanja u granu su ušli noviji `main` i premještaj triju tekstova zbog provjere `fakultet-lint`; vidljivi tekst ovih prizora time se ne mijenja, pa snimke nisu ponovljene.
+„Prije” je `main` na `af2d27a2d`, „poslije” je grana `claude/arh-web-vlak-b` na `7e74a80a2`. Nakon snimanja u granu su ušli noviji `main` i premještaj triju tekstova zbog provjere `fakultet-lint`; vidljivi tekst ovih prizora time se ne mijenja, pa snimke nisu ponovljene. Prizor 4 ponovno je snimljen na `83097f6da`, nakon dorade izgleda.
 
 Širine su 1440, 1250, 1050 i 400 px, obje teme, dvostruka gustoća. Datoteka se zove `<prizor>-<širina>-<tema>.png`, isto ime u `prije/` i `poslije/`. Osobe i radovi su izmišljeni, a odgovori poslužitelja lažirani.
 
@@ -9,14 +9,13 @@
 | 1. Pretraga osoba | Prozor bez broja pronađenih osoba i bez upute. | Uputa o najmanje dva slova, broj pronađenih osoba i napomena kad ih ima još. |
 | 2. Stil u predlošku | „Stil navođenja: FPZG” kao stalan tekst. | Izbor stila, uz napomenu da objavljeni zadaci zadržavaju svoj stil. |
 | 3. Zaključana tema | Ustanova je zaključala temu na „kao sustav”, a prekidač se svejedno može kliknuti i tema ostaje tamna. | Prekidač je onemogućen, a tema prati sustav. |
-| 4. Predani slajdovi | „Predani tekst se trenutačno ne može pročitati.” i goli onemogućeni gumbi alatne trake. | Predani slajdovi samo za čitanje, s bilješkama govornika. |
+| 4. Predani slajdovi | „Predani tekst se trenutačno ne može pročitati.” i goli onemogućeni gumbi alatne trake. | Popis slajdova s označenim otvorenim slajdom, jedan naslov, male oznake i bilješke govornika (dorađeno na `83097f6da`). |
 | 5. Stil pri predaji | Popis literature uvijek u stilu FPZG. | Popis literature u stilu koji je vrijedio pri predaji (ovdje APA). |
 
 ## Preostale razlike
 
 | Prizor | Što odstupa | Porijeklo | Tko rješava |
 | --- | --- | --- | --- |
-| 4 | Izgled je jednostavan: gumbi su zbijeni, a naslovi iste veličine | novo, #2897 | dizajn |
 | 4 | Poveznice u radnjama nemaju dovoljan kontrast u svijetloj temi (axe `color-contrast`) | već na `main` | dizajn |
 | 4 | Ploča s komentarima mentora ide preko cijele širine stranice | već na `main` | dizajn |
 | 2 | Povijest inačica predloška ne pokazuje stil | novo polje bez mjesta u dizajnu | dizajn |
