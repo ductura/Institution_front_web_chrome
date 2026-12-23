@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 
 import type { FacultyCover } from "./FacultyCoverPage";
-import { DEFAULT_COVER_FIELDS, buildCover, monthYear, type Cover } from "@/components/editor/pages/cover";
+import { DEFAULT_COVER_FIELDS, buildCover, monthYearOf, type Cover } from "@/components/editor/pages/cover";
 import { createApi } from "../../../../../../src/client/api";
 import type { TitlePageTemplate, TitleRole } from "../export/local-lekta.mjs";
 import { facultyPlace } from "./faculty-places";
@@ -96,7 +96,7 @@ function deadlineMonth(dueAt: string | undefined): string | null {
   const due = new Date(dueAt ?? "");
   if (Number.isNaN(due.getTime())) return null;
   const [month, year] = new Intl.DateTimeFormat("en", { timeZone: "Europe/Zagreb", year: "numeric", month: "numeric" }).format(due).split("/");
-  return monthYear(new Date(Number(year), Number(month) - 1, 1));
+  return monthYearOf(Number(month), Number(year));
 }
 
 /** What the last line of the page needs: the date the student wrote for the cover and the deadline of the work. */
