@@ -10,6 +10,7 @@ import { gapWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { Bookmarks } from "./bookmarks";
+import type { Submissions } from "./submissions";
 import { kindCounts, kindFilter, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
@@ -59,7 +60,9 @@ export type PanelProps = {
   kinds?: ReadonlyMap<number, LookKind>;
   /** The kinds the list is narrowed to; none means all of them. */
   filter?: ReadonlySet<LookKind>; onFilter?: (kind: LookKind) => void;
-  chapterOf?: (blockId: string) => string | null; submitted?: number | null;
+  chapterOf?: (blockId: string) => string | null;
+  /** The number of the submitted version by the change it ends with. */
+  sent?: Submissions;
   onCopyLink?: (from: HTMLButtonElement) => void;
   /** The button that closes the panel where it is a drawer. */
   close?: ReactNode;
@@ -82,7 +85,7 @@ export function Panel(p: PanelProps) {
     return ranges.map((r) => sessionWords(r.session, r.first, r.last, p.changes, paragraphs));
   }, [p.spans, p.changes, paragraphs]);
   const wordCount = words.reduce((sum, s) => sum + s.count, 0);
-  const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: markRows(bookmarks.items, marks, p.submitted == null || p.changes.length === 0 ? null : p.changes.length).length };
+  const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: markRows(bookmarks.items, marks, p.sent).length };
   // The labels stay whole: with long numbers the row of tabs is set a little smaller.
   const digits = Object.values(counts).join("").length;
 
@@ -159,12 +162,12 @@ export function Panel(p: PanelProps) {
         )}
         {tab === "changes" && (
           <PanelChanges groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
-            kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} submitted={p.submitted} />
+            kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
         {tab === "words" && <PanelWords sessions={words} n={current} onJump={p.onJump} />}
         {tab === "sessions" && <PanelSessions spans={p.spans} here={p.session} onlySession={p.onlySession} playing={p.playing} onJump={p.onJumpSession} onPlay={p.onPlaySession}
-          kinds={p.kinds} words={words} submitted={p.submitted} total={p.changes.length} />}
-        {tab === "bookmarks" && <PanelBookmarks bookmarks={bookmarks} marks={marks} kinds={p.kinds} submitted={p.submitted} total={p.changes.length} n={current} where={where} onJump={p.onJump} />}
+          kinds={p.kinds} words={words} sent={p.sent} />}
+        {tab === "bookmarks" && <PanelBookmarks bookmarks={bookmarks} marks={marks} kinds={p.kinds} sent={p.sent} n={current} where={where} onJump={p.onJump} />}
       </div>
       {children}
     </aside>

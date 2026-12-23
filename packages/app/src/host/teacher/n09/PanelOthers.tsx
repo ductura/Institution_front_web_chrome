@@ -11,6 +11,7 @@ import { wordHere, wordPlace, type WordKind, type WordRows } from "./panel-model
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
 import type { Bookmarks } from "./bookmarks";
+import type { Submissions } from "./submissions";
 
 const WORD_STEP = 400;
 const MARK_STEP = 200;
@@ -89,11 +90,13 @@ export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRow
 }
 
 /** One row for each session: the row goes to the session's start, the button beside it plays that session alone. */
-export function PanelSessions({ spans, here, onlySession, playing, onJump, onPlay, kinds, words = [], submitted = null, total }: {
+export function PanelSessions({ spans, here, onlySession, playing, onJump, onPlay, kinds, words = [], sent }: {
   spans: readonly SessionSpan[]; here: number | null; onlySession: number | null; playing: boolean;
   onJump: (number: number) => void; onPlay: (number: number) => void;
   /** What the summary of a session is counted from: the kinds of its changes and the words the "Riječi" tab lists. */
-  kinds?: ReadonlyMap<number, LookKind> | undefined; words?: readonly WordRows[]; submitted?: number | null | undefined; total?: number;
+  kinds?: ReadonlyMap<number, LookKind> | undefined; words?: readonly WordRows[];
+  /** The number of the submitted version by the change it ends with. */
+  sent?: Submissions | undefined;
 }) {
   const box = useCurrentInView(here);
   if (spans.length === 0) return <p className={panel.lead}>{pm.sessionsEmpty}</p>;
@@ -109,7 +112,7 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
                 <strong>{sessionDate(s.startedAt)}</strong>{" "}
                 <span className={panel.number}>{km.countChanges(s.last - s.first + 1)}</span>{" "}
                 <Summary span={s} kinds={kinds} words={words.find((w) => w.session === s.number)}
-                  submitted={submitted !== null && s.last === total ? submitted : null} />
+                  sent={sent} />
               </button>
               <button type="button" className={panel.icon} aria-pressed={running} aria-label={running ? m.laneStop(s.number) : m.lanePlay(s.number)} title={m.lanePlay(s.number)} onClick={() => onPlay(s.number)}>
                 <KindIcon name={running ? "pause" : "play"} size={14} />
@@ -123,13 +126,13 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
 }
 
 /** What a session did, counted from the record alone: its length, the words that came and went, and its changes by kind. */
-function Summary({ span, kinds, words, submitted }: { span: SessionSpan; kinds: ReadonlyMap<number, LookKind> | undefined; words: WordRows | undefined; submitted: number | null }) {
+function Summary({ span, kinds, words, sent }: { span: SessionSpan; kinds: ReadonlyMap<number, LookKind> | undefined; words: WordRows | undefined; sent: Submissions | undefined }) {
   const all = words?.rows.flat() ?? [];
   const removed = all.filter((w) => w.kind === "delete").length;
   const added = (words?.count ?? 0) - removed;
   const counts = kinds === undefined ? [] : kindCounts(kinds, span);
   const facts = [m.sessionLength(sessionMinutes(span)), ...(kinds === undefined ? [] : [km.wordsAdded(added)]), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
-    ...(submitted === null ? [] : [km.submitted(submitted).toLowerCase()])];
+    ...[...(sent ?? [])].flatMap(([index, version]) => (index >= span.first && index <= span.last ? [km.submitted(version).toLowerCase()] : []))];
   return (
     <>
       <small>{facts.join(", ")}</small>{" "}
@@ -143,16 +146,15 @@ function Summary({ span, kinds, words, submitted }: { span: SessionSpan; kinds: 
  * The marks in change order: the ones the record itself has (a paste, an accepted suggestion, a restored version) and the reader's
  * own, which live in memory for this page only and can be taken off here.
  */
-export function PanelBookmarks({ bookmarks, marks, kinds, submitted = null, total, n, where, onJump }: {
-  bookmarks: Bookmarks; marks: readonly number[]; kinds?: ReadonlyMap<number, LookKind> | undefined; submitted?: number | null | undefined; total: number;
+export function PanelBookmarks({ bookmarks, marks, kinds, sent, n, where, onJump }: {
+  bookmarks: Bookmarks; marks: readonly number[]; kinds?: ReadonlyMap<number, LookKind> | undefined; sent?: Submissions | undefined;
   n: number | null; where: (index: number) => string; onJump: (index: number) => void;
 }) {
   const [limit, setLimit] = useState(MARK_STEP);
   const box = useCurrentInView(n);
   const own = bookmarks.items;
-  const sent = submitted !== null && total > 0;
   const marked = new Set(marks);
-  const rows = markRows(own, marks, sent ? total : null);
+  const rows = markRows(own, marks, sent);
   if (rows.length === 0) return (
     <div className={panel.empty}>
       <h3>{pm.bookmarksEmptyTitle}</h3>
@@ -166,12 +168,12 @@ export function PanelBookmarks({ bookmarks, marks, kinds, submitted = null, tota
         {rows.slice(0, limit).map((index) => {
           const mine = own.includes(index);
           const kind = kinds?.get(index) ?? "type";
-          const end = sent && index === total;
+          const version = sent?.get(index);
           return (
             <li key={index} className={`${panel.row} ${n === index ? panel.chosen : ""}`}>
               <button type="button" className={panel.rowLink} aria-current={n === index ? "step" : undefined} onClick={() => onJump(index)}>
-                <span className={panel.pin} data-tone={mine || end ? undefined : kind}><KindIcon name={mine ? "bookmark" : end ? "send" : kind} size={20} /></span>
-                <strong>{end ? km.submitted(submitted) : marked.has(index) ? kindTitle(kind) : pm.bookmarkOwn}</strong>{" "}
+                <span className={panel.pin} data-tone={mine || version !== undefined ? undefined : kind}><KindIcon name={mine ? "bookmark" : version !== undefined ? "send" : kind} size={20} /></span>
+                <strong>{version !== undefined ? km.submitted(version) : marked.has(index) ? kindTitle(kind) : pm.bookmarkOwn}</strong>{" "}
                 <span className={panel.number}>{index}</span>{" "}
                 <small>{where(index)}</small>
               </button>
@@ -186,6 +188,6 @@ export function PanelBookmarks({ bookmarks, marks, kinds, submitted = null, tota
   );
 }
 
-/** Every marked change once, in order: the reader's own, the record's and the one a submitted version ends with. */
-export const markRows = (own: readonly number[], marks: readonly number[], end: number | null): number[] =>
-  [...new Set([...own, ...marks, ...(end === null ? [] : [end])])].sort((a, b) => a - b);
+/** Every marked change once, in order: the reader's own, the record's and the ones a submitted version ends with. */
+export const markRows = (own: readonly number[], marks: readonly number[], sent?: Submissions): number[] =>
+  [...new Set([...own, ...marks, ...(sent?.keys() ?? [])])].sort((a, b) => a - b);

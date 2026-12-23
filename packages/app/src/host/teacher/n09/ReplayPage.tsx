@@ -70,6 +70,7 @@ import { V5Timeline } from "./V5Timeline";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
 import { TopBar, type Exit } from "./TopBar";
+import { NO_EVENTS, submissionSteps, useSubmissions, useWorkReading, type SubmissionEvent } from "./submissions";
 import { useBookmarks } from "./bookmarks";
 import { changeTexts, groupChanges, groupIndexAt, type ChangeGroup } from "./panel-model";
 import { PAUSE_PATH, PLAY_PATH } from "./icons";
@@ -122,10 +123,12 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, intro, pasteAbove = null, submitted = null, paper = null, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, paper = null, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
-  /** The number of the submitted version the record is pinned to and ends with; null for a work still being written. */
+  /** The submitted revision the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
+  /** The history of the work's submissions, when the page read it. */
+  submissions?: readonly SubmissionEvent[];
   /** The work the page names under its own heading; the window says it in its bar. */
   work?: string | null;
   /** The place the replay was opened from: its name, and its address when it is another page. */
@@ -139,6 +142,11 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const { player, shownOf, stepOf } = useMemo(() => shownRecord(record, sessions), [record, sessions]);
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
   const spans = useMemo(() => sessionSpans(sessions, allChanges), [sessions, allChanges]);
+  const sent = useMemo(() => {
+    const shown = new Map<number, number>();
+    for (const [step, version] of submissionSteps(submissions, record, submitted)) shown.set(shownOf(step), Math.max(version, shown.get(shownOf(step)) ?? 0));
+    return shown;
+  }, [submissions, record, submitted, shownOf]);
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
   const [start] = useState(() => {
     const steps = record.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
@@ -236,7 +244,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
-  const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs), [allChanges, texts, spans, paragraphs]);
+  const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
@@ -245,11 +253,12 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     for (const chapter of chapters) for (const id of chapter.ids) names.set(id, chapter.label);
     return (id: string) => names.get(id) ?? null;
   }, [chapters, finalNodes]);
-  // Pause and jump on the same marks the reader sees (including replacements).
+  // Pause and jump on the same marks the reader sees (including replacements and the submitted versions).
   const markList = useMemo(() => {
     const visible = new Set(steps);
-    return railMarksOf(histories, allChanges).map((mark) => mark.index).filter((index) => visible.has(index));
-  }, [histories, allChanges, steps]);
+    const all = new Set([...railMarksOf(histories, allChanges).map((mark) => mark.index), ...sent.keys()]);
+    return [...all].filter((index) => visible.has(index)).sort((a, b) => a - b);
+  }, [histories, allChanges, steps, sent]);
   const markAt = useMemo(() => new Set(markList), [markList]);
   const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
   // Daniel 10. 12.: a large paste is set apart in the sessions' words; only its size, no word on it. "Large" is the
@@ -1264,7 +1273,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
           peek={peeking} onPeek={showBefore} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
           onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks}
-          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} submitted={submitted} {...(chapterOf === undefined ? {} : { chapterOf })}
+          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} sent={sent} {...(chapterOf === undefined ? {} : { chapterOf })}
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>} />
@@ -1280,7 +1289,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         speed={shownSpeed} onSpeed={pickSpeed} onSettings={() => openDialog("settings")}
         repeating={loop !== null} {...(quick || player.total === 0 ? {} : { onRepeat: () => openDialog("repeat") })}
         track={<SessionBar steps={trackSteps} kinds={kinds} spans={spans} n={n} total={player.total} held={held} session={hereSession} alone={alone}
-          filter={filter} bookmarks={bookmarks.items} submitted={submitted} loop={loop} onSeek={jumpFromPanel} />}
+          filter={filter} bookmarks={bookmarks.items} sent={sent} loop={loop} onSeek={jumpFromPanel} />}
         {...(spans.length === 0 ? {} : { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen),
           lanes: <SessionRows steps={trackSteps} spans={spans} n={held ? 0 : n} session={hereSession} onPick={toSession} /> })} />
       {popOpen && dialogs}
@@ -1451,7 +1460,9 @@ export default function ReplayPage({ documentId, session, workHref }: { document
     ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
-  const crumb = useTaskCrumb(documentId);
+  const { readCrumb, readHistory } = useWorkReading();
+  const crumb = useTaskCrumb(documentId, readCrumb);
+  const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} />;
   else if (outcome.kind === "ok") {
@@ -1461,7 +1472,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       : (
         <>
           <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
-            pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} work={crumb ?? null}
+            pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }} />
           <p className="meta">{m.foot}</p>
         </>

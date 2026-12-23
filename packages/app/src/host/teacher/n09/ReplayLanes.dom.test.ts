@@ -11,8 +11,8 @@ import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps"
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
 import { N09Player } from "./ReplayPage";
-import { n09Messages as m } from "./messages.hr";
-import { closeSettings, flip, openMore, openSettings, setMode, setSpeed, switchOf } from "./settings.fixture";
+import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { choiceOf, closeSettings, flip, openMore, openSettings, pickSpeed, switchOf } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -87,14 +87,14 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     expect(shown(host)).toBe(m.sliderValue(3, 3));
     const settings = openSettings(host);
     expect(switchOf(settings, m.pauseAtMarks).checked).toBe(false);
-    closeSettings(settings);
-    const modal = openMore(host);
+    act(() => choiceOf(settings, tm.mode, m.modes.steady).click());
+    // One way through the dialogs, as a reader goes: opened once more for each choice they draw the whole window again.
+    const modal = openMore(host, settings);
     const pause = switchOf(modal, m.pauseBetweenSessions);
     expect(pause.checked).toBe(false);
     act(() => pause.click());
+    pickSpeed(modal, 128);
     closeSettings(modal);
-    setSpeed(host, 128);
-    setMode(host, "steady");
     act(() => big.click());
     await run();
     expect(shown(host)).toBe(m.sliderValue(2, 3));

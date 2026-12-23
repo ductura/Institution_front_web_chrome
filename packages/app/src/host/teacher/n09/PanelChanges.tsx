@@ -11,6 +11,7 @@ import { kindMessages as km } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 import { brief, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
+import type { Submissions } from "./submissions";
 import panel from "./Panel.module.css";
 import { groupWords, lastWords, type ChangedParagraph, type GroupWords } from "./whole-word";
 
@@ -51,15 +52,15 @@ export type ChangesProps = {
   spans?: readonly SessionSpan[] | undefined;
   /** The chapter a paragraph of the final document stands in, or null for a paragraph that is no longer in it. */
   chapterOf?: ((blockId: string) => string | null) | undefined;
-  /** The number of the submitted version the record is pinned to and ends with. */
-  submitted?: number | null | undefined;
+  /** The number of the submitted version by the change it ends with. */
+  sent?: Submissions | undefined;
 };
 
 type Item =
   | { type: "session"; span: SessionSpan | null; number: number }
   | { type: "chapter"; label: string }
   | { type: "change"; g: ChangeGroup; at: number }
-  | { type: "submitted"; revision: number };
+  | { type: "submitted"; version: number };
 /** The whole words of an entry up to change `last`; an import of many paragraphs is said as the record has it. */
 const wordsUpTo = (g: ChangeGroup, last: number, paragraphs: ChangesProps["paragraphs"]): GroupWords => {
   const words = g.kind === "studio" ? null : groupWords(g, last, paragraphs);
@@ -69,7 +70,7 @@ const bare = (g: ChangeGroup): boolean => g.inserted.trim() === "" && g.removed.
 const heightOf = (item: Item): number => (item.type === "session" ? SESSION : item.type === "chapter" ? CHAPTER : item.type === "submitted" ? SENT : bare(item.g) ? BARE : ROW);
 
 /** The rows in order: a session's head, then a chapter's name wherever the writing moved to another chapter. */
-function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], chapterOf: ChangesProps["chapterOf"], submitted: number | null): Item[] {
+function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], chapterOf: ChangesProps["chapterOf"], sent: ChangesProps["sent"]): Item[] {
   const items: Item[] = [];
   const bySession = new Map(spans.map((s) => [s.number, s] as const));
   let session: number | null = null;
@@ -85,17 +86,17 @@ function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], 
       if (label !== chapter) { chapter = label; items.push({ type: "chapter", label }); }
     }
     items.push({ type: "change", g, at });
+    for (const [index, version] of sent ?? []) if (index >= g.first && index <= g.last) items.push({ type: "submitted", version });
   });
-  if (submitted !== null) items.push({ type: "submitted", revision: submitted });
   return items;
 }
 
 export function PanelChanges(props: ChangesProps) {
-  const { current, filter, kinds, spans, chapterOf, submitted = null } = props;
+  const { current, filter, kinds, spans, chapterOf, sent } = props;
   const groups = useMemo(() => (filter === undefined || filter.size === 0 ? props.groups
     : props.groups.filter((g) => filter.has(kinds?.get(g.first) ?? lookOfPin(g.kind)))), [props.groups, kinds, filter]);
   const at = groupIndexAt(groups, current);
-  const items = useMemo(() => itemsOf(groups, spans ?? [], chapterOf, submitted), [groups, spans, chapterOf, submitted]);
+  const items = useMemo(() => itemsOf(groups, spans ?? [], chapterOf, sent), [groups, spans, chapterOf, sent]);
   /** Where each row starts, counted with the fixed heights, and the whole height last. */
   const tops = useMemo(() => {
     const out = [0];
@@ -186,7 +187,7 @@ export function PanelChanges(props: ChangesProps) {
     if (item.type === "submitted") return (
       <li key={key} className={`${panel.entry} ${panel.sent}`}>
         <span className={panel.pin}><KindIcon name="send" size={20} /></span>
-        <strong>{km.submitted(item.revision)}</strong>
+        <strong>{km.submitted(item.version)}</strong>
       </li>
     );
     const { g } = item;

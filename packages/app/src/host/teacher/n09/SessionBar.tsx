@@ -9,6 +9,7 @@ import { Fragment, useMemo, type CSSProperties } from "react";
 import { kindClass, kindTitle, LOOK_KINDS, type LookKind } from "./kinds";
 import { sessionAt, sessionDate, sessionDay, type SessionSpan } from "./model";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import type { Submissions } from "./submissions";
 
 export type Loop = { from: number; to: number };
 
@@ -20,7 +21,9 @@ export type SessionBarProps = {
   /** The session the replay is in, and whether the track shows only that one. */
   session: SessionSpan | null; alone: boolean;
   filter: ReadonlySet<LookKind>;
-  bookmarks: readonly number[]; submitted: number | null; loop: Loop | null;
+  bookmarks: readonly number[]; loop: Loop | null;
+  /** The number of the submitted version by the change it ends with. */
+  sent: Submissions;
   onSeek: (change: number) => void;
 };
 
@@ -64,7 +67,7 @@ function strips(steps: readonly number[], kinds: ReadonlyMap<number, LookKind>, 
   return [...QUIET, ...LOOK_KINDS.filter((kind) => !QUIET.includes(kind))].flatMap((kind) => (paths.has(kind) ? [{ kind, d: paths.get(kind)! }] : []));
 }
 
-export function SessionBar({ steps, kinds, spans, n, total, held, session, alone, filter, bookmarks, submitted, loop, onSeek }: SessionBarProps) {
+export function SessionBar({ steps, kinds, spans, n, total, held, session, alone, filter, bookmarks, sent, loop, onSeek }: SessionBarProps) {
   const runs = useMemo(() => sessionRuns(steps, spans), [steps, spans]);
   const only = alone && session !== null ? runs.find((run) => run.span?.number === session.number) ?? null : null;
   const from = only?.from ?? 0;
@@ -80,7 +83,7 @@ export function SessionBar({ steps, kinds, spans, n, total, held, session, alone
   const oneYear = new Set(spans.map((s) => new Date(s.startedAt).getUTCFullYear())).size <= 1;
   const day = (span: SessionSpan) => (oneYear ? sessionDay(span.startedAt) : sessionDate(span.startedAt));
   const crowded = runs.length > CROWDED;
-  const marks = new Set([...bookmarks, ...(submitted === null ? [] : [total])]);
+  const marks = new Set([...bookmarks, ...sent.keys()]);
   const quiet = (kind: LookKind) => (filter.size > 0 && !filter.has(kind) ? " tiho" : "");
   const loopFrom = loop === null ? -1 : steps.findIndex((s) => s >= loop.from);
   const loopTo = loop === null ? -1 : steps.findLastIndex((s) => s <= loop.to);
@@ -110,7 +113,7 @@ export function SessionBar({ steps, kinds, spans, n, total, held, session, alone
           : <svg viewBox={`0 0 ${length} 1`} preserveAspectRatio="none" focusable="false">
             {drawn.map((path) => <path key={path.kind} d={path.d} data-tone={path.kind} className={`${kindClass(path.kind)}${quiet(path.kind)}`} />)}
           </svg>}
-        {shown.flatMap((step, i) => (marks.has(step) ? [<span key={step} className="ozn" {...(submitted !== null && step === total ? { "data-submitted": submitted } : {})} style={{ left: `calc(${share(i + 1, length)} - 2px)` }} />] : []))}
+        {shown.flatMap((step, i) => (marks.has(step) ? [<span key={step} className="ozn" data-submitted={sent.get(step)} style={{ left: `calc(${share(i + 1, length)} - 2px)` }} />] : []))}
         {loopFrom >= 0 && loopTo >= loopFrom && loopFrom < to && loopTo >= from && (
           <span className="petlja" data-rp-loop="" style={{ left: x(Math.max(from, loopFrom)), width: `calc(${share(Math.min(to, loopTo + 1) - Math.max(from, loopFrom), length)} - 3px)` }} />
         )}

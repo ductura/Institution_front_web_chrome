@@ -14,8 +14,8 @@ export function openSettings(host: ParentNode): HTMLElement {
 }
 
 /** "Ostalo", the second dialog, opened from the last row of the settings. */
-export function openMore(host: ParentNode): HTMLElement {
-  press(named(openSettings(host), `${tm.more}, ${tm.open}`));
+export function openMore(host: ParentNode, settings = openSettings(host)): HTMLElement {
+  press(named(settings, `${tm.more}, ${tm.open}`));
   return host.querySelector<HTMLElement>("#rp-more-settings")!;
 }
 
@@ -52,11 +52,16 @@ export function setMode(host: ParentNode, value: PlaybackMode): void {
   closeSettings(settings);
 }
 
+/** Chooses one of the nine speeds in an open "Ostalo". */
+export function pickSpeed(more: HTMLElement, speed: Speed): void {
+  const all = more.querySelector("select")!;
+  act(() => { all.value = String(speed); all.dispatchEvent(new Event("change", { bubbles: true })); });
+}
+
 /** Any of the nine speeds, from "Ostalo"; the settings pause the replay. */
 export function setSpeed(host: ParentNode, speed: Speed): void {
   const more = openMore(host);
-  const all = more.querySelector("select")!;
-  act(() => { all.value = String(speed); all.dispatchEvent(new Event("change", { bubbles: true })); });
+  pickSpeed(more, speed);
   closeSettings(more);
 }
 

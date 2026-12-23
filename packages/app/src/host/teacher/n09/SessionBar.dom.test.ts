@@ -19,7 +19,7 @@ function mount(props: Partial<SessionBarProps> & Pick<SessionBarProps, "steps">)
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   act(() => root!.render(h(SessionBar, { kinds: new Map(), spans: [], n: 1, total: props.steps.length, held: false, session: null, alone: false, filter: new Set<LookKind>(),
-    bookmarks: [], submitted: null, loop: null, onSeek: () => undefined, ...props })));
+    bookmarks: [], sent: new Map(), loop: null, onSeek: () => undefined, ...props })));
   return host.querySelector<HTMLElement>("[data-rp-track]")!;
 }
 const style = (el: Element | null) => (el as HTMLElement).style;
