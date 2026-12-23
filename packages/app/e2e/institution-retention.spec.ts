@@ -96,7 +96,7 @@ test("a hold without a certain outcome says so, and the same hold typed again ke
   await page.getByLabel("Oznaka predmeta").fill(STUDENT);
   await page.getByLabel("Referenca slučaja").fill("IZM-2026-002");
   await page.getByLabel("Referenca slučaja").press("Enter");
-  await expect(page.getByRole("alert").filter({ hasText: "Nije poznato je li" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Nije potvrđeno je li zadržavanje postavljeno" })).toBeVisible();
   delete fake.postReply;
   // The shared form empties itself on every submit, so the same hold is typed again; the key must still be the first one.
   await page.getByLabel("Vrsta predmeta").selectOption("student");
