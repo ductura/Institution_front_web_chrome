@@ -184,8 +184,8 @@ export function SubmittedWork({ documentId, revision, assignmentId, slides = fal
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   return (
     <div data-submitted-work="">
-      {showToolbar && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
-        {shown.kind !== "slides" && t.tools.map((label) => <button key={label} type="button" disabled aria-label={label} title={label}>{label}</button>)}
+      {showToolbar && shown.kind !== "slides" && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
+        {t.tools.map((label) => <button key={label} type="button" disabled aria-label={label} title={label}>{label}</button>)}
         <span>{t.barNote}</span>
         {words !== null && <span> {t.words.replace("{count}", String(words))}</span>}
       </div>}

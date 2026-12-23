@@ -171,14 +171,21 @@ describe("SubmittedWork", () => {
     expect(host.querySelector("section")?.textContent).toContain("Prezentacija za provjeru");
     const choices = [...host.querySelectorAll("nav button")] as HTMLButtonElement[];
     expect(choices.map((b) => b.getAttribute("aria-current"))).toEqual(["true", null]);
+    expect(choices.map((b) => b.dataset.tone)).toEqual(["secondary", "secondary"]);
     act(() => choices[1]!.click());
+    expect(choices.map((b) => b.getAttribute("aria-current"))).toEqual([null, "true"]);
     const slide = host.querySelector("section")!;
     expect(slide.textContent).toContain("Drugi naslov");
     expect(slide.textContent).toContain("Bilješka uz drugi slajd");
     expect([...slide.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Prva stavka", "Druga stavka"]);
+    // The place in the presentation is the one title; layout, slots and notes are labels of their content.
+    expect([...host.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Slajd 2 od 2"]);
+    expect([...slide.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["Drugi naslov"]);
+    expect([...slide.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(expect.arrayContaining(["Raspored", "Bilješke govornika"]));
     // Nothing on the page can change the slides, and the text tools and word count do not belong to them.
     expect(host.querySelectorAll("input, textarea, [contenteditable], [role=textbox]")).toHaveLength(0);
-    expect(host.querySelectorAll('[role="toolbar"] button')).toHaveLength(0);
+    expect(host.querySelectorAll('[role="toolbar"]')).toHaveLength(0);
+    expect(host.textContent).not.toContain("Samo za čitanje: rad je predan.");
     expect(host.textContent).not.toContain("Riječi: ");
   });
   it("says so when a submitted slide is empty", async () => {

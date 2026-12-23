@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useContext, createContext, useId, useRef, type ReactNode } from "react";
 import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
+import { useLocale } from "../../../i18n";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
 export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
@@ -210,6 +211,7 @@ type PanelProps = { prefs: Preferences; set: (p: Preferences) => void; close: ()
 function Panel({ prefs, set, close, locked }: PanelProps) {
   const panel = useRef<HTMLElement>(null);
   const lockNote = useId();
+  const lockText = useLocale().app.profile.display.theme.locked;
   useEffect(() => {
     const previous = document.activeElement;
     const root = document.documentElement;
@@ -296,7 +298,7 @@ function Panel({ prefs, set, close, locked }: PanelProps) {
             </button>
           ))}
         </div>
-        {locked === null ? null : <p id={lockNote}>Temu određuje Vaša ustanova, pa je ovdje ne možete promijeniti.</p>}
+        {locked === null ? null : <p id={lockNote}>{lockText}</p>}
         {select(
           "Font",
           "face",

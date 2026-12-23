@@ -32,6 +32,8 @@ let host: HTMLElement;
 let asked: { query: Record<string, string>; signal: AbortSignal; answer: (reply: Response) => Promise<void> }[];
 let writes: string[];
 let confirmed: boolean;
+/** What the read of the second factor waits for. */
+let factorAnswers: Promise<void>;
 
 /** Lets answers through without moving the clock; only the timers are faked. */
 const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((done) => setImmediate(done)); });
@@ -42,6 +44,7 @@ beforeEach(async () => {
   asked = [];
   writes = [];
   confirmed = true;
+  factorAnswers = Promise.resolve();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const { pathname: path, searchParams } = new URL(req.url, "http://localhost");
@@ -54,6 +57,7 @@ beforeEach(async () => {
       return Response.json({ entries: [{ personId: HOLDER, name: { givenName: "Ana", familyName: "Ogledna" }, role: "network_engineer", grantedAt: "2026-12-01T10:00:00.000Z", grantedBy: null }] });
     }
     if (path.endsWith("/auth/second-factor")) {
+      await factorAnswers;
       return Response.json({ required: true, totp: "active", webauthn: false, confirmed, recoveryCodesLeft: 5, locked: false });
     }
     if (path.endsWith("-appointment")) { writes.push(path); return Response.json({ appointed: true }); }
@@ -150,6 +154,20 @@ describe("the search for a person to appoint", () => {
     await second.answer(people([found(2, "Iva")]));
     await first.answer(refused(503));
     expect(alerts()).toBe("");
+    expect(offered()).toHaveLength(1);
+  });
+
+  it("a refusal still being explained does not cover a search typed meanwhile", async () => {
+    const first = await ask("eva");
+    confirmed = false;
+    let explain = () => {};
+    factorAnswers = new Promise((done) => { explain = done; });
+    await first.answer(refused(403));
+    const second = await ask("iva");
+    explain();
+    await settle();
+    expect(says()).not.toContain(t.refused.code);
+    await second.answer(people([found(2, "Iva")]));
     expect(offered()).toHaveLength(1);
   });
 
