@@ -1,5 +1,6 @@
 // WEB-V17-FORMAT-CHECK: the pure form check. `checkFormat(doc, rules)` compares the text the server holds with
 // the assignment's format rules and names every deviation per item. It never blocks: the caller shows it.
+import type { SERVER_STYLE_IDS } from "../citation-styles/catalog";
 import type { TextNode } from "../../student/submission/work-read";
 
 export type FormatRules = {
@@ -7,7 +8,8 @@ export type FormatRules = {
   readonly wordMax: number | null;
   readonly minSources: number;
   readonly requiredSections: readonly string[];
-  readonly citationStyle: "fpzg";
+  /** The style of the work: the one in force at submission, otherwise the institution's current one. */
+  readonly citationStyle: (typeof SERVER_STYLE_IDS)[number];
   readonly font: string | null;
   readonly size: number | null;
   readonly spacing: number | null;
@@ -52,6 +54,8 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
       continue;
     }
     body += wordsOf(text);
+    // Only the FPZG form is known here; another style is named, never judged by FPZG's form.
+    if (rules.citationStyle !== "fpzg") continue;
     for (const match of text.matchAll(CITATION_LIKE)) {
       if (PLACE_MARK.test(match[0])) continue;
       if (!FPZG_CITATION.test(match[0])) {
@@ -74,7 +78,8 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
   items.push(rules.requiredSections.length === 0 ? { id: "sections", status: "none", values: {} }
     : missing.length > 0 ? { id: "sections", status: "deviation", values: { names: missing.join(", ") } }
     : { id: "sections", status: "ok", values: {} });
-  items.push(badCitations.length > 0
+  items.push(rules.citationStyle !== "fpzg" ? { id: "citations", status: "rule", values: { style: rules.citationStyle } }
+    : badCitations.length > 0
     ? { id: "citations", status: "deviation", values: { n: badCitations.length, example: badCitations[0] as string } }
     : { id: "citations", status: "ok", values: {} });
   // The text carries no font, size or spacing: these come from Lekta and are applied at export, so the check
