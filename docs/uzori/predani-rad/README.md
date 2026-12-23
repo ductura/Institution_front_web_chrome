@@ -90,10 +90,15 @@ Test u `SubmittedView.dom.test.ts` stavlja `<img src=x onerror=…>` i navodnike
 | Poruka studentu | nije obavezna | bez nje se pregled ne može zaključiti | poslužitelj objavljuje poruku |
 | Izmjena objavljenog osvrta uz tekst | student ga odmah vidi | ponovno je nacrt do novog zaključivanja | tako bilješke vodi poslužitelj |
 | „Pitanje za obranu” | treća vrsta bilješke | nema je | poslužitelj nema tu vrstu |
-| Mjesto za nastavak čitanja | pamti se | nema ga | ruta je samo za studentov vlastiti rad |
+| Mjesto za nastavak čitanja | pamti se | „Nastavi: …” vodi na prvo nepročitano poglavlje iza zadnjeg pročitanog | ruta za oznaku je samo za studentov vlastiti rad; okvir je nudi kroz `onPlace` |
 | Podnaslovi, popisi, citati, tablice, slike | ogledni tekst ih nema | crta ih naš motor, na istom mjestu u tekstu | stvarni rad ih ima |
 | „Mentorski prikaz”, „Studio”, „Reprodukcija” | tri poveznice | i kriteriji, predaja i dorada, sažetak procesa, konzultacije, susjedni radovi | ono što nastavnik danas ima na istom mjestu |
 | „Razgovor” uz komentar | otvara mentorski prikaz | isto, na tom komentaru (`?komentar=<broj>`) | |
 | „Obrana uživo” | poveznica | nema je | čeka oblik poruke za Studio |
 | „Pročitaj kao studentica” | otvara studentski zaslon | nema ga | nastavnik nema studentsku prijavu |
 | Neuspjelo učitavanje | nema ga | u „Bilješkama” piše što nije učitano i nudi „Pokušaj ponovno” | poslužitelj može ne odgovoriti |
+| Odlomak uz komentar | samo citat | „Promijenjeno od V…” s razlikom, „Uklonjeno od V…” ili „Bez promjene od V…” | nastavnik vidi što se dogodilo s odlomkom; o tome je li popravak dobar ne piše ništa |
+| Promijenjeni odlomci u radu | samo u „Usporedbi” | znak na lijevoj margini, gasi se u traci; na zaslonu do 620 px nema ga | isto, bez odlaska u „Usporedbu” |
+| Sljedeći komentar | nema ga | „Sljedeći u radu” i tipka K (natrag Shift i K) | redom kojim stoje u tekstu |
+| Pisanje bilješke i osvrta | prazno polje | „Iz banke” umeće nastavnikov spremljeni komentar | ista banka kao u mentorskom prikazu |
+| Nakon zaključivanja | „Gotovo” | uz to „Sljedeći rad”, kad ga u zadatku ima | |

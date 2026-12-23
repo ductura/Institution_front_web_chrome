@@ -6,7 +6,9 @@ import type { Parts, ReaderKit } from "../reader";
 import { esc as h, type Anchor } from "../reader-model";
 import type { CommentBankPort } from "../../teacher/comment-bank/model";
 import { reviewPage, savePage } from "./files";
+import { nextRemark } from "./next-remark";
 import { phrases } from "./phrases";
+import { changesSince } from "./since";
 import { concludeReview, type Answer, type Fault, type Letter, type Note, type NoteType, type ReviewData } from "./review-data";
 
 const TYPES: Readonly<Record<NoteType, string>> = { personal: "Privatna bilješka", feedback: "Osvrt uz tekst" };
@@ -34,9 +36,11 @@ export type Around = {
   /** The next work of the assignment, offered once this review is concluded. */
   readonly nextHref?: string | null;
   readonly bank?: CommentBankPort;
+  /** Asks for the text of an earlier version. */
+  readonly readVersion?: (revision: number) => void;
 };
 
-export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHref = null, bank }: Around = {}): TeacherReview {
+export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHref = null, bank, readVersion = () => {} }: Around = {}): TeacherReview {
   let closed = false;
   let finishWriting: () => Promise<void> = async () => {};
   const parts = (kit: ReaderKit): Partial<Parts> => {
@@ -47,10 +51,16 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
     let anchor: Anchor | null = null, editing: Note | null = null, draftType: NoteType = "personal", oldText = "", busy = false;
     let timer: ReturnType<typeof setTimeout> | undefined, saving: Promise<boolean> = Promise.resolve(true);
 
-    const saved = bank && phrases(kit, bank);
+    const saved = bank && phrases(kit, bank), changes = changesSince(kit, readVersion), remarks = nextRemark(kit);
     const chapters = () => kit.data().chapters;
     const chapterId = (i: number) => chapters()[i]?.id ?? chapters()[i]?.blocks[0] ?? "";
     const completed = (i: number) => read?.has(chapterId(i)) ?? false;
+    /** The chapter after the last one read; none before the first and after the last mark. */
+    const goOn = () => {
+      const all = chapters().map((_, i) => i), rest = all.filter((i) => !completed(i));
+      return rest.length === all.length ? undefined : rest.find((i) => i > (all.findLast(completed) ?? -1)) ?? rest[0];
+    };
+    const goOnLabel = (i: number) => "Nastavi: " + h(chapterName(chapters()[i]?.blocks[0]));
     const readCount = () => chapters().filter((_, i) => completed(i)).length;
     const place = (note: Note): Placed => {
       const id = note.anchor.nodeId, found = resolveTextAnchor(note.anchor, id, content(id));
@@ -74,6 +84,8 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
       if (l.ok && !letter) { letter = l.value; body = l.value.draft?.text ?? l.value.published?.text ?? ""; }
       failed = !n.ok || !r.ok || !l.ok;
       redraw();
+      const next = goOn();
+      if (r.ok && next !== undefined && kit.mode() === "read" && kit.atStart()) kit.offer("jump:" + next, goOnLabel(next), "BookOpen");
       const lost = [n, r, l].find((x): x is Extract<Answer<never>, { ok: false }> => !x.ok);
       if (lost) message(lost.fault === "signedOut" ? FAULTS.signedOut : "Bilješke i osvrt nisu se učitali do kraja.", lost.fault === "signedOut");
     }
@@ -122,6 +134,7 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
  <div class="fr-between"><small>${h(chapterName(note.anchor.nodeId))}</small>${a ? B("locate:" + note.id, "U radu", "ScanText", "quiet") : ""}</div></section>`;
     }
     function panelBody() {
+      if (kit.panel() === "remarks") return remarks.button() + kit.panelBody();
       if (kit.panel() !== "notes") return kit.panelBody();
       if (!notes) return `<div class="fr-stack"><p class="fr-fine" role="status">${failed ? "Bilješke se nisu učitale." : "Učitavam bilješke."}</p>${failed ? B("again", "Pokušaj ponovno", "", "secondary") : ""}</div>`;
       return `<div class="fr-stack">${B("new", "Dodaj bilješku", "Plus", "secondary")}${placed().map(noteBox).join("")
@@ -240,7 +253,7 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
         if (!content(id)) return `<div class="fr-para">${kit.holder(id)}</div>`;
         const list = at(id), voices = kit.linked(id), n = list.length + voices.length;
         const icon = list.length ? "NotebookPen" : voices.length ? "MessageSquareText" : "Plus";
-        return `<div class="fr-para">${kit.holder(id)}
+        return `<div class="fr-para">${changes.sign(id)}${kit.holder(id)}
  <div class="fr-margin">${btn("at:" + id, I(icon, 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin " + (list.length ? "is-note" : voices.length ? "is-voice" : "empty"), (n ? "Bilješke i komentari" : "Dodaj bilješku") + ", " + chapterName(id))}</div></div>`;
       },
       marks: (id) => at(id).flatMap(({ note, anchor: a }) => (a ? [{ anchor: a, key: note.id, className: "fr-" + note.type }] : [])),
@@ -255,8 +268,11 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
         return btn("read:" + i, I(done ? "CircleCheck" : "Circle", 17), "fr-check" + (done ? " done" : ""), "Pročitano, " + (chapterName(chapters()[i]?.blocks[0])), 'aria-pressed="' + done + '"');
       },
       tocFoot: () => `<div class="fr-progress"><div class="fr-between"><span>Pročitano</span><b>${read ? readCount() + " od " + chapters().length : failed ? "Nije učitano" : "Učitavam"}</b></div>
- <div class="fr-track">${chapters().map((_, i) => `<i class="${completed(i) ? "done" : ""}"></i>`).join("")}</div></div>`,
+ <div class="fr-track">${chapters().map((_, i) => `<i class="${completed(i) ? "done" : ""}"></i>`).join("")}</div>${goOn() === undefined ? "" : B("jump:" + goOn(), goOnLabel(goOn()!), "BookOpen", "quiet")}</div>`,
       panelBody,
+      barTools: changes.barTools,
+      commentNote: changes.commentNote,
+      key: (key, back) => { if (key !== "k") return false; remarks.go(back); return true; },
       foot: () => B("preview", "Prikaz studenta", "Eye", "soft"),
       selectionTools: () => B("sel:personal", "Bilješka", "LockKeyhole", "soft") + B("sel:feedback", "Osvrt", "Feather", "soft"),
       atBlock,
@@ -281,7 +297,8 @@ export function teacherReview(data: ReviewData, { menuOptions = () => "", nextHr
           if (field) saved?.open(field.value, NOTE_LIMIT, (text) => edit(anchor, draftType, editing, text));
           else saved?.open(body, LETTER_LIMIT, (text) => { if (text !== body) writeLetter(text); showReview(); });
         }
-        saved?.perform(a, k);
+        saved?.perform(a, k); changes.perform(a, k, "");
+        if (a === "nextRemark") remarks.go();
         if (a === "keep") void keep();
         if (a === "erase") {
           oldText = entry()?.value ?? "";

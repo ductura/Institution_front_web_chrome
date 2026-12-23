@@ -24,6 +24,8 @@ export type ReaderData = {
   readonly chapters: readonly { /** Its heading; none for the text before the first one. */ readonly id?: string; readonly title: string; readonly blocks: readonly string[] }[];
   /** Only the comments of this version that the reader may see. */
   readonly comments: readonly ReaderComment[];
+  /** The paragraph the reader marked to go on from; null for none, left out until it is read. */
+  readonly place?: string | null;
   readonly railLabel: string; readonly railTitle: string;
 };
 

@@ -39,3 +39,10 @@ button:active{scale:none}
 .fr-change :is(del,ins){color:inherit;background:#d4796730;border-radius:2px;text-decoration-color:#c5877c}
 .fr-change ins{background:#61a68535;text-decoration:underline;text-decoration-color:#729e88;text-underline-offset:.2em}
 .fr-change .fr-row{gap:19px}
+/* Znak uz odlomak promijenjen od prošle predaje: na lijevoj margini, bez crte. Na uskom zaslonu margina ga ne prima. */
+.fr-changed{position:absolute;right:calc(100% + 7px);top:0;width:30px;min-height:30px;color:var(--paperaccent)}
+@media(max-width:620px){.fr-changed,.fr-signs{display:none}}
+.fr-next{justify-content:flex-end;margin-bottom:8px}
+.fr-progress .quiet{margin-top:12px;padding:0}
+/* Margina uz tekst na užem računalu strši 8 px, pa bi se list pomicao u stranu. */
+#flow{overflow-x:hidden}

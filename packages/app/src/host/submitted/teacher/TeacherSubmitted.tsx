@@ -20,7 +20,6 @@ import SubmittedView, { type SubmittedViewHandle } from "../SubmittedView";
 import { textOf, workText } from "../work-text";
 import { savePage, workPage } from "./files";
 import { reviewData } from "./review-data";
-import { commentChanges } from "./since";
 import { teacherReview } from "./teacher-parts";
 import styles from "./screen.module.css";
 
@@ -125,7 +124,7 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
     const link = (href: string, icon: Parameters<ReaderKit["I"]>[0], name: string, sub: string) =>
       `<a href="${kit.esc(href)}" class="fr-navrow">${kit.I(icon, 21)}<span><b>${name}</b><small>${sub}</small></span></a>`;
     const mentor = (rest = "") => workHref + "?prikaz=mentorski" + rest;
-    review.current = teacherReview(reviewData({ documentId, revision: receipt.version, submissionId: receipt.submissionId }), { nextHref, bank: commentBankPort, menuOptions: () => `<div class="fr-fine">Drugi prikazi</div>
+    review.current = teacherReview(reviewData({ documentId, revision: receipt.version, submissionId: receipt.submissionId }), { nextHref, bank: commentBankPort, readVersion: readOlder, menuOptions: () => `<div class="fr-fine">Drugi prikazi</div>
  ${link(mentor(), "MessagesSquare", "Mentorski prikaz", "Razgovori i dorade uz rad")}
  ${link(mentor("&alat=kriteriji"), "BookCheck", "Kriteriji i ocjena", "Radna ocjena i alati pregleda")}
  ${link(workHref + "/predaja", "FileCheck2", "Predaja i dorada", "Izjava uz rad i vraćanje na doradu")}
@@ -137,11 +136,8 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
  ${previousHref ? link(previousHref, "ArrowLeft", "Prethodni rad", "Isti zadatak") : ""}
  ${nextHref ? link(nextHref, "ArrowRight", "Sljedeći rad", "Isti zadatak") : ""}
  ${link(backHref, "BookOpen", "Moji kolegiji", "Izlaz iz pregleda rada")}` });
-    const teacher = review.current.parts(kit), changes = commentChanges(kit, readOlder);
     return {
-      ...teacher,
-      commentNote: changes.commentNote,
-      perform: (a, k, value) => { teacher.perform?.(a, k, value); changes.perform(a, k, value); },
+      ...review.current.parts(kit),
       commentTools: (c: ReaderComment) => {
         const number = latest.current.placed.find(({ thread }) => thread.id === c.id)?.thread.number;
         return number === undefined ? "" : `<a class="fr-link" href="${kit.esc(mentor("&komentar=" + number))}">${kit.I("MessagesSquare", 15)} Razgovor</a>`;

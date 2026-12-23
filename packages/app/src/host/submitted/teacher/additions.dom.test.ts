@@ -5,7 +5,6 @@ import type { BankRead, CommentBankPort } from "../../teacher/comment-bank/model
 import { createReader } from "../reader";
 import type { ReaderComment, ReaderData } from "../reader-model";
 import type { Letter, Note, ReviewData } from "./review-data";
-import { commentChanges } from "./since";
 import { teacherReview, type Around, type TeacherReview } from "./teacher-parts";
 
 const bad = '<img src=x onerror="alert(1)">';
@@ -24,18 +23,16 @@ const press = async (command: string, scope = "#popup") => { $(`${scope} [data-a
 const type = (id: string, text: string) => { const f = $("#" + id) as HTMLTextAreaElement; f.value = text; f.dispatchEvent(new Event("input", { bubbles: true })); };
 const field = (id: string) => $("#" + id) as HTMLTextAreaElement;
 
-async function open(data: ReaderData, around: Around = {}, readVersion = vi.fn()) {
+async function open(data: ReaderData, around: Around = {}, read: string[] = []) {
+  const readVersion = vi.fn();
   let letter: Letter = { draft: null, published: null };
   const server = {
-    notes: async () => ({ ok: true, value: [] as Note[] }), readChapters: async () => ({ ok: true, value: new Set<string>() }), letter: async () => ({ ok: true, value: letter }),
+    notes: async () => ({ ok: true, value: [] as Note[] }), readChapters: async () => ({ ok: true, value: new Set(read) }), letter: async () => ({ ok: true, value: letter }),
     saveLetter: async (text: string) => ({ ok: true, value: letter = { ...letter, draft: { text, rev: 1 } } }),
     publishLetter: async () => ({ ok: true, value: letter = { ...letter, published: { version: 1, text: letter.draft!.text, publishedAt: "2026-12-22T10:00:00Z" } } }),
   } as unknown as ReviewData;
-  review = teacherReview(server, around);
-  reader = createReader(root, root.firstElementChild as HTMLElement, data, {}, (kit) => {
-    const teacher = review.parts(kit), changes = commentChanges(kit, readVersion);
-    return { ...teacher, commentNote: changes.commentNote, perform: (a, k, v) => { teacher.perform?.(a, k, v); changes.perform(a, k, v); } };
-  });
+  review = teacherReview(server, { readVersion, ...around });
+  reader = createReader(root, root.firstElementChild as HTMLElement, data, {}, review.parts);
   await settle();
   return readVersion;
 }
@@ -72,6 +69,52 @@ describe("a commented paragraph since the version of its comment", () => {
     await press("since:1", "#rail");
     expect($("#popup img")).toBeNull();
     expect($("#popup del").textContent).toBe(bad);
+  });
+});
+
+describe("signs beside changed paragraphs", () => {
+  const signs = () => [...document.querySelectorAll("#material .fr-changed")].map((x) => x.getAttribute("aria-label"));
+  it("marks what differs from the last submission, and can be put away", async () => {
+    await open(work(OLD, []));
+    expect(signs()).toEqual(["Promijenjeno od V3, Uvod"]);
+    await press("changed:a", "#material");
+    expect($("#popup ins").textContent).toBe("uz dogovor.");
+    await press("signs", "#bar");
+    expect(signs()).toEqual([]);
+    expect($('#bar [data-act="signs"]').getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("going on", () => {
+  const anchored = (id: string, block: string, quote: string): ReaderComment => {
+    const start = now.text!.get(block)!.indexOf(quote);
+    return { id, resolved: false, body: id, replies: [], anchor: { block, start, end: start + quote.length, quote } };
+  };
+  const two = (comments: readonly ReaderComment[]): ReaderData => ({ ...work(OLD, comments), chapters: [{ id: "h1", title: "1. Uvod", blocks: ["a"] }, { id: "h2", title: "2. Zaključak", blocks: ["b"] }] });
+  const key = (shiftKey = false, target: HTMLElement = document.body) => target.dispatchEvent(new KeyboardEvent("keydown", { key: shiftKey ? "K" : "k", shiftKey, bubbles: true, cancelable: true }));
+  const hit = () => $("#material .fr-hit")?.textContent;
+
+  it("moves between open comments in the order of the text", async () => {
+    Element.prototype.scrollIntoView = () => {}; vi.stubGlobal("CSS", { escape: (s: string) => s });
+    await open(two([anchored("2", "a", "dogovor"), anchored("1", "a", "Vrt"), { ...anchored("3", "a", "traje"), resolved: true }]));
+    key(); expect(hit()).toBe("Vrt");
+    key(); expect(hit()).toBe("dogovor");
+    key(); expect(hit()).toBe("Vrt");
+    key(true); expect(hit()).toBe("dogovor");
+    expect($("#notice").textContent).toBe("Komentar 2 od 2");
+    await press("note:a", "#material"); key(false, field("entry"));
+    expect(($("#popup") as HTMLDialogElement).open).toBe(true);
+  });
+
+  it("offers the chapter after the last one read", async () => {
+    await open(two([]), {}, ["h1"]);
+    expect($("#return-spot").textContent).toContain("Nastavi: Zaključak");
+    expect($("#rail .fr-progress").textContent).toContain("Nastavi: Zaključak");
+  });
+  it.each([[[]], [["h1", "h2"]]])("offers nothing when %j is read", async (read) => {
+    await open(two([]), {}, read);
+    expect($("#return-spot").textContent).toBe("");
+    expect($("#rail .fr-progress").textContent).not.toContain("Nastavi");
   });
 });
 
