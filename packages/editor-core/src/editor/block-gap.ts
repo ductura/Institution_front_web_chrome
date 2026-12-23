@@ -1,0 +1,101 @@
+/**
+ * Writing between blocks that hold no running text (ED-POB-102): two tables, a table and a picture, a page break
+ * before the first line or after the last one.
+ *
+ * - A click in such a gap opens an empty paragraph there with the caret in it. Without it the browser puts its caret in
+ *   the nearest text it finds, which was the title of the work, and the next word went into it.
+ * - A letter typed while a block is selected goes into a new paragraph under it, as Enter does. ProseMirror would put
+ *   the letter in place of the block, and the table or the picture was gone.
+ *
+ * Next to a paragraph a click is left to the editor: there is text to write in.
+ */
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { NodeSelection, Plugin, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
+
+const takesText = (node: PMNode | null) => node !== null && node.isTextblock && !node.type.spec.code;
+
+/** An empty paragraph at `pos` with the caret in it; null where none may stand. */
+function paragraphAt(state: EditorState, pos: number): Transaction | null {
+  const $pos = state.doc.resolve(pos);
+  const paragraph = state.schema.nodes.paragraph;
+  if (!paragraph || !$pos.parent.canReplaceWith($pos.index(), $pos.index(), paragraph)) return null;
+  const tr = state.tr.insert(pos, paragraph.create());
+  return tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView();
+}
+
+/** The place between two top-level blocks at height `y`, when neither of them can be written in; null otherwise. */
+export function gapAt(doc: PMNode, y: number, boxOf: (pos: number) => { top: number; bottom: number } | null): number | null {
+  let pos = 0;
+  let before: PMNode | null = null;
+  for (let i = 0; i < doc.childCount; i += 1) {
+    const node = doc.child(i);
+    const box = boxOf(pos);
+    if (!box) return null;
+    if (y < box.top) return takesText(before) || takesText(node) ? null : pos;
+    if (y <= box.bottom) return null;
+    before = node;
+    pos += node.nodeSize;
+  }
+  return before === null || takesText(before) ? null : pos;
+}
+
+function boxIn(view: EditorView) {
+  return (pos: number) => {
+    const dom = view.nodeDOM(pos);
+    return dom instanceof HTMLElement ? dom.getBoundingClientRect() : null;
+  };
+}
+
+/** The selected block a letter would now take the place of. */
+function blockWritten(view: EditorView): NodeSelection | null {
+  const { selection } = view.state;
+  return view.editable && !view.composing && selection instanceof NodeSelection && selection.node.isBlock ? selection : null;
+}
+
+export function writeBetweenBlocks(): Plugin {
+  return new Plugin({
+    props: {
+      handleClick(view, _pos, event) {
+        // Only the sheet itself: a click on a block, its cell or its button is that block's.
+        if (!view.editable || event.button !== 0 || event.shiftKey || event.target !== view.dom) return false;
+        const gap = gapAt(view.state.doc, event.clientY, boxIn(view));
+        const tr = gap === null ? null : paragraphAt(view.state, gap);
+        if (!tr) return false;
+        view.dispatch(tr);
+        view.focus();
+        return true;
+      },
+      handleDOMEvents: {
+        // ProseMirror would write the letter here, in place of the block and before the `beforeinput` that confirms who
+        // wrote it (source.ts). The browser sends that event only to a caret in text, so it gets one until then: the
+        // state keeps the selected block, and the change below puts the caret where the letter went.
+        keypress(view, event) {
+          const block = event.ctrlKey || event.metaKey || event.key.length !== 1 ? null : blockWritten(view);
+          if (!block) return false;
+          const text = Selection.findFrom(view.state.doc.resolve(0), 1, true);
+          if (text) {
+            const { node, offset } = view.domAtPos(text.from);
+            view.dom.ownerDocument.getSelection()?.collapse(node, offset);
+            return true;
+          }
+          // A work with no line of text at all: the letter is still written under the block.
+          const tr = paragraphAt(view.state, block.to);
+          if (!tr) return false;
+          event.preventDefault();
+          view.dispatch(tr.insertText(event.key));
+          return true;
+        },
+        beforeinput(view, event) {
+          const block = event.inputType === "insertText" && event.data ? blockWritten(view) : null;
+          const tr = block && paragraphAt(view.state, block.to);
+          if (!tr) return false;
+          event.preventDefault();
+          // The line and the letter are one change: a key confirms only one, and the letter would be left without it.
+          view.dispatch(tr.insertText(event.data!));
+          return true;
+        },
+      },
+    },
+  });
+}
