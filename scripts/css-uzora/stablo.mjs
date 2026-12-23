@@ -140,6 +140,8 @@ export function usporediPokrenute(uzor, nas, par) {
 export function precaci(izvori) {
   const nadjene = new Set();
   for (const t of izvori) for (const m of t.matchAll(/\b(?:key|k|code)(?:\.toLowerCase\(\))?\s*===?\s*(["'])([^"'\\]{1,12})\1/g)) if (/^.$|^[A-Z][A-Za-z]+\d*$/.test(m[2])) nadjene.add(m[2]);
+  // ['ArrowRight','ArrowLeft'].includes(e.key) i case 'Escape':
+  for (const t of izvori) for (const m of t.matchAll(/\[([^\]]{3,120})\]\.includes\((?:\w+\.)?(?:key|k|code)\b|\bcase\s*(["'][^"'\\]{1,12}["'])\s*:/g)) for (const k of (m[1] ?? m[2]).matchAll(/["']([^"'\\]{1,12})["']/g)) if (m[1] || /^(Escape|Enter|Tab|Arrow\w+|Home|End|Page\w+|Delete|Backspace)$/.test(k[1])) nadjene.add(k[1]);
   return [...nadjene].sort();
 }
 

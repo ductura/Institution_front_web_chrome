@@ -60,6 +60,7 @@ test("an agreed deviation needs a selector match, and used ones are remembered",
 
 test("shortcut keys are read from the scripts", () => {
   assert.deepEqual(precaci([`if(e.key==='Escape')x();if(k.toLowerCase()==="f")y();if(e.key===' ')z();if(key==="nesto drugo")n()`]), [" ", "Escape", "f"]);
+  assert.deepEqual(precaci([`if(['ArrowRight','ArrowLeft'].includes(e.key))a();switch(x){case 'Escape':b();case 'nesto':c()}`]), ["ArrowLeft", "ArrowRight", "Escape"]);
 });
 
 test("a description with an unknown field, step or a deviation without a reason is refused", () => {

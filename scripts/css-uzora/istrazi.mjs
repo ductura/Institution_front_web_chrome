@@ -4,7 +4,7 @@ import { Nedosegnuto } from "./par.mjs";
 import { precaci } from "./stablo.mjs";
 
 const STRELICE = new Set(["tab", "menuitem", "menuitemradio", "menuitemcheckbox", "option", "radio", "treeitem", "slider"]);
-const UVIJEK = ["Escape", "Enter", "Space", "ArrowDown", "ArrowRight", "Home", "End", "PageDown"];
+const UVIJEK = ["Escape", "Enter", "Space", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Home", "End", "PageDown"];
 /** Riječ koje u oglednim radovima ima, pa pretraga daje rezultate. */
 const UPIS = "rad";
 /** Skupina jednakih redaka veća od `skupina` ispituje se na `uzorak` njih. */
