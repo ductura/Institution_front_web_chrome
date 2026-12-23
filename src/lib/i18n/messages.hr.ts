@@ -3166,7 +3166,7 @@ export const editorHelpHr = {
     long: ["Duge rečenice", "Više od 40 riječi."],
     colloq: ["Razgovorni izrazi", "Riječi poput jako, puno, stvarno."],
     absolute: ["Preapsolutne tvrdnje", "Riječi poput dokazuje, uvijek, svi."],
-    first: ["Prvo lice", "Upute FPZG-a traže treće lice."],
+    first: ["Prvo lice", "Provjerite traže li upute Vašeg kolegija treće lice."],
     passive: ["Pasiv u nizu", "Tri ili više rečenica zaredom u pasivu."],
     trans: ["Prijelazi", "Odlomak bez vidljive veze s prethodnim."],
     short: ["Kratke rečenice u nizu", "Dvije kratke rečenice s istim početkom."],
