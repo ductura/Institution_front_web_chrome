@@ -176,7 +176,10 @@ function kratko(prije, poslije, n = 90) {
 /** Skuplja iste uzroke s raznih širina, tema i stanja u jedan redak. */
 export class Zbirka {
   #redci = new Map();
+  #mjerenja = new Set();
+  /** Poziva se i kad razlika nema, da se zna gdje je sve mjereno. */
   dodaj(razlike, gdje) {
+    this.#mjerenja.add(gdje);
     for (const r of razlike) {
       const e = r.uzor ?? r.nas;
       const mjesto = e ? (e.klase ? opis({ ...e, tekst: "", ime: "" }) : e.opis) : "";
@@ -191,11 +194,10 @@ export class Zbirka {
     }
   }
   get broj() { return this.#redci.size; }
-  /** @param {number} kombinacija  broj svih mjerenja; razlika nađena u svima piše se kao „svugdje” */
-  redci(kombinacija) {
+  redci() {
     return [...this.#redci.values()].map((z) => {
       const mjesta = [...z.mjesta];
-      const gdje = z.gdje.size === kombinacija ? "svugdje" : [...z.gdje].slice(0, 3).join("; ") + (z.gdje.size > 3 ? ` i još ${z.gdje.size - 3}` : "");
+      const gdje = z.gdje.size === this.#mjerenja.size ? "svugdje" : [...z.gdje].slice(0, 3).join("; ") + (z.gdje.size > 3 ? ` i još ${z.gdje.size - 3}` : "");
       const sto = z.vrsta === "element" && (z.prije === "" || z.poslije === "") ? `${z.svojstvo}: ${z.prije || z.poslije}` : `${mjesta.slice(0, 2).join(", ")}${mjesta.length > 2 ? ` i još ${mjesta.length - 2}` : ""}${z.u ? ` (u ${z.u})` : ""}${mjesta[0] ? "  " : ""}${z.svojstvo}: ${kratko(z.prije, z.poslije).join(" → ")}`;
       return `${z.vrsta.padEnd(9)} ${sto}  [${gdje}]`;
     });

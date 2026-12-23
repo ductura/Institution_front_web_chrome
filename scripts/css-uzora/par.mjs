@@ -97,6 +97,8 @@ export class Par {
     this.zbroj.mjerenja++;
     let razlike = await this.snimi();
     const { a, b } = this;
+    // Radnja je napustila zaslon: uspoređuje se kamo, a ne druga stranica.
+    if (a.mjesto === b.mjesto && a.mjesto.startsWith("otvoreno")) return [];
     const uzorov = element ? await this.cvor(this.A, element.broj) ?? { ...element, klase: null, odstupanja: [] } : null;
     const zapisi = (vrsta, svojstvo, prije, poslije, cvor = uzorov) => razlike.push({ vrsta, uzor: cvor, nas: null, svojstvo, prije, poslije });
     if (neuspjeh) zapisi("ponašanje", radnja, "izvedivo", neuspjeh);

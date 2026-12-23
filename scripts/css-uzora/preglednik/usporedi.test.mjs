@@ -124,7 +124,7 @@ test("discovery finds states nobody listed and is stable", async () => {
   assert.deepEqual([a.redci, a.nedosegnuto], [[], []]);
   assert.deepEqual(a.pokrivenost, b.pokrivenost);
   assert.equal(a.koraka, b.koraka);
-  assert.deepEqual(a.pokrivenost.neizvedene, []);
+  assert.deepEqual(a.pokrivenost.skripte.flatMap((x) => x.neizvedene), []);
   assert.ok(a.pokrivenost.ispitano >= 5 && a.pokrivenost.stanja >= 3 && a.pokrivenost.tipke.includes("Control+k"), JSON.stringify(a.pokrivenost));
 });
 

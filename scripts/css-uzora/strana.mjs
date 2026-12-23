@@ -191,7 +191,7 @@ export class Strana {
     },
     fokus: async (s, cilj) => { await (await s.#element(cilj)).focus(); },
     upis: async (s, cilj, tekst) => { await (await s.#element(cilj)).fill(tekst); },
-    tipkaj: async (s, tekst) => { await s.stranica.keyboard.type(tekst); },
+    tipkaj: async (s, tekst) => { for (const slovo of tekst) { await s.stranica.keyboard.type(slovo); await s.#smiri(); } },
     odaberi: async (s, cilj, redni) => { await (await s.#element(cilj)).selectOption({ index: redni }); },
     tipka: async (s, ime) => { await s.stranica.keyboard.press(ime); },
     kotac: async (s, cilj, dy) => { const e = await s.#element(cilj); const b = await e.boundingBox(); const v = s.stranica.viewportSize(); if (!b) throw new Error("element nije vidljiv"); await s.#misDo(Math.min(v.width - 2, Math.max(1, b.x + b.width / 2)), Math.min(v.height - 2, Math.max(1, Math.max(b.y, 0) + Math.min(b.height, v.height) / 2))); await s.stranica.mouse.wheel(0, dy); },

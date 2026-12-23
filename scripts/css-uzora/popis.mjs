@@ -292,7 +292,8 @@ export function kontrole(preskoci) {
     if (!nativna && !e.matches(ULOGE) && slusa.length === 0 && !ruka && e.tagName !== "LABEL") return;
     if (e.tagName === "LABEL" && !e.control) return;
     const djelovanje = [...e.attributes].filter((a) => /^(data-|aria-controls|href|name|value)/.test(a.name)).map((a) => [a.name, a.value]);
-    const potpis = [oblik(e), e.id, cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), oblik(e.parentElement)].join("¦");
+    // Element s id-om isti je i kad mu se tekst ili stanje promijeni.
+    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [oblik(e), cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), oblik(e.parentElement)].join("¦");
     const redni = brojac.get(potpis) ?? 0;
     brojac.set(potpis, redni + 1);
     const r = e.getBoundingClientRect();

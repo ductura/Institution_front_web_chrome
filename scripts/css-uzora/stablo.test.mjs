@@ -48,7 +48,7 @@ test("the same cause on several elements and widths is one line", () => {
   const stil = (svojstvo, uzor) => ({ vrsta: "stil", uzor, nas: null, svojstvo, prije: "8px", poslije: "12px" });
   for (const gdje of ["1440 dark", "400 dark"]) zbirka.dodaj([stil("row-gap", e("a")), stil("column-gap", e("b", { oznaka: "ul" }))], gdje);
   assert.equal(zbirka.broj, 1);
-  assert.match(zbirka.redci(2)[0], /gap: 8px → 12px {2}\[svugdje\]/);
+  assert.match(zbirka.redci()[0], /gap: 8px → 12px {2}\[svugdje\]/);
 });
 
 test("an agreed deviation needs a selector match, and used ones are remembered", () => {

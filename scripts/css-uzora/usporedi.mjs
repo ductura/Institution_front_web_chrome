@@ -139,12 +139,18 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const ispitane = new Map(pokrivenosti.flatMap((p) => [...p.ispitane]));
   const preskocene = new Map(pokrivenosti.flatMap((p) => [...p.preskocene]).filter(([k]) => !ispitane.has(k)));
   for (const { opis: k, razlog } of preskocene.values()) if (razlog !== "isti oblik" && !razlog.startsWith("izuzeto")) nije(`kontrola ${k}: ${razlog}`, "istraživanje");
-  const neizvedene = [...funkcije].filter(([, x]) => !x).map(([f]) => f).sort();
+  // Skripte iz kojih se nije izvela nijedna imenovana funkcija nisu dio ovog zaslona.
+  const skripte = new Map();
+  for (const [kljuc, izvedena] of funkcije) {
+    const [skripta, funkcija] = kljuc.split(": ");
+    const z = skripte.get(skripta) ?? skripte.set(skripta, { skripta, izvedeno: 0, neizvedene: [] }).get(skripta);
+    if (izvedena) z.izvedeno++; else z.neizvedene.push(funkcija);
+  }
   return {
-    broj: zbirka.broj, redci: zbirka.redci(uvjeti.length), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length,
+    broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length,
     neiskoristeno: o.odstupanja.filter((_, i) => !iskoristeno.has(i)),
     nedosegnuto: [...nedosegnuto].map(([sto, gdje]) => `${sto} [${[...gdje].slice(0, 2).join("; ")}${gdje.size > 2 ? ` i još ${gdje.size - 2}` : ""}]`),
-    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], istiOblik: [...preskocene.values()].filter((x) => x.razlog === "isti oblik").length, izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`), funkcija: funkcije.size, neizvedene },
+    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], istiOblik: [...preskocene.values()].filter((x) => x.razlog === "isti oblik").length, izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
   };
 }
 
@@ -196,7 +202,10 @@ async function naredba([putanja, ...ostalo]) {
     if (p.istrazeno) {
       console.log(`pokrivenost: ${p.ispitano} kontrola, ${p.stanja} stanja (${p.ponovljena} i na ostalim širinama i temama), tipka Tab ${p.tabova} puta, ostale tipke: ${p.tipke.join(" ")}; preskočeno ${p.istiOblik} kontrola istog oblika i ${p.izuzeto.length} izuzetih`);
       for (const x of p.izuzeto) console.log(`  izuzeto: ${x}`);
-      console.log(`pokrivenost skripti uzora: izvedeno ${p.funkcija - p.neizvedene.length} od ${p.funkcija} imenovanih funkcija${p.neizvedene.length > 0 ? `; neizvedene${p.neizvedene.length > 15 && granica !== Infinity ? " (prvih 15)" : ""}: ${p.neizvedene.slice(0, granica === Infinity ? undefined : 15).join(", ")}` : ""}`);
+      const redom = p.skripte.filter((x) => x.izvedeno > 0);
+      if (redom.length > 0) console.log(`izvedene funkcije uzora: ${redom.map((x) => `${x.skripta} ${x.izvedeno}/${x.izvedeno + x.neizvedene.length}${x.neizvedene.length > 0 ? ` (nisu: ${x.neizvedene.sort().slice(0, granica === Infinity ? undefined : 8).join(", ")}${x.neizvedene.length > 8 && granica !== Infinity ? " …" : ""})` : ""}`).join("; ")}`);
+      const nijedna = p.skripte.length - redom.length;
+      if (nijedna > 0) console.log(`skripte uzora iz kojih se ništa nije izvelo: ${nijedna}${granica === Infinity ? ` (${p.skripte.filter((x) => x.izvedeno === 0).map((x) => x.skripta).join(", ")})` : ""}`);
     }
     const { izlaz, tekst } = zakljucak(r);
     console.log(`${tekst}, ${Math.round((Date.now() - pocetak) / 1000)} s`);

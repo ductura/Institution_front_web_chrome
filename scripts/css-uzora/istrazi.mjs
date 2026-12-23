@@ -76,7 +76,17 @@ async function ispitaj(r, stanje, k0) {
     await r.izvedi(`${naziv}, Esc`, ["tipka", "Escape"]);
   };
   const uz = async (tipke) => { for (const t of tipke) await r.izvedi(`${t} na ${k0.opis}`, ["tipka", t]); };
-  if (k0.oznaka !== "label") await radi("mišem", ["mis"]);
+  if (k0.oznaka !== "label") {
+    try { await radi("mišem", ["mis"]); } catch (e) {
+      // Poveznica „Na rad” vidi se tek u fokusu: do kontrole koju miš ne može dohvatiti dolazi se tipkovnicom.
+      if (!(e instanceof Nedosegnuto) || !/prekriven|nije vidljiv/.test(e.message)) throw e;
+      await r.dovedi(stanje);
+      await radi("fokus", ["fokus"]);
+      const i = await r.izvedi(`Enter na ${k0.opis}`, ["tipka", "Enter"]);
+      if (i.promjena && !i.razisloSe) await r.izvedi(`Enter na ${k0.opis}, Esc`, ["tipka", "Escape"]);
+      return nova;
+    }
+  }
   if (k0.onemogucena) return nova;
   if (k0.upis) {
     await radi("klik", ["klik"]);
