@@ -22,6 +22,9 @@ export const merlinMessages = {
   rosterCaption: "CSV popis",
   rosterNote:
     "Svi studenti zadatka, po prezimenu. CSV popis i paket sadrže i otiske PDF i .docx datoteka; otisak pokazuje da datoteka nije mijenjana od predaje, a ne govori ništa o autorstvu.",
+  // While the names are hidden the server orders the rows by label, not by family name. nacrt (ARH-S8c)
+  rosterNoteNoNames:
+    "Svi studenti zadatka. CSV popis i paket sadrže i otiske PDF i .docx datoteka; otisak pokazuje da datoteka nije mijenjana od predaje, a ne govori ništa o autorstvu.",
   fileLine: (name: string) => `Datoteka u zipu: ${name}`,
   rosterEmpty: "Zadatak nema upisanih studenata.",
   columns: {

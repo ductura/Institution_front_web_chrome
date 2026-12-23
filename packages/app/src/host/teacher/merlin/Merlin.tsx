@@ -150,7 +150,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
             </TaskCardList>
           </div>
         )}
-        <p className="meta">{text.rosterNote}</p>
+        <p className="meta">{withoutNames(data.rows) ? text.rosterNoteNoNames : text.rosterNote}</p>
         <div className={styles.package}>
           <div className={`acts ${styles.acts}`}>
             <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>

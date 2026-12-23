@@ -127,6 +127,7 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
   it("says that the file holds students' names", async () => {
     const host = await mount({});
     expect(host.querySelector('[data-testid="merlin-personal-data"]')?.textContent).toBe(t.personalData);
+    expect(host.textContent).toContain(t.rosterNote);
     expect(t.personalData).toBe("Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.");
   });
 
@@ -134,6 +135,9 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
     const hidden: MerlinRow = { ...SENT, familyName: null, givenName: null, submittedMinute: null, afterDeadline: null };
     const host = await mount({ data: { ...DATA, rows: [hidden] } });
     expect(host.querySelector('[data-testid="merlin-personal-data"]')?.textContent).toBe(t.noPersonalData);
+    // The rows are then ordered by label, so the page must not say „po prezimenu”.
+    expect(host.textContent).toContain(t.rosterNoteNoNames);
+    expect(host.textContent).not.toContain("po prezimenu");
     expect(host.textContent).toContain(t.submittedNoTime);
     expect(host.textContent).not.toMatch(/Predano nema|nakon roka/);
   });
