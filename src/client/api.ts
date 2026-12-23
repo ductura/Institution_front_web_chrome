@@ -376,12 +376,13 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
 }
 
 /**
- * ARH-S9d (Institution_server claude/arh-s9d-dijeljene-rute): the reads of the action logs. The server records new kinds
+ * ARH-S9d (API 1.433.0): the reads of the action logs. The server records new kinds
  * of action over time, so `action` of an entry is any code here and the page names the ones it does not know; one new
  * kind must not hide the whole log. Every other field stays as the contract says, and an unknown field is still refused.
  */
 const ACTION_LOG_READS: ReadonlySet<string> = new Set([
   "institution.admin-actions.get", "institution.operator-actions.get", "ops.action-log.get",
+  "institution.admin-actions-second.page.get", "institution.operator-actions-second.get",
 ] satisfies ApiOperationId[]);
 const ACTION_CODE: Schema = { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" };
 
