@@ -17,7 +17,7 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await page.getByLabel(t.titleLabel).fill("Bilješke za esej");
   await text.click();
   await page.keyboard.type("Prva misao.");
-  await expect(page.getByText(t.saved, { exact: true })).toBeVisible();
+  await expect(page.locator("[data-skica-state]")).toHaveText(t.saved);
 
   // No frame around the text while writing; coming back by keyboard shows a cue in the margin.
   await expect(text).toHaveCSS("outline-style", "none");
@@ -35,6 +35,18 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await page.getByRole("button", { name: t.newWork, exact: true }).click();
   await expect(page).toHaveURL(/\/aplikacija\/student\/skica\/(?!nova)[^/]+$/);
   await expect(text).toHaveText("");
+  // ED-OGL-13 (Daniel, 22. 12.): a new work opens at once as the sample paper: its bar, tools, contents, paper, right panel and status bar.
+  const frame = await page.evaluate(() => Object.fromEntries(([
+    ["bar", "header"], ["tools", "[data-student-tools]"], ["left", "[data-work-experience] aside:nth-of-type(1)"], ["right", ".right-tabs__list"], ["status", "[data-status-bar='package']"],
+  ] as const).map(([name, selector]) => [name, (document.querySelector(selector)?.getBoundingClientRect().height ?? 0) > 0])));
+  expect(frame).toEqual({ bar: true, tools: true, left: true, right: true, status: true });
+  await expect(page.getByRole("tab", { name: "Mentor" })).toHaveCount(0);
+  // The bar's tools act on the skica's own text.
+  await text.click();
+  await page.getByRole("button", { name: "Podebljano" }).click();
+  await expect(text).toBeFocused();
+  await page.keyboard.type("Jako.");
+  await expect(text.locator("strong")).toHaveText("Jako.");
   await page.goto("/aplikacija/");
   await expect(page.getByText("Bilješke za esej")).toBeVisible();
   expect(sent).toEqual([]);
