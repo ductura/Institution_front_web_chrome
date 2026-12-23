@@ -13,7 +13,8 @@ import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
-import { n09Messages as m } from "./messages.hr";
+import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { closeButton, openLegend, openMore } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -82,7 +83,8 @@ describe("N09Player: the replay's own window", () => {
     expect(paragraph.disabled).toBe(false);
     open(host);
     expect(paragraph.disabled).toBe(true);
-    expect(byText(host, messagesHr.replay.scopeWhole).getAttribute("aria-pressed")).toBe("true");
+    const card = host.querySelector<HTMLElement>(`[role=group][aria-label="${messagesHr.replay.scopeTitle}"]`)!;
+    expect(byText(card, messagesHr.replay.scopeWhole).getAttribute("aria-pressed")).toBe("true");
     expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -269,23 +271,27 @@ describe("N09Player: the replay's own window", () => {
   it("closes the key on the first Escape and the window on the second", async () => {
     const host = await mount();
     open(host);
-    // The key's button stands under the rows of the sessions.
-    act(() => win(host).querySelector<HTMLButtonElement>("[aria-controls=rp-lanes]")!.click());
-    const legend = byText(win(host), m.popLegend);
-    expect(legend.getAttribute("aria-expanded")).toBe("false");
-    act(() => legend.click());
-    const key = win(host).querySelector<HTMLElement>("#rp-legend")!;
-    // The key is a window of its own: it has the role, says it is modal and takes its name from its heading.
-    expect(key.getAttribute("role")).toBe("dialog");
-    expect(key.getAttribute("aria-modal")).toBe("true");
+    // The browser's own modal dialog: what is behind it cannot be reached. jsdom has none, so it is given one that is counted.
+    const modal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute("open", ""); });
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: modal });
+    let key: HTMLElement;
+    try {
+      key = openLegend(win(host));
+      expect(modal).toHaveBeenCalledTimes(2);
+      expect(modal.mock.contexts.at(-1)).toBe(key);
+    } finally { delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal; }
+    // The key is a window of its own and takes its name from its heading.
+    expect(key.tagName).toBe("DIALOG");
     expect(document.getElementById(key.getAttribute("aria-labelledby")!)!.textContent).toBe(m.popLegend);
-    expect(key.textContent).toContain(m.popKeyPaste);
+    for (const title of Object.values(km.title)) expect(key.textContent).toContain(title);
     expect(key.textContent).toContain(m.popKeyNoteNote);
-    byText(key, m.popClose).focus();
+    expect(key.textContent).toContain(m.timing);
+    expect(document.activeElement).toBe(closeButton(key));
     press("Escape");
-    expect(win(host).querySelector("#rp-legend")).toBeNull();
+    expect(win(host).querySelector("[data-rp-dialog]")).toBeNull();
     expect(win(host).hidden).toBe(false);
-    expect(document.activeElement).toBe(byText(win(host), m.popLegend));
+    // The settings led to it, so the focus goes back to their button.
+    expect(document.activeElement).toBe(win(host).querySelector(`button[aria-label="${m.options}"]`));
     press("Escape");
     expect(win(host).hidden).toBe(true);
     expect(document.activeElement).toBe(byText(host, m.popOpen));
@@ -320,11 +326,29 @@ describe("N09Player: the replay's own window", () => {
     expect(press("Tab")).toBe(true);
   });
 
+  it("closes a dialog by its button and by a click beside it, and never by a click inside", async () => {
+    const host = await mount();
+    open(host);
+    const help = () => {
+      const more = openMore(win(host));
+      act(() => more.querySelector<HTMLButtonElement>(`[aria-label="${tm.help}"]`)!.click());
+      return win(host).querySelector<HTMLElement>("[data-rp-dialog]")!;
+    };
+    let dialog = help();
+    act(() => dialog.querySelector<HTMLElement>("dl")!.click());
+    expect(dialog.isConnected).toBe(true);
+    act(() => dialog.click());
+    expect(win(host).querySelector("[data-rp-dialog]")).toBeNull();
+    dialog = help();
+    act(() => closeButton(dialog).click());
+    expect(win(host).querySelector("[data-rp-dialog]")).toBeNull();
+    expect(win(host).hidden).toBe(false);
+  });
+
   it("keeps Tab inside the key while the key is open", async () => {
     const host = await mount();
     open(host);
-    act(() => byText(win(host), m.popLegend).click());
-    const close = byText(win(host).querySelector<HTMLElement>("#rp-legend")!, m.popClose);
+    const close = closeButton(openLegend(win(host)));
     close.focus();
     expect(press("Tab")).toBe(false);
     expect(document.activeElement).toBe(close);
@@ -333,8 +357,7 @@ describe("N09Player: the replay's own window", () => {
   it("leaves Home, End and the arrows to the open key: the replay behind it does not move", async () => {
     const host = await mount();
     open(host);
-    act(() => byText(win(host), m.popLegend).click());
-    const close = byText(win(host).querySelector<HTMLElement>("#rp-legend")!, m.popClose);
+    const close = closeButton(openLegend(win(host)));
     close.focus();
     const said = (h: HTMLElement) => win(h).querySelector("[role=status] b")!.textContent;
     const before = said(host);

@@ -17,13 +17,18 @@ body:focus{outline:0}
 
 /* What the app's own global rules add to the same class and element names. */
 h2,h3,.brand{letter-spacing:normal}
+dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
+dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .staza:focus-visible{border-radius:0}
+/* In normal motion the app sinks every pressed button by 3 %; the prototype has no transition and no animation at all. */
+button{transition:initial}
+button:active:not(:disabled){scale:none}
 
 /* The page behind the window has its own first heading, so the window's title is a second one. */
 .naslov h2{font:inherit;font-size:15px;font-weight:600}
 
 /* The mark is drawn in the page, not loaded as a picture. */
-.brand svg{width:30px;height:27px;stroke:none}
+.brand svg{flex-shrink:1;width:30px;height:27px;stroke:none}
 
 /* Light theme (Daniel, 22 Dec 2026, #2914): headings take the interface face and the one main button is graphite, not gold.
    Passages of the work are no headings and keep the serif. */
@@ -34,22 +39,14 @@ h2,h3,.brand{letter-spacing:normal}
    so they are neutral. */
 .k-odl,.k-obl,.k-stud,.k-vrac{--k:var(--sub)}
 
-/* Rows that are open and a repeat that is on are said as such, not as a pressed switch. */
-.q[aria-expanded=true],.q[data-on]{background:var(--hover);color:var(--text)}
+/* The way back to another page is a real link; it looks as the prototype's button. */
+.zatvori{text-align:center;text-decoration:none;text-underline-offset:auto}
 
-/* The scope and the speed are real selects: nine speeds, and every paragraph, chapter and session to choose from. */
-.opseg{position:relative;max-width:230px;text-align:center}
-.opseg span{overflow:hidden;text-overflow:ellipsis}
-.opseg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.opseg:hover{background:var(--hover);color:var(--text)}
-.opseg:has(select:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
-select.brz{border:0;background:transparent;text-align:center;text-align-last:center;appearance:none;field-sizing:content;cursor:pointer}
-select.brz:hover{background:var(--hover);color:var(--text)}
-option{background:var(--panel);color:var(--text)}
+/* A chapter's name longer than any of the prototype's (data-long): it is cut with an ellipsis before it reaches the controls. */
+@media(min-width:901px){.kon .lij:has([data-long]),.kon [data-long]{min-width:0}.kon [data-long]{max-width:230px}.kon [data-long] span{overflow:hidden;text-overflow:ellipsis}}
 
 /* A tap on the play button is read from the pointer, so the icon never takes it and the text is never selected. */
-.igraj{touch-action:manipulation;user-select:none}
-.igraj svg{pointer-events:none}
+@media(pointer:coarse){.igraj{touch-action:manipulation;user-select:none}.igraj svg{pointer-events:none}}
 .igraj:disabled:hover{background:var(--btn)}
 
 /* A record has up to thousands of changes, the prototype's has 52: one shape for each kind instead of one element for each
@@ -59,36 +56,41 @@ option{background:var(--panel);color:var(--text)}
 .traka path.k-utip{stroke:none}
 .traka path.k-odl,.traka path.k-obl{opacity:.28;stroke:none}
 .traka path.tiho{opacity:.18}
-.raz{position:absolute;top:26px;left:0;width:100%;height:4px;background:repeating-linear-gradient(to right,transparent 0 calc(var(--one) - 1px),var(--panel) calc(var(--one) - 1px) var(--one))}
 .petlja{min-width:6px}
 .traka input:disabled{cursor:default}
 
-/* With many sessions a number or a date that does not fit is left out, never cut in half. */
-.seg,.ime{container-type:inline-size}
-.ime{height:16px}
-.ime small{display:block;overflow:hidden;font-size:inherit;text-overflow:ellipsis}
-@container (max-width:38px){.ime small{display:none}}
-@container (max-width:18px){.seg b{display:none}}
+/* With many sessions (more than twelve) a number or a date that does not fit is left out, never cut in half. */
+.gusto .seg,.gusto .ime{container-type:inline-size}
+.gusto .ime{height:16px}
+.gusto .ime small{display:block;overflow:hidden;font-size:inherit;text-overflow:ellipsis}
+@container (max-width:38px){.gusto .ime small{display:none}}
+@container (max-width:18px){.gusto .seg b{display:none}}
 
-/* The phone's row holds a second action, the text before the change. */
-.mob{grid-template-columns:minmax(0,1fr) auto auto;gap:0}
-.mob .sto{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;min-height:50px;text-align:left}
-.mob .q{min-width:44px;height:44px;padding:0}
-.mob .q:last-child{margin-right:-13px}
-/* On a phone on its side the prototype drops the row, and with it the only way to "Tijek pisanja"; here it stays, lower. */
-@media(max-width:900px) and (max-height:500px) and (min-width:640px){.mob{display:grid;min-height:44px}.mob .sto{min-height:44px}.mob small{display:none}}
+/* Accessibility (accepted 22 Dec 2026): on a phone on its side the prototype drops the row, and with it the only way to "Tijek
+   pisanja"; here it stays, lower. */
+@media(max-width:900px) and (max-height:500px) and (min-width:640px){.mob{display:grid;min-height:44px}.mob small{display:none}}
 
-/* Ours only: help, and the note on where a session starts. */
+/* The note on where a session starts. */
 .napomena{padding:0 16px 8px;color:var(--sub);font-size:14px;text-align:center}
-@media(max-width:460px){.pomoc{display:none}}
+
+/* "Ostalo" (Daniel, 22 Dec 2026): the last row of the settings opens a second dialog in the same style with what the prototype
+   has no place for. Its speeds are a list; the key of the marks shows them on a piece of paper. */
+.post select{height:36px;padding:0 8px;border:1px solid var(--line2);border-radius:7px;background:var(--field)}
+.post option{background:var(--panel);color:var(--text)}
+dl,dd{margin:0}
+.uzorak{padding:2px 10px;border-radius:3px;background:var(--paper);color:var(--ink);font-family:var(--ff)}
+.pod{padding:18px 4px 6px;font-size:15px;font-weight:650}
+.db .red[aria-selected=true] b{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 
 /* Touch: every target is at least 44 px. With a mouse the sizes are the prototype's. */
-@media(pointer:coarse){.top .q,.kon .q{min-width:44px;height:44px}.staza{height:44px}}
+@media(pointer:coarse){.top .q,.kon .q,.dh .q,.post .q,.izb button{min-width:44px;height:44px}.staza{height:44px}.post select{height:44px}}
 
-/* A phone: the slider's touch height, the way back from the text alone, and no hairline where a change is a few pixels wide. */
-@media(max-width:900px){.brand svg{width:30px;height:27px}.traka input{height:44px;inset:-5px 0 auto}.top #sam[aria-pressed=true]{display:inline-flex}.raz[data-many]{display:none}}
+/* A phone: the slider's touch height, and the way back from the text alone. */
+@media(max-width:900px) and (pointer:coarse){.traka input{height:44px;inset:-5px 0 auto}}
+@media(max-width:900px){.top #sam[aria-pressed=true]{display:inline-flex}}
 
-/* The smallest phones, and a phone on its side. */
+/* Accessibility (accepted 22 Dec 2026): at 400 % zoom (320 px wide, WCAG 1.4.10) the controls fit without scrolling sideways, and
+   on its side a phone keeps a readable strip of the sheet. */
 @media(max-width:359px){.kon,.kon .sre{gap:0}.kon .q{min-width:38px}.igraj{width:44px;height:44px;margin:0}}
 @media(max-height:500px) and (orientation:landscape){body{grid-template-rows:auto minmax(9rem,1fr) auto}.igraj{width:44px;height:44px}.ime{display:none}}
 

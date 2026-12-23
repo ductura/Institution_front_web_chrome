@@ -1,20 +1,39 @@
 // The settings of the replay window as a reader reaches them: open them, set one row, close them. For tests only.
 import { act } from "react";
 
-import { n09Messages as m } from "./messages.hr";
+import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import type { PlaybackMode, Speed } from "./model";
+
+const named = (within: ParentNode, label: string) => within.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+/** A click as a browser makes it: the button has the focus before it is clicked. */
+export const press = (button: HTMLElement): void => { act(() => { button.focus(); button.click(); }); };
 
 export function openSettings(host: ParentNode): HTMLElement {
-  act(() => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.options}"]`)!.click());
+  press(named(host, m.options));
+  return host.querySelector<HTMLElement>("#rp-settings")!;
+}
+
+/** The rows the prototype does not have, at the end of the settings. */
+export function openMore(host: ParentNode): HTMLElement {
+  return openSettings(host);
+}
+
+/** What the marks stand for, opened from "Ostalo". */
+export function openLegend(host: ParentNode): HTMLElement {
+  press(named(openMore(host), m.popLegend));
   return host.querySelector<HTMLElement>("#rp-legend")!;
 }
 
-export function closeSettings(settings: HTMLElement): void {
-  act(() => [...settings.querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
-}
+export const closeButton = (dialog: ParentNode): HTMLButtonElement => named(dialog, tm.dialogClose);
+export function closeSettings(settings: HTMLElement): void { press(closeButton(settings)); }
 
 /** The switch of a settings row, by the words beside it. */
 export const switchOf = (settings: HTMLElement, label: string): HTMLInputElement =>
-  [...settings.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector<HTMLInputElement>("input[role=switch]")!;
+  [...settings.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+
+/** One of the few choices of a row, by the row's name and the choice's own words. */
+export const choiceOf = (settings: HTMLElement, group: string, text: string): HTMLButtonElement =>
+  [...settings.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${group}"] button`)].find((b) => b.textContent === text)!;
 
 /** Turns one switch over and closes the settings; gives back what the switch was before. */
 export function flip(host: ParentNode, label: string): boolean {
@@ -26,9 +45,26 @@ export function flip(host: ParentNode, label: string): boolean {
   return before;
 }
 
-export function setMode(host: ParentNode, value: string): void {
+export function setMode(host: ParentNode, value: PlaybackMode): void {
   const settings = openSettings(host);
-  const mode = settings.querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!;
-  act(() => { mode.value = value; mode.dispatchEvent(new Event("change", { bubbles: true })); });
+  press(choiceOf(settings, tm.mode, m.modes[value]));
   closeSettings(settings);
+}
+
+/** Any of the nine speeds, from "Ostalo"; the settings pause the replay. */
+export function setSpeed(host: ParentNode, speed: Speed): void {
+  const more = openMore(host);
+  const all = more.querySelector("select")!;
+  act(() => { all.value = String(speed); all.dispatchEvent(new Event("change", { bubbles: true })); });
+  closeSettings(more);
+}
+
+/** The speed the bar shows. */
+export const barSpeed = (host: ParentNode): string =>
+  [...host.querySelectorAll("button")].find((b) => /^Brzina .+ puta$/.test(b.getAttribute("aria-label") ?? ""))!.textContent!;
+
+/** Chooses what is replayed, by the words of its row; the window's own list. */
+export function pickScope(host: ParentNode, label: string): void {
+  press(host.querySelector<HTMLButtonElement>("[data-rp-scope]")!);
+  press([...host.querySelectorAll<HTMLButtonElement>("#rp-scope li button")].find((b) => b.querySelector("b")!.textContent === label)!);
 }

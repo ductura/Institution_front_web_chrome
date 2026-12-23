@@ -48,8 +48,8 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
   const fixture = await richRecord(page);
   const player = page.locator("[data-rp-window]");
   const sheet = player.getByRole("document");
-  const slider = player.getByLabel("Pomak kroz cijeli rad");
-  const session = player.getByLabel("Prijeđi na sesiju");
+  const slider = player.getByLabel("Položaj u zapisu");
+  const session = page.getByLabel("Prijeđi na sesiju");
   const reference = new Map<number, unknown>();
   for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, fixture);

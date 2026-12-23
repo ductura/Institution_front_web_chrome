@@ -230,13 +230,18 @@ body .rp-uzor:focus{outline:0}
 
 /* What the app's own global rules add to the same class and element names. */
 .rp-uzor h2, h2.rp-izvan, .rp-izvan h2, .rp-uzor h3, h3.rp-izvan, .rp-izvan h3, .rp-uzor .brand, .rp-izvan.brand, .rp-izvan .brand{letter-spacing:normal}
+.rp-uzor dialog .db input, dialog.rp-izvan .db input, .rp-izvan dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
+.rp-uzor dialog .post input[type=checkbox], dialog.rp-izvan .post input[type=checkbox], .rp-izvan dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .rp-uzor .staza:focus-visible, .rp-izvan.staza:focus-visible, .rp-izvan .staza:focus-visible{border-radius:0}
+/* In normal motion the app sinks every pressed button by 3 %; the prototype has no transition and no animation at all. */
+.rp-uzor button, button.rp-izvan, .rp-izvan button{transition:initial}
+.rp-uzor button:active:not(:disabled), button.rp-izvan:active:not(:disabled), .rp-izvan button:active:not(:disabled){scale:none}
 
 /* The page behind the window has its own first heading, so the window's title is a second one. */
 .rp-uzor .naslov h2, .rp-izvan.naslov h2, .rp-izvan .naslov h2{font:inherit;font-size:15px;font-weight:600}
 
 /* The mark is drawn in the page, not loaded as a picture. */
-.rp-uzor .brand svg, .rp-izvan.brand svg, .rp-izvan .brand svg{width:30px;height:27px;stroke:none}
+.rp-uzor .brand svg, .rp-izvan.brand svg, .rp-izvan .brand svg{flex-shrink:1;width:30px;height:27px;stroke:none}
 
 /* Light theme (Daniel, 22 Dec 2026, #2914): headings take the interface face and the one main button is graphite, not gold.
    Passages of the work are no headings and keep the serif. */
@@ -247,22 +252,14 @@ body .rp-uzor:focus{outline:0}
    so they are neutral. */
 .rp-uzor .k-odl, .rp-izvan.k-odl, .rp-izvan .k-odl, .rp-uzor .k-obl, .rp-izvan.k-obl, .rp-izvan .k-obl, .rp-uzor .k-stud, .rp-izvan.k-stud, .rp-izvan .k-stud, .rp-uzor .k-vrac, .rp-izvan.k-vrac, .rp-izvan .k-vrac{--k:var(--sub)}
 
-/* Rows that are open and a repeat that is on are said as such, not as a pressed switch. */
-.rp-uzor .q[aria-expanded=true], .rp-izvan.q[aria-expanded=true], .rp-izvan .q[aria-expanded=true], .rp-uzor .q[data-on], .rp-izvan.q[data-on], .rp-izvan .q[data-on]{background:var(--hover);color:var(--text)}
+/* The way back to another page is a real link; it looks as the prototype's button. */
+.rp-uzor .zatvori, .rp-izvan.zatvori, .rp-izvan .zatvori{text-align:center;text-decoration:none;text-underline-offset:auto}
 
-/* The scope and the speed are real selects: nine speeds, and every paragraph, chapter and session to choose from. */
-.rp-uzor .opseg, .rp-izvan.opseg, .rp-izvan .opseg{position:relative;max-width:230px;text-align:center}
-.rp-uzor .opseg span, .rp-izvan.opseg span, .rp-izvan .opseg span{overflow:hidden;text-overflow:ellipsis}
-.rp-uzor .opseg select, .rp-izvan.opseg select, .rp-izvan .opseg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.rp-uzor .opseg:hover, .rp-izvan.opseg:hover, .rp-izvan .opseg:hover{background:var(--hover);color:var(--text)}
-.rp-uzor .opseg:has(select:focus-visible), .rp-izvan.opseg:has(select:focus-visible), .rp-izvan .opseg:has(select:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
-.rp-uzor select.brz, select.rp-izvan.brz, .rp-izvan select.brz{border:0;background:transparent;text-align:center;text-align-last:center;appearance:none;field-sizing:content;cursor:pointer}
-.rp-uzor select.brz:hover, select.rp-izvan.brz:hover, .rp-izvan select.brz:hover{background:var(--hover);color:var(--text)}
-.rp-uzor option, option.rp-izvan, .rp-izvan option{background:var(--panel);color:var(--text)}
+/* A chapter's name longer than any of the prototype's (data-long): it is cut with an ellipsis before it reaches the controls. */
+@media(min-width:901px){.rp-uzor .kon .lij:has([data-long]), .rp-izvan.kon .lij:has([data-long]), .rp-izvan .kon .lij:has([data-long]), .rp-uzor .kon [data-long], .rp-izvan.kon [data-long], .rp-izvan .kon [data-long]{min-width:0}.rp-uzor .kon [data-long], .rp-izvan.kon [data-long], .rp-izvan .kon [data-long]{max-width:230px}.rp-uzor .kon [data-long] span, .rp-izvan.kon [data-long] span, .rp-izvan .kon [data-long] span{overflow:hidden;text-overflow:ellipsis}}
 
 /* A tap on the play button is read from the pointer, so the icon never takes it and the text is never selected. */
-.rp-uzor .igraj, .rp-izvan.igraj, .rp-izvan .igraj{touch-action:manipulation;user-select:none}
-.rp-uzor .igraj svg, .rp-izvan.igraj svg, .rp-izvan .igraj svg{pointer-events:none}
+@media(pointer:coarse){.rp-uzor .igraj, .rp-izvan.igraj, .rp-izvan .igraj{touch-action:manipulation;user-select:none}.rp-uzor .igraj svg, .rp-izvan.igraj svg, .rp-izvan .igraj svg{pointer-events:none}}
 .rp-uzor .igraj:disabled:hover, .rp-izvan.igraj:disabled:hover, .rp-izvan .igraj:disabled:hover{background:var(--btn)}
 
 /* A record has up to thousands of changes, the prototype's has 52: one shape for each kind instead of one element for each
@@ -272,36 +269,41 @@ body .rp-uzor:focus{outline:0}
 .rp-uzor .traka path.k-utip, .rp-izvan.traka path.k-utip, .rp-izvan .traka path.k-utip{stroke:none}
 .rp-uzor .traka path.k-odl, .rp-izvan.traka path.k-odl, .rp-izvan .traka path.k-odl, .rp-uzor .traka path.k-obl, .rp-izvan.traka path.k-obl, .rp-izvan .traka path.k-obl{opacity:.28;stroke:none}
 .rp-uzor .traka path.tiho, .rp-izvan.traka path.tiho, .rp-izvan .traka path.tiho{opacity:.18}
-.rp-uzor .raz, .rp-izvan.raz, .rp-izvan .raz{position:absolute;top:26px;left:0;width:100%;height:4px;background:repeating-linear-gradient(to right,transparent 0 calc(var(--one) - 1px),var(--panel) calc(var(--one) - 1px) var(--one))}
 .rp-uzor .petlja, .rp-izvan.petlja, .rp-izvan .petlja{min-width:6px}
 .rp-uzor .traka input:disabled, .rp-izvan.traka input:disabled, .rp-izvan .traka input:disabled{cursor:default}
 
-/* With many sessions a number or a date that does not fit is left out, never cut in half. */
-.rp-uzor .seg, .rp-izvan.seg, .rp-izvan .seg, .rp-uzor .ime, .rp-izvan.ime, .rp-izvan .ime{container-type:inline-size}
-.rp-uzor .ime, .rp-izvan.ime, .rp-izvan .ime{height:16px}
-.rp-uzor .ime small, .rp-izvan.ime small, .rp-izvan .ime small{display:block;overflow:hidden;font-size:inherit;text-overflow:ellipsis}
-@container (max-width:38px){.rp-uzor .ime small, .rp-izvan.ime small, .rp-izvan .ime small{display:none}}
-@container (max-width:18px){.rp-uzor .seg b, .rp-izvan.seg b, .rp-izvan .seg b{display:none}}
+/* With many sessions (more than twelve) a number or a date that does not fit is left out, never cut in half. */
+.rp-uzor .gusto .seg, .rp-izvan.gusto .seg, .rp-izvan .gusto .seg, .rp-uzor .gusto .ime, .rp-izvan.gusto .ime, .rp-izvan .gusto .ime{container-type:inline-size}
+.rp-uzor .gusto .ime, .rp-izvan.gusto .ime, .rp-izvan .gusto .ime{height:16px}
+.rp-uzor .gusto .ime small, .rp-izvan.gusto .ime small, .rp-izvan .gusto .ime small{display:block;overflow:hidden;font-size:inherit;text-overflow:ellipsis}
+@container (max-width:38px){.rp-uzor .gusto .ime small, .rp-izvan.gusto .ime small, .rp-izvan .gusto .ime small{display:none}}
+@container (max-width:18px){.rp-uzor .gusto .seg b, .rp-izvan.gusto .seg b, .rp-izvan .gusto .seg b{display:none}}
 
-/* The phone's row holds a second action, the text before the change. */
-.rp-uzor .mob, .rp-izvan.mob, .rp-izvan .mob{grid-template-columns:minmax(0,1fr) auto auto;gap:0}
-.rp-uzor .mob .sto, .rp-izvan.mob .sto, .rp-izvan .mob .sto{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;min-height:50px;text-align:left}
-.rp-uzor .mob .q, .rp-izvan.mob .q, .rp-izvan .mob .q{min-width:44px;height:44px;padding:0}
-.rp-uzor .mob .q:last-child, .rp-izvan.mob .q:last-child, .rp-izvan .mob .q:last-child{margin-right:-13px}
-/* On a phone on its side the prototype drops the row, and with it the only way to "Tijek pisanja"; here it stays, lower. */
-@media(max-width:900px) and (max-height:500px) and (min-width:640px){.rp-uzor .mob, .rp-izvan.mob, .rp-izvan .mob{display:grid;min-height:44px}.rp-uzor .mob .sto, .rp-izvan.mob .sto, .rp-izvan .mob .sto{min-height:44px}.rp-uzor .mob small, .rp-izvan.mob small, .rp-izvan .mob small{display:none}}
+/* Accessibility (accepted 22 Dec 2026): on a phone on its side the prototype drops the row, and with it the only way to "Tijek
+   pisanja"; here it stays, lower. */
+@media(max-width:900px) and (max-height:500px) and (min-width:640px){.rp-uzor .mob, .rp-izvan.mob, .rp-izvan .mob{display:grid;min-height:44px}.rp-uzor .mob small, .rp-izvan.mob small, .rp-izvan .mob small{display:none}}
 
-/* Ours only: help, and the note on where a session starts. */
+/* The note on where a session starts. */
 .rp-uzor .napomena, .rp-izvan.napomena, .rp-izvan .napomena{padding:0 16px 8px;color:var(--sub);font-size:14px;text-align:center}
-@media(max-width:460px){.rp-uzor .pomoc, .rp-izvan.pomoc, .rp-izvan .pomoc{display:none}}
+
+/* "Ostalo" (Daniel, 22 Dec 2026): the last row of the settings opens a second dialog in the same style with what the prototype
+   has no place for. Its speeds are a list; the key of the marks shows them on a piece of paper. */
+.rp-uzor .post select, .rp-izvan.post select, .rp-izvan .post select{height:36px;padding:0 8px;border:1px solid var(--line2);border-radius:7px;background:var(--field)}
+.rp-uzor .post option, .rp-izvan.post option, .rp-izvan .post option{background:var(--panel);color:var(--text)}
+.rp-uzor dl, dl.rp-izvan, .rp-izvan dl, .rp-uzor dd, dd.rp-izvan, .rp-izvan dd{margin:0}
+.rp-uzor .uzorak, .rp-izvan.uzorak, .rp-izvan .uzorak{padding:2px 10px;border-radius:3px;background:var(--paper);color:var(--ink);font-family:var(--ff)}
+.rp-uzor .pod, .rp-izvan.pod, .rp-izvan .pod{padding:18px 4px 6px;font-size:15px;font-weight:650}
+.rp-uzor .db .red[aria-selected=true] b, .rp-izvan.db .red[aria-selected=true] b, .rp-izvan .db .red[aria-selected=true] b{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 
 /* Touch: every target is at least 44 px. With a mouse the sizes are the prototype's. */
-@media(pointer:coarse){.rp-uzor .top .q, .rp-izvan.top .q, .rp-izvan .top .q, .rp-uzor .kon .q, .rp-izvan.kon .q, .rp-izvan .kon .q{min-width:44px;height:44px}.rp-uzor .staza, .rp-izvan.staza, .rp-izvan .staza{height:44px}}
+@media(pointer:coarse){.rp-uzor .top .q, .rp-izvan.top .q, .rp-izvan .top .q, .rp-uzor .kon .q, .rp-izvan.kon .q, .rp-izvan .kon .q, .rp-uzor .dh .q, .rp-izvan.dh .q, .rp-izvan .dh .q, .rp-uzor .post .q, .rp-izvan.post .q, .rp-izvan .post .q, .rp-uzor .izb button, .rp-izvan.izb button, .rp-izvan .izb button{min-width:44px;height:44px}.rp-uzor .staza, .rp-izvan.staza, .rp-izvan .staza{height:44px}.rp-uzor .post select, .rp-izvan.post select, .rp-izvan .post select{height:44px}}
 
-/* A phone: the slider's touch height, the way back from the text alone, and no hairline where a change is a few pixels wide. */
-@media(max-width:900px){.rp-uzor .brand svg, .rp-izvan.brand svg, .rp-izvan .brand svg{width:30px;height:27px}.rp-uzor .traka input, .rp-izvan.traka input, .rp-izvan .traka input{height:44px;inset:-5px 0 auto}.rp-uzor .top #sam[aria-pressed=true], .rp-izvan.top #sam[aria-pressed=true], .rp-izvan .top #sam[aria-pressed=true]{display:inline-flex}.rp-uzor .raz[data-many], .rp-izvan.raz[data-many], .rp-izvan .raz[data-many]{display:none}}
+/* A phone: the slider's touch height, and the way back from the text alone. */
+@media(max-width:900px) and (pointer:coarse){.rp-uzor .traka input, .rp-izvan.traka input, .rp-izvan .traka input{height:44px;inset:-5px 0 auto}}
+@media(max-width:900px){.rp-uzor .top #sam[aria-pressed=true], .rp-izvan.top #sam[aria-pressed=true], .rp-izvan .top #sam[aria-pressed=true]{display:inline-flex}}
 
-/* The smallest phones, and a phone on its side. */
+/* Accessibility (accepted 22 Dec 2026): at 400 % zoom (320 px wide, WCAG 1.4.10) the controls fit without scrolling sideways, and
+   on its side a phone keeps a readable strip of the sheet. */
 @media(max-width:359px){.rp-uzor .kon, .rp-izvan.kon, .rp-izvan .kon, .rp-uzor .kon .sre, .rp-izvan.kon .sre, .rp-izvan .kon .sre{gap:0}.rp-uzor .kon .q, .rp-izvan.kon .q, .rp-izvan .kon .q{min-width:38px}.rp-uzor .igraj, .rp-izvan.igraj, .rp-izvan .igraj{width:44px;height:44px;margin:0}}
 @media(max-height:500px) and (orientation:landscape){body .rp-uzor{grid-template-rows:auto minmax(9rem,1fr) auto}.rp-uzor .igraj, .rp-izvan.igraj, .rp-izvan .igraj{width:44px;height:44px}.rp-uzor .ime, .rp-izvan.ime, .rp-izvan .ime{display:none}}
 

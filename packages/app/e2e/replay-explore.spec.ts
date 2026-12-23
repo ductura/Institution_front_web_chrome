@@ -29,7 +29,7 @@ for (const role of ["student", "teacher"] as const) {
     const open = view.getByRole("button", { name: "Otvori u reprodukciji" });
     await open.tap();
     const player = page.locator("[data-rp-window]");
-    await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("2");
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("2");
     await page.keyboard.press("Escape");
     await expect(open).toBeFocused();
     await view.getByRole("button", { name: "Ukloni oznaku" }).tap();
@@ -57,7 +57,7 @@ for (const role of ["student", "teacher"] as const) {
     await find.fill("zavrsni");
     await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
     await view.getByRole("button", { name: "Otvori u reprodukciji" }).tap();
-    const slider = page.locator("[data-rp-window]").getByLabel("Pomak kroz cijeli rad");
+    const slider = page.locator("[data-rp-window]").getByLabel("Položaj u zapisu");
     await expect(slider).toHaveValue("4");
     await slider.press("End");
     await expect(slider).toHaveValue("5");
@@ -104,10 +104,10 @@ for (const role of ["student", "teacher"] as const) {
         button.dataset.origin = String(button.getBoundingClientRect().top);
       }, { once: true }));
       await jump.tap();
-      await expect(player.locator("[data-rp-scope]")).toHaveValue("s:" + number);
-      await expect(player.getByLabel("Prijeđi na sesiju")).toHaveValue(String(number));
-      await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue(String([1, 2, 4][number - 1]));
-      await player.getByRole("button", { name: "Zatvori", exact: true }).first().tap();
+      await expect(player.locator("[data-rp-scope]")).toHaveText("Sesija " + number);
+      await expect(page.getByLabel("Prijeđi na sesiju")).toHaveValue(String(number));
+      await expect(player.getByLabel("Položaj u zapisu")).toHaveValue(String([1, 2, 4][number - 1]));
+      await player.getByRole("button", { name: "Natrag na reprodukciju rada", exact: true }).tap();
       await expect(jump).toBeFocused();
       await expect.poll(() => jump.evaluate(button => Math.abs(button.getBoundingClientRect().top - Number(button.dataset.origin)))).toBeLessThan(2);
     }

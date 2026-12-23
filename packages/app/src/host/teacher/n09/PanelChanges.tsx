@@ -33,7 +33,6 @@ const FOLLOW_AT = 0.3;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
 export const groupTitle = (kind: PinKind): string => TITLE[kind];
-const marked = (kind: PinKind): boolean => kind === "paste" || kind === "delete" || kind === "replace";
 
 export type ChangesProps = {
   groups: readonly ChangeGroup[];
@@ -246,11 +245,9 @@ function Detail({ g, n, paragraphs, peek, onPeek, onRepeat }: ChangesProps & { g
       )}
       {removed !== "" && left !== "" && <div className={panel.diff}><span aria-hidden="true">{pm.insertedMark}</span><span className={panel.fragment}>{brief(left, LONG)}</span></div>}
       <div className={panel.actions}>
-        {(g.annotation !== undefined || marked(g.kind)) && (
-          <button type="button" className={panel.small} aria-pressed={peek} aria-label={peek ? pm.afterLabel : pm.beforeLabel} onClick={() => onPeek(!peek)}>
-            <KindIcon name="compare" />{peek ? pm.after : pm.before}
-          </button>
-        )}
+        <button type="button" className={panel.small} aria-pressed={peek} aria-label={peek ? pm.afterLabel : pm.beforeLabel} onClick={() => onPeek(!peek)}>
+          <KindIcon name="compare" />{peek ? pm.after : pm.before}
+        </button>
         <button type="button" className={panel.small} aria-label={pm.repeatLabel} onClick={() => onRepeat(g)}><KindIcon name="again" />{pm.repeat}</button>
       </div>
     </div>

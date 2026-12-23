@@ -206,7 +206,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <StudentReplay documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target}
+    body = <StudentReplay documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} {...(back === null ? {} : { exit: back })}
       submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;

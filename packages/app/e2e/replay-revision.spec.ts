@@ -7,7 +7,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(path + "?iz=history&verzija=2");
     const player = page.locator("[data-rp-window]");
-    await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("3");
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("3");
     await expect(player.locator("[data-play]")).toHaveAttribute("aria-pressed", "false");
     await expect(player.getByRole("document")).toContainText(SECOND_PART);
     await expect(player.getByRole("document")).not.toContainText("Završni vlastiti unos.");

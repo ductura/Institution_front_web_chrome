@@ -25,7 +25,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path + "?promjena=1");
     const player = page.locator("[data-rp-window]");
-    const slider = player.getByLabel("Pomak kroz cijeli rad");
+    const slider = player.getByLabel("Položaj u zapisu");
     const sheet = player.getByRole("document");
     await expect(slider).toHaveValue("1");
     for (const [i, [selector]] of changes.entries()) {

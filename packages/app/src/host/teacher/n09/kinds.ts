@@ -51,19 +51,6 @@ export const kindDone = (kind: LookKind): string => kindMessages.done[kind];
 /** The word of the filter: what the changes of the kind did, written as a name. */
 export const kindFilter = (kind: LookKind): string => kindDone(kind).replace(/^./, (first) => first.toUpperCase());
 
-export type KindRun = { first: number; last: number; kind: LookKind };
-
-/** Neighbouring changes of one kind as one run, so a record of thousands of keys is a few shapes on the track. */
-export function kindRuns(kinds: ReadonlyMap<number, LookKind>): KindRun[] {
-  const runs: KindRun[] = [];
-  for (const [index, kind] of kinds) {
-    const before = runs[runs.length - 1];
-    if (before !== undefined && before.kind === kind && before.last === index - 1) before.last = index;
-    else runs.push({ first: index, last: index, kind });
-  }
-  return runs;
-}
-
 export type KindCount = { kind: LookKind; count: number };
 
 /** How many changes of each kind there are, within one session or in the whole record; kinds with none are left out. */

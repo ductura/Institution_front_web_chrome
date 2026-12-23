@@ -14,8 +14,9 @@ import { displayMessages as dm } from "./display.messages.hr";
 import type { ReplayTarget } from "./entry";
 import { replayStart } from "./start";
 import { N09Player } from "./ReplayPage";
-import { n09Messages as m } from "./messages.hr";
-import { closeSettings, openSettings, setMode, switchOf } from "./settings.fixture";
+import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { panelMessages as pm } from "./panel.messages.hr";
+import { closeSettings, openMore, openSettings, pickScope, press as clickOn, setMode, switchOf } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -82,19 +83,25 @@ describe("N09Player mobile and desktop controls", () => {
 
   it("draws the recorded changes without inventing a session when sessions are absent", async () => {
     const host = await mount([], { kind: "step", index: 2 });
-    expect(pop(host).querySelector("[data-rp-v5]")).toBeNull();
-    expect(pop(host).querySelectorAll("#rl-paper rect")).toHaveLength(1);
-    expect(pop(host).querySelector("#rl-words")?.getAttribute("d")).toMatch(/^M/);
-    expect(pop(host).querySelector("#rp-marks")).toBeNull();
-    expect(pop(host).querySelector("option[value='s:1']")).toBeNull();
+    expect(host.querySelector("[data-rp-v5]")).toBeNull();
+    expect(host.querySelectorAll("#rl-paper rect")).toHaveLength(1);
+    expect(host.querySelector("#rl-words")?.getAttribute("d")).toMatch(/^M/);
+    expect(host.querySelector("#rp-marks")).toBeNull();
+    // The window's own track: every change, no session named, none offered to be played alone.
+    expect(pop(host).querySelectorAll("[data-rp-track] [data-tone]")).toHaveLength(3);
+    expect(pop(host).querySelector("[data-rp-track]")!.textContent).toBe("");
+    clickOn(pop(host).querySelector<HTMLButtonElement>("[data-rp-scope]")!);
+    expect(pop(host).querySelector("#rp-scope")!.textContent).not.toContain("Sesija");
+    closeSettings(pop(host).querySelector<HTMLElement>("#rp-scope")!);
+    expect(openMore(pop(host)).querySelector(`[aria-label="${m.lanePlay(1)}"]`)).toBeNull();
   });
 
   it("seeks across V5 session lanes, zooms and switches back to the original marks", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 1 });
-    const deck = pop(host);
+    // The timeline stands on the page, in its own fold under the window.
+    const deck = host.querySelector("#rp-timeline")!.closest("section")!;
+    expect(deck.closest("[role=dialog], [hidden], details")).toBeNull();
     const levels = deck.querySelector<HTMLSelectElement>('[aria-label="Razina prikaza"]')!;
-    // The rows of the sessions stand under the track once they are asked for.
-    act(() => deck.querySelector<HTMLButtonElement>("[aria-controls=rp-lanes]")!.click());
     const bars = () => deck.querySelectorAll<HTMLButtonElement>("[data-rp-v5] button[title]");
     expect(bars()).toHaveLength(2);
     for (const bar of bars()) expect(bar.getAttribute("aria-label")).toContain(bar.textContent);
@@ -114,40 +121,62 @@ describe("N09Player mobile and desktop controls", () => {
     expect(shown(host)).toBe(m.sliderValue(2, 3));
   });
 
+  it("says a move on the page's timeline outside anything closed, and opens the window at that change", async () => {
+    const host = await mount(SESSIONS);
+    const fold = host.querySelector("#rp-timeline")!.closest("section")!;
+    choose(fold.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!, "2");
+    const said = host.querySelector("[data-said]")!;
+    expect(said.textContent).toBe(m.sliderValue(3, 3));
+    expect(said.closest("[hidden], details")).toBeNull();
+    expect(pop(host).hidden).toBe(true);
+    const openHere = [...fold.querySelectorAll("button")].find((b) => b.textContent === tm.timelineOpen(3))!;
+    clickOn(openHere);
+    expect(pop(host).hidden).toBe(false);
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    act(() => pop(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.popClose}"]`)!.click());
+    expect(pop(host).hidden).toBe(true);
+    expect(document.activeElement).toBe(openHere);
+  });
+
   it("keeps a single-step last session reachable and changes the scope in the open window", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 1 });
     const deck = pop(host);
-    const bands = deck.querySelectorAll("#rl-paper rect");
+    const bands = host.querySelectorAll("#rl-paper rect");
     expect(bands).toHaveLength(2);
     expect(Number(bands[1]!.getAttribute("width"))).toBeGreaterThan(2);
-    const scope = deck.querySelector<HTMLSelectElement>("[data-rp-scope]")!;
-    const option = [...scope.options].find((o) => o.value.startsWith("p:"))!;
-    choose(scope, option.value);
-    expect(scope.value).toBe(option.value);
+    const scope = deck.querySelector<HTMLButtonElement>("[data-rp-scope]")!;
+    pickScope(deck, tm.scopeParagraph);
+    expect(scope.textContent).toBe(m.scopeChip(1));
+    expect(scope.getAttribute("aria-label")).toBe(tm.scopeLabel(m.scopeChip(1)));
     expect(deck.hidden).toBe(false);
-    choose(scope, "");
-    expect(scope.value).toBe("");
+    expect(document.activeElement).toBe(scope);
+    pickScope(deck, m.scopeChipWhole);
+    expect(scope.textContent).toBe(m.scopeChipWhole);
     expect(shown(host)).toBe(m.sliderValue(1, 3));
-    choose(scope, "s:2");
-    expect(scope.value).toBe("s:2");
+    // The last session, one change long: reached by its row under the track, played alone from "Ostalo".
+    act(() => [...deck.querySelectorAll<HTMLButtonElement>("#rp-lanes button")].at(-1)!.click());
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    clickOn(openMore(deck).querySelector<HTMLButtonElement>(`[aria-label="${m.lanePlay(2)}"]`)!);
+    expect(scope.textContent).toBe(m.markerLabel(2));
     expect(shown(host)).toBe(m.sliderValue(2, 3));
-    choose(scope, "");
+    pickScope(deck, m.scopeChipWhole);
     expect(deck.querySelector("[data-play]")?.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("shows the previous snapshot on mobile and clears it on a seek", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 2 });
     const deck = pop(host);
-    const peek = deck.querySelector<HTMLButtonElement>("[data-rp-mobile-row] button[aria-pressed]")!;
+    // On the change's own row in "Tijek pisanja", which the phone's row opens as a drawer.
+    const peek = () => deck.querySelector<HTMLButtonElement>(`[data-rp-drawer] li [aria-label="${pm.beforeLabel}"], [data-rp-drawer] li [aria-label="${pm.afterLabel}"]`)!;
     const sheet = () => deck.querySelector("[role=document]")!.textContent;
     expect(sheet()).toContain("Druga.");
-    act(() => peek.click());
-    expect(peek.getAttribute("aria-pressed")).toBe("true");
+    act(() => peek().click());
+    expect(peek().getAttribute("aria-pressed")).toBe("true");
     expect(sheet()).toContain("Prva.");
     expect(sheet()).not.toContain("Druga.");
     act(() => deck.querySelector<HTMLButtonElement>(`button[aria-label="${m.stepForward}"]`)!.click());
     expect(sheet()).toContain("Treća.");
-    expect(peek.getAttribute("aria-pressed")).toBe("false");
+    expect(peek().getAttribute("aria-pressed")).toBe("false");
   });
 
   it("keeps the pause preference of the settings between openings and restores focus on close", async () => {
@@ -158,7 +187,7 @@ describe("N09Player mobile and desktop controls", () => {
     const before = switchOf(modal, m.pauseAtMarks).checked;
     act(() => switchOf(modal, m.pauseAtMarks).click());
     closeSettings(modal);
-    expect(deck.querySelector("#rp-legend")).toBeNull();
+    expect(deck.querySelector("[data-rp-dialog]")).toBeNull();
     expect(document.activeElement).toBe(open);
     modal = openSettings(deck);
     expect(switchOf(modal, m.pauseAtMarks).checked).toBe(!before);
@@ -207,7 +236,7 @@ describe("N09Player entry points", () => {
   it("displays the selected step and gives focus back to the phone's change row after a jump", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 2 });
     expect(shown(host)).toBe(m.sliderValue(2, 3));
-    const phone = pop(host).querySelector<HTMLButtonElement>("[data-rp-mobile-row] button")!;
+    const phone = pop(host).querySelector<HTMLButtonElement>("button[data-rp-mobile-row]")!;
     act(() => phone.click());
     const drawer = pop(host).querySelector<HTMLElement>("[data-rp-drawer][data-open]")!;
     expect(drawer.contains(document.activeElement)).toBe(true);
@@ -419,15 +448,15 @@ describe("N09Player sessions", () => {
     expect(document.activeElement).toBe(head());
     });
 
-  it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
+  it("shows the totals with the timeline and keeps the cards under the sessions closed until opened", async () => {
     const host = await mount(SESSIONS);
-    const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
-    expect(bar.textContent).toContain(`2 ${m.totalsSessions(2)} 3 ${m.totalsChanges(3)}`);
+    const timeline = host.querySelector("#rp-timeline")!.closest("section")!;
+    expect(timeline.textContent).toContain(`2 ${m.totalsSessions(2)} 3 ${m.totalsChanges(3)}`);
     const folds = [...host.querySelectorAll("details")];
     expect(folds.length).toBeGreaterThanOrEqual(3);
     expect(folds.every((d) => !d.open)).toBe(true);
     // Each closed card keeps its title in the summary and its content inside its section.
-    for (const id of ["rp-more", "replay-scope", "replay-sessions"]) {
+    for (const id of ["rp-timeline", "rp-more", "replay-scope", "replay-sessions"]) {
       const title = host.querySelector(`#${id}`)!;
       expect(title.closest("summary")).not.toBeNull();
       expect(title.closest("section")!.getAttribute("aria-labelledby")).toBe(id);
@@ -473,7 +502,7 @@ it("pauses and resumes on the same touch button despite compatibility clicks", a
 it("changes playback pace without seeking or restarting", async () => {
   const host = await mount(SESSIONS, { kind: "step", index: 1 });
   const settings = openSettings(pop(host));
-  expect(settings.querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!.value).toBe("smart");
+  expect(settings.querySelector(`[role=group][aria-label="${tm.mode}"] [aria-pressed=true]`)!.textContent).toBe(m.modes.smart);
   closeSettings(settings);
   vi.useFakeTimers();
   try {
@@ -493,7 +522,7 @@ it("changes playback pace without seeking or restarting", async () => {
 it("pauses while the session picker is open and seeks from session one to two and back", async () => {
   const host = await mount(SESSIONS, { kind: "step", index: 1 });
   const deck = pop(host);
-  const picker = deck.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
+  const picker = host.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
   const play = deck.querySelector<HTMLButtonElement>("[data-play]")!;
   expect(picker.value).toBe("1");
   act(() => play.click());
@@ -509,14 +538,14 @@ it("pauses while the session picker is open and seeks from session one to two an
 
 it("labels the only session without offering a choice", async () => {
   const host = await mount([{ ...SESSIONS[0]!, lastIndex: 2 }], { kind: "step", index: 1 });
-  const picker = pop(host).querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
+  const picker = host.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
   expect(picker.disabled).toBe(true);
   expect(picker.textContent).toBe("Jedina sesija");
 });
 
 it("reveals the current lane after rotating to a short viewport", async () => {
   const host = await mount(SESSIONS, { kind: "step", index: 3 });
-  const active = pop(host).querySelector<HTMLElement>('[data-rp-v5] button[aria-current="step"]')!;
+  const active = host.querySelector<HTMLElement>('[data-rp-v5] button[aria-current="step"]')!;
   const grid = active.parentElement!.parentElement!;
   Object.defineProperties(grid, { scrollHeight: { value: 48 }, clientHeight: { value: 24 } });
   vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 320, 24));

@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+// The track of the replay over the changes that are replayed: where each session, kind and mark stands. Synthetic numbers only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { LookKind } from "./kinds";
+import type { SessionSpan } from "./model";
+import { SessionBar, type SessionBarProps } from "./SessionBar";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root | null = null;
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+
+const span = (number: number, first: number, last: number): SessionSpan => ({ number, first, last, startedAt: `2026-10-${10 + (number % 18)}T09:00:00.000Z`, endedAt: `2026-10-${10 + (number % 18)}T09:30:00.000Z` });
+const steps = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+function mount(props: Partial<SessionBarProps> & Pick<SessionBarProps, "steps">): HTMLElement {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(SessionBar, { kinds: new Map(), spans: [], n: 1, total: props.steps.length, held: false, session: null, alone: false, filter: new Set<LookKind>(),
+    bookmarks: [], submitted: null, loop: null, onSeek: () => undefined, ...props })));
+  return host.querySelector<HTMLElement>("[data-rp-track]")!;
+}
+const style = (el: Element | null) => (el as HTMLElement).style;
+
+describe("the track of the replay", () => {
+  it("has one mark for each change, and one shape for each kind above 120 changes, with neighbours joined", () => {
+    const kinds = new Map<number, LookKind>([[3, "paste"], [5, "delete"]]);
+    const few = mount({ steps: steps(5), kinds });
+    expect([...few.querySelectorAll<HTMLElement>(".vr")].map((el) => el.dataset.tone)).toEqual(["type", "type", "paste", "type", "delete"]);
+    expect(few.querySelector("svg")).toBeNull();
+    act(() => root!.unmount()); document.body.innerHTML = "";
+    const many = mount({ steps: steps(130), kinds });
+    expect(many.querySelectorAll(".vr")).toHaveLength(0);
+    expect([...many.querySelectorAll<SVGPathElement>("path")].map((el) => [el.dataset.tone, el.getAttribute("d")])).toEqual([
+      ["type", "M0 0h2v1h-2zM3 0h1v1h-1zM5 0h125v1h-125z"], ["delete", "M4 0h1v1h-1z"], ["paste", "M2 0h1v1h-1z"],
+    ]);
+  });
+
+  it("runs over the changes replayed only: a chapter's changes from two sessions fill the whole track", () => {
+    const onSeek = vi.fn();
+    const spans = [span(1, 1, 10), span(2, 11, 20)];
+    const track = mount({ steps: [2, 5, 14, 19], spans, n: 14, total: 20, session: spans[1]!, bookmarks: [5, 7], onSeek });
+    expect([...track.querySelectorAll(".seg")].map((el) => style(el).left)).toEqual(["0%", "50%"]);
+    // Of the second session one of two changes is done.
+    expect([...track.querySelectorAll(".seg i")].map((el) => style(el).width)).toEqual(["100%", "50%"]);
+    // The bookmark on a change outside the chapter is not on its track.
+    expect(track.querySelectorAll(".ozn")).toHaveLength(1);
+    const slider = track.querySelector("input")!;
+    expect([slider.min, slider.max, slider.value]).toEqual(["1", "4", "3"]);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "4");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onSeek).toHaveBeenCalledWith(19);
+  });
+
+  it("dims the kinds that are filtered out, and marks the part that plays over again", () => {
+    const track = mount({ steps: steps(4), kinds: new Map<number, LookKind>([[2, "paste"]]), filter: new Set<LookKind>(["paste"]), loop: { from: 2, to: 3 } });
+    expect([...track.querySelectorAll(".vr")].map((el) => el.classList.contains("tiho"))).toEqual([true, false, true, true]);
+    expect([style(track.querySelector("[data-rp-loop]")).left, style(track.querySelector("[data-rp-loop]")).width]).toEqual(["25%", "calc(50% - 3px)"]);
+  });
+
+  it("lets a name that does not fit go only when there are many sessions", () => {
+    const few = mount({ steps: steps(24), spans: Array.from({ length: 12 }, (_, i) => span(i + 1, i * 2 + 1, i * 2 + 2)) });
+    expect(few.querySelector(".gusto")).toBeNull();
+    act(() => root!.unmount()); document.body.innerHTML = "";
+    const many = mount({ steps: steps(26), spans: Array.from({ length: 13 }, (_, i) => span(i + 1, i * 2 + 1, i * 2 + 2)) });
+    expect(many.querySelector(".gusto")).not.toBeNull();
+    expect(many.querySelectorAll(".seg")).toHaveLength(13);
+  });
+});

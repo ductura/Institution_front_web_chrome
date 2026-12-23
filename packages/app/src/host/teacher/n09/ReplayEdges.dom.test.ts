@@ -15,7 +15,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
-import { flip } from "./settings.fixture";
+import { closeButton, flip, openLegend, setSpeed } from "./settings.fixture";
 import { panelMessages as pm } from "./panel.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -77,7 +77,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(window.querySelector('[role=document] [data-origin="pasted"]')!.textContent).toBe("X");
     act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
     expect(window.querySelector('[role=document] [data-origin="pasted"]')).toBeNull();
-    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.beforeLabel}"]`)!.click());
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.beforeLabel}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("XOdlomak A lorem.");
     expect(window.querySelector('[role=document] [data-origin="pasted"]')).toBeNull();
   });
@@ -96,12 +96,12 @@ describe("N09Player: the edges of the replay's window", () => {
     const window = win(host);
     act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
-    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.beforeLabel}"]`)!.click());
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.beforeLabel}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("Drugi tekst.");
     expect(window.querySelector("[role=document]")!.textContent).not.toContain("XOdlomak A");
     expect(window.querySelector("[role=document]")!.textContent).not.toContain("YDrugi");
     expect(window.querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapResumed);
-    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.afterLabel}"]`)!.click());
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.afterLabel}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
   });
 
@@ -117,7 +117,7 @@ describe("N09Player: the edges of the replay's window", () => {
     if (!player.ok) throw new Error(player.reason);
     const window = win(show(player, [{ ...SESSIONS[0]!, lastIndex: 0 }]));
     const go = (label: string) => act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
-    const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] button b")!.textContent];
+    const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] b")!.textContent];
     go(m.first);
     expect([...window.querySelectorAll("[role=document] ins")].map((el) => el.textContent)).toEqual(["Odšlomak"]);
     expect(window.querySelector("li[data-kind=type]")!.textContent).toContain("Odšlomak");
@@ -274,7 +274,7 @@ describe("N09Player: the edges of the replay's window", () => {
     }
   });
 
-  it("leaves the focus in the key when playback stops on a mark behind it", async () => {
+  it("stops playback when the key is opened, and leaves the focus in the key", async () => {
     const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Sintetični zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
     await act(async () => { byText(host, m.popOpen).click(); await new Promise((done) => setTimeout(done, 40)); });
     flip(host, m.pauseAtMarks);
@@ -283,13 +283,12 @@ describe("N09Player: the edges of the replay's window", () => {
     const region = host.querySelector("[role=group]")!;
     for (const key of ["Home", " "]) act(() => { region.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
     expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("true");
-    act(() => byText(win(host), m.popLegend).click());
-    const close = byText(win(host).querySelector<HTMLElement>("#rp-legend")!, m.popClose);
-    close.focus();
+    const close = closeButton(openLegend(win(host)));
+    const at = shown(host);
     for (let i = 0; i < 40; i++) await act(async () => { await vi.advanceTimersByTimeAsync(200); });
-    // Playback stopped on the paste, and its card with "Nastavi" is there, behind the key.
+    // Nothing goes on behind the key: the replay stands where it was, so no card behind it can ask for the focus.
     expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-label")).toBe(m.play);
-    expect(byText(win(host), m.eventGo)).toBeDefined();
+    expect(shown(host)).toBe(at);
     expect(document.activeElement).toBe(close);
   });
 
@@ -298,8 +297,9 @@ describe("N09Player: the edges of the replay's window", () => {
     const host = show({ ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 3 }] }, SESSIONS);
     vi.useFakeTimers();
     act(() => byText(host, m.popOpen).click());
-    const speed = win(host).querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    act(() => { speed.value = "128"; speed.dispatchEvent(new Event("change", { bubbles: true })); });
+    setSpeed(win(host), 128);
+    // The settings paused it on the empty sheet; from there it plays the whole work.
+    act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
     act(() => { vi.advanceTimersByTime(900); });
     expect(shown(host)).toBe(m.sliderValue(1, 4));
     act(() => { vi.advanceTimersByTime(16); });

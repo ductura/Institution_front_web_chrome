@@ -8,7 +8,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(path + "?promjena=2");
     const pop = page.locator("[data-rp-window]");
     const toggle = pop.getByRole("button", { name: "Usporedi verzije" });
-    const slider = pop.getByLabel("Pomak kroz cijeli rad");
+    const slider = pop.getByLabel("Položaj u zapisu");
     const pages = pop.getByRole("document");
     const speed = pop.locator('select:has(option[value="128"])');
     await expect(speed).toHaveValue("2");

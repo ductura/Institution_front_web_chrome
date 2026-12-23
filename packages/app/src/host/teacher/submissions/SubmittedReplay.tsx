@@ -10,6 +10,7 @@ import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay
 import { positionScope } from "../n09/useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { usePasteThreshold } from "../n09/usePasteThreshold";
+import { n09Messages } from "../n09/messages.hr";
 import { submissionsMessages as text } from "./messages.hr";
 
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
@@ -59,7 +60,8 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
     return <div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
-        player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} />
+        player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision}
+        exit={{ label: n09Messages.back.submitted }} />
     </Suspense></div>;
   }
   return <>

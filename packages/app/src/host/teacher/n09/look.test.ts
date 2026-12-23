@@ -7,7 +7,7 @@ import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { replayEntry } from "./entry";
-import { kindCounts, kindRuns, lookKindOf, lookKinds, LOOK_KINDS, type LookKind } from "./kinds";
+import { kindCounts, lookKindOf, lookKinds, LOOK_KINDS, type LookKind } from "./kinds";
 import { kindMessages } from "./messages.hr";
 import { paperFormatOf } from "./paper-format";
 
@@ -38,11 +38,8 @@ describe("the kinds of a change", () => {
     expect(words.every((word) => word.trim() !== "")).toBe(true);
   });
 
-  it("joins neighbours of one kind and counts them within a session", () => {
+  it("counts the kinds in the whole record and within a session", () => {
     const kinds = new Map<number, LookKind>([[1, "type"], [2, "type"], [3, "paste"], [4, "type"], [5, "delete"]]);
-    expect(kindRuns(kinds)).toEqual([
-      { first: 1, last: 2, kind: "type" }, { first: 3, last: 3, kind: "paste" }, { first: 4, last: 4, kind: "type" }, { first: 5, last: 5, kind: "delete" },
-    ]);
     expect(kindCounts(kinds)).toEqual([{ kind: "type", count: 3 }, { kind: "delete", count: 1 }, { kind: "paste", count: 1 }]);
     expect(kindCounts(kinds, { first: 3, last: 4 })).toEqual([{ kind: "type", count: 1 }, { kind: "paste", count: 1 }]);
   });

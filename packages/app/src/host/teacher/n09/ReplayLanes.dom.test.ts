@@ -12,7 +12,7 @@ import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record
 
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
-import { flip, openSettings, setMode, switchOf } from "./settings.fixture";
+import { closeSettings, flip, openMore, openSettings, setMode, setSpeed, switchOf } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -85,14 +85,15 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     const big = host.querySelector<HTMLButtonElement>("[data-play]")!;
     await run();
     expect(shown(host)).toBe(m.sliderValue(3, 3));
-    const modal = openSettings(host);
-    expect(switchOf(modal, m.pauseAtMarks).checked).toBe(false);
-    const pause = [...modal.querySelectorAll("label")].find(l => l.textContent === m.pauseBetweenSessions)!.querySelector("input")!;
+    const settings = openSettings(host);
+    expect(switchOf(settings, m.pauseAtMarks).checked).toBe(false);
+    closeSettings(settings);
+    const modal = openMore(host);
+    const pause = switchOf(modal, m.pauseBetweenSessions);
     expect(pause.checked).toBe(false);
     act(() => pause.click());
-    act(() => modal.querySelector("button")!.click());
-    const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    act(() => { speed.value = "128"; speed.dispatchEvent(new Event("change", { bubbles: true })); });
+    closeSettings(modal);
+    setSpeed(host, 128);
     setMode(host, "steady");
     act(() => big.click());
     await run();

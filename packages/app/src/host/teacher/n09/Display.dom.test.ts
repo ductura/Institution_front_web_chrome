@@ -14,7 +14,7 @@ import { N09Player } from "./ReplayPage";
 import { displayMessages as dm } from "./display.messages.hr";
 import type { ReplayTarget } from "./entry";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
-import { closeSettings, openSettings, switchOf } from "./settings.fixture";
+import { barSpeed, choiceOf, closeButton, closeSettings, openMore, openSettings, switchOf } from "./settings.fixture";
 
 const DISPLAY_KEY = "ductura.replay.display";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,14 +59,13 @@ const press = (target: Element, key: string) => {
 const stage = (host: HTMLElement) => win(host).querySelector<HTMLElement>("[style*='--tz']")!;
 
 describe("N09Player: how the window is shown", () => {
-  const pick = (settings: HTMLElement, group: string, text: string) =>
-    [...settings.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${group}"] button`)].find((b) => b.textContent === text)!;
+  const pick = choiceOf;
 
   it("changes the paper, the size and the tint in the settings rows", async () => {
     const host = await mount();
     open(host);
-    const settings = openSettings(win(host));
-    expect(settings.getAttribute("role")).toBe("dialog");
+    const settings = openMore(win(host));
+    expect(settings.tagName).toBe("DIALOG");
     expect(settings.textContent).not.toContain("·");
     const tint = switchOf(settings, dm.tint);
     expect(tint.checked).toBe(true);
@@ -88,7 +87,7 @@ describe("N09Player: how the window is shown", () => {
   it("keeps the size in this browser and nothing it does not know", async () => {
     const host = await mount();
     open(host);
-    const settings = openSettings(win(host));
+    const settings = openMore(win(host));
     act(() => pick(settings, dm.lookSize, dm.lookPercent(0.9)).click());
     expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ zoom: 0.9 });
     // One choice of a row at a time, and it is the chosen one again when the player is opened anew.
@@ -97,7 +96,7 @@ describe("N09Player: how the window is shown", () => {
     act(() => root!.unmount()); root = null; document.body.innerHTML = "";
     const again = await mount();
     open(again);
-    expect(chosen(openSettings(win(again)))).toEqual([dm.lookPercent(0.9)]);
+    expect(chosen(openMore(win(again)))).toEqual([dm.lookPercent(0.9)]);
     expect(stage(again).style.getPropertyValue("--tz")).toBe("0.9");
   });
 
@@ -143,7 +142,7 @@ describe("N09Player: how the window is shown", () => {
       const settings = openSettings(win(host));
       act(() => settings.querySelector<HTMLButtonElement>(`button[aria-label="${tm.look}, ${tm.open}"]`)!.click());
       expect(asked).toHaveBeenCalledTimes(2);
-      expect(win(host).querySelector("#rp-legend")).toBeNull();
+      expect(win(host).querySelector("[data-rp-dialog]")).toBeNull();
     } finally { window.removeEventListener("ductura:appearance", asked); }
   });
 
@@ -172,7 +171,7 @@ describe("N09Player: how the window is shown", () => {
     const settings = openSettings(win(host));
     expect(settings.contains(document.activeElement)).toBe(true);
     press(document.activeElement!, "Escape");
-    expect(win(host).querySelector("#rp-legend")).toBeNull();
+    expect(win(host).querySelector("[data-rp-dialog]")).toBeNull();
     expect(win(host).hidden).toBe(false);
     expect(document.activeElement).toBe(button);
   });
@@ -260,7 +259,7 @@ describe("N09Player: a paragraph's own changes", () => {
     const dialog = win(host).querySelector<HTMLElement>("#rp-paragraph")!;
     expect(dialog.querySelector("h2")!.textContent).toBe(dm.paragraphTitle(1));
     expect(dialog.textContent).not.toContain("·");
-    act(() => byText(dialog, dm.dialogClose).click());
+    act(() => closeButton(dialog).click());
     expect(win(host).querySelector("#rp-paragraph")).toBeNull();
     expect(document.activeElement).toBe(first);
     first!.focus();
@@ -273,14 +272,14 @@ describe("N09Player: a paragraph's own changes", () => {
     open(host);
     act(() => paragraphs(host)[0]!.click());
     let dialog = win(host).querySelector<HTMLElement>("#rp-paragraph")!;
-    expect(dialog.querySelectorAll("li button").length).toBeGreaterThan(0);
+    expect(dialog.querySelectorAll("[data-changes] li button").length).toBeGreaterThan(0);
     act(() => byText(dialog, dm.paragraphOnly).click());
     expect(win(host).querySelector("#rp-paragraph")).toBeNull();
     expect(host.querySelector<HTMLSelectElement>("#replay-paragraph")!.disabled).toBe(false);
     act(() => paragraphs(host)[0]!.click());
     dialog = win(host).querySelector<HTMLElement>("#rp-paragraph")!;
     expect(byText(dialog, dm.paragraphOnly)).toBeUndefined();
-    act(() => dialog.querySelector<HTMLButtonElement>("li button")!.click());
+    act(() => dialog.querySelector<HTMLButtonElement>("[data-changes] li button")!.click());
     expect(win(host).querySelector("#rp-paragraph")).toBeNull();
     act(() => paragraphs(host)[0]!.click());
     act(() => byText(win(host).querySelector<HTMLElement>("#rp-paragraph")!, dm.paragraphWhole).click());
@@ -305,26 +304,28 @@ describe("N09Player: the phone's change row and the drawer", () => {
     open(host);
     act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
     act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.stepForward}"]`)!.click());
-    const row = win(host).querySelector<HTMLElement>("[data-rp-mobile-row]")!;
+    const row = win(host).querySelector<HTMLButtonElement>("button[data-rp-mobile-row]")!;
     expect(row).not.toBeNull();
+    expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(row.textContent).not.toContain("·");
     expect(row.textContent).toContain(km.title.type);
     expect(row.textContent).toMatch(/odlomak \d+, \d+ od \d+/i);
     expect(win(host).querySelector("[data-rp-drawer][data-open]")).toBeNull();
-    act(() => row.querySelector("button")!.click());
+    act(() => row.click());
     expect(win(host).querySelector("[data-rp-drawer][data-open]")).not.toBeNull();
+    expect(row.getAttribute("aria-expanded")).toBe("true");
     expect(byText(win(host), dm.drawerClose)).toBeDefined();
     press(byText(win(host), dm.drawerClose), "Escape");
     expect(win(host).querySelector("[data-rp-drawer][data-open]")).toBeNull();
     expect(win(host).hidden).toBe(false);
-    expect(document.activeElement).toBe(row.querySelector("button"));
+    expect(document.activeElement).toBe(row);
   });
 
-  it.each(["button", "Escape"])("returns focus to the icon launcher when the drawer closes by %s", async (closeBy) => {
+  it.each(["button", "Escape"])("returns focus to the change row when the drawer closes by %s", async (closeBy) => {
     const host = await mount();
     open(host);
     act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
-    const launcher = win(host).querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${dm.drawerOpen}"]`)!;
+    const launcher = win(host).querySelector<HTMLButtonElement>("button[data-rp-mobile-row]")!;
     act(() => launcher.click());
     const close = byText(win(host), dm.drawerClose);
     expect(document.activeElement).toBe(close);
@@ -382,11 +383,11 @@ describe("N09Player: the track and its parts", () => {
       type(track(win), "4");
       expect(shown(win)).toBe(m.sliderValue(4, 5));
       expect(track(win).getAttribute("aria-valuetext")).toBe(tm.valueText(4, 5, { number: 2, date: "15. 10. 2026." }, km.title.delete));
-      expect(win.querySelector("[data-rp-track] path[data-tone=delete]")).not.toBeNull();
+      expect(win.querySelector("[data-rp-track] [data-tone=delete]")).not.toBeNull();
     });
 
     it("leaves the year out of the dates under the track only while the sessions share it", async () => {
-      const dates = (win: HTMLElement) => [...win.querySelectorAll("[data-rp-track] small")].map((date) => date.textContent);
+      const dates = (win: HTMLElement) => [...win.querySelectorAll("[data-rp-track] .ime")].map((date) => date.textContent);
       expect(dates(await mount())).toEqual(["14. 10.", "15. 10."]);
       act(() => root!.unmount()); root = null; document.body.innerHTML = "";
       const nextYear = { ...SESSIONS[1]!, startedAt: "2027-01-15T08:02:00.000Z", endedAt: "2027-01-15T08:30:00.000Z" };
@@ -395,13 +396,25 @@ describe("N09Player: the track and its parts", () => {
 
     it("has the same speed in the bar and in the settings, where a phone keeps it", async () => {
       const win = await mount();
-      const bar = win.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-      const settings = openSettings(win);
-      const inside = settings.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-      expect(inside.value).toBe(bar.value);
-      act(() => { inside.value = "8"; inside.dispatchEvent(new Event("change", { bubbles: true })); });
-      expect(bar.value).toBe("8");
-      expect(bar.selectedOptions[0]!.textContent).toBe("8×");
+      let settings = openSettings(win);
+      const chosen = () => settings.querySelector(`[role=group][aria-label="${m.speed}"] [aria-pressed=true]`)?.textContent;
+      expect(chosen()).toBe(barSpeed(win));
+      click(choiceOf(settings, m.speed, "8×"));
+      expect(barSpeed(win)).toBe("8×");
+      closeSettings(settings);
+      // The bar's own button goes through the same four speeds, and round again from the last one.
+      const seen = [0, 1, 2, 3].map(() => { click(button(win, tm.speedLabel(barSpeed(win).slice(0, -1)))); return barSpeed(win); });
+      expect(seen).toEqual(["1×", "2×", "4×", "8×"]);
+      // The other speeds are under "Ostalo", over the same setting.
+      settings = openMore(win);
+      const all = settings.querySelector("select")!;
+      expect(all.value).toBe("8");
+      expect([...all.options].map((o) => o.textContent)).toEqual(["0,5×", "1×", "2×", "4×", "8×", "16×", "32×", "64×", "128×"]);
+      act(() => { all.value = "64"; all.dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(barSpeed(win)).toBe("64×");
+      closeSettings(settings);
+      click(button(win, tm.speedLabel("64")));
+      expect(barSpeed(win)).toBe("1×");
     });
 
     it("shows only the session the replay is in when asked, and the whole work again", async () => {
@@ -419,20 +432,24 @@ describe("N09Player: the track and its parts", () => {
       expect([track(win).min, track(win).max]).toEqual(["1", "5"]);
     });
 
-    it("opens and closes the rows of the sessions, and keeps the rail alone for a record without sessions", async () => {
+    it("opens and closes the rows of the sessions, and shows one piece without a number for a record without sessions", async () => {
       const win = await mount();
       const lanes = win.querySelector<HTMLElement>("#rp-lanes")!;
       const toggle = win.querySelector<HTMLButtonElement>("[aria-controls=rp-lanes]")!;
       expect(lanes.hidden).toBe(true);
       click(toggle);
       expect(lanes.hidden).toBe(false);
-      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(toggle.getAttribute("aria-pressed")).toBe("true");
+      expect(lanes.querySelectorAll("button")).toHaveLength(2);
       act(() => root!.unmount()); root = null; document.body.innerHTML = "";
       const plain = await mount({ sessions: [] });
-      expect(plain.querySelector("[data-rp-track]")).toBeNull();
+      expect(plain.querySelectorAll("[data-rp-track] .seg")).toHaveLength(1);
+      expect(plain.querySelector("[data-rp-track] .seg b, [data-rp-track] .ime")).toBeNull();
+      expect([track(plain).min, track(plain).max]).toEqual(["1", "5"]);
       expect(plain.querySelector("[aria-controls=rp-lanes]")).toBeNull();
-      expect(plain.querySelector<HTMLElement>("#rp-lanes")!.hidden).toBe(false);
-      expect(plain.querySelector("#rp-r")).not.toBeNull();
+      expect(plain.querySelector("#rp-lanes")).toBeNull();
+      // The rail with its marks stands on the page under the window.
+      expect(document.querySelector("#rp-r")!.closest("[role=dialog]")).toBeNull();
     });
 
     it("marks the submitted version only when the page is pinned to one", async () => {
@@ -445,7 +462,7 @@ describe("N09Player: the track and its parts", () => {
   });
 
   describe("the repeat of a part", () => {
-    const openRepeat = (win: HTMLElement) => { click(win.querySelector<HTMLButtonElement>(`button[aria-haspopup=dialog][aria-label="${tm.repeatTitle}"]`)!); return win.querySelector<HTMLElement>("#rp-repeat")!; };
+    const openRepeat = (win: HTMLElement) => { click(win.querySelector<HTMLButtonElement>(`button[aria-pressed][aria-label="${tm.repeatTitle}"]`)!); return win.querySelector<HTMLElement>("#rp-repeat")!; };
 
     it("plays the chosen session over and over and stops when told", async () => {
       const win = await mount({ target: { kind: "step", index: 4 } });

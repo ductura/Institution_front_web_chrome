@@ -16,7 +16,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import ReplayPage from "./ReplayPage";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
-import { closeSettings, openSettings, switchOf } from "./settings.fixture";
+import { barSpeed, closeSettings, openMore, openSettings, switchOf } from "./settings.fixture";
 import { DISPLAY_KEY } from "./display";
 import { railMessages as rail } from "./rail.messages.hr";
 
@@ -116,9 +116,10 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const combined = "Vraćena verzija 1 kao verzija 3; Prihvaćen prijedlog nastavnika";
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).toContain(combined);
     for (const [label, expected] of [[rail.legendRestore, 2], [rail.legendSuggestion, 4]] as const) {
-      const button = [...win.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === label)!;
+      // The rail with its marks stands on the page, under the window.
+      const button = [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === label)!;
       act(() => button.click());
-      expect(win.querySelectorAll('[data-picker="legend"] button')).toHaveLength(expected);
+      expect(host.querySelectorAll('[data-picker="legend"] button')).toHaveLength(expected);
       act(() => button.click());
     }
     const back = win.querySelector<HTMLButtonElement>(`button[aria-label="${m.stepBack}"]`)!;
@@ -221,18 +222,20 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     serveV4(SESSIONS);
     const host = await mount(h(StudentReplay, { documentId: DOC, session: null }));
     const text = host.textContent ?? "";
-    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(summaryRead.fetch).toHaveBeenCalledTimes(1));
     expect(text).toContain(messagesHr.replay.intro);
     expect(text).toContain(messagesHr.replay.purpose);
     expect(text).toContain(messagesHr.replay.foot);
     // The same deck: the play button, the transport, one speed chip and the switch.
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     for (const label of [m.first, m.stepBack, m.stepForward, m.last]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
-    const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    expect([...speed.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "16", "32", "64", "128"]);
+    expect(barSpeed(host)).toBe("2×");
+    const more = openMore(host);
+    expect([...more.querySelector("select")!.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "16", "32", "64", "128"]);
+    expect(more.querySelector(`button[aria-label="${m.restart}"]`)).not.toBeNull();
+    closeSettings(more);
     const settings = openSettings(host);
     expect(switchOf(settings, m.pauseAtMarks)).not.toBeNull();
-    expect([...settings.querySelectorAll("button")].some((b) => b.textContent === m.restart)).toBe(true);
     closeSettings(settings);
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
@@ -240,11 +243,11 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
   it("student and teacher start at the same speed", async () => {
     serveV4(SESSIONS);
     const teacher = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
-    const teacherSpeed = teacher.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value;
+    const teacherSpeed = barSpeed(teacher);
     act(() => root?.unmount());
     document.body.innerHTML = "";
     const student = await mount(h(StudentReplay, { documentId: DOC, session: null }));
-    expect(student.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value).toBe(teacherSpeed);
+    expect(barSpeed(student)).toBe(teacherSpeed);
   });
 
   it("student and teacher share the stored choice, text and controls", async () => {
@@ -257,7 +260,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const look = (within: HTMLElement) => [within.dataset.tint, within.querySelector<HTMLElement>("[style*='--tz']")!.style.getPropertyValue("--tz")];
     expect(look(teacherWindow)).toEqual([undefined, "1.15"]);
     act(() => root?.unmount()); root = null; document.body.innerHTML = "";
-    const student = await mount(h(StudentReplay, { documentId: DOC, session: null }));
+    const student = await mount(h(StudentReplay, { documentId: DOC, session: null, exit: { href: "/student/rad/x", label: messagesHr.replay.backToWork } }));
     const studentWindow = student.querySelector<HTMLElement>("[data-rp-window]")!;
     expect(look(studentWindow)).toEqual([undefined, "1.15"]);
     expect(studentWindow.querySelector("[role=document]")!.textContent).toBe(text);

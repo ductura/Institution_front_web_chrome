@@ -50,14 +50,19 @@ async function chooseTheme(page: Page, theme: (typeof themes)[number]) {
 }
 
 async function openSettings(page: Page) {
-  await player(page).getByRole("button", { name: "Postavke reprodukcije", exact: true }).click();
-  return player(page).getByRole("dialog", { name: "Postavke reprodukcije", exact: true });
+  await player(page).getByRole("button", { name: "Postavke", exact: true }).click();
+  return player(page).getByRole("dialog", { name: "Postavke", exact: true });
+}
+
+/** The paper and the size of the text are at the end of the settings. */
+async function openMore(page: Page) {
+  return openSettings(page);
 }
 
 async function choosePaper(page: Page, paper: "Svijetli" | "Tamni") {
-  const settings = await openSettings(page);
+  const settings = await openMore(page);
   await settings.getByRole("group", { name: "Papir", exact: true }).getByRole("button", { name: paper, exact: true }).click();
-  await settings.getByRole("button", { name: "Zatvori", exact: true }).click();
+  await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
   await settle(page);
 }
 
@@ -100,7 +105,7 @@ for (const role of ["student", "teacher"] as const) {
       await expect(current(page)).toContainText("Prihvaćen prijedlog nastavnika");
       await expect(current(page)).not.toContainText("Vraćena verzija");
       await hideChanges(page);
-      await player(page).getByRole("button", { name: "Jedna promjena naprijed", exact: true }).click();
+      await player(page).getByRole("button", { name: "Sljedeća promjena", exact: true }).click();
       await showChanges(page);
       await expect(current(page)).toContainText("Vraćena verzija 2 kao verzija 6");
       await expect(current(page)).toContainText("Prihvaćen prijedlog nastavnika");
@@ -112,7 +117,7 @@ for (const role of ["student", "teacher"] as const) {
       await changes(page).getByRole("button", { name: "Prikaži stanje poslije ove promjene", exact: true }).click();
       await hideChanges(page);
       await expect(player(page).getByRole("document")).toContainText(SECOND_PART.trim());
-      await player(page).getByRole("button", { name: "Jedna promjena naprijed", exact: true }).click();
+      await player(page).getByRole("button", { name: "Sljedeća promjena", exact: true }).click();
       await showChanges(page);
       await expect(current(page)).not.toContainText("Prihvaćen prijedlog");
       await expect(current(page)).not.toContainText("Vraćena verzija");
@@ -193,13 +198,13 @@ for (const role of ["student", "teacher"] as const) {
     await choosePaper(page, "Tamni");
     await expect(pasted).toHaveCSS("background-color", "rgb(75, 47, 85)");
     await expect(pasted).toHaveCSS("color", "rgb(241, 213, 250)");
-    const look = await openSettings(page);
+    const look = await openMore(page);
     await look.getByRole("button", { name: "115 %", exact: true }).click();
-    await look.getByRole("button", { name: "Zatvori", exact: true }).click();
+    await look.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
     await page.reload();
     await expect(player(page)).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    const restored = await openSettings(page);
+    const restored = await openMore(page);
     for (const name of ["Tamni", "115 %"]) await expect(restored.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("ductura.replay.display") ?? "{}"));
     expect(stored).toEqual({ zoom: 1.15 });
@@ -222,9 +227,12 @@ for (const role of ["student", "teacher"] as const) {
       }
       const settings = await openSettings(page);
       await audit(role + "-" + theme[0] + "-settings");
-      await settings.getByRole("button", { name: "Zatvori", exact: true }).click();
+      await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+      const more = await openMore(page);
+      await audit(role + "-" + theme[0] + "-more");
+      await more.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
       await lanes.click();
-      await expect(lanes).toHaveAttribute("aria-expanded", "true");
+      await expect(lanes).toHaveAttribute("aria-pressed", "true");
       await audit(role + "-" + theme[0] + "-sessions");
       await lanes.click();
     }

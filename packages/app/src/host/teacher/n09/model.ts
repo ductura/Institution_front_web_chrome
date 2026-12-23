@@ -11,6 +11,10 @@ export type PlaybackMode = (typeof MODES)[number];
 export const SPEEDS = [0.5, 1, 2, 4, 8, 16, 32, 64, 128] as const;
 export type Speed = (typeof SPEEDS)[number];
 export const DEFAULT_SPEED: Speed = 2;
+/** The four speeds the bar goes through and the settings offer, as in the prototype; the others are under "Ostalo". */
+export const BAR_SPEEDS = [1, 2, 4, 8] as const satisfies readonly Speed[];
+/** The next speed of the bar: the first one faster than this, and 1 again after the last. */
+export const nextSpeed = (speed: Speed): Speed => BAR_SPEEDS.find((s) => s > speed) ?? 1;
 
 /**
  * The record carries no time per change (an event has none, D-24, D-56), so the "real time" mode is not offered here;

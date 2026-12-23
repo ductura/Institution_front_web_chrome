@@ -57,10 +57,10 @@ for (const role of ["student", "teacher"] as const) {
       await expect(play).toHaveCSS("width", `${size}px`);
       await expect(play).toHaveCSS("height", `${size}px`);
       await expect(dialog.getByText("Promjena 2 od 3", { exact: true }).first()).toBeAttached();
-      // The SVG is redrawn by ResizeObserver after rotation. Wait for the new tick spacing.
-      await expect.poll(() => dialog.locator("#rl-words").evaluate(node => {
-        const svg = node.closest("svg");
-        return svg !== null && Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) <= 1;
+      // The track of the window fills its row at every size.
+      await expect.poll(() => dialog.locator("[data-rp-track]").evaluate(track => {
+        const last = [...track.querySelectorAll(".seg")].at(-1)!.getBoundingClientRect();
+        return Math.abs(last.right - track.getBoundingClientRect().right) <= 4;
       })).toBe(true);
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -70,28 +70,36 @@ for (const role of ["student", "teacher"] as const) {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     }
     await page.setViewportSize({ width: 320, height: 568 });
-    const options = dialog.getByRole("button", { name: "Postavke reprodukcije", exact: true });
+    const options = dialog.getByRole("button", { name: "Postavke", exact: true });
     await options.tap();
-    const settings = dialog.getByRole("dialog", { name: "Postavke reprodukcije" });
-    await expect(settings.getByRole("switch", { name: "Zastani na oznakama", exact: true })).toBeInViewport();
+    const settings = dialog.getByRole("dialog", { name: "Postavke", exact: true });
+    await expect(settings.getByRole("checkbox", { name: "Zastani na oznakama", exact: true })).toBeInViewport();
     await page.screenshot({ path: `test-results/editor-roles/postavke-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
-    await settings.getByRole("button", { name: "Zatvori", exact: true }).tap();
+    await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).tap();
     await expect(settings).toBeHidden();
-    const scope = dialog.getByRole("combobox", { name: "Odaberi opseg reprodukcije" });
-    await expect(scope).toBeInViewport();
-    const paragraph = await scope.locator('option[value^="p:"]').first().getAttribute("value");
-    expect(paragraph).toBeTruthy();
-    await scope.selectOption(paragraph!);
-    await expect(scope).toHaveValue(paragraph!);
-    await scope.selectOption("");
+    // What is replayed is chosen in the settings on a phone, and in its own dialog.
+    const choose = async (name: string) => {
+      await options.tap();
+      await settings.getByRole("button", { name: /^Što se reproducira/ }).tap();
+      const choices = dialog.getByRole("dialog", { name: "Što se reproducira", exact: true });
+      await expect(choices.getByRole("button", { name })).toBeInViewport();
+      await choices.getByRole("button", { name }).tap();
+      await expect(choices).toBeHidden();
+      await options.tap();
+      await expect(settings.getByRole("button", { name: /^Što se reproducira/ })).toHaveText(name);
+      await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).tap();
+    };
+    await choose("Samo ovaj odlomak");
+    await choose("Cijeli rad");
     const row = dialog.locator("[data-rp-mobile-row]");
-    const compare = row.locator("button[aria-pressed]");
+    await row.tap();
+    // Before and after the change, on the change's own row of the drawer; both keep the same place in the list.
+    const compare = dialog.locator("[data-rp-drawer] li").getByRole("button", { name: /^Prikaži stanje (prije|poslije) ove promjene$/ });
     await compare.tap();
     await expect(compare).toHaveAttribute("aria-pressed", "true");
     await page.screenshot({ path: `test-results/editor-roles/usporedba-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
     await compare.tap();
     await expect(compare).toHaveAttribute("aria-pressed", "false");
-    await row.getByRole("button", { name: "Otvori tijek pisanja", exact: true }).tap();
     const close = dialog.getByRole("button", { name: "Zatvori tijek pisanja" });
     await expect(close).toBeInViewport();
     await page.screenshot({ path: `test-results/editor-roles/tijek-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
@@ -100,13 +108,26 @@ for (const role of ["student", "teacher"] as const) {
     await page.setViewportSize({ width: 320, height: 568 });
     await expect(close).toBeHidden();
     await expect(dialog.getByText("Promjena 2 od 3", { exact: true }).first()).toBeAttached();
-    await row.getByRole("button", { name: "Otvori tijek pisanja", exact: true }).tap();
+    await row.tap();
     await close.tap();
     await expect(close).toBeHidden();
     await dialog.getByRole("button", { name: "Pokreni", exact: true }).first().tap();
     await expect(dialog.getByText("Promjena 3 od 3", { exact: true }).first()).toBeAttached();
-    await dialog.getByRole("button", { name: "Zatvori", exact: true }).first().tap();
+    // The replay was opened by its address, so the way out goes to the work; Escape stays on the page of the replay.
+    await expect(dialog.getByRole("link", { name: role === "student" ? "Natrag na rad" : /^Natrag/ })).toHaveAttribute("href", new RegExp(`/aplikacija/${path}$`));
+    await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Reproduciraj cijeli rad" })).toBeVisible();
+    // The timeline with the marks stands on the page. Its SVG is redrawn by ResizeObserver after rotation.
+    await page.getByRole("heading", { name: "Vremenska crta i ukupno", exact: true }).click();
+    for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.locator("#rl-words").evaluate(node => {
+        const svg = node.closest("svg");
+        const shown = svg?.getBoundingClientRect().width ?? 0;
+        return shown > 0 && Math.abs(svg!.viewBox.baseVal.width - shown) <= 1;
+      })).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    }
   });
 }
