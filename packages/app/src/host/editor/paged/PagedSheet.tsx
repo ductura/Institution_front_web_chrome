@@ -126,7 +126,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
   const facts = coverFactsOf(host, useAssignmentNotice(assignmentId ?? ""));
   const titlePage = useTitlePage(mode === "a4" ? assignmentId : undefined, titlePageTemplateId);
   // The title page above the first page; null while the pages are not drawn.
-  const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; editable: boolean } | null>(null);
+  const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; typedDate: string | undefined; editable: boolean } | null>(null);
 
   const measureNow = useRef<(() => void) | undefined>(undefined);
   const previousZoom = useRef(zoom);
@@ -194,7 +194,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         set("--pg-lh", String(g.lineHeight));
         set("--pg-font", g.font);
         set("--pg-after", 6 * PT_CM * px + "px");
-        setCover({ host, editable: editor.isEditable, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
+        setCover({ host, editable: editor.isEditable, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else {
         for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
         setCover(null);
@@ -274,7 +274,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
   // The server's values stand first; the session and the notice fill in only what it does not say.
   const page = withCoverFacts(titlePage ? withTitlePageValues(cover.data, titlePage.values) : cover.data,
     titlePage ? { ...facts, university: undefined, student: titlePage.values.author ?? facts.student } : facts);
-  const faculty = titlePage && facultyCoverOf(page, titlePage, facts.course);
+  const faculty = titlePage && facultyCoverOf(page, titlePage, facts.course, cover.typedDate);
   return createPortal(
     <div className={styles.coverFrame}>
       {faculty ? <FacultyCoverPage cover={faculty} basePt={format.size} onEdit={cover.editable ? openCoverData : undefined} />

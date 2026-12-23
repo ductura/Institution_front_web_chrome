@@ -82,8 +82,11 @@ export function withTitlePageValues(cover: Cover, values: TitlePageValues): Cove
 
 const PLACEHOLDER = buildCover(DEFAULT_COVER_FIELDS, {}, new Date(0)).student;
 
-/** The lines of the faculty's title page. `cover` already holds the facts and the values of the work. */
-export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | undefined): FacultyCover | null {
+/**
+ * The lines of the faculty's title page. `cover` already holds the facts and the values of the work; `typedDate` is the
+ * date the student wrote for the cover. Without one the year is the deadline's, not the current month of `cover.date`.
+ */
+export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | undefined, typedDate: string | undefined): FacultyCover | null {
   if (!page.layout) return null;
   const { values, layout: { template, official, reused, lekta } } = page;
   const fixed = (role: TitleRole) => template.elements.some((el) => el.role === role && el.fixedText);
@@ -99,7 +102,7 @@ export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | u
     mentor: cover.mentor,
     course: LEVELS[values.workType] === "seminar" ? course : "",
     place: cover.place,
-    year: /\d{4}/u.exec(cover.date)?.[0] ?? String(values.year),
+    year: /\d{4}/u.exec(typedDate ?? "")?.[0] ?? String(values.year),
   };
   const { lines } = lekta.buildTitlePage(input, template);
   const lacks = (role: TitleRole) => template.elements.some((el) => el.role === role) && !lines.some((line) => line.role === role);

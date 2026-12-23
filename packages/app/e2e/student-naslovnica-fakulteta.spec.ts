@@ -34,7 +34,7 @@ test("FAK-20: the title page is laid out by the faculty's template with the data
   await expect(cover).toBeVisible();
   const lines = await cover.locator("[data-role]").allTextContents();
   expect(lines.slice(0, 2)).toEqual(["Sveučilište u Zagrebu", "Fakultet političkih znanosti"]);
-  expect(lines).toEqual(expect.arrayContaining(["DIPLOMSKI RAD", "Mentor: Ogledna Mentorica", "Ogledni Student"]));
+  expect(lines).toEqual(expect.arrayContaining(["DIPLOMSKI RAD", "Mentor: Ogledna Mentorica", "Ogledni Student", "2099."]));
   await expect(cover).toContainText("Još nedostaje: studij, mjesto.");
   const results = await new AxeBuilder({ page }).include("[data-paged-cover]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);
