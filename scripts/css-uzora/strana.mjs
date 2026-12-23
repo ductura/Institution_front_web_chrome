@@ -3,7 +3,7 @@
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { animacije, fokusirani, kontrole, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tocka, uvod, zaboraviPrijelaze } from "./popis.mjs";
+import { animacije, fokusirani, kontrole, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -278,6 +278,9 @@ export class Strana {
     const svi = await Promise.all(this.#okviri().map((f) => f.evaluate(animacije)));
     return { nadjene: Object.assign({}, ...svi.map((x) => x.nadjene)), necitljivi: svi.flatMap((x) => x.necitljivi) };
   }
+
+  async vidljiviTekst() { return (await Promise.all(this.#okviri().map((f, i) => f.evaluate(vidljiviTekst, i === 0 ? this.popis.korijeni : ["body"])))).flat(); }
+  async tekstovi(selektor) { return (await Promise.all(this.#okviri().map((f) => f.evaluate(tekstovi, selektor)))).flat(); }
 
   /** Tekst svih skripti stranice i broj onih koje se nisu dale pročitati. */
   async skripte() {

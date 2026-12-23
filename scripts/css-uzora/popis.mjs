@@ -313,6 +313,27 @@ export function kontrole(preskoci) {
 /** Prijelazi pri otvaranju nastaju od naše postavljene teme i redoslijeda učitavanja, pa nisu ponašanje stranice. */
 export const zaboraviPrijelaze = () => { const u = window.__uzor; u.zapis = u.zapis.filter((z) => z.vrsta !== "transition"); };
 
+/** Tekst koji korisnik vidi ili mu ga čita pomagalo, po elementu: sadržaj, opisi i upisane vrijednosti. */
+export function vidljiviTekst(korijeni) {
+  const izlaz = [];
+  const cisto = (t) => t.replace(/\s+/g, " ").trim();
+  const obidi = (e) => {
+    if (!e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).display !== "contents") return;
+    const dijelovi = ["title", "aria-label", "placeholder", "alt", "aria-description", "aria-valuetext"].map((a) => e.getAttribute(a) ?? "");
+    if (typeof e.value === "string") dijelovi.push(e.value);
+    // Ime razdijeljeno na više elemenata u retku i dalje je jedno ime, pa se čita cijeli tekst najmanjeg bloka.
+    if ([...e.childNodes].some((d) => d.nodeType === 3 && d.data.trim() !== "") || (e.children.length > 0 && e.textContent.length < 200)) dijelovi.push(e.innerText ?? e.textContent);
+    const tekst = dijelovi.map(cisto).filter(Boolean).join(" ¦ ");
+    if (tekst !== "") izlaz.push({ opis: `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}${[...e.classList].map((k) => `.${k}`).join("")}`, tekst });
+    for (const d of (e.shadowRoot ?? e).children) obidi(d);
+  };
+  for (const k of korijeni) { const e = document.querySelector(k); if (e) obidi(e); }
+  return izlaz;
+}
+
+/** Tekst elemenata uzora koje opis navodi kao mjesto probnih podataka. */
+export const tekstovi = (selektor) => [...document.querySelectorAll(selektor)].map((e) => (e.value || e.innerText || e.textContent).replace(/\s+/g, " ").trim()).filter(Boolean);
+
 /** Elementi koji se mogu klizati. */
 export const pomicni = () => window.__uzor.pomicni.map((e) => ({ broj: window.__uzor.brojevi.get(e), opis: window.__uzor.opisi(e).replace(/ „.*/, "") }));
 

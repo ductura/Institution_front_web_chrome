@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { cpus, freemem } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { GRANICE, Pokrivenost, istrazi, ponovi } from "./istrazi.mjs";
@@ -13,7 +13,7 @@ import { Nedosegnuto, Par } from "./par.mjs";
 import { Zbirka, primijeniOdstupanja, usporediAnimacije } from "./stablo.mjs";
 import { REPO, Strana, pripremiAdresu } from "./strana.mjs";
 
-const POLJA = new Set(["uzor", "nas", "korijeni", "sirine", "teme", "stanja", "odstupanja", "omotaci", "nazivi", "kljuc", "istrazi", "preskoci", "granice", "najmanje", "vrijeme"]);
+const POLJA = new Set(["uzor", "nas", "korijeni", "sirine", "teme", "stanja", "odstupanja", "omotaci", "nazivi", "kljuc", "istrazi", "preskoci", "granice", "najmanje", "vrijeme", "probniPodaci"]);
 
 export function provjeriOpis(o) {
   const greske = Object.keys(o).filter((k) => !POLJA.has(k)).map((k) => `nepoznato polje „${k}”`);
@@ -21,6 +21,7 @@ export function provjeriOpis(o) {
   for (const x of [...(o.odstupanja ?? []), ...(o.omotaci ?? []), ...(o.preskoci ?? [])]) if (!x.razlog) greske.push(`nedostaje razlog: ${JSON.stringify(x)}`);
   for (const x of o.odstupanja ?? []) if (!x.svojstvo) greske.push(`odstupanje treba svojstvo: ${JSON.stringify(x)}`);
   for (const x of [...(o.omotaci ?? []), ...(o.preskoci ?? [])]) if (!x.selektor) greske.push(`nedostaje selektor: ${JSON.stringify(x)}`);
+  if (o.probniPodaci !== undefined && o.probniPodaci !== false && !(Array.isArray(o.probniPodaci) && o.probniPodaci.length > 0 && o.probniPodaci.every((x) => (typeof x === "string" ? x.trim().length > 1 : x?.selektor || x?.datoteka)))) greske.push("probniPodaci: popis tekstova, { selektor } ili { datoteka }, ili false kad se provjera namjerno ne radi");
   for (const k of Object.keys(o.granice ?? {})) if (!(k in GRANICE)) greske.push(`nepoznata granica „${k}”`);
   for (const s of o.stanja ?? []) for (const [radnja] of [...(s.koraci ?? []), ...(s.koraciNas ?? [])]) if (!Object.hasOwn(Strana.koraci, radnja)) greske.push(`nepoznat korak „${radnja}” u stanju „${s.ime}”`);
   return greske;
@@ -65,7 +66,8 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const funkcije = new Map();
   let najmanje = Infinity;
   const nije = (sto, gdje) => { if (!nedosegnuto.has(sto)) nedosegnuto.set(sto, new Set()); nedosegnuto.get(sto).add(gdje); };
-  const otvori = (u) => Par.otvori({ preglednik, o, u, sat, zbroj, funkcije });
+  const probni = [];
+  const otvori = (u) => Par.otvori({ preglednik, o, u, sat, zbroj, funkcije, probni });
   const prijavi = (u) => (razlike, gdje) => {
     const ostalo = primijeniOdstupanja(razlike, o.odstupanja, iskoristeno);
     zbirka.dodaj(ostalo, `${ime(u)}, ${gdje}`);
@@ -110,6 +112,15 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
     } finally { await par?.zatvori(); }
   });
 
+  if (!o.probniPodaci) { if (o.probniPodaci !== false) nije("probni podaci uzora: opis nema polje probniPodaci", "sve"); } else {
+    for (const x of o.probniPodaci) if (typeof x === "string") probni.push(x.replace(/\s+/g, " ").trim()); else if (x.datoteka) probni.push(...JSON.parse(readFileSync(isAbsolute(x.datoteka) ? x.datoteka : join(REPO, x.datoteka), "utf8")));
+    const mjesta = o.probniPodaci.filter((x) => x.selektor);
+    if (mjesta.length > 0) try {
+      const par = await otvori(uvjeti[0]);
+      try { for (const { selektor } of mjesta) { const t = await par.A.tekstovi(selektor); if (t.length === 0) nije(`probni podaci uzora: „${selektor}” na uzoru ne daje tekst`, "sve"); probni.push(...t); } } finally { await par.zatvori(); }
+    } catch (e) { nije(`probni podaci uzora: ${String(e.message).split("\n")[0]}`, "sve"); }
+  }
+
   await Promise.all([
     ...uvjeti.flatMap(zadanaStanja).map(mjesto),
     ...puni.map(async (u) => {
@@ -150,6 +161,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
     broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length,
     neiskoristeno: o.odstupanja.filter((_, i) => !iskoristeno.has(i)),
     nedosegnuto: [...nedosegnuto].map(([sto, gdje]) => `${sto} [${[...gdje].slice(0, 2).join("; ")}${gdje.size > 2 ? ` i još ${gdje.size - 2}` : ""}]`),
+    probnih: o.probniPodaci === false ? null : new Set(probni).size,
     pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], istiOblik: [...preskocene.values()].filter((x) => x.razlog === "isti oblik").length, izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
   };
 }
@@ -171,7 +183,8 @@ export async function pokreniPreglednik() {
 
 /** Završni redak: riječ „jednako” smije stajati samo kad je sve doista izmjereno. */
 export function zakljucak(r) {
-  const mjereno = `${r.kombinacija} kombinacija, ${r.mjerenja} mjerenja, ${r.koraka} koraka, ${r.parova} parova elemenata`;
+  const probni = r.probnih === null ? ", provjera probnih podataka isključena" : r.probnih === undefined ? "" : `, probnih podataka na popisu: ${r.probnih}`;
+  const mjereno = `${r.kombinacija} kombinacija, ${r.mjerenja} mjerenja, ${r.koraka} koraka, ${r.parova} parova elemenata${probni}`;
   if (r.broj > 0) return { izlaz: 1, tekst: `usporedba: ${r.broj} razlika${r.nedosegnuto.length > 0 ? `, a ${r.nedosegnuto.length} stvari nije izmjereno` : ""} (${mjereno})` };
   if (r.nedosegnuto.length > 0) return { izlaz: 3, tekst: `usporedba: NIJE POTPUNA. U izmjerenom nema razlika, ali ${r.nedosegnuto.length} stvari nije izmjereno (${mjereno})` };
   if (!r.pokrivenost.istrazeno) return { izlaz: 3, tekst: `usporedba: NIJE POTPUNA. U zadanim stanjima nema razlika, ali kontrole nisu istražene (${mjereno})` };

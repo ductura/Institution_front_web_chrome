@@ -145,6 +145,23 @@ export function precaci(izvori) {
   return [...nadjene].sort();
 }
 
+/**
+ * Probni podaci uzora koji se kod nas još vide. Riječ mora biti cijela: „Ana” nije ostatak u riječi „analiza”.
+ * @param {{ opis: string, tekst: string }[]} vidljivo
+ * @param {string[]} probni
+ */
+export function ostaciUzora(vidljivo, probni) {
+  const razlike = [];
+  for (const vrijednost of probni) {
+    const cijela = new RegExp(`(?<![\\p{L}\\p{N}])${vrijednost.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u");
+    // Najdublji element je mjesto; preci isti tekst samo sadrže.
+    const mjesta = vidljivo.filter((v) => cijela.test(v.tekst));
+    const mjesto = mjesta.sort((a, b) => a.tekst.length - b.tekst.length)[0];
+    if (mjesto) razlike.push({ vrsta: "probni", uzor: null, nas: null, svojstvo: "probni podatak uzora", prije: vrijednost, poslije: `vidi se kod nas (${mjesto.opis})` });
+  }
+  return razlike;
+}
+
 /** Odvaja dogovorena odstupanja; `iskoristeno` pamti koja su nađena. */
 export function primijeniOdstupanja(razlike, odstupanja, iskoristeno) {
   return razlike.filter((r) => {
@@ -188,7 +205,7 @@ export class Zbirka {
       const vrijednost = r.vrsta === "polozaj" ? "" : `${r.prije}→${r.poslije}`;
       // Isti uzrok na više elemenata jedan je redak; razlika u elementu ili tekstu ostaje svoja.
       const svojstvo = r.vrsta === "stil" ? skupno(r.svojstvo) : r.svojstvo;
-      const kljuc = r.vrsta === "stil" || r.vrsta === "pokret" ? `${r.vrsta}|${svojstvo}|${vrijednost}` : r.vrsta === "polozaj" ? `polozaj|${r.u ?? mjesto}` : `${r.vrsta}|${mjesto}|${svojstvo}|${vrijednost}`;
+      const kljuc = r.vrsta === "stil" || r.vrsta === "pokret" ? `${r.vrsta}|${svojstvo}|${vrijednost}` : r.vrsta === "polozaj" ? `polozaj|${r.u ?? mjesto}` : r.vrsta === "probni" ? `probni|${r.prije}` : `${r.vrsta}|${mjesto}|${svojstvo}|${vrijednost}`;
       if (!this.#redci.has(kljuc)) this.#redci.set(kljuc, { ...r, svojstvo, mjesta: new Set(), gdje: new Set() });
       const z = this.#redci.get(kljuc);
       z.mjesta.add(mjesto);

@@ -1,6 +1,6 @@
 // Dvije strane koje idu usporedo: isti korak na obje, pa usporedba onoga što je nakon njega ostalo.
 import { Strana } from "./strana.mjs";
-import { opis, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
+import { opis, ostaciUzora, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
 
 /** Stanje do kojeg se nije došlo: nije razlika, ali ni dokaz jednakosti. */
 export class Nedosegnuto extends Error {}
@@ -10,7 +10,7 @@ const zastoj = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 export class Par {
   /**
-   * @param {{ preglednik: any, o: any, u: { sirina: number, tema: string, mirno: boolean }, sat: number, funkcije?: Map<string, boolean>, zbroj: { parova: number, mjerenja: number, koraka: number, korijeni: Set<number> } }} ulaz
+   * @param {{ preglednik: any, o: any, u: { sirina: number, tema: string, mirno: boolean }, sat: number, probni: string[], funkcije?: Map<string, boolean>, zbroj: { parova: number, mjerenja: number, koraka: number, korijeni: Set<number> } }} ulaz
    */
   static async otvori(ulaz) {
     const p = new Par();
@@ -97,8 +97,9 @@ export class Par {
     this.zbroj.mjerenja++;
     let razlike = await this.snimi();
     const { a, b } = this;
+    const ostaci = this.probni.length > 0 && !b.mjesto.startsWith("otvoreno") ? ostaciUzora(await this.B.vidljiviTekst(), this.probni) : [];
     // Radnja je napustila zaslon: uspoređuje se kamo, a ne druga stranica.
-    if (a.mjesto === b.mjesto && a.mjesto.startsWith("otvoreno")) return [];
+    if (a.mjesto === b.mjesto && a.mjesto.startsWith("otvoreno")) return ostaci;
     const uzorov = element ? await this.cvor(this.A, element.broj) ?? { ...element, klase: null, odstupanja: [] } : null;
     const zapisi = (vrsta, svojstvo, prije, poslije, cvor = uzorov) => razlike.push({ vrsta, uzor: cvor, nas: null, svojstvo, prije, poslije });
     if (neuspjeh) zapisi("ponašanje", radnja, "izvedivo", neuspjeh);
@@ -117,7 +118,7 @@ export class Par {
       const ostalo = razlike.filter((r) => r.vrsta === "konzola");
       razlike = [{ vrsta: "ponašanje", uzor: uzorov, nas: null, svojstvo: radnja, prije: this.promjena[0] ? "mijenja zaslon" : "ne mijenja ništa", poslije: neuspjeh ?? (this.promjena[1] ? "mijenja zaslon" : "ne mijenja ništa") }, ...ostalo];
     }
-    return razlike;
+    return [...razlike, ...ostaci];
   }
 
   #zadnjaSlika = null;

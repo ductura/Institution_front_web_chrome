@@ -51,7 +51,7 @@ async function prema(promijeni, dodatno = {}, stranica = STRANICA) {
   const [uzor, nas] = [join(mapa, `uzor${broj}.html`), join(mapa, `nas${broj}.html`)];
   writeFileSync(uzor, stranica);
   writeFileSync(nas, promijeni(stranica));
-  return usporedi({ uzor: { adresa: uzor }, nas: { adresa: nas }, sirine: [1050, 400], istrazi: false, najmanje: 3, ...dodatno }, { preglednik });
+  return usporedi({ uzor: { adresa: uzor }, nas: { adresa: nas }, sirine: [1050, 400], istrazi: false, najmanje: 3, probniPodaci: false, ...dodatno }, { preglednik });
 }
 const zamijeni = (a, b) => (t) => { assert.ok(t.includes(a), a); return t.replace(a, b); };
 const istrazeno = (promijeni) => prema(promijeni, { sirine: [1050], teme: ["light"], istrazi: true }, PONASANJE);
@@ -109,7 +109,7 @@ test("a step that does nothing with us is one line, and a step that cannot be ma
 
 test("a page that fails to load, an empty page and a root that is never found are never a success", async () => {
   const uvjeti = { sirine: [400], teme: ["light"] };
-  const nema = await usporedi({ uzor: { adresa: join(mapa, "nema.html") }, nas: { adresa: join(mapa, "nema.html") }, istrazi: false, ...uvjeti }, { preglednik });
+  const nema = await usporedi({ uzor: { adresa: join(mapa, "nema.html") }, nas: { adresa: join(mapa, "nema.html") }, istrazi: false, probniPodaci: false, ...uvjeti }, { preglednik });
   assert.equal(zakljucak(nema).izlaz, 3);
   assert.match(nema.nedosegnuto.join("\n"), /uzor se nije otvorio/);
   const prazna = await prema(() => "<!doctype html><body></body>", { ...uvjeti, najmanje: 30 }, "<!doctype html><body></body>");
@@ -143,6 +143,23 @@ test("console errors, attributes and images are compared", async () => {
   ima(await prema(zamijeni('<button id="b">', '<button id="b" title="Opis">'), uvjeti), /atribut .*title: \(nema\) → Opis/);
   const platno = `${STRANICA}<canvas width="40" height="40"></canvas><script>const c=document.querySelector("canvas").getContext("2d");c.fillStyle="red";c.fillRect(0,0,20,20)</script>`;
   jedan(await prema(zamijeni('fillStyle="red"', 'fillStyle="blue"'), uvjeti, platno), /slika .*drukčija slika, 400 px/);
+});
+
+test("demo data left on our side is a difference of its own, in any state, and a missing list is not a success", async () => {
+  const uvjeti = { sirine: [400], teme: ["light"], probniPodaci: ["Ana Ogledni", { selektor: ".rok" }] };
+  const osoba = (ime, rok) => `<!doctype html><html><body><h1>Predani rad</h1><p>Student: <b>${ime.split(" ")[0]}</b> <i>${ime.split(" ")[1]}</i></p><p class="rok">${rok}</p><button title="Piši: ${ime}">Poruka</button><p>analiza</p></body></html>`;
+  const uzor = osoba("Ana Ogledni", "do 5. svibnja");
+  const isto = await prema((t) => t, uvjeti, uzor);
+  assert.equal(isto.broj, 2, isto.redci.join("\n"));
+  ima(isto, /^probni .*Ana Ogledni → vidi se kod nas/);
+  ima(isto, /^probni .*do 5\. svibnja/);
+  const svoje = await prema(() => osoba("Iva Horvat", "do 9. lipnja"), uvjeti, uzor);
+  assert.ok(svoje.broj > 0 && svoje.redci.every((x) => !x.startsWith("probni")), svoje.redci.join("\n"));
+  const naslov = await prema(() => osoba("Iva Horvat", "do 9. lipnja").replace("Piši: Iva Horvat", "Piši: Ana Ogledni"), uvjeti, uzor);
+  ima(naslov, /^probni .*Ana Ogledni → vidi se kod nas \(button\)/);
+  const bez = await prema((t) => t, { ...uvjeti, probniPodaci: undefined }, uzor);
+  assert.match(bez.nedosegnuto.join("\n"), /opis nema polje probniPodaci/);
+  assert.notEqual(zakljucak(bez).izlaz, 0);
 });
 
 test("an agreed deviation is left out, and a stale one is named", async () => {

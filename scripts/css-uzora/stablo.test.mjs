@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Zbirka, precaci, primijeniOdstupanja, spari, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
+import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
 import { provjeriOpis, zakljucak } from "./usporedi.mjs";
 
 let broj = 0;
@@ -63,11 +63,21 @@ test("shortcut keys are read from the scripts", () => {
   assert.deepEqual(precaci([`if(['ArrowRight','ArrowLeft'].includes(e.key))a();switch(x){case 'Escape':b();case 'nesto':c()}`]), ["ArrowLeft", "ArrowRight", "Escape"]);
 });
 
+test("demo data is found as whole words, once, at the closest element", () => {
+  const vidljivo = [{ opis: "main", tekst: "Rad predala Lana Kovač jučer, ponovljena analiza" }, { opis: "b.ime", tekst: "Lana Kovač" }, { opis: "p", tekst: "Lana Kovačić" }];
+  const r = ostaciUzora(vidljivo, ["Lana Kovač", "Ana", "Ivo (mentor)"]);
+  assert.equal(r.length, 1);
+  assert.match(r[0].poslije, /b\.ime/);
+  assert.equal(ostaciUzora([{ opis: "p", tekst: "Lana Kovačić" }], ["Lana Kovač"]).length, 0);
+});
+
 test("a description with an unknown field, step or a deviation without a reason is refused", () => {
   const osnova = { uzor: { adresa: "a" }, nas: { adresa: "b" } };
   assert.deepEqual(provjeriOpis(osnova), []);
   assert.match(provjeriOpis({ ...osnova, odstupanja: [{ selektor: "#b", svojstvo: "opacity" }] })[0], /razlog/);
   assert.match(provjeriOpis({ ...osnova, preskoci: [{ selektor: "#b" }] })[0], /razlog/);
+  assert.deepEqual([false, ["Ana Kovač", { selektor: ".ime" }, { datoteka: "x.json" }]].flatMap((probniPodaci) => provjeriOpis({ ...osnova, probniPodaci })), []);
+  assert.match(provjeriOpis({ ...osnova, probniPodaci: [] })[0], /probniPodaci/);
   assert.match(provjeriOpis({ ...osnova, sirina: 1 })[0], /nepoznato polje/);
   assert.match(provjeriOpis({ ...osnova, stanja: [{ ime: "x", koraci: [["klikni", "#a"]] }] })[0], /nepoznat korak „klikni”/);
 });
