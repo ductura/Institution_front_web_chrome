@@ -98,6 +98,18 @@ describe("the state of a submitted work", () => {
     const last = { ...only.events[0]!, id, submissionId: id, attempt: 2, at: later, receipt: null };
     expect((await read({ history: { ...only, events: [...only.events, last] } })).result).toEqual({ kind: "unconfirmed" });
   });
+  it("opens from the signed receipt when the history does not list it, or cannot be read", async () => {
+    const { submitted } = await work();
+    const receipt = { ...submitted, submissionId: "00000000-0000-4000-8000-0000000000b3", revision: submitted.revision + 1, at: later };
+    const open = async (answers: Record<string, Body | number>) => (await readAfterSubmission(assignmentId, server(answers).options, receipt));
+    expect(await open({ history: { ...only, events: [] } })).toMatchObject({ kind: "ready", work: { submitted: receipt, versions: [receipt], unread: [] } });
+    expect(await open({})).toMatchObject({ kind: "ready", work: { submitted: receipt, versions: [submitted, receipt] } });
+    expect(await open({ history: 503 })).toMatchObject({ kind: "ready", work: { submitted: receipt, versions: [receipt], unread: ["history"] } });
+  });
+  it("lists a submission once when both the receipt and the history name it", async () => {
+    const { submitted } = await work();
+    expect(await readAfterSubmission(assignmentId, server({}).options, submitted)).toMatchObject({ kind: "ready", work: { versions: [submitted] } });
+  });
   it("shows nothing of a withdrawn submission", async () => {
     expect((await read({ history: { ...history, events: history.events.slice(0, 2) } })).result).toEqual({ kind: "none" });
   });

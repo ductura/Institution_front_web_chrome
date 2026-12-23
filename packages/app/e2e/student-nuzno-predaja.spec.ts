@@ -121,7 +121,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { withdrawable: true });
     await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
-    await page.locator("#mast").getByRole("button", { name: "Izbornik Ducture" }).click();
+    await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
     await page.getByRole("button", { name: /^Uz predaju/ }).click();
     const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
     await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
@@ -138,7 +138,7 @@ for (const width of [390, 1280]) {
 test("PR-1 (E-7a): no withdrawal from the banner when the server says it is closed", async ({ page }) => {
   await student(page, { withdrawable: false });
   await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
-  await page.locator("#mast").getByRole("button", { name: "Izbornik Ducture" }).click();
+  await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
   await page.getByRole("button", { name: /^Uz predaju/ }).click();
   const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
   await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toBeVisible();

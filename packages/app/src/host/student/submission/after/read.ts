@@ -95,7 +95,9 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
   const history = await readStudentHistory(api, assignmentId);
   if (history.kind === "session-expired") return { kind: "signedOut" };
   if (history.kind !== "ready" && receipt === undefined) return { kind: "unavailable" };
-  const entries: Entry[] = history.kind === "ready" ? standingSubmissions(history.history) : [receipt!];
+  const listed = history.kind === "ready" ? standingSubmissions(history.history) : [];
+  // The signed receipt confirms its submission also when the history does not list it (yet).
+  const entries: Entry[] = receipt === undefined ? listed : [...listed.filter((e) => e.submissionId !== receipt.submissionId && e.documentId !== undefined), receipt];
   if (entries.length === 0) return { kind: "none" };
   if (entries.at(-1)!.documentId === undefined) return { kind: "unconfirmed" };
   const versions = entries.filter((e): e is Submitted => e.documentId !== undefined);
@@ -113,7 +115,7 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
   const letter = typeof conclusion === "object" ? conclusion.value : (unread.push("conclusion"), null);
   const returned = due.kind === "ready" ? due.returned : (unread.push("due"), null);
   const threads = comments.kind === "ok" ? comments.threads : (unread.push("comments"), []);
-  const listed = typeof plans === "object" ? plans.value : (unread.push("plan"), []);
+  const planned = typeof plans === "object" ? plans.value : (unread.push("plan"), []);
   const standing = standingOf(submitted.at, returned, letter);
   // A return outranks the conclusion, so an unread return leaves the state open; an unread conclusion matters only without a return.
   const known = standing === "rework" || !(unread.includes("due") || unread.includes("conclusion"));
@@ -125,7 +127,7 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
       due: standing === "rework" ? returned : null,
       threads,
       // Without the plan the required comments could leave out or repeat what the teacher asked for.
-      tasks: standing === "rework" && !unread.includes("plan") ? tasksOf(listed, threads, submitted.revision) : [],
+      tasks: standing === "rework" && !unread.includes("plan") ? tasksOf(planned, threads, submitted.revision) : [],
       unread,
     },
   };

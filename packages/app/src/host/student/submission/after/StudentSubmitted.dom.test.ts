@@ -128,5 +128,10 @@ describe("the student's submitted work", () => {
     await act(async () => { host.querySelector<HTMLButtonElement>('#mast [data-act="menu"]')!.click(); });
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-act="more"]')!.click(); });
     expect(document.querySelector("dialog[open] #uz-predaju")!.textContent).toBe("Potvrđena uputa.");
+    await act(async () => { document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Zatvori"]')!.click(); });
+    expect(document.querySelector("#uz-predaju")).toBeNull();
+    await act(async () => { host.querySelector<HTMLButtonElement>('#mast [data-act="view:receipt"]')!.click(); });
+    await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("#material .fr-option")].at(-1)!.click(); });
+    expect(document.querySelector("dialog[open] #uz-predaju")).not.toBeNull();
   });
 });

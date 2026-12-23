@@ -1,7 +1,7 @@
 // The submitted text as our engine drew it, paragraph by paragraph, for the copied screen that lays the paper out itself.
 // Tables, pictures, formulas and the list of literature are taken whole, so nothing of the work is lost.
 
-import literature from "../../../editor/bibliography/student/SheetLiterature.module.css";
+import literature from "../editor/bibliography/student/SheetLiterature.module.css";
 
 /** The list of literature our engine derives; it is a chapter of its own, as in the prototype. */
 export const LITERATURE = "popis-literature";

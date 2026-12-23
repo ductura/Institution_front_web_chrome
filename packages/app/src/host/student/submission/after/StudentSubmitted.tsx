@@ -5,6 +5,7 @@
 import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { createApi } from "@/client/api";
 import { replyComment, type ReplyOutcome } from "@/client/comments";
@@ -14,6 +15,7 @@ import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
 import { downloadPlainText, plainTextFileName, workToPlainText } from "../../../editor/ogl-alati/plain-text";
 import type { CountNode } from "../../../editor/ogl-alati/word-count";
+import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
 import type { Ports } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
 import { LoadingCard } from "../../work/frame";
@@ -21,7 +23,6 @@ import { receiptPdf } from "../receipt/pdf";
 import { readSubmittedBlocks, SubmittedWork } from "../SubmittedWork";
 import type { SubmittedBlock } from "../submitted-text";
 import { readerDataOf, studentScreenOf, type Byline, type Texts } from "./data";
-import { engineSheet, type EngineSheet } from "./engine-sheet";
 import { readAfterSubmission, type AfterSubmission } from "./read";
 import { studentParts } from "./student-parts";
 
@@ -91,7 +92,9 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     else if (read?.kind === "signedOut") now.current.props.onSignedOut();
   };
   const loading = useRef(new Set<number>());
+  const [place, setPlace] = useState<HTMLElement | null>(null);
   const ports: Ports = {
+    onReceiptShown: setPlace,
     fill: (paragraph, id) => {
       const drawn = now.current.sheet;
       if (drawn) return drawn.fill(paragraph, id);
@@ -153,6 +156,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
           showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} />
       </div>
       {texts.has(submitted.revision) ? <SubmittedView key={`${submitted.submissionId} ${work.standing}`} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
+      {place && createPortal(<button type="button" className="fr-option" onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
       <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? props.more : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>

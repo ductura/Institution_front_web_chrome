@@ -10,13 +10,13 @@ Aplikacija pokreće `after/student-parts.ts`: funkcije iz odjeljka „studentski
 |---|---|---|
 | stanje iz adrese (`ceka`, `osvrt`, `dorada`) | iz povijesti predaje, objavljenog osvrta i vraćanja na doradu | stvarno stanje |
 | vlastiti `mast`, `manuscript`, `toc`, `endChapter` | zajednički okvir uz `tabs`, `mainAction`, `beforeSheet` | jedan okvir za obje uloge |
-| tekst odlomka | naš prikaz teksta; tablice, slike i literatura prenose se cijele (`engine-sheet.ts`) | motor teksta |
+| tekst odlomka | naš prikaz teksta; tablice, slike i literatura prenose se cijele (`host/submitted/engine-sheet.ts`) | motor teksta |
 | odgovor se odmah pojavi | šalje se poslužitelju jednom; ako nije prihvaćen, tekst ostaje u polju uz razlog | stvarno slanje |
 | osvrt po stavkama (pohvale, prijedlozi, pitanja) | samo tekst osvrta | stavke dolaze s ED-PREDANO-OSVRT-STAVKE-SRV |
 | popis dorade iz oglednih podataka | zadnji plan dorade, a bez njega otvoreni obvezni komentari | stvarni podaci |
 | stavka bez mjesta u radu je gumb | običan redak | gumb ne bi radio ništa |
 | nema | poruka i „Pokušaj ponovno” za svaki dio koji se nije učitao | dio koji fali ne smije izgledati kao prazan |
-| nema | „Uz predaju” u izborniku: povlačenje, prilozi, ocjena, upute, nastanak rada | postojeće radnje predanog rada |
+| nema | „Uz predaju” u izborniku i gumb na dnu „O predaji”: povlačenje, prilozi, ocjena, upute, nastanak rada | postojeće radnje predanog rada |
 | nema | „Moji radovi” u izborniku | izlaz iz predanog rada |
 | „Otvori editor” samo zatvara prozor | otvara editor istog rada (`?pisanje=1`) | stvarna radnja |
 

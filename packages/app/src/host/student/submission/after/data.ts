@@ -2,11 +2,14 @@
 import type { CommentThread } from "@/client/comments";
 import { resolveTextAnchor, type TextAnchor } from "@/domain/collaboration/anchor";
 
+import { LITERATURE } from "../../../submitted/engine-sheet";
 import { quoted, timeOf, type Anchor, type ReaderData } from "../../../submitted/reader-model";
 import type { SubmittedBlock } from "../submitted-text";
-import { LITERATURE } from "./engine-sheet";
 import type { AfterSubmission } from "./read";
 import type { StudentScreen } from "./student-parts";
+
+/** The prototype names only the day of what the teacher did, ending in the period of the year. */
+const dateOf = (at: string) => timeOf(at).replace(/ u \d.*$/, "");
 
 /** The text of each version that was asked for; null when it could not be read. */
 export type Texts = ReadonlyMap<number, readonly SubmittedBlock[] | null>;
@@ -49,10 +52,10 @@ export function aboutOf(work: AfterSubmission): string {
 }
 function standingText({ standing, conclusion, due }: AfterSubmission): string {
   if (standing === null) return "Stanje pregleda trenutačno nije moguće učitati. Predana verzija je spremljena.";
-  if (standing === "concluded" && conclusion) return `Nastavnik je zaključio pregled ${timeOf(conclusion.publishedAt)}`;
+  if (standing === "concluded" && conclusion) return `Nastavnik je zaključio pregled ${dateOf(conclusion.publishedAt)}`;
   if (standing === "rework" && due) {
-    return `Nastavnik je ${timeOf(due.returnedAt)} vratio rad na doradu. Predana verzija ostaje spremljena.` +
-      (due.revisionDueAt === null ? "" : ` Rok dorade: ${timeOf(due.revisionDueAt)}`);
+    return `Nastavnik je ${dateOf(due.returnedAt)} vratio rad na doradu. Predana verzija ostaje spremljena.` +
+      (due.revisionDueAt === null ? "" : ` Rok dorade: ${timeOf(due.revisionDueAt)}.`);
   }
   return "Nastavnik ga čita. Osvrt će se pojaviti ovdje kad zaključi pregled.";
 }
@@ -85,7 +88,7 @@ export function studentScreenOf(work: AfterSubmission, data: ReaderData, replayH
   return {
     state: work.standing === "concluded" ? "osvrt" : work.standing === "rework" ? "dorada" : "ceka",
     about: aboutOf(work), submittedAt: timeOf(work.submitted.at), replayHref,
-    conclusion: work.standing === "concluded" && work.conclusion ? { body: work.conclusion.text, at: timeOf(work.conclusion.publishedAt) } : null,
+    conclusion: work.standing === "concluded" && work.conclusion ? { body: work.conclusion.text, at: dateOf(work.conclusion.publishedAt) } : null,
     tasks: work.tasks.map((task) => {
       const whole = task.nodeId === null ? undefined : text?.get(task.nodeId);
       const said = data.comments.find((c) => c.id === task.threadId)?.anchor;
