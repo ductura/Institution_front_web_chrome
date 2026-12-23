@@ -178,6 +178,18 @@ if (process.env.DUCTURA_STOG === '1') {
         });
 
         await test.step('Predaja: korak slanja prikazuje broj slajdova, predaja vodi na potvrdu', async () => {
+          // The published form makes the declaration mandatory, so the student fills it in before sending.
+          await student.goto(app(`/student/radni-prostor/${assignmentId}/predaja/izjava`));
+          await student.getByRole('link', { name: /^(Ispuni|Uredi) izjavu$/ }).click();
+          const [declared] = await Promise.all([
+            student.waitForResponse((response) => response.request().method() === 'PUT' && response.url().includes('/declaration')),
+            student.getByRole('button', { name: 'Spremi izjavu' }).click(),
+          ]);
+          expect(declared.status(), 'Spremanje izjave').toBe(200);
+          const confirm = student.getByRole('checkbox', { name: 'Potvrđujem izjavu' });
+          await expect(confirm).toBeEnabled({ timeout: 30_000 });
+          await confirm.click();
+          await expect(confirm).toBeChecked();
           await student.goto(app(`/student/radni-prostor/${assignmentId}/predaja/slanje`));
           await expect(student.getByRole('heading', { name: 'Predati prezentaciju?', exact: true })).toBeVisible({ timeout: 30_000 });
           await student.getByRole('button', { name: 'Predaj rad', exact: true }).click();
@@ -191,8 +203,12 @@ if (process.env.DUCTURA_STOG === '1') {
           // The work is locked: opening it again reads only.
           await student.goto(app(`/student/radni-prostor/${assignmentId}`));
           // A submitted work is shown by the read-only frame ("predano"), not by the slides editor.
-          await expect(student.getByText(/^Rad je predan.*Tekst je zaključan\./)).toBeVisible({ timeout: 30_000 });
+          await expect(student.getByText(/^Rad je predan\b.*Tekst je zaključan\./)).toBeVisible({ timeout: 30_000 });
           await expect(student.getByRole('textbox', { name: 'Naslov', exact: true })).toHaveCount(0);
+          // The submitted slides themselves are read there, not a message that they cannot be read.
+          await expect(student.getByRole('region', { name: 'Slajd 1 od 1', exact: true })).toContainText(title, { timeout: 30_000 });
+          await expect(student.getByText('ne može pročitati')).toHaveCount(0);
+          await axe(student);
         });
 
         await test.step('Tuđi student: izvoz i čitanje revizija su 404', async () => {
