@@ -4,9 +4,7 @@
   "private": true,
   "description": "Ductura prioritetni frontend za Google Chrome na računalu",
   "type": "module",
-  "engines": {
-    "node": ">=22.18"
-  },
+  "engines": { "node": ">=22.18" },
   "scripts": {
     "build": "pnpm --filter @ductura/app run build",
     "dev": "pnpm --filter @ductura/app run dev",
