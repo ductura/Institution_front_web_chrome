@@ -25,7 +25,9 @@ export const DEFAULT_COVER_FIELDS: CoverFields = { student: "", mentor: "", stud
 
 const MONTHS = ["siječanj", "veljača", "ožujak", "travanj", "svibanj", "lipanj", "srpanj", "kolovoz", "rujan", "listopad", "studeni", "prosinac"];
 
-export const monthYear = (now: Date) => `${MONTHS[now.getMonth()]} ${now.getFullYear()}.`;
+/** "lipanj 2027."; the month counts from 1. */
+export const monthYearOf = (month: number, year: number) => `${MONTHS[month - 1]} ${year}.`;
+export const monthYear = (now: Date) => monthYearOf(now.getMonth() + 1, now.getFullYear());
 
 export type CoverWork = { title?: string; kind?: string; university?: string; unit?: string };
 

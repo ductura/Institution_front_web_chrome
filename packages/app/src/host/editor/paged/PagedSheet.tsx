@@ -9,9 +9,9 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
+import { FacultyCoverPage } from "./FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
-import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
 import { BREAKPOINTS } from "@/components/editor/layout/layout-settings";
 
@@ -22,6 +22,7 @@ import { coverFactsOf, withCoverFacts } from "./cover-facts";
 import { geometryOf, pageBreaks, type PageView } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
+import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
 const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after"] as const;
@@ -53,13 +54,6 @@ export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: Cover
   // The document keeps no student name (CoverV4 is study, place and date), so the cover shows the
   // general placeholder rather than an invented name; the kind reads "Seminarski rad" until the work says otherwise.
   return buildCover(kept, { ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
-}
-
-/** "Podaci za naslovnicu": the work panel owns the dialog, so the note presses that card's own button. */
-function openCoverData() {
-  const label = pagesMessages.coverEdit;
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label && !b.closest("[data-paged-cover]"));
-  button?.click();
 }
 
 /**
@@ -115,13 +109,17 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
 }
 
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
-export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
+export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titlePageTemplateId }: {
   editor: Editor | null; format: PageFormat; mode: PageView; toc: boolean; zoom: number; assignmentId?: string;
+  /** The faculty's title-page template; null without one, undefined while the rules are read. */
+  titlePageTemplateId?: string | null;
 }) {
   const host = useContext(HostContext);
-  const facts = coverFactsOf(host, useAssignmentNotice(assignmentId ?? ""));
+  const notice = useAssignmentNotice(assignmentId ?? "");
+  const facts = coverFactsOf(host, notice);
+  const titlePage = useTitlePage(mode === "a4" ? assignmentId : undefined, titlePageTemplateId);
   // The title page above the first page; null while the pages are not drawn.
-  const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; editable: boolean } | null>(null);
+  const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; typedDate: string | undefined } | null>(null);
 
   const measureNow = useRef<(() => void) | undefined>(undefined);
   const previousZoom = useRef(zoom);
@@ -189,7 +187,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
         set("--pg-lh", String(g.lineHeight));
         set("--pg-font", g.font);
         set("--pg-after", 6 * PT_CM * px + "px");
-        setCover({ host, editable: editor.isEditable, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
+        setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else {
         for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
         setCover(null);
@@ -265,10 +263,15 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
   }, [editor, zoom]);
 
   if (!cover) return null;
-  const rule = format.coverRules[0];
+  // The server's values stand first; the session and the notice fill in only what it does not say.
+  const page = withCoverFacts(titlePage ? withTitlePageValues(cover.data, titlePage.values, cover.typedDate) : cover.data,
+    titlePage ? { ...facts, university: undefined, student: titlePage.values.author ?? facts.student } : facts);
+  const faculty = titlePage && facultyCoverOf(page, titlePage, facts.course, {
+    typed: cover.typedDate, dueAt: notice?.kind === "available" ? notice.view.dueAt : undefined,
+  });
   return createPortal(
     <div className={styles.coverFrame}>
-      <CoverPage cover={withCoverFacts(cover.data, facts)} note={cover.editable ? { rule: rule ?? null, onEdit: openCoverData } : undefined} />
+      {faculty ? <FacultyCoverPage lines={faculty} basePt={format.size} /> : <CoverPage cover={page} />}
       <PageBand align={format.numberPosition} label={format.known.numbering && format.numberStart === "all" ? "1" : ""} />
     </div>,
     cover.host,
