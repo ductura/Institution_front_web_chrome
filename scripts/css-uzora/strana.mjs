@@ -3,7 +3,7 @@
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { animacije, fokusirani, kontrole, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
+import { animacije, fokusirani, kontrole, odMisa, pokazivac, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -158,9 +158,12 @@ export class Strana {
   }
 
   async #misDo(x, y) {
+    const javi = (krece) => Promise.all(this.#okviri().map((f) => f.evaluate(pokazivac, krece).catch(() => {})));
+    await javi(true);
     this.#mis = { x, y };
     await this.stranica.mouse.move(x, y);
     await this.#smiri();
+    await javi(false);
   }
 
   /** Pritisak i otpuštanje mjere se odvojeno: brzi klik prekinuo bi prijelaz na slučajnom mjestu. */
@@ -229,7 +232,7 @@ export class Strana {
     return {
       zbroj: okviri.map((o) => o.zbroj).join(), ponasanje: [...okviri.map((o) => `${o.ponasanje} ${o.pomak}`), this.mjesto()].join(),
       nadjeni: glavni.nadjeni, elemenata: okviri.reduce((z, o) => z + o.elemenata, 0), vidljivih: okviri.reduce((z, o) => z + o.vidljivih, 0), okvira: okviri.length,
-      zapis: okviri.flatMap((o, i) => o.zapis.map((z) => ({ ...z, broj: puni(i, z.broj) }))),
+      zapis: okviri.flatMap((o, i) => o.zapis.map((z) => ({ ...z, okvir: i, broj: puni(i, z.broj) }))),
       dogadaji: [...this.#dogadaji.splice(0), ...okviri.flatMap((o) => o.dogadaji)].sort(), konzola: this.#konzola.splice(0).sort(),
       fokus, oznaceno: okviri.map((o) => o.oznaceno).join(""), platno: okviri.some((o) => o.platno), pomak: glavni.pomak, mjesto: this.mjesto(),
     };
@@ -262,6 +265,9 @@ export class Strana {
     }
     return izlaz;
   }
+
+  /** Vidi `odMisa` u popis.mjs. */
+  async odMisa(z) { const [i, broj] = z.broj ? z.broj.split(":").map(Number) : [z.okvir]; return this.snimljeni[i].evaluate(odMisa, { broj, redni: z.redni, ime: z.ime }); }
 
   async kontrole() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(kontrole, this.preskoci)).map((k) => ({ ...k, broj: `${i}:${k.broj}`, kljuc: `${i}¦${k.kljuc}` }))))).flat(); }
   async pomicni() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(pomicni)).map((k) => ({ ...k, broj: `${i}:${k.broj}` }))))).flat(); }

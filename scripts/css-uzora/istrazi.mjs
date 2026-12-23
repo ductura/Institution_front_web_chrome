@@ -58,6 +58,8 @@ class Radnik {
   async ponovno(k) { return (await this.par.A.kontrole()).find((x) => x.kljuc === k.kljuc && !x.nedostupna) ?? null; }
 }
 
+const nedohvatljivo = (e) => e instanceof Nedosegnuto && /prekriven|nije vidljiv/.test(e.message);
+
 /** Sve što se radi s jednom kontrolom u jednom stanju. Vraća nova stanja koja su iz toga nastala. */
 async function ispitaj(r, stanje, k0) {
   const nova = [];
@@ -79,7 +81,7 @@ async function ispitaj(r, stanje, k0) {
   if (k0.oznaka !== "label") {
     try { await radi("mišem", ["mis"]); } catch (e) {
       // Poveznica „Na rad” vidi se tek u fokusu: do kontrole koju miš ne može dohvatiti dolazi se tipkovnicom.
-      if (!(e instanceof Nedosegnuto) || !/prekriven|nije vidljiv/.test(e.message)) throw e;
+      if (!nedohvatljivo(e)) throw e;
       await r.dovedi(stanje);
       await radi("fokus", ["fokus"]);
       const i = await r.izvedi(`Enter na ${k0.opis}`, ["tipka", "Enter"]);
@@ -115,7 +117,14 @@ async function samoKlik(r, stanje, k0) {
   await r.vrati(stanje);
   const k = await r.ponovno(k0);
   if (!k) throw new Nedosegnuto("kontrole više nema");
-  await r.izvedi("klik", ["klik"], k);
+  try { await r.izvedi("klik", ["klik"], k); } catch (e) {
+    if (!nedohvatljivo(e)) throw e;
+    await r.dovedi(stanje);
+    const opet = await r.ponovno(k0);
+    if (!opet) throw e;
+    await r.izvedi("fokus", ["fokus"], opet);
+    await r.izvedi(`Enter na ${k0.opis}`, ["tipka", "Enter"]);
+  }
 }
 
 /** Radnje koje ne pripadaju jednoj kontroli: prečaci, označavanje teksta, klizanje i promjena širine. */
@@ -147,8 +156,17 @@ async function cijeliZaslon(r, stanje, p) {
         await w.izvedi("označavanje teksta", ["oznaci"], tekst);
         const isti = await w.ponovno(k);
         if (!isti) { p.nedosegnuto.add(`označavanje teksta › ${k.opis}: nakon ponovnog označavanja nije dostupno`); continue; }
+        try { await w.izvedi("označavanje teksta › klik", ["klik"], isti); } catch (e) {
+          if (!nedohvatljivo(e)) throw e;
+          // Alat koji na uskom zaslonu izlazi iz vidnog polja dohvatljiv je samo tipkovnicom.
+          await w.dovedi(stanje);
+          await w.izvedi("označavanje teksta", ["oznaci"], tekst);
+          const opet = await w.ponovno(k);
+          if (!opet) { p.nedosegnuto.add(`označavanje teksta na ${tekst.opis} › ${k.opis}: ${e.message}`); continue; }
+          await w.izvedi("označavanje teksta › fokus", ["fokus"], opet);
+          await w.izvedi(`označavanje teksta › Enter na ${k.opis}`, ["tipka", "Enter"]);
+        }
         p.ispitana(k);
-        await w.izvedi("označavanje teksta › klik", ["klik"], isti);
         await w.izvedi(`označavanje teksta › klik na ${k.opis}, Esc`, ["tipka", "Escape"]);
       }
     });

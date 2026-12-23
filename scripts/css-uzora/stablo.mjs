@@ -130,7 +130,7 @@ export function usporediPokrenute(uzor, nas, par) {
   };
   const cekaju = uzor.filter((z) => !uzmi(z, (x) => kod(x) === kod(z)));
   const razlike = [];
-  const zapisi = (a, b) => razlike.push({ vrsta: "pokret", uzor: a, nas: b, svojstvo: naziv(a ?? b), prije: a ? `${a.vrijeme} ${a.kadrovi}`.trim() : "(ne pokreće se)", poslije: b ? `${b.vrijeme} ${b.kadrovi}`.trim() : "(ne pokreće se)" });
+  const zapisi = (a, b) => razlike.push({ vrsta: "pokret", zapisi: [a, b], uzor: a, nas: b, svojstvo: naziv(a ?? b), prije: a ? `${a.vrijeme} ${a.kadrovi}`.trim() : "(ne pokreće se)", poslije: b ? `${b.vrijeme} ${b.kadrovi}`.trim() : "(ne pokreće se)" });
   for (const z of cekaju) zapisi(z, uzmi(z, (x) => naziv(x) === naziv(z)));
   for (const z of ostalo) zapisi(null, z);
   return razlike;

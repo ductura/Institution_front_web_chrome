@@ -105,7 +105,7 @@ export class Par {
     if (neuspjeh) zapisi("ponašanje", radnja, "izvedivo", neuspjeh);
     // Ako se elementu već razlikuje stil animacije, pokrenuta animacija isti je uzrok.
     const poStilu = new Set(razlike.filter((r) => r.vrsta === "stil" && /^(::\S+ )?(animation|transition)-/.test(r.svojstvo)).map((r) => r.uzor.broj));
-    razlike.push(...usporediPokrenute(a.zapis, b.zapis, this.par).filter((r) => !poStilu.has(r.uzor?.broj)));
+    for (const r of usporediPokrenute(a.zapis, b.zapis, this.par)) if (!poStilu.has(r.uzor?.broj) && !await this.#odMisa(r.zapisi)) razlike.push(r);
     const fokusPar = a.fokus?.broj ? this.par.get(a.fokus.broj)?.broj : null;
     const istiFokus = a.fokus === null || b.fokus === null ? a.fokus === b.fokus : a.fokus.broj === null || b.fokus.broj === null ? a.fokus.opis === b.fokus.opis : fokusPar === b.fokus.broj;
     if (!istiFokus) zapisi("fokus", "fokus", a.fokus?.opis ?? "nigdje", b.fokus?.opis ?? "nigdje", await this.cvor(this.A, a.fokus?.broj ?? null));
@@ -119,6 +119,15 @@ export class Par {
       razlike = [{ vrsta: "ponašanje", uzor: uzorov, nas: null, svojstvo: radnja, prije: this.promjena[0] ? "mijenja zaslon" : "ne mijenja ništa", poslije: neuspjeh ?? (this.promjena[1] ? "mijenja zaslon" : "ne mijenja ništa") }, ...ostalo];
     }
     return [...razlike, ...ostaci];
+  }
+
+  /** Prijelaz koji se pokrenuo samo na jednoj strani, jer se sadržaj pomaknuo ispod mirnog pokazivača. */
+  async #odMisa([x, y]) {
+    if ((x && y) || (x ?? y).vrsta !== "transition") return false;
+    const [z, svoja, druga] = x ? [x, this.A, this.B] : [y, this.B, this.A];
+    if (await svoja.odMisa({ ...z, broj: null })) return true;
+    const broj = z.broj === null ? null : x ? this.par.get(z.broj)?.broj : this.par instanceof Map ? [...this.par].find(([, n]) => n.broj === z.broj)?.[0] : z.broj;
+    return broj ? druga.odMisa({ broj, ime: z.ime }) : false;
   }
 
   #zadnjaSlika = null;

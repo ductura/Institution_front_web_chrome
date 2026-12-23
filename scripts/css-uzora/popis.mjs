@@ -5,7 +5,7 @@
  * (pokrenute animacije, glatko pomicanje, ispis, novi prozor) i uklanja slučajnost.
  */
 export function uvod() {
-  const u = (window.__uzor = { raf: window.requestAnimationFrame.bind(window), elementi: [], brojevi: new WeakMap(), zapis: [], zapisa: 0, dogadaji: [], slusa: new WeakMap(), promjene: 0 });
+  const u = (window.__uzor = { raf: window.requestAnimationFrame.bind(window), elementi: [], brojevi: new WeakMap(), zapis: [], zapisa: 0, dogadaji: [], slusa: new WeakMap(), promjene: 0, podMisem: [], promijenjeni: new Set(), miruje: false });
   // Isti niz „slučajnih” brojeva na obje strane.
   let s = 1;
   Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -42,7 +42,19 @@ export function uvod() {
       kadrovi: prijelaz || css ? "" : JSON.stringify(kadrovi.map(osobine)),
     });
   };
-  const uhvati = (e) => { for (const a of e.target.getAnimations?.({ subtree: true }) ?? []) u.zabiljezi(a); };
+  /**
+   * Pamti elemente kojima se :hover promijenio dok je pokazivač mirovao: pomaknuo se sadržaj ispod njega. Kad će to
+   * preglednik primijetiti, ovisi o njegovu taktu, pa takvi prijelazi ponekad izostanu i na istoj stranici.
+   */
+  u.provjeriMis = () => {
+    const sada = [...document.querySelectorAll(":hover")];
+    if (u.miruje) for (const [x, y] of [[sada, u.podMisem], [u.podMisem, sada]]) for (const e of x) if (!y.includes(e)) u.promijenjeni.add(e);
+    u.podMisem = sada;
+  };
+  const uhvati = (e) => {
+    u.provjeriMis();
+    for (const a of e.target.getAnimations?.({ subtree: true }) ?? []) u.zabiljezi(a);
+  };
   addEventListener("transitionrun", uhvati, true);
   addEventListener("animationstart", uhvati, true);
   const animate = Element.prototype.animate;
@@ -80,6 +92,35 @@ export function uvod() {
   dodaj.call(document, "DOMContentLoaded", () => new MutationObserver((m) => { u.promjene += m.length; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }));
 }
 
+/** Prije pomaka pokazivača `krece` je true, a kad se zaslon nakon njega smiri false. */
+export const pokazivac = (krece) => { const u = window.__uzor; u.provjeriMis(); u.miruje = !krece; };
+
+/**
+ * Je li prijelaz svojstva `ime` posljedica pravila s :hover na elementu ispod kojeg se, uz miran pokazivač, pomaknuo
+ * sadržaj. Element se zadaje brojem iz zadnjeg popisa ili rednim brojem zapisa, jer ga u dokumentu više ne mora biti.
+ */
+export function odMisa({ broj, redni, ime }) {
+  const u = window.__uzor;
+  const cilj = redni === undefined ? u.elementi[broj] : u.ciljevi[redni];
+  if (!cilj || u.bezMisa.size === 0) return false;
+  const pravila = [];
+  const hodaj = (popis, roditelj) => {
+    for (const p of popis) {
+      let sam = roditelj;
+      if (p.selectorText) {
+        sam = roditelj ? (p.selectorText.includes("&") ? p.selectorText.replaceAll("&", `:is(${roditelj})`) : `:is(${roditelj}) :is(${p.selectorText})`) : p.selectorText;
+        if (sam.includes(":hover") && [...p.style].some((k) => k === ime || k.startsWith("--"))) pravila.push(sam.replace(/::[\w-]+(\([^)]*\))?/g, "").replace(/:hover/g, ":not(#_#_)"));
+      }
+      if (p.cssRules) hodaj(p.cssRules, sam);
+    }
+  };
+  for (const l of [...document.styleSheets, ...document.adoptedStyleSheets]) { try { hodaj(l.cssRules, ""); } catch { /* list s drugog izvora */ } }
+  const osjetljiv = (e) => pravila.some((s) => { try { return e.matches(s); } catch { return false; } });
+  // Boja se nasljeđuje, pa pravilo može biti i na pretku.
+  for (let e = cilj; e; e = e.parentElement) if (osjetljiv(e) && [...u.bezMisa].some((x) => x.contains(e))) return true;
+  return false;
+}
+
 /**
  * Jedan krug smirivanja: bilježi pa dovršava prijelaze, a beskonačne animacije vraća na početak.
  * Vraća je li krug prošao bez ijedne promjene i slaže li se :hover s onim što je pod pokazivačem.
@@ -99,6 +140,7 @@ export async function smiri(mis) {
   }
   await new Promise((r) => { u.raf(() => u.raf(r)); });
   if ([u.promjene, pomaci()].join() !== prije || document.getAnimations().some((a) => a.playState === "running")) mirno = false;
+  u.provjeriMis();
   const pod = mis ? document.elementFromPoint(mis.x, mis.y) : null;
   // Kasni i element koji je prekriven, a preglednik ga još drži pod pokazivačem. Oznaka drži i svoju kontrolu.
   const visak = pod && [...document.querySelectorAll(":hover")].some((e) => !e.contains(pod) && !(e.labels?.length > 0));
@@ -241,7 +283,9 @@ export function popisi({ bezStila, svojstva: postavljena, korijeni, omotaci, ods
   };
   u.stabla = korijeni.map((k, i) => { const e = document.querySelector(k); return e ? obidi(e, 0, 0, korijeni.filter((_, n) => n !== i)) : null; });
   u.opisi = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}${[...e.classList].map((k) => `.${k}`).join("")}${cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 40).replace(/^(?=.)/, " „").replace(/(?<=.)$/, "”")}`;
-  const zapis = u.zapis.splice(0).map((z) => ({ broj: u.brojevi.get(z.cilj) ?? null, opis: u.opisi(z.cilj).replace(/ „.*/, ""), odstupanja: odstupanja.flatMap((o, i) => (o && z.cilj.closest(o) ? [i] : [])), pseudo: z.pseudo, vrsta: z.vrsta, ime: z.vrsta === "animation" && kljuc && z.ime.startsWith(`${kljuc}-`) ? z.ime.slice(kljuc.length + 1) : z.ime, vrijeme: z.vrijeme, kadrovi: z.kadrovi }));
+  [u.bezMisa, u.promijenjeni] = [u.promijenjeni, new Set()];
+  u.ciljevi = u.zapis.map((z) => z.cilj);
+  const zapis = u.zapis.splice(0).map((z, redni) => ({ redni, broj: u.brojevi.get(z.cilj) ?? null, opis: u.opisi(z.cilj).replace(/ „.*/, ""), odstupanja: odstupanja.flatMap((o, i) => (o && z.cilj.closest(o) ? [i] : [])), pseudo: z.pseudo, vrsta: z.vrsta, ime: z.vrsta === "animation" && kljuc && z.ime.startsWith(`${kljuc}-`) ? z.ime.slice(kljuc.length + 1) : z.ime, vrijeme: z.vrijeme, kadrovi: z.kadrovi }));
   const aktivan = document.activeElement;
   return {
     elemenata: u.elementi.length, vidljivih: u.stabla.reduce(function broji(z, n) { return n ? n.djeca.reduce(broji, z + (n.vidljiv ? 1 : 0)) : z; }, 0),

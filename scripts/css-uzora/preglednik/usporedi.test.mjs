@@ -90,6 +90,17 @@ test("animation duration, easing, keyframes, transition and hover are compared",
   jedan(await prema(zamijeni("opacity:.6}", "opacity:.7}"), { stanja: stanja.slice(0, 1) }), /opacity: 0\.6 → 0\.7 .*miš/);
 });
 
+test("a hover the browser noticed on one side only is not a difference, a transition our screen really lacks is", async () => {
+  const stranica = `<!doctype html><html lang="hr"><head><style>button{display:block;height:40px;transition:opacity .2s,color .3s}button:hover{opacity:.5}.on{color:red}</style></head><body><p>Uvod</p><button id="a">Prvi</button><button id="b">Drugi</button><button id="c">Treći</button><p>Kraj</p>
+<script>const a=document.querySelector("#a"),b=document.querySelector("#b");a.onclick=()=>{b.classList.add("on");PRVO}</script></body></html>`;
+  const uvjeti = { sirine: [400], teme: ["light"], stanja: [{ ime: "klik", koraci: [["klik", "#a"]] }] };
+  // Naš gumb na tren (jedan kadar) nije pod pokazivačem; krajnje je stanje isto.
+  const treptaj = 'a.style.marginTop="200px";const s=window.__uzor.raf;s(()=>s(()=>s(()=>{a.style.marginTop="";a.removeAttribute("style")})))';
+  const isto = await prema((t) => t.replace("/*PRVO*/", treptaj), uvjeti, stranica.replace("PRVO", "/*PRVO*/"));
+  assert.deepEqual(isto.redci.filter((x) => x.startsWith("pokret")), [], isto.redci.join("\n"));
+  ima(await prema(zamijeni('b.classList.add("on")', 'b.style.transition="none";b.classList.add("on");b.offsetWidth;b.removeAttribute("style")'), uvjeti, stranica.replace("PRVO", "")), /pokret .*button#b.*transition color: 300ms ease odgoda 0ms → \(ne pokreće se\)/);
+});
+
 test("a missing reduced-motion rule is reported", async () => {
   const r = await prema(zamijeni("{.znak{animation:none}}", "{}"));
   assert.ok(r.broj > 0);
