@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Notice, Select } from "@ductura/ui";
-import { useMemo, useRef, useState } from "react";
+import { Button, FileInput, Notice, Select } from "@ductura/ui";
+import { useId, useMemo, useRef, useState } from "react";
 import { exportText } from "@/components/editor/EarlierDraft";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import {
@@ -40,6 +40,7 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
   const [report, setReport] = useState<Extract<ImportOutcome, { kind: "done" }>["report"] | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const fileId = useId();
   const reading = useRef(0);
   const [loading, setLoading] = useState(false);
 
@@ -84,8 +85,8 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
   return <div className={styles.stack}>
     <h3>{t.importTitle}</h3>
     <p>{t.importIntro}</p>
-    <label>{t.file}{" "}
-      <input ref={input} type="file" accept=".bib,.ris,.json,.txt" onChange={(e) => void read(e.currentTarget.files?.[0])} /></label>
+    <div className={styles.file}><label htmlFor={fileId}>{t.file}</label>
+      <FileInput ref={input} id={fileId} accept=".bib,.ris,.json,.txt" onChange={(e) => void read(e.currentTarget.files?.[0])} /></div>
     {loaded && <Select label={t.format} value={loaded.format ?? ""} placeholder={t.formatUnknown}
       hint={loaded.detected && loaded.format ? t.formatAuto(t.formatNames[loaded.format]) : undefined}
       options={FORMATS.map((f) => ({ value: f, label: t.formatNames[f] }))}

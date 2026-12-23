@@ -3,7 +3,6 @@
 export const gdocsHr = {
   importButton: "Uvezi iz Google Docsa",
   exportButton: "Izvezi u Google Docs",
-  close: "Zatvori",
   cancel: "Odustani",
   offline: "Ova radnja traži vezu s mrežom.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",

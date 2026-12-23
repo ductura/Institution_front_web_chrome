@@ -109,6 +109,11 @@ async function serve(page: Page, server: Server) {
     if (path === "/api/v1/me") return route.fulfill({ json: me({ roles: ["student"], displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }) });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
+    // FAK-20: the title page names the same account as the session.
+    if (path.endsWith("/title-page") && server.displayName !== undefined) {
+      const answer = JSON.parse(response.body ?? "{}");
+      return route.fulfill({ json: { ...answer, titlePageValues: { ...answer.titlePageValues, author: server.displayName } } });
+    }
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;

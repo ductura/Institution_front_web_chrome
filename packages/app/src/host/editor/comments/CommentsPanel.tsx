@@ -111,6 +111,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // separate unsent replies for ordinary writing, clarification and disagreement.
   const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
   const replyFor = reply?.id ?? null;
+  const newText = useRef<HTMLTextAreaElement>(null);
   const replyEditor = useRef<HTMLDivElement>(null);
   const [failedReply, setFailedReply] = useState<{ target: typeof reply; unknown: boolean } | null>(null);
   const [responses, setResponses] = useState<Record<string, ResponseDraft>>(() => replyMemory?.read() ?? {});
@@ -706,7 +707,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         ))}
       </Dialog>
 
-      <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
+      <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} initialFocus={newText} onClose={() => setDlg(null)}>
         <OglScope />
         {form.sel && port?.createGeneral && (
           <label className={o.field}><span>{t.whereLabel}</span>
@@ -730,7 +731,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           </div>
         )}
         <label className={o.field}><span>{t.newText}</span>
-          <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+          <textarea ref={newText} rows={4} value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
         {role === "teacher" && form.place && (
@@ -738,6 +739,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         )}
         {message && message !== t.published && <p role="alert" className={o.error}>{message}</p>}
         <div className={o.foot}>
+          <button type="button" className={o.quiet} onClick={() => setDlg(null)}>{t.cancel}</button>
           <button type="button" className={o.primary} disabled={busy} aria-busy={busy || undefined} onClick={() => void publish()}>{t.publish}</button>
         </div>
       </Dialog>

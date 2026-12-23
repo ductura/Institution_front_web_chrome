@@ -48,3 +48,26 @@ it("removes the previous notice immediately and never carries its checkbox to a 
     host.remove();
   }
 });
+
+it("writes nothing when the notice is only opened (P-9)", async () => {
+  const methods: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+    methods.push(init?.method ?? "GET");
+    return new Response(null, { status: 503 });
+  }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const first = notice("a", "Prva obavijest");
+  read.mockResolvedValueOnce(first);
+  try {
+    await act(async () => { root.render(createElement(NoticePage, { assignmentId: "a" })); });
+    expect(host.textContent).toContain(first.view.title);
+    // The page reads the reader's settings; opening a notice is not a receipt.
+    expect(methods.filter((method) => method !== "GET")).toEqual([]);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

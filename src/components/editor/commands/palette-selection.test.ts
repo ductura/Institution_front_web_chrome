@@ -9,6 +9,7 @@ import { createEditorExtensionsV2 } from "@/editor";
 
 import { CLEAN_TOGGLE_EVENT } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
 import { SELECTION_ACTION_EVENT } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { offerDialog } from "./dialog-request";
 import { paletteActions } from "./palette";
 
 function editorWith(editable: boolean) {
@@ -43,6 +44,20 @@ describe("palette selection actions and Čisti tekst (ED-CIJELI)", () => {
       expect(asked.got).toContain(action);
     }
     asked.stop(); editor.destroy();
+  });
+
+  it("opens the sample's Spremi isječak window without a selection, only where the page offers it", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    const asked = heard("ductura:editor-dialog");
+    expect(find(editor, "sample:stash")?.disabled).toBe(true);
+    const withdraw = offerDialog("stash");
+    const item = find(editor, "sample:stash")!;
+    expect(item.disabled).toBeFalsy();
+    item.run!();
+    vi.runAllTimers();
+    expect(asked.got).toEqual(["stash"]);
+    withdraw(); asked.stop(); editor.destroy();
   });
 
   it("offers paragraph moves and the three case changes through the text's actions (ED-OGL-3)", () => {

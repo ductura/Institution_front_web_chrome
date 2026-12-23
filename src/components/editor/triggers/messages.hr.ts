@@ -13,6 +13,9 @@ export const editorTriggersHr = {
   // NAR-7: why an insert the toolbar answers for is grey now.
   addOn: "uključuje se u Dodacima editora",
   notHere: "sada nije dostupno",
+  // A change of the block that this place cannot take.
+  textOnly: "naslov ne može imati navod, fusnotu ni formulu",
+  inBox: "ne može unutar okvira",
   noSources: "Nema izvora. Dodajte ih u kartici Literatura.",
   command: {
     navod: ["Navod", "isto kao @"],
@@ -21,7 +24,7 @@ export const editorTriggersHr = {
     fraza: ["Fraze", "akademske fraze"],
     naslov: ["Naslov rada", "naslov prve razine"],
     poglavlje: ["Poglavlje", "naslov druge razine"],
-    potpoglavlje: ["Potpoglavlje", "naslov treće razine"],
+    potpoglavlje: ["Podnaslov", "naslov treće razine"],
     citat: ["Blok-citat", "navod duži od tri retka"],
     tekst: ["Odlomak", "običan tekst"],
     numerirano: ["Numerirani popis", "1., 2., 3."],
@@ -29,7 +32,7 @@ export const editorTriggersHr = {
     tablica: ["Tablica", "s brojem i izvorom"],
     slika: ["Slika", "s brojem, naslovom i izvorom"],
     fusnota: ["Fusnota", "objašnjenje na dnu"],
-    ref: ["Unakrsna referenca", "poglavlje, tablica, slika"],
+    ref: ["Unakrsna uputnica", "poglavlje, tablica, slika"],
     poveznica: ["Poveznica", "adresa ispod teksta"],
     formula: ["Formula", "u svom retku"],
     uretku: ["Formula unutar retka", "usred rečenice"],

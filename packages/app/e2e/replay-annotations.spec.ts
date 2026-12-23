@@ -1,4 +1,5 @@
 import { axe, settle } from "./a11y/check";
+import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { annotatedReplay, interruptedReplay, serveReplay, FIRST_PART, OWN_TEXT, SECOND_PART,
   SESSION_TAG, PASTE_THRESHOLD, type ReplayRole } from "./fixtures/replay-annotations";
@@ -287,3 +288,30 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 
     }
   });
 }
+
+// e2e/css/jedno-pravilo.spec.ts sees the page with the window closed; the window, its list and its dialogs are held to the same rule here.
+test("one CSS rule per property in the window, its list and its dialogs", async ({ page }) => {
+  await open(page, "student", 3);
+  for (const theme of themes) {
+    await page.setViewportSize({ width: 1250, height: 900 });
+    await chooseTheme(page, theme);
+    for (const width of [1250, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await settle(page);
+      const check = async (part: string) => expect.soft(await page.evaluate(cssTies), `${part}, ${theme[0]}, ${width} px`).toEqual([]);
+      await check("window");
+      if (width === 390) {
+        await showChanges(page);
+        await settle(page);
+        await check("list");
+        await hideChanges(page);
+      }
+      const settings = await openSettings(page);
+      await check("settings");
+      await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+      const more = await openMore(page);
+      await check("more");
+      await more.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+    }
+  }
+});

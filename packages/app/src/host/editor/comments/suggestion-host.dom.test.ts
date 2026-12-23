@@ -448,6 +448,25 @@ describe("the teacher's direct edit through the card (ARH-E6)", () => {
     expect(accepts()).toBe(2);
   });
 
+  it.each([["its own card", false], ["the comment that carries it", true]] as const)("a rejection that failed on %s is never followed by an acceptance; the student may still accept it by hand", async (_where, onComment) => {
+    let taken = false;
+    const { host, seen, server, text } = await mount({ accept: () => { if (!taken) return json(503, { error: "unavailable" }); server.state = "accepted"; return accepted(); } }, false, onComment);
+    const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.textContent === label);
+    const labels = onComment ? t.suggestion : s;
+    expect(button(labels.reject)).toHaveLength(1);
+    await act(async () => { button(labels.reject)[0]!.click(); });
+    await pass(0);
+    taken = true;
+    for (let i = 0; i < 4; i += 1) await pass(15_000);
+    expect(seen.filter((action) => action === "reject")).toHaveLength(1);
+    expect(seen).not.toContain("accept");
+    expect(text()).toBe(BEFORE);
+    await act(async () => { button(labels.accept)[0]!.click(); });
+    await pass(0);
+    expect(seen.filter((action) => action === "accept")).toHaveLength(1);
+    expect(text()).toBe(AFTER);
+  });
+
   it("carries out an acceptance the server took after the card was closed", async () => {
     let answer!: (response: Response) => void;
     const { seen, text } = await mount({ accept: () => new Promise<Response>((resolve) => { answer = resolve; }) });

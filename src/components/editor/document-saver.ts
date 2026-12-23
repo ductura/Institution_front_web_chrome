@@ -117,6 +117,11 @@ export function writingClosed(snapshot: DocumentSnapshot): boolean {
   return snapshot.closedBy === "submission" || READ_ONLY_STATES.includes(snapshot.state);
 }
 
+/** Whether text typed in this tab is not on the device yet: its write waits, runs or failed. */
+export function deviceLacksText({ state, failure }: Pick<DocumentSnapshot, "state" | "failure">): boolean {
+  return state === "EDITING" || state === "SAVING_LOCAL" || failure !== null;
+}
+
 /** The saver of one held lock; `evidence` is set only with an assignment. */
 export function createDocumentSaver(input: {
   journal: AtomicDexieJournal;

@@ -21,7 +21,7 @@ const write = () => new Editor({ element: document.createElement("div"), extensi
 const ROW: [string, string][] = [["marker", "Marker"], ["numberedList", "Numerirani popis"], ["strike", "Precrtano"], ["sub", "Indeks"], ["sup", "Eksponent"],
   ["clean", "Ukloni oblikovanje"], ["row:comment", "Komentar"], ["row:hole", "Za provjeru"], ["row:marks", "Oznake"], ["row:convert", "Uredi"],
   ["row:counter:cntCmt", "Otvoreni komentari: 2"], ["row:send", "Pošalji mentoru"], ["row:find", "Traži"], ["row:view", "Prikaz"], ["row:export", "Izvezi"],
-  ["row:commands", "Naredbe"], ["row:help", "Pomoć"], ["phone:words", "2 riječi"], ["reading-settings", "Prikaz i čitanje"], ["customise", "Prilagodi alatnu traku"]];
+  ["row:commands", "Naredbe"], ["row:help", "Pomoć"], ["phone:words", "2 riječi"], ["reading-settings", "Prikaz i čitanje"], ["customise", "Prilagodi alate"]];
 
 let ran: string[] = [];
 const row = (): MoreEntry[] => ROW.map(([id, label]) => ({ id, label, run: () => { ran.push(id); } }));
@@ -91,7 +91,7 @@ describe("Svi alati with the tool row's entries", () => {
     undo: "Poništi", redo: "Ponovi", bold: "Podebljano", italic: "Kurziv", underline: "Podcrtano", bulletList: "Popis", numberedList: "Numerirani popis",
     quote: "Blok-citat", strike: "Precrtano", sub: "Indeks", sup: "Eksponent", clean: "Ukloni oblikovanje", marker: "Marker",
     "row:cite": "Navod", "row:comment": "Komentar", "row:hole": "Za provjeru", "row:find": "Traži", "row:focus": "Fokus", "row:export": "Izvezi",
-    "reading-settings": "Prikaz i čitanje", customise: "Prilagodi alatnu traku",
+    "reading-settings": "Prikaz i čitanje", customise: "Prilagodi alate",
     ...Object.fromEntries([["lekta", "Lekta"], ["reading-view", "Čitanje"], ["self-note", "Poruka sebi"]].map(([id, name]) => [`phone:${id}`, name])),
   };
 

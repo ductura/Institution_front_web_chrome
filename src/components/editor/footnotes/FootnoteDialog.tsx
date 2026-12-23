@@ -5,6 +5,7 @@ import { Button, Dialog, TextArea } from "@ductura/ui";
 
 import { footnoteText } from "./footnote-text";
 import { footnoteMessages as t } from "./messages.hr";
+import { firstField } from "../ogl-modal/first-field";
 
 type Footnote = { readonly number: number; readonly text: string };
 
@@ -32,9 +33,9 @@ export function FootnoteDialog(props: FootnoteDialogProps) {
   }
 
   return (
-    <Dialog open title={note ? `${t.title} ${note.number}` : t.title} error={error} onClose={props.onClose}
+    <Dialog sheet initialFocus={firstField} open title={note ? `${t.title} ${note.number}` : t.title} error={error} onClose={props.onClose}
       actions={<>
-        <Button tone="quiet" onClick={props.onClose}>{showField ? t.cancel : t.close}</Button>
+        {showField && <Button tone="quiet" onClick={props.onClose}>{t.cancel}</Button>}
         {showField &&
           <Button disabled={prepared === null || (props.mode === "insert" && prepared === "")}
             onClick={() => {

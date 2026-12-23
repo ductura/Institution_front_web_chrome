@@ -2,18 +2,26 @@
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applySlideSteps, slidesRevisionZeroDocument, type SlideStep } from "../../../../../editor-core/src/slides/index.ts";
 import { SlideEditor, type SlideEditorProps } from "./SlideEditor.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const digest = crypto.subtle.digest.bind(crypto.subtle);
+beforeEach(() => {
+  vi.spyOn(crypto.subtle, "digest").mockImplementation(async (...args) => {
+    hashing += 1;
+    try { return await digest(...args); } finally { hashing -= 1; }
+  });
+});
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
   root = host = null;
+  vi.restoreAllMocks();
 });
 
 async function mount(props: SlideEditorProps) {
@@ -23,7 +31,11 @@ async function mount(props: SlideEditorProps) {
   await act(async () => root!.render(createElement(SlideEditor, props)));
   return host;
 }
-const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+// A change ends only after its hashes do, and those take longer on a busy machine: wait for them, not for a time.
+let hashing = 0;
+const settle = () => act(async () => {
+  do await new Promise((resolve) => setTimeout(resolve, 5)); while (hashing > 0);
+});
 const ready = (readOnly = false) => ({ kind: "ready", doc: slidesRevisionZeroDocument(), readOnly }) as const;
 const button = (el: HTMLElement, name: string) => [...el.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
 const field = (el: HTMLElement, label: string) => {

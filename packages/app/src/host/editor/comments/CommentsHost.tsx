@@ -28,7 +28,7 @@ import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAccepta
 import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { watchReviewUpdates } from "../../../../../../src/components/review-updates.ts";
 import { directEditPort } from "../../shared/direct-edit-setting/port";
-import { TEACHER_SUGGESTION_AUTO_APPLY, autoApply, type AutoApply } from "./auto-apply";
+import { TEACHER_SUGGESTION_AUTO_APPLY, autoApply, holdRejected, type AutoApply } from "./auto-apply";
 import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
@@ -153,6 +153,8 @@ export async function decideSuggestion(
       return applied ? "pending" : "unavailable";
     } finally { editor.off("transaction", observe); }
   }
+  // Before the server is asked: a rejection that fails must not leave the suggestion to be applied by itself.
+  if (editor) holdRejected(editor, s.id);
   const out = await rejectProposal(s.id);
   if (out === "ok" || out === "conflict") changed();
   return out;

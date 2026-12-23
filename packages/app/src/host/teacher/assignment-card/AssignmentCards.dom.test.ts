@@ -296,6 +296,29 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     expect(host.querySelector(`svg[aria-label="${enrolmentQrMessages.alt}"]`)).not.toBeNull();
   });
 
+  it("a lost reply to a new code is asked for once and never leaves the old code standing as valid", async () => {
+    const posts: string[] = [];
+    vi.stubGlobal("fetch", async (input: URL | string, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST") posts.push(url);
+      if (!url.includes("enrollment-code/state")) throw new Error("offline");
+      return Response.json({ current: { validUntil: "2099-12-01T22:59:00.000Z" } });
+    });
+    const host = await mount();
+    expect(host.textContent).toContain("Vrijedi do 1. 12. 2099. u 23:59.");
+    await act(async () => button(host, t.newCode).click());
+    const dialog = host.querySelector("dialog")!;
+    const field = dialog.querySelector("input[type=datetime-local]") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "2099-12-14T23:59");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => [...dialog.querySelectorAll("button")].find((b) => b.textContent === t.issue)!.click());
+    expect(posts).toHaveLength(1);
+    expect(host.textContent).toContain(t.codeUnknown);
+    expect(host.textContent).not.toContain("Vrijedi do 1. 12. 2099. u 23:59.");
+  });
+
   it("a collaborator reads only: Predaje and Brz put, no chooser and no dk-h", async () => {
     role.value = "assistant";
     search.value = `kod=${K1}`;

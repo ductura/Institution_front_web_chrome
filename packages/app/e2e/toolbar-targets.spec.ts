@@ -94,11 +94,13 @@ test("at 390 px every toolbar target is 44 px high to touch and at least 36 px w
   await expect(palette.dialog).toBeVisible();
   // A folded tool of the editing group is still there to use.
   if (!bar.some((b) => b.name === "Poništi")) await expect(palette.list.getByRole("option", { name: /^Poništi/u }).first()).toBeVisible();
-  // Izvezi is folded on a phone and opens its own menu from Svi alati.
+  // Izvezi is folded on a phone; Svi alati opens the sample's window "Izvoz rada" (ED-PARITET-STUDENT).
   await palette.list.getByRole("option", { name: /^Izvoz rada\b/u }).first().click();
-  await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();
-  const items = await sizes(page.getByRole("menu", { name: "Izvezi", exact: true }).getByRole("menuitem"));
+  const exporting = page.getByRole("dialog", { name: "Izvoz rada", exact: true });
+  await expect(exporting).toBeVisible();
+  const items = await sizes(exporting.locator("button:has(b)"));
   expect(items.length).toBeGreaterThan(0);
+  expect(items.filter((s) => s.height < 43.5)).toEqual([]);
 });
 
 test("phone Više opens by keyboard, restores focus on Escape, closes outside and runs Find", async ({ page }) => {
@@ -152,7 +154,7 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
   }
 });
 
-test("a row tool folded into Više still opens from there, under Više", async ({ page }) => {
+test("a row tool folded into Više still opens from there", async ({ page }) => {
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
   const more = toolbar.getByRole("button", { name: "Svi alati i naredbe", exact: true });
@@ -163,15 +165,13 @@ test("a row tool folded into Više still opens from there, under Više", async (
   expect(folded).toEqual(expect.arrayContaining(["export"]));
   await more.click();
   await allTools(page).list.getByRole("option", { name: /^Izvoz rada\b/u }).first().click();
-  const view = page.getByRole("menu", { name: "Izvezi", exact: true });
-  await expect(view).toBeVisible();
-  // It opens under Više (kept inside the window), not at the corner of the page where the folded button has no box.
-  const [moreBox, viewBox] = [await more.boundingBox(), await view.boundingBox()];
-  expect(viewBox!.y).toBeGreaterThanOrEqual(moreBox!.y + moreBox!.height - 2);
-  expect(viewBox!.x).toBeLessThanOrEqual(moreBox!.x + moreBox!.width);
-  expect(viewBox!.x + viewBox!.width).toBeGreaterThanOrEqual(moreBox!.x);
+  // It opens the sample's window (ED-PARITET-STUDENT), whole inside the page. The test below keeps the place of a menu
+  // opened from Više (Pomoć).
+  const exporting = page.getByRole("dialog", { name: "Izvoz rada", exact: true });
+  await expect(exporting).toBeVisible();
+  await expect(exporting).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
-  await expect(view).toBeHidden();
+  await expect(exporting).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
   await allTools(page).list.getByRole("option", { name: /^Pronađi/u }).first().click();

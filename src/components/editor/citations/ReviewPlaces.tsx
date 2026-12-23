@@ -23,8 +23,8 @@ export function ReviewPlaces({ editor }: { editor: Editor | null }) {
     <button type="button" data-bare="" {...(places.length ? { "data-err": "" } : {})} onClick={() => setOpen(true)} aria-haspopup="dialog">
       {places.length ? t.reviewCount.replace("{count}", String(places.length)) : t.review}
     </button>
-    <Dialog open={open} title={t.review} onClose={close}
-      actions={<Button onClick={close}>{t.close}</Button>}>
+    <Dialog sheet open={open} title={t.review} onClose={close}
+     >
       {places.length ? <>
         <p>{t.reviewIntro}</p>
         <ul className={styles.list}>

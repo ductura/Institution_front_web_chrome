@@ -17,10 +17,8 @@
 }
 
 .assignment {
-  padding: 10px 12px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius);
-  background: var(--well);
+  padding: 10px 0;
+  border-block: 1px solid var(--rule-2);
 }
 
 .recording, .recording dd {

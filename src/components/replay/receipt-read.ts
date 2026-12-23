@@ -1,4 +1,4 @@
-import { loadReceiptReplay, loadTeacherReceiptReplay } from "@/client/replay-record/submitted-replay";
+import { loadSubmittedVersion, loadTeacherReceiptReplay } from "@/client/replay-record/submitted-replay";
 import type { ReplayOutcome, ShowBeginning } from "@/client/replay";
 import { readSubmittedWork } from "../editor/mentor/work-state/submitted-work-read";
 
@@ -17,5 +17,6 @@ export async function readReceiptReplay(
   if (submission.kind !== "potvrdeno" || submission.receipt.payload.assignmentId !== scope.assignmentId) {
     return { kind: "unavailable" };
   }
-  return loadReceiptReplay(documentId, revision, submission.receipt, current, undefined, showBeginning);
+  return loadSubmittedVersion(documentId, revision, submission.receipt, { role: "student", assignmentId: scope.assignmentId },
+    current, undefined, showBeginning);
 }

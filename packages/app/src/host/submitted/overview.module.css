@@ -109,7 +109,7 @@
 }
 .compact strong { color: var(--fg); }
 .compact strong svg { color: var(--gold); }
-.compact time { margin: 0; color: var(--note); font-variant-numeric: tabular-nums; }
+.compact time { font-variant-numeric: tabular-nums; }
 .actions { display: flex; align-items: center; gap: 20px; max-width: 100%; }
 .actions button, .compact .actions a {
   display: inline-flex;

@@ -184,7 +184,7 @@ export function GdocsHost({ documentId, call, here }: Props) {
       <Button tone="quiet" disabled={busy} onClick={close}>{t.cancel}</Button>
       <Button busy={busy} disabled={busy} onClick={() => void confirm()}>{busy ? t.import.confirming : t.import.confirm}</Button>
     </>
-    : <Button tone="quiet" onClick={close}>{t.close}</Button>;
+    : undefined;
   /** While the confirmation request is pending the dialog cannot be dismissed: closing would discard its answer. */
   const confirming = busy && preview !== null;
 
@@ -200,7 +200,7 @@ export function GdocsHost({ documentId, call, here }: Props) {
       <Button tone="quiet" onClick={close}>{t.cancel}</Button>
       <Button busy={busy} disabled={busy} onClick={() => void send()}>{message === "" ? t.export.start : t.export.retry}</Button>
     </>
-    : <Button tone="quiet" onClick={close}>{t.close}</Button>;
+    : undefined;
 
   return (
     <>
@@ -210,14 +210,14 @@ export function GdocsHost({ documentId, call, here }: Props) {
         <WorkRow icon="CloudCheck" title={t.exportButton} onClick={show("export")} />
       </div>
       {open === "import" && (
-        <Dialog open title={t.import.title} onClose={confirming ? () => undefined : close} actions={importActions}>
+        <Dialog sheet open title={t.import.title} onClose={confirming ? () => undefined : close} actions={importActions}>
           <p>{t.import.note}</p>
           {importBody}
           <p role="alert">{message}</p>
         </Dialog>
       )}
       {open === "export" && (
-        <Dialog open title={t.export.title} onClose={close} actions={exportActions}>
+        <Dialog sheet open title={t.export.title} onClose={close} actions={exportActions}>
           <p>{t.export.note}</p>
           {exportBody}
           <p role="alert">{message}</p>

@@ -93,6 +93,23 @@ test("a numbered list, the title and a page break come from the slash", async ({
   await expect(editor.locator('[data-atom="pageBreak"], [data-type="pageBreak"], .page-break')).toHaveCount(breaks + 1);
 });
 
+test("a command the paragraph cannot take says why, and one it already is only goes away", async ({ page }) => {
+  const editor = await newLine(page);
+  const menu = page.getByRole("dialog", { name: "Naredbe" });
+  await page.keyboard.type("Ogledni redak /tekst");
+  await expect(menu.getByRole("option", { selected: true })).toContainText("/tekst");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator("p", { hasText: /^Ogledni redak\s*$/u })).toHaveCount(1);
+
+  // The paragraph above holds a formula, which a heading may not.
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" /naslov");
+  const heading = menu.getByRole("option", { name: /^\/naslov(?!nica)/u }).first();
+  await expect(heading).toHaveAttribute("aria-disabled", "true");
+  await expect(heading).toContainText("naslov ne može imati navod, fusnotu ni formulu");
+});
+
 test("Tab in a list item keeps the caret in the text", async ({ page }) => {
   const editor = await newLine(page);
   await page.keyboard.type("- Ogledna stavka");

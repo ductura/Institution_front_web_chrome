@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { Button, Dialog, KeyValueList } from "@ductura/ui";
 
-import { fontText, marginsText, numbersText, paperSize, spacingText, textSize, typeSize } from "./format-text";
+import { OglModal, oglStyles } from "../ogl-modal/OglModal";
+import { marginsText, numbersText, paperSize, spacingText, textSize, typeSize } from "./format-text";
 import { pagesMessages as t } from "./messages.hr";
 import { pageNumbers } from "./page-label";
 import { PAGE_HEIGHT_CM, PAGE_WIDTH_CM, textWidthCm, type PageFormat } from "./page-format";
@@ -77,32 +77,35 @@ function PageEnds({ format }: { format: PageFormat }) {
   );
 }
 
-/** Read-only: the page format comes from the faculty rules and the student cannot change it. */
+/** The sample's "Oblik stranice" for a work that cannot be edited (pageForm, tools.js): the faculty, the values
+ * in rows between thin lines and the rules in a fold. Read-only here for everyone: the page format comes from the
+ * faculty rules and the student cannot change it. No cards (Daniel, 22. 12.). */
 export function PageFormatDialog({ format, onClose, children }: Props) {
-  const profile = useRef<HTMLParagraphElement>(null);
-  const origin = (known: boolean) => <small className={styles.origin}>{known ? t.fromRules : t.general}</small>;
-  const row = (id: string, label: string, text: string, known: boolean) =>
-    ({ id, label, value: <>{text} {origin(known)}</> });
+  // Above the ruler, so a short phone screen opens at the top.
+  const lead = useRef<HTMLParagraphElement>(null);
+  const row = (label: string, value: string, known: boolean) => (
+    <li><span>{label}<small className={known ? styles.known : undefined}>{known ? t.fromRules : t.general}</small></span><b>{value}</b></li>
+  );
   return (
-    <Dialog open initialFocus={profile} title={t.formatTitle} onClose={onClose} actions={<Button onClick={onClose}>{t.close}</Button>}>
-      <p ref={profile} tabIndex={-1}><strong>{format.label || t.noProfile}</strong><br />{t.formatNote}</p>
+    <OglModal wide title={t.formatTitle} closeLabel={t.close} onClose={onClose} initialFocus={lead}>
+      <p ref={lead} tabIndex={-1} className={styles.lead}><b>{format.label || t.noProfile}</b><small>{t.formatNote}</small></p>
+      <ul className={styles.rows}>
+        {row(t.font, format.font, format.known.font)}
+        {row(t.size, typeSize(format), format.known.size)}
+        {row(t.spacing, spacingText(format), format.known.spacing)}
+        {row(t.margins, marginsText(format), format.known.margins)}
+        {row(t.numbers, numbersText(format), format.known.numbering)}
+      </ul>
       <PageRuler format={format} />
-      <KeyValueList items={[
-        ...(format.known.font === format.known.size
-          ? [row("font", t.font, fontText(format), format.known.font)]
-          : [row("font", t.font, format.font, format.known.font), row("size", t.size, typeSize(format), format.known.size)]),
-        row("spacing", t.spacing, spacingText(format), format.known.spacing),
-        row("margins", t.margins, marginsText(format), format.known.margins),
-        row("numbers", t.numbers, numbersText(format), format.known.numbering),
-      ]} />
       <PageEnds format={format} />
       {children}
-      {format.numberStart === "intro" && <p>{t.introGuide}</p>}
-      {format.sources.length > 0 && <>
-        <h3>{t.rulesHeading}</h3>
-        <ul>{format.sources.map((source) => <li key={source}>{source}</li>)}</ul>
-      </>}
-      <p>{t.breakNote}</p>
-    </Dialog>
+      {format.sources.length > 0 && (
+        <details className={styles.ends}>
+          <summary>{t.rulesHeading}</summary>
+          <ul className={styles.sources}>{format.sources.map((source) => <li key={source}>{source}</li>)}</ul>
+        </details>
+      )}
+      <p className={oglStyles.note}>{format.numberStart === "intro" ? `${t.introGuide} ` : ""}{t.breakNote}</p>
+    </OglModal>
   );
 }

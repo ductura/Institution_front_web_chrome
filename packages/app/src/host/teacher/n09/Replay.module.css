@@ -1008,10 +1008,6 @@
   font-family: var(--rp-ui);
 }
 
-.popCard p {
-  margin: 4px 0 0;
-}
-
 /* The window over the whole screen (REPRODUKCIJA-IZGLED-2): top bar, the sheet with "Tijek pisanja" beside it, the deck. The
    colours come from Palette.module.css and follow the app's theme. */
 .pop {

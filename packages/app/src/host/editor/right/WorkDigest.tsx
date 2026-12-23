@@ -45,9 +45,9 @@ export function WorkDigestButton({ doc, wordRange }: { doc: ReviewDoc; wordRange
     <>
       <Button size="dense" tone="secondary" data-digest-open="" onClick={() => { setNote(""); setOpen(true); }}>{t.open}</Button>
       {open && (
-        <Dialog open title={t.title} onClose={() => setOpen(false)} actions={<>
+        <Dialog sheet open title={t.title} onClose={() => setOpen(false)} actions={<>
           <Button tone="quiet" onClick={copy}>{t.copy}</Button>
-          <Button tone="primary" onClick={() => setOpen(false)}>{t.close}</Button>
+          
         </>}>
           <div data-work-digest="" className={v.digest}>
             <h3>{d.title || t.untitled}</h3>

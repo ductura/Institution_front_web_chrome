@@ -20,10 +20,13 @@ it("measures the printed A4 text area, including asymmetric margins, with decima
   expect(html).not.toContain(t.introGuide);
 });
 
+const row = (label: string, origin: string, value: string) =>
+  new RegExp(`<span>${label}<small[^>]*>${origin}</small></span><b>${value}</b>`, "u");
+
 it("distinguishes the default type size from a specified typeface and explains introduction headings", () => {
   const html = openDialog(derivePageFormat({ font: "Arial", facts: ["Numeracija od Uvoda"] }));
-  expect(html).toMatch(/Arial <small[^>]*>iz pravila fakulteta/u);
-  expect(html).toMatch(/12 pt <small[^>]*>opća vrijednost/u);
+  expect(html).toMatch(row(t.font, t.fromRules, "Arial"));
+  expect(html).toMatch(row(t.size, t.general, "12 pt"));
   expect(html).toContain(t.introGuide);
 });
 

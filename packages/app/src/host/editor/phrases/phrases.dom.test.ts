@@ -3,7 +3,7 @@
 import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Transaction } from "@tiptap/pm/state";
 
@@ -11,7 +11,7 @@ import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { hintsHr } from "../hints/messages.hr";
-import { insertPhrase, PHRASE_GROUPS, phrasesHr as t } from "./phrases";
+import { addOwnPhrase, insertPhrase, parseOwnPhrases, PHRASE_GROUPS, phrasesHr as t } from "./phrases";
 import { PhrasesDialog } from "./PhrasesDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,6 +33,7 @@ afterEach(() => {
   editor?.destroy(); editor = null;
   act(() => root?.unmount()); root = null;
   host?.remove(); host = null;
+  window.localStorage.clear();
 });
 
 describe("Fraze (ED-94)", () => {
@@ -104,5 +105,71 @@ describe("Fraze (ED-94)", () => {
     const close = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === t.close)!;
     act(() => { close.click(); });
     expect(closed).toBe(1);
+  });
+
+  it("the writer's own phrase stays unknown_input: only the application's list goes in without a kind", () => {
+    editor = editorWith("Ogledni tekst.");
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    const seen: Transaction[] = [];
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    expect(insertPhrase(editor, "Tekst koji nije s popisa aplikacije")).toBe(true);
+    expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("unattributed");
+    expect(originOfChange(seen, sourceOfChange(seen, NO_OBSERVATION))).toBe("unknown_input");
+  });
+
+  it("keeps an own phrase, stays open with the new entry, and offers it again after a reopening", () => {
+    const picked: string[] = [];
+    let closed = 0;
+    const show = () => {
+      host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      act(() => { root!.render(h(PhrasesDialog, { onPick: (p) => picked.push(p), onClose: () => { closed++; } })); });
+    };
+    show();
+    const rows = () => [...host!.querySelectorAll<HTMLButtonElement>("[data-own-phrase]")];
+    expect(rows()).toEqual([]);
+    const field = host!.querySelector("input")!;
+    const type = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const save = () => act(() => { [...host!.querySelectorAll("button")].find((b) => b.textContent === t.save)!.click(); });
+    type("  Moja   fraza … ");
+    save();
+    expect(rows().map((b) => b.textContent)).toEqual(["Moja fraza …"]);
+    expect(rows()[0]!.querySelector("svg")).not.toBeNull();
+    expect(field.value).toBe("");
+    expect(closed).toBe(0);
+    save();
+    expect(rows()).toHaveLength(1);
+    act(() => root!.unmount()); host!.remove();
+    show();
+    act(() => { rows()[0]!.click(); });
+    expect(picked).toEqual(["Moja fraza …"]);
+  });
+
+  it("says so when the browser refuses the storage", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => { root!.render(h(PhrasesDialog, { onPick: () => {}, onClose: () => {} })); });
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    const field = host.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Moja fraza");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => { [...host!.querySelectorAll("button")].find((b) => b.textContent === t.save)!.click(); });
+    refuse.mockRestore();
+    expect(host.querySelector("[role=alert]")!.textContent).toContain(t.notKept);
+  });
+
+  it("reads only text from the storage and adds no empty or repeated phrase", () => {
+    expect(parseOwnPhrases(null)).toEqual([]);
+    expect(parseOwnPhrases(["a", 1, " a ", "", "b"])).toEqual(["a", "b"]);
+    const own = ["a"];
+    expect(addOwnPhrase(own, "  ")).toBe(own);
+    expect(addOwnPhrase(own, "a")).toBe(own);
   });
 });
