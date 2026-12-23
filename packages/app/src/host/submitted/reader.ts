@@ -4,7 +4,7 @@
 // our engine, and what belongs to one role only (review, private notes, letter) is given in `parts`, as student.js does it.
 // Every value from the server goes through esc() or textContent, and nothing is kept in globals or in localStorage.
 import { GLYPHS, type Glyph } from "./glyphs";
-import { changed, counted, esc, quoted, shortDate, timeOf, wordDiff, words, type Anchor, type ReaderComment, type ReaderData, type ReaderMark } from "./reader-model";
+import { changed, counted, esc, quoted, shortDate, timeOf, diffMarkup, words, type Anchor, type ReaderComment, type ReaderData, type ReaderMark } from "./reader-model";
 
 export type Mode = "read" | "diff" | "receipt";
 export type Look = { paper: "light" | "dark"; sans: boolean; size: number };
@@ -48,6 +48,8 @@ export type Parts = {
   commentBox: (c: ReaderComment) => string;
   /** Beside "U radu" under a comment. */
   commentTools: (c: ReaderComment) => string;
+  /** Under the text of a comment. */
+  commentNote: (c: ReaderComment) => string;
   panelBody: () => string;
   /** The tabs over the panel; the student's prototype leaves them out while the submission is open. */
   pills: () => string;
@@ -295,7 +297,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     const a = validAnchor(c.anchor) ? c.anchor : null;
     return `<section class="fr-record"><div class="fr-between"><span class="fr-tag">${I(c.resolved ? "CheckCheck" : "MessagesSquare", 15)} ${h(chapterName(c.anchor?.block))}, ${c.resolved ? "riješeno" : "otvoreno"}</span></div>
  ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}<p>${h(c.body)}</p>
- ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}
+ ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}${P.commentNote(c)}
  ${a || P.commentTools(c) ? `<div class="fr-row">${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}${P.commentTools(c)}</div>` : ""}</section>`;
   }
   function remarks() {
@@ -342,8 +344,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
       const was = content(id, from), is = content(id);
       if (!was && !is) return "";
       const pick = is && chapterOf(id) >= 0 ? B("passage:" + id, "Otvori u radu", "ScanText", "fr-endmark") : "";
-      const big = was.length * is.length > 3200000;
-      return `<div class="fr-differ"><p>${big ? "<del>" + h(was) + "</del> <ins>" + h(is) + "</ins>" : wordDiff(was, is)}</p>${pick}</div>`;
+      return `<div class="fr-differ"><p>${diffMarkup(was, is)}</p>${pick}</div>`;
     }).join("");
     const group = data.chapters.map((c, i) => {
       const rows = rowsOf(c.blocks);
@@ -528,7 +529,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
       const n = linked(id).length;
       return `<div class="fr-para${highlight?.block === id ? " targeted" : ""}">${holder(id)}${n ? `<div class="fr-margin">${btn("at:" + id, I("MessageSquareText", 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin is-voice", "Komentari uz odlomak, " + chapterName(id))}</div>` : ""}</div>`;
     },
-    beforeSheet: () => "", endChapter: () => "", chapterTools: () => "", marks: () => [], barTools: () => "", tocTools: () => "", tocFoot: () => "", commentTools: () => "", input: () => {}, receiptCard, commentBox, panelBody, pills, foot: () => "", selectionTools: () => "", atBlock,
+    beforeSheet: () => "", endChapter: () => "", chapterTools: () => "", marks: () => [], barTools: () => "", tocTools: () => "", tocFoot: () => "", commentTools: () => "", commentNote: () => "", input: () => {}, receiptCard, commentBox, panelBody, pills, foot: () => "", selectionTools: () => "", atBlock,
     menuFirst: () => "", menuOptions: () => "", downloadOptions: () => "", perform: () => {},
     ...own?.(kit),
   };
