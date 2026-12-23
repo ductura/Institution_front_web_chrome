@@ -24,6 +24,10 @@ export const editorCommandsHr = {
   // ED-OGL-3 (prototype tools.js moveUp, moveDown, transform): labels as in the sample.
   moveParagraphUp: "Pomakni odlomak gore",
   moveParagraphDown: "Pomakni odlomak dolje",
+  // ED-POB-81: the same four work on whatever block is selected.
+  duplicateBlock: "Dupliciraj odlomak",
+  removeBlock: "Obriši odlomak",
+  blockHint: "ili označenu tablicu, sliku, formulu",
   changeSelection: "Promijeni odabir",
   caseUp: "Promijeni odabir: VELIKA SLOVA",
   caseLow: "Promijeni odabir: mala slova",

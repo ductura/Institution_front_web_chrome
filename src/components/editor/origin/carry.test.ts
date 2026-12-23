@@ -9,6 +9,7 @@ import type { OriginSegment, SegmentKind } from "@/client/origin-segments";
 
 import { V4_CORE_EXTENSIONS } from "../../../../packages/editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
+import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, moveSentenceInEditor } from "../../../../packages/editor-core/src/outline/index";
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
 import { addParagraphVariant, quoteToParagraph, selectionToQuote } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { workPartsMessages } from "../parts/messages.hr";
@@ -264,5 +265,56 @@ describe("ORIG-PREMJESTI-WEB: the editor's own moves, copies and rebuilds", () =
       editor?.destroy();
       editor = null;
     }
+  });
+});
+
+describe("ED-POB-81: what the author moves on the sheet stays the author's text", () => {
+  const parts: [string, SegmentKind][] = [["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]];
+
+  it("a paragraph moved down and up again keeps its kinds", () => {
+    const s = mixed();
+    s.select(3);
+    expect(moveParagraphInEditor(s.e, "down")).toBe(true);
+    expect(s.e.state.doc.child(1).textContent).toBe("Uvod. Tuđemojetuđe");
+    expect(s.kinds()).toEqual(parts);
+    expect(moveParagraphInEditor(s.e, "up")).toBe(true);
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("a chapter moved with its text keeps their kinds", () => {
+    const s = mixed();
+    s.e.view.dispatch(s.e.state.tr.setNodeMarkup(0, s.e.schema.nodes.heading!, { nodeId: A, level: 2 }));
+    s.e.view.dispatch(s.e.state.tr.setNodeMarkup(s.e.state.doc.child(0).nodeSize, s.e.schema.nodes.heading!, { nodeId: B, level: 2 }));
+    s.select(3);
+    expect(moveChapterInEditor(s.e, "down")).toBe(true);
+    expect(s.e.state.doc.child(1).textContent).toBe("Uvod. Tuđemojetuđe");
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("two sentences that change places keep each its own kinds, also with a seed that arrives later", () => {
+    const s = sheet({ [A]: "Prva rečenica. Druga rečenica.", [B]: "Kraj." });
+    s.put(1, "Moja ", "typed");
+    s.select(3);
+    expect(moveSentenceInEditor(s.e, "down")).toBe(true);
+    expect(s.e.state.doc.child(0).textContent).toBe("Druga rečenica. Moja Prva rečenica.");
+    s.tracker.seedWith(new Map([[A, "Prva rečenica. Druga rečenica."]]), [
+      { blockId: A, start: 0, end: 4, kind: "typed" }, { blockId: A, start: 15, end: 20, kind: "pasted_unknown" },
+    ]);
+    expect(s.kinds()).toEqual([["Druga", "pasted_unknown"], ["Moja Prva", "typed"]]);
+  });
+
+  it("a paragraph moved before the seed arrives still takes the seed's kinds", () => {
+    const s = sheet();
+    s.select(3);
+    expect(moveParagraphInEditor(s.e, "down")).toBe(true);
+    s.tracker.seedWith(new Map([[A, "Uvod. "]]), [{ blockId: A, start: 0, end: 4, kind: "typed" }]);
+    expect(s.kinds()).toEqual([["Uvod", "typed"]]);
+  });
+
+  it("a duplicated paragraph copies the kinds of the original", () => {
+    const s = mixed();
+    s.select(3);
+    expect(duplicateBlocksInEditor(s.e)).toBe(true);
+    expect(s.kinds()).toEqual([...parts, ...parts]);
   });
 });
