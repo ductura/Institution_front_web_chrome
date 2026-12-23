@@ -12,8 +12,7 @@ import { RowAction } from "../RowAction";
 import { dateOf, displayName } from "../views";
 import { changeAppointment, readAppointments, type AppointmentAction, type AppointmentOutcome, type AppointmentsRead } from "./appointments";
 import { appointmentMessages as t } from "./messages.hr";
-import type { FoundPerson, SearchCall } from "./people-search";
-import { PersonPicker } from "./PersonPicker";
+import type { FoundPerson } from "./people-search";
 import { PersonSearch } from "./PersonSearch";
 import { labelOf, type Person } from "./PickerParts";
 
@@ -31,7 +30,7 @@ const lineOf = (action: AppointmentAction, name: string, outcome: Exclude<Appoin
 const officeOf = (action: AppointmentAction) => (action === "appointAdmin" ? "admin" : "network_engineer");
 
 /** ARH-D1: who is an administrator or a network engineer of the institution, and the administrator's appointments. */
-export function AppointmentsPanel({ search }: { /** TODO(ugovor): only the tests pass it, see people-search.ts. */ search?: SearchCall }) {
+export function AppointmentsPanel() {
   const stepUp = useStepUp();
   const [state, setState] = useState<{ kind: "loading" } | AppointmentsRead>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -167,7 +166,7 @@ export function AppointmentsPanel({ search }: { /** TODO(ugovor): only the tests
           </>
         )}>
         {step !== null && step.change !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
-          search === undefined ? <PersonPicker {...choice} /> : <PersonSearch call={search} {...choice} />
+          <PersonSearch {...choice} />
         ) : step?.person ? <p>{t.person}: <strong>{labelOf(step.person)}</strong></p> : null}
         <div>
           <div role="status">{working ? <p>{t.working}</p> : null}</div>

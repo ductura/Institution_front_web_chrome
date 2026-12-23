@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// ARH-D1, the search for a person: an invented transport stands in for the route, which is not in the contract yet.
+// ARH-D1, the search for a person: react-dom/client over a stubbed fetch with invented people, answered by the test.
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -9,7 +9,6 @@ import { goToSignIn } from "@/client/api";
 
 import { AppointmentsPanel } from "./AppointmentsPanel";
 import { appointmentMessages as t } from "./messages.hr";
-import type { SearchCall, SearchQuery } from "./people-search";
 
 vi.mock("@/client/api", async (original) => ({ ...(await original<typeof import("@/client/api")>()), goToSignIn: vi.fn() }));
 
@@ -23,18 +22,19 @@ const HOLDER = id(900);
 const found = (n: number, givenName: string, over: Record<string, unknown> = {}) => ({
   personId: id(n), name: { givenName, familyName: "Zamišljena" }, roles: ["teacher"], state: "active", sameName: false, sameNameAndRoles: false, ...over,
 });
-type Reply = Awaited<ReturnType<SearchCall>>;
-const people = (users: unknown[], more = false): Reply => ({ ok: true, status: 200, body: { users, more } });
-const refused = (status: number, retryAfter: string | null = null): Reply => ({ ok: false, status, retryAfter });
+const people = (users: unknown[], more = false) => Response.json({ users, more });
+const CODES: Record<number, string> = { 401: "unauthorized", 403: "forbidden", 429: "too_many_requests", 503: "unavailable" };
+const refused = (status: number, retryAfter: string | null = null) =>
+  Response.json({ error: { code: CODES[status] } }, { status, headers: retryAfter === null ? {} : { "retry-after": retryAfter } });
 
 let root: Root | undefined;
 let host: HTMLElement;
-let asked: { query: SearchQuery; signal: AbortSignal; answer: (reply: Reply) => Promise<void> }[];
+let asked: { query: Record<string, string>; signal: AbortSignal; answer: (reply: Response) => Promise<void> }[];
 let writes: string[];
 let confirmed: boolean;
 
 /** Lets answers through without moving the clock; only the timers are faked. */
-const settle = () => act(async () => { for (let i = 0; i < 5; i += 1) await new Promise((done) => setImmediate(done)); });
+const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((done) => setImmediate(done)); });
 const pass = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); await settle(); };
 
 beforeEach(async () => {
@@ -44,7 +44,12 @@ beforeEach(async () => {
   confirmed = true;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
-    const path = new URL(req.url, "http://localhost").pathname;
+    const { pathname: path, searchParams } = new URL(req.url, "http://localhost");
+    if (path.endsWith("/institution/users/search")) {
+      return new Promise<Response>((resolve) => {
+        asked.push({ query: Object.fromEntries(searchParams), signal: init!.signal!, answer: async (reply) => { resolve(reply); await settle(); } });
+      });
+    }
     if (path.endsWith("/institution/admin/appointments")) {
       return Response.json({ entries: [{ personId: HOLDER, name: { givenName: "Ana", familyName: "Ogledna" }, role: "network_engineer", grantedAt: "2026-12-01T10:00:00.000Z", grantedBy: null }] });
     }
@@ -55,13 +60,10 @@ beforeEach(async () => {
     if (req.method === "POST") { confirmed = true; return new Response(null, { status: 204 }); }
     throw new Error(`unexpected ${path}`);
   });
-  const search: SearchCall = (_id, query, signal) => new Promise((resolve) => {
-    asked.push({ query, signal, answer: async (reply) => { resolve(reply); await settle(); } });
-  });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(AppointmentsPanel, { search })); });
+  await act(async () => { root!.render(createElement(AppointmentsPanel)); });
   await settle();
   await click(t.appointEngineer);
 });

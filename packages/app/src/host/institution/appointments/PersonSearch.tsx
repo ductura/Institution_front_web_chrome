@@ -9,7 +9,7 @@ import styles from "../InstitutionPanels.module.css";
 import { displayName } from "../views";
 import { refusal, type Refused } from "./appointments";
 import { appointmentMessages } from "./messages.hr";
-import { NAME_MAX, searchable, searchPeople, type Found, type FoundPerson, type SearchCall } from "./people-search";
+import { NAME_MAX, searchable, searchPeople, type Found, type FoundPerson } from "./people-search";
 import { BlockedPeople, countByKey, keyOf, labelOf, RefusedRead, rolesText, type Person } from "./PickerParts";
 
 const t = appointmentMessages.picker;
@@ -31,8 +31,7 @@ type View =
  * someone else, sent or not, so a person who cannot be told apart is never offered: an administrator's appointment
  * cannot be revoked here.
  */
-export function PersonSearch({ call, excluded, error, value, confirmCode, onPick }: {
-  call: SearchCall;
+export function PersonSearch({ excluded, error, value, confirmCode, onPick }: {
   excluded: (user: Pick<FoundPerson, "personId" | "roles">) => boolean;
   error?: string;
   value: string;
@@ -60,7 +59,7 @@ export function PersonSearch({ call, excluded, error, value, confirmCode, onPick
     const mine = new AbortController();
     current.current = mine;
     setView({ kind: "loading" });
-    const read = await searchPeople(call, name, of === "teacher" ? "teacher" : null, mine.signal);
+    const read = await searchPeople(name, of === "teacher" ? "teacher" : null, mine.signal);
     if (mine.signal.aborted) return;
     if (read.kind === "ok") return setView({ kind: "ready", found: read.value });
     if (read.kind === "signedOut") return goToSignIn(window.location.pathname);

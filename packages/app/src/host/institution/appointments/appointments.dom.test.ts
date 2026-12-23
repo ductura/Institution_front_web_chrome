@@ -31,8 +31,8 @@ const ENTRIES = { entries: [
   { personId: ENGINEER, name: ivo, role: "network_engineer", grantedAt: AT, grantedBy: { personId: ADMIN, name: ana } },
   { personId: TEACHER, name: eva, role: "teacher", grantedAt: AT, grantedBy: null },
 ] };
-const person = (personId: string, name: typeof ana | null, roles: string[]) => ({ personId, name, roles, state: "active", lastSignInAt: null });
-const USERS = { users: [person(TEACHER, eva, ["teacher"]), person(ENGINEER, ivo, ["teacher"])], page: 1, total: 2 };
+const person = (personId: string, name: typeof ana, roles: string[]) => ({ personId, name, roles, state: "active", sameName: false, sameNameAndRoles: false });
+const USERS = { users: [person(TEACHER, eva, ["teacher"]), person(ENGINEER, ivo, ["teacher"])], more: false };
 const factor = (over: Record<string, unknown> = {}) => ({ required: true, totp: "active", webauthn: false, confirmed: false, recoveryCodesLeft: 5, locked: false, ...over });
 
 let root: Root | undefined;
@@ -77,6 +77,16 @@ const dialog = () => host.querySelector("dialog[open]")!;
 const text = () => host.textContent ?? "";
 const personSelect = () => [...dialog().querySelectorAll("select")][1]!;
 const choose = (id: string) => act(async () => { personSelect().value = id; personSelect().dispatchEvent(new Event("change", { bubbles: true })); });
+/** Types a name and waits out the pause in typing, so the search is sent and answered. */
+const find = async (name = "osoba") => {
+  const field = dialog().querySelector<HTMLInputElement>("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, name);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { await new Promise((done) => setTimeout(done, 320)); });
+  await settle();
+};
 const violations = async () => (await axe.run(host, { rules: { "color-contrast": { enabled: false } } })).violations;
 /** The code dialog is the one with a form; the appointment dialog under it has none. */
 const enterCode = async () => {
@@ -112,6 +122,7 @@ describe("administrators and network engineers", () => {
       await click(t[action], dialog());
       expect(dialog().textContent).toContain(t.picker.required);
       expect(writes).toEqual([]);
+      await find();
       await choose(TEACHER);
       expect(writes).toEqual([]);
       await click(t[action], dialog());
@@ -122,23 +133,26 @@ describe("administrators and network engineers", () => {
   it("does not offer a person who already holds the office", async () => {
     await mount();
     await click(t.appointEngineer);
+    await find();
     expect([...personSelect().options].map((o) => o.value)).toEqual(expect.arrayContaining([TEACHER]));
     expect([...personSelect().options].map((o) => o.value)).not.toContain(ENGINEER);
   });
 
   it("shows the roles beside the name, in the list and in what was done", async () => {
-    await mount((path) => (path.endsWith("/users") ? Response.json({ users: [person(TEACHER, eva, ["teacher"]), person(OTHER, eva, ["student", "teacher"])], page: 1, total: 2 }) : undefined));
+    await mount((path) => (path.endsWith("/users/search") ? Response.json({ users: [person(TEACHER, eva, ["teacher"]), person(OTHER, eva, ["student", "teacher"])], more: false }) : undefined));
     await click(t.appointEngineer);
+    await find();
     const labels = [...personSelect().options].map((o) => o.textContent);
     expect(labels).toEqual(expect.arrayContaining([expect.stringMatching(/^Eva Zamišljena \(nastavnik\)$/u), expect.stringMatching(/^Eva Zamišljena \(.+, .+\)$/u)]));
     expect(dialog().textContent).not.toContain(t.picker.blocked);
   });
 
   it("shows people who cannot be told apart, with the reason, but does not let them be chosen", async () => {
-    await mount((path) => (path.endsWith("/users")
-      ? Response.json({ users: [person(TEACHER, eva, ["teacher"]), person(OTHER, eva, ["teacher"]), person(NAMELESS, null, ["teacher"]), person(ADMIN, ana, ["teacher"])], page: 1, total: 4 })
+    await mount((path) => (path.endsWith("/users/search")
+      ? Response.json({ users: [person(TEACHER, eva, ["teacher"]), person(OTHER, eva, ["teacher"]), person(NAMELESS, { givenName: " ", familyName: " " }, ["teacher"]), person(ADMIN, ana, ["teacher"])], more: false })
       : undefined));
     await click(t.appointEngineer);
+    await find();
     expect([...personSelect().options].map((o) => o.value).filter((value) => value !== "")).toEqual([ADMIN]);
     const shown = [...dialog().querySelectorAll("li")].map((li) => li.textContent);
     expect(shown).toHaveLength(2);
@@ -152,104 +166,61 @@ describe("administrators and network engineers", () => {
 
   const offered = () => [...personSelect().options].map((o) => o.value).filter((value) => value !== "");
   const idOf = (n: number) => `66666666-6666-4666-8666-${String(n).padStart(12, "0")}`;
-  const crowd = Array.from({ length: 99 }, (_, n) => person(idOf(n), { givenName: "Osoba", familyName: `Broj${n}` }, ["teacher"]));
-  const firstPage = [person(TEACHER, eva, ["teacher"]), ...crowd];
 
-  it("offers nobody until the last page is read, and then finds the same name on it", async () => {
+  it("offers nobody until the answer is here, and then finds the same name in it", async () => {
     let answer: (response: Response) => void = () => undefined;
-    await mount((path, _method, query) => {
-      if (!path.endsWith("/users")) return undefined;
-      return query.get("page") === "1" ? Response.json({ users: firstPage, page: 1, total: 102 }) : new Promise((done) => { answer = done; });
-    });
+    await mount((path) => (path.endsWith("/users/search") ? new Promise((done) => { answer = done; }) : undefined));
     await click(t.appointAdmin);
+    await find();
     expect(offered()).toEqual([]);
-    expect(dialog().textContent).toContain(t.picker.progress.replace("{loaded}", "100").replace("{total}", "102"));
+    expect(dialog().textContent).toContain(t.picker.searching);
     expect(dialog().textContent).not.toContain(t.picker.none);
     expect(await violations()).toEqual([]);
-    await act(async () => { answer(Response.json({ users: [person(OTHER, eva, ["teacher"]), person(idOf(99), ana, ["teacher"])], page: 2, total: 102 })); });
+    const crowd = Array.from({ length: 98 }, (_, n) => person(idOf(n), { givenName: "Osoba", familyName: `Broj${n}` }, ["teacher"]));
+    await act(async () => { answer(Response.json({ users: [person(TEACHER, eva, ["teacher"]), ...crowd, person(OTHER, eva, ["teacher"])], more: false })); });
     await settle();
-    expect(offered()).toHaveLength(100);
-    expect(offered()).toContain(idOf(99));
+    expect(offered()).toHaveLength(98);
+    expect(offered()).toContain(idOf(97));
     expect(offered()).not.toContain(TEACHER);
     expect(offered()).not.toContain(OTHER);
     expect(dialog().textContent).toContain(t.picker.reason.twin);
   });
 
-  it("says that there are too many requests, keeps the read pages and offers no one until the rest is read", async () => {
-    let limited = true;
-    const pages: string[] = [];
-    await mount((path, _method, query) => {
-      if (!path.endsWith("/users")) return undefined;
-      const page = query.get("page") ?? "1";
-      pages.push(page);
-      if (page === "1") return Response.json({ users: Array.from({ length: 100 }, (_, i) => person(`00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, { givenName: `Osoba${i}`, familyName: "Primjer" }, ["teacher"])), page: 1, total: 101 });
-      return limited ? Response.json({ error: { code: "too_many_requests" } }, { status: 429 }) : Response.json({ users: [person(TEACHER, eva, ["teacher"])], page: 2, total: 101 });
-    });
-    await click(t.appointEngineer);
-    expect(dialog().querySelector('[role="alert"]')!.textContent).toBe(t.picker.tooMany);
-    expect(personSelect().options).toHaveLength(1);
-    limited = false;
-    await click(t.retry, dialog());
-    expect(personSelect().options).toHaveLength(102);
-    expect(pages).toEqual(["1", "2", "2"]);
-  });
-
-  it("offers nobody after a failed page, and the next try goes on from it", async () => {
-    const pages: string[] = [];
-    let down = true;
-    await mount((path, _method, query) => {
-      if (!path.endsWith("/users")) return undefined;
-      pages.push(query.get("page")!);
-      if (query.get("page") === "1") return Response.json({ users: firstPage, page: 1, total: 101 });
-      return down ? new Response(null, { status: 503 }) : Response.json({ users: [person(OTHER, eva, ["teacher"])], page: 2, total: 101 });
-    });
-    await click(t.appointAdmin);
-    expect(offered()).toEqual([]);
-    expect(dialog().textContent).toContain(t.picker.unavailable);
-    down = false;
-    await click(t.retry, dialog());
-    expect(pages).toEqual(["1", "2", "2"]);
-    expect(offered()).toHaveLength(99);
-    expect(offered()).not.toContain(TEACHER);
-  });
-
   it.each([
-    ["the total changes between two pages", [person(OTHER, ana, ["teacher"])], 102],
-    ["fewer people came than the total says", [person(TEACHER, eva, ["teacher"])], 101],
-  ])("reads from the start again when %s", async (_case, second, total) => {
-    const pages: string[] = [];
-    await mount((path, _method, query) => {
-      if (!path.endsWith("/users")) return undefined;
-      pages.push(query.get("page")!);
-      if (query.get("page") === "1") return Response.json({ users: firstPage, page: 1, total: 101 });
-      return Response.json(pages.length === 2 ? { users: second, page: 2, total } : { users: [person(OTHER, ana, ["teacher"])], page: 2, total: 101 });
-    });
+    ["the server is down", () => new Response(null, { status: 503 })],
+    ["the same person comes twice", () => Response.json({ users: [person(OTHER, ana, ["teacher"]), person(OTHER, ana, ["teacher"])], more: false })],
+    ["more people are announced but nobody is sent", () => Response.json({ users: [], more: true })],
+  ])("offers nobody when %s, and the next try asks again", async (_case, broken) => {
+    let asked = 0;
+    await mount((path) => (path.endsWith("/users/search") && ++asked === 1 ? broken() : undefined));
     await click(t.appointAdmin);
+    await find();
     expect(offered()).toEqual([]);
-    expect(dialog().textContent).toContain(t.picker.unavailable);
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toBe(t.picker.searchFailed);
+    expect(asked).toBe(1);
     await click(t.retry, dialog());
-    expect(pages).toEqual(["1", "2", "1", "2"]);
-    expect(offered()).toHaveLength(101);
+    expect(asked).toBe(2);
+    expect(offered()).toEqual([TEACHER, ENGINEER]);
   });
 
   it("counts many people who cannot be told apart and lists them once the search is narrower", async () => {
     const pairs = Array.from({ length: 12 }, (_, n) => person(idOf(n), { givenName: "Osoba", familyName: `Par${"abcdef"[n % 6]}` }, ["teacher"]));
-    await mount((path) => (path.endsWith("/users") ? Response.json({ users: pairs, page: 1, total: 12 }) : undefined));
+    let narrow = false;
+    await mount((path) => (path.endsWith("/users/search") ? Response.json({ users: narrow ? pairs.filter((one) => one.name.familyName === "Para") : pairs, more: false }) : undefined));
     await click(t.appointAdmin);
+    await find();
     expect(dialog().textContent).toContain(t.picker.blockedMany.replace("{count}", "12"));
     expect(dialog().querySelectorAll("li")).toHaveLength(0);
-    const search = dialog().querySelector<HTMLInputElement>("input")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "para");
-      search.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    narrow = true;
+    await find("para");
     expect(dialog().querySelectorAll("li")).toHaveLength(1);
     expect(offered()).toEqual([]);
   });
 
   it("sends a signed-out read of people to the sign-in", async () => {
-    await mount((path) => (path.endsWith("/users") ? new Response(null, { status: 401 }) : undefined));
+    await mount((path) => (path.endsWith("/users/search") ? new Response(null, { status: 401 }) : undefined));
     await click(t.appointEngineer);
+    await find();
     expect(goToSignIn).toHaveBeenCalledTimes(1);
   });
 
@@ -258,9 +229,10 @@ describe("administrators and network engineers", () => {
     const writes = await mount((path) => {
       if (path.endsWith("/totp/verify")) { confirmed = true; return new Response(null, { status: 204 }); }
       if (path.endsWith("/auth/second-factor")) return Response.json(factor({ confirmed }));
-      return path.endsWith("/users") && !confirmed ? new Response(null, { status: 403 }) : undefined;
+      return path.endsWith("/users/search") && !confirmed ? new Response(null, { status: 403 }) : undefined;
     });
     await click(t.appointEngineer);
+    await find();
     expect(dialog().textContent).toContain(t.refused.code);
     await click(t.byCode, dialog());
     await enterCode();
