@@ -1,6 +1,8 @@
 // ED-SKICA-WEB-LOKALNO: "Novi rad" opens a blank skica at its own address, and the text is still there after a reload
 // and from the home page. Local only: the browser's own IndexedDB, no request carries the text. Invented person.
 import { expect, test } from "./fixtures/test";
+import { settle } from "./a11y/check";
+import { cssTies } from "./css/pravila";
 import { me } from "./fixtures/me";
 import { skicaText as t } from "../src/host/student/skica/messages.hr";
 
@@ -50,4 +52,18 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await page.goto("/aplikacija/");
   await expect(page.getByText("Bilješke za esej")).toBeVisible();
   expect(sent).toEqual([]);
+});
+
+test("the skica in the editor's frame: one CSS rule per property and no sideways scroll, on a computer and a phone", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
+  }));
+  await page.goto("/aplikacija/student/skica/nova");
+  await expect(page.getByRole("textbox", { name: t.textLabel })).toBeVisible();
+  for (const size of [{ width: 1250, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await settle(page);
+    expect.soft(await page.evaluate(cssTies), `${size.width} px`).toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${size.width} px`).toBeLessThanOrEqual(0);
+  }
 });
