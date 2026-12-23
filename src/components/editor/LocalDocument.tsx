@@ -37,6 +37,7 @@
  *   cookie, stops for good and clears the sheet (src/client/session-marks.ts).
  */
 
+import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
@@ -593,7 +594,7 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source, composition.composed(seen), pace.impossible);
+      originsRef.current?.note(all, source, undoDepth(editor.state), composition.composed(seen), pace.impossible);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };

@@ -26,6 +26,8 @@ import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } f
 import { aiTransferOfTransaction, isDictation, isFindReplaceTransaction, isStoredLoad } from "@/editor";
 import { movedTextOf } from "@/editor/moved-text";
 
+import { EarlierSheets, returnedFrom } from "./undone-text";
+
 /**
  * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
  * fix, an imported file...), with the kind their text takes (null: none). Kept by the transaction's identity in this
@@ -155,6 +157,9 @@ type Range = { readonly from: number; readonly to: number; readonly kind: Segmen
 /** A carry as the seed replays it: `[from, to)` after `step` mapped steps is `[at, ...)` after `after` steps. */
 type SeedCarry = { readonly step: number; readonly after: number; readonly from: number; readonly to: number; readonly at: number };
 
+/** The sheet as it was before a change: its document, its ranges and the steps of the mapping since the load. */
+type Earlier = { readonly doc: PmNode; readonly ranges: readonly Range[]; readonly step: number | null };
+
 /** A range of a stored revision in code points, to be placed on the loaded sheet. */
 type Seed = { readonly blocks: ReadonlyMap<string, string>; readonly segments: readonly OriginSegment[] };
 
@@ -275,6 +280,9 @@ export class OriginTracker {
   /** The last change and the ranges before it: a move the editor makes in two transactions reads them (`movedTextOf`). */
   private last: { readonly tr: Transaction; readonly ranges: readonly Range[]; readonly step: number | null } | null = null;
 
+  /** Where an undo or a redo lands: what it brings back takes the kinds it had there. */
+  private readonly earlier = new EarlierSheets<Earlier>();
+
   /**
    * The ranges the server keeps for the revision the sheet was loaded at,
    * with the text of that revision's blocks. They are placed on the loaded
@@ -295,8 +303,12 @@ export class OriginTracker {
     if (this.seed === null) this.sinceLoad = null;
   }
 
-  /** One editor change: every transaction of it, in order, with the kind of its source. */
-  apply(transactions: readonly Transaction[], kind: SegmentKind | null): void {
+  /**
+   * One editor change: every transaction of it, in order, with the kind of its source. `undoDepth`: the number of
+   * events in the editor's history after it. Text that undo or redo brings back keeps the kinds it had; what cannot
+   * be found on the earlier sheet is unknown_input, never without a kind.
+   */
+  apply(transactions: readonly Transaction[], kind: SegmentKind | null, undoDepth: number): void {
     const changing = transactions.filter((tr) => tr.docChanged);
     const first = changing[0];
     if (first === undefined) return;
@@ -308,8 +320,21 @@ export class OriginTracker {
       this.ranges = [];
       this.sinceLoad = null;
       this.seedCarries = [];
+      this.earlier.clear();
     }
+    this.earlier.leave({ doc: first.before, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null }, undoDepth, changing.some(isHistoryTransaction));
     for (const tr of changing) {
+      const inserted: { from: number; to: number }[] = [];
+      tr.mapping.maps.forEach((map, index) => {
+        const rest = tr.mapping.slice(index + 1);
+        map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+          if (newEnd <= newStart) return;
+          const from = rest.map(newStart, 1);
+          const to = rest.map(newEnd, -1);
+          if (to > from) inserted.push({ from, to });
+        });
+      });
+      if (isHistoryTransaction(tr)) { this.bringBack(tr, inserted); continue; }
       const byEditor = movedTextOf(tr);
       // A move in two transactions takes its text from the document of the cut, if that was the change just before.
       const cut = byEditor?.cut && this.last?.tr === byEditor.cut ? this.last : null;
@@ -322,16 +347,6 @@ export class OriginTracker {
       // The kinds a carry takes along are read before the ranges move on.
       const taken = moved.map((carry) => ({ carry, same: sameText(source, tr.doc, carry), pieces: piecesOf(cut?.ranges ?? this.ranges, carry) }));
       this.last = { tr, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null };
-      const inserted: { from: number; to: number }[] = [];
-      tr.mapping.maps.forEach((map, index) => {
-        const rest = tr.mapping.slice(index + 1);
-        map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
-          if (newEnd <= newStart) return;
-          const from = rest.map(newStart, 1);
-          const to = rest.map(newEnd, -1);
-          if (to > from) inserted.push({ from, to });
-        });
-      });
       this.sinceLoad?.appendMapping(tr.mapping);
       this.ranges = mapRanges(this.ranges, tr.mapping);
       for (const { from, to } of inserted) this.ranges = paint(this.ranges, from, to, own);
@@ -349,6 +364,22 @@ export class OriginTracker {
       if (restored !== undefined) this.ranges = restoredRanges(this.ranges, tr.doc, inserted, restored);
     }
     this.doc = changing[changing.length - 1]!.doc;
+  }
+
+  /** An undo or a redo: what it put in takes the kinds of the sheet it landed on. */
+  private bringBack(tr: Transaction, inserted: readonly { from: number; to: number }[]): void {
+    const from = this.earlier.landed();
+    const found = from === null ? [] : returnedFrom(from.doc, tr.doc, inserted);
+    this.last = { tr, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null };
+    this.sinceLoad?.appendMapping(tr.mapping);
+    this.ranges = mapRanges(this.ranges, tr.mapping);
+    inserted.forEach((span, index) => {
+      const carry = found[index] ?? null;
+      this.ranges = paint(this.ranges, span.from, span.to, carry === null ? "unknown_input" : null);
+      if (from === null || carry === null) return;
+      for (const piece of piecesOf(from.ranges, carry)) this.ranges = paint(this.ranges, piece.from, piece.to, piece.kind);
+      if (from.step !== null && this.sinceLoad !== null) this.seedCarries.push({ step: from.step, after: this.sinceLoad.maps.length, ...carry });
+    });
   }
 
   /** The ranges now, kept as they are for a revision confirmed now. */
@@ -379,24 +410,22 @@ export class OriginTracker {
       const end = positionIn(block, segment.end);
       if (start !== null && end !== null && end > start) seeded.push({ from: start, to: end, kind: segment.kind });
     }
-    // The seed is mapped step by step, and at every carry its kinds are copied along with the text.
+    // The seed is mapped step by step, and at every carry its kinds are copied along with the text. A carry may take
+    // from a sheet long gone (an undo), so the seed is kept as it was at every step a carry takes from.
+    const due = this.seedCarries.filter((carry) => carry.after <= steps);
+    const sources = new Set(due.map((carry) => carry.step));
+    const seededAt = new Map<number, Range[]>();
     let at = 0;
-    const advance = (until: number): void => {
-      const mapping = sinceLoad.slice(at, until);
-      seeded = mapRanges(seeded, mapping);
-      at = until;
-    };
-    for (let i = 0; i < this.seedCarries.length;) {
-      const { step, after } = this.seedCarries[i]!;
-      if (after > steps) break;
-      advance(step);
-      // The carries of one change are read together, before any of its steps moves the ranges.
-      const copies: Range[] = [];
-      for (; this.seedCarries[i]?.step === step; i += 1) copies.push(...piecesOf(seeded, this.seedCarries[i]!));
-      advance(after);
-      seeded.push(...copies);
+    for (const point of [...new Set([...sources, ...due.map((carry) => carry.after), steps])].sort((a, b) => a - b)) {
+      seeded = mapRanges(seeded, sinceLoad.slice(at, point));
+      at = point;
+      for (const carry of due) {
+        if (carry.after !== point) continue;
+        const copies = piecesOf(seededAt.get(carry.step) ?? [], carry);
+        seeded = [...paint(seeded, carry.at, carry.at + carry.to - carry.from, null), ...copies];
+      }
+      if (sources.has(point)) seededAt.set(point, seeded);
     }
-    advance(steps);
     let out = [...ranges];
     for (const range of seeded) out = under(out, range.from, range.to, range.kind);
     return out;
