@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { DucturaMark } from "@ductura/ui";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
@@ -19,7 +20,7 @@ import type { TextAnchor } from "@/domain/collaboration";
 import { useNarrow } from "../work/review/CardTable";
 import type { Context } from "../work/review/model";
 import type { OutlineEntry } from "./outline-model";
-import { isSubmitted, type Facts } from "./model";
+import { handInOf, isSubmitted, type Facts } from "./model";
 import { workFrameMessages as t } from "./messages.hr";
 import { Icon } from "./StudioIcons";
 import { TeacherReadAloud } from "./TeacherReadAloud";
@@ -79,7 +80,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const paper = useSheetTheme();
   const typography = useReviewTypography();
   const submitted = isSubmitted(facts);
-  const receipt = submitted ? facts.receipt : null;
+  const receipt = submitted ? handInOf(facts) : null;
   const studioAvailable = studioEdition !== null && (readable ||
     (emptyDraft && studioEdition === "live" && facts.state === "nije_predano" && !facts.receipt));
   // The reader can open a live draft while a receipt for an earlier submission still exists.
@@ -304,7 +305,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             <button className={s.version} aria-haspopup={receipt ? "dialog" : undefined} onClick={() => receipt ? setDialog("versions") : reveal("facts")}>
               <i />{receipt ? "Verzija " + (separate ? studioEdition : receipt.version) : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
               {receipt && <small>{separate ? "Potvrda V" + receipt.version : studioEdition === "live" && readable
-                ? "Otvoren nacrt" : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
+                ? "Otvoren nacrt" : receipt.submittedAt === null ? HIDDEN_TIME : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
             </button>
             <div className={s.spacer} />
             {submitted && <a className={s.prior} aria-label="Usporedi s ranijom verzijom" href={workHref + "/usporedba"}>

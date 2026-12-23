@@ -1,5 +1,6 @@
 // N-06 "Rad" (WEB-2150, PARITET N-06 br. 10): interface text exactly as in the prototype
 // (Ductura_nastavnik.html, screen "rad") and INVENTAR-nastavnik. Dorada (dd-h) is another task.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { pluralHr } from "../../../../../../src/lib/i18n/hr";
 import { groupHr } from "../../../../../../src/lib/i18n/length-line";
 
@@ -32,11 +33,14 @@ export const workFrameMessages = {
   seqLabel: "Slijed rada",
   seqEmpty: "Još ništa nije poslano na pregled ni predano.",
   seqSubmitted: (when: string, version: number): string => `Predano ${when}, verzija ${version}`,
+  seqWithheld: (version: number): string => `Predano, ${HIDDEN_TIME}, verzija ${version}`,
   seqRevision: (due: string): string => `Zatražena dorada, rok ${due}`,
   seqRevisionNoDue: "Zatražena dorada, bez roka",
   submitted: (when: string, due: string, late: boolean, version: number, gaps: boolean): string =>
     `Predano ${when}${late ? `, nakon roka (rok ${due})` : `, rok ${due}`}, verzija ${version}, ${gaps ? "zapis ima praznine" : "zapis je cjelovit"}`,
   submittedBare: (late: boolean): string => `Predano${late ? ", nakon roka" : ""}, vrijeme, rok i verzija nisu dostupni`,
+  submittedWithheld: (late: boolean, version: number, record: "continuous" | "with_gaps" | null): string =>
+    `Predano${late ? ", nakon roka" : ""}, ${HIDDEN_TIME}, verzija ${version}${record === null ? "" : record === "with_gaps" ? ", zapis ima praznine" : ", zapis je cjelovit"}`,
   live: "U pisanju, prikaz se osvježava dok student piše",
   lastChange: (when: string): string => `, zadnja promjena ${when}`,
   dueLine: (due: string): string => `, rok ${due}`,

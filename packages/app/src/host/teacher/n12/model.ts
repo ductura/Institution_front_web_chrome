@@ -1,7 +1,8 @@
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { zagrebLocalMinute } from "../../../../../../src/lib/i18n/zagreb";
 import { n12Messages as t } from "./messages.hr";
 
-export type VersionLike = { revision: number; kind?: string; savedMinute: string };
+export type VersionLike = { revision: number; kind?: string; savedMinute: string | null };
 export type FormFields = { heldOn: string; revision: string; topic: string; agreement: string };
 export type FormCheck =
   | { ok: true; value: { heldOn: string; revision: number; topic: string; agreement: string } }
@@ -25,8 +26,8 @@ export function versionOptions(versions: readonly VersionLike[], formatTime: (is
   const options = new Map<number, string>();
   for (const version of versions) {
     if (options.has(version.revision)) continue;
-    const label = version.kind === "submission" ? t.submittedVersion : t.savedVersion;
-    options.set(version.revision, label.replace("{version}", revisionLabel(version.revision)).replace("{date}", formatTime(version.savedMinute)));
+    const label = version.savedMinute === null ? t.untimedVersion : version.kind === "submission" ? t.submittedVersion : t.savedVersion;
+    options.set(version.revision, label.replace("{version}", revisionLabel(version.revision)).replace("{date}", version.savedMinute === null ? HIDDEN_TIME : formatTime(version.savedMinute)));
   }
   return Array.from(options, ([revision, label]) => ({ value: String(revision), label }));
 }

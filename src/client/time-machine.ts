@@ -12,9 +12,13 @@
  * Both reads go through createApi with the generated contract (Faza 3, WEB-2007).
  */
 import { createApi } from "./api";
+import { askWorkVersions } from "./work-versions";
 
-/** `name`: the student's own name of a saved point (a checkpoint only), 1 to 80 characters. */
-export type TimeMachineVersion = { kind: "checkpoint" | "submission"; revision: number; savedMinute: string; name?: string; restoredFromRevision?: number };
+/**
+ * `savedMinute`: null for a submission while names are hidden from the teacher; a student always gets the time.
+ * `name`: the student's own name of a saved point (a checkpoint only), 1 to 80 characters.
+ */
+export type TimeMachineVersion = { kind: "checkpoint" | "submission"; revision: number; savedMinute: string | null; name?: string; restoredFromRevision?: number };
 export type TimeMachineBlock = { kind: "paragraph" | "bulletItem" | "quote" | "heading"; level?: number; change: "unchanged" | "removed" | "added"; text: string };
 export type VersionsResult = { kind: "ready"; versions: TimeMachineVersion[]; more?: true } | { kind: "signedOut" | "unavailable" };
 export type VersionResult = { kind: "ready"; revision: number; document: string } | { kind: "signedOut" | "notFound" | "unavailable" };
@@ -22,7 +26,7 @@ export type CompareResult = { kind: "ready"; blocks: TimeMachineBlock[] } | { ki
 
 export async function readTimeMachineVersions(documentId: string, api = createApi()): Promise<VersionsResult> {
   try {
-    const result = await api("work.versions.get", { params: { documentId }, query: {}, body: undefined });
+    const result = await askWorkVersions(api, documentId);
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
     if (result.body.versions.some((v) => "restoredFromRevision" in v &&
         (typeof v.restoredFromRevision !== "number" || !Number.isSafeInteger(v.restoredFromRevision) ||
@@ -42,6 +46,18 @@ export async function readTimeMachineVersions(documentId: string, api = createAp
   } catch {
     return { kind: "unavailable" };
   }
+}
+
+/** The student's own versions: a time is never withheld from the author, so a missing one is not a readable answer. */
+export async function readOwnVersions(documentId: string, api = createApi()) {
+  const read = await readTimeMachineVersions(documentId, api);
+  if (read.kind !== "ready") return read;
+  const versions: (TimeMachineVersion & { savedMinute: string })[] = [];
+  for (const version of read.versions) {
+    if (version.savedMinute === null) return { kind: "unavailable" as const };
+    versions.push({ ...version, savedMinute: version.savedMinute });
+  }
+  return { ...read, versions };
 }
 
 /**

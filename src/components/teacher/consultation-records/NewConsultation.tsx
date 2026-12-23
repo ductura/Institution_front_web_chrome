@@ -1,3 +1,4 @@
+import { HIDDEN_TIME } from "../../../client/hidden-time";
 import { Button, Select, TextArea, TextField } from "@ductura/ui";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -14,9 +15,9 @@ function versionOptions(versions: VersionsPage["versions"]) {
   const options = new Map<number, string>();
   for (const version of versions) {
     if (options.has(version.revision)) continue;
-    const label = version.kind === "submission" ? t.submittedVersion : t.savedVersion;
+    const label = version.savedMinute === null ? t.untimedVersion : version.kind === "submission" ? t.submittedVersion : t.savedVersion;
     options.set(version.revision, label.replace("{version}", revisionLabel(version.revision))
-      .replace("{date}", formatDateTimeHr(version.savedMinute)));
+      .replace("{date}", version.savedMinute === null ? HIDDEN_TIME : formatDateTimeHr(version.savedMinute)));
   }
   return Array.from(options, ([revision, label]) => ({ value: String(revision), label }));
 }

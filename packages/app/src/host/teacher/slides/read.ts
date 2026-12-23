@@ -7,7 +7,7 @@ import { parseRevisionDocument, type ReadRevision } from "./model.ts";
 
 type Call = ReturnType<typeof createApi>;
 
-export type Revision = { readonly revision: number; readonly kind: "checkpoint" | "submission"; readonly savedMinute: string };
+export type Revision = { readonly revision: number; readonly kind: "checkpoint" | "submission"; readonly savedMinute: string | null };
 
 export type SlidesRevisions =
   | { readonly kind: "slides"; readonly revisions: readonly Revision[]; readonly more: boolean }

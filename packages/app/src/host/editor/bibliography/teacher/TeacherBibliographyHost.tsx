@@ -8,6 +8,7 @@
 // source, mandatory literature, request or withdraw a proof, read the proofs and
 // the review mark, all through the SRV-1605 routes (guidance.ts). A collaborator
 // only reads.
+import { HIDDEN_TIME } from "../../../../../../../src/client/hidden-time";
 import { Button, Card, DataTable, Details, Dialog, SourceForm, Tag, TextArea, TextField, type DataTableColumn, type SourceDraft } from "@ductura/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -170,7 +171,7 @@ export function LiteratureView({ state, role, submitted, seen, overview, message
 
   return (
     <div className={styles.root}>
-      {state.kind === "ready" ? <p className={styles.muted}>{t.basis(hrDay(state.savedMinute))}</p> : <p role="status" className={styles.muted}>{t.noVersion}</p>}
+      {state.kind === "ready" ? <p className={styles.muted}>{t.basis(state.savedMinute === null ? HIDDEN_TIME : hrDay(state.savedMinute))}</p> : <p role="status" className={styles.muted}>{t.noVersion}</p>}
       {!teacher && <p className={styles.muted}>{t.readOnly}</p>}
       {teacher && submitted && <p className={styles.muted}>{t.submitted}</p>}
       {message && !overview && <p role="status">{message}</p>}

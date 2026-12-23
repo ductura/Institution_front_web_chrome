@@ -18,7 +18,7 @@ export async function latestExportVersion(documentId: string, title: string): Pr
   if (result.kind !== "ready") return "unavailable";
   const latest = result.versions[0];
   if (!latest) return null;
-  if (!Number.isFinite(Date.parse(latest.savedMinute))) return "unavailable";
+  if (latest.savedMinute !== null && !Number.isFinite(Date.parse(latest.savedMinute))) return "unavailable";
   return { documentId, title, versionId: String(latest.revision), savedAt: latest.savedMinute };
 }
 

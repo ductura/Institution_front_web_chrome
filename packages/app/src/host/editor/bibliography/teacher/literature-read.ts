@@ -6,20 +6,21 @@
  * contract, so they are not read here.
  */
 import { createApi } from "../../../../../../../src/client/api.ts";
+import { askWorkVersions } from "../../../../../../../src/client/work-versions.ts";
 
 import { literatureOf, type Literature } from "./literature-model";
 
 type Call = ReturnType<typeof createApi>;
 
 export type LiteratureRead =
-  | { kind: "ready"; revision: number; savedMinute: string; literature: Literature }
+  | { kind: "ready"; revision: number; savedMinute: string | null; literature: Literature }
   | { kind: "noVersion" }
   | { kind: "signedOut" }
   | { kind: "unavailable" };
 
 export async function readWorkLiterature(documentId: string, call: Call = createApi()): Promise<LiteratureRead> {
   try {
-    const list = await call("work.versions.get", { params: { documentId }, query: {}, body: undefined });
+    const list = await askWorkVersions(call, documentId);
     if (!list.ok) return { kind: list.status === 401 ? "signedOut" : "unavailable" };
     const newest = [...list.body.versions].sort((a, b) => b.revision - a.revision)[0];
     if (!newest) return { kind: "noVersion" };

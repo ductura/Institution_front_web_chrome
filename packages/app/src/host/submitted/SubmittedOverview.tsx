@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import type { ProcessSummaryV1 } from "@/client/process-summary";
 import { workFrameMessages as t } from "../teacher/n06/messages.hr";
 import { Icon } from "../teacher/n06/StudioIcons";
@@ -13,7 +14,8 @@ import replay from "./replay.module.css";
 
 type Props = {
   revision: number;
-  submittedAt: string;
+  /** null while the server withholds the time. */
+  submittedAt: string | null;
   sessions?: ProcessSummaryV1["sessions"]["items"];
   replayHref: string;
   role: "student" | "teacher";
@@ -31,6 +33,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
   const picker = useRef<HTMLSelectElement>(null);
   // A document-level summary can already include work from the next round.
   const rows = useMemo(() => {
+    if (submittedAt === null) return [];
     const cutoff = Date.parse(submittedAt);
     if (!sessions?.every(item => Date.parse(item.to) <= cutoff)) return [];
     return sessionRows(sessions, []);
@@ -87,7 +90,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
           }
         }}>
         <div><strong className={replay.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
-          <time dateTime={submittedAt}>{region.dateTime(submittedAt)}</time>
+          {submittedAt === null ? <span>{HIDDEN_TIME}</span> : <time dateTime={submittedAt}>{region.dateTime(submittedAt)}</time>}
         </div>
         {role === "student" ? <>
           <div className={s.actions}>

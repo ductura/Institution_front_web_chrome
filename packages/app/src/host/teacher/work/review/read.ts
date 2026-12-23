@@ -1,6 +1,6 @@
 // The reads of "Pregled rada" (WEB-NUZ-PG). Only operations of the contract extract, through createApi:
 //   teacher.work.get (+ teacher.submission-receipt.get)  the work, its student and state (readFrame of N-06)
-//   teacher.submission-receipt-second.get                only for a submitted work without a readable receipt: is it withheld
+//   teacher.submission-receipt-second.get                only after a 503 of the first receipt route: is it withheld (readFrame)
 //   teacher.courses.get                                  course name, assignment title, kind of work and deadline (PG-1)
 //   teacher.assignment-grade.get                         eligible, or 409 practice_assignment (PG-10)
 //   projection.process-summary.post / …-details.post     record state, sessions, pastes, transfers from the Asistent (PG-4)
@@ -11,8 +11,6 @@
 import { createApi, type ApiOptions } from "../../../../../../../src/client/api";
 import { fetchProcessSummary } from "../../../../../../../src/client/process-summary";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
-import { readTeacherReceiptOrWithheld } from "../../../../../../../src/client/teacher-reads";
-import { isSubmitted, type Facts } from "../../n06/model";
 import { readFrame, type FrameRead } from "../../n06/read";
 import type { SummaryDetails, ThresholdRow } from "../../n10/model";
 import { readOriginThresholds, readSummaryDetails } from "../../n10/port";
@@ -55,33 +53,15 @@ export async function readGrade(assignmentId: string, options?: ApiOptions): Pro
   }
 }
 
-/** True only when the server says that the receipt of this submitted work is withheld; any other answer is false. */
-async function readWithheld(facts: Facts, documentId: string, options?: ApiOptions): Promise<boolean> {
-  if (!isSubmitted(facts) || facts.receipt !== null) return false;
-  try {
-    const call = createApi(options);
-    // The frame does not carry the student, so the work is asked for it again.
-    const work = await call("teacher.work.get", { params: { documentId }, ...none });
-    if (!work.ok || work.body.documentId !== documentId || work.body.assignmentId !== facts.assignmentId) return false;
-    const { assignmentId, studentId } = work.body;
-    const read = await readTeacherReceiptOrWithheld(
-      (id) => call(id === "teacher.submission-receipt-second.get" ? id : "teacher.submission-receipt.get", { params: { assignmentId, studentId }, ...none }),
-      assignmentId, studentId,
-    );
-    return read.kind === "zadrzano";
-  } catch {
-    return false;
-  }
-}
-
 export async function readHeader(documentId: string, options?: ApiOptions): Promise<HeaderRead> {
   const frame: FrameRead = await readFrame(documentId, options);
   if (frame.kind !== "ready") return frame;
-  const [context, grade, withheld] = await Promise.all([
+  const [context, grade] = await Promise.all([
     readContext(frame.facts.assignmentId, options),
     readGrade(frame.facts.assignmentId, options),
-    readWithheld(frame.facts, documentId, options),
   ]);
+  // Withheld with a finished record; while the record is still being written the header stays as it was.
+  const withheld = typeof frame.facts.withheld?.record === "string";
   return { kind: "ready", header: { facts: frame.facts, context, grade, ...(withheld ? { withheld } : {}) } };
 }
 

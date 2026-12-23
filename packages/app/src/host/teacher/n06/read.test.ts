@@ -61,3 +61,30 @@ it("does not mistake a missing revision deadline for a missing work", async () =
   expect(await readFrame(DOCUMENT, server(() => json(404, {})).options))
     .toMatchObject({ kind: "ready", facts: { revisionDue: null } });
 });
+
+describe("ARH-S8c: the receipt is held back while the names are hidden", () => {
+  const RECEIPT = `/api/v1/teacher/assignments/${WORK.assignmentId}/students/${WORK.studentId}/submission`;
+  const read = async (second: () => Response) => {
+    const sent: string[] = [];
+    const result = await readFrame(DOCUMENT, { baseUrl: ORIGIN, fetchImpl: async (input) => {
+      const path = new URL(String(input)).pathname;
+      sent.push(path);
+      if (path === `/api/v1/teacher/works/${DOCUMENT}`) return json(200, { ...WORK, studentName: null, state: "predano" });
+      if (path === `${RECEIPT}-v2`) return second();
+      return json(503, { error: "x", code: "unavailable", messageKey: "errors.x", status: 503, requestId: "00000000-0000-4000-8000-000000000000" });
+    } }, false);
+    return { result, sent };
+  };
+  it("asks the second route after a 503 and keeps the version without a time", async () => {
+    const { result, sent } = await read(() => json(200, { state: "zadrzano", revision: 3, assignmentVersion: 1, evidenceRecord: "with_gaps" }));
+    expect(sent.slice(1)).toEqual([RECEIPT, `${RECEIPT}-v2`]);
+    expect(result).toMatchObject({ kind: "ready", facts: { receipt: null, withheld: { version: 3, record: "with_gaps" } } });
+    expect(await read(() => json(200, { state: "zadrzano_ceka", revision: 2 })))
+      .toMatchObject({ result: { facts: { receipt: null, withheld: { version: 2, record: null } } } });
+  });
+  it("claims nothing withheld when the second route does not answer", async () => {
+    const { result } = await read(() => json(404, { error: "x", code: "not_found", messageKey: "errors.x", status: 404, requestId: "00000000-0000-4000-8000-000000000000" }));
+    expect(result).toMatchObject({ kind: "ready", facts: { receipt: null } });
+    expect(result.kind === "ready" && result.facts.withheld).toBeUndefined();
+  });
+});

@@ -109,8 +109,8 @@ export function versionText(document: string): VersionText {
 }
 
 /** Newest first, one entry per revision; a submission stays one when a point of the same revision is listed too. */
-export function orderVersions(versions: readonly Version[]): readonly Version[] {
-  const byRevision = new Map<number, Version>();
+export function orderVersions<T extends Pick<Version, "kind" | "revision">>(versions: readonly T[]): readonly T[] {
+  const byRevision = new Map<number, T>();
   for (const v of versions) {
     if (v.kind === "submission" || byRevision.get(v.revision)?.kind !== "submission") byRevision.set(v.revision, v);
   }
