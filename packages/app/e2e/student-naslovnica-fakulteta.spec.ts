@@ -1,6 +1,7 @@
-// FAK-20: with "Prikaz A4 s naslovnicom" the title page of the work follows the faculty's template and is already filled in.
+// FAK-20, FAK-21: a work opens with its title page, which follows the faculty's template and is already filled in.
 // Invented assignment, invented people, invented server.
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { me } from "./fixtures/me";
@@ -17,8 +18,7 @@ const FACULTIES = [
   { unit: "ffos", profile: "ffos-diplomski", template: "ffos-graduate", last: "Osijek, 2099." },
 ] as const;
 
-for (const { unit, profile, template, last } of FACULTIES) test(`FAK-20: the title page of ${unit} follows its own template with the data of the assignment`, async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
+async function openWork(page: Page, { profile, template }: { profile: string; template: string }) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "f".repeat(64) }),
   }));
@@ -44,7 +44,10 @@ for (const { unit, profile, template, last } of FACULTIES) test(`FAK-20: the tit
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+}
 
+for (const { unit, last, ...faculty } of FACULTIES) test(`FAK-20: the title page of ${unit} follows its own template with the data of the assignment`, async ({ page }) => {
+  await openWork(page, faculty);
   const cover = page.locator("[data-faculty-cover]");
   await expect(cover).toBeVisible();
   const lines = await cover.locator("[data-role]").allTextContents();
@@ -57,4 +60,16 @@ for (const { unit, profile, template, last } of FACULTIES) test(`FAK-20: the tit
   await expect(page.locator("[data-paged-cover]")).not.toContainText("Podaci za naslovnicu");
   const results = await new AxeBuilder({ page }).include("[data-paged-cover]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("FAK-21: a phone opens the readable sheet without the title page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWork(page, FACULTIES[1]);
+  await expect(page.locator("[data-paged-cover]")).toHaveCount(0);
+});
+
+for (const [choice, name] of [["0", "one piece"], ["2", "the plain sheet"]] as const) test(`FAK-21: the person's own choice of ${name} stays`, async ({ page }) => {
+  await page.addInitScript((value) => localStorage.setItem("ductura:editor:paged", value), choice);
+  await openWork(page, FACULTIES[1]);
+  await expect(page.locator("[data-paged-cover]")).toHaveCount(0);
 });

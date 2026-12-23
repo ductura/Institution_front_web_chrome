@@ -211,6 +211,7 @@ test("paper, header, toolbar and dock follow the sample across draft breakpoints
 
 // The wide-paper rule must not reach semantic children of the manuscript.
 test("continuous draft hyphenation is limited to top-level text on screen", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
   await page.setViewportSize({ width: 1440, height: 900 });
   const doc = structuredClone(FIXTURE_V4);
   const words = "intercommunication characteristics institutionalization counterrevolutionary internationalization";

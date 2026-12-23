@@ -2,6 +2,7 @@
 // measured in the browser from the faculty's page format (font, size, spacing, margins). The cut falls
 // between blocks, a heading stays with the text after it. Only a view: the document does not change and
 // the exact break comes from the export. The choice is the person's, kept in this browser.
+import { BREAKPOINTS } from "@/components/editor/layout/layout-settings";
 import { PAGE_WIDTH_CM, textHeightCm, type PageFormat } from "@/components/editor/pages/page-format";
 
 const KEY = "ductura:editor:paged";
@@ -153,11 +154,19 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   return { breaks, pages: breaks.length + 1, ...(layout && { endFill: fill(), introPage }) };
 }
 
-/** Start with the sample manuscript. Preserve explicit A4, continuous and manuscript choices. */
 export type PageView = "continuous" | "paper" | "a4";
+
+/** FAK-21: a work opens as pages with its title page; a phone, which draws no title page, opens the readable sheet. */
+export const defaultPageView = (viewportWidth: number): PageView => reflowsOnPhone(viewportWidth) ? "paper" : "a4";
+
+/** Phones keep the readable text size and page separators, without a scaled-down institutional cover. */
+export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
+
+/** The person's own choice always holds; without one, the default for this window. */
 export function readPageView(): PageView {
   let stored: string | null = null;
   try { stored = window.localStorage.getItem(KEY); } catch { /* use the default */ }
+  if (stored === null) return defaultPageView(window.innerWidth);
   return stored === "0" ? "continuous" : stored === "1" ? "a4" : "paper";
 }
 

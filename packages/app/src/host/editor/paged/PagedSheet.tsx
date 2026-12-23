@@ -13,13 +13,12 @@ import { FacultyCoverPage } from "./FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
-import { BREAKPOINTS } from "@/components/editor/layout/layout-settings";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
-import { geometryOf, pageBreaks, type PageView } from "./paged";
+import { geometryOf, pageBreaks, reflowsOnPhone, type PageView } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
@@ -55,11 +54,6 @@ export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: Cover
   // general placeholder rather than an invented name; the kind reads "Seminarski rad" until the work says otherwise.
   return buildCover(kept, { ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
 }
-
-/**
- * Phones keep the readable text size and page separators, without a scaled-down institutional cover.
- */
-export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
 
 /** Hiding the A4 cover on a phone does not remove it from the faculty's numbering. */
 export function sheetLabels(mode: PageView, format: PageFormat, pages: number, intro: number | undefined, contents: boolean) {
