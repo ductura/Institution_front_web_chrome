@@ -48,6 +48,7 @@ import {
   type MarkV4,
   type NodeId,
 } from "../document/document";
+import { writeBetweenBlocks } from "./block-gap";
 import { createTableView } from "./table-view";
 import { pastedTables } from "./paste-tables";
 import { wordPaste } from "./word-paste";
@@ -501,6 +502,10 @@ function insertBlockAtom(commands: Editor["commands"], type: BlockAtomType, fiel
  */
 export const BlockAtomCommands = Extension.create({
   name: "blockAtomCommands",
+
+  addProseMirrorPlugins() {
+    return [writeBetweenBlocks()];
+  },
 
   addCommands() {
     return {
