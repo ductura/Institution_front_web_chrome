@@ -173,6 +173,17 @@ test("discovery finds states nobody listed and is stable", async () => {
   assert.ok(a.pokrivenost.ispitano >= 5 && a.pokrivenost.stanja >= 3 && a.pokrivenost.tipke.includes("Control+k"), JSON.stringify(a.pokrivenost));
 });
 
+test("a browser that dies in the middle leaves neither a difference nor a gap", async () => {
+  const krhki = await pokreniPreglednik();
+  let palo = false;
+  const pad = setTimeout(() => { palo = true; krhki.close(); }, 5000);
+  try {
+    const r = await prema((t) => t, { sirine: [1050, 400], teme: ["light"], istrazi: true }, PONASANJE, { preglednik: krhki });
+    assert.ok(palo, "usporedba je završila prije pada");
+    assert.deepEqual([r.redci, r.nedosegnuto], [[], []]);
+  } finally { clearTimeout(pad); await krhki.close(); }
+});
+
 test("discovery catches a removed handler, a broken Esc, a wrong focus, a changed toast and a changed script animation", async () => {
   jedan(await istrazeno(zamijeni('q("#obrisi").onclick', "q('#obrisi').onfoo")), /ponašanje button#obrisi.*klik: mijenja zaslon → ne mijenja ništa/);
   ima(await istrazeno(zamijeni('e.key==="Escape"', 'e.key==="Esc"')), /ponašanje .*Esc.*: mijenja zaslon → ne mijenja ništa/);

@@ -1,6 +1,6 @@
 // Sam nalazi kontrole uzora i na obje strane izvodi istu radnju: prelazak mišem, klik, upis, tipke, Tab, označavanje,
 // klizanje i promjenu širine. Svako novo stanje daje nove kontrole, dok ima neispitanih ili do granice.
-import { Nedosegnuto } from "./par.mjs";
+import { Nedosegnuto, preglednikPao } from "./par.mjs";
 import { precaci } from "./stablo.mjs";
 
 const STRELICE = new Set(["tab", "menuitem", "menuitemradio", "menuitemcheckbox", "option", "radio", "treeitem", "slider"]);
@@ -206,19 +206,22 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
   };
   /** Pad jednog zadatka ne prekida ostale, ali se uvijek bilježi. */
   const odradi = async (zadaci) => {
-    const red = [...zadaci];
+    const red = zadaci.map((z) => ({ ...z, pokusaj: 0 }));
     await Promise.all(Array.from({ length: Math.min(radnika, red.length) }, () => mjesto(async () => {
       const r = new Radnik(otvori, prijavi, p);
       try {
         while (red.length > 0) {
-          const { stanje, posao, k } = red.shift();
+          const zadatak = red.shift();
+          const { stanje, posao, k } = zadatak;
           try { await r.vrati(stanje); await posao(r); } catch (e) {
             await r.zatvori().catch(() => {});
+            // Zadatak koji je prekinuo pad preglednika radi se još jednom; drugi pad ostaje zapisan kao neizmjeren.
+            if (preglednikPao(e) && zadatak.pokusaj++ < 1) { red.push(zadatak); continue; }
             p.nedosegnuto.add(`${stanje.ime ? `${stanje.ime} › ` : ""}${k ? `${k.opis}: ` : ""}${String(e.message).split("\n")[0].slice(0, 200)}`);
             if (k) p.preskoci(k, "radnja nije uspjela");
           }
         }
-      } finally { await r.zatvori(); }
+      } finally { await r.zatvori().catch(() => {}); }
     })));
   };
 
@@ -293,8 +296,8 @@ export async function ponovi({ otvori, prijavi, stanja, p }) {
         await par.korak(["tipka", "Escape"]);
         await par.snimi(true);
         if (par.a.ponasanje !== osnovno[0] || par.b.ponasanje !== osnovno[1]) gdjeSam = null;
-      } catch (e) { gdjeSam = null; if (!(e instanceof Nedosegnuto)) throw e; p.nedosegnuto.add(`${s.ime}: ${e.message}`); }
+      } catch (e) { gdjeSam = null; if (preglednikPao(e)) throw e; if (!(e instanceof Nedosegnuto)) throw e; p.nedosegnuto.add(`${s.ime}: ${e.message}`); }
     }
-  } finally { await par?.zatvori(); }
+  } finally { await par?.zatvori().catch(() => {}); }
   return nema;
 }

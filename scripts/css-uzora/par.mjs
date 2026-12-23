@@ -5,6 +5,9 @@ import { opis, ostaciUzora, usporediPokrenute, usporediStabla, uzrociStila } fro
 /** Stanje do kojeg se nije došlo: nije razlika, ali ni dokaz jednakosti. */
 export class Nedosegnuto extends Error {}
 
+/** Pad preglednika ili stranice: nije razlika ni svojstvo stranice, pa se isti posao smije ponoviti. */
+export const preglednikPao = (e) => /has been closed|page crashed|target crashed|browser has disconnected/i.test(String(e?.message));
+
 const poruka = (e) => String(e.message ?? e).split("\n")[0].slice(0, 160);
 const zastoj = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -24,7 +27,7 @@ export class Par {
     ]);
     const pao = ishodi.findIndex((i) => i.status === "rejected");
     if (pao >= 0) {
-      for (const i of ishodi) if (i.status === "fulfilled") await i.value.zatvori();
+      for (const i of ishodi) if (i.status === "fulfilled") await i.value.zatvori().catch(() => {});
       throw new Nedosegnuto(`${pao === 0 ? "uzor" : "naš zaslon"} se nije otvorio: ${poruka(ishodi[pao].reason)}`);
     }
     [p.A, p.B] = ishodi.map((i) => i.value);
@@ -41,6 +44,8 @@ export class Par {
     this.zbroj.koraka++;
     const [a, b] = await Promise.allSettled([this.A.korak(naUzoru), this.B.korak(kodNas)]);
     if (a.status === "rejected") throw new Nedosegnuto(`korak ${naUzoru[0]} na uzoru: ${poruka(a.reason)}`);
+    // Pad preglednika kod nas nije ponašanje našeg zaslona.
+    if (b.status === "rejected" && preglednikPao(b.reason)) throw b.reason;
     return b.status === "rejected" ? poruka(b.reason) : null;
   }
 

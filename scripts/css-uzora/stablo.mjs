@@ -136,12 +136,15 @@ export function usporediPokrenute(uzor, nas, par) {
   return razlike;
 }
 
+/** Imena tipki koja preglednik doista šalje; ostale riječi uz `k ===` ili `case` su podaci stranice. */
+const TIPKA = /^(.|Escape|Enter|Tab|Space|Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down)|Delete|Backspace|Insert|F([1-9]|1[0-2])|Key[A-Z]|Digit\d)$/u;
+
 /** Tipke koje skripte izrijekom spominju (e.key === "…"), da se isprobaju prečaci. */
 export function precaci(izvori) {
   const nadjene = new Set();
-  for (const t of izvori) for (const m of t.matchAll(/\b(?:key|k|code)(?:\.toLowerCase\(\))?\s*===?\s*(["'])([^"'\\]{1,12})\1/g)) if (/^.$|^[A-Z][A-Za-z]+\d*$/.test(m[2])) nadjene.add(m[2]);
+  for (const t of izvori) for (const m of t.matchAll(/\b(?:key|k|code)(?:\.toLowerCase\(\))?\s*===?\s*(["'])([^"'\\]{1,12})\1/g)) if (TIPKA.test(m[2])) nadjene.add(m[2]);
   // ['ArrowRight','ArrowLeft'].includes(e.key) i case 'Escape':
-  for (const t of izvori) for (const m of t.matchAll(/\[([^\]]{3,120})\]\.includes\((?:\w+\.)?(?:key|k|code)\b|\bcase\s*(["'][^"'\\]{1,12}["'])\s*:/g)) for (const k of (m[1] ?? m[2]).matchAll(/["']([^"'\\]{1,12})["']/g)) if (m[1] || /^(Escape|Enter|Tab|Arrow\w+|Home|End|Page\w+|Delete|Backspace)$/.test(k[1])) nadjene.add(k[1]);
+  for (const t of izvori) for (const m of t.matchAll(/\[([^\]]{3,120})\]\.includes\((?:\w+\.)?(?:key|k|code)\b|\bcase\s*(["'][^"'\\]{1,12}["'])\s*:/g)) for (const k of (m[1] ?? m[2]).matchAll(/["']([^"'\\]{1,12})["']/g)) if (TIPKA.test(k[1]) && (m[1] || k[1].length > 1)) nadjene.add(k[1]);
   return [...nadjene].sort();
 }
 

@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 
 import { GRANICE, Pokrivenost, istrazi, ponovi } from "./istrazi.mjs";
 import { Mapa, ispis, ocisti, porijeklo, sha, verzija } from "./izvjestaj.mjs";
-import { Nedosegnuto, Par } from "./par.mjs";
+import { Nedosegnuto, Par, preglednikPao } from "./par.mjs";
 import { Zbirka, primijeniOdstupanja, usporediAnimacije } from "./stablo.mjs";
 import { REPO, Strana, pripremiAdresu } from "./strana.mjs";
 
@@ -93,7 +93,9 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const puni = !o.istrazi ? [] : temeljito ? uvjeti : [uvjeti[0], o.sirine.length > 1 ? uvjeti.find((u) => u.sirina === o.sirine.at(-1) && u.tema === o.teme.at(-1)) : null].filter(Boolean);
   const pokrivenosti = [];
 
-  const zadanaStanja = (u) => [{ ime: "početno", koraci: [] }, ...o.stanja].filter((s) => !s.sirine || s.sirine.includes(u.sirina)).map((stanje) => async () => {
+  /** Još jedan pokušaj samo kad je pao preglednik; `zadnji` kaže da poslije njega više nema novog. */
+  const uporno = async (posao) => { try { return await posao(false); } catch (e) { if (!preglednikPao(e)) throw e; return posao(true); } };
+  const zadanaStanja = (u) => [{ ime: "početno", koraci: [] }, ...o.stanja].filter((s) => !s.sirine || s.sirine.includes(u.sirina)).map((stanje) => async (zadnji) => {
     let par = null;
     try {
       par = await otvori(u);
@@ -117,10 +119,11 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
       }
       javi(`${ime(u)}, ${stanje.ime}: ${razlika === 0 ? "bez razlika" : `${razlika} razlika`}`);
     } catch (e) {
+      if (preglednikPao(e) && !zadnji) throw e;
       if (!(e instanceof Nedosegnuto) && !/closed|smiruje|Timeout/i.test(e.message)) throw e;
       nije(`${stanje.ime}: ${e.message.split("\n")[0]}`, ime(u));
       javi(`${ime(u)}, ${stanje.ime}: nije dosegnuto`);
-    } finally { await par?.zatvori(); }
+    } finally { await par?.zatvori().catch(() => {}); }
   });
 
   if (!o.probniPodaci) { if (o.probniPodaci !== false) nije("probni podaci uzora: opis nema polje probniPodaci", "sve"); } else {
@@ -133,7 +136,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   }
 
   await Promise.all([
-    ...uvjeti.flatMap(zadanaStanja).map(mjesto),
+    ...uvjeti.flatMap(zadanaStanja).map((posao) => mjesto(() => uporno(posao))),
     ...puni.map(async (u) => {
       const p = new Pokrivenost();
       pokrivenosti.push(p);
@@ -150,8 +153,13 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const nemaIh = [];
   await Promise.all(uvjeti.filter((u) => !puni.includes(u)).map((u) => mjesto(async () => {
     if (stanja.length === 0) return;
-    const p = new Pokrivenost();
-    const nema = await ponovi({ otvori: () => otvori(u), prijavi: prijavi(u), stanja, p });
+    let p = null;
+    let nema = 0;
+    try { nema = await uporno(() => { p = new Pokrivenost(); return ponovi({ otvori: () => otvori(u), prijavi: prijavi(u), stanja, p }); }); } catch (e) {
+      if (!preglednikPao(e)) throw e;
+      nije("ponavljanje nađenih stanja: preglednik je dvaput pao", ime(u));
+      return;
+    }
     for (const x of p.nedosegnuto) nije(x, ime(u));
     if (nema > 0) nemaIh.push(`${ime(u)} ${nema}`);
     javi(`${ime(u)}: ponovljeno ${stanja.length - nema} od ${stanja.length} stanja${nema > 0 ? `; ${nema} na ovoj širini nema` : ""}`);
@@ -193,7 +201,27 @@ export function izborPreglednika(ime, { zadani, playwrightov, postoji }) {
   return ime === "chromium" ? ["chrome", "msedge"].map((channel) => ({ channel, ...args })) : [];
 }
 
-export async function pokreniPreglednik(ime = "chromium") {
+/** Preglednik koji se nakon pada pokrene iznova, najviše `najvise` puta. Ostali kod od njega traži samo ovih pet radnji. */
+export function otporan(prvi, pokreniNovi, najvise = 3) {
+  let sada = Promise.resolve(prvi);
+  let puta = 0;
+  const uzmi = async () => {
+    const moj = sada;
+    const b = await moj;
+    if (b.isConnected() || (moj === sada && puta >= najvise)) return b;
+    // Više stranica primijeti isti pad; iznova ga pokreće samo prva.
+    if (moj === sada) { puta++; sada = pokreniNovi(); }
+    return sada;
+  };
+  return {
+    newContext: async (o) => (await uzmi()).newContext(o), newPage: async () => (await uzmi()).newPage(),
+    browserType: () => prvi.browserType(), version: () => prvi.version(), close: async () => (await sada).close(),
+  };
+}
+
+export async function pokreniPreglednik(ime = "chromium") { return otporan(await pokreni(ime), () => pokreni(ime)); }
+
+async function pokreni(ime) {
   const playwright = createRequire(join(REPO, "package.json"))("@playwright/test");
   const vrsta = playwright[ime];
   for (const opcije of izborPreglednika(ime, { zadani: process.env.UZOR_PREGLEDNIK, playwrightov: vrsta?.executablePath() ?? "", postoji: existsSync })) {
@@ -261,6 +289,8 @@ async function naredba(ulaz) {
   if (greske.length > 0) { for (const g of greske) console.error(`usporedba: ${g}`); return 2; }
   const opisi = z.svi ? nadjiOpise(REPO) : [resolve(putanje[0])];
   if (opisi.length === 0) { console.log("usporedba: u repou nema nijednog *.usporedba.json, pa ništa nije uspoređeno"); return skupniIzlaz([]); }
+  // Prekinuta usporedba ne smije ispisati nalaz: Playwright na SIGTERM samo zatvori preglednik, a ostatak bi nastavio.
+  process.once("SIGTERM", () => process.exit(143));
   const poslova = z.poslova ? Number(z.poslova) : zadaniBroj();
   const preglednik = await pokreniPreglednik(z.preglednik);
   try {

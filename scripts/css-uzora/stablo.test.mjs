@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
 import { ocisti, zakljucak } from "./izvjestaj.mjs";
-import { izborPreglednika, nadjiOpise, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
+import { izborPreglednika, nadjiOpise, otporan, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
 
 let broj = 0;
 const e = (tekst, dodatno = {}) => ({ broj: `0:${broj++}`, oznaka: "li", id: "", klase: [], tekst, ime: "", atributi: {}, pomak: "0 0", kutija: [0, 0, 10, 10], sazetak: "s", odstupanja: [], djeca: [], potpis: tekst, ...dodatno });
@@ -65,6 +65,25 @@ test("an agreed deviation needs a selector match, and used ones are remembered",
 test("shortcut keys are read from the scripts", () => {
   assert.deepEqual(precaci([`if(e.key==='Escape')x();if(k.toLowerCase()==="f")y();if(e.key===' ')z();if(key==="nesto drugo")n()`]), [" ", "Escape", "f"]);
   assert.deepEqual(precaci([`if(['ArrowRight','ArrowLeft'].includes(e.key))a();switch(x){case 'Escape':b();case 'nesto':c()}`]), ["ArrowLeft", "ArrowRight", "Escape"]);
+});
+
+test("words of the page's own code are not keys", () => {
+  assert.deepEqual(precaci([`if(k==='Values'||k==='cell')a();if(['en','hr','evidence'].includes(k))b();if(['a','Delete'].includes(e.key))c();if(e.code==='KeyB')d()`]), ["Delete", "KeyB", "a"]);
+});
+
+test("a browser that dies is started again, once for all who notice, and only a few times", async () => {
+  let n = 0;
+  const novi = () => { const b = { ziv: true, isConnected: () => b.ziv, newContext: async () => b.broj, broj: n++, close: async () => {} }; return b; };
+  const pokrenuti = [novi()];
+  const p = otporan(pokrenuti[0], async () => { pokrenuti.push(novi()); return pokrenuti.at(-1); }, 2);
+  assert.equal(await p.newContext(), 0);
+  pokrenuti[0].ziv = false;
+  assert.deepEqual(await Promise.all([p.newContext(), p.newContext(), p.newContext()]), [1, 1, 1]);
+  for (const b of pokrenuti) b.ziv = false;
+  assert.equal(await p.newContext(), 2);
+  pokrenuti[2].ziv = false;
+  await p.newContext();
+  assert.equal(pokrenuti.length, 3);
 });
 
 test("demo data is found as whole words, once, at the closest element", () => {
