@@ -8,7 +8,7 @@
 
 /* The sliding pill (Daniel 4 Dec 2026), as the SegmentedControl's pad: once placed it draws the open tab's pill
    and moves to the next on the move curve; reduced motion makes it jump. */
-.list { position: relative; isolation: isolate; }
+.list { isolation: isolate; }
 .pad {
   position: absolute; z-index: -1; top: 0; left: 0; width: var(--pad-w, 0); height: var(--pad-h, 0);
   transform: translate(var(--pad-x, 0), var(--pad-y, 0)); border-radius: 999px;

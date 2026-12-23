@@ -121,6 +121,15 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
     title?.setAttribute("tabindex", "-1");
     title?.focus();
   });
+  // What is said about a row stands under its form, so in the last rows it would stay below the edge of the window.
+  // Runs after the focus is put back, and not when the reader has gone on to something else.
+  useEffect(() => {
+    if (busy || note === null || note.at === null) return;
+    const row = rowsOnPage().find((r) => r.dataset.entry === note.at);
+    const now = document.activeElement;
+    if (now !== null && now !== document.body && !row?.contains(now)) return;
+    row?.querySelector('[data-testid="banka-poruka"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [note, busy]);
   /** The row that takes the place of one that goes: the next shown one, else the one before it. */
   const neighbour = (id: string, still: (id: string) => boolean = () => true): string | null => {
     const ids = rowsOnPage().map((r) => r.dataset.entry ?? "");

@@ -8,6 +8,7 @@
 import { useState } from "react";
 
 import { Button, Details, Dialog, Select, TextArea, TextField } from "@ductura/ui";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 import { observationsOf, ROLE_KEYS, roleOf, isRole, type AdviceInput } from "./advice";
 import { norm, ownAndSub } from "./blocks";
@@ -99,10 +100,10 @@ export function ChapterHelp(props: ChapterHelpProps) {
         </Details>
       )}
 
-      <Dialog open={review} title={t.review.title} onClose={() => setReview(false)} actions={(
+      <Dialog sheet open={review} title={t.review.title} onClose={() => setReview(false)} actions={props.onMarkDone && (
         <>
-          <Button tone="quiet" onClick={() => setReview(false)}>{props.onMarkDone ? t.review.later : t.review.close}</Button>
-          {props.onMarkDone && <Button onClick={() => { props.onMarkDone?.(); setReview(false); }}>{t.review.markDone}</Button>}
+          <Button tone="quiet" onClick={() => setReview(false)}>{t.review.later}</Button>
+          <Button onClick={() => { props.onMarkDone?.(); setReview(false); }}>{t.review.markDone}</Button>
         </>
       )}>
         <p>{t.review.heading(chapter.number, chapter.title, agg.words, agg.cites, t.roles[role])}</p>
@@ -113,13 +114,13 @@ export function ChapterHelp(props: ChapterHelpProps) {
         <p className={styles.muted}>{t.review.footer}</p>
       </Dialog>
 
-      <Dialog open={dialog === "plan"} title={t.chapter.planDialog} onClose={close} actions={(
+      <Dialog sheet initialFocus={firstField} open={dialog === "plan"} title={t.chapter.planDialog} onClose={close} actions={(
         <><Button tone="quiet" onClick={close}>{t.chapter.cancel}</Button><Button onClick={() => { props.onPlan(draft); close(); }}>{t.chapter.planSave}</Button></>
       )}>
         <TextArea label={t.chapter.planHint} rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} />
       </Dialog>
 
-      <Dialog open={dialog === "task"} title={t.chapter.taskDialog} onClose={close} actions={(
+      <Dialog sheet initialFocus={firstField} open={dialog === "task"} title={t.chapter.taskDialog} onClose={close} actions={(
         <><Button tone="quiet" onClick={close}>{t.chapter.cancel}</Button><Button disabled={draft.trim() === ""} onClick={() => { props.onTodoAdd(draft); close(); }}>{t.chapter.taskSave}</Button></>
       )}>
         <TextField label={t.chapter.taskLabel} placeholder={t.chapter.taskPlaceholder} value={draft} onChange={(e) => setDraft(e.target.value)} />

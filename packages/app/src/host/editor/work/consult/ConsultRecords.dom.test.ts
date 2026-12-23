@@ -56,7 +56,7 @@ describe("ConsultRecords answer", () => {
     await click(button("Potvrđujem"));
     expect(client.answerConsultationRecord).toHaveBeenCalledWith("izmisljeni-rad-0001", row().id, { state: "confirmed" });
     expect(button("Potvrđujem")).toBeUndefined();
-    expect(host.textContent).toContain("Potvrdili ste zapis");
+    expect(host.textContent).toMatch(/Potvrdili ste zapis, .*[^.]\.(?!\.)/u);
   });
 
   it("asks for the objection text, requires it, then sends it", async () => {
@@ -82,7 +82,7 @@ describe("ConsultRecords answer", () => {
     await click(button("Potvrđujem"));
     expect(client.readConsultationList).toHaveBeenCalledTimes(2);
     expect(button("Potvrđujem")).toBeUndefined();
-    expect(host.textContent).toContain("Potvrdili ste zapis");
+    expect(host.textContent).toMatch(/Potvrdili ste zapis, .*[^.]\.(?!\.)/u);
   });
 
   it("hides the buttons on 404 or 403", async () => {

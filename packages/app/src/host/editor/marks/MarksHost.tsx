@@ -131,7 +131,7 @@ function HoleNoteFields({ initial, keepable, onSave }: { initial: HoleNote; keep
   return (
     <div className={styles.note}>
       <label htmlFor={`${id}-what`}>{t.actions.noteWhat}</label>
-      <textarea id={`${id}-what`} rows={2} value={note} placeholder={t.actions.noteWhatHint} maxLength={500}
+      <textarea id={`${id}-what`} rows={4} value={note} placeholder={t.actions.noteWhatHint} maxLength={500}
         onChange={(e) => { setNote(e.currentTarget.value); setState("idle"); }} />
       <label htmlFor={`${id}-where`}>{t.actions.noteWhere}</label>
       <input id={`${id}-where`} value={link} placeholder={t.actions.noteWhereHint} maxLength={500}
@@ -522,8 +522,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           setLinkEdit(null);
           return true;
         }} /> : null}
-      <Dialog open={legend} title={t.legend.title} onClose={() => setLegend(false)}
-        actions={<Button onClick={() => setLegend(false)}>{t.close}</Button>}>
+      <Dialog sheet open={legend} title={t.legend.title} onClose={() => setLegend(false)}>
         <p>{t.legend.intro}</p>
         {t.legend.groups.map((g) => (
           <section key={g.name}>

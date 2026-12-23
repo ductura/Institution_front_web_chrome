@@ -236,9 +236,8 @@ ul.facts li.factWhole { grid-template-columns: minmax(0, 1fr); padding-inline-st
 
 .check input {
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 3px;
+  --check-size: 20px;
+  --check-top: 3px;
   accent-color: var(--accent);
 }
 

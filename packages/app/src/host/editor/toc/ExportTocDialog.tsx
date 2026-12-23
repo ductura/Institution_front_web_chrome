@@ -6,8 +6,10 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
-import { OglEmpty, OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { OglEmpty, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 
+import { OglGlyph } from "../ogl-naredbe-b/OglRow";
+import views from "../ogl-naredbe-b/OglViews.module.css";
 import { tocHr as t } from "./messages.hr";
 import { useTocExportRequest } from "./toc-export-request";
 
@@ -32,8 +34,9 @@ function ExportTocBody({ editor, onClose }: { editor: TocEditor; onClose: () => 
       {toc.entries.length === 0
         ? <OglEmpty>{t.sheetEmpty}</OglEmpty>
         : toc.entries.map((entry) => (
-            <OglEntry key={entry.key} icon="ArrowRight" title={exportTocLine(entry.number, entry.title)}
-              onClick={() => { onClose(); goToHeading(editor, entry.key); }} />
+            <button key={entry.key} type="button" className={views.row} onClick={() => { onClose(); goToHeading(editor, entry.key); }}>
+              <OglGlyph name="ArrowRight" size={17} /><span>{exportTocLine(entry.number, entry.title)}</span>
+            </button>
           ))}
     </OglModal>
   );

@@ -4,7 +4,7 @@
 .summary { margin: 0; font-size: 13px; color: var(--ink-2); }
 .summary b { color: var(--ink); }
 .sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.source { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); }
+.source { display: grid; gap: 8px; padding: 10px 0; border-block-end: 1px solid var(--rule-2); }
 .source h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; }
 /* In the source's opened row: the prototype's `.pfbox`, `.rpsub` and `.pfadd` (editor.css 498, 533, 538). */
 .inRow { flex-basis: 100%; display: grid; gap: 6px; margin: 8px 0 4px; }

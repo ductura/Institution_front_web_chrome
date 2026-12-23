@@ -70,6 +70,15 @@ describe("parseCells and tableInputOf", () => {
       .toEqual({ rows: [["a", "b"]], header: true, title: "Prihodi", source: "izrada autora" });
   });
 
+  it("makes an empty table of the asked size and keeps asked rows that are still empty", () => {
+    const draft = { cells: "", header: true, title: "", source: "" };
+    expect(tableInputOf(draft)).toBeNull();
+    expect(tableInputOf(draft, { rows: 2, columns: 1 })).toEqual({ rows: [[""], [""]], header: true });
+    expect(tableInputOf({ ...draft, cells: "a\n\n" }, { rows: 3, columns: 1 })).toEqual({ rows: [["a"], [""], [""]], header: true });
+    expect(tableInputOf({ ...draft, cells: "a".repeat(1001) }, { rows: 2, columns: 2 })).toBeNull();
+    expect(tableInputOf(draft, { rows: MAX_TABLE_CELLS, columns: 2 })).toBeNull();
+  });
+
   it("refuses what the v4 validator refuses", () => {
     expect(tableInputOf({ cells: "a", header: true, title: "x".repeat(MAX_FIGURE_TEXT_CODE_POINTS + 1), source: "" })).toBeNull();
     expect(tableInputOf({ cells: "a".repeat(1001), header: true, title: "", source: "" })).toBeNull();
@@ -164,7 +173,6 @@ describe("useTableHost", () => {
   it("inserts the table from the dialog", async () => {
     const api = await render(4);
     await act(async () => { api().open(); });
-    expect(button(tableHr.confirm).disabled).toBe(true);
     type(field<HTMLTextAreaElement>("[data-table-cells]"), "Godina | Broj\n2024 | 12");
     type(field<HTMLInputElement>(`input[placeholder="${tableHr.sourcePlaceholder}"]`), "izrada autora");
     expect(button(tableHr.confirm).disabled).toBe(false);
@@ -172,6 +180,20 @@ describe("useTableHost", () => {
     expect(tables()).toHaveLength(1);
     expect(tables()[0]!.attrs).toMatchObject({ rows: [["Godina", "Broj"], ["2024", "12"]], header: true, source: "izrada autora" });
     expect(document.querySelector("[data-table-cells]")).toBeNull();
+  });
+
+  it("inserts an empty 3 x 3 table at once and follows the row and column fields", async () => {
+    const api = await render(4);
+    await act(async () => { api().open(); });
+    expect(field<HTMLInputElement>("[data-table-rows]").value).toBe("3");
+    expect(field<HTMLInputElement>("[data-table-columns]").value).toBe("3");
+    expect(button(tableHr.confirm).disabled).toBe(false);
+    type(field<HTMLInputElement>("[data-table-rows]"), "2");
+    type(field<HTMLInputElement>("[data-table-columns]"), "1");
+    expect(field<HTMLInputElement>("[data-table-rows]").value).toBe("2");
+    await act(async () => { button(tableHr.confirm).click(); });
+    expect(tables()).toHaveLength(1);
+    expect(tables()[0]!.attrs).toMatchObject({ rows: [[""], [""]], header: true });
   });
 
   it("changes nothing when the dialog is cancelled", async () => {

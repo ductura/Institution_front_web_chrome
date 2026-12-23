@@ -7,7 +7,8 @@
   font-weight: 600;
 }
 
-.statement ul {
+/* The report form and the way back are shared parts; they look here as on every other page. */
+.statement ul:not(form ul) {
   margin: 8px 0 0;
   padding-left: 1.25em;
   display: flex;
@@ -16,9 +17,12 @@
 }
 
 .statement a {
-  color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.statement a:not([data-page-back] a) {
+  color: inherit;
 }
 
 .body {

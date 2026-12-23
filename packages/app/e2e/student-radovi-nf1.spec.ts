@@ -2,6 +2,7 @@
 // extended deadline and the row's one primary button on "Moji radovi". Every person, course and
 // identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
+import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -13,6 +14,8 @@ const A_NOTICE = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e633";
 const A_EXT = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e634";
 
 async function axe(page: Page) {
+  // The rows fade in after every opening; text half faded is not the colour the student reads.
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations).toEqual([]);
 }
@@ -80,6 +83,8 @@ for (const width of [390, 1280]) {
       for (let i = 0; i < 4; i += 1) await expect(rows.nth(i).getByRole("link")).toHaveCount(1);
       const open = ext.getByRole("link", { name: "Otvori zadatak: Osvrt na ogledni film" });
       await expect(open).toHaveAccessibleDescription(/Produljeni rok.*Prethodni rok/s);
+      // The card rises into place; until it rests, its place is a fraction of a pixel and 44 px reads as 43.99994.
+      await settle(page);
       const box = await open.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);

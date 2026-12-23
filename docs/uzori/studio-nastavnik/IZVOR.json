@@ -1,0 +1,30 @@
+{
+  "izvor": {
+    "repo": "ductura/.github",
+    "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539",
+    "mapa": "prototipovi/studio-nastavnik/izvor"
+  },
+  "napomena": "Izvornici su kopirani bajt po bajt (git cat-file blob). Ne uređuj ih; izmjene idu u odstupanja.css ili u zamjene u scripts/studio-nastavnik/slozi.mjs.",
+  "datoteke": {
+    "studio-nastavnik.css": {
+      "sha256": "8eae973c980040e5f34807fcf2752d266c0e9961085968ecc97e7c11b7ddae2b",
+      "blob": "25af3cc99629db98c55ac5780e1b3d1111950b50"
+    },
+    "studio-nastavnik.js": {
+      "sha256": "808c9138e5517191fb98827bdddba5c08104feb2419a502c5e42e562fa3690b1",
+      "blob": "14f3e9e5e7da147d83c474e08df04719b50c4d7e"
+    },
+    "studio.html": {
+      "sha256": "cfd58cd9c73302ecc2ab4d5bd13e7548591dfbcd54575a890e36f290add18445",
+      "blob": "3fa0c72a4109ff463c331050b31ae96515bc8df1"
+    },
+    "znak.svg": {
+      "sha256": "31af18197bac187487974b1789fd4f9ae8b680cb2dc84917549611554aaf79e9",
+      "blob": "bc98cd7c8a144dccdf37de22ea51768ebaf1549c"
+    },
+    "prozor.css": {
+      "sha256": "bb29a29cb88c4f4b60fc2cbf18b1ff239b91b05a660ff44588290524f3e0ec33",
+      "blob": "c4784dc48940c0585659d1cdc871d12a55f7faec"
+    }
+  }
+}

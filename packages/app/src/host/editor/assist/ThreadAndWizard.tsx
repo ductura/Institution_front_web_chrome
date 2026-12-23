@@ -5,6 +5,7 @@
 import { useState } from "react";
 
 import { Button, Dialog, TextArea, TextField } from "@ductura/ui";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 import { wholeNotes, threadTable, type AdviceInput } from "./advice";
 import { assistHr as t, type KindKey } from "./messages.hr";
@@ -54,7 +55,7 @@ export function StartWizard({ open, chapterCount, profileLabel, onClose, onCreat
   const reset = () => { setStep(0); setError(undefined); };
   const finish = () => { reset(); onClose(); };
   if (!wizardAllowed(chapterCount)) {
-    return <Dialog open={open} title={t.wizard.title} onClose={onClose} actions={<Button onClick={onClose}>{t.review.close}</Button>}><p>{t.wizard.alreadyHas}</p></Dialog>;
+    return <Dialog sheet open={open} title={t.wizard.title} onClose={onClose}><p>{t.wizard.alreadyHas}</p></Dialog>;
   }
   const actions = (
     <>
@@ -69,7 +70,7 @@ export function StartWizard({ open, chapterCount, profileLabel, onClose, onCreat
     </>
   );
   return (
-    <Dialog open={open} title={t.wizard.title} onClose={finish} actions={actions} error={error}>
+    <Dialog sheet initialFocus={firstField} open={open} title={t.wizard.title} onClose={finish} actions={actions} error={error}>
       <ol aria-label={t.wizard.title}>{t.wizard.steps.map((s, i) => <li key={s} aria-current={i === step ? "step" : undefined}>{s}</li>)}</ol>
       {step === 0 && (
         <>

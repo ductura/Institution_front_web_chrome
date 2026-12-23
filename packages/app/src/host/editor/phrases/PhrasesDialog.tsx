@@ -1,28 +1,64 @@
 "use client";
 
-/** ED-94: the prototype's "Fraze" dialog: the groups as chips, the chosen group's phrases as buttons. */
+/**
+ * The sample's "Vlastite fraze" (tools.js `bank`): the writer's own phrases as entries, a field that takes the selected
+ * text, and "Spremi", which leaves the window open with the new entry. Below them stand our ready-made groups (ED-94).
+ * Own phrases are kept on this device, one list for all works, as in the sample.
+ */
 import { useState } from "react";
-import { Button, Chip, Dialog } from "@ductura/ui";
 
-import { PHRASE_GROUPS, phrasesHr as t } from "./phrases";
+import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
+import { OglButton, OglField, OglFoot, OglModal, oglStyles } from "@/components/editor/ogl-modal/OglModal";
+
+import { useDeviceValue } from "../left/use-left";
+import { OglGlyph, OglRow } from "../ogl-naredbe-b/OglRow";
+import { OWN_PHRASES, PHRASE_GROUPS, addOwnPhrase, ownPhraseFrom, parseOwnPhrases, phrasesHr as t } from "./phrases";
 import styles from "./Phrases.module.css";
+
+const NONE: readonly string[] = [];
 
 export function PhrasesDialog({ onPick, onClose, group = 0 }: {
   onPick: (phrase: string) => void; onClose: () => void;
   /** The group shown first. */
   group?: number;
 }) {
+  const editor = useLocalEditorIfAny();
+  const [own, setOwn] = useDeviceValue<readonly string[]>(OWN_PHRASES.kind, OWN_PHRASES.scope, parseOwnPhrases, NONE);
+  const [text, setText] = useState(() => {
+    if (!editor || editor.isDestroyed) return "";
+    const { from, to } = editor.state.selection;
+    return ownPhraseFrom(editor.state.doc.textBetween(from, to, " ", " "));
+  });
+  const [error, setError] = useState<string | undefined>();
   const [at, setAt] = useState(() => (PHRASE_GROUPS[group] ? group : 0));
   const shown = PHRASE_GROUPS[at] ?? PHRASE_GROUPS[0]!;
+  const store = () => {
+    const next = addOwnPhrase(own, text);
+    if (next === own) return;
+    setError(setOwn(next) ? undefined : t.notKept);
+    setText("");
+  };
   return (
-    <Dialog open title={t.title} onClose={onClose} actions={<Button tone="quiet" onClick={onClose}>{t.close}</Button>}>
+    <OglModal title={t.title} onClose={onClose} closeLabel={t.close} error={error}>
+      {own.map((phrase) => <OglRow key={phrase} icon="Pencil" title={phrase} data-own-phrase="" onClick={() => onPick(phrase)} />)}
+      <OglField name={t.own}>
+        <input value={text} onChange={(e) => setText(e.currentTarget.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); store(); } }} />
+      </OglField>
+      <h3>{t.ready}</h3>
       <p className={styles.intro}>{t.intro}</p>
-      <div role="group" aria-label={t.groups} className={styles.groups}>
-        {PHRASE_GROUPS.map((g, i) => <Chip key={g.name} pressed={i === at} onClick={() => setAt(i)}>{g.name}</Chip>)}
+      <div role="group" aria-label={t.groups} className={`${oglStyles.flex} ${oglStyles.wrap}`}>
+        {PHRASE_GROUPS.map((g, i) => (
+          <OglButton key={g.name} kind={i === at ? "primary" : "soft"} aria-pressed={i === at} onClick={() => setAt(i)}>{g.name}</OglButton>
+        ))}
       </div>
       <ul className={styles.list} aria-label={shown.name}>
         {shown.phrases.map((p) => <li key={p}><button type="button" className={styles.phrase} onClick={() => onPick(p)}>{p}</button></li>)}
       </ul>
-    </Dialog>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={onClose}>{t.close}</OglButton>
+        <OglButton kind="primary" onClick={store}><OglGlyph name="Plus" />{t.save}</OglButton>
+      </OglFoot>
+    </OglModal>
   );
 }

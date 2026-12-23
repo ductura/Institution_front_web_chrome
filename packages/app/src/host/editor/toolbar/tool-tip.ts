@@ -20,7 +20,7 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   paragraph: "Obični odlomak teksta.",
   heading1: "Naslov rada.",
   heading2: "Naslov poglavlja.",
-  heading3: "Naslov potpoglavlja.",
+  heading3: "Podnaslov u poglavlju.",
   bold: "Podebljava označeni tekst.",
   italic: "Ukošuje označeni tekst.",
   underline: "Podcrtava označeni tekst.",

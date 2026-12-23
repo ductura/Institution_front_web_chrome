@@ -24,6 +24,8 @@
 
 /* The text starts on the hairline's own edge. */
 li.row { padding-inline: 0; }
+/* Room for the few pixels the row still moves while it opens, so an answer scrolled into view ends inside it. */
+li.row :global([data-testid="banka-poruka"]) { scroll-margin-block: 12px; }
 /* A row holding an open form or its opened actions is a place to work, not a target: only its hairline stays. */
 li.row.open, li.row.open:is(:hover, :focus-within), li.row:has(button[aria-expanded="true"]) { background: none; }
 

@@ -7,7 +7,7 @@ export const sampleAHr = {
     noLink: "Nije dostupno na ovoj stranici",
     cursor: "Postavi kursor u rad",
     modeRead: "Čitanje daje ljuska rada",
-    panels: "Otvara se iz Prikaza i čitanja",
+    panels: "Otvara se na stranici rada",
   },
   style: {
     title: "Stil odlomka",
@@ -38,7 +38,7 @@ export const sampleAHr = {
     text: "Tekst",
     chapter: "Poglavlje",
     workTitle: "Naslov rada",
-    subchapter: "Potpoglavlje",
+    subchapter: "Podnaslov",
     quote: "Blok-citat",
     marks: "Tekst",
     bold: "Podebljano",
@@ -62,7 +62,6 @@ export const sampleAHr = {
     empty: "Rad još nema poglavlja.",
     note: "Naslov se pomiče s tekstom do sljedećeg naslova. Podnaslovi se mogu pomicati zasebno.",
     unnamed: "Bez naslova",
-    close: "Zatvori",
   },
   facts: {
     title: "Podaci o radu",
@@ -73,7 +72,6 @@ export const sampleAHr = {
     rules: "Zahtjevi fakulteta i nastavnika",
     history: "Povijest rada",
     visibility: "Što vidi mentor?",
-    close: "Zatvori",
     untitled: "Rad bez naslova",
   },
   visibility: {
@@ -84,6 +82,5 @@ export const sampleAHr = {
     personal: "Studentove bilješke, isječci, osobni plan, ciljevi i lokalne kopije ostaju izvan mentorskog prikaza. Mentor ima svoju bilješku.",
     note: "Mentor vidi samo ono što je zajedničko; osobno ostaje kod tebe.",
     role: "Promijeni ulogu",
-    close: "Zatvori",
   },
 } as const;

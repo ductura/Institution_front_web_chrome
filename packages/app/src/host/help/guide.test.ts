@@ -4,10 +4,10 @@ import { findForbiddenTerms } from "../../../../../scripts/forbidden-terms/terms
 import { publicVerificationHr } from "../../../../../src/components/public-verification/messages.hr.ts";
 import { messagesHr as appText } from "../../../../../src/lib/i18n/messages.hr.ts";
 import { resolve } from "../../routes";
-import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
-import { adminGuideHr } from "../admin/guide/messages.hr";
-import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
-import { csvImportMessages, isvuImportMessages, isvuPageMessages } from "../admin/isvu/messages.hr";
+import { mentorWorkloadMessages } from "../institution/mentor-workload/messages.hr";
+import { adminGuideHr } from "../institution/guide/messages.hr";
+import { facultySettingsMessages } from "../institution/faculty-settings/messages.hr";
+import { csvImportMessages, isvuImportMessages, isvuPageMessages } from "../institution/isvu/messages.hr";
 import { messagesHr as institutionText, newCourseMessages, courseGroupMessages, institutionHostMessages } from "../institution/messages.hr";
 import { thresholdMessages } from "../institution/origin-thresholds/messages.hr";
 import { retentionMessages } from "../institution/data-retention/messages.hr";
@@ -29,7 +29,7 @@ import { reviewMessages } from "../teacher/work/review/messages.hr";
 import { pgMessages } from "../teacher/work/review/pg-messages.hr";
 import { exportMessages } from "../teacher/work/review/export-messages.hr";
 import { bulkText } from "../teacher/submissions/bulk/messages.hr";
-import { thesisReportMessages } from "../admin/thesis-overview/report/messages.hr";
+import { thesisReportMessages } from "../institution/thesis-overview/report/messages.hr";
 import { ADMIN_GUIDE, guideHref, guideLink, guideLinks, quotedLabels, TEACHER_GUIDE, type Guide } from "./guide";
 
 // The catalogues of the pages the guides explain: a label a guide quotes must be one of their texts,

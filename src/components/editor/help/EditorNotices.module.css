@@ -5,9 +5,8 @@
   justify-content: space-between;
   gap: 10px;
   margin-block: 0 24px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--well);
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
   color: var(--ink);
   font: 13px/1.5 var(--ff-ui);
   overflow-wrap: anywhere;
