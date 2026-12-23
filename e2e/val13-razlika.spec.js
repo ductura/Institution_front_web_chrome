@@ -182,7 +182,7 @@ if (process.env.DUCTURA_STOG === '1') {
           await student.goto(app(`/student/radni-prostor/${assignmentId}/predaja/izjava`));
           await student.getByRole('link', { name: /^(Ispuni|Uredi) izjavu$/ }).click();
           const [declared] = await Promise.all([
-            student.waitForResponse((response) => response.request().method() === 'PUT' && response.url().includes('/declaration')),
+            student.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname.endsWith('/declaration-v3')),
             student.getByRole('button', { name: 'Spremi izjavu' }).click(),
           ]);
           expect(declared.status(), 'Spremanje izjave').toBe(200);
