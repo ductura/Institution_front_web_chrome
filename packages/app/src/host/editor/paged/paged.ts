@@ -156,17 +156,17 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
 
 export type PageView = "continuous" | "paper" | "a4";
 
-/** FAK-21: a work opens as pages with its title page; a phone, which draws no title page, opens the readable sheet. */
-export const defaultPageView = (viewportWidth: number): PageView => reflowsOnPhone(viewportWidth) ? "paper" : "a4";
+/** FAK-21: a work opens as pages with its title page, on a computer and on a phone. */
+export const DEFAULT_PAGE_VIEW: PageView = "a4";
 
-/** Phones keep the readable text size and page separators, without a scaled-down institutional cover. */
+/** Phones keep the readable text size: the pages and the title page follow it, the A4 page is not scaled down. */
 export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
 
-/** The person's own choice always holds; without one, the default for this window. */
+/** The person's own choice always holds; without one, the default. */
 export function readPageView(): PageView {
   let stored: string | null = null;
   try { stored = window.localStorage.getItem(KEY); } catch { /* use the default */ }
-  if (stored === null) return defaultPageView(window.innerWidth);
+  if (stored === null) return DEFAULT_PAGE_VIEW;
   return stored === "0" ? "continuous" : stored === "1" ? "a4" : "paper";
 }
 

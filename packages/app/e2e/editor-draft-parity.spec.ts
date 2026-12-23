@@ -18,6 +18,8 @@ async function open(page: Page, role: "student" | "teacher" | "sample") {
     await expect(page.locator("#writing h2").first()).toBeVisible();
     return;
   }
+  // The sample is the plain sheet, without the title page a work opens with (FAK-21).
+  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
   await openDraft(page, role);
   if (role === "student") await expect(page.locator("article[data-pages=paper] .ProseMirror")).toBeVisible();
   // Both roles read T1. Wait out the temporary title while the course loads.

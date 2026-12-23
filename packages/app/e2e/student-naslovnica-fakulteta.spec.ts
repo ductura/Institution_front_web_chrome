@@ -62,11 +62,22 @@ for (const { unit, last, ...faculty } of FACULTIES) test(`FAK-20: the title page
   expect(results.violations).toEqual([]);
 });
 
-test("FAK-21: a phone opens the readable sheet without the title page", async ({ page }) => {
+for (const { unit, last, ...faculty } of FACULTIES.slice(1, 3)) test(`FAK-21: a phone opens with the same title page of ${unit}, in a size that can be read`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openWork(page, FACULTIES[1]);
-  await expect(page.locator("main > .sheet")).toHaveAttribute("data-pages", "paper");
-  await expect(page.getByRole("region", { name: "Naslovnica" })).toHaveCount(0);
+  await openWork(page, faculty);
+  const cover = page.locator("[data-faculty-cover]");
+  await expect(cover).toBeVisible();
+  const lines = cover.locator("[data-role]");
+  await expect(lines.last()).toHaveText(last);
+  await expect(cover).toContainText("Ogledni Student");
+  const sizes = await lines.evaluateAll((all) => all.map((line) => parseFloat(getComputedStyle(line).fontSize)));
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+  // The title page stands on the axis of the sheet and the work goes on below it.
+  const [sheet, box] = await Promise.all([page.locator("main > .sheet").boundingBox(), cover.locator("[data-role]").last().boundingBox()]);
+  expect(Math.abs(box!.x + box!.width / 2 - (sheet!.x + sheet!.width / 2))).toBeLessThan(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const results = await new AxeBuilder({ page }).include("[data-paged-cover]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations).toEqual([]);
 });
 
 for (const [choice, name] of [["0", "one piece"], ["2", "the plain sheet"]] as const) test(`FAK-21: the person's own choice of ${name} stays`, async ({ page }) => {

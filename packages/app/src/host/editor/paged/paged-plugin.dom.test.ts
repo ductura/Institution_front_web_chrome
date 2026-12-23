@@ -6,7 +6,7 @@ import { EditorState } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
 
 import { GAP_CLASS, gapElement, PAGED_KEY, pagedPlugin } from "./paged-plugin";
-import { defaultPageView, keepPageView, readPageView, watchPageView } from "./paged";
+import { keepPageView, readPageView, watchPageView } from "./paged";
 
 const schema = new Schema({
   nodes: {
@@ -108,15 +108,9 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
-  it("opens the pages with the title page on a computer and the readable sheet on a phone", () => {
+  it("opens the pages with the title page", () => {
     window.localStorage.removeItem("ductura:editor:paged");
-    const width = window.innerWidth;
-    window.innerWidth = 1440;
     expect(readPageView()).toBe("a4");
-    window.innerWidth = 390;
-    expect(readPageView()).toBe("paper");
-    window.innerWidth = width;
-    expect([760, 761].map(defaultPageView)).toEqual(["paper", "a4"]);
   });
 
   it("respects the person's own choice of the sheet, A4 and continuous", () => {
