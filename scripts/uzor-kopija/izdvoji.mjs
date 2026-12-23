@@ -34,19 +34,18 @@ export function izdvoji(rel, tekst) {
 
   if (posix.extname(rel) !== ".html") return { tekst: bezData(tekst), nove: popis(), opis };
 
-  let skripta = 0, stil = 0;
-  const izlaz = zamijeniBlokove(tekst, ({ vrsta: blok, sve, atributi, tijelo }) => {
+  let brojSkripti = 0, brojStilova = 0;
+  const izlaz = zamijeniBlokove(tekst, ({ vrsta: blok, sve, atributi, imena, skripta, tijelo }) => {
     if (blok === "script") {
-      const vrsta = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(atributi)?.[1];
-      if (/\bsrc\s*=/i.test(atributi) || tijelo.trim() === "" || (vrsta && !/^(?:module|(?:text|application)\/javascript)$/i.test(vrsta))) return sve;
-      if (/\b(?:defer|async)\b/i.test(atributi)) throw new Error(`${rel}: umetnuta skripta s defer ili async promijenila bi redoslijed; izdvoji je izmjenom`);
-      const ime = `${osnova}.skripta-${skripta += 1}.js`;
+      if (skripta !== "kod" || tijelo.trim() === "") return sve;
+      if (imena.includes("defer") || imena.includes("async")) throw new Error(`${rel}: umetnuta skripta s defer ili async promijenila bi redoslijed; izdvoji je izmjenom`);
+      const ime = `${osnova}.skripta-${brojSkripti += 1}.js`;
       nove.set(ime, Buffer.from(bezData(tijelo)));
       opis.push(`<script> -> ${ime}`);
       return `<script${atributi} src="${ime}"></script>`;
     }
     if (blok === "style") {
-      const ime = `${osnova}.stil-${stil += 1}.css`;
+      const ime = `${osnova}.stil-${brojStilova += 1}.css`;
       nove.set(ime, Buffer.from(bezData(tijelo)));
       opis.push(`<style> -> ${ime}`);
       return `<link rel="stylesheet"${atributi} href="${ime}">`;
@@ -67,6 +66,8 @@ export const zaIzdvojiti = (rel, tekst) => {
 export function samoTijelo(html) {
   const m = tijeloStranice(html);
   if (m === null) throw new Error("stranica nema <body>");
+  const iza = zamijeniBlokove(html.slice(m.kraj), (b) => (b.vrsta === "style" ? undefined : "")).replace(/<\/(?:body|html)\s*>/gi, "").trim();
+  if (iza !== "") throw new Error(`iza </body> ima sadržaja koji bi nestao: ${iza.slice(0, 80)}`);
   let tijelo = "", od = m.od;
   for (const b of blokovi(html)) {
     if (b.vrsta !== "script" || b.od < m.od || b.kraj > m.kraj) continue;

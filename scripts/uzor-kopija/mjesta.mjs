@@ -29,12 +29,12 @@ const jeZbroj = (n) => ts.isBinaryExpression(n) && n.operatorToken.kind === ts.S
 const imeSvojstva = (n) => ts.isPropertyAccessExpression(n) ? n.name.text : ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression) ? n.argumentExpression.text : null;
 
 /** Vanjska skripta ili podaci: u oznaci nema koda. */
-const NIJE_KOD = /\bsrc\s*=|type\s*=\s*["']?(?:application\/(?:ld\+)?json|text\/template)/i;
+const nijeKod = (b) => b.skripta === "vanjska" || b.skripta === "podaci";
 /** Sadržaj <script> blokova HTML datoteke; ostalo postaje prazan redak, pa brojevi redaka ostaju. */
 function skripteIzHtmla(html) {
   let izlaz = "", od = 0;
   for (const b of blokovi(html)) {
-    if (b.vrsta !== "script" || NIJE_KOD.test(b.atributi)) continue;
+    if (b.vrsta !== "script" || nijeKod(b)) continue;
     const pocetak = b.od + b.glava.length;
     izlaz += html.slice(od, pocetak).replace(/[^\n]/g, " ") + b.tijelo;
     od = pocetak + b.tijelo.length;
@@ -492,7 +492,7 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
 const BLOKIRANO = [
   ["on", /(?:^|[\s"'`/])on[a-z]{3,}\s*=\s*(?=\\?["'$])/g, "on…= u oznaci: CSP ga ne izvodi; poveži addEventListenerom"],
   ["style", /(?:^|[\s"'`])style\s*=\s*(?=\\?["'$])/g, "style= u oznaci: CSP ga ne primjenjuje; postavi klasom ili el.style"],
-  ["umetnuto", /<(?:style|script)\b/g, "umetnuti <style> ili <script>: CSP ga ne pušta"],
+  ["umetnuto", /<(?:style|script)\b/gi, "umetnuti <style> ili <script>: CSP ga ne pušta"],
   ["umetnuto", /(?:^|["'`=\s])javascript:/gi, "javascript: adresa: CSP je ne izvodi"],
   ["data", /\bdata:[a-z]+\/[\w.+-]+[;,]/g, "data: slika ili font: CSP ih ne pušta; dodaj „izdvoji” ili zasebnu datoteku"],
   ["vanjsko", /\bsrc\s*=\s*\\?["']?(?:https?:)?\/\/[\w.-]+/g, "datoteka s drugog poslužitelja: CSP je ne pušta"],
@@ -507,7 +507,7 @@ const praznine = (s) => s.replace(/[^\n]/g, " ");
 /** Atributi i umetci u samoj oznaci HTML datoteke. */
 function uOznakama({ ime, tekst }, mjesta, nalazi) {
   const oznake = zamijeniBlokove(tekst, (b) => (b.vrsta === "komentar" ? praznine(b.sve)
-    : (b.vrsta === "script" && NIJE_KOD.test(b.atributi) ? b.glava.replace(/^<script/i, "       ") : b.glava) + praznine(b.tijelo)));
+    : (b.vrsta === "script" && nijeKod(b) ? b.glava.replace(/^<script/i, "       ") : b.glava) + praznine(b.tijelo)));
   const redak = (i) => oznake.slice(0, i).split("\n").length;
   for (const [vrsta, izraz, zasto] of BLOKIRANO) for (const m of oznake.matchAll(izraz)) {
     nalazi.push({ datoteka: ime, redak: redak(m.index), izraz: sazmi(oznake.slice(m.index, m.index + 200).split(/>|\n/)[0], 80), stanje: "csp", csp: vrsta, zasto });

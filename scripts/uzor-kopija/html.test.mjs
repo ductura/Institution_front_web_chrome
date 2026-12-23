@@ -43,3 +43,30 @@ test("adresa se nađe i kad je u oznaci znak >, a tekst u <textarea> nije oznaka
   const nadjeni = elementi('<img alt="a>b" src="x.png"><textarea><img src="ne.png"></textarea><template><img src="y.png"></template>');
   assert.deepEqual(nadjeni.flatMap((e) => e.atributi.filter(([k]) => k === "src").map(([, v]) => v)), ["x.png", "y.png"]);
 });
+
+test("što je kod odlučuju atributi, ne tekst koji im sliči", () => {
+  const vrsta = (atributi) => blokovi(`<script ${atributi}>el.innerHTML = o.ime;</script>`)[0].skripta;
+  for (const x of ['data-src="x"', 'data-type="application/json"', 'title="src=a type=application/json"', 'type="module"', 'type=" TEXT/JavaScript "', 'data-defer', 'type=""']) {
+    const html = `<html><body><script ${x}>el.innerHTML = o.ime;</script></body></html>`;
+    assert.equal(vrsta(x), "kod", x);
+    assert.equal(izdvoji("s.html", html).nove.length, 1, x);
+    const { nalazi } = analiziraj([{ ime: "s.html", tekst: html }], {});
+    assert.ok(nalazi.some((n) => n.izraz.includes("o.ime")) && nalazi.some((n) => n.csp === "umetnuto"), x);
+  }
+  assert.deepEqual(['src="a.js"', "SRC=a.js", 'type="application/ld+json"', 'type="importmap"', 'type="text/template"'].map(vrsta), ["vanjska", "vanjska", "podaci", "podaci", "podaci"]);
+  assert.ok(analiziraj([{ ime: "s.html", tekst: "<SCRIPT>a()</SCRIPT>" }], {}).nalazi.some((n) => n.csp === "umetnuto"));
+  // Nepoznata vrsta se ne izdvaja, ali se analizira.
+  assert.equal(vrsta('type="text/babel"'), "nepoznato");
+  assert.ok(analiziraj([{ ime: "s.html", tekst: '<script type="text/babel">el.innerHTML = o.ime;</script>' }], {}).nalazi.some((n) => n.izraz.includes("o.ime")));
+});
+
+test("skripta u SVG stilu i sadržaj iza </body> su greška, a ne tihi gubitak", () => {
+  const svg = "<body><svg><style><script>x()</script></style></svg></body>";
+  assert.throws(() => blokovi(svg), /unutar <style>/);
+  assert.throws(() => samoTijelo(svg), /unutar <style>/);
+  assert.deepEqual(kratko("<svg><style><!-- a --></style></svg>").map(([v]) => v), ["style"]);
+  assert.throws(() => samoTijelo("<body><p>a</p></body><p>b</p></html>"), /iza <\/body>/);
+  // Uz dva </body> preglednik uzima zadnji; ništa se ne gubi.
+  assert.match(samoTijelo("<body><p>a</p></body><p>b</p></body>"), /<p>a<\/p>.*<p>b<\/p>/);
+  assert.equal(samoTijelo('<body><p>a</p></body>\n<!-- c --><script src="a.js"></script>\n</html>'), "<p>a</p>\n");
+});

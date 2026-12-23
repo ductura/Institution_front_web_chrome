@@ -18,7 +18,7 @@ function izHtmla(html) {
   const datoteke = [], stranice = [], stilovi = [], skripte = [];
   for (const b of blokovi(html)) {
     if (b.vrsta === "style") stilovi.push(b.tijelo);
-    else if (b.vrsta === "script" && !/\bsrc\s*=/i.test(b.atributi)) skripte.push(b.tijelo);
+    else if (b.vrsta === "script" && b.skripta !== "vanjska") skripte.push(b.tijelo);
   }
   for (const { ime, atributi } of elementi(html)) {
     for (const [kljuc, vrijednost] of atributi) {
